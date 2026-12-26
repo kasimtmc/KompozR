@@ -6,13 +6,22 @@ use super::handles::HandleHeight;
 use super::helpers::{get_text_direction_for_offset, is_position_inside_selection, next_char, previous_char};
 use super::layout::{SelectionLayout, SelectionLayoutBuilder, create_sub_selections};
 use super::mode::contains_inclusive;
+use super::platform_selection_behaviors::PlatformSelectionBehaviors;
 use super::registrar::{SelectionRegistrar, SelectionRegistrarImpl};
 use super::selectable::Selectable;
 use super::selection::{AnchorInfo, Selection, merge};
+use crate::flags::KompozFoundationFlags;
 use crate::gestures::{
     AwaitPointerEventScopeGestures, PointerInputScopeGestures, await_all_pointers_up_with_slop_detection,
 };
-use crate::text::context_menu::{TextContextMenuComponent, TextContextMenuData, TextContextMenuItems};
+use crate::text::context_menu::modifier::{
+    ComputeContentBounds, OnPreShowContextMenu, ToolbarCallback, ToolbarRequester,
+    add_text_context_menu_components_with_localization, show_text_context_menu_on_secondary_click,
+    text_context_menu_toolbar_handler, translate_root_to_destination,
+};
+use crate::text::context_menu::{
+    TextContextMenuComponent, TextContextMenuData, TextContextMenuItems, TextContextMenuKey, TextContextMenuSession,
+};
 use crate::text::long_press_text_drag_observer::{Handle, TextDragObserver};
 use crate::text::modifiers::DefaultMouseSelectionObserver;
 use crate::text::{KeyCommand, platform_default_key_mapping};
@@ -61,6 +70,13 @@ pub struct SelectionManager {
     pinned_handle_by_selectable_id: RefCell<HashMap<u64, PinnedHandle>>,
     show_toolbar: Cell<bool>,
     mouse_selection_observer: RefCell<Option<Rc<dyn MouseSelectionObserver>>>,
+    /// What shows the new text context menu's toolbar (Compose's `toolbarRequester`).
+    toolbar_requester: Rc<ToolbarRequester>,
+    /// Smart selection's behaviours, while it is on (Compose's `platformSelectionBehaviors`).
+    platform_selection_behaviors: RefCell<Option<Rc<dyn PlatformSelectionBehaviors>>>,
+    /// Whether the selection is a long press's, a double or a triple click's not changed by a drag since (Compose's
+    /// `isLongPressOrClickSelection`).
+    is_long_press_or_click_selection: Cell<bool>,
 }
 
 impl SelectionManager {
@@ -95,6 +111,9 @@ impl SelectionManager {
                 pinned_handle_by_selectable_id: RefCell::new(HashMap::new()),
                 show_toolbar: Cell::new(false),
                 mouse_selection_observer: RefCell::new(None),
+                toolbar_requester: ToolbarRequester::new(),
+                platform_selection_behaviors: RefCell::new(None),
+                is_long_press_or_click_selection: Cell::new(false),
             }
         });
         manager.set_registrar_callbacks();
@@ -132,6 +151,7 @@ impl SelectionManager {
                     m.start_selection(position_in_container, false, adjustment);
                     m.focus_requester.request_focus_with(kompoz_ui::focus::FocusDirection::Enter);
                     m.set_show_toolbar(false);
+                    m.is_long_press_or_click_selection.set(true);
                 }
             }));
         let this = self.this.clone();
@@ -177,6 +197,10 @@ impl SelectionManager {
             m.dragging_handle.set(None);
             m.current_drag_position.set(None);
             *m.previous_selection_layout.borrow_mut() = None;
+            if m.is_long_press_or_click_selection.get() && m.is_non_empty_selection() {
+                m.suggest_selection_for_long_press_or_double_click();
+            }
+            m.is_long_press_or_click_selection.set(false);
         }));
         let this = self.this.clone();
         *r.on_selectable_change_callback.borrow_mut() = Some(Rc::new(move |selectable_key| {
@@ -439,6 +463,11 @@ impl SelectionManager {
         .pointer_input((), move |scope: PointerInputScope| {
             let observer = mouse_observer.clone();
             async move { await_selection_gestures(scope, observer, None).await }
+        })
+        .then(if KompozFoundationFlags::is_new_context_menu_enabled() {
+            self.add_context_menu_components(Modifier)
+        } else {
+            Modifier
         })
         .semantics(move |config| {
             let copy = copy_action.clone();
@@ -915,9 +944,20 @@ impl SelectionManager {
         self.on_release();
     }
 
-    /// Shows or hides the toolbar as things are (Compose's `updateSelectionToolbar`, its text toolbar path).
+    /// Shows or hides the toolbar as things are (Compose's `updateSelectionToolbar`): the new text context menu's,
+    /// or the text toolbar.
     fn update_selection_toolbar(&self) {
         if !self.has_focus.peek() {
+            return;
+        }
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            if self.show_toolbar.get() && self.is_in_touch_mode.peek() {
+                if self.get_content_rect().is_some() {
+                    self.toolbar_requester.show();
+                }
+            } else {
+                self.toolbar_requester.hide();
+            }
             return;
         }
         let Some(toolbar) = self.text_toolbar.borrow().clone() else { return };
@@ -1041,6 +1081,7 @@ impl SelectionManager {
                 }
                 self.registrar.set_subselections(selection_layout.create_sub_selections(&new_selection));
                 self.call_on_selection_change(Some(new_selection));
+                self.is_long_press_or_click_selection.set(false);
             }
             *self.previous_selection_layout.borrow_mut() = Some(Rc::new(selection_layout));
         }
@@ -1134,6 +1175,121 @@ impl SelectionManager {
         if !inside {
             self.start_selection(position, true, SelectionAdjustment::Word);
         }
+    }
+
+    /// Sets smart selection's behaviours (none: off).
+    pub(crate) fn set_platform_selection_behaviors(&self, behaviors: Option<Rc<dyn PlatformSelectionBehaviors>>) {
+        *self.platform_selection_behaviors.borrow_mut() = behaviors;
+    }
+
+    /// Grows a long press's or a double click's selection as smart selection suggests (Compose's
+    /// `suggestSelectionForLongPressOrDoubleClick`): within the one selectable selected, its text unchanged since.
+    fn suggest_selection_for_long_press_or_double_click(&self) {
+        let Some(behaviors) = self.platform_selection_behaviors.borrow().clone() else { return };
+        let mut target: Option<(u64, AnnotatedString, TextRange)> = None;
+        self.for_each_selectable_with_selection(|selectable_id, text, selection, is_last| {
+            if is_last {
+                target = Some((selectable_id, text.clone(), selection));
+            }
+            false
+        });
+        let Some((selectable_id, text, selection)) = target.filter(|t| !t.1.text().is_empty()) else { return };
+        let Some(suggested) = behaviors.suggest_selection_for_long_press_or_double_click(text.text(), selection) else {
+            return;
+        };
+        if suggested == selection {
+            return;
+        }
+        // (Compose suggests in a coroutine, then checks the selectable is still there with the same text;
+        // KompozR's suggestion is made at once)
+        let Some(selectable) = self.registrar.selectable(selectable_id) else { return };
+        let Some(layout) = selectable.text_layout_result() else { return };
+        let anchor = |offset: usize| AnchorInfo {
+            direction: get_text_direction_for_offset(&layout, offset),
+            offset,
+            selectable_id,
+        };
+        let new_selection = Selection::new(anchor(suggested.start), anchor(suggested.end), false);
+        self.registrar.set_subselections(HashMap::from([(selectable_id, new_selection)]));
+        self.call_on_selection_change(Some(new_selection));
+        *self.previous_selection_layout.borrow_mut() = None;
+    }
+
+    /// The modifier of its context menu area with the new text context menu (Compose's `contextMenuAreaModifier`):
+    /// a right click shows the dropdown, and the toolbar shows over the selection's content rect.
+    pub(crate) fn context_menu_area_modifier(&self) -> Modifier {
+        let pre_show = self.this.clone();
+        let on_show = self.this.clone();
+        let bounds = self.this.clone();
+        let on_pre_show: OnPreShowContextMenu = Rc::new(move |click: Offset| {
+            if let Some(m) = pre_show.upgrade()
+                && let Some(behaviors) = m.platform_selection_behaviors.borrow().clone()
+                && let Some((text, selection)) = m.get_context_text_and_selection()
+            {
+                behaviors.on_show_context_menu(text.text(), selection, Some(click));
+            }
+            Box::pin(async {})
+        });
+        let on_show: ToolbarCallback = Rc::new(move || {
+            if let Some(m) = on_show.upgrade()
+                && let Some(behaviors) = m.platform_selection_behaviors.borrow().clone()
+                && let Some((text, selection)) = m.get_context_text_and_selection()
+            {
+                behaviors.on_show_selection_toolbar(text.text(), selection);
+            }
+            Box::pin(async {})
+        });
+        let compute_content_bounds: ComputeContentBounds = Rc::new(move |destination: &LayoutCoordinates| {
+            let m = bounds.upgrade()?;
+            let root_bounds = m.get_content_rect()?;
+            let local = m.require_container_coordinates()?;
+            Some(translate_root_to_destination(root_bounds, &local, destination))
+        });
+        let modifier = show_text_context_menu_on_secondary_click(Modifier, Some(on_pre_show));
+        text_context_menu_toolbar_handler(
+            modifier,
+            self.toolbar_requester.clone(),
+            Some(on_show),
+            None,
+            compute_content_bounds,
+        )
+    }
+
+    /// The new text context menu's items of a selection container (Compose's desktop
+    /// `addSelectionContainerTextContextMenuComponents`): copy and select all, between separators.
+    fn add_context_menu_components(&self, modifier: Modifier) -> Modifier {
+        let this = self.this.clone();
+        add_text_context_menu_components_with_localization(modifier, move |scope, strings| {
+            let Some(m) = this.upgrade() else { return };
+            scope.separator();
+            let copy = this.clone();
+            named_args!(scope.item(
+                key = TextContextMenuKey::Copy,
+                label = strings.copy.clone(),
+                enabled = m.is_non_empty_selection(),
+                on_click = move |session: &dyn TextContextMenuSession| {
+                    if let Some(m) = copy.upgrade() {
+                        m.copy();
+                    }
+                    session.close();
+                },
+            ));
+            let select_all = this.clone();
+            named_args!(scope.item(
+                key = TextContextMenuKey::SelectAll,
+                label = strings.select_all.clone(),
+                enabled = !m.is_entire_container_selected(),
+                on_click = move |session: &dyn TextContextMenuSession| {
+                    let Some(m) = select_all.upgrade() else { return };
+                    m.select_all();
+                    // (a touch selection's toolbar stays, showing the new selection)
+                    if !m.show_toolbar.get() || !m.is_in_touch_mode.peek() {
+                        session.close();
+                    }
+                },
+            ));
+            scope.separator();
+        })
     }
 
     /// The items of its context menu (Compose's `contextMenuBuilder`): copy when something is selected, select

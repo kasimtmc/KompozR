@@ -6,8 +6,14 @@
 //! swapchain; its frames read back and uploaded where the adapters differ). The composable leaves a transparent hole
 //! over its layer, so what the app draws over the picture — translucent controls, anti-aliased subtitles, shadows —
 //! blends with it. The window's own Vulkan swapchain takes the frames again once no layer is left (the target's
-//! root taken away as it has presented). Normal windows never go through it (their latency unchanged); a
-//! transparent (layered) window has no native layer.
+//! root taken away as it has presented). Normal windows never go through it (their latency unchanged).
+//!
+//! (stage 20) A transparent window is shown through it whole, from its start ([`CompositionSlot::make_whole`]): the
+//! window made without a redirection surface (WS_EX_NOREDIRECTIONBITMAP), every frame in the premultiplied composition
+//! swapchain (the device makes no swapchain of its own: [`FrameSink::only`]), what it doesn't draw showing what is
+//! behind it — no frame read back where the renderer's adapter shares its textures (a layered window's pixels were
+//! read back at every changed frame) —, its native layers under the UI's visual as a normal window's. Where
+//! DirectComposition can't be had (wine) it is a layered window as before (`window`).
 
 #![allow(unsafe_code)]
 
@@ -56,6 +62,8 @@ pub(super) struct Composition {
     ui: IDCompositionVisual2,
     /// The layers alive.
     layers: AtomicUsize,
+    /// (stage 20) The whole window is shown through it (a transparent window): every frame goes to the UI's visual.
+    whole: bool,
     /// The root is the target's.
     shown: AtomicBool,
 }
@@ -66,8 +74,8 @@ unsafe impl Send for Composition {}
 unsafe impl Sync for Composition {}
 
 impl Composition {
-    /// The tree for `hwnd` (its target made; nothing shown yet).
-    fn new(hwnd: HWND) -> Option<Composition> {
+    /// The tree for `hwnd` (its target made; nothing shown yet); `whole`: the window shown through it whole.
+    fn new(hwnd: HWND, whole: bool) -> Option<Composition> {
         // SAFETY: a device of our own (no rendering device: its content are swapchains), a target on our window.
         unsafe {
             let device: IDCompositionDesktopDevice = DCompositionCreateDevice2(None).ok()?;
@@ -75,7 +83,8 @@ impl Composition {
             let root = device.CreateVisual().ok()?;
             let ui = device.CreateVisual().ok()?;
             root.AddVisual(&ui, true, None).ok()?;
-            Some(Composition { device, target, root, ui, layers: AtomicUsize::new(0), shown: AtomicBool::new(false) })
+            let layers = AtomicUsize::new(0);
+            Some(Composition { device, target, root, ui, layers, whole, shown: AtomicBool::new(false) })
         }
     }
 
@@ -110,12 +119,31 @@ impl CompositionSlot {
     fn get_or_make(&self, hwnd: HWND) -> Option<Arc<Composition>> {
         let mut slot = self.0.lock().unwrap_or_else(|e| e.into_inner());
         if slot.is_none() {
-            *slot = Composition::new(hwnd).map(Arc::new);
+            *slot = Composition::new(hwnd, false).map(Arc::new);
             if slot.is_none() {
                 crate::system::log("kompoz: Windows: no DirectComposition target for the window: no native layer");
             }
         }
         slot.clone()
+    }
+
+    /// (stage 20) The window shown through DirectComposition whole, from now on (a transparent window, made without a
+    /// redirection surface): whether its tree could be made (none: DirectComposition isn't there, as under wine).
+    pub(super) fn make_whole(&self, hwnd: HWND) -> bool {
+        let made = Composition::new(hwnd, true).map(Arc::new);
+        let whole = made.is_some();
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = made;
+        whole
+    }
+
+    /// The window's tree let go of (the window closed).
+    pub(super) fn clear(&self) {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).take();
+    }
+
+    /// Whether the window is shown through DirectComposition whole ([`make_whole`](Self::make_whole)).
+    pub(super) fn whole(&self) -> bool {
+        self.get().is_some_and(|c| c.whole)
     }
 
     /// The window's frames' sink (the render thread's).
@@ -369,7 +397,11 @@ impl CompositionSink {
 
 impl FrameSink for CompositionSink {
     fn active(&mut self) -> bool {
-        self.slot.get().is_some_and(|c| c.layers.load(Ordering::Acquire) > 0)
+        self.slot.get().is_some_and(|c| c.whole || c.layers.load(Ordering::Acquire) > 0)
+    }
+
+    fn only(&mut self) -> bool {
+        self.slot.whole()
     }
 
     fn shared_targets(&mut self, luid: Option<[u8; 8]>, width: i32, height: i32, bgra: bool) -> Vec<usize> {
@@ -466,4 +498,13 @@ impl Drop for CompositionSink {
     fn drop(&mut self) {
         self.drop_shared();
     }
+}
+
+/// (stage 20) Whether DirectComposition makes a device here (Windows 8.1 and later; not wine's): asked once, before
+/// a transparent window is made — made for DirectComposition (WS_EX_NOREDIRECTIONBITMAP, which can't be changed
+/// after) or layered.
+pub(super) fn available() -> bool {
+    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    // SAFETY: a device of our own, let go of at once.
+    *AVAILABLE.get_or_init(|| unsafe { DCompositionCreateDevice2::<_, IDCompositionDesktopDevice>(None).is_ok() })
 }

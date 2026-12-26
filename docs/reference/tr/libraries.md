@@ -57,7 +57,7 @@ kompoz = { version = "0.4", features = ["material3", "test"] }
 
 ## Kotlin sözdizimi
 
-Uygulamalar KompozR'ı Kotlin sözdizimiyle de yazar (`kompoz_file!`, `kompoz! { … }`). Kotlin ön ucunun bir kütüphane hakkında bildiği, paketin içinde manifestin yanında gönderilen **dizin parçalarıdır**: `kompoz-index/kotlin.txt` (ögeleri, Kotlin adları, parametreleri ve varsayılanları) ve `kompoz-index/macros.txt` (makroların yeniden yazdıkları). Ön uç bunları derlerken uygulamanın bağımlılıklarında bulur.
+Uygulamalar KompozR'ı Kotlin sözdizimiyle de yazar (`kompoz_file!`, `kompoz! { … }`). Kotlin ön ucunun bir kütüphane hakkında bildiği, paketin içinde manifestin yanında gönderilen **dizin parçalarıdır**: `kompoz-index/kotlin.txt` (ögeleri, Kotlin adları, parametreleri ve varsayılanları) ve `kompoz-index/macros.txt` (makroların yeniden yazdıkları). Ön uç bunları derlerken uygulamanın bağımlılıklarında, cargo'nun okuduğu dosyalardan bulur — `Cargo.lock`, manifestler, cargo'nun yapılandırması (`[patch]` yolları ve `cargo vendor`'ın dizin kaynakları) ve cargo'nun indirdiği paketler —; hiçbir şey çalıştırmaz (derleyicinin sürecinde `cargo metadata` yok). Bir uygulamanın bağımlılığı olarak derlenen bir kütüphane, uygulamanın kilit dosyasını okur.
 
 - **Kotlin paketini `kotlin.txt` içinde bildirin.** `crate` satırından sonra tek bir kayıt (alanları, her kayıtta olduğu gibi, sekmeyle ayrılır): `kotlin-package`, paket ve paketin ait olduğu Rust modülü; crate'in kendi paketi için modül boş bırakılır. Bir modül kendi başına bir paket olabilir: modülün yoluyla (`month`, `month::grid`) bir kayıt daha. Kaydı olmayan bir modül, üstündeki en yakın paketin altında Rust yoluyla içe aktarılır (`com.example.calendar.month.grid`).
 

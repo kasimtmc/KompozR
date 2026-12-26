@@ -761,6 +761,32 @@ impl Gen<'_, '_> {
     /// (stage 16 K6) The pattern of an API enum's variant a Kotlin type names — a case of a sealed type the API has as
     /// an enum (`DragData.Text`: `DragData::Text { .. }`, whatever the variant holds) —; none for another type.
     pub(crate) fn api_variant_pattern(&self, ty: &Type, span: proc_macro2::Span) -> Option<TokenStream> {
+        let item = self.api_variant(ty)?;
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        Some(quote_spanned!(span=> #e::#v { .. }))
+    }
+
+    /// (stage 20) A value smart-cast to an API enum's variant (a local narrowed by `is`, see
+    /// [`Gen::api_variant_pattern`]): its field `name` by its Kotlin name (`command.text` of an
+    /// `EditCommand.CommitText`), the variant's field bound by a `match` and cloned, of the field's type.
+    pub(crate) fn variant_field(&mut self, receiver: &Expr, name: &Ident, loc: Loc) -> Option<Out> {
+        let ExprKind::Name(n) = &receiver.kind else { return None };
+        let local = self.local(&n.name)?;
+        let item = local.variant?;
+        let p = item.params.iter().find(|p| p.kotlin == name.name)?;
+        let span = self.span(loc);
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        let f = ident(p.rust, span);
+        let value = ident(&local.rust, span);
+        let ts = quote_spanned!(span=> match &#value {
+            #e::#v { #f, .. } => ::core::clone::Clone::clone(#f),
+            _ => ::core::unreachable!(),
+        });
+        Some(Out::plain(ts, Ty::from_rust(p.ty)))
+    }
+
+    /// (stage 20) The API enum's variant a Kotlin type names (see [`Gen::api_variant_pattern`]).
+    pub(crate) fn api_variant(&self, ty: &Type) -> Option<&'static crate::index::Item> {
         let TypeKind::Named(segs) = &ty.kind else { return None };
         let [outer @ .., last] = segs.as_slice() else { return None };
         if outer.is_empty() {
@@ -780,9 +806,7 @@ impl Gen<'_, '_> {
         let owner = crate::index::rust_type(&kotlin)
             .map(str::to_string)
             .unwrap_or_else(|| super::last_segment(&kotlin).to_string());
-        let item = lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)?;
-        let (e, v) = (ident(&owner, span), ident(item.rust, span));
-        Some(quote_spanned!(span=> #e::#v { .. }))
+        lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)
     }
 
     /// `x as T` / `x as? T`: through kt's `KtAs` (a value of `T` itself, or a shared trait object's crate saying which
@@ -1443,6 +1467,10 @@ impl Gen<'_, '_> {
             let ty = Ty::named(if name.name == "dp" { "Dp" } else { "TextUnit" });
             return Out::plain(quote_spanned!(span=> #n.#m()), ty);
         }
+        // ((stage 20) a local smart-cast to an API enum's variant: its field)
+        if !safe && let Some(out) = self.variant_field(receiver, name, loc) {
+            return out;
+        }
         let recv = self.expr(receiver);
         let recv = super::call::int_receiver(receiver, recv, span);
         if safe {
@@ -1659,7 +1687,16 @@ impl Gen<'_, '_> {
             let mi = ident(item.rust, self.span(name.loc));
             // ((stage 17 K8) a type of another crate than the one its name means here — the player's
             // `RepeatMode.ALL`, the prelude's `RepeatMode` the animations' —: by its path)
-            let qi = self.crate_qualified(q, item.krate, qspan).unwrap_or(qi);
+            let aliased = !item.owner.is_empty() && item.owner != q;
+            let qi = if aliased && item.krate == "kompoz_runtime" && item.module.starts_with("kt") {
+                // ((stage 20) a Java type's constant through an alias of its type, `kt::`'s: `DateFormat.SHORT`
+                // (`SimpleDateFormat`'s), by its owner's path)
+                let kt = self.kt(qspan);
+                let owner = ident(item.owner, qspan);
+                quote_spanned!(span=> #kt::#owner)
+            } else {
+                self.crate_qualified(q, item.krate, qspan).unwrap_or(qi)
+            };
             // ((stage 19) a text constant, `Manifest.permission.CAMERA`'s `&'static str`: Kotlin's `String`, taken
             // as a literal is — made one where a `String` goes)
             if item.ret == "&'static str" || item.ret == "&str" {
@@ -1987,7 +2024,7 @@ impl Gen<'_, '_> {
             && !ty.is_nullable()
             && ty.owner().and_then(|o| self.user_class_rust(o)).is_some_and(|c| c.is_dyn())
         {
-            return Out::plain(quote_spanned!(span=> KClass::of_runtime_class((#v).__kz_class())), kclass);
+            return Out::plain(quote_spanned!(span=> { KClass::of_runtime_class((#v).__kz_class()) }), kclass);
         }
         let lent = if matches!(r.kind, ExprKind::This { .. }) && v.to_string() == "self" {
             quote_spanned!(span=> #v)
@@ -1996,7 +2033,9 @@ impl Gen<'_, '_> {
         } else {
             quote_spanned!(span=> &#v)
         };
-        Out::plain(quote_spanned!(span=> KClass::of_value(#lent)), kclass)
+        // (the libraries' types Kotlin names otherwise: their names, registered by each library by linking, the
+        // runtime finds itself — `kt::KtRenamed`)
+        Out::plain(quote_spanned!(span=> { KClass::of_value(#lent) }), kclass)
     }
 
     /// (stage 16 K3) The type argument of a call of a generic class's constructor of one type parameter: written
@@ -3552,6 +3591,17 @@ impl Gen<'_, '_> {
                             Ty::Named("MutableSet".into(), vec![elem])
                         };
                     }
+                    // ((stage 20) Java's `ArrayList`'s constructors: of its type argument where written, else of the
+                    // collection it copies — `ArrayList(names)` a `MutableList<String>` —, an empty one's or one of a
+                    // capacity's told where it is used)
+                    "ArrayList" if !self.user_class_hides_api("ArrayList") => {
+                        let elem = match (type_args, args) {
+                            ([TypeArg::Type { ty, .. }], _) => self.ty_of(ty),
+                            ([], [a]) if a.name.is_none() && !a.spread => self.peek_ty(&a.value).non_null().element(),
+                            _ => Ty::Unknown,
+                        };
+                        return Ty::Named("MutableList".into(), vec![elem]);
+                    }
                     "listOf" | "arrayOf" | "mutableListOf" | "arrayListOf" => {
                         // ((stage 14 FINAL-T) its type argument where written: `listOf<Screen>(…)`)
                         let elem = if let [TypeArg::Type { ty, .. }] = type_args {
@@ -3603,8 +3653,17 @@ impl Gen<'_, '_> {
                     _ => {}
                 }
                 let n_args = args.len() + usize::from(trailing.is_some());
+                // ((stage 20) the user's class of the name where Kotlin's name means it — `Slot(2.5)` in the class
+                // that nests `Slot` — hides the API's functions and constructors of that name: kompoz-runtime's
+                // `linked::Slot` isn't what it makes)
+                let own_class = self.user_class_hides_api(&n.name);
+                let seen = |i: &&crate::index::Item| !own_class || i.krate.is_empty();
                 let named = |i: &&crate::index::Item| {
-                    args.iter().filter_map(|a| a.name.as_ref()).all(|a| i.params.iter().any(|p| p.answers_to(&a.name)))
+                    seen(i)
+                        && args
+                            .iter()
+                            .filter_map(|a| a.name.as_ref())
+                            .all(|a| i.params.iter().any(|p| p.answers_to(&a.name)))
                 };
                 // (a type's constructor: its result, generic or not — `StyleStateKey(false)` a
                 // `StyleStateKey<Boolean>`; before a function of that name the arguments are too few for — `Path()`,
@@ -3632,11 +3691,14 @@ impl Gen<'_, '_> {
                     .or_else(constructor)
                     .or_else(|| free_functions(&n.name).find(|i| i.params.len() >= n_args && named(i)))
                     .or_else(|| free_functions(&n.name).find(named))
-                    .or_else(|| free_functions(&n.name).next())
+                    .or_else(|| free_functions(&n.name).find(seen))
                     // (a generic type's `new`, Kotlin's constructor of it: `MutableStateFlow(listOf(…))`)
                     .or_else(|| {
                         lookup("new").iter().find(|i| {
-                            i.kind == Kind::Function && i.owner == n.name.as_str() && i.params.len() == n_args
+                            i.kind == Kind::Function
+                                && i.owner == n.name.as_str()
+                                && i.params.len() == n_args
+                                && seen(i)
                         })
                     })
                     .map(|i| self.generic_ret(i, type_args, args, trailing))

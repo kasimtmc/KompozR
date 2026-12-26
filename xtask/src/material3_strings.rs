@@ -7,14 +7,14 @@
 //! (`Strings::NavigationMenu`…) and `translation_for(tag)`, a file per Kotlin file, each translation an array of the
 //! texts by id.
 //!
-//! It reads the sources jar and the aar from Gradle's cache or `~/.cache/compose-src/` (crate::jar); `--check`
+//! It reads the sources jar and the aar from Gradle's cache or `~/.cache/compose-src/` (kompoz_api_index::jar); `--check`
 //! converts and compares where they are, and says it skipped where they aren't (a failure with
 //! `KOMPOZ_COMPOSE_SOURCES_REQUIRED=1`, as on CI).
 
 use crate::compose_l10n::{Extra, Spec, convert};
 use crate::compose_ui_strings::{flatten, unquote};
-use crate::jar::Jar;
-use crate::xml;
+use kompoz_api_index::jar::Jar;
+use kompoz_api_index::xml;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -52,7 +52,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
             "no {GROUP}:{ARTIFACT}:{VERSION} sources jar or {AAR_GROUP}:{AAR_ARTIFACT}:{AAR_VERSION} aar in Gradle's \
              cache or ~/.cache/compose-src"
         );
-        return crate::jar::missing("material3-strings", &missing, check);
+        return kompoz_api_index::jar::missing("material3-strings", &missing, check);
     };
     let jar = Jar::open(&jar)?;
     let extra = extra_texts(&Jar::open(&aar)?)?;

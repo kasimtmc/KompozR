@@ -28,6 +28,8 @@ workspace = true
 
 [dependencies]
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+# (a path's MIME type: KompozR's one table)
+kompoz-mime = { path = "../kompoz-mime", version = "0.4.0" }
 # (the app's texts — a dialog's title where the request has none —, the web's page through the core's hooks)
 kompoz-platform = { path = "../../core/kompoz-platform", version = "0.4.0", default-features = false, features = ["platform"] }
 # (the libraries' registry, its installers; D-Bus, JNI, Win32's helpers, the catch of Objective-C exceptions)

@@ -118,6 +118,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `core` | text | A library's and a tool's: the core releases it works with, in Cargo's requirement syntax (`"0.3.0"`, `">=0.3, <0.5"`). Its dependencies on the core's crates ask for the same. Not a core crate's |
 | `android` | table | Its Android module, beside its crate: |
 | `android.module` | text | the module's directory beside the manifest (`android`) |
+| `android.project` | text | the module's Gradle project path (`:kompoz`, kompoz-platform's, the one the libraries' modules compile against); else `:` and the crate's name. An app's Gradle settings and the kompoz tool include the module of every crate of the app's build that declares `android.module` |
 | `android.namespace` | text | the module's namespace, its Kotlin package (`dev.kompozr.media`; a third party's in its own domain) |
 | `android.min-sdk` | whole number | the lowest Android SDK level it runs on |
 | `android.compile-sdk` | whole number | the SDK level it is compiled against |
@@ -132,5 +133,13 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `system.files` | texts | the files loaded (`libmpv.so.2`, `libmpv-2.dll`) |
 | `system.required` | true or false | whether the package fails without it (else it says it is unavailable, or falls back) |
 | `system.note` | text | what else to know (the plugins it needs, what a newer version gains) |
+| `system.license` | text | its licence (SPDX: `LGPL-2.1-or-later`): the app's licence report (`kompoz package`'s `licenses/`) lists it where the app links the package |
+| `system.shipped` | text | the prebuilt package (one of `prebuilt`'s) that has it (`libmpv`, `gstreamer-core`): shipped with the app where it is installed for the target, and what `kompoz doctor` looks for where the system hasn't the library; without it the library is the system's alone |
+| `prebuilt` | table | the kompoz tool's prebuilt packages it needs, by platform: `linux`, `windows`, `macos`, `android`, `web`, each an array of the packages' names (`linux = ["gstreamer-core", "gstreamer-base"]`); `kompoz add` installs them, `kompoz dev` and the packages use them |
+| `prebuilt.linux` | texts | those on Linux |
+| `prebuilt.windows` | texts | those on Windows |
+| `prebuilt.macos` | texts | those on macOS |
+| `prebuilt.android` | texts | those on Android |
+| `prebuilt.web` | texts | those on the web |
 
 The guide's part 1 ("Versions and compatibility") says how the core requirement, the tested set and the compatibility matrix work together.

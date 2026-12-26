@@ -6,6 +6,17 @@
 //! tested). Skipped where GStreamer, an H.264 decoder or encoder, an AAC encoder or mp4mux is missing, unless
 //! `KOMPOZ_GSTREAMER_REQUIRED=1`.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 #[cfg(target_os = "linux")]
 mod linux {
     use kompoz_media::linux::LinuxExport;

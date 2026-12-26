@@ -1,0 +1,427 @@
+//! Compose 1.12's new text context menu (`KompozFoundationFlags::is_new_context_menu_enabled`) and smart selection
+//! (`is_smart_selection_enabled`): the selection containers' and text fields' items, an app's own added by
+//! `append_text_context_menu_components` and taken away by `filter_text_context_menu_components`, shown by a right
+//! click in the dropdown (KompozR's, Compose for desktop's look, or an app's provider) and by a touch selection in the
+//! toolbar (the host's text toolbar, or an app's provider); a long press's or a double click's selection grown to
+//! the URL, email address or phone number it is in. The flags are global: each test sets them and puts them back.
+//! Numbers in px (density 1; the test font's characters 8 px wide at 16 sp).
+
+#![allow(non_snake_case, non_upper_case_globals)]
+
+mod common;
+
+use common::*;
+use kompoz_foundation::prelude::*;
+use kompoz_foundation::text::context_menu::ShowTextContextMenuFuture;
+use kompoz_graphics::*;
+use kompoz_runtime::*;
+use kompoz_test::*;
+use kompoz_text::{TextRange, TextStyle};
+use kompoz_ui::input::{PointerButton, PointerType};
+use kompoz_ui::platform::{LocalTextToolbar, PlatformCallbacks, TextToolbar, TextToolbarAction, TextToolbarStatus};
+use kompoz_ui::*;
+use std::cell::{Cell, RefCell};
+use std::rc::Rc;
+
+fn at(x: f32, y: f32) -> Offset {
+    Offset::new(x, y)
+}
+
+fn style() -> TextStyle {
+    TextStyle { font_size: 16.sp(), ..TextStyle::Default }
+}
+
+/// The flags as a test wants them, put back as it ends.
+struct Flags;
+
+impl Flags {
+    fn set(new_menu: bool, smart_selection: bool) -> Flags {
+        KompozFoundationFlags::set_is_new_context_menu_enabled(new_menu);
+        KompozFoundationFlags::set_is_smart_selection_enabled(smart_selection);
+        Flags
+    }
+}
+
+impl Drop for Flags {
+    fn drop(&mut self) {
+        KompozFoundationFlags::set_is_new_context_menu_enabled(false);
+        KompozFoundationFlags::set_is_smart_selection_enabled(true);
+    }
+}
+
+#[derive(Default)]
+struct ClipboardPlatform {
+    clipboard: RefCell<Option<String>>,
+}
+
+impl PlatformCallbacks for ClipboardPlatform {
+    fn get_clip_entry(&self) -> Option<kompoz_ui::clipboard::ClipEntry> {
+        self.clipboard.borrow().clone().map(kompoz_ui::clipboard::ClipEntry::with_plain_text)
+    }
+    fn set_clip_entry(&self, entry: Option<kompoz_ui::clipboard::ClipEntry>) {
+        *self.clipboard.borrow_mut() = entry.and_then(|e| e.read_plain_text());
+    }
+}
+
+fn bounds(rule: &KompozTestRule, tag: &str) -> Rect {
+    rule.on_node_with_tag(tag).fetch_semantics_node().bounds_in_root()
+}
+
+fn secondary_click(rule: &KompozTestRule, p: Offset) {
+    rule.host().mouse_button(p, -1, PointerButton::Secondary, true);
+    rule.host().mouse_button(p, -1, PointerButton::Secondary, false);
+    rule.wait_for_idle();
+}
+
+fn escape(rule: &KompozTestRule) {
+    rule.host().key_down(kompoz_ui::input::Key::Escape, kompoz_ui::input::KeyModifiers::None);
+    rule.host().key_up(kompoz_ui::input::Key::Escape, kompoz_ui::input::KeyModifiers::None);
+    rule.wait_for_idle();
+}
+
+/// Mouse clicks at `p`, `n` in a row, after a pause that ends a previous series.
+fn clicks(rule: &KompozTestRule, p: Offset, n: usize) {
+    rule.advance_time_by(500);
+    for _ in 0..n {
+        rule.host().pointer_down(p, -1, 0, PointerType::Mouse);
+        rule.host().pointer_up(p, -1, 0);
+    }
+    rule.wait_for_idle();
+}
+
+fn long_press(rule: &KompozTestRule, p: Offset) {
+    rule.host().pointer_down(p, -1, 0, PointerType::Touch);
+    rule.advance_time_by(500);
+    rule.host().pointer_up(p, -1, 0);
+    rule.wait_for_idle();
+}
+
+/// The labels of the menu's items, in order (a separator: "|").
+fn labels(data: &TextContextMenuData) -> Vec<String> {
+    data.components
+        .iter()
+        .map(|c| match c {
+            TextContextMenuComponent::Item(item) => item.label.clone(),
+            TextContextMenuComponent::Separator => "|".to_string(),
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+
+fn selection_container_menu_has_the_apps_items_filtered() {
+    // A selection container's menu (copy, select all), with an app's item added around it and select all filtered
+    // out: shown by a right click in KompozR's dropdown, the item run and the menu closed.
+    let _flags = Flags::set(true, true);
+    let searched: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+    let s = searched.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let s = s.clone();
+            SelectionContainer(
+                modifier = Modifier
+                    .append_text_context_menu_components(move |scope: &mut TextContextMenuBuilderScope| {
+                        let s = s.clone();
+                        scope.separator();
+                        named_args!(scope.item(
+                            key = TextContextMenuKey::from("search"),
+                            label = "Search",
+                            on_click = move |session: &dyn TextContextMenuSession| {
+                                s.borrow_mut().push("search".into());
+                                session.close();
+                            },
+                        ));
+                    })
+                    .filter_text_context_menu_components(|c: &TextContextMenuComponent| {
+                        c.key() != TextContextMenuKey::SelectAll
+                    }),
+                content = || BasicText("seçilir metin", modifier = Modifier.test_tag("metin"), style = style()),
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    let platform = Rc::new(ClipboardPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    let word = at(bounds(&rule, "metin").left + 4.0, bounds(&rule, "metin").center().y);
+    clicks(&rule, word, 2);
+    secondary_click(&rule, word);
+    assert_eq!(rule.host().overlay_count(), 1);
+    rule.on_node_with_text("Copy").assert_is_enabled();
+    rule.on_node_with_text("Search").assert_is_enabled();
+    assert!(!rule.on_node_with_text("Select all").exists());
+    rule.on_node_with_text("Search").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(*searched.borrow(), ["search"]);
+    assert_eq!(rule.host().overlay_count(), 0);
+    secondary_click(&rule, word);
+    rule.on_node_with_text("Copy").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(platform.clipboard.borrow().as_deref(), Some("seçilir"));
+    assert_eq!(rule.host().overlay_count(), 0);
+}
+
+/// A dropdown provider of the app's: what it is given to show.
+#[derive(Default)]
+struct RecordingProvider {
+    shown: RefCell<Vec<Vec<String>>>,
+}
+
+impl TextContextMenuProvider for RecordingProvider {
+    fn show_text_context_menu(&self, data_provider: Rc<dyn TextContextMenuDataProvider>) -> ShowTextContextMenuFuture {
+        self.shown.borrow_mut().push(labels(&data_provider.data()));
+        Box::pin(async {})
+    }
+}
+
+fn text_fields_menus_and_an_apps_dropdown_provider() {
+    // A state-based field's menu (cut, copy, paste, select all, between separators), and a value-based field's, given
+    // to the app's dropdown provider; then KompozR's dropdown runs the field's items.
+    let _flags = Flags::set(true, true);
+    let provider = Rc::new(RecordingProvider::default());
+    let state = TextFieldState::new("merhaba dünya");
+    let value = mutable_state_of(kompoz_text::TextFieldValue::from_text("eski metin", TextRange::Zero, None));
+    let use_app_provider = mutable_state_of(true);
+    let (p, f, v, u) = (provider.clone(), state.clone(), value.clone(), use_app_provider.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (f, v) = (f.clone(), v.clone());
+            let fields = move || {
+                let (f, v) = (f.clone(), v.clone());
+                Column(
+                    modifier =
+                        Modifier.append_text_context_menu_components(|scope: &mut TextContextMenuBuilderScope| {
+                            scope.item(
+                                TextContextMenuKey::from("dictionary"),
+                                "Look up",
+                                |_: &dyn TextContextMenuSession| {},
+                            );
+                        }),
+                    content = move || {
+                        BasicTextField(f.clone(), modifier = Modifier.width(300.dp()).test_tag("alan"));
+                        let v2 = v.clone();
+                        BasicTextFieldValue(
+                            v.get(),
+                            move |it: kompoz_text::TextFieldValue| v2.set(it),
+                            modifier = Modifier.width(300.dp()).test_tag("eski"),
+                        );
+                    },
+                );
+            };
+            if u.get() {
+                let provider: Option<Rc<dyn TextContextMenuProvider>> = Some(p.clone());
+                KompozitionLocalProvider(&[LocalTextContextMenuDropdownProvider.provides(provider)], fields);
+            } else {
+                fields();
+            }
+        }),
+        IntSize::new(400, 400),
+    );
+    let platform = Rc::new(ClipboardPlatform::default());
+    *platform.clipboard.borrow_mut() = Some("pano".into());
+    rule.host().set_callbacks(platform.clone());
+    let alan = bounds(&rule, "alan");
+    secondary_click(&rule, alan.center());
+    assert_eq!(rule.host().overlay_count(), 0);
+    assert_eq!(*provider.shown.borrow(), [["Cut", "Copy", "Paste", "Select all", "|", "Look up"]]);
+    let eski = bounds(&rule, "eski");
+    secondary_click(&rule, eski.center());
+    assert_eq!(provider.shown.borrow()[1], ["Cut", "Copy", "Paste", "Select all", "|", "Look up"]);
+    // KompozR's dropdown: the field's items run (select all, then copy keeping the selection).
+    use_app_provider.set(false);
+    rule.wait_for_idle();
+    secondary_click(&rule, alan.center());
+    assert_eq!(rule.host().overlay_count(), 1);
+    rule.on_node_with_text("Cut").assert_is_not_enabled();
+    rule.on_node_with_text("Paste").assert_is_enabled();
+    rule.on_node_with_text("Look up").assert_is_enabled();
+    rule.on_node_with_text("Select all").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(state.selection(), TextRange::new(0, "merhaba dünya".len()));
+    secondary_click(&rule, alan.center());
+    rule.on_node_with_text("Copy").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(platform.clipboard.borrow().as_deref(), Some("merhaba dünya"));
+    secondary_click(&rule, eski.center());
+    rule.on_node_with_text("Select all").perform_click();
+    rule.wait_for_idle();
+    assert_eq!(value.peek().selection(), TextRange::new(0, "eski metin".len()));
+    secondary_click(&rule, eski.center());
+    rule.on_node_with_text("Cut").perform_click();
+    rule.wait_for_idle();
+    assert!(value.peek().text().is_empty());
+    assert_eq!(platform.clipboard.borrow().as_deref(), Some("eski metin"));
+    escape(&rule);
+}
+
+#[derive(Default)]
+struct RecordingToolbar {
+    shows: Cell<usize>,
+    status: Cell<Option<TextToolbarStatus>>,
+    copy: RefCell<TextToolbarAction>,
+    select_all: RefCell<TextToolbarAction>,
+}
+
+impl TextToolbar for RecordingToolbar {
+    fn show_menu(
+        &self,
+        _rect: Rect,
+        on_copy_requested: TextToolbarAction,
+        _on_paste_requested: TextToolbarAction,
+        _on_cut_requested: TextToolbarAction,
+        on_select_all_requested: TextToolbarAction,
+        _on_autofill_requested: TextToolbarAction,
+    ) {
+        self.shows.set(self.shows.get() + 1);
+        *self.copy.borrow_mut() = on_copy_requested;
+        *self.select_all.borrow_mut() = on_select_all_requested;
+        self.status.set(Some(TextToolbarStatus::Shown));
+    }
+    fn hide(&self) {
+        self.status.set(Some(TextToolbarStatus::Hidden));
+    }
+    fn status(&self) -> TextToolbarStatus {
+        self.status.get().unwrap_or(TextToolbarStatus::Hidden)
+    }
+}
+
+fn touch_selection_shows_the_platform_toolbar() {
+    // A long press in a selection container: the toolbar of the new menu is the host's text toolbar, its copy and
+    // select all items the menu's (an app's own item isn't one of the platform toolbar's); copy copies and hides
+    // it. A long press in a state-based field and in a value-based one: their toolbars too.
+    let _flags = Flags::set(true, false);
+    let toolbar = Rc::new(RecordingToolbar::default());
+    let field = TextFieldState::new("merhaba dünya");
+    let value = mutable_state_of(kompoz_text::TextFieldValue::from_text("eski metin", TextRange::Zero, None));
+    let (t, f, v) = (toolbar.clone(), field.clone(), value.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let t: Rc<dyn TextToolbar> = t.clone();
+            let (f, v) = (f.clone(), v.clone());
+            KompozitionLocalProvider(&[LocalTextToolbar.provides_unequal(t)], move || {
+                let (f, v) = (f.clone(), v.clone());
+                Column(
+                    content = move || {
+                        SelectionContainer(
+                            content =
+                                || BasicText("seçilir metin", modifier = Modifier.test_tag("metin"), style = style()),
+                        );
+                        BasicTextField(
+                            f.clone(),
+                            modifier = Modifier.width(300.dp()).test_tag("alan"),
+                            text_style = style(),
+                        );
+                        let v2 = v.clone();
+                        BasicTextFieldValue(
+                            v.get(),
+                            move |it: kompoz_text::TextFieldValue| v2.set(it),
+                            modifier = Modifier.width(300.dp()).test_tag("eski"),
+                            text_style = style(),
+                        );
+                    },
+                );
+            });
+        }),
+        IntSize::new(400, 400),
+    );
+    let platform = Rc::new(ClipboardPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    let word = at(bounds(&rule, "metin").left + 4.0, bounds(&rule, "metin").center().y);
+    long_press(&rule, word);
+    assert!(toolbar.shows.get() >= 1);
+    assert_eq!(toolbar.status(), TextToolbarStatus::Shown);
+    assert!(toolbar.select_all.borrow().is_some());
+    let copy = toolbar.copy.borrow().clone().expect("copy offered");
+    copy();
+    rule.wait_for_idle();
+    assert_eq!(platform.clipboard.borrow().as_deref(), Some("seçilir"));
+    assert_eq!(toolbar.status(), TextToolbarStatus::Hidden);
+    let alan = bounds(&rule, "alan");
+    long_press(&rule, at(alan.left + 4.0, alan.top + 8.0));
+    assert_eq!(field.selection(), TextRange::new(0, "merhaba".len()));
+    assert_eq!(toolbar.status(), TextToolbarStatus::Shown);
+    let copy = toolbar.copy.borrow().clone().expect("copy offered");
+    copy();
+    rule.wait_for_idle();
+    assert_eq!(platform.clipboard.borrow().as_deref(), Some("merhaba"));
+    let eski = bounds(&rule, "eski");
+    long_press(&rule, at(eski.left + 4.0, eski.top + 8.0));
+    assert_eq!(value.peek().selection(), TextRange::new(0, "eski".len()));
+    assert_eq!(toolbar.status(), TextToolbarStatus::Shown);
+    let select_all = toolbar.select_all.borrow().clone().expect("select all offered");
+    select_all();
+    rule.wait_for_idle();
+    assert_eq!(value.peek().selection(), TextRange::new(0, "eski metin".len()));
+}
+
+fn smart_selection_grows_to_the_entity() {
+    // A double click on a URL's word selects the URL; a long press in a field on an email address's word, the
+    // address; smart selection off: the word only.
+    let _flags = Flags::set(false, true);
+    let field = TextFieldState::new("yaz: ada@example.com");
+    let f = field.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let f = f.clone();
+            Column(
+                content = move || {
+                    SelectionContainer(
+                        content = || {
+                            BasicText(
+                                "bak www.example.com sonra",
+                                modifier = Modifier.test_tag("metin"),
+                                style = style(),
+                            )
+                        },
+                    );
+                    BasicTextField(
+                        f.clone(),
+                        modifier = Modifier.width(300.dp()).test_tag("alan"),
+                        text_style = style(),
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    let platform = Rc::new(ClipboardPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    let metin = bounds(&rule, "metin");
+    // "example" starts at character 8.
+    let example = at(metin.left + 8.0 * 9.0 + 2.0, metin.center().y);
+    clicks(&rule, example, 2);
+    // (what is selected, copied with the container's menu)
+    secondary_click(&rule, example);
+    rule.on_node_with_text("Copy").assert_is_enabled().perform_click();
+    rule.wait_for_idle();
+    assert_eq!(platform.clipboard.borrow().as_deref(), Some("www.example.com"));
+    let alan = bounds(&rule, "alan");
+    let address = at(alan.left + 8.0 * 10.0 + 2.0, alan.top + 8.0);
+    long_press(&rule, address);
+    assert_eq!(field.selection(), TextRange::new(5, "yaz: ada@example.com".len()));
+}
+
+fn smart_selection_off_selects_the_word() {
+    let _flags = Flags::set(false, false);
+    let field = TextFieldState::new("yaz: ada@example.com");
+    let f = field.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            BasicTextField(f.clone(), modifier = Modifier.width(300.dp()).test_tag("alan"), text_style = style());
+        }),
+        IntSize::new(400, 400),
+    );
+    rule.host().set_callbacks(Rc::new(ClipboardPlatform::default()));
+    let alan = bounds(&rule, "alan");
+    clicks(&rule, at(alan.left + 8.0 * 10.0 + 2.0, alan.top + 8.0), 2);
+    let selection = field.selection();
+    // (the word clicked, "example.com", not the address)
+    assert_eq!(selection, TextRange::new(9, "yaz: ada@example.com".len()));
+}
+
+tests!(
+    selection_container_menu_has_the_apps_items_filtered,
+    text_fields_menus_and_an_apps_dropdown_provider,
+    touch_selection_shows_the_platform_toolbar,
+    smart_selection_grows_to_the_entity,
+    smart_selection_off_selects_the_word,
+);

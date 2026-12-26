@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- KompozR draws with Vulkan 1.1 (Android 10, the app's minSdk, has it on every 64-bit device it launched on). -->
     <uses-feature
@@ -10,27 +9,8 @@
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
-    <!-- AsyncImage loads images from the network when asked to. -->
-    <uses-permission android:name="android.permission.INTERNET" />
-    <!-- (stage 20) The authentication prompt's USE_BIOMETRIC, the haptics engine's VIBRATE, the camera's CAMERA (QrScanner
-         asks for it at run time; the app runs without a camera), the notifications' POST_NOTIFICATIONS and their long
-         jobs' FOREGROUND_SERVICE and FOREGROUND_SERVICE_DATA_SYNC, … are the KompozR libraries' own modules' (merged
-         in). -->
-    <!-- (stage 19) The permissions section's (rememberMultiplePermissionsState): the microphone and the location,
-         asked at run time beside the camera and the notifications; all files access (granted in the system's
-         settings: Play lets only file managers, backup and antivirus apps and the like declare it). -->
-    <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
-    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
-    <uses-permission
-        android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="ScopedStorage" />
-    <uses-permission
-        android:name="android.permission.READ_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
-    <uses-permission
-        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
-        android:maxSdkVersion="29" />
+    <!-- The app's permissions are its KompozR modules' (merged in) and, for the showcase alone, its own:
+         src/showcase/AndroidManifest.xml (app/build.gradle.kts). -->
 
     <!-- Back's callbacks (KompozBack) on Android 13+, its predictive gesture on 14+. Cleartext HTTP to the loopback
          address alone (the media check's server: res/xml/network_security_config.xml). -->

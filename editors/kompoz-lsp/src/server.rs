@@ -19,16 +19,26 @@
 //!
 //! Translations run a moment after the last change (or at once when a request needs them); a document's change
 //! makes the open documents of its crate due too (its declarations are their module table's).
+//!
+//! `shutdown` is answered at once: rust-analyzer (and the shadow's) is told, nothing is waited for; every request
+//! after it but `exit` is refused (`InvalidRequest`), notifications are dropped, and no rust-analyzer is started
+//! again. At `exit` (or the editor's stream's end, or the server dropped) both rust-analyzers are told `exit`, waited
+//! for until one deadline ([`crate::process::EXIT_GRACE`]), killed if still running then, and the shadow's worker is
+//! waited for until the same deadline: the server is gone before an editor gives up on it.
 
 use crate::bridge::{Bridge, Reply};
 use crate::doc::{Doc, Lang};
 use crate::json::Json;
+use crate::process::{self, Process};
 use crate::{compat, kotlin, rpc, tokens, workspace};
 use kompoz_api_index::compat::graph;
 use std::collections::HashMap;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+
+/// LSP's error code for a request the server can't take now (after `shutdown`).
+const INVALID_REQUEST: i64 = -32600;
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::time::{Duration, Instant};
@@ -111,6 +121,8 @@ pub struct Server {
     /// rust-analyzer's requests to the editor, by the id the editor sees: their own id.
     analyzer_requests: HashMap<String, Json>,
     shut_down: bool,
+    /// Its children stopped (at `exit`, the editor's stream's end, or dropped): done once.
+    closed: bool,
     /// When the due translations run.
     due: Option<Instant>,
     bridge: Option<Box<dyn Bridge>>,
@@ -166,6 +178,7 @@ impl Server {
             pending: HashMap::new(),
             analyzer_requests: HashMap::new(),
             shut_down: false,
+            closed: false,
             due: None,
             bridge: None,
             previews: false,
@@ -211,7 +224,7 @@ impl Server {
                     }
                 }
                 Event::EditorClosed => {
-                    self.stop_analyzer();
+                    self.close();
                     return 1;
                 }
                 Event::Analyzer(m) => self.on_analyzer(m),
@@ -231,9 +244,9 @@ impl Server {
 
     // ---- rust-analyzer ---------------------------------------------------------------------------------------
 
-    /// Whether there is (or will be) a rust-analyzer: started now when it wasn't yet.
+    /// Whether there is (or will be) a rust-analyzer: started now when it wasn't yet (never after `shutdown`).
     fn analyzer_available(&mut self) -> bool {
-        if matches!(self.analyzer, Analyzer::Idle) {
+        if matches!(self.analyzer, Analyzer::Idle) && !self.shut_down && !self.closed {
             self.start_analyzer();
         }
         matches!(self.analyzer, Analyzer::Starting { .. } | Analyzer::Ready { .. })
@@ -353,22 +366,52 @@ impl Server {
         }
     }
 
-    fn stop_analyzer(&mut self) {
+    /// rust-analyzer's process, taken (none after).
+    fn take_analyzer(&mut self) -> Option<Process> {
         match std::mem::replace(&mut self.analyzer, Analyzer::Gone) {
-            Analyzer::Starting { mut child, tx, .. } | Analyzer::Ready { mut child, tx } => {
-                let _ = tx.send(rpc::notification("exit", Json::Null));
-                drop(tx);
-                let deadline = Instant::now() + Duration::from_secs(5);
-                while Instant::now() < deadline {
-                    if let Ok(Some(_)) = child.try_wait() {
-                        return;
-                    }
-                    std::thread::sleep(Duration::from_millis(50));
-                }
-                let _ = child.kill();
-                let _ = child.wait();
+            Analyzer::Starting { child, tx, .. } | Analyzer::Ready { child, tx } => Some(Process::new(child, tx)),
+            _ => None,
+        }
+    }
+
+    fn stop_analyzer(&mut self) {
+        let procs: Vec<Process> = self.take_analyzer().into_iter().collect();
+        process::stop_all(procs, Instant::now() + process::EXIT_GRACE);
+    }
+
+    /// The editor shuts the server down: rust-analyzer and the bridge told, nothing waited for (rust-analyzer's
+    /// answer is dropped: no request of the server's waits on it).
+    fn shutdown(&mut self) {
+        self.shut_down = true;
+        self.due = None;
+        if let Some(b) = self.bridge.as_mut() {
+            b.shutdown();
+        }
+        let id = self.take_id();
+        if let Analyzer::Starting { tx, .. } | Analyzer::Ready { tx, .. } = &self.analyzer {
+            // (straight to it, past a queue waiting for its `initialize`)
+            let _ = tx.send(rpc::request(id, "shutdown", Json::Null));
+        }
+    }
+
+    /// The server's children stopped, once: both rust-analyzers told `exit` and waited for until one deadline
+    /// (killed after it), the bridge's threads waited for until the same deadline.
+    pub fn close(&mut self) {
+        if self.closed {
+            return;
+        }
+        self.closed = true;
+        let deadline = Instant::now() + process::EXIT_GRACE;
+        let mut procs: Vec<Process> = self.take_analyzer().into_iter().collect();
+        if let Some(b) = self.bridge.as_mut() {
+            if !self.shut_down {
+                b.shutdown();
             }
-            _ => {}
+            procs.extend(b.processes());
+        }
+        process::stop_all(procs, deadline);
+        if let Some(b) = self.bridge.as_mut() {
+            b.join(deadline);
         }
     }
 
@@ -449,6 +492,13 @@ impl Server {
     /// Handles the editor's message; `Some(code)` to exit with.
     fn on_editor(&mut self, m: Json) -> Option<i32> {
         let method = m["method"].str().to_string();
+        if self.shut_down && method != "exit" {
+            // (LSP: after `shutdown` only `exit`; a request is refused, anything else dropped)
+            if !method.is_empty() && m.has("id") {
+                self.to_editor(rpc::error(m["id"].clone(), INVALID_REQUEST, "the server is shut down"));
+            }
+            return None;
+        }
         if method.is_empty() {
             // (an answer to rust-analyzer's request)
             if let Some(id) = self.analyzer_requests.remove(&m["id"].dump()) {
@@ -481,19 +531,11 @@ impl Server {
             }
             "initialized" => {}
             "shutdown" => {
-                self.shut_down = true;
-                if let Some(b) = self.bridge.as_mut() {
-                    b.shutdown();
-                }
-                let id = m["id"].clone();
-                if matches!(self.analyzer, Analyzer::Starting { .. } | Analyzer::Ready { .. }) {
-                    self.analyzer_request("shutdown", Json::Null, move |s, _| s.respond(&id, Json::Null));
-                } else {
-                    self.respond(&id, Json::Null);
-                }
+                self.shutdown();
+                self.respond(&m["id"], Json::Null);
             }
             "exit" => {
-                self.stop_analyzer();
+                self.close();
                 return Some(if self.shut_down { 0 } else { 1 });
             }
             "$/cancelRequest" => {
@@ -674,7 +716,7 @@ impl Server {
     }
 
     fn schedule(&mut self) {
-        if self.docs.values().any(|d| d.dirty) {
+        if !self.shut_down && self.docs.values().any(|d| d.dirty) {
             self.due = Some(Instant::now() + self.config.delay);
         }
     }
@@ -1220,6 +1262,13 @@ impl Server {
             all.extend(ours);
             s.respond(&id, Json::Array(all));
         });
+    }
+}
+
+impl Drop for Server {
+    /// (a server that didn't get `exit`: its children stopped all the same)
+    fn drop(&mut self) {
+        self.close();
     }
 }
 

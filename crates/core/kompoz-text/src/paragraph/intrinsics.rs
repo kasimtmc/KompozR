@@ -7,6 +7,7 @@
 
 use crate::annotated_string::{Annotation, Range as AnnotatedRange};
 use crate::bidi::BidiParagraph;
+use crate::bullet::Bullet;
 use crate::draw::TextRunStyle;
 use crate::font::{FontFamilyResolver, FontFeature, Typeface, parse_font_feature_settings};
 use crate::intl::{Locale, LocaleList};
@@ -20,7 +21,7 @@ use crate::style::{
     BaselineShift, Hyphens, LineBreak, LineHeightStyle, Linearity, TextAlign, TextDecoration, TextIndent, TextMotion,
 };
 use crate::text_style::TextStyle;
-use kompoz_graphics::{Color, Density, Shadow, TextUnit};
+use kompoz_graphics::{Color, Density, Shadow, Size, TextUnit, TextUnitType};
 use kompoz_runtime::State;
 use kompoz_runtime::timing::{self, Part};
 use std::cell::OnceCell;
@@ -120,6 +121,65 @@ const BOUNDARY: u8 = 1;
 /// Shaping changes if the text is cut there (HarfBuzz's UNSAFE_TO_BREAK on the cluster's glyph).
 const UNSAFE: u8 = 2;
 
+/// A bullet of the paragraph (Compose's CustomBulletSpan, a LeadingMarginSpan): its range, the bullet, its size
+/// (px), the room it and its padding take (rounded, as the span's int margins), and the leading margin it adds
+/// to the lines of the `\n` paragraphs it covers: what of that room the paragraph's first line indent doesn't
+/// give (rounded).
+#[derive(Clone, Debug)]
+pub(crate) struct BulletRoom {
+    pub(crate) range: Range<usize>,
+    pub(crate) bullet: Bullet,
+    pub(crate) size: Size,
+    pub(crate) room: f32,
+    pub(crate) margin: f32,
+}
+
+impl BulletRoom {
+    /// Whether it is on `range` (Android's getSpans of a paragraph: an overlap, or an empty one at its start).
+    pub(crate) fn meets(&self, range: &Range<usize>) -> bool {
+        (self.range.start < range.end && range.start < self.range.end)
+            || (self.range.is_empty() && self.range.start == range.start)
+    }
+}
+
+/// The bullets among `annotations` (Compose's setBulletSpans): their sizes and padding in px — sp through the
+/// density, em of `font_size`, unspecified as `font_size` — and the room the first line indent leaves them; a
+/// bullet of a size in no unit Compose resolves is left out.
+fn bullet_rooms(
+    annotations: &[AnnotatedRange<Annotation>],
+    style: &TextStyle,
+    font_size: f32,
+    density: Density,
+) -> Vec<BulletRoom> {
+    let indent = style.text_indent.map_or(0.0, |i| match i.first_line.unit_type() {
+        TextUnitType::Sp => density.text_to_px(i.first_line),
+        TextUnitType::Em => i.first_line.value() * font_size,
+        TextUnitType::Unspecified => 0.0,
+    });
+    let px = |u: TextUnit| match u.unit_type() {
+        _ if u == TextUnit::Unspecified => Some(font_size),
+        TextUnitType::Sp => Some(density.text_to_px(u)),
+        TextUnitType::Em => Some(u.value() * font_size),
+        TextUnitType::Unspecified => None,
+    };
+    annotations
+        .iter()
+        .filter_map(|a| {
+            let Annotation::Bullet(bullet) = &a.item else { return None };
+            let (width, height, gap) = (px(bullet.width)?, px(bullet.height)?, px(bullet.padding)?);
+            let room = (width + gap).round();
+            let missing = room - indent.round();
+            Some(BulletRoom {
+                range: a.start..a.end,
+                bullet: (**bullet).clone(),
+                size: Size::new(width, height),
+                room,
+                margin: missing.max(0.0),
+            })
+        })
+        .collect()
+}
+
 /// A paragraph's settings, in px (em lengths of the paragraph's font size): its alignment, line breaking, hyphens, locale, indents (rounded up, as Android's LeadingMarginSpan), line height and its style,
 /// whether its first and last lines are padded to the fonts' tallest glyphs, how its text moves.
 #[derive(Clone, Debug)]
@@ -134,9 +194,16 @@ pub(crate) struct ParagraphSettings {
     pub(crate) line_height_style: Option<LineHeightStyle>,
     pub(crate) include_font_padding: bool,
     pub(crate) text_motion: TextMotion,
+    pub(crate) bullets: Vec<BulletRoom>,
 }
 
 impl ParagraphSettings {
+    /// The leading margin bullets add to the lines of the `\n` paragraph on `range` (the margins of every bullet
+    /// on it, summed as Android's leading margin spans are).
+    pub(crate) fn bullet_margin(&self, range: &Range<usize>) -> f32 {
+        self.bullets.iter().filter(|b| b.meets(range)).map(|b| b.margin).sum()
+    }
+
     /// Whether its text is linear (Android's LINEAR_TEXT_FLAG, which Compose sets for Linearity.Linear): its
     /// letter spacing as it is, not in whole pixels.
     pub(crate) fn linear(&self) -> bool {
@@ -197,7 +264,8 @@ impl ParagraphIntrinsics {
         let backend = font_family_resolver.backend();
         let mut typefaces: Vec<(State<Typeface>, Typeface)> = Vec::new();
         let base_drawn = TextRunStyle::resolve(style, &[], density);
-        let settings = settings_of(style, base_drawn.font_size, density);
+        let mut settings = settings_of(style, base_drawn.font_size, density);
+        settings.bullets = bullet_rooms(annotations, style, base_drawn.font_size, density);
         let mut builder = StyleBuilder {
             style,
             density,
@@ -320,14 +388,15 @@ impl ParagraphIntrinsics {
     }
 
     /// The width `range` takes laid out without wrapping (Android's Layout.getDesiredWidth): its widest `\n`
-    /// paragraph, whitespace and tabs included, plus the first line indent.
+    /// paragraph, whitespace and tabs included, plus the first line indent (and the room bullets add to it).
     fn desired_width(&self, range: Range<usize>) -> f32 {
         let text = &self.text[range.clone()];
         let mut widest: f32 = 0.0;
         let mut start = range.start;
         for piece in text.split('\n') {
             let end = start + piece.len();
-            widest = widest.max(self.tabbed_width(start..end) + self.settings.first_indent);
+            let margin = self.settings.bullet_margin(&(start..end + 1));
+            widest = widest.max(self.tabbed_width(start..end) + self.settings.first_indent + margin);
             start = end + 1;
         }
         widest
@@ -702,6 +771,7 @@ fn settings_of(style: &TextStyle, font_size: f32, density: Density) -> Paragraph
         line_height_style: style.line_height_style,
         include_font_padding,
         text_motion: style.text_motion.unwrap_or(TextMotion::Static),
+        bullets: Vec::new(),
     }
 }
 

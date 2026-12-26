@@ -1,8 +1,10 @@
-//! Where a scrollable brings what asks to be seen (Compose's BringIntoViewSpec.kt and its desktop actual): how far
-//! it scrolls for an item at an offset of a size in a container of a size.
+//! Where a scrollable brings what asks to be seen (Compose's BringIntoViewSpec.kt and its Android actual,
+//! BringIntoViewSpec.android.kt): how far it scrolls for an item at an offset of a size in a container of a size;
+//! Android TV's pivot.
 
 use kompoz_animation::{AnimationSpec, spring};
 use kompoz_runtime::KompozitionLocal;
+use kompoz_ui::media_query::{LocalUiMediaScope, ViewingDistance};
 use std::any::Any;
 use std::fmt;
 use std::rc::Rc;
@@ -92,8 +94,69 @@ pub struct DefaultBringIntoViewSpec;
 
 impl BringIntoViewSpec for DefaultBringIntoViewSpec {}
 
-/// The spec the scrollables below bring things into view by unless given one (Compose's LocalBringIntoViewSpec,
-/// static: Compose for desktop's, the default, on every platform; Android TV's `PivotBringIntoViewSpec` isn't
-/// there, docs/limits.md).
-pub static LocalBringIntoViewSpec: KompozitionLocal<Rc<dyn BringIntoViewSpec>> =
-    KompozitionLocal::new_static(|| Rc::new(DefaultBringIntoViewSpec));
+/// The spec the scrollables below bring things into view by unless given one (Compose's LocalBringIntoViewSpec, its
+/// Android actual: a default computed where it is read): on a TV — the platform's media seen from far
+/// ([`ViewingDistance::Far`], Android's `FEATURE_LEANBACK`, what Compose's actual reads) — the pivot
+/// (`PivotBringIntoViewSpec`: what is focused kept 30 % into the container), elsewhere the default (Compose for
+/// desktop's, everywhere off Android).
+pub static LocalBringIntoViewSpec: KompozitionLocal<Rc<dyn BringIntoViewSpec>> = KompozitionLocal::new_computed(|s| {
+    if s.current_value(&LocalUiMediaScope).viewing_distance() == ViewingDistance::Far {
+        Rc::new(PivotBringIntoViewSpec)
+    } else {
+        Rc::new(DefaultBringIntoViewSpec)
+    }
+});
+
+/// Android TV's spec (Compose's internal `PivotBringIntoViewSpec`): the item asking to be seen — the focused one, as
+/// D-pad focus moves — has its leading edge kept 30 % of the way into the container (its own size times 0 before it),
+/// or as far as it can be while it shows whole when it doesn't fit after that point.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub(crate) struct PivotBringIntoViewSpec;
+
+impl PivotBringIntoViewSpec {
+    /// Where in the container the leading edge goes, as a fraction of its size (Compose's `parentFraction`).
+    const PARENT_FRACTION: f32 = 0.3;
+    /// How much of the item goes before that point (Compose's `childFraction`).
+    const CHILD_FRACTION: f32 = 0.0;
+}
+
+impl BringIntoViewSpec for PivotBringIntoViewSpec {
+    fn calculate_scroll_distance(&self, offset: f32, size: f32, container_size: f32) -> f32 {
+        let leading_edge_of_item_requesting_focus = offset;
+        let trailing_edge_of_item_requesting_focus = offset + size;
+        let size_of_item_requesting_focus =
+            (trailing_edge_of_item_requesting_focus - leading_edge_of_item_requesting_focus).abs();
+        let child_smaller_than_parent = size_of_item_requesting_focus <= container_size;
+        let initial_target_for_leading_edge =
+            Self::PARENT_FRACTION * container_size - (Self::CHILD_FRACTION * size_of_item_requesting_focus);
+        let space_available_to_show_item = container_size - initial_target_for_leading_edge;
+        let target_for_leading_edge =
+            if child_smaller_than_parent && space_available_to_show_item < size_of_item_requesting_focus {
+                container_size - size_of_item_requesting_focus
+            } else {
+                initial_target_for_leading_edge
+            };
+        leading_edge_of_item_requesting_focus - target_for_leading_edge
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_pivot_keeps_the_item_30_percent_in() {
+        let pivot = PivotBringIntoViewSpec;
+        // A 100 px item at 500 in a 1000 px container: its leading edge to 300.
+        assert_eq!(pivot.calculate_scroll_distance(500.0, 100.0, 1000.0), 200.0);
+        // Before the pivot, scrolled back to it (even when it shows: the pivot moves it).
+        assert_eq!(pivot.calculate_scroll_distance(100.0, 100.0, 1000.0), -200.0);
+        assert_eq!(pivot.calculate_scroll_distance(300.0, 100.0, 1000.0), 0.0);
+        // Too big to show whole after the pivot (800 of 1000): its trailing edge on the container's.
+        assert_eq!(pivot.calculate_scroll_distance(600.0, 800.0, 1000.0), 400.0);
+        // Bigger than the container: its leading edge on the pivot still.
+        assert_eq!(pivot.calculate_scroll_distance(600.0, 1200.0, 1000.0), 300.0);
+        // The default: only enough to show it.
+        assert_eq!(DefaultBringIntoViewSpec.calculate_scroll_distance(500.0, 100.0, 1000.0), 0.0);
+    }
+}

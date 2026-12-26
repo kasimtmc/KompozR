@@ -1,7 +1,7 @@
 //! How what is recorded is submitted: a device that can't make the shader's variants
 //! is drawn on with the whole shader, the same pictures; a scene drawn twice in a frame, its rows of the frame's
 //! table elsewhere the second time, is the same; a frame's paths share coverage masks, generation by generation, and
-//! frames after start them over; a path drawn again whole pixels on keeps its coverage.
+//! frames after start them over; a path drawn again whole pixels on keeps its coverage, and has it kept or not.
 
 use crate::exact::{none, worst_against};
 use crate::harness::{Gpu, Pixels, WatchedDevice, max_difference, render_by};
@@ -248,7 +248,7 @@ pub fn a_path_keeps_its_coverage(g: &mut Gpu) {
                 .max(max_difference(frames[3].at(x, y), frames[5].at(x, y)));
         }
     }
-    check!(worst <= 1, "  off by {worst}"); // (those kept at a 64th of a pixel from where they were first)
+    check!(worst == 0, "  off by {worst}"); // (kept or not, each placed at a 64th of a pixel)
 }
 
 /// A renderer keeping its pipelines in a file (the app's pipeline cache) and listing them, started again and again
@@ -283,4 +283,47 @@ pub fn kept_pipelines_are_warmed_at_the_next_start() {
     }
     crate::files::remove(&file);
     crate::files::remove(&list);
+}
+
+/// A path drawn into the frame's coverage mask (the kept paths' mask full) has the very coverage it has kept, at a
+/// fraction of a pixel too: every path is placed at a 64th of a pixel, kept or not (a stroke's end pixels were a step
+/// of 255 apart between the two: alpha 18 and 17 on an RTX).
+pub fn a_path_is_the_same_kept_or_not(g: &mut Gpu) {
+    use crate::scenes::stroke;
+    use kompoz_graphics::{StrokeCap, StrokeJoin};
+    let scene = |c: &mut Renderer, fill_kept: bool| {
+        if fill_kept {
+            // More than the kept mask holds, clipped away: the strokes after them drawn into the frame's mask.
+            c.push_clip(Rect::new(5000.0, 5000.0, 5001.0, 5001.0));
+            for i in 0..20 {
+                let p = oval(xywh(4.0, 4.0, 500.0 - i as f32, 500.0));
+                c.draw_path(&p, Offset::Zero, &Brush::from(rgba(0.1, 0.55, 0.3, 1.0)), Rect::Zero, &fill());
+            }
+            c.pop_clip();
+        }
+        for i in 0..40 {
+            let k = i as f32;
+            let mut p = Path::new();
+            let y = 4.0 + k * 6.0;
+            p.move_to(3.0 + k * 0.037, y + k * 0.013);
+            p.line_to(60.0 + k * 0.29, y + 1.3 + k * 0.07);
+            let ink = Brush::from(rgba(0.15, 0.15, 0.2, 1.0));
+            let at = Offset::new(0.3 + k * 0.011, 0.61 - k * 0.007);
+            c.draw_path(&p, at, &ink, Rect::Zero, &stroke(1.5 + k * 0.05, StrokeCap::Butt, StrokeJoin::Miter, 4.0));
+        }
+    };
+    let (w, h) = (100, 250);
+    let mut kept = Renderer::new(Box::new(WatchedDevice::new(&g.device, false))).expect("a renderer");
+    let first = render_by(&mut kept, w, h, |c| scene(c, false), ClearColor::WHITE);
+    kept.kept_paths = 0;
+    let again = render_by(&mut kept, w, h, |c| scene(c, false), ClearColor::WHITE);
+    check!(kept.kept_paths == 40, "  {} kept", kept.kept_paths);
+    let mut framed = Renderer::new(Box::new(WatchedDevice::new(&g.device, false))).expect("a renderer");
+    framed.kept_paths = 0;
+    let in_frame = render_by(&mut framed, w, h, |c| scene(c, true), ClearColor::WHITE);
+    check!(framed.kept_paths == 0, "  {} kept", framed.kept_paths);
+    let (worst, at) = worst_against(&first, |x, y| again.at(x, y), none);
+    check!(worst == 0, "  kept again: off by {worst} at {at:?}");
+    let (worst, at) = worst_against(&first, |x, y| in_frame.at(x, y), none);
+    check!(worst == 0, "  in the frame's mask: off by {worst} at {at:?}");
 }

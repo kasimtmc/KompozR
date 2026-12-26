@@ -2,7 +2,8 @@
 //!
 //! `Builder<G…, P…>` carries the function's generic parameters `G` (not known yet: `Infer`, or `'static` for a
 //! lifetime) and one slot `P` per parameter (`Missing_x`, `Unset`, or `Set<V>`). Setters fill a slot, by name, by
-//! position (`__argN`) or as the trailing closure (`__last`); a setter of a parameter whose type names a generic
+//! position (`__argN`) or as the trailing closure (`__last`: (stage 20) to the last parameter taking a closure or a
+//! future as written, Kotlin's trailing lambda's function-typed parameter, else the last); a setter of a parameter whose type names a generic
 //! parameter fixes it, so a closure parameter set after it (`items(list, |item| …)`) gets its types inferred.
 //! `__call` checks every slot, fills the defaults and calls the function.
 //!
@@ -11,7 +12,9 @@
 //! it to the function with the arguments; elsewhere it drops them. A parameter of type `Option<T>` is set from
 //! anything `Into<Option<T>>` (`role = Role::Button`, `role = None`), as Kotlin passes a `T` to a `T?`; and each
 //! setter has a twin for an argument written `Some(…)`, `__kz_some_<setter>(v)`, taking an `Option<T>` itself, so
-//! that what it holds coerces (`icon = Some(Rc::new(|| …))` for an `Option<Rc<dyn Fn()>>`).
+//! that what it holds coerces (`icon = Some(Rc::new(|| …))` for an `Option<Rc<dyn Fn()>>`); (stage 20) and one for
+//! an argument written `None`, `__kz_none_<setter>(v)`, taking the `Option<T>` itself: the parameter's own `None`
+//! (an `Option<Option<T>>`'s outer one, which `Into` can't tell from `Some(None)`).
 
 use proc_macro2::{Span, TokenStream as Ts};
 use quote::{format_ident, quote};
@@ -508,6 +511,9 @@ pub(crate) struct Spec<'a> {
     /// The parameters that keep the identity of a memoized closure given to them (by index). If any does, the
     /// builder carries the identities, which `__call` binds to `__kz_ids: [Option<u64>; n]` for `call` to use.
     pub(crate) wants_id: &'a [bool],
+    /// (stage 20) The parameter a trailing closure goes to (`__last`): the last one taking a closure or a future as
+    /// written (`trailing.rs`); none for the last parameter.
+    pub(crate) trailing: Option<usize>,
     /// Whether the function's generic parameters no parameter without a default fixes may be the builder's from
     /// its start (`new` and the entry point generic over them, inferred where the call's value goes: `tween(300)`'s
     /// `T`); else they start as `Infer` (a composable's marker, whose builder type is an associated type).
@@ -519,8 +525,21 @@ pub(crate) struct Spec<'a> {
 
 /// The builder of a function or method.
 pub(crate) fn builder(spec: Spec<'_>) -> Result<Built> {
-    let Spec { rt, params, generics, where_clause, output, call, recv, prefix, vis, wants_id, free_ok, asyncness } =
-        spec;
+    let Spec {
+        rt,
+        params,
+        generics,
+        where_clause,
+        output,
+        call,
+        recv,
+        prefix,
+        vis,
+        wants_id,
+        trailing,
+        free_ok,
+        asyncness,
+    } = spec;
     let pass_ids = wants_id.iter().any(|w| *w);
     let mut output = output.clone();
     let own_lifetimes: Vec<&Generic> = generics.iter().filter(|g| g.lifetime && g.inferred).collect();
@@ -783,7 +802,28 @@ pub(crate) fn builder(spec: Spec<'_>) -> Result<Built> {
                 }
             }
         };
+        // ((stage 20) `setter`'s twin for an argument written `None`: an `Option<T>`'s takes the `Option<T>` itself,
+        // so that `None` is the parameter's own — `Option<Option<T>>`'s outer one, which `Into` couldn't tell from
+        // `Some(None)` —; elsewhere as the setter takes it)
+        let own_option = p.bounds().is_none() && fresh.is_empty() && option_of(&set_ty).is_some();
+        let none = |setter: &Ident| {
+            let twin = format_ident!("__kz_none_{}", setter);
+            if own_option {
+                quote! {
+                    pub fn #twin(self, v: #set_ty) -> #ret {
+                        self.#setter(v)
+                    }
+                }
+            } else {
+                quote! {
+                    pub fn #twin #generic(self, v: #value) -> #ret {
+                        self.#setter(v)
+                    }
+                }
+            }
+        };
         let (memo_name, memo_arg, some_name, some_arg) = (memo(name), memo(&arg), some(name), some(&arg));
+        let (none_name, none_arg) = (none(name), none(&arg));
         // (an argument given: no identity, unless its memoized twin gives it one after)
         let ids_set = if wants_id[i] {
             Some(quote!(__kz_ids: {
@@ -805,8 +845,10 @@ pub(crate) fn builder(spec: Spec<'_>) -> Result<Built> {
             #memo_arg
             #some_name
             #some_arg
+            #none_name
+            #none_arg
         });
-        if i == n - 1 {
+        if i == trailing.unwrap_or(n - 1) {
             // (no `Some(…)` twin: what goes to `__last` is a closure)
             let memo_last = memo(&last);
             setters.push(quote! {

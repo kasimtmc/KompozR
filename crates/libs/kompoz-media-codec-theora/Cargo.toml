@@ -1,0 +1,21 @@
+[package]
+name = "kompoz-media-codec-theora"
+description = "KompozR's Theora (kompoz-theora) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode Theora themselves where the platform doesn't"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.4.0" }
+# (its frames as GPU video frames: the decoder's planes described, not copied)
+kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
+kompoz-theora = { path = "../kompoz-theora", version = "0.4.0" }

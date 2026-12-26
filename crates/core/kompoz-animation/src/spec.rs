@@ -896,14 +896,17 @@ impl<T> Default for KeyframesWithSplineSpecConfig<T> {
 }
 
 /// Values at given times, eased between, the start and the target at 0 and the duration unless keyframes are
-/// there (Compose's KeyframesSpec). Equal only to itself.
+/// there (Compose's KeyframesSpec). Equal only to itself: Compose's is a class without `equals`; a clone is the same
+/// spec (Kotlin's reference to the one object, as a lambda capturing it holds), equal to it.
+#[derive(Clone)]
 pub struct KeyframesSpec<T> {
     pub config: KeyframesSpecConfig<T>,
+    identity: Arc<()>,
 }
 
 impl<T: Clone> KeyframesSpec<T> {
     pub fn new(config: KeyframesSpecConfig<T>) -> KeyframesSpec<T> {
-        KeyframesSpec { config }
+        KeyframesSpec { config, identity: Arc::default() }
     }
 
     fn vectorize_into<V: AnimationVector>(&self, converter: &TwoWayConverter<T, V>) -> VectorizedKeyframesSpec<V> {
@@ -935,9 +938,9 @@ impl<T: Clone> KeyframesSpec<T> {
 }
 
 impl<T> PartialEq for KeyframesSpec<T> {
-    /// (Compose's has no `equals`: the same spec only.)
+    /// (Compose's has no `equals`: the same spec only, or a clone of it.)
     fn eq(&self, other: &Self) -> bool {
-        std::ptr::eq(self, other)
+        Arc::ptr_eq(&self.identity, &other.identity)
     }
 }
 
@@ -952,20 +955,23 @@ pub fn keyframes<T: Clone>(init: impl FnOnce(&mut KeyframesSpecConfig<T>)) -> Ke
 }
 
 /// Keyframes joined by a monotonic spline (Compose's KeyframesWithSplineSpec), smooth through all of them; with
-/// a periodic bias (0..1), its ends' slopes made one for a seamless repeat. Equal only to itself.
+/// a periodic bias (0..1), its ends' slopes made one for a seamless repeat. Equal only to itself or a clone of it
+/// (see [`KeyframesSpec`]).
+#[derive(Clone)]
 pub struct KeyframesWithSplineSpec<T> {
     pub config: KeyframesWithSplineSpecConfig<T>,
     periodic_bias: f32,
+    identity: Arc<()>,
 }
 
 impl<T: Clone> KeyframesWithSplineSpec<T> {
     pub fn new(config: KeyframesWithSplineSpecConfig<T>) -> KeyframesWithSplineSpec<T> {
-        KeyframesWithSplineSpec { config, periodic_bias: f32::NAN }
+        KeyframesWithSplineSpec { config, periodic_bias: f32::NAN, identity: Arc::default() }
     }
 
     /// With a periodic bias.
     pub fn new_periodic(config: KeyframesWithSplineSpecConfig<T>, periodic_bias: f32) -> KeyframesWithSplineSpec<T> {
-        KeyframesWithSplineSpec { config, periodic_bias }
+        KeyframesWithSplineSpec { config, periodic_bias, identity: Arc::default() }
     }
 
     fn vectorize_into<V: AnimationVector>(
@@ -990,9 +996,9 @@ impl<T: Clone> KeyframesWithSplineSpec<T> {
 }
 
 impl<T> PartialEq for KeyframesWithSplineSpec<T> {
-    /// (Compose's has no `equals`: the same spec only.)
+    /// (Compose's has no `equals`: the same spec only, or a clone of it.)
     fn eq(&self, other: &Self) -> bool {
-        std::ptr::eq(self, other)
+        Arc::ptr_eq(&self.identity, &other.identity)
     }
 }
 

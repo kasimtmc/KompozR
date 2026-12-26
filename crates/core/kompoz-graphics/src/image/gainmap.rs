@@ -215,11 +215,11 @@ impl<'a> FoundGainmap<'a> {
         })
     }
 
-    /// Its picture, 1/`sample` the size.
+    /// Its picture, 1/`sample` the size (to 1/8 as it is decoded, then averaged as its rows come).
     pub(super) fn decode(&self, sample: i32) -> Option<super::codec::RgbaImage> {
-        let by_dct = sample.clamp(1, 8);
-        let image = guarded(|| super::jpeg::decode_jpeg(self.bytes, |_, _| by_dct as usize))?;
-        Some(image.scaled_down(sample / by_dct))
+        let by_dct = sample.clamp(1, 8) as usize;
+        let then = (sample.max(1) as usize / by_dct).max(1);
+        guarded(|| super::jpeg::decode_jpeg(self.bytes, |_, _| (by_dct, then)))
     }
 
     /// As the gain map of `contents`, its picture decoded; none where it can't be one.

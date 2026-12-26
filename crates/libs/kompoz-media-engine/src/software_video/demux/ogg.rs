@@ -1,48 +1,35 @@
-//! Ogg with Theora: the headers read where the file starts, the duration from the stream's last page (found from the
-//! file's end), the packets put together by kompoz-theora's Ogg reader. A page's granule position names the frame its
+//! Ogg with Theora: the headers read where the file starts (the identification header by the engine: no decoder is
+//! needed to demux), the duration from the stream's last page (found from the file's end), the packets put together
+//! page by page as the sound streams' are (`ogg_sound`'s pages). A page's granule position names the frame its
 //! last packet completes and the key frame before it; a Theora packet is a frame: each is given its number from the
 //! granule position of the page that completes it, counting back. A seek starts at the page before the key frame the
 //! target's page names, both pages found by an interpolated bisection over the pages' frames (as libvorbisfile
 //! seeks): only the file's start, its end and a few places near the target are read — a file read by ranges (the
 //! web's decoding worker) isn't read whole.
 
+use super::ogg_sound::{Assembler, Page, header, page, resync};
 use super::{Container, Demuxed, DemuxedTrack, Reader, Source, VideoStream, ticks_us};
 use crate::software_video::presenter::SourceNext;
+use crate::software_video::theora_id::{TheoraId as Info, is_header_packet};
 use crate::software_video::{CodedFrame, StreamHints, VideoCodec, xiph_lace};
 use crate::types::TrackType;
-use kompoz_theora::Info;
-use kompoz_theora::ogg::{OggPacket, OggReader};
 use std::collections::VecDeque;
 
 /// How much of the file's start is read for the headers.
 const HEADERS: u64 = 4 << 20;
-/// How much is read at a time.
-const CHUNK: u64 = 64 << 10;
 /// Where a seek's bisection stops, reading the pages on one after another (a read of the web's ranges brings 1 MiB).
 const NEAR: u64 = 256 << 10;
 /// The most guesses of a seek's.
 const GUESSES: usize = 40;
-
-/// A page's header: where it is, its stream, its granule position, its length.
-fn page(source: &mut Source, at: u64) -> Option<(u32, i64, u64)> {
-    let h = source.read(at, 27 + 255);
-    if h.len() < 27 || &h[..4] != b"OggS" {
-        return None;
-    }
-    let granule = i64::from_le_bytes(h[6..14].try_into().ok()?);
-    let serial = u32::from_le_bytes(h[14..18].try_into().ok()?);
-    let segments = usize::from(h[26]);
-    let table = h.get(27..27 + segments)?;
-    let body: u64 = table.iter().map(|&b| u64::from(b)).sum();
-    Some((serial, granule, 27 + segments as u64 + body))
-}
 
 pub(super) struct Ogg {
     serial: u32,
     info: Info,
     /// The number of the stream's last frame (its last page's).
     last_frame: Option<i64>,
-    reader: OggReader,
+    /// The stream's packets put together from its pages.
+    assembler: Assembler,
+    /// The next page's place.
     at: u64,
     /// Packets of the stream not yet numbered (no page has told a granule position since).
     unnumbered: Vec<Vec<u8>>,
@@ -54,25 +41,52 @@ pub(super) struct Ogg {
 
 impl Ogg {
     pub(super) fn open(source: &mut Source) -> Option<(Ogg, Demuxed)> {
-        let mut reader = OggReader::new();
-        let mut at = 0u64;
+        // (the streams' first pages come first: each one's first packet says what it is; the Theora stream's three
+        // headers follow, then its frames — those of the page completing the headers kept)
         let mut firsts: Vec<(u32, Vec<u8>)> = Vec::new();
-        let mut kept: Vec<OggPacket> = Vec::new();
-        let headers = loop {
-            if at >= HEADERS.min(source.len) {
-                break None;
+        let mut theora: Option<(u32, Assembler, Vec<Vec<u8>>)> = None;
+        let mut kept: Vec<(Vec<u8>, Option<i64>)> = Vec::new();
+        let mut at = 0u64;
+        let limit = HEADERS.min(source.len);
+        while at < limit {
+            let Some(p) = page(source, at) else {
+                at = resync(source, at + 1)?;
+                continue;
+            };
+            at += p.len;
+            let begins = p.flags & 2 != 0;
+            if begins && theora.is_none() {
+                let mut assembler = Assembler::default();
+                let packets = assembler.page(&p);
+                let first = packets.first().cloned().unwrap_or_default();
+                if first.starts_with(b"\x80theora") {
+                    theora = Some((p.serial, assembler, packets));
+                    continue;
+                }
+                firsts.push((p.serial, first));
+                continue;
             }
-            reader.push(&source.read(at, CHUNK));
-            at += CHUNK;
-            if let Some(found) = reader.theora_headers() {
-                break Some(found);
+            if begins {
+                let first = Assembler::default().page(&p).into_iter().next().unwrap_or_default();
+                firsts.push((p.serial, first));
+                continue;
             }
-        };
-        while let Some(p) = reader.next_packet() {
-            if p.first {
-                firsts.push((p.serial, p.data.clone()));
+            let Some((serial, assembler, headers)) = &mut theora else { continue };
+            if p.serial != *serial {
+                continue;
             }
-            kept.push(p);
+            let packets = assembler.page(&p);
+            let last = packets.len().saturating_sub(1);
+            for (i, packet) in packets.into_iter().enumerate() {
+                if headers.len() < 3 {
+                    headers.push(packet);
+                } else {
+                    kept.push((packet, (i == last && p.granule != -1).then_some(p.granule)));
+                }
+            }
+            if headers.len() >= 3 {
+                break;
+            }
         }
         let mut tracks = Vec::new();
         for (serial, data) in &firsts {
@@ -98,9 +112,11 @@ impl Ogg {
                 default: true,
             });
         }
-        let (serial, headers) = headers?;
-        let decoder = kompoz_theora::TheoraDecoder::new(headers.iter().map(Vec::as_slice)).ok()?;
-        let info = decoder.info().clone();
+        let (serial, assembler, headers) = theora?;
+        if headers.len() < 3 || !headers[1].starts_with(b"\x81theora") || !headers[2].starts_with(b"\x82theora") {
+            return None;
+        }
+        let info = Info::parse(&headers[0])?;
         let (width, height) = (info.picture_width as i32, info.picture_height as i32);
         tracks.insert(
             0,
@@ -134,19 +150,17 @@ impl Ogg {
             serial,
             info,
             last_frame,
-            reader: OggReader::new(),
-            at: 0,
+            assembler,
+            at,
             unnumbered: Vec::new(),
             last: None,
             ready: VecDeque::new(),
             await_key: false,
         };
         // (the packets already read: the stream's after its headers)
-        for p in kept {
-            ogg.take(p);
+        for (packet, granule) in kept {
+            ogg.take(packet, granule);
         }
-        ogg.reader = reader;
-        ogg.at = at;
         let demuxed = Demuxed {
             container: Container::Ogg,
             webm: false,
@@ -162,13 +176,14 @@ impl Ogg {
         frame_us(frame, self.info.frame_rate.0, self.info.frame_rate.1)
     }
 
-    /// A packet of the file: the stream's numbered (now, or when a page tells its granule position).
-    fn take(&mut self, p: OggPacket) {
-        if p.serial != self.serial || kompoz_theora::is_header_packet(&p.data) {
+    /// A packet of the stream, numbered now or when a page tells a granule position (`granule`: the page's, given
+    /// with the last packet it completes).
+    fn take(&mut self, packet: Vec<u8>, granule: Option<i64>) {
+        if is_header_packet(&packet) {
             return;
         }
-        self.unnumbered.push(p.data);
-        let numbered = match p.granule_position.and_then(|g| self.info.granule_frame(g)) {
+        self.unnumbered.push(packet);
+        let numbered = match granule.and_then(|g| self.info.granule_frame(g)) {
             Some(frame) => Some(frame + 1 - self.unnumbered.len() as i64),
             None => self.last.map(|l| l + 1 - (self.unnumbered.len() as i64 - 1)),
         };
@@ -196,32 +211,25 @@ fn frame_us(frame: i64, num: u32, den: u32) -> Option<i64> {
     ticks_us(i128::from(frame), u64::from(den), num)
 }
 
-/// The next page's place from `at` on (a damaged file's).
-fn resync(source: &mut Source, mut at: u64) -> Option<u64> {
-    while at < source.len {
-        let chunk = source.read(at, CHUNK);
-        if chunk.len() < 4 {
-            return None;
+impl Ogg {
+    /// A page of the file: the stream's packets it completes taken (the page's granule position the last one's).
+    fn take_page(&mut self, p: &Page) {
+        if p.serial != self.serial {
+            return;
         }
-        if let Some(i) = chunk.windows(4).position(|w| w == b"OggS") {
-            return Some(at + i as u64);
+        let packets = self.assembler.page(p);
+        let last = packets.len().saturating_sub(1);
+        for (i, packet) in packets.into_iter().enumerate() {
+            self.take(packet, (i == last && p.granule != -1).then_some(p.granule));
         }
-        at += chunk.len() as u64 - 3;
     }
-    None
 }
 
 impl Reader for Ogg {
     fn next(&mut self, source: &mut Source) -> SourceNext {
-        loop {
+        for _ in 0..100_000 {
             if let Some(frame) = self.ready.pop_front() {
                 return SourceNext::Frame(frame);
-            }
-            while let Some(p) = self.reader.next_packet() {
-                self.take(p);
-            }
-            if !self.ready.is_empty() {
-                continue;
             }
             if self.at >= source.len {
                 // (packets no page numbered: after the last known frame)
@@ -236,14 +244,16 @@ impl Reader for Ogg {
                 }
                 return SourceNext::End;
             }
-            let chunk = source.read(self.at, CHUNK);
-            if chunk.is_empty() {
-                self.at = source.len;
+            let Some(p) = page(source, self.at) else {
+                // (a damaged page: the next one found, the packet it was in lost)
+                self.at = resync(source, self.at + 1).unwrap_or(source.len);
+                self.assembler.clear();
                 continue;
-            }
-            self.at += chunk.len() as u64;
-            self.reader.push(&chunk);
+            };
+            self.at += p.len;
+            self.take_page(&p);
         }
+        SourceNext::Pending
     }
 
     fn seek(&mut self, source: &mut Source, us: i64) -> Option<i64> {
@@ -259,7 +269,7 @@ impl Reader for Ogg {
         // (reading starts at the last page that ends before the key frame: the key frame's packet starts in it or
         // after it)
         let start = if key > 0 { self.last_page(source, key - 1).map_or(0, |p| p.0) } else { 0 };
-        self.reader = OggReader::new();
+        self.assembler.clear();
         self.at = start;
         self.unnumbered.clear();
         self.ready.clear();
@@ -333,8 +343,8 @@ fn next_frame_page(
     info: &Info,
 ) -> Option<(u64, (i64, i64), u64)> {
     while at < limit {
-        match page(source, at) {
-            Some((s, granule, len)) => {
+        match header(source, at) {
+            Some((s, granule, _, _, len)) => {
                 if s == serial
                     && granule != -1
                     && let Some(f) = frames(info, granule)

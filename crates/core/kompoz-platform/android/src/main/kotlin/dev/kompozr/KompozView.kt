@@ -33,7 +33,8 @@ import java.util.function.Consumer
  * with its tool, pressure and historical samples, a touchpad's gestures, the keys with a dead key's accent composed
  * —; the input method's editor while a text field has a session ([KompozIme]: this view is its text editor, as
  * Compose's is), the pointer's icons, the floating text toolbar ([KompozTextToolbar]), the input devices and the
- * system's gesture thresholds ([KompozInputDevices]); accessibility over its virtual views ([KompozAccessibility]),
+ * system's gesture thresholds ([KompozInputDevices]), a foldable's folds ([KompozWindowLayout]); accessibility
+ * over its virtual views ([KompozAccessibility]),
  * autofill ([KompozAutofill]), content capture and translation ([KompozContentCapture]) and long screenshots
  * ([KompozScrollCapture]), all of them from the app's semantics. The display's frames come to the app from the
  * NDK's choreographer itself. Opaque (the compositor's fast path) unless an external surface is behind it
@@ -46,6 +47,7 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private val ime = KompozIme(this)
     private val toolbar = KompozTextToolbar(this)
     private val devices = KompozInputDevices(this)
+    private val windowLayout = KompozWindowLayout(this)
     private val accessibility = KompozAccessibility(this)
     private val autofill = KompozAutofill(this)
     private val contentCapture = KompozContentCapture(this)
@@ -83,12 +85,14 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         devices.start()
+        windowLayout.start()
         accessibility.attached()
         if (windowVisibility == View.VISIBLE) contentCapture.start()
     }
 
     override fun onDetachedFromWindow() {
         devices.stop()
+        windowLayout.stop()
         toolbar.hide()
         contentCapture.stop()
         accessibility.detached()
@@ -471,6 +475,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     internal fun devices(mediaInfo: IntArray, viewConfiguration: FloatArray) =
         nativeDevices(mediaInfo, viewConfiguration)
 
+    internal fun windowLayout(layout: IntArray) = nativeWindowLayout(layout)
+
     private external fun nativeSurface(surface: Surface?, width: Int, height: Int)
 
     private external fun nativeTranslucent(translucent: Boolean)
@@ -490,6 +496,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private external fun nativeKey(keyCode: Int, down: Boolean, meta: Int, flags: Int, typed: ByteArray?, timeNanos: Long): Boolean
 
     private external fun nativeDevices(mediaInfo: IntArray, viewConfiguration: FloatArray)
+
+    private external fun nativeWindowLayout(layout: IntArray)
 
     private external fun nativeImeEdit(session: Int, ops: IntArray, texts: ByteArray, text: ByteArray, offsets: IntArray)
 

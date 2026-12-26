@@ -686,8 +686,13 @@ pub fn core_text_field(args: CoreTextFieldArgs) {
             manager.set_focus_requester(Some(focus_requester.clone()));
             manager.set_editable(!read_only);
             manager.set_enabled(enabled);
-            // (smart selection's PlatformSelectionBehaviors: Android's, none on the desktop; Compose desktop's clipboard
-            // events handler: none)
+            manager.set_platform_selection_behaviors(
+                crate::text::selection::platform_selection_behaviors::remember_platform_selection_behaviors(
+                    crate::text::selection::platform_selection_behaviors::SelectedTextType::EditableText,
+                    text_style.locale_list.clone(),
+                ),
+            );
+            // (Compose desktop's clipboard events handler: none)
 
             // Focus
             let focus_modifier = {
@@ -938,7 +943,12 @@ pub fn core_text_field(args: CoreTextFieldArgs) {
             .then(pointer_modifier)
             .then(semantics_modifier)
             .on_globally_positioned(decoration_box_coordinates);
-            // (the new text context menu's components: Compose's flag, off on the desktop; the field's overlay: none)
+            let decoration_box_modifier =
+                crate::text::context_menu_area::add_legacy_text_field_text_context_menu_components(
+                    decoration_box_modifier,
+                    &manager,
+                );
+            // (the field's overlay: none)
 
             let show_handle_and_magnifier =
                 enabled && state.has_focus() && state.is_in_touch_mode() && window_info.is_window_focused();

@@ -14,9 +14,15 @@ core = "0.4.0"
 [lints]
 workspace = true
 
+# (stage 20) A file FileKit picked, opened by the player (`open_file(PlatformFile)`): where the app has FileKit — the
+# umbrella's `filekit` with `media` turns it on —, so that an app of media alone carries no file dialogs.
+[features]
+default = []
+filekit = ["dep:kompoz-filekit", "kompoz-media-engine/filekit"]
+
 [dependencies]
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
-kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0" }
+kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0", optional = true }
 kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 kompoz-video = { path = "../kompoz-video", version = "0.4.0" }

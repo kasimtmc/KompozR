@@ -5,7 +5,9 @@
 //! - no KompozR crate takes another's default features (`default-features = false` on a dependency whose `default`
 //!   isn't empty: the AV1 leak of stage 19, the icons' every theme);
 //! - each library's feature of the umbrella enables the features of the libraries its crates depend on (`qr` →
-//!   `camera`: the umbrella's re-exports of a library come with the library);
+//!   `camera`: the umbrella's re-exports of a library come with the library); a crate's optional dependency on
+//!   another library (its integration with it: media's `open_file(PlatformFile)`) is turned on by that library's
+//!   feature (`filekit` → `kompoz-media-engine?/filekit`) instead;
 //! - every library of `crates/core/kompoz/libraries.txt` has its feature, `full` has every feature but `test`, every
 //!   optional dependency of the umbrella is a feature's (`dep:…`).
 //!
@@ -186,9 +188,10 @@ fn missing_feature(root: &Path) -> Result<(), String> {
 
 /// The messages of a missing icon theme, from a crate of its own depending on `kompoz` with `icons` (the core set's
 /// filled icons): Kotlin's `Icons.Outlined.Search` (`icons-outlined`) and `Icons.Filled.Alarm` (an extended icon,
-/// `icons-filled`), Rust's `Icons::Outlined::Search()` (its theme's placeholder's deprecation, denied); none for the
-/// core set's `Icons.Filled.Add` nor Kotlin's `List`, and the crate builds with the themes' features (no false
-/// positive).
+/// `icons-filled`), Rust's `Icons::Outlined::Search()` (its theme's placeholder's deprecation, denied) and (stage 20)
+/// `Icons::Filled::Alarm`, `Icons::AutoMirrored::Filled::Article` (extended icons: their placeholders', denied); none
+/// for the core set's `Icons.Filled.Add` nor Kotlin's `List`, and the crate builds with the themes' features (no
+/// false positive: Rust's core icon `Icons::Filled::Add()` beside the extended ones).
 fn missing_icon_theme(root: &Path) -> Result<(), String> {
     let probe = Probe::write(
         root,
@@ -198,7 +201,9 @@ fn missing_icon_theme(root: &Path) -> Result<(), String> {
         "fun icons(): List<ImageVector> = listOf(Icons.Outlined.Search, Icons.Filled.Alarm, Icons.Filled.Add)\n    \
          fun sizes(): Int = List(3) { it }.size",
         "fn main() {\n    let _ = (icons(), sizes());\n}",
-        "let _search = Icons::Outlined::Search();",
+        "let _search = Icons::Outlined::Search();\n    \
+         let _icons: [ImageVector; 3] = [Icons::Filled::Alarm(), Icons::AutoMirrored::Filled::Article(), \
+         Icons::Filled::Add()];",
     )?;
     probe.fails_with(
         "the crate with `icons` only",
@@ -207,6 +212,9 @@ fn missing_icon_theme(root: &Path) -> Result<(), String> {
             "`Icons.Outlined.Search` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)",
             "`Icons.Filled.Alarm` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)",
             "`Icons::Outlined` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)",
+            "an extended icon of `Icons::Filled` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)",
+            "an extended icon of `Icons::AutoMirrored::Filled` needs the `icons-filled` library (feature \
+             `icons-filled` of `kompoz`)",
         ],
         &["`Icons.Filled.Add` needs", "`List` needs"],
     )?;
@@ -339,6 +347,24 @@ pub fn check(root: &Path) -> Result<(), String> {
             let Some(c) = crates.get(&k.replace('_', "-")) else { continue };
             for d in &c.deps {
                 let Some(other) = table.library_of(&d.name.replace('-', "_")) else { continue };
+                // (stage 20) An optional dependency on another library is the crate's integration with it, there only
+                // where the app adds both (media's `open_file(PlatformFile)` with FileKit): the other library's
+                // feature turns it on (`kompoz-media-engine?/filekit`), this one doesn't enable it.
+                if d.optional {
+                    if let Some(g) = &other.feature
+                        && other.name != l.name
+                        && !map
+                            .get(g)
+                            .is_some_and(|items| items.iter().any(|i| i.starts_with(&format!("{}?/", c.name))))
+                    {
+                        errors.push(format!(
+                            "{UMBRELLA}: `{g}` must turn on {}'s integration with it (`{}?/<its feature>`: {} \
+                             depends on {} optionally)",
+                            c.name, c.name, c.name, d.name
+                        ));
+                    }
+                    continue;
+                }
                 if let Some(g) = &other.feature
                     && other.name != l.name
                     && !on.contains(g.as_str())

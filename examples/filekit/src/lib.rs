@@ -81,6 +81,13 @@ async fn steps() -> Result<(), String> {
         return Err("the new folder is still there".into());
     }
     say("a folder picked, a file made in a new folder of it, read and deleted");
+    // Its bookmark: the folder again, its access kept for later runs (on Android its tree's grant persisted, which
+    // the driver looks for in the system's grants after the app ends).
+    let bookmark = folder.bookmark_data();
+    if PlatformFile::from_bookmark_data(&bookmark) != folder {
+        return Err("the folder's bookmark gives another file".into());
+    }
+    say(&format!("bookmark: {}", String::from_utf8_lossy(&bookmark)));
     Ok(())
 }
 

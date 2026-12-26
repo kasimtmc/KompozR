@@ -19,6 +19,44 @@ fun BasicTextSample() {
     )
 }
 
+@Sample(BasicText)
+@Kompozable
+fun AnnotatedStringWithBulletListSample() {
+    // Compose's sample: a bullet list, a list nested in it indented by both lists' indentations.
+    BasicText(
+        buildAnnotatedString {
+            append("Not a bullet item")
+            withBulletList {
+                withBulletListItem { append("Item 1") }
+                withBulletList { withBulletListItem { append("Nested item 2") } }
+                withBulletListItem { append("Item 3") }
+            }
+        }
+    )
+}
+
+@Sample(BasicText)
+@Kompozable
+fun AnnotatedStringWithBulletListCustomBulletSample() {
+    // Compose's sample: square bullets, stroked in the nested list, light gray in the list nested in that.
+    val bullet1 = Bullet.Default.copy(shape = RectangleShape)
+    val bullet2 = bullet1.copy(drawStyle = Stroke(2f))
+    val bullet3 = bullet1.copy(brush = SolidColor(Color.LightGray))
+    BasicText(
+        buildAnnotatedString {
+            withBulletList(bullet = bullet1) {
+                withBulletListItem { append("Item 1") }
+                withBulletList(bullet = bullet2) {
+                    withBulletListItem { append("Item 2") }
+                    withBulletListItem { append("Item 3") }
+                    withBulletList(bullet = bullet3) { withBulletListItem { append("Item 4") } }
+                }
+                withBulletListItem { append("Item 5") }
+            }
+        }
+    )
+}
+
 @Sample(BasicTextField, rememberTextFieldState)
 @Kompozable
 fun BasicTextFieldSample() {

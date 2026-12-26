@@ -7,6 +7,17 @@
 //! release, the audio effects and their level, silences skipped (on a WAV made by the test). Skipped where Media Foundation's media engine can't be made (Windows N without its Media Feature Pack,
 //! a server without Media Foundation), unless `KOMPOZ_MEDIA_FOUNDATION_REQUIRED=1`. One thread, in sequence.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 #[cfg(windows)]
 #[path = "media_common/mod.rs"]
 mod common;

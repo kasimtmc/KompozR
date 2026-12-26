@@ -21,6 +21,7 @@ use quote::quote;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 
 /// A package of the editor's, as its shadow is made.
 pub struct Package {
@@ -44,8 +45,13 @@ pub struct Package {
 impl Package {
     /// The package in `dir` (`cargo metadata` of it; `cargo`: the command, `$CARGO` or `cargo`).
     pub fn load(dir: &Path) -> Result<Package, String> {
+        Package::load_until(dir, &AtomicBool::new(false))
+    }
+
+    /// [`Package::load`], given up (its `cargo metadata` killed) once `stop` is set.
+    pub fn load_until(dir: &Path, stop: &AtomicBool) -> Result<Package, String> {
         let dir = workspace::key(dir);
-        let meta = metadata(&dir, |_| {})?;
+        let meta = metadata_until(&dir, |_| {}, Some(stop))?;
         let manifest_path = dir.join("Cargo.toml");
         let pkg = meta["packages"]
             .array()
@@ -98,16 +104,26 @@ impl Package {
 /// `build.target-dir` of the `.cargo/config.toml` files above it (found from the working directory, `dir`, not the
 /// server's), else `target/` of the workspace root — so each package of a multi-package editor session gets its own.
 pub fn metadata(dir: &Path, configure: impl FnOnce(&mut std::process::Command)) -> Result<Json, String> {
+    metadata_until(dir, configure, None)
+}
+
+/// [`metadata`], given up (cargo killed) once `stop` is set.
+pub fn metadata_until(
+    dir: &Path,
+    configure: impl FnOnce(&mut std::process::Command),
+    stop: Option<&AtomicBool>,
+) -> Result<Json, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut cmd = std::process::Command::new(cargo);
     configure(&mut cmd);
-    let out = cmd
-        .current_dir(dir)
+    cmd.current_dir(dir)
         .args(["metadata", "--no-deps", "--format-version", "1", "--offline", "--manifest-path"])
-        .arg(dir.join("Cargo.toml"))
-        .stderr(std::process::Stdio::piped())
-        .output()
-        .map_err(|e| format!("cargo metadata: {e}"))?;
+        .arg(dir.join("Cargo.toml"));
+    let out = match stop {
+        Some(stop) => crate::process::output_until(&mut cmd, stop),
+        None => cmd.stderr(std::process::Stdio::piped()).output(),
+    }
+    .map_err(|e| format!("cargo metadata: {e}"))?;
     if !out.status.success() {
         return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }

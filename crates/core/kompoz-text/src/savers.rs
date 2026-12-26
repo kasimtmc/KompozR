@@ -308,7 +308,8 @@ impl Saveable for TextLinkStyles {
     }
 }
 
-/// An annotation's kind and item (a link's listener left out).
+/// An annotation's kind and item (a link's listener left out). A bullet can't be saved: Compose's saver throws
+/// UnsupportedOperationException for it.
 fn save_annotation(a: &Annotation) -> (i64, SavedValue) {
     match a {
         Annotation::ParagraphStyle(p) => (0, p.save()),
@@ -324,6 +325,7 @@ fn save_annotation(a: &Annotation) -> (i64, SavedValue) {
             }
         },
         Annotation::String(s) => (6, SavedValue::String(s.clone())),
+        Annotation::Bullet(_) => panic!("kompoz: a Bullet annotation can't be saved (UnsupportedOperationException)"),
     }
 }
 

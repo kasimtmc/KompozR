@@ -588,7 +588,7 @@ mod tests {
                 of.iter().map(|(n, v)| format!(r#"{{"pkg":"{}"}}"#, id(n, v))).collect::<Vec<_>>().join(",")
             ));
         }
-        let metadata = kompoz_api_index::parse_json(&format!(
+        let metadata = kompoz_api_index::json::parse(&format!(
             r#"{{"packages":[{}],"workspace_members":["path+file:///r/app#0.1.0"],"workspace_root":"{r}/app","resolve":{{"nodes":[{}]}}}}"#,
             packages.join(","),
             nodes.join(",")

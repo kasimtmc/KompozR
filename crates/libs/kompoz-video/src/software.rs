@@ -1,15 +1,13 @@
-//! (stage 18) Frames of KompozR's own software decoders as [`GpuVideoFrame`]s: kompoz-av1's (AV1), kompoz-vpx's (VP8,
-//! VP9) and kompoz-theora's (Theora), each behind the feature of its name (`av1`, `vpx`, `theora`). A frame's planes
-//! stay where the decoder wrote them: the frame keeps the decoder's pooled buffer (an `Arc`, shared) as its
+//! (stage 18) Frames of software decoders as [`GpuVideoFrame`]s: a planar frame described ([`PlanarFrame`]) — what
+//! KompozR's own decoders' codec libraries (stage 20: kompoz-media-codec-av1, -vpx and -theora, each turning its
+//! decoder's `Frame` into one) and any other planar decoder give — made a [`GpuVideoFrame`] by
+//! [`PlanarFrame::into_video_frame`] with what its container says that the bitstream doesn't ([`StreamHints`]:
+//! colours VP8 and VP9 leave unsaid, a pixel aspect ratio, HDR metadata, an orientation). A frame's planes stay where
+//! the decoder wrote them: the frame keeps the decoder's pooled buffer (an `Arc`, shared) as its
 //! [`VideoBuffer::Planes`] bytes, which go back to the decoder's pool when the last renderer is done with it. Nothing
 //! is copied or converted on the CPU; the renderer uploads the planes and makes them RGB on the GPU.
 //!
-//! A player engine hands each decoded frame over with [`SoftwareFrame::into_video_frame`], and what its container
-//! says that the bitstream doesn't ([`StreamHints`]: colours VP8 and VP9 leave unsaid, a pixel aspect ratio, HDR
-//! metadata, an orientation). [`PlanarFrame`] is the part common to the three (and to any other planar decoder):
-//! the frame described, made a [`GpuVideoFrame`] by [`PlanarFrame::into_video_frame`].
-//!
-//! What each decoder's frame becomes:
+//! What a frame becomes (each decoder's frame as its codec library describes it):
 //! - the format by its bit depth and subsampling ([`VideoPixelFormat::planar`]): 4:2:0, 4:2:2, 4:4:0, 4:4:4 at 8, 10
 //!   or 12 bits, AV1's monochrome as luma alone; RGB in planes (VP9's sRGB, AV1's identity matrix) a 4:4:4 format
 //!   whose matrix is [`YCbCrMatrix::Identity`](super::YCbCrMatrix::Identity);
@@ -87,7 +85,7 @@ impl BitstreamColor {
 }
 
 /// A planar frame of a software decoder, described: its planes' bytes (`data`, laid out as `planes` say) and what
-/// they are. What the decoders' frames are turned into ([`SoftwareFrame`]) before they are a [`GpuVideoFrame`].
+/// they are. What a decoder's frame is turned into (by its codec library) before it is a [`GpuVideoFrame`].
 pub struct PlanarFrame {
     /// The planes' bytes, shared with the decoder (its pooled buffer: given back as the frame is dropped).
     pub data: PlaneBytes,
@@ -157,152 +155,6 @@ impl PlanarFrame {
         frame.display_size = if frame.quarter_turns & 1 == 1 { (vh as i32, shown_w) } else { (shown_w, vh as i32) };
         frame.dynamic_hdr = dynamic_hdr;
         frame.planes_fit().then_some(frame)
-    }
-}
-
-/// A software decoder's frame, made a [`GpuVideoFrame`] without copying its planes: kompoz-av1's, kompoz-vpx's and
-/// kompoz-theora's `Frame` (each with the feature of its crate's name).
-pub trait SoftwareFrame {
-    /// The frame described: its planes (the decoder's buffer, shared) and what they are.
-    fn into_planar(self) -> PlanarFrame;
-
-    /// The frame for the renderer, with what the container says (`hints`); none where its layout has no format.
-    fn into_video_frame(self, hints: &StreamHints) -> Option<GpuVideoFrame>
-    where
-        Self: Sized,
-    {
-        self.into_planar().into_video_frame(hints)
-    }
-}
-
-/// The smallest ratio `a : b` is.
-#[cfg(any(feature = "av1", test))]
-fn reduced(a: u64, b: u64) -> (u32, u32) {
-    fn gcd(a: u64, b: u64) -> u64 {
-        if b == 0 { a } else { gcd(b, a % b) }
-    }
-    let g = gcd(a, b).max(1);
-    let (a, b) = (a / g, b / g);
-    // (beyond u32: scaled down, the ratio near enough)
-    let k = (a.max(b) / u32::MAX as u64) + 1;
-    ((a / k).max(1) as u32, (b / k).max(1) as u32)
-}
-
-/// Planes' layouts as [`VideoBuffer::Planes`] takes them, the first `count`.
-#[cfg(any(feature = "av1", feature = "vpx", feature = "theora"))]
-fn layouts(planes: impl IntoIterator<Item = (usize, usize)>, count: usize) -> Vec<PlaneLayout> {
-    planes.into_iter().take(count).map(|(offset, stride)| PlaneLayout { offset, stride }).collect()
-}
-
-#[cfg(feature = "av1")]
-impl SoftwareFrame for kompoz_av1::Frame {
-    fn into_planar(self) -> PlanarFrame {
-        let count = self.plane_count();
-        let planes = layouts(self.planes.map(|p| (p.offset, p.stride)), count);
-        // (AV1's render size as the picture's aspect ratio, as dav1d's players — FFmpeg's, VLC's — take it)
-        let (rw, rh) = self.render_size;
-        let pixel_aspect = (rw > 0 && rh > 0 && (rw, rh) != (self.width, self.height))
-            .then(|| reduced(rw as u64 * self.height as u64, rh as u64 * self.width as u64));
-        let hdr = match (self.mastering_display, self.content_light) {
-            (None, None) => None,
-            (m, c) => {
-                let mut hdr = HdrMetadata::default();
-                if let Some(m) = m {
-                    [hdr.red, hdr.green, hdr.blue] = m.primaries;
-                    hdr.white = m.white_point;
-                    hdr.max_mastering_luminance = m.max_luminance;
-                    hdr.min_mastering_luminance = m.min_luminance;
-                }
-                if let Some(c) = c {
-                    hdr.max_content_light_level = c.max_content_light_level as f32;
-                    hdr.max_frame_average_light_level = c.max_frame_average_light_level as f32;
-                }
-                Some(hdr)
-            }
-        };
-        // (HDR10+'s, else (stage 18) a Dolby Vision RPU's level 1: profile 10's T.35 messages)
-        let message = |t: &kompoz_av1::ItuTT35| [&[t.country_code][..], &t.payload].concat();
-        let dynamic_hdr = self
-            .itu_t35
-            .iter()
-            .find(|t| t.is_hdr10_plus())
-            .and_then(|t| super::Hdr10Plus::parse_t35(&message(t)).map(|h| h.dynamic()))
-            .or_else(|| self.itu_t35.iter().find_map(|t| super::dynamic::dolby_vision_t35(&message(t))));
-        let v = self.visible;
-        PlanarFrame {
-            planes,
-            width: self.width,
-            height: self.height,
-            visible: (v.x, v.y, v.width, v.height),
-            bit_depth: self.bit_depth,
-            subsampling: (self.subsampling.x, self.subsampling.y),
-            monochrome: self.monochrome,
-            h273: self.color.h273,
-            full_range: self.color.full_range,
-            chroma_siting: self
-                .color
-                .chroma_siting
-                .map(|s| ChromaSiting { horizontal_center: s.horizontal_center, vertical_top: !s.vertical_center }),
-            hdr,
-            dynamic_hdr,
-            pixel_aspect,
-            data: Box::new(self.data),
-        }
-    }
-}
-
-#[cfg(feature = "vpx")]
-impl SoftwareFrame for kompoz_vpx::Frame {
-    fn into_planar(self) -> PlanarFrame {
-        let planes = layouts(self.planes.map(|p| (p.offset, p.stride)), 3);
-        let v = self.visible;
-        // (VP8 and VP9 say no pixel aspect ratio (the decoder's (1, 1)) and no chroma siting (the decoder's is the
-        // usual assumption): the container's, else H.273's default.)
-        PlanarFrame {
-            planes,
-            width: self.width,
-            height: self.height,
-            visible: (v.x, v.y, v.width, v.height),
-            bit_depth: self.bit_depth,
-            subsampling: (self.subsampling.x, self.subsampling.y),
-            monochrome: false,
-            h273: self.color.h273,
-            full_range: self.color.full_range,
-            chroma_siting: None,
-            hdr: None,
-            dynamic_hdr: None,
-            pixel_aspect: None,
-            data: Box::new(self.data),
-        }
-    }
-}
-
-#[cfg(feature = "theora")]
-impl SoftwareFrame for kompoz_theora::Frame {
-    fn into_planar(self) -> PlanarFrame {
-        let planes = layouts(self.planes.map(|p| (p.offset, p.stride)), 3);
-        let v = self.visible;
-        let s = self.color.chroma_siting;
-        PlanarFrame {
-            planes,
-            width: self.width,
-            height: self.height,
-            visible: (v.x, v.y, v.width, v.height),
-            bit_depth: self.bit_depth,
-            subsampling: (self.subsampling.x, self.subsampling.y),
-            monochrome: false,
-            h273: self.color.h273,
-            full_range: self.color.full_range,
-            // (Theora's chroma is centred, as its specification says)
-            chroma_siting: Some(ChromaSiting {
-                horizontal_center: s.horizontal_center,
-                vertical_top: !s.vertical_center,
-            }),
-            hdr: None,
-            dynamic_hdr: None,
-            pixel_aspect: Some(self.pixel_aspect).filter(|&(n, d)| n > 0 && d > 0),
-            data: Box::new(self.data),
-        }
     }
 }
 
@@ -473,7 +325,6 @@ mod tests {
         let mut f = planar(&buffer, 64, 48, 8, (1, 1), false);
         f.visible = (8, 0, 64, 48);
         assert!(f.into_video_frame(&StreamHints::default()).is_none());
-        assert_eq!(reduced(1920 * 1080, 1080 * 1440), (4, 3));
     }
 
     #[test]

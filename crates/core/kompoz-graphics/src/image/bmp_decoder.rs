@@ -2,6 +2,7 @@
 //! fields; OS/2's headers too.
 
 use super::codec::{RgbaImage, size_ok};
+use super::sample::Shrink;
 
 /// A channel from a pixel by its mask, as a byte.
 fn channel(pixel: u32, mask: u32) -> u8 {
@@ -16,6 +17,12 @@ fn channel(pixel: u32, mask: u32) -> u8 {
 /// A BMP file's pixels as straight RGBA; none if they can't be read (run-length encoded, a JPEG or PNG inside, cut
 /// short, beyond 32768 pixels each way or 2^26 in all).
 pub fn decode_bmp(d: &[u8]) -> Option<RgbaImage> {
+    decode_bmp_sampled(d, |_, _| 1)
+}
+
+/// The same 1/`sample` the size (asked of its width and height), as [`scale_down`](super::scale_down) makes it from
+/// the whole picture, to the bit; but its rows scaled down as they are read, the whole picture never in memory.
+pub(super) fn decode_bmp_sampled(d: &[u8], sample: impl FnOnce(i32, i32) -> i32) -> Option<RgbaImage> {
     let n = d.len();
     let u16_at = |at: usize| -> u32 { d.get(at..at + 2).map_or(0, |b| u16::from_le_bytes([b[0], b[1]]) as u32) };
     let u32_at = |at: usize| -> u32 { u16_at(at) | u16_at(at + 2) << 16 };
@@ -81,13 +88,22 @@ pub fn decode_bmp(d: &[u8]) -> Option<RgbaImage> {
     if offset > n || (n - offset) / stride < h {
         return None;
     }
-    let mut rgba = vec![0u8; w * h * 4];
-    let mut alpha_seen = false;
+    let row_at = |y: usize| offset + stride * if top_down { y } else { h - 1 - y };
+    // The fourth channel taken for alpha unless it is 0 everywhere: then not alpha after all.
+    let alpha = masks[3] != 0
+        && (0..h).any(|y| {
+            (0..w).any(|x| {
+                let pixel = if bpp == 16 { u16_at(row_at(y) + x * 2) } else { u32_at(row_at(y) + x * 4) };
+                channel(pixel, masks[3]) != 0
+            })
+        });
+    let mut out = Shrink::new(w, h, sample(w as i32, h as i32).max(1) as usize)?;
+    let mut rgba = vec![0u8; w * 4];
     for y in 0..h {
-        let row_at = offset + stride * if top_down { y } else { h - 1 - y };
+        let row_at = row_at(y);
         let row = &d[row_at..row_at + stride];
         for x in 0..w {
-            let o = &mut rgba[(y * w + x) * 4..(y * w + x) * 4 + 4];
+            let o = &mut rgba[x * 4..x * 4 + 4];
             if !palette.is_empty() {
                 let index = match bpp {
                     8 => row[x] as usize,
@@ -106,14 +122,10 @@ pub fn decode_bmp(d: &[u8]) -> Option<RgbaImage> {
                 o[0] = channel(pixel, masks[0]);
                 o[1] = channel(pixel, masks[1]);
                 o[2] = channel(pixel, masks[2]);
-                o[3] = if masks[3] != 0 { channel(pixel, masks[3]) } else { 255 };
-                alpha_seen = alpha_seen || (masks[3] != 0 && o[3] != 0);
+                o[3] = if alpha { channel(pixel, masks[3]) } else { 255 };
             }
         }
+        out.row(&rgba);
     }
-    if masks[3] != 0 && !alpha_seen {
-        // An alpha of 0 everywhere: not alpha after all.
-        rgba.iter_mut().skip(3).step_by(4).for_each(|a| *a = 255);
-    }
-    Some(RgbaImage { width: w as i32, height: h as i32, rgba })
+    out.finish()
 }

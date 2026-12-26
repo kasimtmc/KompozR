@@ -22,6 +22,11 @@ path = "src/lib.rs"
 name = "kompoz-lsp"
 path = "src/main.rs"
 
+# (its own executable is the rust-analyzer that never answers, and the `cargo metadata` that hangs: no harness)
+[[test]]
+name = "shutdown"
+harness = false
+
 [dependencies]
 kompoz-kotlin = { path = "../../crates/core/kompoz-kotlin", version = "0.4.0" }
 # (stage 20: the crates a package depends on, its completion's names first)

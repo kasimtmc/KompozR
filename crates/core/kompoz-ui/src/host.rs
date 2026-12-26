@@ -437,11 +437,16 @@ impl KompozHost {
         let autofill = crate::autofill::HostAutofillManager::new(platform.clone());
         owner.set_autofill(autofill.clone());
         let ime_owner = Rc::downgrade(&owner);
+        let window_info = WindowInfo::default();
+        let (env, info) = (environment.clone(), window_info.clone());
         let activity_window = Rc::new(crate::activity_window::HostWindow {
             platform: platform.clone(),
             owner: Rc::downgrade(&owner),
             orientation: Cell::new(kompoz_lifecycle::ActivityInfo::SCREEN_ORIENTATION_UNSET),
             params: RefCell::new(None),
+            edge_to_edge: RefCell::new(None),
+            edge_to_edge_told: Cell::new(None),
+            resources: Box::new(move || context_of(&env.peek(), info.container_size.peek()).resources()),
         });
         let host = KompozHost {
             owner,
@@ -455,7 +460,7 @@ impl KompozHost {
                 invalid: Arc::new(AtomicBool::new(false)),
             },
             environment,
-            window_info: WindowInfo::default(),
+            window_info,
             input_mode_manager: InputModeManager::default(),
             ime_controller: ImeController::new(platform.clone(), system_insets.clone(), Some(ime_owner)),
             system_insets,
@@ -538,16 +543,8 @@ impl KompozHost {
             let owner = architecture.get();
             let content = content.clone();
             let resolver = font_family_resolver.borrow().clone();
-            let configuration = Configuration::of_values(env.configuration.clone());
-            let density = env.density.density;
-            let metrics = DisplayMetrics {
-                density,
-                density_dpi: (density * 160.0).round() as i32,
-                scaled_density: density * env.density.font_scale,
-                width_pixels: window_info.container_size.get().width,
-                height_pixels: window_info.container_size.get().height,
-            };
-            let context = Context::new(configuration.clone(), metrics);
+            let context = context_of(&env, window_info.container_size.get());
+            let configuration = context.resources().configuration();
             // (A window's: the caller's locals first, its own over them.)
             let parent = parent_locals.as_ref().map(MutableState::get).unwrap_or_default();
             // (The links the app is opened with are the app's, not a window's: a window of an app of windows —
@@ -825,6 +822,8 @@ impl KompozHost {
             }
         };
         self.update_environment(|e| e.configuration = configuration);
+        // (the app's edge to edge styles looked at again: the night mode, or its theme, may have changed)
+        self.activity_window.configuration_changed();
     }
 
     /// What each kind of system UI covers (LocalSystemInsets, the window insets): the kinds that changed are set
@@ -1199,9 +1198,18 @@ impl KompozHost {
 
     // ---- Input (the input and focus packages dispatch it) ----
 
+    /// Before an input event: the coroutines dispatched since the last one run first, as a platform's event loop
+    /// runs its dispatched work between two events (each event its own task, Compose for desktop's EDT) — the
+    /// detectors a pointer input block launched on the event before wait for this one.
+    fn between_events(&self) {
+        self.dispatcher.run_ready_between_events();
+        crate::input::drag_and_drop_takes_pointer(self);
+    }
+
     /// A pointer went down at `position` (px in the window), at `time_nanos` on the frame clock (-1: the last
     /// frame's). Whether a node took it.
     pub fn pointer_down(&self, position: Offset, time_nanos: i64, pointer_id: i64, pointer_type: PointerType) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         // (a finger puts the UI in touch mode, as Compose's AndroidComposeView does)
         if pointer_type == PointerType::Touch && self.input_mode_manager.mode.peek() != InputMode::Touch {
@@ -1212,12 +1220,14 @@ impl KompozHost {
 
     /// A pointer moved: a finger down, else the mouse (hovering, or pressed).
     pub fn pointer_move(&self, position: Offset, time_nanos: i64, pointer_id: i64) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         crate::input::pointer_move(self, position, t, pointer_id)
     }
 
     /// Several fingers moved at once, `(pointer_id, position)` each: one event (a platform batching its pointers).
     pub fn pointer_moves(&self, moves: &[(i64, Offset)], time_nanos: i64) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         crate::input::pointer_moves(self, moves, t)
     }
@@ -1234,6 +1244,7 @@ impl KompozHost {
     }
 
     pub fn pointer_up(&self, position: Offset, time_nanos: i64, pointer_id: i64) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         crate::input::pointer_up(self, position, t, pointer_id)
     }
@@ -1242,6 +1253,7 @@ impl KompozHost {
     /// keys (Key::Back, Key::Forward) after the pointer event, as Android's input reader synthesizes them: the Back
     /// key goes back when nothing takes it. Whether the pointer event (or that key) was taken.
     pub fn mouse_button(&self, position: Offset, time_nanos: i64, button: PointerButton, pressed: bool) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         let consumed = crate::input::mouse_button(self, position, t, button, pressed, None);
         let key = match button {
@@ -1278,6 +1290,7 @@ impl KompozHost {
         pressure: f32,
         buttons: PointerButtons,
     ) -> bool {
+        self.between_events();
         let t = self.event_time(time_nanos);
         // (a touching stylus puts the UI in touch mode, as on Android)
         if down && self.input_mode_manager.mode.peek() != InputMode::Touch {
@@ -1296,6 +1309,7 @@ impl KompozHost {
     /// Compose's units (foundation's scrollables make a notch 64 dp, Android's scroll factor); whether a node took
     /// it.
     pub fn scroll(&self, position: Offset, delta: Offset) -> bool {
+        self.between_events();
         crate::input::scroll(self, position, delta)
     }
 
@@ -1709,6 +1723,20 @@ impl KompozHost {
     }
 }
 
+/// LocalContext's context for the host's environment and its window's size: its configuration and display metrics.
+fn context_of(env: &Environment, container: IntSize) -> Context {
+    let configuration = Configuration::of_values(env.configuration.clone());
+    let density = env.density.density;
+    let metrics = DisplayMetrics {
+        density,
+        density_dpi: (density * 160.0).round() as i32,
+        scaled_density: density * env.density.font_scale,
+        width_pixels: container.width,
+        height_pixels: container.height,
+    };
+    Context::new(configuration, metrics)
+}
+
 // ---- What the platform tells and asks besides (setters and entry points) ----
 
 impl KompozHost {
@@ -1761,6 +1789,13 @@ impl KompozHost {
 
     pub fn media_info(&self) -> MediaInfo {
         self.media_info.get()
+    }
+
+    /// The window's folds and hinges (a foldable's: androidx.window's folding features), as the platform reads
+    /// them and as they change; the media scope's ([`UiMediaScope::folding_features`]), what the adaptive layouts'
+    /// posture is made of.
+    pub fn set_folding_features(&self, features: &[crate::window_layout::FoldingFeature]) {
+        self.media.update_folding_features(features);
     }
 
     /// The keys held down (Shift, Ctrl, Alt, Meta), as the platform last reported them: pointer

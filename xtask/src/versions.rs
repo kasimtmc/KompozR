@@ -29,8 +29,8 @@
 //! `--set core <version>` sets the core's version (the workspace's) — a library whose `core` doesn't take it gets
 //! it, said —; `--set <library or crate> <version>` a library's crates' (or one crate's); then writes as above.
 
-use crate::package::json::{self, Json};
 use kompoz_api_index::compat::{self, Android, Matrix, Part, Set, SetCrate, System, Version, VersionReq, Web};
+use kompoz_api_index::json::{self, Json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -410,9 +410,11 @@ pub fn set_of(root: &Path, pkgs: &[Pkg], core: &str) -> Result<Set, String> {
         });
         let a = p.kompoz.get("android");
         if !matches!(a, Json::Null) {
-            let num = |k: &str| match a.get(k) {
-                Json::Number(n) => Ok(*n as u32),
-                _ => Err(format!("{}: android {k} isn't a number", p.name)),
+            let num = |k: &str| {
+                a.get(k)
+                    .as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or(format!("{}: android {k} isn't a number", p.name))
             };
             set.android.push(Android {
                 krate: p.name.clone(),
@@ -590,10 +592,12 @@ fn with_metadata(text: &str, part: Part, core: Option<&str>, dir: &Path) -> Resu
 }
 
 /// The manifest with `[package.metadata.kompoz.android]` as its Android module (`android/build.gradle.kts`) says:
-/// written after `[package.metadata.kompoz]`'s keys, or replaced where it is; none without a module.
+/// written after `[package.metadata.kompoz]`'s keys, or replaced where it is; none without a module. The module's
+/// Gradle project (`project`, with the comment before it) is the manifest's own, not the module's: kept as it is.
 fn android_table(text: &str, dir: &Path) -> Result<String, String> {
     let header = "[package.metadata.kompoz.android]";
     let mut lines: Vec<String> = text.lines().map(String::from).collect();
+    let mut project: Vec<String> = Vec::new();
     // (the table as it is, removed with the blank line before it)
     if let Some(at) = lines.iter().position(|l| l.trim() == header) {
         let end =
@@ -603,6 +607,13 @@ fn android_table(text: &str, dir: &Path) -> Result<String, String> {
         while end > at + 1 && (lines[end - 1].trim().is_empty() || lines[end - 1].trim_start().starts_with('#')) {
             end -= 1;
         }
+        if let Some(p) = (at + 1..end).find(|&i| lines[i].trim_start().starts_with("project ")) {
+            let mut first = p;
+            while first > at + 1 && lines[first - 1].trim_start().starts_with('#') {
+                first -= 1;
+            }
+            project = lines[first..=p].to_vec();
+        }
         let start = if at > 0 && lines[at - 1].trim().is_empty() { at - 1 } else { at };
         lines.drain(start..end);
     }
@@ -611,14 +622,13 @@ fn android_table(text: &str, dir: &Path) -> Result<String, String> {
         let gradle = fs::read_to_string(&gradle_path).map_err(|e| format!("{}: {e}", gradle_path.display()))?;
         let g = read_gradle(&gradle).map_err(|e| format!("android/build.gradle.kts: {e}"))?;
         let maven: Vec<String> = g.maven.iter().map(|m| format!("\"{m}\"")).collect();
-        let mut table = vec![
-            String::new(),
-            header.to_string(),
-            "module = \"android\"".to_string(),
+        let mut table = vec![String::new(), header.to_string(), "module = \"android\"".to_string()];
+        table.extend(project);
+        table.extend([
             format!("namespace = \"{}\"", g.namespace),
             format!("min-sdk = {}", g.min_sdk),
             format!("compile-sdk = {}", g.compile_sdk),
-        ];
+        ]);
         let one_line = format!("maven = [{}]", maven.join(", "));
         if one_line.len() <= 120 {
             table.push(one_line);
@@ -916,6 +926,22 @@ mod tests {
         );
         assert!(out.contains("[dependencies.kompoz-x]\npath = \"../x\"\nversion = \"0.2.0\"\nfeatures"), "{out}");
         assert_eq!(with_requirements(&out, req).unwrap(), out);
+    }
+
+    #[test]
+    fn the_android_tables_gradle_project_is_kept() {
+        let dir = std::env::temp_dir().join(format!("kompoz-versions-android-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("android")).unwrap();
+        let gradle = "android {\n    namespace = \"dev.kompozr\"\n    compileSdk {\n        version = release(36)\n    }\n    defaultConfig {\n        minSdk = 29\n    }\n}\n";
+        std::fs::write(dir.join("android/build.gradle.kts"), gradle).unwrap();
+        let text = "[package.metadata.kompoz]\npart = \"core\"\n\n[package.metadata.kompoz.android]\nmodule = \"android\"\n# (its project)\nproject = \":kompoz\"\nnamespace = \"old\"\n\n[lints]\n";
+        let out = android_table(text, &dir).unwrap();
+        assert!(
+            out.contains("module = \"android\"\n# (its project)\nproject = \":kompoz\"\nnamespace = \"dev.kompozr\"\n"),
+            "{out}"
+        );
+        assert_eq!(android_table(&out, &dir).unwrap(), out);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

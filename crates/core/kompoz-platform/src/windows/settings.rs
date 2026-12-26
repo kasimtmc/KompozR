@@ -85,6 +85,9 @@ pub struct RawSettings {
     pub color_prevalence: Option<u32>,
     /// `HKCU\Software\Microsoft\Accessibility\TextScaleFactor` (100 to 225).
     pub text_scale_factor: Option<u32>,
+    /// (stage 20) `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\EnableTransparency` (0:
+    /// Settings > Personalization > Colors > Transparency effects off).
+    pub enable_transparency: Option<u32>,
     /// `SPI_GETHIGHCONTRAST`'s HCF_HIGHCONTRASTON.
     pub high_contrast: bool,
     /// `SPI_GETCLIENTAREAANIMATION` (none: not told, as before Windows 7).
@@ -107,6 +110,9 @@ pub struct Settings {
     pub high_contrast: bool,
     /// Animations shown (Settings > Accessibility > Visual effects > Animation effects).
     pub animations: bool,
+    /// (stage 20) The system's transparency effects on (its translucent backdrops: Mica, Acrylic), and not high
+    /// contrast (which turns them off too): what a window's backdrop needs to show.
+    pub transparency_effects: bool,
     pub pointer: PointerSettings,
 }
 
@@ -126,6 +132,7 @@ impl Settings {
             text_scale: text_scale(raw.text_scale_factor),
             high_contrast: raw.high_contrast,
             animations: raw.client_area_animation.unwrap_or(true),
+            transparency_effects: raw.enable_transparency != Some(0) && !raw.high_contrast,
             pointer: raw.pointer,
         }
     }
@@ -161,7 +168,7 @@ pub fn text_scale(percent: Option<u32>) -> f32 {
 /// What changed between two readings, for the windows and their cores.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub struct Changes {
-    /// The theme: the windows' captions with it.
+    /// The theme: the windows' captions with it (and their backdrops, with the transparency effects).
     pub theme: bool,
     /// The metrics read again (the theme, the text size, high contrast in the media, the view configuration).
     pub metrics: bool,
@@ -174,7 +181,9 @@ pub struct Changes {
 impl Changes {
     pub fn between(before: &Settings, now: &Settings) -> Changes {
         Changes {
-            theme: before.dark != now.dark || before.accent_on_title_bars != now.accent_on_title_bars,
+            theme: before.dark != now.dark
+                || before.accent_on_title_bars != now.accent_on_title_bars
+                || before.transparency_effects != now.transparency_effects,
             metrics: before.dark != now.dark
                 || before.text_scale != now.text_scale
                 || before.high_contrast != now.high_contrast
@@ -212,6 +221,13 @@ mod tests {
         assert_eq!(s.text_scale, 1.5);
         assert!(s.animations);
         assert_eq!(Settings::from_raw(&raw, false).accent, None);
+        // (stage 20) The transparency effects: on unless turned off, off in high contrast.
+        assert!(s.transparency_effects);
+        assert!(
+            !Settings::from_raw(&RawSettings { enable_transparency: Some(0), ..raw.clone() }, true)
+                .transparency_effects
+        );
+        assert!(!Settings::from_raw(&RawSettings { high_contrast: true, ..raw.clone() }, true).transparency_effects);
         // Light where the key isn't there (wine's prefix) or says 1.
         assert!(!Settings::from_raw(&RawSettings::default(), true).dark);
         assert!(!Settings::from_raw(&RawSettings { apps_use_light_theme: Some(1), ..raw.clone() }, true).dark);
@@ -268,6 +284,8 @@ mod tests {
         assert!(c.accent && !c.metrics);
         let c = Changes::between(&before, &Settings { accent_on_title_bars: true, ..before.clone() });
         assert!(c.theme && !c.metrics, "the captions painted again");
+        let c = Changes::between(&before, &Settings { transparency_effects: false, ..before.clone() });
+        assert!(c.theme && !c.metrics, "the backdrops given again");
         let c = Changes::between(&before, &Settings { text_scale: 1.25, ..before.clone() });
         assert!(c.metrics && !c.theme);
         let c = Changes::between(&before, &Settings { high_contrast: true, ..before.clone() });

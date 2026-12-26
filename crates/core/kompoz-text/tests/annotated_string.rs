@@ -311,11 +311,12 @@ fn annotated_strings_from_html() {
     assert_eq!(span_of(&a, "silik").unwrap().text_decoration, Some(TextDecoration::LineThrough));
     assert_eq!(span_of(&a, "2").unwrap().baseline_shift, Some(BaselineShift::Subscript)); // (the first 2: H₂O)
     assert!(span_of(&a, " ve ").is_none());
-    // Paragraphs, headings and lists on lines of their own; white space collapsed; <br>.
+    // Paragraphs and headings on lines of their own, list items paragraphs of their own (their bullets: tests/
+    // bullet.rs); white space collapsed; <br>.
     let b = AnnotatedString::from_html(
         "<h1>Başlık</h1>\n<p>Bir   iki\n   üç</p><p>dört<br>beş</p><ul><li>elma</li><li>armut</li></ul>son",
     );
-    assert_eq!(b.text(), "Başlık\nBir iki üç\ndört\nbeş\n• elma\n• armut\nson");
+    assert_eq!(b.text(), "Başlık\nBir iki üç\ndört\nbeş\nelmaarmutson");
     let heading = span_of(&b, "Başlık").unwrap();
     assert!(heading.font_weight == Some(FontWeight::Bold) && heading.font_size == 1.5.em());
     assert!(span_of(&b, "iki").is_none());

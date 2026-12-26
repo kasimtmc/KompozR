@@ -64,7 +64,10 @@ pub struct JavaLocale {
     variant: Cow<'static, str>,
 }
 
+/// The default locale set (`Locale.setDefault`).
 static DEFAULT_LOCALE: RwLock<Option<JavaLocale>> = RwLock::new(None);
+/// The system's, found once (until the platform says other languages).
+static SYSTEM_LOCALE: RwLock<Option<JavaLocale>> = RwLock::new(None);
 
 impl JavaLocale {
     const fn constant(language: &'static str, country: &'static str) -> JavaLocale {
@@ -147,12 +150,18 @@ impl JavaLocale {
     /// else the system's — `KOMPOZ_LANGUAGE` (KompozR's language over the system's), else POSIX's `LC_ALL`,
     /// `LC_MESSAGES`, `LANG` (`tr_TR.UTF-8` is `tr_TR`), else the first of the languages the system says the user
     /// prefers ([`system_languages`](crate::environment::system_languages): Windows', Android's, the browser's,
-    /// macOS's); English's for none (`C`).
+    /// macOS's); English's for none (`C`). The system's follows the languages as the platform says they change (as
+    /// Android's follows the configuration); read in a composition, it is heard to change
+    /// ([`observe_system_formats`](crate::environment::observe_system_formats)).
     ///
     /// Kotlin: `JavaLocale.getDefault()`
     pub fn get_default() -> JavaLocale {
+        crate::environment::observe_system_formats();
         if let Some(set) = DEFAULT_LOCALE.read().unwrap_or_else(|e| e.into_inner()).clone() {
             return set;
+        }
+        if let Some(system) = SYSTEM_LOCALE.read().unwrap_or_else(|e| e.into_inner()).clone() {
+            return system;
         }
         let posix = ["KOMPOZ_LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"]
             .iter()
@@ -164,8 +173,14 @@ impl JavaLocale {
                 None => JavaLocale::of_posix_name(""),
             },
         };
-        *DEFAULT_LOCALE.write().unwrap_or_else(|e| e.into_inner()) = Some(locale.clone());
+        *SYSTEM_LOCALE.write().unwrap_or_else(|e| e.into_inner()) = Some(locale.clone());
         locale
+    }
+
+    /// The system's locale is to be found again (the platform said other languages: [`crate::environment`]), as
+    /// Android's default locale follows the configuration's.
+    pub(crate) fn forget_system_locale() {
+        *SYSTEM_LOCALE.write().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
     /// Makes `new_locale` the default (Java's `Locale.setDefault`): the process's, as Java's.
@@ -173,6 +188,7 @@ impl JavaLocale {
     /// Kotlin: `JavaLocale.setDefault(newLocale: Locale)`
     pub fn set_default(new_locale: JavaLocale) {
         *DEFAULT_LOCALE.write().unwrap_or_else(|e| e.into_inner()) = Some(new_locale);
+        crate::environment::system_formats_changed();
     }
 
     /// A POSIX locale name (`pt_BR.UTF-8`, `sr_RS@latin`, `C`), as the JDK reads the system's.
@@ -269,9 +285,13 @@ pub struct TimeZone {
 }
 
 static DEFAULT_ZONE: RwLock<Option<TimeZone>> = RwLock::new(None);
-/// The system's zone, read once (until a `set_default(None)` reads it again). Kept apart from the set one, so a
-/// first read racing a `set_default` on another thread can't overwrite it.
-static SYSTEM_ZONE: RwLock<Option<TimeZone>> = RwLock::new(None);
+/// The system's zone, read once (until a `set_default(None)` reads it again, the platform says another, or what it
+/// was read from changed), with what it was read from as it was then and when that was last looked at. Kept apart
+/// from the set one, so a first read racing a `set_default` on another thread can't overwrite it.
+static SYSTEM_ZONE: RwLock<Option<(TimeZone, zoneinfo::SystemZoneStamp, i64)>> = RwLock::new(None);
+
+/// How long the system's zone is taken as it was read before what it was read from is looked at again, ns.
+const SYSTEM_ZONE_RECHECK: i64 = 1_000_000_000;
 
 impl TimeZone {
     /// The zone of an ID (Java's `TimeZone.getTimeZone`): an IANA zone (`America/New_York`, `UTC`), or a custom
@@ -304,21 +324,38 @@ impl TimeZone {
 
     /// The default zone (Java's `TimeZone.getDefault()`): the one [`set_default`](TimeZone::set_default) set, else
     /// the system's (`TZ`, the platform's word, else the system's own: `/etc/localtime`, Android's property, Windows'
-    /// zone); GMT if the system has none.
+    /// zone); GMT if the system has none. The system's is read again as the platform says it changed, and where it was
+    /// read from `TZ` or `/etc/localtime` (what `timedatectl` changes), as they change (looked at at most once a
+    /// second). Read in a composition, it is heard to change
+    /// ([`observe_system_formats`](crate::environment::observe_system_formats)).
     ///
     /// Kotlin: `TimeZone.getDefault()`
     pub fn get_default() -> TimeZone {
+        crate::environment::observe_system_formats();
         if let Some(set) = DEFAULT_ZONE.read().unwrap_or_else(|e| e.into_inner()).clone() {
             return set;
         }
-        if let Some(system) = SYSTEM_ZONE.read().unwrap_or_else(|e| e.into_inner()).clone() {
-            return system;
+        let now = crate::clock::monotonic_nanos();
+        let known = SYSTEM_ZONE.read().unwrap_or_else(|e| e.into_inner()).clone();
+        if let Some((zone, stamp, checked)) = known {
+            if now.saturating_sub(checked) < SYSTEM_ZONE_RECHECK {
+                return zone;
+            }
+            // (what it was read from looked at again, at most once a second: as the C library does at each
+            // `localtime`, so a zone changed under a running program is seen without a platform's word)
+            if zoneinfo::system_zone_stamp() == stamp {
+                if let Some(entry) = SYSTEM_ZONE.write().unwrap_or_else(|e| e.into_inner()).as_mut() {
+                    entry.2 = now;
+                }
+                return zone;
+            }
         }
+        let stamp = zoneinfo::system_zone_stamp();
         let zone = match zoneinfo::system_zone() {
             Some((id, rules)) => TimeZone { id: id.into(), rules, custom: false },
             None => TimeZone::gmt(),
         };
-        *SYSTEM_ZONE.write().unwrap_or_else(|e| e.into_inner()) = Some(zone.clone());
+        *SYSTEM_ZONE.write().unwrap_or_else(|e| e.into_inner()) = Some((zone.clone(), stamp, now));
         zone
     }
 
@@ -330,6 +367,7 @@ impl TimeZone {
             *SYSTEM_ZONE.write().unwrap_or_else(|e| e.into_inner()) = None;
         }
         *DEFAULT_ZONE.write().unwrap_or_else(|e| e.into_inner()) = zone;
+        crate::environment::system_formats_changed();
     }
 
     /// The system's zone is to be read again (the platform said another: [`crate::environment`]).
@@ -487,6 +525,30 @@ impl Date {
 impl Default for Date {
     fn default() -> Date {
         Date::new()
+    }
+}
+
+/// The instant of a `SystemTime`, to the millisecond (toward the past, as Java's `Date.from(Instant)` truncates).
+impl From<std::time::SystemTime> for Date {
+    fn from(time: std::time::SystemTime) -> Date {
+        let millis = match time.duration_since(std::time::UNIX_EPOCH) {
+            Ok(after) => i64::try_from(after.as_millis()).unwrap_or(i64::MAX),
+            Err(before) => {
+                let d = before.duration();
+                let whole = i64::try_from(d.as_millis()).unwrap_or(i64::MAX);
+                // (a part of a millisecond before is the millisecond before)
+                -whole - i64::from(d.subsec_nanos() % 1_000_000 != 0)
+            }
+        };
+        Date { millis }
+    }
+}
+
+/// The instant `millis` milliseconds after the epoch (Java's `Date(long)`; what `DateFormat.format(Object)` makes of
+/// a `Long`).
+impl From<i64> for Date {
+    fn from(millis: i64) -> Date {
+        Date { millis }
     }
 }
 

@@ -1,0 +1,22 @@
+[package]
+name = "kompoz-media-codec-av1"
+description = "KompozR's AV1 (kompoz-av1, dav1d's decoder in Rust: its assembly built with nasm on x86) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode AV1 themselves where the platform doesn't"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.4.0" }
+# (its frames as GPU video frames: the decoder's planes described, not copied)
+kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
+# (AV1 with its assembly and both bit depths, kompoz-av1's defaults, named: no crate takes another's defaults)
+kompoz-av1 = { path = "../kompoz-av1", version = "0.4.0", default-features = false, features = ["asm", "bitdepth_8", "bitdepth_16"] }

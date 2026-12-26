@@ -274,11 +274,16 @@ impl<T: Clone + 'static> KompozitionLocal<T> {
 }
 
 /// Compose's `compositionLocalOf { default }`: a dynamic local.
+///
+/// Kotlin: `kompozitionLocalOf(defaultFactory: () -> T)`
 pub const fn kompozition_local_of<T: Clone + 'static>(default: fn() -> T) -> KompozitionLocal<T> {
     KompozitionLocal::new(default)
 }
 
-/// Compose's `compositionLocalOf(policy) { default }`.
+/// Compose's `compositionLocalOf(policy) { default }`: a dynamic local whose provided values are told apart by
+/// `policy`.
+///
+/// Kotlin: `kompozitionLocalOf(policy: SnapshotMutationPolicy<T>, defaultFactory: () -> T)`
 pub const fn kompozition_local_of_with_policy<T: Clone + 'static>(
     policy: SnapshotMutationPolicy<T>,
     default: fn() -> T,
@@ -295,6 +300,8 @@ pub const fn kompozition_local_with_computed_default_of<T: Clone + 'static>(
 }
 
 /// Compose's `staticCompositionLocalOf { default }`: a static local.
+///
+/// Kotlin: `staticKompozitionLocalOf(defaultFactory: () -> T)`
 pub const fn static_kompozition_local_of<T: Clone + 'static>(default: fn() -> T) -> KompozitionLocal<T> {
     KompozitionLocal::new_static(default)
 }

@@ -1,0 +1,30 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
+@Kompozable
+fun ApplicationScope.GlassNotes() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Notes",
+        transparent = true,
+        backdrop = WindowBackdrop.Mica,
+        state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.25f else 0.9f)
+        Column(Modifier.fillMaxSize().background(tint).padding(16.dp)) {
+            Text("Notes")
+            Text(if (blurred) "The desktop shows through, blurred" else "Just transparent here")
+        }
+    }
+}

@@ -9,12 +9,11 @@ use kompoz_graphics::{
     BlendMode, Color, ColorFilter, Density, ImageBitmap, ImageBitmapConfig, IntOffset, IntSize, LayoutDirection, Rect,
     Size,
 };
-use kompoz_ui::draw::{Canvas, DrawScope, Fill, Painter};
-use std::any::Any;
+use kompoz_ui::draw::{AppliedPaint, Canvas, DrawScope, Fill, Painter};
 use std::cell::RefCell;
 use std::fmt;
 
-pub(crate) use dom::SvgDom;
+pub(crate) use dom::{SvgDom, percent_decoded};
 
 /// An SVG that can't be read (Skia's SVGDOM gives no root: its XML, or a root that isn't `<svg>`).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -100,6 +99,7 @@ pub struct SvgPainter {
     default_size_px: Size,
     density: Density,
     cache: RefCell<DrawCache>,
+    paint: AppliedPaint,
 }
 
 impl SvgPainter {
@@ -117,7 +117,21 @@ impl SvgPainter {
             default_size_px,
             density,
             cache: RefCell::new(DrawCache { image: None, config: ImageBitmapConfig::Argb8888, size: IntSize::Zero }),
+            paint: AppliedPaint::default(),
         })
+    }
+}
+
+impl SvgPainter {
+    /// The files its `image` elements show (hrefs that aren't `data:` URLs), as written: relative to the SVG's own
+    /// path, for the one who read it to read.
+    pub(crate) fn image_files(&self) -> Vec<String> {
+        self.dom.image_files()
+    }
+
+    /// Its images whose href is `href` shown from `bytes` (a picture, or an SVG of its own).
+    pub(crate) fn set_image_file(&mut self, href: &str, bytes: &[u8]) {
+        self.dom.set_image_file(href, bytes);
     }
 }
 
@@ -132,7 +146,7 @@ impl Painter for SvgPainter {
             Size::Unspecified
         }
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
         let size = scope.size();
         // (CMP compares with a `previousDrawSize` it never sets: it draws the SVG again each time)
         let int_size = IntSize::new(size.width.ceil() as i32, size.height.ceil() as i32);
@@ -142,18 +156,16 @@ impl Painter for SvgPainter {
         let density = scope.density();
         let direction = scope.layout_direction();
         let dom = &self.dom;
+        let fonts = kompoz_ui::platform::system_resolver();
         self.cache.borrow_mut().draw_cached_image(ImageBitmapConfig::Argb8888, int_size, density, direction, |s| {
-            dom.render(s, size.width, size.height);
+            dom.render(s, size.width, size.height, &fonts);
         });
-        self.cache.borrow().draw_into(scope, alpha, color_filter);
+        self.cache.borrow().draw_into(scope, self.paint.alpha(), self.paint.color_filter().as_ref());
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
 }

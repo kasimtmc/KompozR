@@ -90,6 +90,310 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (yerleşim, konum, boyut; sıcak yeniden başlatmada korunur), `MenuBar` (pencerenin menü çubuğu), `Popup` ve `Dialog`, sistemin çizmediği yerde KompozR'ın kendi başlık çubuğu da vardır. Bir tepsi simgesinin `onAction`'ı Windows'ta, Compose Desktop'takindeki gibi çift tıklamada çalışır; `Tray(actionOnSingleClick = true)` onu orada tek tıklama yapar (çift tıklama yine tek eylemdir, simgedeki Enter de; menü sağ tıklamanın kalır). Linux'ta tek tıklama zaten eylemdir (StatusNotifierItem'ın `Activate`'i: KompozR'ın öğesi yalnızca bir menü olduğunu söylemediğinden KDE Plasma ve öteki konaklar onu sol tıklamada gönderir; menü sağ tıklamanındır), macOS'ta da tıklamalar Compose Desktop'taki gibi tektir (sol tıklama menüyü açar, sağ tıklama eylemdir; menü yoksa sol tıklama da eylemdir): parametre ikisinde de bir şey değiştirmez. Android'de ve webde uygulama tek penceredir: `App::new(…).run(Content)` her platform için programdır.
 
+### Sıradan bir pencerenin arkasında buzlu cam
+
+`Window(transparent = true, backdrop = …)` (ve `singleWindowApplication(backdrop = …)`, Rust'ta `single_window_application(backdrop = …)`) sistemden pencerenin arkasındakini, içeriğinin hiçbir şey çizmediği ya da yarı saydam çizdiği her yerde bulanıklaştırmasını ister: KompozR'ın kendisinindir — Compose for Desktop'ta böyle bir parametre yoktur. Pencere sistemin başlık çubuğunu ve çerçevesini korur: bulanıklık içeriğinin tamamını (istemci alanını) kaplar, çevresindeki çerçeve sistemin kendisinindir — KDE Plasma'da KWin'in süslemeleri (Wayland'ın xdg-decoration'ı, X11'in çerçevesi), Windows'un düğmeleri, yaslaması ve boyutlandırmasıyla başlık çubuğu, macOS'un başlık çubuğu. Windows 11'de malzeme, sistemin kendi uygulamalarındaki gibi başlık çubuğunun altında da sürer (DWM'nin çerçevesi istemci alanının üstüne genişletilir).
+
+`WindowBackdrop.Blur`, bulanıklaştırabilen her platformdaki düz bulanıklıktır; `WindowBackdrop.Mica`, `Acrylic` ve `MicaAlt` Windows 11'in malzemeleridir (`Mica` uygulamanın ana penceresininki, `Acrylic` bir açılır pencerenin ya da panelinki, `MicaAlt` sekmeli bir pencereninki), `WindowBackdrop(material)` ise `WindowBackdropMaterial`'ın herhangi birini adlandırır, macOS'un NSVisualEffectView malzemeleri de aralarındadır (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Her platform ötekileri kendisinin en yakınına eşler. Pencere `transparent` olmalıdır: opak bir pencerenin kendi arka planı onu örteceğinden arka planı bırakılır (bir kez günlüğe yazılır).
+
+`LocalWindowBackdrop.current` içeriğe ne aldığını söyler: `isBlurred`, sistem pencerenin arkasını bulanıklaştırdıkça doğrudur; canlı izlenen bir durumdur (bileşikleyicinin bulanıklığı kapatılıp açıldıkça, Windows'un saydamlık efektleri, macOS'un Saydamlığı azalt ayarı), böylece içerik bir şey bulanıklaşmayan yerde kendi daha koyu tonunu çizebilir. Platformun bulanıklaştıramadığı yerde pencere yalnızca saydam kalır: GNOME (Mutter), Weston ve protokolleri olmayan öteki bileşikleyiciler, Windows 10, web ve Android. Her platformun bunu nasıl yaptığı: [sınırlar](../../limits.tr.md#pencere-arka-planları).
+
+<!-- example: kr/platform/backdrop.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
+@Kompozable
+fun ApplicationScope.GlassNotes() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Notes",
+        transparent = true,
+        backdrop = WindowBackdrop.Mica,
+        state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.25f else 0.9f)
+        Column(Modifier.fillMaxSize().background(tint).padding(16.dp)) {
+            Text("Notes")
+            Text(if (blurred) "The desktop shows through, blurred" else "Just transparent here")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/backdrop.rs -->
+```rust
+use kompoz::prelude::*;
+
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
+#[kompozable]
+pub fn GlassNotes(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Notes".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Mica,
+        state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
+        content = {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            let tint = Color::White.copy(alpha = if blurred { 0.25 } else { 0.9 });
+            Column(
+                modifier = Modifier.fill_max_size().background(tint).padding(16.dp()),
+                content = {
+                    Text("Notes");
+                    Text(if blurred { "The desktop shows through, blurred" } else { "Just transparent here" });
+                },
+            );
+        },
+    );
+}
+```
+
+Rust'taki adlar: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (bir `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). Kendi platformunuz `Platform::set_backdrop` ile bulanıklaştırır, bunu yapıp yapmadığını `Platform::backdrop_shown` ile söyler. Çerçevesiz bir pencerenin arka planı onun şeklini izler: yuvarlak köşelerini, gölgesi için ayrılan yeri ise hiçbir zaman (sonraki bölüm).
+
+### Kendi görünümünde bir pencere
+
+`Window(undecorated = true)` pencerenin sistem çerçevesi olmadan açılmasıdır: başlık çubuğunu uygulama kendisi çizer; Compose Desktop'ın `WindowDraggableArea`'sı (pencerenin `FrameWindowScope`'unda) bir alanın sürüklenince pencereyi taşımasını sağlar. KompozR'da bu alan tam bir başlık çubuğudur: çift tıklama, masaüstü başlık çubuğunda çift tıklamanın ne yapacağını nasıl söylüyorsa onu yapar (KDE'nin `kwinrc`'si, GNOME'un `action-double-click-titlebar`'ı, macOS'un Sistem Ayarları; hiçbiri bir şey söylemiyorsa ve Windows'ta pencereyi büyütür ya da eski boyutuna getirir); ikincil düğmeye basmak pencere yöneticisinin menüsünü orada açar (Wayland'ın `show_window_menu`'sü, X11'in `_GTK_SHOW_WINDOW_MENU`'sü, Windows'un sistem menüsü; macOS'ta yoktur). `resizable` olan (varsayılan budur) çerçevesiz bir pencere her pencere gibi kenarlarından boyutlandırılır: KompozR, Compose Desktop'ın `UndecoratedWindowResizer`'ı gibi kenarların içine, içeriğin üstüne 8 dp genişliğinde bir şerit koyar; her kenar ve köşe için sistemin boyutlandırma imleci gösterilir, boyutlandırmayı (yaslama ve döşemesiyle birlikte) pencere yöneticisi yapar. Şerit pencere serbestken vardır (büyütülmüş ya da tam ekranken yoktur). `Modifier.windowResizeHandle(edge)` (KompozR'a özgü) herhangi bir yerleşimi böyle bir tutamak yapar: köşede bir tutamak, içeriden çizilmiş bir çerçeve.
+
+`Modifier.windowCaptionButton(button)` (KompozR'a özgü) uygulamanın kendi başlık çubuğundaki bir düğmeyi işaretler: Windows'ta yeri sisteme başlık çubuğunun küçültme, büyütme ya da kapatma düğmesi olarak bildirilir; böylece işaretçi uygulamanın Büyüt düğmesinin üstünde durunca Windows 11 yaslama düzenlerini gösterir. Düğmenin üstüne gelme, basma ve tıklama yine uygulamanındır. Başka platformlarda bir şey değiştirmez.
+
+Saydam ve çerçevesiz bir pencerede `cornerRadius` köşeleri yuvarlar, `shadow` (Compose'un `Modifier.dropShadow`'daki `Shadow`'u) çevresine gölge koyar; ikisi de KompozR'a özgüdür ve pencere açılırken okunur. Gölge pencerenin dışındadır: Wayland'da ve X11'de KompozR pencerenin çevresinde gölgeye yer ayırır ve bileşiğe pencerenin geometrisini bu yer olmadan bildirir (`xdg_surface.set_window_geometry`, `_GTK_FRAME_EXTENTS`); böylece masaüstü pencerenin kendisini yerleştirir, yaslar ve döşer. Windows'ta bu yer pencerenin kendisinindir ve işaretçiyi geçirir. Girdi yuvarlak köşeleri izler: gölgeye ya da bir köşenin dışına yapılan tıklama arkadaki pencereye gider (Wayland'ın girdi bölgesi, X11'in girdi şekli, Windows'ta işaretçinin geçirilmesi). Boyutlandırma şeridi ise yerel pencereler kenarlarının hemen dışından boyutlandırıldığı gibi gölgenin 8 dp içine uzanır. macOS pencerenin gölgesini, pencerenin çizdiğinden (yuvarlak köşeleri de dahil) kendisi çizer: orada `shadow` gölgeyi yalnızca açar ya da kapatır. Büyütülmüş ya da tam ekran pencerenin gölge yeri, gölgesi yoktur, köşeleri düzdür. `shadow` verilmezse gölge yoktur. Opak ve çerçevesiz bir pencerede `cornerRadius`, Windows 11'den onun yuvarlak köşelerini (ve gölgesini) ister; yarıçap sistemin yarıçapıdır.
+
+Hepsini tek bir yarıçap biçimlendirir: içeriğin kırpılması, gölge, girdi ve arka planın bulanık bölgesi (Windows'ta DWM'nin köşeleri de) pencerenin `cornerRadius`'unu izler; pencere büyütülmüş ya da tam ekranken köşeler düzdür. Gölge yalnızca pencerenin dışına çizilir (`Modifier.dropShadowOutside`, KompozR'a özgü, CSS'in `box-shadow`'u gibi); böylece yarı saydam içeriği ya da camı hiçbir zaman koyulaştırmaz. Arka planı olan bir pencerede bulanık bölge, gölgenin yerinin içindeki pencerenin kendisidir; arka planı bütün pencereyi dolduran Windows 11'de, arka planla açılan bir pencerenin KompozR'ın ayırdığı yer yerine DWM'nin kendi gölgesi ve yuvarlak köşeleri olur.
+
+`frameStyle` (KompozR'a özgü) bunların hepsini tek bir değer olarak verir: `WindowFrameStyle(cornerRadius = 12.dp, shadow = WindowFrameStyle.defaultShadow(), backdrop = WindowBackdrop.None, resizeBand = true)` köşeleri yuvarlar, pencerenin çevresine yumuşak bir gölge koyar (16 dp, biraz aşağıda), arka planını belirler ve KompozR'ın boyutlandırma şeridini tutar (şerit olmadan pencereyi yalnızca uygulamanın kendi `Modifier.windowResizeHandle`'ları boyutlandırır). Verdiği her parça kendi parametresinin (`cornerRadius`, `shadow`, `backdrop`) üstüne geçer; vermediği bir parça (`null` bir `shadow`, 0 yarıçap, arka plan yok) parametreninkidir. Varsayılan olan `WindowFrameStyle.None` hiçbir şey vermez; sıradan bir pencere değişmez. Uygulamanın kendi görünümünde, cam bir pencere:
+
+<!-- example: kr/platform/glass_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+@Kompozable
+fun ApplicationScope.GlassWindow() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        undecorated = true,
+        transparent = true,
+        frameStyle = WindowFrameStyle(cornerRadius = 14.dp, backdrop = WindowBackdrop.Blur),
+        state = rememberWindowState(size = DpSize(420.dp, 280.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        Column(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.3f else 0.9f))) {
+            WindowDraggableArea(Modifier.fillMaxWidth().height(36.dp)) {
+                Text("Glass", Modifier.padding(start = 12.dp, top = 8.dp))
+            }
+            Text("Content", Modifier.padding(12.dp))
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/glass_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+#[kompozable]
+pub fn GlassWindow(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        undecorated = true,
+        transparent = true,
+        frame_style = WindowFrameStyle(corner_radius = 14.dp(), backdrop = WindowBackdrop::Blur),
+        state = remember_window_state(size = DpSize(420.dp(), 280.dp())),
+        content = |scope: &FrameWindowScope| {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            Column(
+                modifier =
+                    Modifier.fill_max_size().background(Color::White.copy(alpha = if blurred { 0.3 } else { 0.9 })),
+                content = || {
+                    scope.WindowDraggableArea(
+                        modifier = Modifier.fill_max_width().height(36.dp()),
+                        content = || Text("Glass", modifier = Modifier.padding_sides(start = 12.dp(), top = 8.dp())),
+                    );
+                    Text("Content", modifier = Modifier.padding(12.dp()));
+                },
+            );
+        },
+    );
+}
+```
+
+Kendi başlık çubuğu ve yuvarlak köşeleriyle, parçaları tek tek parametreler olarak verilmiş pencere:
+
+<!-- example: kr/platform/title_bar.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+@Kompozable
+fun ApplicationScope.Studio() {
+    val state = rememberWindowState(size = DpSize(640.dp, 420.dp))
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Studio",
+        undecorated = true,
+        transparent = true,
+        cornerRadius = 12.dp,
+        shadow = Shadow(radius = 16.dp, alpha = 0.35f),
+        state = state,
+    ) {
+        Column(Modifier.fillMaxSize().background(Color.White)) {
+            TitleBar(state, onClose = ::exitApplication)
+            Text("Content", Modifier.padding(16.dp))
+        }
+    }
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+@Kompozable
+fun FrameWindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {
+    WindowDraggableArea(Modifier.fillMaxWidth().height(40.dp).background(Color(0xFFF3EDF7))) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Studio", Modifier.padding(start = 12.dp).weight(1f))
+            TextButton(
+                onClick = { state.isMinimized = true },
+                modifier = Modifier.windowCaptionButton(WindowButton.Minimize),
+            ) { Text("–") }
+            TextButton(
+                onClick = {
+                    state.placement = if (state.placement == WindowPlacement.Maximized) {
+                        WindowPlacement.Floating
+                    } else {
+                        WindowPlacement.Maximized
+                    }
+                },
+                modifier = Modifier.windowCaptionButton(WindowButton.Maximize),
+            ) { Text("□") }
+            TextButton(onClick = onClose, modifier = Modifier.windowCaptionButton(WindowButton.Close)) { Text("×") }
+        }
+    }
+}
+
+fun studioMain() = application { Studio() }
+```
+
+<!-- example: rs/platform/title_bar.rs -->
+```rust
+use kompoz::prelude::*;
+use std::process::ExitCode;
+use std::rc::Rc;
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+#[kompozable]
+pub fn Studio(app: ApplicationScope) {
+    let state = remember_window_state(size = DpSize(640.dp(), 420.dp()));
+    let close: Rc<dyn Fn()> = Rc::new(move || app.exit_application());
+    Window(
+        on_close_request = { close() },
+        title = "Studio".to_string(),
+        undecorated = true,
+        transparent = true,
+        corner_radius = 12.dp(),
+        shadow = Some(ShapeShadow(16.dp(), alpha = 0.35)),
+        state = state.clone(),
+        content = move |scope: &FrameWindowScope| {
+            Column(
+                modifier = Modifier.fill_max_size().background(Color::White),
+                content = || {
+                    TitleBar(scope.clone(), state.clone(), close.clone());
+                    Text("Content", modifier = Modifier.padding(16.dp()));
+                },
+            );
+        },
+    );
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+#[kompozable]
+pub fn TitleBar(scope: FrameWindowScope, state: WindowState, close: Rc<dyn Fn()>) {
+    scope.WindowDraggableArea(
+        modifier = Modifier.fill_max_width().height(40.dp()).background(Color(0xFFF3EDF7_i64)),
+        content = || {
+            Row(
+                modifier = Modifier.fill_max_size(),
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    Text("Studio", modifier = Modifier.padding_sides(start = 12.dp()).weight(1.0));
+                    let minimize = state.clone();
+                    TextButton(
+                        on_click = move || minimize.set_is_minimized(true),
+                        modifier = Modifier.window_caption_button(WindowButton::Minimize),
+                        content = || Text("–"),
+                    );
+                    let maximize = state.clone();
+                    TextButton(
+                        on_click = move || {
+                            maximize.set_placement(match maximize.placement() {
+                                WindowPlacement::Maximized => WindowPlacement::Floating,
+                                _ => WindowPlacement::Maximized,
+                            })
+                        },
+                        modifier = Modifier.window_caption_button(WindowButton::Maximize),
+                        content = || Text("□"),
+                    );
+                    let close = close.clone();
+                    TextButton(
+                        on_click = move || close(),
+                        modifier = Modifier.window_caption_button(WindowButton::Close),
+                        content = || Text("×"),
+                    );
+                },
+            );
+        },
+    );
+}
+
+pub fn main() -> ExitCode {
+    application(kompozable_lambda!(|app: &ApplicationScope| Studio(app.clone())))
+}
+```
+
+## Farenin ayarları
+
+Çift tıklama, bir sürüklemenin başlaması ve metin imlecinin yanıp sönmesi, sistemin kendi uygulamalarındaki gibi sistemin ayarlarına uyar: çift dokunmanın süresi (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, `combinedClickable`'ın `onDoubleClick`'inin ve `detectTapGestures`'ın `onDoubleTap`'inin beklediği) sistemin çift tıklama süresidir, dokunma eşiği sürükleme eşiğidir. Windows `GetDoubleClickTime`'ı, sürükleme dikdörtgenini ve imlecin yanıp sönmesini okur; macOS `NSEvent.doubleClickInterval`'ı; Android ViewConfiguration'ını. Linux'ta her masaüstünün kendi yeri okunur ve değiştikçe izlenir: KDE Plasma'da kdeglobals'ın `[KDE]` grubu (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, Qt'nin KDE temasının okuduğu gibi, ayarlanmamış bir anahtar için onun varsayılanları), GNOME'da ve GTK masaüstlerinde ayarlar portalı üzerinden GSettings'in `org.gnome.desktop.peripherals.mouse`'u (`double-click`, `drag-threshold`) ve `org.gnome.desktop.interface`'i (`cursor-blink`, `cursor-blink-time`), X11'de de önce, GTK'nin okuduğu gibi XSETTINGS yöneticisinin `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` ve `Net/CursorBlinkTime`'ı. Hiçbiri bir şey söylemiyorsa çift tıklama süresi GTK'nin, GNOME'un, Qt'nin ve KDE'nin varsayılanı olan 400 ms'dir (Compose for Desktop sistem ne derse desin Android'in 300 ms'sini tutar). Webde sistemin bir değeri yoktur: Compose'un 300 ms'si.
+
+Girdi olayları pencere sisteminin kendi zamanını taşır, Compose'unkilerin bir olayın kendi zamanını aldığı gibi (AWT'nin `MouseEvent.when`'i, Android'in `eventTime`'ı): Linux'ta bileşikçinin ya da X sunucusunun. Bir dokunmatik yüzeyin dokunarak tıklamasını libinput bekletir (bir dokunuşun bırakılışı ancak dokun-sürükle süresi bitince, arkasından hemen sonraki dokunuşun basılışıyla gönderilir); dokunuşların yapıldığı zamanlarla çift dokunuş bir çift tıklamadır.
+
+Bir düğüm, işaretçi üstündeyken onu gizleyebilir: `Modifier.pointerHoverIcon(PointerIcon.Hidden)` (KompozR'a özgü; Compose'ta böyle bir simge yoktur). Örneğin tam ekran bir videonun denetimleri birkaç saniye hareketsizlikten sonra gizlenir, işaretçi de onlarla birlikte; bir sonraki harekette varsayılan simge geri gelir. İşaretçiyi yalnızca o düğümün alanı, o pencerede gizler: Wayland'da yüzeysiz `wl_pointer.set_cursor` (cursor-shape-v1 olsun olmasın), X11'de pencerenin kendine ait boş bir imleç (XFixes'in her yerde gizlemesi değil), Windows'ta `SetCursor(NULL)`, macOS'ta boş bir `NSCursor` (sayılan `NSCursor.hide` değil), webde CSS'in `cursor: none`'ı, Android'de `PointerIcon.TYPE_NULL`.
+
 ## Uygulamanın kimliği
 
 Her uygulamanın ters alan adı biçiminde bir kimliği vardır (`com.example.notes`): Wayland'in `app_id`'si, X11'in `WM_CLASS`'ı, Windows'un AppUserModelID'si (görev çubuğundaki gruplama, bildirimler), macOS günlüğünün alt sistemi; ayrıca paketlerin adları: `StartupWMClass`'ıyla masaüstü girdisi, macOS'un paket kimliği, Android'in uygulama kimliği, Flatpak'inki. Onu uygulamanın `Cargo.toml`'una bir kez yazın:
@@ -189,7 +493,7 @@ birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics`
 `kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
 açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda),
 `kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte),
-`kompoz-wallpaper-colors` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
+`kompoz-wallpaper-color-scheme` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
 `kompoz-pip` (etkinliğin resim içinde resmi, aşağıda) ve `kompoz-audio` (yazıldıkça çalan ses, Android'in
 `AudioTrack`'i). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
 `kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
@@ -221,8 +525,8 @@ aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve ça
 API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` yapar).
 
 20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
-kâğıdının kendi renkleri `kompoz-wallpaper-colors`'tır (`wallpaper-colors` özelliği): Android'in WallpaperManager'ı
-(Gradle modülü `:kompoz-wallpaper-colors`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
+kâğıdının kendi renkleri `kompoz-wallpaper-color-scheme`'tır (`wallpaper-color-scheme` özelliği): Android'in
+WallpaperManager'ı (Gradle modülü `:kompoz-wallpaper-color-scheme`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
 ailesinin ayarları) ve Windows'unki (her ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
 `LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
 kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
@@ -625,6 +929,10 @@ pub fn FruitBasket() {
 }
 ```
 
+Bir kaynak ile bir tıklanabilir aynı düğümde olabilir, Compose'daki gibi: farenin tıklamaları, çift tıklamaları ve uzun tıklamaları zincirde hangisi önce gelirse gelsin tıklanabilirindir; sürüklemeyi yalnızca dokunma eşiğini aşan bir sürükleme başlatır. Bir parmağın basışı ise içteki değiştiriciye gider ve orada tüketilir (Compose'un tıklanabiliri de kaynağın uzun basma algılayıcısı da onu tüketilmemiş ister): kaynak önce gelirse (`Modifier.dragAndDropSource { … }.combinedClickable(…)`) parmak tıklar, çift ve uzun tıklar, fare sürükler; kaynak sonra gelirse parmağın uzun basışı sürükler ve dokunuşları hiçbir şeyi tıklamaz.
+
+Hedefi hatırlayın (yukarıdaki gibi `remember { object : DragAndDropTarget { … } }`): bir yeniden oluşturmada `dragAndDropTarget`'e verilen yeni bir hedef — örneğin değiştiricinin yanında yapılmış ve üzerindeki sürükleme onu yeniden oluşturan bir durumu değiştirdiğinde — Compose'daki gibi eskisinin düğümünün yerini alır ve süren sürükleme artık o düğümün değildir: ne bırakma ne bitiş bildirilir.
+
 ## Dosya pencereleri
 
 FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux'ta XDG portalının dosya seçicisi, Windows'ta `IFileOpenDialog`, macOS'ta `NSOpenPanel`/`NSSavePanel`, Android'de Storage Access Framework, webde tarayıcının seçicileri. Bir `PlatformFile` seçileni okur ve yazar.
@@ -904,6 +1212,116 @@ pub fn TokenBox() {
 
 Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökenindeki her betik okur; bu yüzden orada `isSupported()` yanlıştır ve her çağrı `Unavailable` yanıtını verir; bir web uygulamasının jetonları sunucunun oturumunda (bir `HttpOnly` çerezinde) tutulmalıdır. Bir Flatpak, Secret Service'e bildirimine yazılan `--talk-name=org.freedesktop.secrets` ile ulaşır. Bir test, sistemin deposu yerine bir `MemorySecretBackend` koyar (`setSecretBackend`).
 
+## Ayarlar ve veriler: DataStore
+
+`kompoz-datastore` (çatı paketin `datastore` özelliği) Jetpack DataStore'dur: uygulamanın küçük verileri (ayarları, durumu, birkaç yapısı) kendine ait bir dosyada tutulur, bir akış olarak okunur ve işlemlerle değiştirilir. Her değişiklik tek başına çalışan bir oku-değiştir-yaz işlemidir: işlemler kendinden öncekileri bekler, dönüştürücü veriyi bir önceki işlemin bıraktığı gibi alır ve verdiği atomik olarak yazılır (önce eşitlenen bir geçici dosya, sonra dosyanın üstüne yeniden adlandırma); bu iş arayüz iş parçacığında değil, eş yordamların işçilerinde (`Dispatchers.IO`) yapılır. Başarısız bir yazma veriyi olduğu gibi bırakır. Bir veritabanı değildir: bir depo tek bir değer tutar ve her seferinde onu bütün olarak yazar; sınırsız büyüyen ya da sorgu isteyen veriler başka yerde tutulmalıdır.
+
+**Preferences DataStore** türü belli anahtarları ve değerlerini şemasız tutar: anahtarları `booleanPreferencesKey`, `intPreferencesKey`, `longPreferencesKey`, `floatPreferencesKey`, `doublePreferencesKey`, `stringPreferencesKey`, `stringSetPreferencesKey` ve `byteArrayPreferencesKey` yapar; `preferencesDataStore("settings")` uygulamanın `settings.preferences_pb` deposudur ve her istendiğinde (hangi birleştirilebilir işlevde ya da iş parçacığında olursa olsun) aynı depodur. `data` bir `Flow<Preferences>`'dır: önce şimdiki veri, sonra yazılan her yeni değer; `prefs[KEY]` bir anahtarı okur (değeri yoksa ya da başka türdeyse null). `edit { it[KEY] = value }` onları değiştirir (`it -= KEY` birini, `it.clear()` hepsini siler) ve tercihleri diske yazıldıktan sonra verir; hiçbir şeyi değiştirmeyen bir dönüştürücü hiçbir şey yazmaz. `updateData { … }` genel biçimdir: bütün değer girer, yenisi çıkar ve dönüştürücü askıya alınabilir.
+
+Birleştirilebilir bir işlevde kalıp `data.collectAsState(initial)`'dır; DataStore'un kendine ait bir birleştirilebilir arayüzü yoktur, gerekmez de. `data` her okunduğunda aynı akıştır, bu yüzden onu işlevin gövdesinde toplamak doğrudur; orada ondan yapılan bir akış (`data.map { it[KEY] }`) her yeniden birleştirmede yeni bir akıştır: onu `remember` ile saklayın ya da anahtarı aşağıdaki gibi toplanan tercihlerden okuyun. Bir birleştirmenin dışında tek bir değer için `data.first()` şimdiki veriyi okur.
+
+<!-- example: kr/platform/datastore.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.datastore.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferencesDataStore("settings")`.
+val DarkTheme = booleanPreferencesKey("dark_theme")
+val GridColumns = intPreferencesKey("grid_columns")
+
+@Kompozable
+fun SettingsScreen(settings: DataStore<Preferences>) {
+    val prefs by settings.data.collectAsState(emptyPreferences())
+    val scope = rememberCoroutineScope()
+    val dark = prefs[DarkTheme] ?: false
+    val columns = prefs[GridColumns] ?: 3
+    Column {
+        Button(onClick = { scope.launch { settings.edit { it[DarkTheme] = !dark } } }) {
+            Text(if (dark) "Dark theme: on" else "Dark theme: off")
+        }
+        Button(onClick = {
+            scope.launch { settings.edit { it[GridColumns] = (it[GridColumns] ?: 3) + 1 } }
+        }) { Text("$columns columns") }
+        Button(onClick = { scope.launch { settings.edit { it -= GridColumns } } }) { Text("Reset the columns") }
+    }
+}
+```
+
+<!-- example: rs/platform/datastore.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferences_data_store("settings")`.
+fn dark_theme() -> PreferencesKey<bool> {
+    boolean_preferences_key("dark_theme")
+}
+fn grid_columns() -> PreferencesKey<i32> {
+    int_preferences_key("grid_columns")
+}
+
+#[kompozable]
+pub fn SettingsScreen(settings: DataStore<Preferences>) {
+    let prefs = settings.data().collect_as_state(empty_preferences());
+    let scope = remember_coroutine_scope();
+    let dark = prefs.value().get(&dark_theme()).unwrap_or(false);
+    let columns = prefs.value().get(&grid_columns()).unwrap_or(3);
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        if let Err(e) = settings.try_edit(|p| p.set(&dark_theme(), !dark)).await {
+                            eprintln!("The setting wasn't saved: {e}");
+                        }
+                    });
+                },
+                content = { Text(if dark { "Dark theme: on" } else { "Dark theme: off" }) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        // (`edit` throws what `try_edit` gives as an error, as Kotlin's)
+                        settings
+                            .edit(|p| {
+                                let n = p.get(&grid_columns()).unwrap_or(3);
+                                p.set(&grid_columns(), n + 1);
+                            })
+                            .await;
+                    });
+                },
+                content = { Text(format!("{columns} columns")) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        settings.edit(|p| *p -= &grid_columns()).await;
+                    });
+                },
+                content = { Text("Reset the columns") },
+            );
+        },
+    );
+}
+```
+
+**Türü belli bir DataStore** uygulamanın kendi türünden tek bir değer tutar: `DataStoreFactory.create(serializer, produceFile = { dataStoreFile("places.json") })`, ya da uygulamanın tekil deposu için `dataStore("places.json", serializer)`. `Serializer<T>` dosya yokken değeri verir (`defaultValue`), onu okur ve yazar (`readFrom`, `writeTo`). `datastore-serde` özelliğiyle `JsonSerializer` her serde türünü (`#[derive(Serialize, Deserialize)]`) JSON olarak yazar; sonradan `#[serde(default)]` ile eklenen bir alan eski dosyaları da okur.
+
+Bir serileştiricinin okuyamadığı baytlar bir `CorruptionException`'dır: deponun okumaları ve yazmaları onunla başarısız olur (akış onu fırlatır; akışın `catch { }`'i onu yakalar), meğer ki deponun verisi dosyanınkinin yerine geçen bir `ReplaceFileCorruptionHandler { emptyPreferences() }`'ı olsun. `DataMigration`'lar (`shouldMigrate`, `migrate`, `cleanUp`) ilk okuma verisini vermeden önce sırayla çalışır, sonuçları bir kez yazılır. Bir başarısızlık, Kotlin'deki gibi fırlatılır: `edit`, `updateData` ve akış, nesnesi `DataStoreError` (`Io`, `Corruption`, `IllegalState`) olan bir `IOException`, `CorruptionException` ya da `IllegalStateException` fırlatır; Rust'ta `try_edit` ve `try_update_data` onu bunun yerine bir `Result` olarak verir.
+
+**Her dosyaya tek depo.** Bir dosyada etkin ikinci bir depo okuma ve yazmalarında başarısız olur (DataStore'daki gibi `IllegalStateException`); bu yüzden depoyu tekil tutun: `preferencesDataStore` ve `dataStore` bunu verir. Bir depo son kopyası bırakılana dek etkindir. **Tek süreç:** bir depo başka bir sürecin kendi dosyasına yazdıklarını görmez (DataStore'un `MultiProcessDataStoreFactory`'si yoktur); iki kez başlatılabilecek bir masaüstü uygulaması kendini tek örnekli yapar (yukarıdaki `App::single_instance`).
+
+Dosyalar `dataStoreDirectory()` içindedir: Android'de uygulamanın `filesDir/datastore` klasörü, DataStore'un kendi klasörü; böylece androidx DataStore'un yazdığı bir dosya olduğu gibi okunur, tersi de geçerlidir (tercihler dosyası bayt bayt DataStore'un protokol arabelleğidir); Linux'ta `$XDG_CONFIG_HOME/<uygulama kimliği>/datastore` (`~/.config/…`), Windows'ta `%APPDATA%\<uygulama kimliği>\datastore`, macOS'ta `~/Library/Application Support/<uygulama kimliği>/datastore`; web'de sayfanın `localStorage`'ı (kökene göre tutulur, toplam birkaç megabayt). `dataStoreFile(name)` ve `preferencesDataStoreFile(name)` orada bir dosya verir.
+
 ## Titreşim
 
 `LocalHapticFeedback`, Compose'daki gibi, sistemin kendi geri bildirimini anlamıyla ister. `LocalHapticEngine`, Apple'ın Core Haptics'i gibi, daha ileri gider: `perform` hazır etkileri verir (hafiften serte çarpmalar, seçim, başarı, uyarı, hata); `HapticPattern` ise uygulamanın kendi desenidir: zamanı, gücü (0 ile 1 arası) ve keskinliği (boğuk bir vuruş olan 0'dan net bir tık olan 1'e) belli vuruşlar (`HapticTransient`) ve süren titreşimler (`HapticContinuous`), bir de ikisini zamanla değiştiren eğriler. Desen kurulurken denetlenir: `HapticPattern::checked` yanlışı hata olarak verir, `HapticPattern(…)` fırlatır.
@@ -1093,7 +1511,11 @@ başarısız olur. Medya motorunun kendi sesi de aynı çıkışlardan çalar. `
 işaretler ve döngü noktaları yoktur (sınırlara bakın).
 
 Çıkış, KompozR kütüphanesi `kompoz-audio`'dur (şemsiyenin `audio` özelliği, `kompoz::audio`; `media` onun üstüne
-kurulur). Android'de izin istemez.
+kurulur). Android'de izin istemez. Her platformdaki çıkışı gerçek bir akışta sınanır
+(`crates/libs/kompoz-audio/tests/audio_device.rs`; çıkış yoksa geçilir, `KOMPOZ_AUDIO_REQUIRED=1` ise başarısız olur);
+bir Android öykünücüsünde `cargo xtask android audio-check --wav <dosya>` o sınamayı AAudio'da çalıştırır ve tonunu
+öykünücünün sesinde bulur; ses, QEMU'nun wav sürücüsüyle dosyaya yazılır (öykünücü başlarken
+`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<dosya>` verilir, `-noaudio` verilmez).
 
 ## QR kodları ve kamera
 
@@ -1476,6 +1898,386 @@ pub fn BackupTargets() {
 
 Android'de bunlar StorageManager'ın birimleridir (bir kartın ya da USB sürücünün yolundan okumak tüm dosyalara erişim ister); Android 11 ve sonrasında `StorageVolumeCallback`'i (öncesinde ortam yayınları) değişiklikleri söyler. Linux'ta bir dosya yöneticisinin gösterdiği bağlamalardır (GIO'nun kuralları: kök, `/media`, `/run/media`, `/mnt` ve ev klasörü altına bağlananlar, çıkarılabilir ortamlar ve ağ paylaşımları), `/proc/self/mountinfo` üzerinden izlenir; Windows'ta harfi olan sürücüler, `WM_DEVICECHANGE` ile izlenir; macOS'ta NSFileManager'ın bağlı birimleri, NSWorkspace'in bildirimleriyle izlenir. Web'de hiç yok (`isAvailable()` yanlış). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
+## Ekrandayken bir yayını yanıtlamak
+
+Başka bir uygulama, sizinki ekrandayken ona bir şey sorabilir: hemen yanıtlanmasını beklediği sıralı bir yayınla (örneğin bir paylaşım uygulamasının bir dosya yöneticisine seçili dosyaları sorması). `kompoz-broadcast` kütüphanesi (`broadcast` özelliği) Android'in alıcılarını Compose kodunun kaydettiği gibi sunar: `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { … } }`, bir `LifecycleResumeEffect` içinde `ContextCompat.registerReceiver(context, receiver, IntentFilter(action), permission, null, ContextCompat.RECEIVER_EXPORTED)` (ya da `context.registerReceiver(receiver, filter, flags)`) ile kaydedilir ve `onPauseOrDispose { context.unregisterReceiver(receiver) }` içinde kaydı silinir; bağlam `LocalContext.current`'tır. `onReceive` içinde alıcı `Intent`'i okur (`action`, `getStringExtra`, `getStringArrayListExtra`, `extras` …) ve sonucu Android'in alıcıları gibi verir: `resultCode = Activity.RESULT_OK`, `resultData`, `setResultExtras(bundleOf(anahtar to değer, …))`, `getResultExtras(true)`, `setResult(code, data, extras)`, `abortBroadcast()`. Bir `IntentFilter`'ın eylemleri, kategorileri, veri şemaları ve `priority`'si vardır; verilen izin, gönderenin alıcıya ulaşmak için sahip olması gereken izindir.
+
+<!-- example: kr/platform/broadcast.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.broadcast.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+@Kompozable
+fun FlingAnswer(selected: List<String>) {
+    val context = LocalContext.current
+    val currentSelected by rememberUpdatedState(selected)
+    LifecycleResumeEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                resultCode = Activity.RESULT_OK
+                setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to currentSelected.toMutableList()))
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter("com.plyg.airlink.action.FLUNG"),
+            "com.plyg.permission.AIRLINK_API", null, ContextCompat.RECEIVER_EXPORTED,
+        )
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    Text("${selected.size} selected")
+}
+```
+
+<!-- example: rs/platform/broadcast.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::configuration::Context;
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+#[kompozable]
+pub fn FlingAnswer(selected: Vec<String>) {
+    let context = LocalContext.current();
+    let current_selected = remember_updated_state!(selected.clone());
+    LifecycleResumeEffect(
+        context.clone(),
+        effects = move |scope: &LifecycleResumePauseEffectScope| {
+            let current_selected = current_selected.clone();
+            let receiver = BroadcastReceiver::from_fn(move |receiver: &BroadcastReceiver, _: &Context, _: &Intent| {
+                receiver.set_result_code(Activity::RESULT_OK);
+                let extras = Bundle::new();
+                extras.put_string_array_list("com.plyg.airlink.extra.URIS", Some(current_selected.get()));
+                receiver.set_result_extras(Some(extras));
+            });
+            ContextCompat::register_receiver_with_permission(
+                &context,
+                &receiver,
+                &IntentFilter::with_action("com.plyg.airlink.action.FLUNG"),
+                Some("com.plyg.permission.AIRLINK_API"),
+                None,
+                ContextCompat::RECEIVER_EXPORTED,
+            );
+            let context = context.clone();
+            scope.on_pause_or_dispose(move |_| context.unregister_receiver(&receiver))
+        },
+    );
+    Text(format!("{} selected", selected.len()));
+}
+```
+
+`onReceive` UI iş parçacığında çalışır (Android'in ana iş parçacığı, alıcının kaydedildiği yer); bu yüzden uygulamanın durumunu o anki hâliyle okur ve yanıtı, döner dönmez yayının sonucu olur: hiçbir iş parçacığı beklenmez. `rememberUpdatedState`, ekran açıkken bir kez kaydedilen alıcıya en son değeri verir. Android'de her alıcı, uygulamanın bağlamıyla kaydedilen bir `BroadcastReceiver`'dır (Android 13'ten önce dışa açık olmayan bir alıcıya, `ContextCompat`'ın yaptığı gibi androidx'in `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` izni verilir); gönderenin sahip olduğu izni uygulama kendi manifestinde bildirir (`<uses-permission>`), imza izninde uygulama iznin sahibiyle aynı imzayı taşımalıdır. Bir sonucun ekleri Android'in kendi türlerinden bir `Bundle` olarak geçer. Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Testler bir `FakeBroadcasts` kurar (`set_broadcast_receivers_backend`) ve uygulamaya yayınları kendileri gönderir. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
+## Dosyaların türleri ve simgeleri
+
+`mime` kütüphanesi (kompoz-mime crate'i) Android'in `MimeTypeMap`'i ve `URLConnection`'ın tahminleridir, her platformda aynı tablo: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` `"application/pdf"`'tir; `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` ve `MimeTypeMap.getFileExtensionFromUrl(url)` Android'dekiler gibidir. `guessContentTypeFromName(name)` bir adı okur (uzantısını, `.tar.gz` gibi olanları ve `Makefile`, `Dockerfile`, `.bashrc` gibi adları); `guessContentTypeFromBytes(bytes)` bir dosyanın ilk baytlarını okur — resimler, ses ve video kapsayıcıları, PDF, ZIP ve ondan yapılan biçimler (APK, JAR, OpenDocument ve Office dosyaları, EPUB), arşivler, çalıştırılabilir dosyalar, yazı tipleri, SQLite ve metin (bir betiğin `#!`'i, HTML, SVG, XML) —; `guessContentTypeFromFile(path)` ikisini de yapar, bir klasörün türü `MIME_TYPE_DIR`'dir (`inode/directory`; Android'in kendi `vnd.android.document/directory`'si `ANDROID_MIME_TYPE_DIR`). FileKit'in `PlatformFile.mimeType()`'ı da aynı tabloyu okur.
+
+`file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar).
+
+<!-- example: kr/platform/file_types.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.file.icons.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mime.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+@Kompozable
+fun FileRow(name: String) {
+    val type = FileType.ofFileName(name)
+    val mimeType = guessContentTypeFromName(name) ?: "unknown"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(type.outlinedIcon(), contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(name)
+            Text(mimeType, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/file_types.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+#[kompozable]
+pub fn FileRow(name: String) {
+    let file_type = FileType::of_file_name(&name);
+    let mime_type = kompoz::mime::guess_content_type_from_name(&name).unwrap_or("unknown");
+    Row(
+        vertical_alignment = Alignment::CenterVertically,
+        content = || {
+            VectorIcon(file_type.outlined_icon(), None);
+            Spacer(Modifier.width(8.dp()));
+            Column(
+                content = || {
+                    Text(name.clone());
+                    Text(mime_type, style = MaterialTheme::typography().body_small);
+                },
+            );
+        },
+    );
+}
+```
+
+## Büyük metin dosyalarını görüntüleme
+
+`textviewer` kütüphanesi (kompoz-textviewer crate'i) bir metin ya da kod dosyasını ne kadar büyük olursa olsun gösterir: `TextViewer(state)`, `rememberTextViewerState(path)` ile (ya da bellekteki baytların veya uygulamanın kendi `TextDocumentSource`'unun bir `TextDocument`'i için `rememberTextViewerState(document)`). Dosya hiçbir zaman bütün olarak okunmaz: satırları arayüz iş parçacığının dışında parça parça bulunur (geldikçe gösterilir; `isLoading()` ve `loadProgress()` ne kadar ilerlediğini söyler), bir satır gösterildiğinde okunur (birkaç blok saklanır), 4 KiB'tan uzun bir satır kendi satırlarına bölünür. Görüntüleyicide metin yana kaydıkça yerinde duran bir kenar boşluğunda satır numaraları (`lineNumbers`), kaydırılan ya da kaydırılmayan uzun satırlar (`softWrap`), seçme ve kopyalama (`selectable`), masaüstlerinde bir kaydırma çubuğu (`scrollbar`), eş aralıklı bir yazı stili (`TextViewerDefaults.textStyle()`) ve temadan gelen renkler (`TextViewerDefaults.colors()`, ya da sizin bir `TextViewerColors`'unuz) vardır.
+
+Sözdizimi renklendirmesi basittir ve satır satır yapılır (anahtar sözcükler, türler, dizgeler, yorumlar, sayılar, ek açıklamalar; sonraki satırlara süren bir blok yorumu ya da dizge): `SyntaxLanguage`'da Rust, Kotlin, Java, C, C++, C#, JavaScript, TypeScript, Python, Go, Swift, Dart, kabuk, Ruby, PHP, Lua, SQL, JSON, YAML, TOML, XML/HTML, CSS ve makefile'lar vardır; dosyanın adına (`SyntaxLanguage.forFileName`) ya da ilk satırına (bir `#!`) göre seçilir; `state.setLanguage(…)` başka birini koyar, sizin bir diliniz de anahtar sözcükleri, yorumları ve dizgeleri verilmiş bir `SyntaxLanguage(name)`'dir. `state.search(query, ignoreCase)` her eşleşmeyi arayüz iş parçacığının dışında bulur (`matchCount()`, `matches()`; en çok bir milyon), işaretler, ilkine kaydırır; `nextMatch()`, `previousMatch()`, `selectMatch(i)`, `scrollToLine(n)` onu taşır.
+
+<!-- example: kr/platform/text_viewer.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.textviewer.*
+import dev.kompozr.ui.*
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+@Kompozable
+fun LogViewer(path: String) {
+    val state = rememberTextViewerState(path)
+    val scope = rememberCoroutineScope()
+    val query = rememberTextFieldState()
+    // A search for what is typed, run again as it changes.
+    LaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state = query, modifier = Modifier.weight(1f))
+            Text("${state.matchCount()} found")
+            TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }
+        }
+        val error = state.error()
+        if (error != null) {
+            Text("Can't open it: $error")
+        }
+        TextViewer(state, modifier = Modifier.weight(1f))
+    }
+}
+```
+
+<!-- example: rs/platform/text_viewer.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+#[kompozable]
+pub fn LogViewer(path: String) {
+    let state = remember_text_viewer_state(path);
+    let scope = remember_coroutine_scope();
+    let query = remember_text_field_state();
+    // A search for what is typed, run again as it changes.
+    let typed = query.text().to_string();
+    LaunchedEffect(typed.clone(), {
+        let state = state.clone();
+        async move { state.search(&typed, true) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            Row(
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    OutlinedTextField(query.clone(), modifier = Modifier.weight(1.0));
+                    Text(format!("{} found", state.match_count()));
+                    let (scope, s) = (scope.clone(), state.clone());
+                    TextButton(
+                        on_click = move || {
+                            let s = s.clone();
+                            scope.launch(async move { s.next_match().await });
+                        },
+                        content = || Text("Next"),
+                    );
+                },
+            );
+            if let Some(error) = state.error() {
+                Text(format!("Can't open it: {error}"));
+            }
+            TextViewer(state.clone(), modifier = Modifier.weight(1.0));
+        },
+    );
+}
+```
+
+## PDF sayfaları
+
+`pdf` kütüphanesi (kompoz-pdf crate'i) bir PDF belgesinin sayfalarını Android'in `android.graphics.pdf.PdfRenderer`'ının API'siyle bit eşlemlere çizer: `PdfRenderer.open(path)` (bir yol; Android'de bir `content://` URI'si de; şifreli bir belge için `openWithPassword`), `pageCount()`, `openPage(i)` genişliği (`width`) ve yüksekliği (`height`) punto (1/72 inç) cinsinden bir `PdfPage`, `page.render(width, height, mode)` bir `ImageBitmap` (sayfanın arkası beyaz; `PdfRenderMode.ForDisplay` ya da `ForPrint`), `renderScaled(scale)` punto başına bir piksel sayısıyla. Çizmek bekletir: bir kompozisyonda `rememberPdfDocument(path)` belgeyi arayüz iş parçacığının dışında açar (`error()`, `isLoading()`, `pageCount()`, `pageSize(i)`), `rememberPdfPage(document, pageIndex, width)` bir sayfanın bit eşlemidir (bir durum olarak), `PdfPageImage(document, pageIndex)` de bir sayfayı yerleştirildiği genişlikte, yüksekliği sayfanın en-boy oranıyla gösterir.
+
+<!-- example: kr/platform/pdf_pages.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+@Kompozable
+fun PdfPages(path: String) {
+    val document = rememberPdfDocument(path)
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else if (document.isLoading()) {
+        Text("Opening…")
+    } else {
+        Text("${document.pageCount()} pages")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(document, index, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/pdf_pages.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+#[kompozable]
+pub fn PdfPages(path: String) {
+    let document = remember_pdf_document(path);
+    if let Some(error) = document.error() {
+        Text(format!("Can't show it: {error}"));
+    } else if document.is_loading() {
+        Text("Opening…");
+    } else {
+        Text(format!("{} pages", document.page_count()));
+        LazyColumn(
+            vertical_arrangement = Arrangement::spaced_by(8.dp()),
+            content = |scope: &mut LazyListScope| {
+                let document = document.clone();
+                scope.items(
+                    document.page_count(),
+                    item_content = move |index: i32| {
+                        PdfPageImage(document.clone(), index, modifier = Modifier.fill_max_width());
+                    },
+                );
+            },
+        );
+    }
+}
+```
+
+Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle modülü, `:kompoz-pdf`; parola Android 15 ister); Linux'ta, Windows'ta ve macOS'te uygulama çalışırken yüklenen, hiç bağlanmayan bir PDF motoru — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`; sistemin ya da uygulamanın programının yanındaki kendi kopyası; `KOMPOZ_PDFIUM_LIBRARY` bir dosya adı verir), yoksa Poppler'ın GLib API'si (cairo ile `libpoppler-glib.so.8`: Debian ve Ubuntu'da `libpoppler-glib8`, Fedora ve Arch'ta `poppler-glib`). Hangisinin çizdiğini `currentPdfEngine()` söyler; hiçbiri yoksa `PdfRenderer.open` `PdfError.Unsupported` ile başarısız olur ve nedenini `pdfUnavailableReason()` söyler. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` birini seçer. Web'de motor yok: pdf.js tarayıcınınki olurdu, o da çevrim dışı yok. Sizin bir motorunuz (MuPDF, bir testinki) `setPdfBackend`'e verilen bir `PdfBackend`'dir. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+
+## Ses etiketleri
+
+`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, dosya ucuzca söylüyorsa `durationMs`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+
+Bir alanın ayarlayıcısı (`tags.title = "…"`, kaldırmak için `null`), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (kendi türündeki resimlerin yerine), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` ve `removeRaw(key)` etiketleri bellekte değiştirir; `save(path)` onları yazar. Bir kaydetme yalnızca dosya okunduğundan beri değişeni yazar: başka her etiket, çerçeve, atom ve yorum — bu kütüphanenin bilmedikleri de — ve ses bayt bayt aynı kalır. Yeni etiketler dosyanın dolgusuna sığıyorsa (FLAC'ın PADDING bloğu, ID3v2'nin dolgusu, MP4'ün `free` atomları, bir Ogg yorum başlığının dolgusu) yerinde yazılır (`SaveOutcome.InPlace`): yalnızca o baytlar. Sığmıyorsa `save(path)` yeni dosyanın tamamını eskisinin yanına yazar, eşitler, ona eskisinin izinlerini verir ve onu eskisinin üzerine yeniden adlandırır (`SaveOutcome.Replaced`): bir kesinti eski dosyayı bütün bırakır. Büyüyen bir dosya yeni dolgu alır; böylece sonraki düzenlemeleri yerinde yapılır.
+
+<!-- example: kr/platform/audio_tags.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.tags.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+fun trackLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return "Can't read it: ${read.exceptionOrNull()}"
+    val tags = read.getOrThrow()
+    val title = tags.title ?: "Untitled"
+    val artist = tags.artist ?: "Unknown artist"
+    return "$title — $artist (${tags.durationMs ?: 0} ms)"
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
+    val tags = AudioTags.read(path).getOrThrow()
+    tags.title = title
+    tags.setPicture(Picture.frontCover(cover))
+    return tags.save(path).getOrThrow()
+}
+
+@Kompozable
+fun TrackRow(path: String, cover: ByteArray) {
+    var line by remember(path) { mutableStateOf(trackLine(path)) }
+    Column {
+        Text(line)
+        Button(onClick = {
+            retag(path, "Yeni başlık", cover)
+            line = trackLine(path)
+        }) { Text("Retitle") }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_tags.rs -->
+```rust
+use kompoz::audio_tags::Picture;
+use kompoz::prelude::*;
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+pub fn track_line(path: &str) -> String {
+    let tags = match AudioTags::read(path) {
+        Ok(tags) => tags,
+        Err(e) => return format!("Can't read it: {e}"),
+    };
+    let title = tags.title().unwrap_or_else(|| "Untitled".into());
+    let artist = tags.artist().unwrap_or_else(|| "Unknown artist".into());
+    format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
+    let mut tags = AudioTags::read(path)?;
+    tags.set_title(Some(title.to_string()));
+    tags.set_picture(Picture::front_cover(cover));
+    tags.save(path)
+}
+
+#[kompozable]
+pub fn TrackRow(path: String, cover: Vec<u8>) {
+    let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    Column(
+        content = {
+            Text(line.clone());
+            Button(
+                on_click = {
+                    retag(&path, "Yeni başlık", cover.clone()).expect("saved");
+                    line = track_line(&path);
+                },
+                content = { Text("Retitle") },
+            );
+        },
+    );
+}
+```
+
+Okumak ve kaydetmek dosyanın G/Ç'sini çağrıldıkları yerde yapar: bir oynatıcı onları arayüz iş parçacığının dışında çağırır (`withContext(Dispatchers.IO)`); örnek kısa kalsın diye bunu yapmıyor. Kotlin'de `Picture`, `dev.kompozr.audio.tags` içe aktarıldığında etiketlerinkidir; ön tanımlı olan Compose'unkidir (Rust'ta: `kompoz::audio_tags::Picture`).
+
+Android'de Depolama Erişim Çerçevesi'yle seçilen bir belgenin yerine yeni bir dosya konamaz: onu `contentResolver.openFileDescriptor(uri, "rw")` ile açıp `fd`'sini `readFd(fd)`'ye ve `saveFd(fd)`'ye verin (Rust'ta: okumaya ve yazmaya açık her dosya üzerinde `save_to`, `save_fd`); tanımlayıcı açık ve sizin kalır. Açık bir dosya üzerinde hiçbir şey yeniden adlandırılmaz; bu yüzden etiketleri büyüten bir kaydetme her biçimin izin verdiği en güvenli yolu izler. Etiketler sesin ardındaysa ya da oraya konabiliyorsa (bir MP3'ün APEv2'si ve ID3v1'i, bir WAV'ın ya da AIFF'in parçası, bir MP4'ün `moov`'u — yenisi sona eklenir, eskisi tek bir 4 baytlık yazmayla `free` atomu yapılır) sesin baytlarına hiç yazılmaz (`SaveOutcome.Resized`): bir kesinti bir MP4'ü, WAV'ı ya da AIFF'i eski ya da yeni etiketleriyle bütün ve çalınabilir bırakır. Etiketlerin sesin önünde kalması gerekiyorsa (bir FLAC'ın üst verisi, bir MP3'ün ID3v2 etiketi, bir Ogg dosyasının yorum başlığı) ses sonundan geriye doğru 1 MiB'lık parçalarla sona doğru taşınır, eşitlenir, yeni etiketler ancak ondan sonra yazılır (`SaveOutcome.Shifted`): taşınırken gelen bir kesinti eski etiketleri ve sesin her baytını dosyada bırakır, büyüme kadar uzun bir kesimi iki kez — yeniden kaydetmekle kurtarılır, ama o zamana dek o noktadan sonrası temiz çalmayabilir. Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free` atomu olarak, yenisini sonda tutar; bir yol üzerinden kaydetme onu sıkı yazar, parça konumları (`stco`, `co64`) onunla birlikte kayar. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+
 ## Android: etkinlik olmadan ve yeniden yapılan bir etkinlik
 
 KompozR'ın yerel yanı etkinlikle değil, uygulamanın süreciyle başlar: `KompozRuntime.ensureStarted(context)` uygulamanın kitaplık dosyasını yükler ve ona varlıklarını, dosyalarını ve önbelleğini, medya motorlarının bağlamını ve ana iş parçacığında bir kuyruk verir. `KompozActivity` onu çağırır, `KompozApplication` (sürecle başlatmak için bir uygulamanın `<application>`'ındaki `android:name`'i), `KompozService` ve bildirimlerin alıcısı ile iş hizmeti de: uygulamanın arayüzü kapalıyken basılan bir bildirim düğmesi Rust kodunu etkinlik olmadan çalıştırır. `android_app!(App, Content, process = on_start)` süreç başlarken `on_start`'ı bir kez çalıştırır (`set_background_notification_action_handler`, `register_service` için bir yer); `android::runtime::run_on_main_thread` ve `spawn_on_main_thread` işi ana iş parçacığında çalıştırır, orada bir etkinlik olsun ya da olmasın.
@@ -1677,6 +2479,8 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 ```
 
 Yüzeyler ve pencere denetimleri Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Resim içinde resim öyle değil: sonraki bölüm. Bkz. docs/limits.tr.md.
+
+KompozR'ın etkinliği baştan kenardan kenaradır, androidx.activity'nin `enableEdgeToEdge()`'i nasıl yapıyorsa: içerik saydam sistem çubuklarının altında, simgeleri gece kipine uyar. Kendi koyu teması (bir anahtarı) olan bir uygulama çubukları Compose'un uygulamaları gibi ona uydurur: bir `DisposableEffect(activity, darkTheme)` içinde `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` (vitrinin `ShowcaseApp`'i böyle yapar). `SystemBarStyle.dark(scrim)` ve `SystemBarStyle.light(scrim, darkScrim)` bir çubuğun görünüşünü sabitler ve perdesini çizer. Biçemlere yapılandırma değiştikçe yeniden bakılır. Başka yerlerde çağrı bir şey değiştirmez.
 
 ## Masaüstünde ve web'de resim içinde resim
 
@@ -2233,7 +3037,9 @@ Resmin nasıl gösterildiğini `VideoPlayerSurface`'inki gibi `surfaceType` söy
 
 Bir durumun videosunu bir anda bir `MpvPlayer` gösterir (mpv'nin bir video çıkışı vardır); hiçbiri göstermezken mpv
 resimsiz oynamayı sürdürür (`vo=null`). Donanımla çözme mpv'nindir (varsayılan `hwdec=auto-safe`); mpv'nin kendi klavye
-ve fare bağları ile ekran denetimcisi kapalıdır: onu uygulamanın arayüzü sürer. mpv bir masaüstü oynatıcısıdır:
+ve fare bağları ile ekran denetimcisi kapalıdır: onu uygulamanın arayüzü sürer. Sesi sistemin ses karıştırıcısında
+uygulamanın adıyla görünür (`audio-client-name`; yoksa mpv'nin "mpv"si; uygulamanın bir `audio-client-name`
+seçeneği buna üstün gelir). mpv bir masaüstü oynatıcısıdır:
 Android'de ve web'de `load` başarısız olur, `isMpvAvailable()` `false`'tur, `mpvUnavailableReason()` nedenini söyler
 (orada KompozR'ın kendi motoru oynatır).
 

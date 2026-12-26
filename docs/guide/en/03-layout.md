@@ -541,6 +541,10 @@ pub fn SmoothShell(on_add: impl Fn() + Clone + 'static) {
   vertical scroller's content as if scrolled to its start, floating buttons, the navigation's room; the width from
   the min intrinsics with labels unwrapped, worked out again only when the window shrinks under it or the content
   changes. Lazy lists and screens taller than 90% of the display scroll by nature and ask nothing.
+- The window's posture (`currentWindowAdaptiveInfo().windowPosture`) comes from a foldable's folds on Android
+  (`collectFoldingFeaturesAsState()`, from the device's WindowManager extensions, as Compose's): tabletop while a
+  fold across the window is half open, each fold or hinge in `hingeList` with its bounds and whether it separates or
+  covers the window. Elsewhere, and on a device without folds, it is the default posture.
 
 ## Pixels and dp
 

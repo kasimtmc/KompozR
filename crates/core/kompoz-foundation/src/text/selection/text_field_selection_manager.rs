@@ -13,7 +13,13 @@ use super::helpers::{get_line_height, get_selection_handle_coordinates, is_posit
 use super::layout::{SelectionLayout, get_text_field_selection_layout};
 use super::manager::visible_bounds;
 use super::mode::contains_inclusive;
+use super::platform_selection_behaviors::PlatformSelectionBehaviors;
+use crate::flags::KompozFoundationFlags;
 use crate::magnifier::MagnifierModifiers;
+use crate::text::context_menu::modifier::{
+    ComputeContentBounds, OnPreShowContextMenu, ToolbarCallback, ToolbarRequester,
+    show_text_context_menu_on_secondary_click, text_context_menu_toolbar_handler, translate_root_to_destination,
+};
 use crate::text::core_text_field::{HandleState, LegacyTextFieldState};
 use crate::text::input::internal::selection::DefaultCursorThickness;
 use crate::text::long_press_text_drag_observer::{
@@ -31,6 +37,7 @@ use kompoz_ui::Modifier;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::focus::{FocusDirection, FocusRequester};
 use kompoz_ui::input::PointerInputScope;
+use kompoz_ui::layout::LayoutCoordinates;
 use kompoz_ui::platform::{
     Clipboard, HapticFeedback, HapticFeedbackType, LocalDensity, TextToolbar, TextToolbarAction, TextToolbarStatus,
 };
@@ -74,6 +81,12 @@ pub struct TextFieldSelectionManager {
     touch_selection_observer: RefCell<Option<Rc<TouchSelectionObserver>>>,
     mouse_selection_observer: RefCell<Option<Rc<MouseObserver>>>,
     this: RefCell<Weak<TextFieldSelectionManager>>,
+    /// What shows the new text context menu's toolbar (Compose's `toolbarRequester`).
+    toolbar_requester: Rc<ToolbarRequester>,
+    /// Whether the new text context menu's toolbar shows (Compose's `textToolbarShownViaProvider`).
+    text_toolbar_shown_via_provider: Cell<bool>,
+    /// Smart selection's behaviours, while it is on (Compose's `platformSelectionBehaviors`).
+    platform_selection_behaviors: RefCell<Option<Rc<dyn PlatformSelectionBehaviors>>>,
 }
 
 impl TextFieldSelectionManager {
@@ -107,6 +120,9 @@ impl TextFieldSelectionManager {
             touch_selection_observer: RefCell::new(None),
             mouse_selection_observer: RefCell::new(None),
             this: RefCell::new(Weak::new()),
+            toolbar_requester: ToolbarRequester::new(),
+            text_toolbar_shown_via_provider: Cell::new(false),
+            platform_selection_behaviors: RefCell::new(None),
         });
         let weak = Rc::downgrade(&manager);
         *manager.this.borrow_mut() = weak.clone();
@@ -337,9 +353,105 @@ impl TextFieldSelectionManager {
         }
     }
 
-    /// Whether the text toolbar is shown (Compose's `textToolbarShown`).
+    /// Whether the text toolbar is shown (Compose's `textToolbarShown`): the new text context menu's, or the
+    /// text toolbar.
     pub fn text_toolbar_shown(&self) -> bool {
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            return self.text_toolbar_shown_via_provider.get();
+        }
         self.text_toolbar().is_some_and(|t| t.status() == TextToolbarStatus::Shown)
+    }
+
+    /// Sets smart selection's behaviours (none: off).
+    pub(crate) fn set_platform_selection_behaviors(&self, behaviors: Option<Rc<dyn PlatformSelectionBehaviors>>) {
+        *self.platform_selection_behaviors.borrow_mut() = behaviors;
+    }
+
+    /// Selects what smart selection suggests for a long press's or a double click's `selection` (Compose's
+    /// `maybeSuggestSelection`): in the shown text, mapped back; not once the text or the mapping changed.
+    fn maybe_suggest_selection(&self, selection: Option<TextRange>) {
+        let Some(selection) = selection else { return };
+        let Some(behaviors) = self.platform_selection_behaviors.borrow().clone() else { return };
+        let Some(text) = self.transformed_text() else { return };
+        let mapping = self.offset_mapping();
+        let transformed = TextRange::new(
+            mapping.original_to_transformed(selection.start),
+            mapping.original_to_transformed(selection.end),
+        );
+        if text.text().is_empty() || transformed.collapsed() {
+            return;
+        }
+        // (Compose suggests in a coroutine; KompozR's suggestion is made at once)
+        let Some(suggested) = behaviors.suggest_selection_for_long_press_or_double_click(text.text(), transformed)
+        else {
+            return;
+        };
+        let new_selection = TextRange::new(
+            mapping.transformed_to_original(suggested.start),
+            mapping.transformed_to_original(suggested.end),
+        );
+        let value = self.value_peek();
+        if new_selection != selection {
+            self.on_value_change(TextFieldValue::new(value.annotated_string().clone(), new_selection, None));
+            self.latest_selection.set(Some(new_selection));
+        }
+    }
+
+    /// The modifier of its context menu area with the new text context menu (Compose's `contextMenuAreaModifier`):
+    /// while enabled, a right click shows the dropdown and the toolbar shows over the selection.
+    pub(crate) fn context_menu_area_modifier(&self) -> Modifier {
+        if !self.enabled() {
+            return Modifier;
+        }
+        let (pre_show, shown, hidden, bounds) = (self.weak(), self.weak(), self.weak(), self.weak());
+        let on_pre_show: OnPreShowContextMenu = Rc::new(move |click: Offset| {
+            if let Some(m) = pre_show.upgrade() {
+                m.update_clipboard_entry();
+                if let Some(behaviors) = m.platform_selection_behaviors.borrow().clone()
+                    && let Some((text, selection)) = m.get_context_text_and_selection()
+                {
+                    behaviors.on_show_context_menu(&text, selection, Some(click));
+                }
+            }
+            Box::pin(async {})
+        });
+        let on_show: ToolbarCallback = Rc::new(move || {
+            if let Some(m) = shown.upgrade() {
+                m.update_clipboard_entry();
+                if let Some(behaviors) = m.platform_selection_behaviors.borrow().clone()
+                    && let Some((text, selection)) = m.get_context_text_and_selection()
+                {
+                    behaviors.on_show_selection_toolbar(&text, selection);
+                }
+                m.text_toolbar_shown_via_provider.set(true);
+            }
+            Box::pin(async {})
+        });
+        let on_hide: ToolbarCallback = Rc::new(move || {
+            if let Some(m) = hidden.upgrade() {
+                m.text_toolbar_shown_via_provider.set(false);
+            }
+            Box::pin(async {})
+        });
+        let compute: ComputeContentBounds = Rc::new(move |destination: &LayoutCoordinates| {
+            let m = bounds.upgrade()?;
+            // (the root bounds first, their reads recorded whatever follows)
+            let root_bounds = m.get_content_rect();
+            let local = m.state()?.layout_coordinates()?;
+            Some(translate_root_to_destination(root_bounds, &local, destination))
+        });
+        let modifier = show_text_context_menu_on_secondary_click(Modifier, Some(on_pre_show));
+        text_context_menu_toolbar_handler(
+            modifier,
+            self.toolbar_requester.clone(),
+            Some(on_show),
+            Some(on_hide),
+            compute,
+        )
+    }
+
+    fn weak(&self) -> Weak<TextFieldSelectionManager> {
+        self.this.borrow().clone()
     }
 
     fn is_password(&self) -> bool {
@@ -592,6 +704,10 @@ impl TextFieldSelectionManager {
         if !allowed {
             return;
         }
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            self.toolbar_requester.show();
+            return;
+        }
         self.update_clipboard_entry();
         without_read_observation(|| {
             let me = self.rc();
@@ -628,6 +744,10 @@ impl TextFieldSelectionManager {
 
     /// Hides the text toolbar if it shows (Compose's `hideSelectionToolbar`).
     pub fn hide_selection_toolbar(&self) {
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            self.toolbar_requester.hide();
+            return;
+        }
         if let Some(toolbar) = self.text_toolbar()
             && toolbar.status() == TextToolbarStatus::Shown
         {
@@ -804,7 +924,10 @@ impl TouchSelectionObserver {
             state.set_show_selection_handle_end(!collapsed && m.is_selection_handle_in_visible_bound(false));
             state.set_show_cursor_handle(collapsed && m.is_selection_handle_in_visible_bound(true));
         }
-        // (a long press alone would have a platform's selection suggested: none on the desktop)
+        if self.is_long_press_selection_only.get() {
+            // (the value is the composition's: the drag's beginning selection is the current one)
+            m.maybe_suggest_selection(m.drag_begin_selection.get());
+        }
         m.drag_begin_selection.set(None);
     }
 }
@@ -1026,7 +1149,11 @@ impl MouseSelectionObserver for MouseObserver {
     }
 
     fn on_drag_done(&self) {
-        // (a double or triple click alone would have a platform's selection suggested: none on the desktop)
+        if self.is_double_or_triple_click_selection_only.get()
+            && let Some(m) = self.manager.upgrade()
+        {
+            m.maybe_suggest_selection(self.initial_selection.get());
+        }
     }
 }
 

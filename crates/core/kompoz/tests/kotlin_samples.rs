@@ -61,6 +61,7 @@ mod runtime {
 mod ui {
     use kompoz::prelude::*;
     kompoz_file!("../kompoz-ui/samples/back_handlers.kr");
+    kompoz_file!("../kompoz-ui/samples/dates.kr");
     kompoz_file!("../kompoz-ui/samples/drawing.kr");
     kompoz_file!("../kompoz-ui/samples/layouts.kr");
     kompoz_file!("../kompoz-ui/samples/permissions.kr");
@@ -225,6 +226,11 @@ mod notifications {
     kompoz_file!("../../libs/kompoz-notifications/samples/notifications.kr");
 }
 
+mod pdf {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-pdf/samples/pdf.kr");
+}
+
 mod qr {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-qr/samples/qr.kr");
@@ -274,6 +280,11 @@ mod splitpane {
 mod storage_volumes {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-storage-volumes/samples/storage_volumes.kr");
+}
+
+mod textviewer {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-textviewer/samples/text_viewer.kr");
 }
 
 mod tray {

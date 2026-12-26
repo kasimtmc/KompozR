@@ -2,11 +2,12 @@
 //! mode, turned into styles, paragraphs, links and annotations as Compose turns Android's spans.
 
 use crate::annotated_string::{AnnotatedString, Annotation, Range};
+use crate::bullet::Bullet;
 use crate::font::{DeviceFontFamilyName, Font, FontFamily, FontStyle, FontWeight, GenericFontFamily};
 use crate::link::{LinkAnnotation, LinkInteractionListener, TextLinkStyles};
 use crate::paragraph_style::ParagraphStyle;
 use crate::span_style::SpanStyle;
-use crate::style::{BaselineShift, TextAlign, TextDecoration};
+use crate::style::{BaselineShift, TextAlign, TextDecoration, TextIndent};
 use kompoz_graphics::{Color, TextUnit, TextUnitType};
 
 /// Html's heading sizes, h1 to h6 (em).
@@ -192,7 +193,30 @@ fn entity(s: &str) -> Option<(char, usize)> {
 }
 
 fn is_block(tag: &str) -> bool {
-    matches!(tag, "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "li" | "ul" | "ol" | "blockquote" | "pre")
+    matches!(tag, "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "ol" | "blockquote" | "pre")
+}
+
+/// The bullet list items (Compose's AnnotationContentHandler, which takes `<ul>` and `<li>` from Android's Html):
+/// how deep in `<ul>`s the open item is and where it starts; each item ends at its `</li>`, the next `<li>`, or a
+/// `<ul>` opening or closing, and becomes a bullet with a paragraph style indented by its depth
+/// (Bullet.DefaultIndentation each).
+#[derive(Default)]
+struct BulletItems {
+    depth: usize,
+    open: Option<(usize, usize)>,
+    done: Vec<(usize, usize, usize)>,
+    /// Where an item last started or ended: white space there is left out, as at a line's start (Android's Html
+    /// keeps a space there, which between two items would make a paragraph of its own).
+    edge: Option<usize>,
+}
+
+impl BulletItems {
+    fn commit(&mut self, text: &str) {
+        if let Some((depth, start)) = self.open.take() {
+            self.done.push((depth, start, text.len()));
+        }
+        self.edge = Some(text.len());
+    }
 }
 
 /// An element open: its annotations' indices (their ends set when it closes).
@@ -215,9 +239,11 @@ impl AnnotatedString {
     /// `<big>`/`<small>`, `<tt>`/`<code>` (monospace), `<h1>`–`<h6>`, `<font color face>`, `style="color: …;
     /// background-color: …; text-decoration: …; font-weight: …; font-style: …; text-align: …"` (the alignment a
     /// block's paragraph style), `<a href>` (a [`LinkAnnotation::Url`] with `link_styles` and the listener, no look
-    /// of its own), `<annotation key="value">` (string annotations), `<br>`, and `<p>`, `<div>`, `<ul>`/`<li>` (a
-    /// "• " bullet), `<blockquote>`, `<pre>` each on lines of their own; entities; white space collapsed as HTML
-    /// does (but in `<pre>`). Other tags are left out, their text kept; comments go.
+    /// of its own), `<annotation key="value">` (string annotations), `<br>`, `<p>`, `<div>`, `<blockquote>`,
+    /// `<pre>` each on lines of their own, and `<ul>`/`<li>` bullet lists (each item a paragraph with the default
+    /// [`Bullet`], indented by [`Bullet::DefaultIndentation`] for each `<ul>` around it; a nested list goes inside
+    /// its item's `<li>`); entities; white space collapsed as HTML does (but in `<pre>`). Other tags are left out,
+    /// their text kept; comments go.
     /// Kotlin: `fromHtml(htmlString: String, linkStyles: TextLinkStyles? = null, linkInteractionListener: LinkInteractionListener? = null)`
     pub fn from_html_with(
         html: &str,
@@ -228,6 +254,7 @@ impl AnnotatedString {
         let mut items: Vec<Item> = Vec::new();
         let mut open: Vec<Open> = Vec::new();
         let mut preformatted = 0;
+        let mut bullets = BulletItems::default();
         // A paragraph's edge: a line of its own (one line break, as Html's compact mode).
         let new_line = |text: &mut String| {
             while text.ends_with(' ') {
@@ -270,6 +297,16 @@ impl AnnotatedString {
                 let name_len = tag.bytes().position(|c| !c.is_ascii_alphanumeric()).unwrap_or(tag.len());
                 let name = tag[..name_len].to_ascii_lowercase();
                 if name.is_empty() {
+                    continue;
+                }
+                if name == "ul" || name == "li" {
+                    bullets.commit(&text);
+                    match (name.as_str(), closing) {
+                        ("ul", false) => bullets.depth += 1,
+                        ("ul", true) => bullets.depth = bullets.depth.saturating_sub(1),
+                        ("li", false) => bullets.open = Some((bullets.depth, text.len())),
+                        _ => {}
+                    }
                     continue;
                 }
                 if closing {
@@ -376,10 +413,6 @@ impl AnnotatedString {
                         add(Annotation::ParagraphStyle(p), String::new(), &mut items);
                     }
                 }
-                if name == "li" {
-                    // A bullet, as Html's compact mode.
-                    text.push_str("\u{2022} ");
-                }
                 if name == "pre" {
                     preformatted += 1;
                 }
@@ -400,7 +433,8 @@ impl AnnotatedString {
             let c = rest.chars().next().expect("a character");
             if c.is_ascii_whitespace() && preformatted == 0 {
                 // A run of white space is one space, none at a line's start.
-                if !text.is_empty() && !text.ends_with(' ') && !text.ends_with('\n') {
+                if !text.is_empty() && !text.ends_with(' ') && !text.ends_with('\n') && bullets.edge != Some(text.len())
+                {
                     text.push(' ');
                 }
                 i += 1;
@@ -412,6 +446,17 @@ impl AnnotatedString {
         // Still open at the end: closed there.
         while let Some(o) = open.pop() {
             close(o, &mut text, &mut items, &mut preformatted);
+        }
+        bullets.commit(&text);
+        for (depth, start, end) in bullets.done {
+            let indentation = em(Bullet::DefaultIndentation.value() * depth as f32);
+            let style = ParagraphStyle {
+                text_indent: Some(TextIndent::new(indentation, indentation)),
+                ..ParagraphStyle::Default
+            };
+            for annotation in [Annotation::ParagraphStyle(style), Annotation::Bullet(Box::new(Bullet::Default()))] {
+                items.push(Item { annotation, start, end: Some(end), tag: String::new() });
+            }
         }
         // No line breaks or spaces left at the end.
         while text.ends_with('\n') || text.ends_with(' ') {

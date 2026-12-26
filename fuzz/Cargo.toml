@@ -31,7 +31,11 @@ codecs = [
     "dep:kompoz-flac",
 ]
 media = [
+    "dep:kompoz-audio-tags",
     "dep:kompoz-media-engine",
+    "dep:kompoz-media-codec",
+    "dep:kompoz-media-codec-vorbis",
+    "dep:kompoz-media-codec-flac",
     "dep:kompoz-video",
     "dep:kompoz-media-dash",
     "dep:kompoz-media-hls",
@@ -56,15 +60,13 @@ kompoz-opus = { path = "../crates/libs/kompoz-opus", optional = true }
 kompoz-vorbis = { path = "../crates/libs/kompoz-vorbis", optional = true }
 kompoz-mp3 = { path = "../crates/libs/kompoz-mp3", optional = true }
 kompoz-flac = { path = "../crates/libs/kompoz-flac", optional = true }
-kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", features = [
-    "av1",
-    "vpx",
-    "theora",
-    "opus",
-    "vorbis",
-    "flac",
-    "mp3",
-], optional = true }
+kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", optional = true }
+# (stage 20: a music file's tags read and written)
+kompoz-audio-tags = { path = "../crates/libs/kompoz-audio-tags", optional = true }
+# (the demuxers time Ogg's Vorbis and FLAC packets with their codec libraries: linked by media_demux's `link_codecs!`)
+kompoz-media-codec = { path = "../crates/libs/kompoz-media-codec", optional = true }
+kompoz-media-codec-vorbis = { path = "../crates/libs/kompoz-media-codec-vorbis", optional = true }
+kompoz-media-codec-flac = { path = "../crates/libs/kompoz-media-codec-flac", optional = true }
 kompoz-video = { path = "../crates/libs/kompoz-video", optional = true }
 kompoz-media-dash = { path = "../crates/libs/kompoz-media-dash", optional = true }
 kompoz-media-hls = { path = "../crates/libs/kompoz-media-hls", optional = true }
@@ -141,6 +143,14 @@ bench = false
 [[bin]]
 name = "image"
 path = "fuzz_targets/image.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "image_size"
+path = "fuzz_targets/image_size.rs"
 required-features = ["graphics"]
 test = false
 doc = false
@@ -229,6 +239,14 @@ bench = false
 [[bin]]
 name = "manifests"
 path = "fuzz_targets/manifests.rs"
+required-features = ["media"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_tags"
+path = "fuzz_targets/audio_tags.rs"
 required-features = ["media"]
 test = false
 doc = false

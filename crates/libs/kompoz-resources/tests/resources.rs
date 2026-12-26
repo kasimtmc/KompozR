@@ -442,6 +442,19 @@ fn painters_are_of_the_files_kind() {
     assert!(painters[2].as_any().downcast_ref::<SvgPainter>().is_some());
 }
 
+/// An SVG's images in files beside it (its `image` elements' relative hrefs) are read by the reader with it, once.
+fn svg_images_are_read_beside_it() {
+    ResourceCaches::clear_blocking();
+    let (reader, reads) = counting();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        KompozitionLocalProvider(&[LocalResourceReader.provides(reader.clone())], || {
+            let _ = painter_resource(Res::drawable::shape());
+        });
+    }));
+    rule.wait_for_idle();
+    assert_eq!(*reads.borrow(), vec!["drawable/shape.svg".to_string(), "drawable/x.png".to_string()]);
+}
+
 /// The byte decoders: a bitmap, a vector at a density (px sizes through it), malformed XML an error.
 fn bytes_decode_into_images() {
     let png = run_blocking(get_drawable_resource_bytes(&english(), &Res::drawable::x())).unwrap();
@@ -546,6 +559,7 @@ fn main() {
         ("images_are_scaled_to_the_screens_density", images_are_scaled_to_the_screens_density),
         ("images_follow_the_theme", images_follow_the_theme),
         ("painters_are_of_the_files_kind", painters_are_of_the_files_kind),
+        ("svg_images_are_read_beside_it", svg_images_are_read_beside_it),
         ("bytes_decode_into_images", bytes_decode_into_images),
         ("fonts_are_read_once_for_their_weight_and_style", fonts_are_read_once_for_their_weight_and_style),
         ("a_provided_environment_decides", a_provided_environment_decides),

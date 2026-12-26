@@ -31,6 +31,7 @@ pub mod configuration;
 pub mod display_list;
 pub mod draganddrop;
 pub mod draw;
+pub mod edge_to_edge;
 pub mod focus;
 pub mod graphics_context;
 pub mod host;
@@ -54,6 +55,7 @@ pub mod spatial;
 pub mod state;
 pub mod strings;
 pub mod text;
+pub mod text_format;
 pub mod text_input;
 // (WP4a: tooling preview)
 pub mod tooling;
@@ -61,12 +63,14 @@ pub mod unit;
 pub mod user_dirs;
 pub mod util;
 pub mod window;
+pub mod window_layout;
 
 pub use activity_window::{SystemBarsBehavior, SystemBarsType, WindowManagerLayoutParams};
 pub use alignment::{
     AbsoluteAlignment, Alignment, BiasAbsoluteAlignment, BiasAlignment, HorizontalAlignment, VerticalAlignment,
 };
 pub use display_list::{DisplayFrame, DisplayList};
+pub use edge_to_edge::{DefaultDarkScrim, DefaultLightScrim, EnableEdgeToEdge, SystemBarStyle};
 pub use host::{HostHandle, KompozHost};
 pub use idle::{IdleScope, IdleWorkQueue, LocalIdleWorkQueue};
 pub use infinite_animation_policy::InfiniteAnimationPolicy;

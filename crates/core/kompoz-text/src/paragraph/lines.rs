@@ -369,9 +369,10 @@ pub(crate) fn shape_ellipsis(p: &ParagraphIntrinsics, style: &RunStyle) -> Ellip
 }
 
 /// How far in a line starts from its paragraph's start: the first line indent on a paragraph's first line, the
-/// rest line indent on the others.
+/// rest line indent on the others, and the room bullets on its `\n` paragraph add to both.
 pub(crate) fn indent_of(p: &ParagraphIntrinsics, line: &Line) -> f32 {
-    if line.first_in_paragraph { p.settings.first_indent } else { p.settings.rest_indent }
+    let indent = if line.first_in_paragraph { p.settings.first_indent } else { p.settings.rest_indent };
+    indent + p.settings.bullet_margin(&p.paragraphs[line.para].range)
 }
 
 /// Lays `line` out across in a paragraph `width` px wide.

@@ -804,6 +804,7 @@ impl<'a, 'd> Gen<'a, 'd> {
             deferred: false,
             narrowed: false,
             at: None,
+            variant: None,
         };
         self.scopes.last_mut().expect("a scope").insert(kotlin.to_string(), local);
         rust
@@ -1922,15 +1923,23 @@ fn val_form(p: &Property, ty: &Ty) -> ValForm {
         lit(e)
     };
     let PropertyInit::Value(init) = &p.init else { return ValForm::ThreadLocal };
-    // (made by a `const fn` of the API from literals and lambdas: `compositionLocalOf { … }`, a static, known by its
-    // address as a local is)
-    let made_const = match &init.kind {
-        ExprKind::Call { callee, type_args: _, args, trailing_lambda: _ } => {
-            matches!(&callee.kind, ExprKind::Name(n) if free_functions(&n.name).any(|i| i.has(crate::index::flags::CONST)))
-                && args.iter().all(|a| literal(&a.value) || matches!(a.value.kind, ExprKind::Lambda(_)))
+    // (made by a `const fn` of the API from literals, lambdas and such calls of its own: `compositionLocalOf { … }`,
+    // (stage 20) `compositionLocalOf(structuralEqualityPolicy()) { … }`, a static, known by its address as a local is)
+    fn made_const(e: &Expr, literal: &dyn Fn(&Expr) -> bool) -> bool {
+        match &e.kind {
+            ExprKind::Call { callee, type_args: _, args, trailing_lambda: _ } => {
+                matches!(&callee.kind, ExprKind::Name(n)
+                    if free_functions(&n.name).any(|i| i.has(crate::index::flags::CONST)))
+                    && args.iter().all(|a| {
+                        literal(&a.value)
+                            || matches!(a.value.kind, ExprKind::Lambda(_))
+                            || made_const(&a.value, literal)
+                    })
+            }
+            _ => false,
         }
-        _ => false,
-    };
+    }
+    let made_const = made_const(init, &literal);
     match ty {
         Ty::Int | Ty::Long | Ty::Float | Ty::Double | Ty::Bool | Ty::Char if literal(init) => ValForm::Const,
         Ty::String if literal_text(init).is_some() => ValForm::StrConst,

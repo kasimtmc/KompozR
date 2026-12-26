@@ -5,6 +5,10 @@
 //! Skipped where no output opens, unless `KOMPOZ_AUDIO_REQUIRED=1` (CI's jobs with a sound server or device). On
 //! Linux it plays only to the sink `KOMPOZ_AUDIO_SINK` names (CI's null sink; never the desktop's speakers): without
 //! it, and not required, it is skipped.
+//!
+//! (stage 20) With `KOMPOZ_AUDIO_AUDIBLE=1` the tone is loud (half of full scale, the track's volume whole), for an
+//! output whose sound is captured and looked for: CI's Android emulator, its sound card written to a WAV file on the
+//! host (`cargo xtask android audio-check`, which finds the tone there). Never set where someone could hear it.
 
 use kompoz_audio::{
     AudioAttributes, AudioAttributesBuilder, AudioFormat, AudioFormatBuilder, AudioTimestamp, AudioTrack,
@@ -16,6 +20,11 @@ const CHUNK_FRAMES: usize = RATE / 5;
 
 fn required() -> bool {
     std::env::var_os("KOMPOZ_AUDIO_REQUIRED").is_some_and(|v| v == "1")
+}
+
+/// The tone played loud enough to be found in a capture of the output (`KOMPOZ_AUDIO_AUDIBLE=1`).
+fn audible() -> bool {
+    std::env::var_os("KOMPOZ_AUDIO_AUDIBLE").is_some_and(|v| v == "1")
 }
 
 /// The test's name (the runner's).
@@ -71,7 +80,8 @@ fn main() {
 /// Silence, then a quiet tone, on the output `track` opened.
 fn plays(track: AudioTrack) {
     println!("output opened: {:?}", track);
-    track.set_volume(0.01);
+    let (volume, level) = if audible() { (1.0, 0.5) } else { (0.01, 0.01) };
+    track.set_volume(volume);
     // (silence written ahead, then played: the head moves at the device's pace)
     let silence = chunk(0.0, 0);
     assert_eq!(track.write(&silence, 0, silence.len() as i32), silence.len() as i32);
@@ -79,9 +89,9 @@ fn plays(track: AudioTrack) {
     assert_eq!(track.play_state(), AudioTrack::PLAYSTATE_PLAYING);
     let start = Instant::now();
     assert!(wait_for(Duration::from_secs(5), || track.playback_head_position() > 0), "the head didn't move: {track:?}");
-    // (a quiet tone, at 1 % of 1 % of full scale)
+    // (a quiet tone, at 1 % of 1 % of full scale; audible: at half of it)
     for n in 1..3 {
-        let tone = chunk(0.01, n * CHUNK_FRAMES);
+        let tone = chunk(level, n * CHUNK_FRAMES);
         assert_eq!(track.write(&tone, 0, tone.len() as i32), tone.len() as i32);
     }
     // (all three chunks played, no faster than real time; then dry: an underrun, the output still running)
@@ -92,12 +102,17 @@ fn plays(track: AudioTrack) {
         track.playback_head_position()
     );
     let took = start.elapsed();
-    assert!(took >= Duration::from_millis(500), "600 ms of sound played in {took:?}");
-    assert!(wait_for(Duration::from_secs(2), || track.underrun_count() >= 1), "no underrun counted");
-    assert_eq!(track.playback_head_position(), all);
+    // (the head is what the device took: it runs ahead of what is heard by the device's buffer — an emulator's
+    // AAudio stream fills a buffer of more than 100 ms at once —, so what is heard is what must keep to real time)
     let mut ts = AudioTimestamp::default();
     assert!(track.get_timestamp(&mut ts));
     assert!(ts.frame_position <= i64::from(all), "{ts:?}");
+    let ahead = Duration::from_millis(((i64::from(all) - ts.frame_position).max(0) * 1000 / RATE as i64) as u64);
+    println!("600 ms taken by the device in {took:?}, {ahead:?} of it not heard yet");
+    assert!(took + ahead >= Duration::from_millis(500), "600 ms of sound played in {took:?} (+ {ahead:?} buffered)");
+    assert!(ahead <= Duration::from_millis(600), "{ahead:?} buffered by the device");
+    assert!(wait_for(Duration::from_secs(2), || track.underrun_count() >= 1), "no underrun counted");
+    assert_eq!(track.playback_head_position(), all);
     // (frames again after the underrun: played)
     let more = chunk(0.0, 0);
     track.write(&more, 0, more.len() as i32);

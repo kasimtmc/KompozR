@@ -57,7 +57,7 @@ kompoz = { version = "0.4", features = ["material3", "test"] }
 
 ## The Kotlin syntax
 
-Apps write KompozR in Kotlin's syntax too (`kompoz_file!`, `kompoz! { … }`). What the Kotlin front end knows of a library is its **index fragments**, shipped in the package beside its manifest: `kompoz-index/kotlin.txt` (its items, their Kotlin names, parameters and defaults) and `kompoz-index/macros.txt` (what the macros rewrite). The front end finds them in the app's dependencies as it compiles.
+Apps write KompozR in Kotlin's syntax too (`kompoz_file!`, `kompoz! { … }`). What the Kotlin front end knows of a library is its **index fragments**, shipped in the package beside its manifest: `kompoz-index/kotlin.txt` (its items, their Kotlin names, parameters and defaults) and `kompoz-index/macros.txt` (what the macros rewrite). The front end finds them in the app's dependencies as it compiles, from the files cargo reads — `Cargo.lock`, the manifests, cargo's configuration (its `[patch]` paths and `cargo vendor`'s directory sources) and the packages cargo has downloaded —, running nothing (no `cargo metadata` in the compiler's process); a library compiled as a dependency of an app reads the app's lock file.
 
 - **Declare its Kotlin package in `kotlin.txt`.** One record after the `crate` line (fields separated by a tab, as every record's): `kotlin-package`, the package, and the Rust module it is of, left empty for the crate's own package. A module can be a package of its own: one more record with the module's path (`month`, `month::grid`). A module without a record is imported by its Rust path under the nearest package above it (`com.example.calendar.month.grid`).
 

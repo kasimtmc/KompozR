@@ -1,8 +1,11 @@
 //! Paths: a path's polygons in the target's
 //! pixels (its stroke's outline, a hairline's, through the transform), their edges rasterized into the frame's
 //! coverage mask (a generation of it, shelf by shelf; shaders/path.slang adds each edge's area and cover, as
-//! FreeType's rasterizer does), then a PATH primitive reading the mask by the non-zero or even-odd rule. A path drawn
-//! again as it was but whole pixels on takes the coverage it had, kept in a mask of its own.
+//! FreeType's rasterizer does), then a PATH primitive reading the mask by the non-zero or even-odd rule. A path is
+//! placed where its origin goes to a 64th of a pixel (but in perspective), so that its coverage is the same wherever
+//! it is worked out: a path drawn again as it was but whole pixels on takes the coverage it had, kept in a mask of
+//! its own, and one drawn into the frame's mask (too big to keep, or no room left) has the very coverage it would
+//! have had kept.
 
 use super::{Inputs, KEPT_MASK, KEPT_MOST, KeptPath, MASK_SIZE, Mask, Renderer, intersect};
 use crate::device::{FNV1A_BASIS, Filter, Format, IRect, Sampler, TextureUsage, fnv1a_from};
@@ -84,6 +87,34 @@ impl Renderer {
     pub(super) fn polygons_of(&self, path: &Path, origin: Offset, stroke: &PathStroke) -> Vec<Contour> {
         let place = PathPlacement::new(origin, self.scale, Offset::new(self.ox, self.oy));
         crate::path::polygons_of(path, &place, stroke, &self.transform, self.aliased())
+    }
+
+    /// Where a path's `origin` goes on the target, and that to a 64th of a pixel (it is drawn there: at most 1/128 px
+    /// off, the same coverage wherever it is); none in perspective (its coverage changes as it moves: drawn where it
+    /// is).
+    fn placed_origin(&self, origin: Offset) -> Option<(Offset, Offset)> {
+        let m = self.transform.m;
+        if m[6] != 0.0 || m[7] != 0.0 || m[8] != 1.0 {
+            return None;
+        }
+        let s = self.scale;
+        let (px, py) = (origin.x * s - self.ox, origin.y * s - self.oy);
+        let cx = m[0] * px + m[1] * py + m[2];
+        let cy = m[3] * px + m[4] * py + m[5];
+        Some((Offset::new(cx, cy), Offset::new((cx * 64.0).round() / 64.0, (cy * 64.0).round() / 64.0)))
+    }
+
+    /// [`polygons_of`](Self::polygons_of), moved from where the origin goes to `placed`'s 64th of a pixel (see
+    /// [`placed_origin`](Self::placed_origin)): what every path drawn is rasterized from, kept or not.
+    fn placed_polygons(&self, path: &Path, origin: Offset, stroke: &PathStroke) -> Vec<Contour> {
+        let mut contours = self.polygons_of(path, origin, stroke);
+        if let Some((exact, placed)) = self.placed_origin(origin) {
+            let by = Offset::new(placed.x - exact.x, placed.y - exact.y);
+            for q in contours.iter_mut().flat_map(|c| &mut c.points) {
+                *q = Offset::new(q.x + by.x, q.y + by.y);
+            }
+        }
+        contours
     }
 
     /// Rasterizes polygons into the current pass's coverage mask, within `region` (px of the target, or of a layer
@@ -179,17 +210,13 @@ impl Renderer {
             return true; // (as fill_contours: nothing to draw)
         }
         let m = self.transform.m;
-        if m[6] != 0.0 || m[7] != 0.0 || m[8] != 1.0 {
-            return false; // (in perspective: its coverage changes as it moves)
-        }
-        // Where its origin goes on the target, to a 64th of a pixel (it is drawn there: at most 1/128 px off, the
-        // same coverage wherever it is): the whole pixels it moves by, and the rest, which with all else that shapes
-        // its coverage makes its key. (A float's fraction alone differs with the whole part: 3.3 and 10.3's.)
+        // (In perspective: its coverage changes as it moves.)
+        let Some((_, placed)) = self.placed_origin(origin) else { return false };
+        // Where its origin goes on the target, to a 64th of a pixel: the whole pixels it moves by, and the rest,
+        // which with all else that shapes its coverage makes its key. (A float's fraction alone differs with the
+        // whole part: 3.3 and 10.3's.)
         let s = self.scale;
-        let (px, py) = (origin.x * s - self.ox, origin.y * s - self.oy);
-        let cx = m[0] * px + m[1] * py + m[2];
-        let cy = m[3] * px + m[4] * py + m[5];
-        let (nx, ny) = ((cx * 64.0).round() / 64.0, (cy * 64.0).round() / 64.0);
+        let (nx, ny) = (placed.x, placed.y);
         let (wx, wy) = (nx.floor(), ny.floor());
         let aliased = self.aliased();
         let shape = [
@@ -215,10 +242,7 @@ impl Renderer {
             if self.path_mask_full {
                 return false;
             }
-            let mut contours = self.polygons_of(path, origin, stroke);
-            for q in contours.iter_mut().flat_map(|c| &mut c.points) {
-                *q = Offset::new(q.x + (nx - cx), q.y + (ny - cy));
-            }
+            let contours = self.placed_polygons(path, origin, stroke);
             let Some(bounds) = bounds_of(&contours) else { return true }; // (nothing in it)
             // A spot of its own (a texel apart), never used before: the mask is clear there. (Too big for one, or
             // none left: drawn as any path, where it is.)
@@ -234,10 +258,7 @@ impl Renderer {
                 if !big {
                     self.path_mask_full = true;
                 }
-                for q in contours.iter_mut().flat_map(|c| &mut c.points) {
-                    *q = Offset::new(q.x - (nx - cx), q.y - (ny - cy));
-                }
-                self.fill_contours(&contours, even_odd, paint);
+                self.fill_contours(&contours, even_odd, paint); // (placed as it would be kept)
                 return true;
             }
             let at = IRect::new(shelf.x, shelf.y, bounds.width, bounds.height);
@@ -321,7 +342,7 @@ pub(super) fn draw_path(
     if r.draw_kept_path(&path, origin, &stroke, even_odd, &paint) {
         return;
     }
-    let contours = r.polygons_of(&path, origin, &stroke);
+    let contours = r.placed_polygons(&path, origin, &stroke);
     r.fill_contours(&contours, even_odd, &paint);
 }
 

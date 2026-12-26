@@ -34,7 +34,7 @@
 //! `packages` (JSON arrays: `contains(fromJSON(needs.changes.outputs.jobs), 'linux')`), `cargo-args` (`--workspace`
 //! or `-p a -p b …`) and `cargo-args-no-showcase` (the same without the showcase, which the Windows job tests apart).
 
-use crate::package::json::{self, Json};
+use kompoz_api_index::json::{self, Json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};
@@ -192,8 +192,11 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (the umbrella: its Kotlin desktop test's shortcuts, macOS' own)
     ("kompoz", &[Macos]),
     ("kompoz-authentication", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-audio-tags", &[Linux, Macos, Android]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
+    ("kompoz-broadcast", &[Android]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-datastore", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
     ("kompoz-gpu-gles", &[Linux, Android, Web]),
@@ -202,8 +205,11 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-lsp", &[Linux, Windows, Macos, Android]),
     ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-media-control", &[Linux, Windows, Macos]),
+    // (the web counts a decoder's threads by the worker pool: kompoz-thread)
+    ("kompoz-media-codec", &[Web]),
     ("kompoz-media-dash", &[Android]),
-    ("kompoz-media-engine", &[Macos, Web]),
+    // (its unit test of a file without permission: unix's modes)
+    ("kompoz-media-engine", &[Linux, Macos, Android, Web]),
     ("kompoz-media-exoplayer", &[Android]),
     ("kompoz-media-hls", &[Android]),
     // (its video_surface test through OpenGL ES: kompoz-gpu-gles, a dev-dependency on Linux and Android)
@@ -212,6 +218,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-smoothstreaming", &[Android]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
     ("kompoz-secrets", &[Linux, Windows, Macos, Android, Web]),
@@ -223,7 +230,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-test-runner", &[Linux, Macos, Android, Web]),
     ("kompoz-thread", &[Web]),
     ("kompoz-tray", &[Linux, Windows, Macos]),
-    ("kompoz-wallpaper-colors", &[Linux, Windows, Android]),
+    ("kompoz-wallpaper-color-scheme", &[Linux, Windows, Android]),
     ("kompoz-pip", &[Android, Web]),
     ("kompoz-video", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-vpx", &[Web]),
@@ -318,15 +325,18 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-secrets",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",
     "kompoz-single-instance",
     "kompoz-notifications",
     "kompoz-tray",
-    "kompoz-wallpaper-colors",
+    "kompoz-wallpaper-color-scheme",
     "kompoz-pip",
     "kompoz-audio",
+    "kompoz-datastore",
+    "kompoz-pdf",
 ];
 /// The Android apps the android job builds (Gradle: the showcase's APK, the WebView's, FileKit's and the video
 /// window's checks) and the emulator runs.
@@ -440,6 +450,8 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Carries(Android),
             Covers::Packages(Android, ANDROID_APPS),
             Covers::Packages(Linux, &["xtask"]),
+            // (stage 20: kompoz-audio's device test run on the emulator's AAudio, `android audio-check`)
+            Covers::Packages(Android, &["kompoz-audio"]),
         ],
     },
     // Windows in four jobs side by side: clippy; the workspace's tests in three shards (the showcase's headless

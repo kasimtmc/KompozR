@@ -8,7 +8,8 @@
 //! plain dark frame of the picture's shape — what a surface lays out the same way.
 //!
 //! What a media is can also be given for a URI no file is behind ([`ClockedEngine::with_media`]: a remote URL in a
-//! test). It is the engine of a thread with no platform engine (`make_playback_engine` without a maker set: a
+//! test). It fetches nothing: an http(s) URL it wasn't given fails as on a device offline, with the network's error
+//! (ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`). It is the engine of a thread with no platform engine (`make_playback_engine` without a maker set: a
 //! kompoz-test rule's), and the headless platform's for the media KompozR doesn't decode.
 //!
 //! ```ignore
@@ -110,9 +111,17 @@ impl ClockedEngine {
         if let Some(media) = self.media.borrow().get(uri) {
             return Ok(media.probe());
         }
-        if crate::http::local_path(uri).is_none() {
+        let Some(path) = crate::http::local_path(uri) else {
+            // (it fetches nothing: an http(s) URL fails as on a device offline, ExoPlayer's connection failure)
+            if crate::http::is_http(uri) {
+                return Err(crate::http::no_network(uri));
+            }
             let why = format!("{uri}: the clocked engine plays local files and the media it was given");
             return Err((SessionErrorKind::Source, why));
+        };
+        // (missing, a folder, refused: ExoPlayer's kinds of a file that doesn't open)
+        if let Some(error) = crate::http::local_file_error(&path) {
+            return Err(error);
         }
         match probe_uri(uri, headers) {
             ProbeOutcome::Known(probe) => Ok(probe),
@@ -262,10 +271,12 @@ impl ClockedSession {
             audio_channels: audio.and_then(|a| a.channels),
             audio_sample_rate: audio.and_then(|a| a.sample_rate),
         };
-        self.listener.on_ready(info);
-        if !tracks.is_empty() {
+        // The tracks before ready, as ExoPlayer's onTracksChanged before STATE_READY.
+        if tracks.is_empty() {
+            self.listener.on_ready(info);
+        } else {
             *self.tracks.borrow_mut() = tracks.clone();
-            self.listener.on_tracks(tracks);
+            self.listener.on_tracks_and_ready(tracks, info);
         }
         self.show_frame(0);
     }

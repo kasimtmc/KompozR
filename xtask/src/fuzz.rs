@@ -77,6 +77,7 @@ pub(crate) const TARGETS: &[Target] = &[
     // (fuzz/seeds/path_data: path data of every command)
     Target { name: "path_data", group: "graphics", seeds: &[] },
     Target { name: "image", group: "graphics", seeds: IMAGES },
+    Target { name: "image_size", group: "graphics", seeds: IMAGES },
     Target {
         name: "av1",
         group: "codecs",
@@ -107,6 +108,19 @@ pub(crate) const TARGETS: &[Target] = &[
     Target { name: "flac", group: "codecs", seeds: &[Seeds { dir: MEDIA, suffixes: &[".flac"], max: 64 << 10 }] },
     Target { name: "media_probe", group: "media", seeds: CONTAINERS },
     Target { name: "media_demux", group: "media", seeds: CONTAINERS },
+    // (stage 20) A music file's tags read, changed and written: the tag reader's samples, the media's sound files.
+    Target {
+        name: "audio_tags",
+        group: "media",
+        seeds: &[
+            Seeds {
+                dir: "crates/libs/kompoz-audio-tags/tests/data",
+                suffixes: &[".flac", ".mp3", ".m4a", ".ogg", ".opus", ".wav", ".aiff"],
+                max: 64 << 10,
+            },
+            Seeds { dir: MEDIA, suffixes: &[".mp3", ".flac", ".ogg", ".wav", ".mp4"], max: 64 << 10 },
+        ],
+    },
     Target {
         name: "manifests",
         group: "media",

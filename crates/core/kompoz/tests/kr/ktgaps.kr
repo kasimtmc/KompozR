@@ -161,3 +161,87 @@ fun nested(): String {
 }
 
 fun startOf(range: AnnotatedString.Range<SpanStyle>): Int = range.start
+
+// ---- (stage 20) more gaps: an indexed array field's element, nested constructors, ui.graphics.shadow's Shadow,
+// Int.sign, variance of collections, an API variant's fields after `is`, a static local with a policy, a retained
+// RetainObserver ----------------------------------------------------------------------------------------------------
+
+fun matrixValues(): String {
+    // (an array field's element: a Float, its type known to the local)
+    val v = ColorMatrix().values[1]
+    val scaled = ColorMatrix().apply { setToScale(2f, 1f, 1f, 1f) }
+    return "${ColorMatrix().values[0].toInt()} ${v.toInt()} ${(scaled.values[0] * 3).toInt()}"
+}
+
+fun builders(): String {
+    // (`Owner.Nested(…)` constructors: the local of the nested type, its members known)
+    val b = AnnotatedString.Builder()
+    b.append("ab")
+    b.withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("c") }
+    val sized = AnnotatedString.Builder(16)
+    sized.append("d")
+    val from = AnnotatedString.Builder("xy")
+    from.append("z")
+    val built = b.toAnnotatedString()
+    val again = AnnotatedString.Builder(built).toAnnotatedString()
+    return "${built.text} ${built.spanStyles.size} ${sized.toAnnotatedString().text} ${from.toAnnotatedString().text} ${again.text} ${again.spanStyles.size}"
+}
+
+fun shapeShadows(): String {
+    // (ui.graphics.shadow's Shadow, in dp: by its radius; by a brush, a solid one its color)
+    val soft = Shadow(radius = 4.dp, spread = 1.dp, offset = DpOffset(0.dp, 2.dp), alpha = 2f)
+    val solid = Shadow(radius = 2.dp, brush = SolidColor(Color.Red))
+    return "${soft.radius.value} ${soft.spread.value} ${soft.offset.y.value} ${soft.alpha} ${solid.color == Color.Red}"
+}
+
+fun signs(): String {
+    val n = -3
+    return "${n.sign} ${7.sign} ${0.sign} ${(-9L).sign} ${n.absoluteValue} ${(-4L).absoluteValue}"
+}
+
+open class Animal(val name: String)
+class Dog(name: String) : Animal(name)
+
+fun names(all: Iterable<Animal>): String = all.joinToString(",") { it.name }
+fun count(all: Collection<Animal>): Int = all.size
+
+fun variance(): String {
+    // (a Set<Dog> where an Iterable<Animal> or a Collection<Animal> is taken, a List<Dog> too)
+    val dogs = setOf(Dog("a"), Dog("b"))
+    val list = listOf(Dog("c"))
+    return "${names(dogs)} ${count(dogs)} ${names(list)} ${count(list)}"
+}
+
+fun edit(command: EditCommand): String = when (command) {
+    // (a case the API has as an enum's variant: its fields read after `is`)
+    is EditCommand.CommitText -> "${command.text} ${command.newCursorPosition}"
+    is EditCommand.SetSelection -> "${command.start}-${command.end}"
+    else -> "-"
+}
+
+fun committed(command: EditCommand): String {
+    if (command is EditCommand.CommitText) return command.text
+    return ""
+}
+
+// (a static local made with a policy: `compositionLocalOf(structuralEqualityPolicy()) { … }`)
+val LocalLevel = compositionLocalOf(structuralEqualityPolicy()) { 3 }
+
+class Tracked : RetainObserver {
+    val log = mutableStateOf("")
+    override fun onRetained() { log.value += "r" }
+    override fun onEnteredComposition() { log.value += "e" }
+    override fun onExitedComposition() { log.value += "x" }
+    override fun onRetired() { log.value += "t" }
+    override fun onUnused() { log.value += "u" }
+}
+
+@Kompozable
+fun Retained() {
+    // (`retain { … }` of a RetainObserver: told of its retention)
+    val tracked = retain { Tracked() }
+    BasicText("${LocalLevel.current} ${tracked.log.value}")
+    CompositionLocalProvider(LocalLevel provides 5) {
+        BasicText("inner ${LocalLevel.current}")
+    }
+}

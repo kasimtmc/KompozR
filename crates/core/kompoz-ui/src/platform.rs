@@ -177,6 +177,16 @@ pub enum PointerIcon {
     /// A stylus over a field it can write into by hand (Compose's `handwritingPointerIcon`: Android 14's
     /// `PointerIcon.TYPE_HANDWRITING`; the text cursor where the platform has none).
     Handwriting,
+    /// (stage 20) Resizing a window from an edge or corner (AWT's `N_RESIZE_CURSOR`… that Compose Desktop's
+    /// undecorated windows' resizer shows; CSS's `n-resize`…): the desktop's own cursor for it — Windows' and older
+    /// macOS's have one for both ends of a side or a diagonal.
+    Resize(crate::window::ResizeEdge),
+    /// (stage 20, KompozR's own: Compose has none) No cursor at all while the pointer is over the node (a full-screen
+    /// video's controls hidden after a while: the cursor with them), shown again as the node asks for another
+    /// (`Default` on the next move): Wayland's `wl_pointer.set_cursor` without a surface, X11's empty cursor on the
+    /// window, Windows' `SetCursor(NULL)`, an empty `NSCursor` on macOS, CSS's `cursor: none`, Android's
+    /// `PointerIcon.TYPE_NULL`.
+    Hidden,
 }
 
 /// Whether the platform's input method takes handwriting from a stylus over a text field (Compose's
@@ -477,9 +487,12 @@ pub trait PlatformCallbacks {
     fn clipboard_watch_support(&self) -> crate::clipboard_watch::ClipboardWatchSupport {
         crate::clipboard_watch::ClipboardWatchSupport::Unsupported
     }
-    /// Dark icons over light system bars (true) or light icons over dark ones.
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        let _ = (light_status_bars, light_navigation_bars);
+    /// The window edge to edge with its system bars looking as `style` says (the app's
+    /// [`enable_edge_to_edge`](crate::edge_to_edge::EnableEdgeToEdge::enable_edge_to_edge), worked out for the
+    /// configuration now): each bar's scrim, the navigation bar's contrast, dark icons over light bars or light ones
+    /// over dark. Android's; the platforms without system bars ignore it.
+    fn enable_edge_to_edge(&self, style: crate::edge_to_edge::EdgeToEdgeStyle) {
+        let _ = style;
     }
     /// The screen shown changed (a NavHost's top entry, as its path): the web puts it in the address.
     fn location_changed(&self, path: &str) {
@@ -586,6 +599,19 @@ pub trait PlatformCallbacks {
     /// under); a platform whose windows the system sizes keeps none.
     fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
         let _ = (owner, size);
+    }
+    /// (stage 20, KompozR's own) What a window's own chrome asks of the window the host is in (an undecorated
+    /// window's title bar and frame the app draws: `WindowDraggableArea`, `Modifier.window_resize_handle`), at `at`
+    /// (px in the window): done by the platform's app core once the host's events are handled (the window manager's
+    /// move, resizing, maximizing, menu). Nothing where the platform has no windows of the app's to move.
+    fn window_action(&self, action: crate::window::WindowAction, at: Offset) {
+        let _ = (action, at);
+    }
+    /// (stage 20, KompozR's own) What a part of the window's own chrome is to the window system, `owner` its
+    /// node's number: `area` at `bounds` (px in the window), or none (it left the tree). Windows answers its hit test
+    /// there by it (`HTMAXBUTTON`: its snap layouts; `HTLEFT`…: its own sizing); elsewhere nothing needs it.
+    fn set_window_hit_area(&self, owner: u64, area: Option<(crate::window::WindowHitArea, Rect)>) {
+        let _ = (owner, area);
     }
     /// (stage 19, KompozR's own) The size of the screen the window is on, px (none: not told): a `SmoothScaling`
     /// asks its window to show whole only what can fit on it.
@@ -1919,19 +1945,19 @@ pub static LocalHdrCapabilities: KompozitionLocal<HdrCapabilities> = Kompozition
 pub static LocalDynamicTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
 /// Palettes made from the wallpaper's own colors where they are read: what a wallpaper color scheme reads (Material
 /// 3's, its baseline without them); none where they aren't. (stage 20 U2) The core's hook: the KompozR library
-/// kompoz-wallpaper-colors reads the wallpaper and sets them ([`set_wallpaper_tonal_palette`]); without it, none.
+/// kompoz-wallpaper-color-scheme reads the wallpaper and sets them ([`set_wallpaper_tonal_palette`]); without it, none.
 pub static LocalWallpaperTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
 
 kompoz_runtime::tls::thread_local! {
-    /// The wallpaper's palettes as kompoz-wallpaper-colors last set them on this (UI) thread: what every host's root
-    /// provides as [`LocalWallpaperTonalPalette`].
+    /// The wallpaper's palettes as kompoz-wallpaper-color-scheme last set them on this (UI) thread: what every host's
+    /// root provides as [`LocalWallpaperTonalPalette`].
     static WALLPAPER_PALETTE: MutableState<Option<DynamicTonalPalette>> = mutable_state_of(None);
-    /// What hears the system's theme change (a library's: kompoz-wallpaper-colors' dark picture).
+    /// What hears the system's theme change (a library's: kompoz-wallpaper-color-scheme' dark picture).
     static THEME_HOOKS: std::cell::RefCell<Vec<fn(SystemTheme)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// (stage 20 U2) The wallpaper's palettes every host of this (UI) thread provides as [`LocalWallpaperTonalPalette`]
-/// from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-colors sets as the wallpaper is
+/// from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-color-scheme sets as the wallpaper is
 /// read and changes. What reads them is composed again.
 pub fn set_wallpaper_tonal_palette(palette: Option<DynamicTonalPalette>) {
     WALLPAPER_PALETTE.with(|p| {
@@ -1948,7 +1974,7 @@ pub fn wallpaper_tonal_palette() -> Option<DynamicTonalPalette> {
 }
 
 /// (stage 20 U2) `hook` hears the system's theme as a platform tells it a different one (on the UI thread; the same
-/// hook again: kept once): a KompozR library's (kompoz-wallpaper-colors reads a wallpaper's picture for the dark
+/// hook again: kept once): a KompozR library's (kompoz-wallpaper-color-scheme reads a wallpaper's picture for the dark
 /// theme).
 pub fn on_system_theme_changed(hook: fn(SystemTheme)) {
     THEME_HOOKS.with(|h| {

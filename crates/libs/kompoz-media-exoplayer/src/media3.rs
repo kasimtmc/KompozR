@@ -5,7 +5,7 @@
 //! and the downloads KompozMediaDownloads lists (stage 17 V6a), in the same texts.
 
 use kompoz_media_engine::downloads::{DownloadState, MediaDownload};
-use kompoz_media_engine::engine::{MediaInfo, SessionErrorKind, VideoFrame};
+use kompoz_media_engine::engine::{MediaInfo, SessionErrorKind, SessionListener, VideoFrame};
 use kompoz_media_engine::{ID3_SCHEME, MediaTrack, TimedMetadata, TrackType};
 
 // (kompoz-media's: what both Android engines hand Java, and a decoder's buffers described in media3's constants)
@@ -160,6 +160,19 @@ pub fn media_info(numbers: &[i64], title: Option<String>, mime_type: Option<Stri
         frame_rate: known(n(8)).map(|r| r as f32 / 1000.0),
         audio_channels: known(n(6)).map(|c| c as i32),
         audio_sample_rate: known(n(7)).map(|r| r as i32),
+    }
+}
+
+/// The media opened (KompozMediaPlayer's `nativeReady`, or `nativeItemTransition` where not `first`), described with
+/// its tracks, told to the session in ExoPlayer's order: for the first, its tracks then ready (onTracksChanged before
+/// STATE_READY), queued together — the state is never ready without them; for a queued item that started, the
+/// transition then its tracks (onMediaItemTransition before onTracksChanged).
+pub fn report_opened(listener: &SessionListener, info: MediaInfo, tracks: Vec<MediaTrack>, first: bool) {
+    if first {
+        listener.on_tracks_and_ready(tracks, info);
+    } else {
+        listener.on_item_transition(info);
+        listener.on_tracks(tracks);
     }
 }
 
@@ -358,6 +371,44 @@ mod tests {
             ("urn:scte:scte35:2014:xml+bin", "42", 500)
         );
         assert!(timed_metadata(b"", 0, 0).is_none());
+    }
+
+    /// The media opened is told in ExoPlayer's order: the tracks before ready (a UI reading them as the state turns
+    /// ready sees them), a queued item's transition before its tracks.
+    #[test]
+    fn the_media_opened_is_told_tracks_before_ready() {
+        use kompoz_media_engine::engine::PlaybackEngine;
+        use kompoz_media_engine::test_engine::TestEngine;
+        use kompoz_media_engine::{MediaPlaybackState, PlayerTrace};
+        use std::cell::RefCell;
+        use std::rc::Rc;
+        let dispatcher = kompoz_coroutines::Dispatcher::new();
+        let engine = TestEngine::new();
+        let player = MediaPlaybackState::with_engine(engine.clone() as Rc<dyn PlaybackEngine>, &dispatcher);
+        let seen = Rc::new(RefCell::new(None));
+        let (reader, record) = (player.clone(), seen.clone());
+        player.set_trace_observer(Some(Rc::new(move |t| {
+            if let PlayerTrace::State { has_media: true, .. } = t
+                && record.borrow().is_none()
+            {
+                *record.borrow_mut() = Some(reader.tracks());
+            }
+        })));
+        player.open_uri("https://example.org/clip.mp4");
+        dispatcher.run_ready();
+        let session = engine.last();
+        // (an English audio track, selected and playable: id, type, label, language, size, bitrate, selected,
+        // playable, MIME type)
+        let tracks = tracks(b"0:0\x000\x00\x00en\x000\x000\x000\x001\x001\x00audio/mp4a-latm\x00");
+        assert_eq!(tracks.len(), 1);
+        let info = media_info(&[4_000, 320, 240, 1, 1], None, None);
+        report_opened(&session.listener(), info, tracks.clone(), true);
+        dispatcher.run_ready();
+        assert!(player.has_media());
+        assert_eq!(seen.borrow().as_ref(), Some(&tracks), "ready knows its tracks");
+        player.set_trace_observer(None);
+        player.dispose();
+        dispatcher.run_ready();
     }
 
     #[test]

@@ -1,6 +1,7 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 * super Arc - Instance
 * super AutoCloseable - KtClassOf
@@ -91,11 +92,15 @@ kompoz-runtime/macros kompozable Local d crates/core/kompoz-runtime/tests/macros
 * lambdas LocalRetainedValuesStoreProvider 2/1:content:f0 crates/core/kompoz-runtime/src/retain.rs
 * method-lambdas LocalRetainedValuesStoreProvider 2/1:content:f0 crates/core/kompoz-runtime/src/retain.rs RetainedValuesStoreRegistry
 * super ManagedRetainedValuesStore - RetainedValuesStore
+kompoz-runtime/macros kompozable MenuItem rrdd:1 crates/core/kompoz-runtime/tests/macros.rs
+kompoz-runtime/macros lambdas MenuItem 4/0:text:f0,1:on_click:F0 crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/runtime kompozable Middle - crates/core/kompoz-runtime/tests/runtime.rs
 * super MutableSnapshot - Snapshot
 * super MutableState - Saveable
 * super MutableState - StateSource
 kompoz-runtime/runtime kompozable NeverEqualReader - crates/core/kompoz-runtime/tests/runtime.rs
+kompoz-runtime/macros kompozable Nullable rr crates/core/kompoz-runtime/tests/macros.rs
+* super Option - Instance
 * super Option - Saveable
 kompoz-runtime/runtime kompozable OrderedReader rr crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/macros super PaddingsHolder - Paddings
@@ -111,7 +116,7 @@ kompoz-runtime/macros lambdas Provide 2/1:content:v1 crates/core/kompoz-runtime/
 * super Rc - Instance
 kompoz-runtime/runtime kompozable Reader - crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable ReadsItsCallback rrr crates/core/kompoz-runtime/tests/runtime.rs
-kompoz-runtime/runtime kompozable ReadsItsImplCallback rrrr crates/core/kompoz-runtime/tests/runtime.rs
+kompoz-runtime/runtime kompozable ReadsItsImplCallback rrrr:0 crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime lambdas ReadsItsImplCallback 4/0:callback:v0 crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/no_lambda kompozable Receivers - crates/core/kompoz-runtime/tests/no_lambda.rs
 * super RememberObserver - KtClassOf
@@ -176,7 +181,7 @@ kompoz-runtime/macros fn Ticker dd crates/core/kompoz-runtime/tests/macros.rs dy
 kompoz-runtime/runtime kompozable TintReader - crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable TintedContent - crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable Toggle rr crates/core/kompoz-runtime/tests/runtime.rs
-kompoz-runtime/macros kompozable TopAppBar rd crates/core/kompoz-runtime/tests/macros.rs
+kompoz-runtime/macros kompozable TopAppBar rd:0 crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros lambdas TopAppBar 2/0:title:f0 crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros fn Twice rd crates/core/kompoz-runtime/tests/macros.rs
 * super UUID - Saveable
@@ -189,8 +194,11 @@ kompoz-runtime/macros kompozable WithContent rr crates/core/kompoz-runtime/tests
 kompoz-runtime/macros lambdas WithContent 2/1:content:f0 crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/runtime kompozable WritingReader rr crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/macros method add rd crates/core/kompoz-runtime/tests/macros.rs Steps
+kompoz-runtime/macros method add_missing rd crates/core/kompoz-runtime/tests/macros.rs Steps
+kompoz-runtime/macros method add_twice rd crates/core/kompoz-runtime/tests/macros.rs Steps
 kompoz-runtime/macros method background rd crates/core/kompoz-runtime/tests/macros.rs Modifier
 * super bool - Saveable
+kompoz-runtime/macros fn bordered d crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros method cell rd crates/core/kompoz-runtime/tests/macros.rs Grid
 * super char - Saveable
 * method-lambdas clear_children 1/0:predicate:v1 crates/core/kompoz-runtime/src/retain.rs RetainedValuesStoreRegistry
@@ -217,6 +225,7 @@ kompoz-runtime/no_lambda fn lazily dr crates/core/kompoz-runtime/tests/no_lambda
 kompoz-runtime/no_lambda lambdas lazily 2/1:make:v0 crates/core/kompoz-runtime/tests/no_lambda.rs
 * lambdas list_saver 2/0:save:V1,1:restore:V1 crates/core/kompoz-runtime/src/saveable.rs
 * lambdas map_saver 2/0:save:V1,1:restore:V1 crates/core/kompoz-runtime/src/saveable.rs
+kompoz-runtime/macros method missing rd crates/core/kompoz-runtime/tests/macros.rs Modifier as LayoutModifiers
 * lambdas movable_content_of 1/0:content:F0 crates/core/kompoz-runtime/src/movable.rs
 * lambdas movable_content_with_param_of 1/0:content:F1 crates/core/kompoz-runtime/src/movable.rs
 * method-lambdas new 1/0:content:F0 crates/core/kompoz-runtime/src/movable.rs MovableContent
@@ -261,6 +270,8 @@ kompoz-runtime/macros method refilled d crates/core/kompoz-runtime/tests/macros.
 * lambdas retain_observer 1/0:calculation:v0 crates/core/kompoz-runtime/src/retain.rs
 * lambdas retain_observer_keyed 2/1:calculation:v0 crates/core/kompoz-runtime/src/retain.rs
 kompoz-runtime/macros fn scaled rdd crates/core/kompoz-runtime/tests/macros.rs
+kompoz-runtime/macros fn scaled_by drd:1 crates/core/kompoz-runtime/tests/macros.rs
+kompoz-runtime/macros lambdas scaled_by 3/1:f:v1 crates/core/kompoz-runtime/tests/macros.rs
 * lambdas scoped 1/0:content:F0 crates/core/kompoz-runtime/src/remember.rs
 * method-lambdas set_content 1/0:content:F0 crates/core/kompoz-runtime/src/composer/composition.rs Composition
 * method-lambdas set_content_with_reuse 1/0:content:F0 crates/core/kompoz-runtime/src/composer/composition.rs Composition

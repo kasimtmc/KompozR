@@ -143,3 +143,15 @@ fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
 kompoz_platform_sys::library!(Library::new("kompoz-media").on_jni_load(jni_load).on_start(start).on_info(info));
 #[cfg(not(target_os = "android"))]
 kompoz_platform_sys::library!(Library::new("kompoz-media").on_start(start).on_info(info));
+
+// (stage 20) The unit tests decode with every codec library: linked here, as an app links those it added.
+#[cfg(test)]
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);

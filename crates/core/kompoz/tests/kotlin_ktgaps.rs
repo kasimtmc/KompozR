@@ -49,6 +49,42 @@ fn nested_types_by_compose_s_names() {
     assert_eq!(nested(), "true true true true true 1 0 2");
 }
 
+fn an_indexed_array_field_s_element() {
+    assert_eq!(matrix_values(), "1 0 6");
+}
+
+fn nested_constructors_give_the_nested_type() {
+    assert_eq!(builders(), "abc 1 d xyz abc 1");
+}
+
+fn ui_graphics_shadow_s_shadow() {
+    assert_eq!(shape_shadows(), "4.0 1.0 2.0 1.0 true");
+}
+
+fn int_sign_and_absolute_value() {
+    assert_eq!(signs(), "-1 1 0 -1 3 4");
+}
+
+fn collections_of_subtypes_where_supertypes_are_taken() {
+    assert_eq!(variance(), "a,b 2 c 1");
+}
+
+fn an_api_variant_s_fields_after_is() {
+    assert_eq!(edit(EditCommand::CommitText { text: "hi".into(), new_cursor_position: 1 }), "hi 1");
+    assert_eq!(edit(EditCommand::SetSelection { start: 2, end: 4 }), "2-4");
+    assert_eq!(edit(EditCommand::Backspace), "-");
+    assert_eq!(committed(EditCommand::CommitText { text: "ok".into(), new_cursor_position: 0 }), "ok");
+    assert_eq!(committed(EditCommand::DeleteAll), "");
+}
+
+fn a_static_local_with_a_policy_and_a_retained_observer() {
+    let rule = kompoz::test::KompozTestRule::new(kompozable_lambda!(|| Retained()));
+    rule.wait_for_idle();
+    // (retained, then entered: the observer told as Compose tells it; the local's default, then the one provided)
+    assert!(!rule.on_all_nodes_with_text("3 re").fetch_semantics_nodes().is_empty());
+    assert!(!rule.on_all_nodes_with_text("inner 5").fetch_semantics_nodes().is_empty());
+}
+
 fn main() {
     common::run(&[
         ("types_outside_the_prelude", types_outside_the_prelude),
@@ -59,5 +95,12 @@ fn main() {
         ("constructors_by_parameter_name", constructors_by_parameter_name),
         ("arrangements_by_the_alignment_s_axis", arrangements_by_the_alignment_s_axis),
         ("nested_types_by_compose_s_names", nested_types_by_compose_s_names),
+        ("an_indexed_array_field_s_element", an_indexed_array_field_s_element),
+        ("nested_constructors_give_the_nested_type", nested_constructors_give_the_nested_type),
+        ("ui_graphics_shadow_s_shadow", ui_graphics_shadow_s_shadow),
+        ("int_sign_and_absolute_value", int_sign_and_absolute_value),
+        ("collections_of_subtypes_where_supertypes_are_taken", collections_of_subtypes_where_supertypes_are_taken),
+        ("an_api_variant_s_fields_after_is", an_api_variant_s_fields_after_is),
+        ("a_static_local_with_a_policy_and_a_retained_observer", a_static_local_with_a_policy_and_a_retained_observer),
     ]);
 }

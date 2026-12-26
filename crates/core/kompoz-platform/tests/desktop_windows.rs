@@ -7,10 +7,10 @@
 
 #![allow(non_snake_case)]
 
-// (stage 20 U2) The wallpaper's colors are the KompozR library kompoz-wallpaper-colors': linked, its start reads
+// (stage 20 U2) The wallpaper's colors are the KompozR library kompoz-wallpaper-color-scheme': linked, its start reads
 // them.
 #[cfg(windows)]
-kompoz_platform::link_libraries!(kompoz_wallpaper_colors);
+kompoz_platform::link_libraries!(kompoz_wallpaper_color_scheme);
 
 #[cfg(windows)]
 mod on_windows {

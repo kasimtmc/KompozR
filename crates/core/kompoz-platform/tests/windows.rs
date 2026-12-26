@@ -3,7 +3,8 @@
 //! reach it by its title ("@Title: command"); the user closing it is its `on_close_request` (the main window's ends
 //! the app); its state is followed both ways (size, minimized, placement, position, to the front); hidden, its
 //! composition and state stay; `application { }` ends with `exit_application` or with its last window; an app of
-//! windows' script quits after its windows ran what it handed them (stage 20 WP4c: the tray icon's tests are
+//! windows' script quits after its windows ran what it handed them; (stage 20) a transparent window's backdrop given to
+//! the platform, what its content reads of it following the platform (stage 20 WP4c: the tray icon's tests are
 //! kompoz-tray's). One device-holding test after another
 //! on this thread; without a device they are skipped, unless `KOMPOZ_GPU_REQUIRED=1`.
 
@@ -771,6 +772,8 @@ fn a_single_window_application_ends_with_its_window() {
         true,
         true,
         false,
+        kompoz_ui::window::WindowBackdrop::None,
+        kompoz_ui::window::WindowFrameStyle::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |scope: &SingleWindowApplicationScope| {
@@ -785,6 +788,67 @@ fn a_single_window_application_ends_with_its_window() {
     assert!(seen.borrow().iter().any(|t| t == "Solo"), "its scope's window: {:?}", seen.borrow());
     assert!(!never.exists(), "the window's close ended the app");
     assert!(shared.window_titled("Solo").is_none());
+}
+
+#[kompozable]
+fn DoubleClickable(seen: Seen) {
+    let (single, double, long) = (seen.clone(), seen.clone(), seen.clone());
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White).combined_clickable(
+            on_long_click = Some(Rc::new(move || long.borrow_mut().push("long".into()))),
+            on_double_click = Some(Rc::new(move || double.borrow_mut().push("double".into()))),
+            on_click = move || single.borrow_mut().push("click".into()),
+        ),
+        content = || {},
+    );
+}
+
+/// (stage 20) An app of windows' script in real time (`realtime`, the app's command) clicking a double-clickable in
+/// its window (a file manager's item, with a long click too): a click once the double tap's timeout passed; two
+/// clicks 100 ms apart a double click, 500 ms apart two clicks — the window's commands in real time too (before,
+/// it took what the app handed it on its own script's virtual clock, its clicks at its last frame's time).
+fn a_realtime_scripts_click_in_a_window_is_a_click() {
+    let clicks = |script: &str| -> Vec<String> {
+        let seen: Seen = Rc::default();
+        let s = seen.clone();
+        let content = kompoz_platform::app::single_window_content(
+            WindowState::new(
+                WindowPlacement::Floating,
+                false,
+                WindowPosition::PlatformDefault,
+                DpSize(Dp(200.0), Dp(200.0)),
+            ),
+            true,
+            "Files".to_string(),
+            None,
+            false,
+            false,
+            true,
+            true,
+            true,
+            false,
+            kompoz_ui::window::WindowBackdrop::None,
+            kompoz_ui::window::WindowFrameStyle::None,
+            Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+            Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+            Rc::new(move |_: &SingleWindowApplicationScope| {
+                let s = s.clone();
+                kompozable_block!({
+                    DoubleClickable(s.clone());
+                });
+            }),
+        );
+        run(AppContent::Application(Rc::new(content)), script, &[]);
+        seen.take()
+    };
+    assert_eq!(clicks("wait 3; click 70 70; wait 30; quit"), ["click"], "virtual time");
+    assert_eq!(clicks("wait 3; realtime; click 70 70; wait 40; quit"), ["click"], "real time");
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 600; quit"), ["click"], "real time, idle");
+    assert_eq!(clicks("wait 3; realtime; sleep 500; click 70 70; wait 40; quit"), ["click"], "after a while");
+    // (each click at the time it runs: before, the window's were at the last frame's time — its virtual clock's
+    // from before `realtime` —, the two of them seconds apart on the double tap's clock)
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 100; click 70 70; sleep 600; quit"), ["double"]);
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 500; click 70 70; sleep 600; quit"), ["click", "click"]);
 }
 
 /// On a display a window frames at its own pace (at the compositor's beat), the app's root as often as it likes:
@@ -804,6 +868,8 @@ fn an_app_of_windows_quits_after_its_windows_shots() {
         true,
         true,
         false,
+        kompoz_ui::window::WindowBackdrop::None,
+        kompoz_ui::window::WindowFrameStyle::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |_: &SingleWindowApplicationScope| {
@@ -929,6 +995,129 @@ fn f11_takes_the_main_window_full_screen_and_back() {
     assert_eq!(seen, ["false 300x200", "true 800x600", "false 300x200"], "full screen and back, once each");
 }
 
+/// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`): given to the platform as the window
+/// opens and as it changes, its corners the window's own (`corner_radius`: one radius for all of its shape); what the content reads of it (`LocalWindowBackdrop`) follows the platform — blurred while
+/// its compositor blurs, not once its blur is turned off —; an opaque window's backdrop is left out (nothing given,
+/// nothing blurred).
+fn a_windows_backdrop_follows_the_compositor() {
+    let backdrop = mutable_state_of(WindowBackdrop::Blur);
+    let seen: Seen = Rc::default();
+    let (b, s) = (backdrop.clone(), seen.clone());
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        for (title, transparent) in [("Glass", true), ("Plain", false)] {
+            let s = s.clone();
+            Window(
+                on_close_request = || {},
+                title = title.to_string(),
+                undecorated = true,
+                transparent = transparent,
+                corner_radius = Dp(12.0),
+                backdrop = b.get(),
+                state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+                content = move |_: &FrameWindowScope| {
+                    let info = LocalWindowBackdrop.current();
+                    let line = format!("{title}: {} {:?}", info.is_blurred(), info.backdrop().material);
+                    let s = s.clone();
+                    SideEffect(move || s.borrow_mut().push(line.clone()));
+                    Box(modifier = Modifier.fill_max_size());
+                },
+            );
+        }
+    })));
+    let platform = HeadlessPlatform::new();
+    let shared = platform.shared();
+    let queue = platform.queue();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    let mut step = || {
+        for _ in 0..3 {
+            for (id, e) in queue.take() {
+                windows.handle(id, &e);
+            }
+            windows.sync();
+            for core in windows.cores_mut() {
+                core.frame(None);
+            }
+            windows.sync();
+        }
+        let last = |title: &str| seen.borrow().iter().rev().find(|l| l.starts_with(title)).cloned().unwrap_or_default();
+        (last("Glass"), last("Plain"))
+    };
+    // No compositor blur yet: asked for, not blurred; the opaque window's left out.
+    assert_eq!(step(), ("Glass: false Some(Blur)".to_string(), "Plain: false None".to_string()));
+    let glass = shared.window_titled("Glass").unwrap();
+    assert_eq!((glass.backdrop, glass.corner_radius), (WindowBackdrop::Blur, Dp(12.0)));
+    assert_eq!(shared.window_titled("Plain").unwrap().backdrop, WindowBackdrop::None);
+    // The compositor blurs, then no longer (its blur effect turned off), then again.
+    shared.set_blurs(true);
+    assert_eq!(step(), ("Glass: true Some(Blur)".to_string(), "Plain: false None".to_string()));
+    shared.set_blurs(false);
+    assert_eq!(step().0, "Glass: false Some(Blur)");
+    shared.set_blurs(true);
+    assert_eq!(step().0, "Glass: true Some(Blur)");
+    // Another backdrop: given to the platform; none: nothing blurred.
+    backdrop.set(WindowBackdrop::Mica);
+    assert_eq!(step().0, "Glass: true Some(Mica)");
+    assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::Mica);
+    backdrop.set(WindowBackdrop::None);
+    assert_eq!(step().0, "Glass: false None");
+    assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::None);
+    windows.quit();
+}
+
+/// (stage 20) A window's frame style (KompozR's `Window(frameStyle = WindowFrameStyle(…))`): its rounded corners, its
+/// shadow, its backdrop and its resize band given to the platform as one, each part over the window's own parameter
+/// (`shadow` none in the style: the window's own); no style: the parameters as they are.
+fn a_windows_frame_style_shapes_it() {
+    let own = ShapeShadow::new(Dp(6.0), Dp(0.0), DpOffset::Zero, Color::Black, None, 0.5, BlendMode::SrcOver);
+    let o = own.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        Window(
+            on_close_request = || {},
+            title = "Styled".to_string(),
+            undecorated = true,
+            transparent = true,
+            shadow = Some(o.clone()),
+            frame_style = WindowFrameStyle(
+                corner_radius = Dp(14.0),
+                shadow = None,
+                backdrop = WindowBackdrop::Blur,
+                resize_band = false,
+            ),
+            state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+            content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size()),
+        );
+        Window(
+            on_close_request = || {},
+            title = "Own".to_string(),
+            undecorated = true,
+            transparent = true,
+            corner_radius = Dp(6.0),
+            state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+            content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size()),
+        );
+    })));
+    let platform = HeadlessPlatform::new();
+    let shared = platform.shared();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    for _ in 0..3 {
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+    }
+    let styled = shared.window_titled("Styled").expect("the styled window");
+    assert_eq!(styled.corner_radius, Dp(14.0), "the style's radius");
+    assert_eq!(styled.backdrop, WindowBackdrop::Blur, "the style's backdrop");
+    assert_eq!(styled.shadow, Some(own), "the window's own shadow where the style gives none");
+    assert!(!styled.resize_band, "no band of KompozR's");
+    let plain = shared.window_titled("Own").expect("the other window");
+    assert_eq!((plain.corner_radius, plain.backdrop, plain.shadow.is_none()), (Dp(6.0), WindowBackdrop::None, true));
+    assert!(plain.resize_band, "the band by default");
+    windows.quit();
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -940,6 +1129,7 @@ fn main() {
         }
     }
     let tests: &[(&str, fn())] = &[
+        ("a_realtime_scripts_click_in_a_window_is_a_click", a_realtime_scripts_click_in_a_window_is_a_click),
         (
             "a_window_opens_draws_with_the_callers_locals_and_closes",
             a_window_opens_draws_with_the_callers_locals_and_closes,
@@ -955,6 +1145,8 @@ fn main() {
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
+        ("a_windows_backdrop_follows_the_compositor", a_windows_backdrop_follows_the_compositor),
+        ("a_windows_frame_style_shapes_it", a_windows_frame_style_shapes_it),
         ("a_single_window_application_ends_with_its_window", a_single_window_application_ends_with_its_window),
         ("an_app_of_windows_quits_after_its_windows_shots", an_app_of_windows_quits_after_its_windows_shots),
         ("f11_takes_the_main_window_full_screen_and_back", f11_takes_the_main_window_full_screen_and_back),

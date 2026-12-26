@@ -636,14 +636,7 @@ fn opened(env: &Env<'_>, id: jlong, described: [JObject; 4], first: bool) {
         with_listener(id, |l| l.on_error(SessionErrorKind::Codec, message));
         return;
     }
-    with_listener(id, |l| {
-        if first {
-            l.on_ready(info)
-        } else {
-            l.on_item_transition(info)
-        }
-        l.on_tracks(tracks);
-    });
+    with_listener(id, |l| media3::report_opened(l, info, tracks, first));
 }
 
 extern "system" fn native_ready(

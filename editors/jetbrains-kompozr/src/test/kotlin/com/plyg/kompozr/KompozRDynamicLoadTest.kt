@@ -1,6 +1,7 @@
 package com.plyg.kompozr
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class KompozRDynamicLoadTest {
@@ -60,6 +61,50 @@ class KompozRDynamicLoadTest {
         ide.reload.loaded()
         assertEquals(2, ide.asked.size)
         assertEquals(emptyList<Pair<String, Client>>(), ide.started)
+    }
+
+    @Test
+    fun `restarted, each project's clients are stopped and then started again for its open files`() {
+        val events = mutableListOf<String>()
+        val open = mapOf(
+            "app" to listOf("app/src/counter.kr", "app/README.md", "nested/src/list.kr"),
+            "other" to emptyList(),
+        )
+        val reload = KompozRLspReload<String, String, Client>(
+            projects = { open.keys.toList() },
+            openFiles = { open.getValue(it) },
+            fileOpened = { _, file, start -> if (file.endsWith(".kr")) start(Client(file.substringBefore('/'))) },
+            identity = { it.root },
+            inBackground = { project, ask, then -> events += "ask $project"; then(ask()) },
+            start = { project, client -> events += "start $project ${client.root}" },
+            stop = { events += "stop $it" },
+        )
+        reload.restart()
+        // (every open file asked again, a file outside the project's content too: the nested checkout's; the start
+        // asked for after the stop)
+        assertEquals(
+            listOf("stop app", "ask app", "start app app", "start app nested", "stop other", "ask other"),
+            events,
+        )
+    }
+
+    @Test
+    fun `the servers restart only when what they are started with changed`() {
+        val settings = KompozRSettings()
+        val before = settings.serverLaunch()
+        settings.toolPath = "/opt/kompoz"
+        assertEquals(before, settings.serverLaunch())
+        for (change in listOf<(KompozRSettings) -> Unit>(
+            { it.serverPath = "/opt/kompoz-lsp" },
+            { it.extraArgs = "--verbose" },
+            { it.shadowEnabled = false },
+            { it.shadowRustAnalyzerPath = "/opt/rust-analyzer" },
+        )) {
+            val s = KompozRSettings()
+            val was = s.serverLaunch()
+            change(s)
+            assertNotEquals(was, s.serverLaunch())
+        }
     }
 
     @Test

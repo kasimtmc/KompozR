@@ -30,15 +30,16 @@ use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState, ViewConfiguration};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AnyThread, Message};
 use objc2_app_kit::{
-    NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask, NSEventPhase, NSEventSubtype,
-    NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType, NSPopUpMenuWindowLevel, NSScreen, NSView,
-    NSWindowCollectionBehavior, NSWindowSharingType, NSWindowStyleMask,
+    NSAutoresizingMaskOptions, NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask,
+    NSEventPhase, NSEventSubtype, NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType,
+    NSPopUpMenuWindowLevel, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
+    NSVisualEffectView, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWindowSharingType, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use std::cell::{Cell, RefCell};
@@ -138,6 +139,14 @@ pub struct WindowState {
     /// The primary button's last press: what a window drag (`WindowDraggableArea`) is handed to the Window Server
     /// with.
     last_press: RefCell<Option<Retained<NSEvent>>>,
+    /// (stage 20) A transparent window's content view: the app's view over its backdrop's visual effect view (made
+    /// as its backdrop asks for one), both as big as it; its backdrop as its `Window` asks for it.
+    container: RefCell<Option<Retained<NSView>>>,
+    effect: RefCell<Option<Retained<NSVisualEffectView>>>,
+    backdrop: Cell<WindowBackdrop>,
+    /// (stage 20) An undecorated transparent window's rounded corners' radius, points (`WindowSpec::corner_radius`,
+    /// KompozR's dp): its backdrop's corners too.
+    corner_radius: Cell<f32>,
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to); where it is to go once
     /// out of full screen (AppKit leaves it by an animation); a resize by the mouse from an edge under way (the edge,
     /// the frame and the pointer on the screen at its press).
@@ -194,6 +203,10 @@ impl WindowState {
             rotating: Cell::new(false),
             last_mouse: RefCell::new(None),
             last_press: RefCell::new(None),
+            container: RefCell::new(None),
+            effect: RefCell::new(None),
+            backdrop: Cell::new(WindowBackdrop::None),
+            corner_radius: Cell::new(0.0),
             #[cfg(feature = "picture-in-picture")]
             pip: RefCell::new(None),
             #[cfg(feature = "picture-in-picture")]
@@ -754,6 +767,55 @@ impl WindowState {
         self.push(Event::CloseRequest);
     }
 
+    /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`) as AppKit shows it: an
+    /// NSVisualEffectView under the app's view (behind-window blending, always active: a blur of what is behind the
+    /// window, tinted by its material, as the system's own sidebars and HUDs are): all of a titled window's content,
+    /// an undecorated one's corners rounded by the window's own radius (`Window(cornerRadius)`, points: KompozR's dp)
+    /// while it floats, square while it is zoomed or full screen; the window's shadow fitted to it. None asked: the view taken away, the window just transparent.
+    pub fn apply_backdrop(&self) {
+        let (Some(container), Some(view)) = (self.container.borrow().clone(), self.view()) else { return };
+        let backdrop = self.backdrop.get();
+        let Some(material) = backdrop.material else {
+            if let Some(effect) = self.effect.borrow_mut().take() {
+                effect.removeFromSuperview();
+            }
+            if let Some(window) = self.window() {
+                window.invalidateShadow();
+            }
+            return;
+        };
+        let mtm = objc2::MainThreadOnly::mtm(&*view);
+        let effect = self
+            .effect
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                let effect = NSVisualEffectView::initWithFrame(mtm.alloc(), container.bounds());
+                effect.setAutoresizingMask(
+                    NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+                );
+                effect.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+                effect.setState(NSVisualEffectState::Active);
+                effect.setWantsLayer(true);
+                container.addSubview_positioned_relativeTo(&effect, NSWindowOrderingMode::Below, Some(&view));
+                effect
+            })
+            .clone();
+        effect.setMaterial(NSVisualEffectMaterial(crate::app::backdrop::ns_visual_effect_material(material)));
+        let radius = if self.placement.get() == WindowPlacement::Floating { self.corner_radius.get() } else { 0.0 };
+        if let Some(layer) = effect.layer() {
+            layer.setCornerRadius(radius as f64);
+            layer.setMasksToBounds(radius > 0.0);
+        }
+        if let Some(window) = self.window() {
+            window.invalidateShadow();
+        }
+    }
+
+    /// (stage 20) Whether AppKit blurs behind the window: its visual effect view there, Reduce transparency off.
+    pub fn backdrop_shown(&self) -> bool {
+        self.effect.borrow().is_some() && self.window().is_some() && !services::reduce_transparency()
+    }
+
     /// The window resized: zoomed (AppKit's maximized) or not any more.
     pub fn placement_changed(&self) {
         let Some(window) = self.window() else { return };
@@ -765,10 +827,12 @@ impl WindowState {
             (true, WindowPlacement::Floating) => {
                 self.placement.set(WindowPlacement::Maximized);
                 self.push(Event::Maximized);
+                self.apply_backdrop(); // (stage 20: its corners square while zoomed)
             }
             (false, WindowPlacement::Maximized) => {
                 self.placement.set(WindowPlacement::Floating);
                 self.push(Event::Restored);
+                self.apply_backdrop();
             }
             _ => {}
         }
@@ -809,6 +873,7 @@ impl WindowState {
     pub fn full_screen_changed(&self, full: bool) {
         self.placement.set(if full { WindowPlacement::Fullscreen } else { WindowPlacement::Floating });
         self.push(Event::MetricsChanged);
+        self.apply_backdrop(); // (stage 20: its corners square while full screen)
         self.placement_changed();
         // (stage 19) Picture-in-picture asked while full screen: now, out of it.
         #[cfg(feature = "picture-in-picture")]
@@ -1227,6 +1292,15 @@ impl PlatformCallbacks for MacCallbacks {
     }
 }
 
+/// (stage 20) A title bar's double click's action from `AppleActionOnDoubleClick`'s value (none: never set, Zoom).
+fn caption_double_click_of(value: Option<&str>) -> Option<WindowAction> {
+    match value {
+        Some("Minimize") => Some(WindowAction::Minimize),
+        Some("None") => None,
+        _ => Some(WindowAction::ToggleMaximize), // ("Maximize", "Fill", or none)
+    }
+}
+
 impl Platform for MacWindow {
     fn option(&self, name: &str) -> Option<String> {
         kompoz_runtime::environment::var(name)
@@ -1274,7 +1348,21 @@ impl Platform for MacWindow {
         let (width, height) = (spec.width.0.max(1.0) as f64, spec.height.0.max(1.0) as f64);
         let window = KompozWindow::new(mtm, style, width, height, spec.focusable);
         let view = KompozView::new(mtm, state, width, height);
-        window.setContentView(Some(&view));
+        if spec.transparent {
+            // (stage 20) Its view in a container of its own: what its backdrop's visual effect view goes under.
+            let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height));
+            let container = NSView::initWithFrame(mtm.alloc(), frame);
+            container.setAutoresizesSubviews(true);
+            view.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            container.addSubview(&view);
+            window.setContentView(Some(&container));
+            *state.container.borrow_mut() = Some(container);
+        } else {
+            state.container.borrow_mut().take();
+            window.setContentView(Some(&view));
+        }
         window.setDelegate(Some(ProtocolObject::from_ref(&*view)));
         window.makeFirstResponder(Some(&view));
         window.setTitle(&NSString::from_str(&spec.title));
@@ -1283,6 +1371,11 @@ impl Platform for MacWindow {
         if spec.transparent {
             window.setOpaque(false);
             window.setBackgroundColor(Some(&NSColor::clearColor()));
+        }
+        // (stage 20) An undecorated transparent window's shadow is macOS's own, of what the window paints (its
+        // rounded corners too): there with `shadow`, none without it.
+        if spec.undecorated && spec.transparent && spec.popup.is_none() {
+            window.setHasShadow(spec.shadow.is_some());
         }
         if spec.always_on_top {
             window.setLevel(NSFloatingWindowLevel);
@@ -1319,6 +1412,10 @@ impl Platform for MacWindow {
             None => window.center(),
         }
         state.frame_changed(&view);
+        state.backdrop.set(spec.backdrop);
+        state.corner_radius.set(if spec.undecorated && spec.transparent { spec.corner_radius.0.max(0.0) } else { 0.0 });
+        state.effect.borrow_mut().take();
+        state.apply_backdrop();
         state.refresh_rate.set(services::refresh_rate(window.screen().as_deref()));
         *state.link.borrow_mut() = DisplayLink::new(&view, &state.tick);
         if state.link.borrow().is_none() {
@@ -1363,6 +1460,8 @@ impl Platform for MacWindow {
         let view = self.state.view.borrow_mut().take();
         self.state.last_mouse.borrow_mut().take();
         self.state.last_press.borrow_mut().take();
+        self.state.effect.borrow_mut().take();
+        self.state.container.borrow_mut().take();
         if let Some(window) = window {
             window.setDelegate(None);
             window.orderOut(None);
@@ -1437,6 +1536,7 @@ impl Platform for MacWindow {
             language: preferred_language().unwrap_or_default(),
             // (The system's title bar: AppKit draws it.)
             title_bar: None,
+            shadow_margin: [0; 4], // (the system draws the shadow: `WindowSpec::shadow`)
         }
     }
 
@@ -1470,6 +1570,25 @@ impl Platform for MacWindow {
 
     fn attach(&mut self, _: &KompozHost) -> Rc<dyn PlatformCallbacks> {
         Rc::new(MacCallbacks { shared: self.shared.clone(), state: self.state.clone() })
+    }
+
+    /// (stage 20) The system's double click time (`NSEvent.doubleClickInterval`: System Settings > Accessibility >
+    /// Pointer Control's double-click speed) as the double tap's timeout, read with each metrics update (AppKit
+    /// tells no change of it); the rest Compose's at the host's density.
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        let base = ViewConfiguration::for_density(host.density());
+        let seconds = NSEvent::doubleClickInterval();
+        let ms = if seconds.is_finite() && seconds > 0.0 {
+            (seconds * 1000.0).round().clamp(1.0, 5000.0) as u64
+        } else {
+            500
+        };
+        let double_tap = std::time::Duration::from_millis(ms);
+        host.set_view_configuration(ViewConfiguration {
+            double_tap_timeout: double_tap,
+            double_tap_min_time: base.double_tap_min_time.min(double_tap),
+            ..base
+        });
     }
 
     /// The accent's palette (the dynamic colors' seed) from the start.
@@ -1586,7 +1705,16 @@ impl Platform for MacWindow {
             WindowAction::ToggleMaximize => window.zoom(None),
             WindowAction::Close => self.state.push(Event::CloseRequest),
             WindowAction::Menu => {}
+            WindowAction::CaptionDoubleClick => {} // (the core's: what the system's settings say)
         }
+    }
+
+    /// (stage 20) What a double click on a title bar does as System Settings say (Desktop & Dock's "Double-click a
+    /// window's title bar to": `AppleActionOnDoubleClick`, Zoom by default; "Do Nothing" none).
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        let defaults = objc2_foundation::NSUserDefaults::standardUserDefaults();
+        let action = defaults.stringForKey(&NSString::from_str("AppleActionOnDoubleClick")).map(|s| s.to_string());
+        caption_double_click_of(action.as_deref())
     }
 
     /// Its frame's top left to `x`, `y` points of the desktop's space (from the first screen's top left, down: AWT's
@@ -1637,6 +1765,16 @@ impl Platform for MacWindow {
         }
     }
 
+    /// (stage 20) An NSVisualEffectView behind the app's view of a transparent window, its material the backdrop's.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.state.backdrop.set(*backdrop);
+        self.state.apply_backdrop();
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.state.backdrop_shown()
+    }
+
     #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
@@ -1684,5 +1822,19 @@ impl Platform for MacWindow {
         let v = self.screen()?.visibleFrame();
         let top = services::primary_screen_height(self.shared.mtm) - (v.origin.y + v.size.height);
         Some((v.origin.x.round() as i32, top.round() as i32, v.size.width.round() as i32, v.size.height.round() as i32))
+    }
+}
+
+#[cfg(test)]
+mod caption_double_click_tests {
+    use super::*;
+
+    #[test]
+    fn a_title_bars_double_click_does_what_system_settings_say() {
+        assert_eq!(caption_double_click_of(None), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Maximize")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Fill")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Minimize")), Some(WindowAction::Minimize));
+        assert_eq!(caption_double_click_of(Some("None")), None);
     }
 }

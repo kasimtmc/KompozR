@@ -21,8 +21,11 @@ use crate::types::{
     MAX_EQUALIZER_GAIN_DB, MAX_LOUDNESS_GAIN_DB, MediaItem, MediaTrack, PlaybackStats, PlayerTrace, RepeatMode,
     SeekMode, TimedMetadata, TrackType, VideoPlayerError,
 };
-use crate::util::{PlatformFileUri, TaggedLogger, format_time};
+#[cfg(feature = "filekit")]
+use crate::util::PlatformFileUri;
+use crate::util::{TaggedLogger, format_time};
 use kompoz_coroutines::{CoroutineContext, CoroutineScope, Dispatcher, Job as CoroutineJob, delay_ms};
+#[cfg(feature = "filekit")]
 use kompoz_filekit::PlatformFile;
 use kompoz_runtime::{MutableState, mutable_state_of};
 use std::cell::{Cell, RefCell};
@@ -779,9 +782,11 @@ impl MediaPlaybackState {
         i.open_index(start);
     }
 
-    /// Opens a local file picked with FileKit.
+    /// Opens a local file picked with FileKit. (stage 20) Where the app has FileKit (the crate's `filekit` feature,
+    /// the umbrella's `filekit` library beside `media`).
     ///
     /// Kotlin: `openFile(file: PlatformFile, initializeplayerState: InitialPlayerState = InitialPlayerState.PLAY)`
+    #[cfg(feature = "filekit")]
     pub fn open_file(
         &self,
         file: &PlatformFile,

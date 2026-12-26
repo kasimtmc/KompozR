@@ -18,7 +18,7 @@ use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{MenuItemKind, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{MenuItemKind, WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
 use std::rc::Rc;
 
 /// A window as it is opened (the app's from its configuration, a `Window`'s from its request and state): its
@@ -40,6 +40,18 @@ pub struct WindowSpec {
     /// Wayland; presented premultiplied: `Surface::transparent`). Read as it opens.
     pub transparent: bool,
     pub resizable: bool,
+    /// (stage 20, KompozR's own) An undecorated window's corners rounded by this much (the content clipped to them,
+    /// the shadow following them; 0: square). Read as it opens; only for an undecorated transparent window.
+    pub corner_radius: Dp,
+    /// (stage 20, KompozR's own) The shadow around an undecorated transparent window, outside its bounds: the room for
+    /// it kept around the window while it floats ([`window_shadow_insets`](kompoz_ui::window::window_shadow_insets)),
+    /// outside its geometry and input (the clicks there going to what is behind it), KompozR drawing it there; macOS
+    /// the system's own shadow instead. None: no shadow. Read as it opens.
+    pub shadow: Option<kompoz_graphics::ShapeShadow>,
+    /// (stage 20, KompozR's own) Whether KompozR's band inside an undecorated resizable window's edges resizes it
+    /// (`WindowFrameStyle::resize_band`): the input reaching as far into the room for its shadow as the band does. Read as
+    /// it opens.
+    pub resize_band: bool,
     pub focusable: bool,
     pub always_on_top: bool,
     /// A tray icon's panel (`Window`'s `popup`): no title bar, above the others, out of the taskbar, placed at its
@@ -52,6 +64,9 @@ pub struct WindowSpec {
     /// [`PipChange::Reopen`]): small, above the others where the platform can keep it there, out of the taskbar,
     /// undecorated, as [`PipWindow`] says. Read as it opens.
     pub picture_in_picture: Option<PipWindow>,
+    /// (stage 20) What the system draws behind the window (`Window`'s `backdrop`, KompozR's; none where it isn't
+    /// `transparent`), applied as it opens; changed later by [`Platform::set_backdrop`].
+    pub backdrop: WindowBackdrop,
 }
 
 /// (stage 19) The window as the activity's picture-in-picture on a desktop (Android's small window in a corner of
@@ -81,34 +96,9 @@ pub enum PipChange {
     Reopen,
 }
 
-/// (stage 19) The edge or corner a picture-in-picture window is resized from ([`WindowAction::Resize`]).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ResizeEdge {
-    Top,
-    Bottom,
-    Left,
-    Right,
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight,
-}
-
-impl ResizeEdge {
-    /// Which sides it moves: left, top, right, bottom.
-    pub fn sides(self) -> (bool, bool, bool, bool) {
-        match self {
-            ResizeEdge::Top => (false, true, false, false),
-            ResizeEdge::Bottom => (false, false, false, true),
-            ResizeEdge::Left => (true, false, false, false),
-            ResizeEdge::Right => (false, false, true, false),
-            ResizeEdge::TopLeft => (true, true, false, false),
-            ResizeEdge::TopRight => (false, true, true, false),
-            ResizeEdge::BottomLeft => (true, false, false, true),
-            ResizeEdge::BottomRight => (false, false, true, true),
-        }
-    }
-}
+/// (stage 20: kompoz-ui's, where an app's own chrome asks for them too) The edge or corner a window is resized from,
+/// a title bar's button, what a title bar or a frame asks of the window.
+pub use kompoz_ui::window::{ResizeEdge, WindowAction, WindowButton};
 
 impl WindowSpec {
     /// The main window of the app titled `title`, `width` by `height` dp.
@@ -124,11 +114,15 @@ impl WindowSpec {
             undecorated: false,
             transparent: false,
             resizable: true,
+            corner_radius: Dp(0.0),
+            resize_band: true,
+            shadow: None,
             focusable: true,
             always_on_top: false,
             popup: None,
             app_title: title.to_string(),
             picture_in_picture: None,
+            backdrop: WindowBackdrop::None,
         }
     }
 }
@@ -183,14 +177,6 @@ pub struct TrayMenuItem {
     pub items: Vec<TrayMenuItem>,
 }
 
-/// A button of the title bar KompozR draws.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum WindowButton {
-    Minimize,
-    Maximize,
-    Close,
-}
-
 /// The title bar KompozR draws above the app where the platform leaves the window undecorated (Wayland without the
 /// compositor's decorations, as on GNOME; Windows with `KOMPOZ_DECORATIONS=kompoz`): its buttons on each side, in
 /// order, those the window manager has (the desktop's layout: GNOME's has only Close), whether the window is
@@ -214,21 +200,6 @@ pub enum TitleBarStyle {
     /// can tell Windows where they are ([`caption_part`](super::title_bar::caption_part): its snap layouts over
     /// Maximize).
     Windows,
-}
-
-/// What the title bar asks of the window.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum WindowAction {
-    /// Dragged by the pointer or finger last pressed on it.
-    Move,
-    Minimize,
-    ToggleMaximize,
-    Close,
-    /// The window manager's menu, where the action says.
-    Menu,
-    /// (stage 19) Resized from an edge or a corner by the pointer or finger last pressed (a picture-in-picture
-    /// window's, which has no frame of the system's).
-    Resize(ResizeEdge),
 }
 
 /// The window's measures, as the app lays out and draws by them (in px).
@@ -257,6 +228,11 @@ pub struct Metrics {
     pub language: String,
     /// Drawn by KompozR at the top of the window; none: the system's, or none at all.
     pub title_bar: Option<TitleBar>,
+    /// (stage 20) The transparent room the window keeps around itself now for its shadow
+    /// ([`WindowSpec::shadow`]), points: left, top, right, bottom (none while it is maximized, full screen or tiled,
+    /// nor where the system draws the shadow). The point and pixel sizes are the drawable's, the room included; the
+    /// window itself — its size as the app's state has it — is what it leaves.
+    pub shadow_margin: [i32; 4],
 }
 
 impl Default for Metrics {
@@ -274,6 +250,7 @@ impl Default for Metrics {
             dark_theme: false,
             language: String::new(),
             title_bar: None,
+            shadow_margin: [0; 4],
         }
     }
 }
@@ -314,9 +291,28 @@ pub trait Platform {
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
         let _ = (action, x, y);
     }
+    /// (stage 20) What a title bar's double click does here ([`WindowAction::CaptionDoubleClick`], never itself): the
+    /// desktop's setting (KDE's `TitlebarDoubleClickCommand`, GNOME's `action-double-click-titlebar`, macOS's
+    /// `AppleActionOnDoubleClick`); none: nothing (the desktop says so). By default maximizing or restoring the window
+    /// (Windows', which has no setting).
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        Some(WindowAction::ToggleMaximize)
+    }
+    /// (stage 20) What the parts of the window's own chrome are to the window system, where each is (px in the
+    /// drawable): an undecorated window's title bar buttons and resize handles
+    /// (`Modifier.window_caption_button`, `Modifier.window_resize_handle`, KompozR's own band inside its edges), told
+    /// as they change after a frame. Windows answers its hit test by them; elsewhere nothing needs them.
+    fn set_window_hit_areas(&mut self, areas: &[(kompoz_ui::window::WindowHitArea, IntRect)]) {
+        let _ = areas;
+    }
     /// The pointer and the keyboard; with `probe` (after the first frame: what tells may take a few tens of
     /// milliseconds to start) a microphone and a camera looked for too, kept after.
     fn media(&mut self, probe: bool) -> MediaInfo;
+    /// The window's folds and hinges (a foldable's: Android's WindowManager extensions), read with the media: none
+    /// where the platform has none.
+    fn folding_features(&mut self) -> Vec<kompoz_ui::window_layout::FoldingFeature> {
+        Vec::new()
+    }
     /// The host made: what the platform gives it (waking, text input, the clipboard, cursors, links), as callbacks
     /// (the core serves images, bitmaps and assets itself and passes the rest on to these).
     fn attach(&mut self, host: &KompozHost) -> Rc<dyn PlatformCallbacks>;
@@ -367,6 +363,13 @@ pub trait Platform {
     fn frame_done(&mut self, drawn: bool) {
         let _ = drawn;
     }
+    /// (stage 20) The frame just recorded for the window, handed to the render thread with this call: what the
+    /// window paints, for a platform that asks where that is (Windows' transparent window shown through
+    /// DirectComposition passes the pointer's clicks over what it doesn't paint to the window behind, as a layered
+    /// window does).
+    fn frame_recorded(&mut self, frame: &kompoz_ui::DisplayFrame) {
+        let _ = frame;
+    }
 
     fn wants_frames(&self) -> bool {
         false
@@ -397,8 +400,8 @@ pub trait Platform {
         None
     }
     /// Whether the window shows the frames' pixels the core hands it ([`present_pixels`](Platform::present_pixels))
-    /// rather than a swapchain of the device's (a transparent window on Windows: a layered window, Vulkan's win32
-    /// swapchains being opaque there). Asked each frame.
+    /// rather than a swapchain of the device's (a layered window on Windows: a transparent one where DirectComposition
+    /// can't be had, Vulkan's win32 swapchains being opaque there). Asked each frame.
     fn presents_pixels(&self) -> bool {
         false
     }
@@ -498,6 +501,19 @@ pub trait Platform {
     /// Kept above the others.
     fn set_always_on_top(&mut self, on_top: bool) {
         let _ = on_top;
+    }
+    /// (stage 20) What the system draws behind the transparent window as its `Window` asks now (KompozR's
+    /// [`WindowBackdrop`]; [`WindowBackdrop::None`]: nothing): told as it changes after the window opened (as it opens:
+    /// [`WindowSpec::backdrop`]). The platform keeps its region as the window's size and placement change (its corners
+    /// square while maximized or full screen: [`super::backdrop`]). Nothing where the system has no such thing.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        let _ = backdrop;
+    }
+    /// (stage 20) Whether the system blurs behind the window now: its backdrop asked for and shown (the compositor
+    /// offering it and its blur on). Asked between frames: what the content reads (`LocalWindowBackdrop`), followed
+    /// as the compositor's support comes and goes.
+    fn backdrop_shown(&self) -> bool {
+        false
     }
     /// (stage 19) How this platform turns its window into the activity's picture-in-picture
     /// ([`set_picture_in_picture`](Platform::set_picture_in_picture)); asked once, as the core starts.

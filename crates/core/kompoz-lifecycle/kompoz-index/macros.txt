@@ -1,6 +1,7 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 * super ActivityOwners - LifecycleOwner
 * super ActivityOwners - SavedStateRegistryOwner
@@ -43,6 +44,8 @@
 * super ReferenceToken - AutoCloseable
 * super Registry - LifecycleImpl
 * lambdas RemoteAction 4/3:on_click:F0 crates/core/kompoz-lifecycle/src/picture_in_picture.rs
+* super SavedState - BundleGetters
+* super SavedState - BundleSetters
 * super SavedState - Saveable
 * fn SavedStateConfiguration dr crates/core/kompoz-lifecycle/src/saved_state/configuration.rs
 * lambdas SavedStateConfiguration 2/1:builder_action:f1 crates/core/kompoz-lifecycle/src/saved_state/configuration.rs

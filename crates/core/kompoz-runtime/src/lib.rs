@@ -14,8 +14,8 @@
 //!
 //! What every crate shares sits here too: Kotlin's standard library as the Kotlin syntax calls it ([`kt`]), the
 //! process's environment, the user's languages and the time zone ([`environment`]), clocks that work on the web
-//! ([`clock`]), the timers of the parts a frame's time goes to ([`timing`]), and thread-locals without Android's
-//! limit ([`tls`]).
+//! ([`clock`]), the timers of the parts a frame's time goes to ([`timing`]), thread-locals without Android's limit
+//! ([`tls`]), and registries gathered by the linker ([`linked`]).
 
 #![allow(non_upper_case_globals)]
 
@@ -32,6 +32,7 @@ mod context;
 mod derived;
 pub mod environment;
 pub mod kt;
+pub mod linked;
 mod local;
 /// (Linux's for its tests.)
 #[cfg(any(target_os = "android", all(test, target_os = "linux")))]

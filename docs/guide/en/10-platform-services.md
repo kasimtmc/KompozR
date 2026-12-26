@@ -90,6 +90,310 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. A tray icon's `onAction` runs on Windows' double click, as Compose Desktop's does; `Tray(actionOnSingleClick = true)` makes it a single click there (a double click is then still one action, Enter on the icon too; the menu stays the right click's). On Linux a single click already is the action (the StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click, as KompozR's item doesn't say it is only a menu; the menu is the right click's) and on macOS clicks are single too, as Compose Desktop has them there (the left click opens the menu, the right click is the action; without a menu the left click is the action as well): the parameter changes nothing on either. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
 
+### Frosted glass behind a normal window
+
+`Window(transparent = true, backdrop = …)` (and `singleWindowApplication(backdrop = …)`, `single_window_application(backdrop = …)` in Rust) asks the system to blur what is behind the window, wherever its content draws nothing or draws translucently: KompozR's own — Compose for Desktop has no such parameter. The window keeps the system's title bar and frame: the blur covers its whole content (its client area), the frame round it is the system's own — KWin's decorations on KDE Plasma (Wayland's xdg-decoration, X11's frame), Windows' caption with its buttons, snapping and resizing, macOS's title bar. On Windows 11 the material runs under the title bar too (DWM's frame extended over the client area), as in the system's own apps.
+
+`WindowBackdrop.Blur` is the plain blur every platform that can blur has; `WindowBackdrop.Mica`, `Acrylic` and `MicaAlt` are Windows 11's materials (`Mica` the app's main window's, `Acrylic` a popup's or a panel's, `MicaAlt` a tabbed window's), and `WindowBackdrop(material)` names any of `WindowBackdropMaterial`'s, macOS's NSVisualEffectView materials among them (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Each platform maps the others to its nearest one. The window must be `transparent`: an opaque one's backdrop is left out (and logged once), as its own background would cover it.
+
+`LocalWindowBackdrop.current` tells the content what it got: `isBlurred` is true while the system blurs behind the window, a state followed live (the compositor's blur turned off or on, Windows' transparency effects, macOS's Reduce transparency), so the content can draw a stronger tint of its own where nothing is blurred. Where the platform can't blur, the window simply stays transparent: GNOME (Mutter), Weston and other compositors without the protocols, Windows 10, the web and Android. How each platform does it: [the limits](../../limits.md#window-backdrops).
+
+<!-- example: kr/platform/backdrop.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
+@Kompozable
+fun ApplicationScope.GlassNotes() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Notes",
+        transparent = true,
+        backdrop = WindowBackdrop.Mica,
+        state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.25f else 0.9f)
+        Column(Modifier.fillMaxSize().background(tint).padding(16.dp)) {
+            Text("Notes")
+            Text(if (blurred) "The desktop shows through, blurred" else "Just transparent here")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/backdrop.rs -->
+```rust
+use kompoz::prelude::*;
+
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
+#[kompozable]
+pub fn GlassNotes(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Notes".to_string(),
+        transparent = true,
+        backdrop = WindowBackdrop::Mica,
+        state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
+        content = {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            let tint = Color::White.copy(alpha = if blurred { 0.25 } else { 0.9 });
+            Column(
+                modifier = Modifier.fill_max_size().background(tint).padding(16.dp()),
+                content = {
+                    Text("Notes");
+                    Text(if blurred { "The desktop shows through, blurred" } else { "Just transparent here" });
+                },
+            );
+        },
+    );
+}
+```
+
+Rust's names: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (a `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). A platform of your own blurs through `Platform::set_backdrop` and says whether it does with `Platform::backdrop_shown`. An undecorated window's backdrop follows its shape: its rounded corners, and never the room round it for its shadow (next section).
+
+### A window of its own look
+
+`Window(undecorated = true)` has no frame of the system's: the app draws its own title bar, and Compose Desktop's `WindowDraggableArea` (in the window's `FrameWindowScope`) makes an area of it move the window when dragged. In KompozR that area is a whole title bar: a double click does what the desktop says a title bar's double click does (KDE's `kwinrc`, GNOME's `action-double-click-titlebar`, macOS's System Settings; maximizing or restoring the window where nothing says, and on Windows), and the secondary button's press opens the window manager's menu there (Wayland's `show_window_menu`, X11's `_GTK_SHOW_WINDOW_MENU`, Windows' system menu; macOS has none). An undecorated window that is `resizable` (the default) is resized from its edges as any window: KompozR lays a band 8 dp wide inside them over the content, as Compose Desktop's `UndecoratedWindowResizer` does, with the system's resize cursor for each side and corner, the window manager doing the resizing (its snapping and tiling with it); it is there while the window floats (not maximized, nor full screen). `Modifier.windowResizeHandle(edge)` (KompozR's own) makes any layout such a handle: a grip in a corner, a frame drawn inset.
+
+`Modifier.windowCaptionButton(button)` (KompozR's own) marks a button of the app's own title bar: on Windows its place is told to the system as the title bar's minimize, maximize or close button, so that Windows 11 shows its snap layouts as the pointer rests on the app's Maximize; the button's hover, press and click stay the app's. Elsewhere it changes nothing.
+
+On a transparent undecorated window `cornerRadius` rounds its corners and `shadow` (Compose's `Shadow` of `Modifier.dropShadow`) puts a shadow round it, both KompozR's own and read as the window opens. The shadow lies outside the window: on Wayland and X11 KompozR keeps room for it around the window and tells the compositor the window's geometry without it (`xdg_surface.set_window_geometry`, `_GTK_FRAME_EXTENTS`), so that the desktop places, snaps and tiles the window itself; on Windows the room is the window's own and lets the pointer through. The input follows the rounded corners: a click on the shadow or outside a corner goes to the window behind (Wayland's input region, X11's input shape, the pointer let through on Windows), while the resize band reaches 8 dp out into the shadow, as native windows are resized from just outside their edge. macOS draws the window's shadow itself, of what it paints (its rounded corners too): `shadow` there only turns it on or off. Maximized or full screen, the window has no room, no shadow and square corners. Without `shadow` there is none; on an opaque undecorated window `cornerRadius` asks Windows 11 for its rounded corners (and its shadow), the system's radius.
+
+One radius shapes all of it: the content's clip, the shadow, the input and the backdrop's blurred region (and DWM's corners on Windows) all follow the window's `cornerRadius`, square while it is maximized or full screen. The shadow is drawn only outside the window (`Modifier.dropShadowOutside`, KompozR's own, as CSS's `box-shadow` is), so it never darkens translucent content or the glass. With a backdrop the blurred region is the window itself, inside the room for its shadow; on Windows 11, whose backdrop fills the whole window, a window opened with one has DWM's own shadow and rounded corners instead of KompozR's room.
+
+`frameStyle` (KompozR's own) gives all of it as one value: `WindowFrameStyle(cornerRadius = 12.dp, shadow = WindowFrameStyle.defaultShadow(), backdrop = WindowBackdrop.None, resizeBand = true)` rounds the corners, puts a soft shadow round the window (16 dp, a little below it), sets its backdrop and keeps KompozR's resize band (without it, only the app's own `Modifier.windowResizeHandle`s resize the window). Each part it gives goes over the parameter of its own (`cornerRadius`, `shadow`, `backdrop`); a part it leaves out (a `shadow` of `null`, a radius of 0, no backdrop) is the parameter's, and `WindowFrameStyle.None`, the default, gives nothing, so a normal window is unchanged. A glass window of the app's own look:
+
+<!-- example: kr/platform/glass_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+@Kompozable
+fun ApplicationScope.GlassWindow() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        undecorated = true,
+        transparent = true,
+        frameStyle = WindowFrameStyle(cornerRadius = 14.dp, backdrop = WindowBackdrop.Blur),
+        state = rememberWindowState(size = DpSize(420.dp, 280.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        Column(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.3f else 0.9f))) {
+            WindowDraggableArea(Modifier.fillMaxWidth().height(36.dp)) {
+                Text("Glass", Modifier.padding(start = 12.dp, top = 8.dp))
+            }
+            Text("Content", Modifier.padding(12.dp))
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/glass_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+#[kompozable]
+pub fn GlassWindow(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        undecorated = true,
+        transparent = true,
+        frame_style = WindowFrameStyle(corner_radius = 14.dp(), backdrop = WindowBackdrop::Blur),
+        state = remember_window_state(size = DpSize(420.dp(), 280.dp())),
+        content = |scope: &FrameWindowScope| {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            Column(
+                modifier =
+                    Modifier.fill_max_size().background(Color::White.copy(alpha = if blurred { 0.3 } else { 0.9 })),
+                content = || {
+                    scope.WindowDraggableArea(
+                        modifier = Modifier.fill_max_width().height(36.dp()),
+                        content = || Text("Glass", modifier = Modifier.padding_sides(start = 12.dp(), top = 8.dp())),
+                    );
+                    Text("Content", modifier = Modifier.padding(12.dp()));
+                },
+            );
+        },
+    );
+}
+```
+
+The window with its own title bar and rounded corners, its parts as single parameters:
+
+<!-- example: kr/platform/title_bar.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+@Kompozable
+fun ApplicationScope.Studio() {
+    val state = rememberWindowState(size = DpSize(640.dp, 420.dp))
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Studio",
+        undecorated = true,
+        transparent = true,
+        cornerRadius = 12.dp,
+        shadow = Shadow(radius = 16.dp, alpha = 0.35f),
+        state = state,
+    ) {
+        Column(Modifier.fillMaxSize().background(Color.White)) {
+            TitleBar(state, onClose = ::exitApplication)
+            Text("Content", Modifier.padding(16.dp))
+        }
+    }
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+@Kompozable
+fun FrameWindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {
+    WindowDraggableArea(Modifier.fillMaxWidth().height(40.dp).background(Color(0xFFF3EDF7))) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Studio", Modifier.padding(start = 12.dp).weight(1f))
+            TextButton(
+                onClick = { state.isMinimized = true },
+                modifier = Modifier.windowCaptionButton(WindowButton.Minimize),
+            ) { Text("–") }
+            TextButton(
+                onClick = {
+                    state.placement = if (state.placement == WindowPlacement.Maximized) {
+                        WindowPlacement.Floating
+                    } else {
+                        WindowPlacement.Maximized
+                    }
+                },
+                modifier = Modifier.windowCaptionButton(WindowButton.Maximize),
+            ) { Text("□") }
+            TextButton(onClick = onClose, modifier = Modifier.windowCaptionButton(WindowButton.Close)) { Text("×") }
+        }
+    }
+}
+
+fun studioMain() = application { Studio() }
+```
+
+<!-- example: rs/platform/title_bar.rs -->
+```rust
+use kompoz::prelude::*;
+use std::process::ExitCode;
+use std::rc::Rc;
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+#[kompozable]
+pub fn Studio(app: ApplicationScope) {
+    let state = remember_window_state(size = DpSize(640.dp(), 420.dp()));
+    let close: Rc<dyn Fn()> = Rc::new(move || app.exit_application());
+    Window(
+        on_close_request = { close() },
+        title = "Studio".to_string(),
+        undecorated = true,
+        transparent = true,
+        corner_radius = 12.dp(),
+        shadow = Some(ShapeShadow(16.dp(), alpha = 0.35)),
+        state = state.clone(),
+        content = move |scope: &FrameWindowScope| {
+            Column(
+                modifier = Modifier.fill_max_size().background(Color::White),
+                content = || {
+                    TitleBar(scope.clone(), state.clone(), close.clone());
+                    Text("Content", modifier = Modifier.padding(16.dp()));
+                },
+            );
+        },
+    );
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+#[kompozable]
+pub fn TitleBar(scope: FrameWindowScope, state: WindowState, close: Rc<dyn Fn()>) {
+    scope.WindowDraggableArea(
+        modifier = Modifier.fill_max_width().height(40.dp()).background(Color(0xFFF3EDF7_i64)),
+        content = || {
+            Row(
+                modifier = Modifier.fill_max_size(),
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    Text("Studio", modifier = Modifier.padding_sides(start = 12.dp()).weight(1.0));
+                    let minimize = state.clone();
+                    TextButton(
+                        on_click = move || minimize.set_is_minimized(true),
+                        modifier = Modifier.window_caption_button(WindowButton::Minimize),
+                        content = || Text("–"),
+                    );
+                    let maximize = state.clone();
+                    TextButton(
+                        on_click = move || {
+                            maximize.set_placement(match maximize.placement() {
+                                WindowPlacement::Maximized => WindowPlacement::Floating,
+                                _ => WindowPlacement::Maximized,
+                            })
+                        },
+                        modifier = Modifier.window_caption_button(WindowButton::Maximize),
+                        content = || Text("□"),
+                    );
+                    let close = close.clone();
+                    TextButton(
+                        on_click = move || close(),
+                        modifier = Modifier.window_caption_button(WindowButton::Close),
+                        content = || Text("×"),
+                    );
+                },
+            );
+        },
+    );
+}
+
+pub fn main() -> ExitCode {
+    application(kompozable_lambda!(|app: &ApplicationScope| Studio(app.clone())))
+}
+```
+
+## The mouse's settings
+
+A double click, a drag's start and the text cursor's blink follow the system's settings, as its own apps do: the double tap's timeout (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, what `combinedClickable`'s `onDoubleClick` and `detectTapGestures`' `onDoubleTap` wait for) is the system's double click time, the touch slop its drag threshold. Windows reads `GetDoubleClickTime`, the drag rectangle and the caret's blink; macOS `NSEvent.doubleClickInterval`; Android its ViewConfiguration. On Linux each desktop's own place is read and followed as it changes: on KDE Plasma kdeglobals' `[KDE]` group (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, as Qt's KDE theme reads them, its defaults for a key not set), on GNOME and the GTK desktops GSettings' `org.gnome.desktop.peripherals.mouse` (`double-click`, `drag-threshold`) and `org.gnome.desktop.interface` (`cursor-blink`, `cursor-blink-time`) through the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` first, as GTK reads them. Where none says, the double click time is 400 ms, GTK's, GNOME's, Qt's and KDE's default (Compose for Desktop keeps Android's 300 ms whatever the system says). The web has no system value: Compose's 300 ms.
+
+Input events carry the window system's own time, as Compose's take an event's own (AWT's `MouseEvent.when`, Android's `eventTime`): on Linux the compositor's or the X server's. A touchpad's tap-to-click is held back by libinput (a tap's release is sent only once its tap-and-drag time is over, with the next tap's press right behind it); at the times the taps were made, a double tap is a double click.
+
+A node can hide the pointer while it is over it: `Modifier.pointerHoverIcon(PointerIcon.Hidden)` (KompozR's own; Compose has no such icon), a full-screen video's controls hiding after a few idle seconds and the pointer with them, the default icon again on the next move. Only that node's area hides it, on that window: Wayland's `wl_pointer.set_cursor` without a surface (cursor-shape-v1 or not), an empty cursor of the window's own on X11 (not XFixes' hiding everywhere), `SetCursor(NULL)` on Windows, an empty `NSCursor` on macOS (not the counted `NSCursor.hide`), CSS's `cursor: none` on the web and `PointerIcon.TYPE_NULL` on Android.
+
 ## The app's identity
 
 Each app has an id, reverse DNS (`com.example.notes`): Wayland's `app_id`, X11's `WM_CLASS`, Windows' AppUserModelID (the taskbar's grouping, notifications), the macOS log's subsystem; and the packages' names: the desktop entry with its `StartupWMClass`, macOS's bundle id, Android's application id, Flatpak's. Write it once in the app's `Cargo.toml`:
@@ -185,7 +489,7 @@ Since stage 20 the system services are KompozR libraries too, each carrying its 
 `kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
 camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
 `kompoz-notifications` (the app's notifications and long jobs, below), `kompoz-tray` (the desktops' tray icons,
-`Tray` and `rememberTrayState`, with their notifications), `kompoz-wallpaper-colors` (the wallpaper's own colours,
+`Tray` and `rememberTrayState`, with their notifications), `kompoz-wallpaper-color-scheme` (the wallpaper's own colours,
 which Material 3's wallpaper colour schemes read), `kompoz-pip` (the activity's picture-in-picture, below) and
 `kompoz-audio` (sound played as it is written, Android's `AudioTrack`). The umbrella links them all
 (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
@@ -218,12 +522,12 @@ of the system's appearance, as the dark theme is), and the activity's picture-in
 what the app calls; `kompoz-pip` does it).
 
 Since stage 20 U2 two parts of the system's appearance and windows left the core as well. The wallpaper's own colours
-are `kompoz-wallpaper-colors` (feature `wallpaper-colors`): Android's WallpaperManager (its Gradle module
-`:kompoz-wallpaper-colors`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
+are `kompoz-wallpaper-color-scheme` (feature `wallpaper-color-scheme`): Android's WallpaperManager (its Gradle module
+`:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
 Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
-`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes (`dynamicLightColorScheme()`
-/ `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes
+(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
 wallpaper's picture is missing or unreadable (the library logs that once per picture). Picture-in-picture is `kompoz-pip`
 (feature `pip`): Android's system window (its Gradle module `:kompoz-pip`), the desktops' small window with KompozR's
 controls and the browser's Document Picture-in-Picture; it enables kompoz-platform's `picture-in-picture` feature, so
@@ -619,6 +923,10 @@ pub fn FruitBasket() {
 }
 ```
 
+A source and a clickable can share a node, as in Compose: the mouse's clicks, double clicks and long clicks are the clickable's whichever comes first in the chain, and only a drag past the touch slop starts a drag. A finger's press goes to the inner of the two, which consumes it (Compose's clickable and the source's long-press detector both want it unconsumed): with the source first (`Modifier.dragAndDropSource { … }.combinedClickable(…)`) a finger clicks, double clicks and long clicks and the mouse drags; with the source last a finger's long press drags and its taps click nothing.
+
+Remember a target (`remember { object : DragAndDropTarget { … } }`, as above): a new one given to `dragAndDropTarget` on a recomposition — one made where the modifier is, when a drag over it changes state that recomposes it, say — replaces the node of the old one, as in Compose, and the drag under way is no longer that node's: no drop, no end.
+
 ## File dialogs
 
 FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal's file chooser on Linux, `IFileOpenDialog` on Windows, `NSOpenPanel`/`NSSavePanel` on macOS, the Storage Access Framework on Android, the browser's pickers on the web. A `PlatformFile` reads and writes what was chosen.
@@ -898,6 +1206,116 @@ pub fn TokenBox() {
 
 The web has no secret store: whatever a page keeps, any script of its origin reads, so `isSupported()` is false there and every call answers `Unavailable`; keep a web app's tokens in the server's session (an `HttpOnly` cookie). A Flatpak reaches the Secret Service with `--talk-name=org.freedesktop.secrets` in its manifest. A test sets a `MemorySecretBackend` (`setSecretBackend`) in place of the system's.
 
+## Settings and data: DataStore
+
+`kompoz-datastore` (the umbrella's feature `datastore`) is Jetpack DataStore: an app's small data kept in a file of its own (its settings, its state, a few structures), read as a flow and changed by transactions. Each change is a read-modify-write that runs alone: transactions wait for the ones before them, a transform gets the data as the last one left it, and what it gives is written atomically (a scratch file synced, then renamed over the file), off the UI thread on the coroutines' workers (`Dispatchers.IO`). A failed write leaves the data as it was. It is not a database: a store keeps one value, written whole each time; data that grows without bound or needs queries belongs elsewhere.
+
+**Preferences DataStore** keeps typed keys and their values, with no schema: `booleanPreferencesKey`, `intPreferencesKey`, `longPreferencesKey`, `floatPreferencesKey`, `doublePreferencesKey`, `stringPreferencesKey`, `stringSetPreferencesKey` and `byteArrayPreferencesKey` make the keys; `preferencesDataStore("settings")` is the app's store of `settings.preferences_pb`, the same store every time it is asked for (in any composable or thread). `data` is a `Flow<Preferences>`: the data now, then each new value written; `prefs[KEY]` reads a key (null when it has no value, or one of another type). `edit { it[KEY] = value }` changes them (`it -= KEY` removes one, `it.clear()` all) and gives the preferences once they are on the disk; a transform that changes nothing writes nothing. `updateData { … }` is the general form: the whole value in, the new one out, and the transform may suspend.
+
+In a composable, `data.collectAsState(initial)` is the pattern; DataStore has no composable API of its own, and needs none. The flow is the same each time `data` is read, so collecting it in the composable's body is right; a flow made from it there (`data.map { it[KEY] }`) is a new one at each recomposition, so `remember` it or read the key from the collected preferences, as below. For one value outside a composition, `data.first()` reads the data now.
+
+<!-- example: kr/platform/datastore.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.datastore.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferencesDataStore("settings")`.
+val DarkTheme = booleanPreferencesKey("dark_theme")
+val GridColumns = intPreferencesKey("grid_columns")
+
+@Kompozable
+fun SettingsScreen(settings: DataStore<Preferences>) {
+    val prefs by settings.data.collectAsState(emptyPreferences())
+    val scope = rememberCoroutineScope()
+    val dark = prefs[DarkTheme] ?: false
+    val columns = prefs[GridColumns] ?: 3
+    Column {
+        Button(onClick = { scope.launch { settings.edit { it[DarkTheme] = !dark } } }) {
+            Text(if (dark) "Dark theme: on" else "Dark theme: off")
+        }
+        Button(onClick = {
+            scope.launch { settings.edit { it[GridColumns] = (it[GridColumns] ?: 3) + 1 } }
+        }) { Text("$columns columns") }
+        Button(onClick = { scope.launch { settings.edit { it -= GridColumns } } }) { Text("Reset the columns") }
+    }
+}
+```
+
+<!-- example: rs/platform/datastore.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferences_data_store("settings")`.
+fn dark_theme() -> PreferencesKey<bool> {
+    boolean_preferences_key("dark_theme")
+}
+fn grid_columns() -> PreferencesKey<i32> {
+    int_preferences_key("grid_columns")
+}
+
+#[kompozable]
+pub fn SettingsScreen(settings: DataStore<Preferences>) {
+    let prefs = settings.data().collect_as_state(empty_preferences());
+    let scope = remember_coroutine_scope();
+    let dark = prefs.value().get(&dark_theme()).unwrap_or(false);
+    let columns = prefs.value().get(&grid_columns()).unwrap_or(3);
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        if let Err(e) = settings.try_edit(|p| p.set(&dark_theme(), !dark)).await {
+                            eprintln!("The setting wasn't saved: {e}");
+                        }
+                    });
+                },
+                content = { Text(if dark { "Dark theme: on" } else { "Dark theme: off" }) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        // (`edit` throws what `try_edit` gives as an error, as Kotlin's)
+                        settings
+                            .edit(|p| {
+                                let n = p.get(&grid_columns()).unwrap_or(3);
+                                p.set(&grid_columns(), n + 1);
+                            })
+                            .await;
+                    });
+                },
+                content = { Text(format!("{columns} columns")) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        settings.edit(|p| *p -= &grid_columns()).await;
+                    });
+                },
+                content = { Text("Reset the columns") },
+            );
+        },
+    );
+}
+```
+
+**A typed DataStore** keeps one value of the app's own type: `DataStoreFactory.create(serializer, produceFile = { dataStoreFile("places.json") })`, or `dataStore("places.json", serializer)` for the app's singleton. Its `Serializer<T>` gives the value without a file (`defaultValue`) and reads and writes it (`readFrom`, `writeTo`). With the feature `datastore-serde`, `JsonSerializer` writes any serde type (`#[derive(Serialize, Deserialize)]`) as JSON; a field added later with `#[serde(default)]` reads the older files.
+
+Bytes a serializer can't read are a `CorruptionException`: the store's reads and writes fail with it (the flow throws it; a `catch { }` on the flow takes it), unless the store has a `ReplaceFileCorruptionHandler { emptyPreferences() }`, whose data replaces the file's. `DataMigration`s (`shouldMigrate`, `migrate`, `cleanUp`) run before the first read gives its data, in order, their result written once. A failure throws, as Kotlin's: `edit`, `updateData` and the flow throw `IOException`, `CorruptionException` or `IllegalStateException`, their object the `DataStoreError` (`Io`, `Corruption`, `IllegalState`); in Rust `try_edit` and `try_update_data` give it as a `Result` instead.
+
+**One store per file.** A second store active on a file makes its reads and writes fail (`IllegalStateException`, as DataStore's), so keep a store as a singleton: what `preferencesDataStore` and `dataStore` give. A store stays active until its last copy is dropped. **One process:** a store doesn't see another process's writes to its file (DataStore's `MultiProcessDataStoreFactory` isn't there); a desktop app that may be launched twice makes itself a single instance (`App::single_instance`, above).
+
+The files are in `dataStoreDirectory()`: on Android the app's `filesDir/datastore`, DataStore's own folder, so a file androidx DataStore wrote is read as it is and the other way round (the preferences file is DataStore's protocol buffer, byte for byte); on Linux `$XDG_CONFIG_HOME/<app id>/datastore` (`~/.config/…`), on Windows `%APPDATA%\<app id>\datastore`, on macOS `~/Library/Application Support/<app id>/datastore`; on the web the page's `localStorage` (kept per origin, a few megabytes in all). `dataStoreFile(name)` and `preferencesDataStoreFile(name)` give a file there.
+
 ## Haptics
 
 `LocalHapticFeedback` asks for the system's own feedback by its meaning, as in Compose. `LocalHapticEngine` goes further, as Apple's Core Haptics: `perform` gives ready-made effects (impacts from light to rigid, a selection, success, warning, error), and a `HapticPattern` is the app's own: taps (`HapticTransient`) and vibrations (`HapticContinuous`) with a time, an intensity (0 to 1) and a sharpness (from a dull thump, 0, to a crisp click, 1), and curves that move both over time. A pattern is checked as it is made; `HapticPattern::checked` gives what is wrong as an error, `HapticPattern(…)` throws it.
@@ -1085,7 +1503,11 @@ own sound plays through the same outputs. `MODE_STATIC`, `ByteBuffer` writes, ma
 there (see the limits).
 
 The output is the KompozR library `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on
-it). It needs no Android permission.
+it). It needs no Android permission. Its output on each platform is tested on a real stream
+(`crates/libs/kompoz-audio/tests/audio_device.rs`, skipped without an output unless `KOMPOZ_AUDIO_REQUIRED=1`); on an
+Android emulator `cargo xtask android audio-check --wav <file>` runs that test on AAudio and finds its tone in the
+emulator's sound, written to the file by QEMU's wav driver (`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<file>` set as the
+emulator starts, without `-noaudio`).
 
 ## QR codes and the camera
 
@@ -1468,6 +1890,386 @@ pub fn BackupTargets() {
 
 On Android these are StorageManager's volumes (a card or a USB drive's path needs all files access to be read by path), told again by its `StorageVolumeCallback` on Android 11 and later (the media broadcasts before). On Linux they are the mounts a file manager shows (GIO's rules: the root, what is mounted under `/media`, `/run/media`, `/mnt` and the home folder, removable media and network shares), followed through `/proc/self/mountinfo`; on Windows the drives with letters, followed by `WM_DEVICECHANGE`; on macOS NSFileManager's mounted volumes, followed by NSWorkspace's notifications. The web has none (`isAvailable()` is false). See [what KompozR doesn't do](../../limits.md).
 
+## Answering a broadcast while on screen
+
+Another app may ask yours something while yours is on screen, by an ordered broadcast it expects answered there and then: a sharing app asking a file manager for the files selected, say. The `kompoz-broadcast` library (feature `broadcast`) has Android's receivers as Compose code registers them: `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { … } }` registered with `ContextCompat.registerReceiver(context, receiver, IntentFilter(action), permission, null, ContextCompat.RECEIVER_EXPORTED)` (or `context.registerReceiver(receiver, filter, flags)`) inside a `LifecycleResumeEffect`, unregistered in its `onPauseOrDispose { context.unregisterReceiver(receiver) }`, with `LocalContext.current` the context. In `onReceive` the receiver reads the `Intent` (`action`, `getStringExtra`, `getStringArrayListExtra`, `extras` …) and sets the result as Android's receivers do: `resultCode = Activity.RESULT_OK`, `resultData`, `setResultExtras(bundleOf(key to value, …))`, `getResultExtras(true)`, `setResult(code, data, extras)`, `abortBroadcast()`. An `IntentFilter` has its actions, categories, data schemes and `priority`; the permission given is the one a sender must hold to reach the receiver.
+
+<!-- example: kr/platform/broadcast.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.broadcast.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+@Kompozable
+fun FlingAnswer(selected: List<String>) {
+    val context = LocalContext.current
+    val currentSelected by rememberUpdatedState(selected)
+    LifecycleResumeEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                resultCode = Activity.RESULT_OK
+                setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to currentSelected.toMutableList()))
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter("com.plyg.airlink.action.FLUNG"),
+            "com.plyg.permission.AIRLINK_API", null, ContextCompat.RECEIVER_EXPORTED,
+        )
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    Text("${selected.size} selected")
+}
+```
+
+<!-- example: rs/platform/broadcast.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::configuration::Context;
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+#[kompozable]
+pub fn FlingAnswer(selected: Vec<String>) {
+    let context = LocalContext.current();
+    let current_selected = remember_updated_state!(selected.clone());
+    LifecycleResumeEffect(
+        context.clone(),
+        effects = move |scope: &LifecycleResumePauseEffectScope| {
+            let current_selected = current_selected.clone();
+            let receiver = BroadcastReceiver::from_fn(move |receiver: &BroadcastReceiver, _: &Context, _: &Intent| {
+                receiver.set_result_code(Activity::RESULT_OK);
+                let extras = Bundle::new();
+                extras.put_string_array_list("com.plyg.airlink.extra.URIS", Some(current_selected.get()));
+                receiver.set_result_extras(Some(extras));
+            });
+            ContextCompat::register_receiver_with_permission(
+                &context,
+                &receiver,
+                &IntentFilter::with_action("com.plyg.airlink.action.FLUNG"),
+                Some("com.plyg.permission.AIRLINK_API"),
+                None,
+                ContextCompat::RECEIVER_EXPORTED,
+            );
+            let context = context.clone();
+            scope.on_pause_or_dispose(move |_| context.unregister_receiver(&receiver))
+        },
+    );
+    Text(format!("{} selected", selected.len()));
+}
+```
+
+`onReceive` runs on the UI thread (Android's main thread, where the receiver is registered), so it reads the app's state as it is at that moment and its answer is the broadcast's result as soon as it returns: no thread is waited for. `rememberUpdatedState` gives the receiver, registered once while resumed, the latest value. On Android each receiver is a `BroadcastReceiver` registered with the application's context (before Android 13 a receiver not exported is given androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, as `ContextCompat` does); the permission a sender holds is the app's to declare in its manifest (`<uses-permission>`), and for a signature permission the app must be signed by the permission's owner. A result's extras cross as a `Bundle` of Android's own types. On desktops and the web there are no broadcasts: registering does nothing and no receiver is ever called. Tests set a `FakeBroadcasts` (`set_broadcast_receivers_backend`) and send broadcasts to the app themselves. See [what KompozR doesn't do](../../limits.md).
+
+## Files' types and icons
+
+The `mime` library (crate kompoz-mime) is Android's `MimeTypeMap` and `URLConnection`'s guesses, the same table on every platform: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` is `"application/pdf"`, `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` and `MimeTypeMap.getFileExtensionFromUrl(url)` as Android's; `guessContentTypeFromName(name)` reads a name (its extension, `.tar.gz` and such, and names like `Makefile`, `Dockerfile` or `.bashrc`); `guessContentTypeFromBytes(bytes)` reads a file's first bytes — images, audio and video containers, PDF, ZIP and the formats made of one (an APK, a JAR, OpenDocument and Office files, EPUB), archives, executables, fonts, SQLite, and text (a script's `#!`, HTML, SVG, XML, JSON-free text) —; `guessContentTypeFromFile(path)` does both, a folder's type `MIME_TYPE_DIR` (`inode/directory`; Android's own `vnd.android.document/directory` is `ANDROID_MIME_TYPE_DIR`). FileKit's `PlatformFile.mimeType()` reads the same table.
+
+The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones).
+
+<!-- example: kr/platform/file_types.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.file.icons.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mime.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+@Kompozable
+fun FileRow(name: String) {
+    val type = FileType.ofFileName(name)
+    val mimeType = guessContentTypeFromName(name) ?: "unknown"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(type.outlinedIcon(), contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(name)
+            Text(mimeType, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/file_types.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+#[kompozable]
+pub fn FileRow(name: String) {
+    let file_type = FileType::of_file_name(&name);
+    let mime_type = kompoz::mime::guess_content_type_from_name(&name).unwrap_or("unknown");
+    Row(
+        vertical_alignment = Alignment::CenterVertically,
+        content = || {
+            VectorIcon(file_type.outlined_icon(), None);
+            Spacer(Modifier.width(8.dp()));
+            Column(
+                content = || {
+                    Text(name.clone());
+                    Text(mime_type, style = MaterialTheme::typography().body_small);
+                },
+            );
+        },
+    );
+}
+```
+
+## Viewing huge text files
+
+The `textviewer` library (crate kompoz-textviewer) shows a text or code file however big it is: `TextViewer(state)` with `rememberTextViewerState(path)` (or `rememberTextViewerState(document)` for a `TextDocument` of bytes in memory or of an app's own `TextDocumentSource`). The file is never read whole: its rows are found off the UI thread in pieces (shown as they come, `isLoading()` and `loadProgress()` saying how far), a row read when it is shown (a few blocks kept), a line longer than 4 KiB cut into rows of its own. The viewer has line numbers in a gutter that stays as the text scrolls sideways (`lineNumbers`), long lines wrapped or not (`softWrap`), selection and copy (`selectable`), a scrollbar on the desktops (`scrollbar`), a monospace style (`TextViewerDefaults.textStyle()`) and colors from the theme (`TextViewerDefaults.colors()`, a `TextViewerColors` of your own).
+
+Its syntax highlighting is simple and line by line (keywords, types, strings, comments, numbers, annotations; a block comment or a string going on to the next rows): `SyntaxLanguage` has Rust, Kotlin, Java, C, C++, C#, JavaScript, TypeScript, Python, Go, Swift, Dart, shell, Ruby, PHP, Lua, SQL, JSON, YAML, TOML, XML/HTML, CSS and makefiles, picked by the file's name (`SyntaxLanguage.forFileName`) or its first line (a `#!`); `state.setLanguage(…)` sets another, and a language of your own is a `SyntaxLanguage(name)` given its keywords, comments and strings. `state.search(query, ignoreCase)` finds every match off the UI thread (`matchCount()`, `matches()`; at most a million), marks them, scrolls to the first; `nextMatch()`, `previousMatch()`, `selectMatch(i)`, `scrollToLine(n)` move it.
+
+<!-- example: kr/platform/text_viewer.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.textviewer.*
+import dev.kompozr.ui.*
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+@Kompozable
+fun LogViewer(path: String) {
+    val state = rememberTextViewerState(path)
+    val scope = rememberCoroutineScope()
+    val query = rememberTextFieldState()
+    // A search for what is typed, run again as it changes.
+    LaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state = query, modifier = Modifier.weight(1f))
+            Text("${state.matchCount()} found")
+            TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }
+        }
+        val error = state.error()
+        if (error != null) {
+            Text("Can't open it: $error")
+        }
+        TextViewer(state, modifier = Modifier.weight(1f))
+    }
+}
+```
+
+<!-- example: rs/platform/text_viewer.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+#[kompozable]
+pub fn LogViewer(path: String) {
+    let state = remember_text_viewer_state(path);
+    let scope = remember_coroutine_scope();
+    let query = remember_text_field_state();
+    // A search for what is typed, run again as it changes.
+    let typed = query.text().to_string();
+    LaunchedEffect(typed.clone(), {
+        let state = state.clone();
+        async move { state.search(&typed, true) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            Row(
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    OutlinedTextField(query.clone(), modifier = Modifier.weight(1.0));
+                    Text(format!("{} found", state.match_count()));
+                    let (scope, s) = (scope.clone(), state.clone());
+                    TextButton(
+                        on_click = move || {
+                            let s = s.clone();
+                            scope.launch(async move { s.next_match().await });
+                        },
+                        content = || Text("Next"),
+                    );
+                },
+            );
+            if let Some(error) = state.error() {
+                Text(format!("Can't open it: {error}"));
+            }
+            TextViewer(state.clone(), modifier = Modifier.weight(1.0));
+        },
+    );
+}
+```
+
+## PDF pages
+
+The `pdf` library (crate kompoz-pdf) renders a PDF document's pages to bitmaps with the API of Android's `android.graphics.pdf.PdfRenderer`: `PdfRenderer.open(path)` (a path; on Android a `content://` URI too; `openWithPassword` for an encrypted one), `pageCount()`, `openPage(i)` a `PdfPage` with its `width` and `height` in points (1/72 inch), `page.render(width, height, mode)` an `ImageBitmap` (white behind the page; `PdfRenderMode.ForDisplay` or `ForPrint`), `renderScaled(scale)` at a number of pixels a point. Rendering blocks: in a composition `rememberPdfDocument(path)` opens the document off the UI thread (its `error()`, `isLoading()`, `pageCount()`, `pageSize(i)`), `rememberPdfPage(document, pageIndex, width)` is a page's bitmap as a state, and `PdfPageImage(document, pageIndex)` shows a page at the width it is laid out at, its height the page's aspect ratio's.
+
+<!-- example: kr/platform/pdf_pages.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+@Kompozable
+fun PdfPages(path: String) {
+    val document = rememberPdfDocument(path)
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else if (document.isLoading()) {
+        Text("Opening…")
+    } else {
+        Text("${document.pageCount()} pages")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(document, index, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/pdf_pages.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+#[kompozable]
+pub fn PdfPages(path: String) {
+    let document = remember_pdf_document(path);
+    if let Some(error) = document.error() {
+        Text(format!("Can't show it: {error}"));
+    } else if document.is_loading() {
+        Text("Opening…");
+    } else {
+        Text(format!("{} pages", document.page_count()));
+        LazyColumn(
+            vertical_arrangement = Arrangement::spaced_by(8.dp()),
+            content = |scope: &mut LazyListScope| {
+                let document = document.clone();
+                scope.items(
+                    document.page_count(),
+                    item_content = move |index: i32| {
+                        PdfPageImage(document.clone(), index, modifier = Modifier.fill_max_width());
+                    },
+                );
+            },
+        );
+    }
+}
+```
+
+The engine is the platform's: on Android its own `PdfRenderer` (the library's Gradle module, `:kompoz-pdf`; a password needs Android 15); on Linux, Windows and macOS a PDF engine loaded as the app runs, never linked — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`, the system's or the app's own beside its program; `KOMPOZ_PDFIUM_LIBRARY` names a file), else Poppler's GLib API (`libpoppler-glib.so.8` with cairo: Debian's and Ubuntu's `libpoppler-glib8`, Fedora's and Arch's `poppler-glib`). `currentPdfEngine()` says which renders; where there is none `PdfRenderer.open` fails with `PdfError.Unsupported` and `pdfUnavailableReason()` says why. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` picks one. The web has none: pdf.js would be the browser's, and it isn't there offline. An engine of your own (MuPDF, a test's) is a `PdfBackend` given to `setPdfBackend`. See [what KompozR doesn't do](../../limits.md).
+
+## Audio tags
+
+The `audio-tags` library (crate kompoz-audio-tags, KompozR's own, written in Rust with no system library) reads and writes a music file's tags: FLAC (Vorbis comment, PICTURE blocks), MP3 (ID3v2.2, 2.3 and 2.4 — unsynchronisation, extended headers, compressed frames —, ID3v1 and v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` items, `covr`, freeform `----` items), Ogg Vorbis and Opus (their comment headers, `METADATA_BLOCK_PICTURE`), WAV (an `id3 ` chunk, LIST INFO) and AIFF/AIFF-C (an `ID3 ` chunk, its text chunks). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; a `Result`) gives the fields as properties — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —, `replayGain` (track and album gain and peak; an Opus file's R128 gains as ReplayGain's), `pictures()` (each a `Picture`: its `pictureType`, `mimeType`, `description` and `data`) and `frontCover()`, `durationMs` where the file says it cheaply, `format`, and `rawTags()`: every tag as the file has it. `get(key)` and `getAll(key)` read a field by its `TagKey`, several values (two artists) as several. A track or disc number (or total) of 0 is none, read or set: a total without its number (`0/12` as some taggers write it) reads as `trackNumber == null`, `trackTotal == 12`, and is saved in each format's own way, never as a number 0 (Vorbis comments' `TRACKTOTAL` alone, MP4's `trkn` with iTunes' "no number", ID3v2's and APEv2's `TRACKTOTAL` field of its own).
+
+A field's setter (`tags.title = "…"`, `null` to remove it), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (replacing the pictures of its type), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` and `removeRaw(key)` change the tags in memory; `save(path)` writes them. A save writes only what changed since the file was read: every other tag, frame, atom and comment — those this doesn't know too — and the audio stay byte for byte. Where the new tags fit the file's padding (FLAC's PADDING block, ID3v2's padding, MP4's `free` atoms, an Ogg comment header's padding) they're written in place (`SaveOutcome.InPlace`): only those bytes. Where they don't, `save(path)` writes the whole new file beside the old one, syncs it, gives it the old one's permissions and renames it over it (`SaveOutcome.Replaced`): an interruption leaves the old file whole. A file that grows gets new padding, so its next edits are made in place.
+
+<!-- example: kr/platform/audio_tags.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.tags.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+fun trackLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return "Can't read it: ${read.exceptionOrNull()}"
+    val tags = read.getOrThrow()
+    val title = tags.title ?: "Untitled"
+    val artist = tags.artist ?: "Unknown artist"
+    return "$title — $artist (${tags.durationMs ?: 0} ms)"
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
+    val tags = AudioTags.read(path).getOrThrow()
+    tags.title = title
+    tags.setPicture(Picture.frontCover(cover))
+    return tags.save(path).getOrThrow()
+}
+
+@Kompozable
+fun TrackRow(path: String, cover: ByteArray) {
+    var line by remember(path) { mutableStateOf(trackLine(path)) }
+    Column {
+        Text(line)
+        Button(onClick = {
+            retag(path, "Yeni başlık", cover)
+            line = trackLine(path)
+        }) { Text("Retitle") }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_tags.rs -->
+```rust
+use kompoz::audio_tags::Picture;
+use kompoz::prelude::*;
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+pub fn track_line(path: &str) -> String {
+    let tags = match AudioTags::read(path) {
+        Ok(tags) => tags,
+        Err(e) => return format!("Can't read it: {e}"),
+    };
+    let title = tags.title().unwrap_or_else(|| "Untitled".into());
+    let artist = tags.artist().unwrap_or_else(|| "Unknown artist".into());
+    format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
+    let mut tags = AudioTags::read(path)?;
+    tags.set_title(Some(title.to_string()));
+    tags.set_picture(Picture::front_cover(cover));
+    tags.save(path)
+}
+
+#[kompozable]
+pub fn TrackRow(path: String, cover: Vec<u8>) {
+    let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    Column(
+        content = {
+            Text(line.clone());
+            Button(
+                on_click = {
+                    retag(&path, "Yeni başlık", cover.clone()).expect("saved");
+                    line = track_line(&path);
+                },
+                content = { Text("Retitle") },
+            );
+        },
+    );
+}
+```
+
+Reading and saving do the file's I/O where they're called: a player calls them off the UI thread (`withContext(Dispatchers.IO)`), as the example doesn't for brevity. Kotlin's `Picture` is the tags' by the import of `dev.kompozr.audio.tags`; the prelude's is Compose's (Rust: `kompoz::audio_tags::Picture`).
+
+On Android a document picked with the Storage Access Framework can't be replaced by a new file: open it with `contentResolver.openFileDescriptor(uri, "rw")` and pass its `fd` to `readFd(fd)` and `saveFd(fd)` (Rust: `save_to` over any file open to read and write, `save_fd`); the descriptor stays open and yours. Over an open file nothing is renamed, so a save that grows the tags does the safest thing each format allows. Where the tags are, or can be put, after the audio (an MP3's APEv2 and ID3v1, a WAV's or an AIFF's chunk, an MP4's `moov` — a new one appended and the old one made a `free` atom by one 4-byte write) the audio's bytes are never written (`SaveOutcome.Resized`): an interruption leaves an MP4, a WAV or an AIFF whole and playable with its old or its new tags. Where the tags must stay before the audio (a FLAC's metadata, an MP3's ID3v2 tag, an Ogg file's comment header) the audio is moved toward the end in pieces of 1 MiB from its end backwards, synced, and only then the new tags written (`SaveOutcome.Shifted`): an interruption while it moves leaves the old tags and every byte of the audio in the file, a stretch as long as the growth twice — recoverable by saving again, but it may not play cleanly past that point until then. An MP4 saved over a descriptor keeps its old `moov` as a `free` atom and its new one at the end; a save over a path writes it compactly, the chunk offsets (`stco`, `co64`) moved with it. See [what KompozR doesn't do](../../limits.md).
+
 ## Android: without an activity, and an activity made again
 
 KompozR's native side starts with the app's process, not with its activity: `KompozRuntime.ensureStarted(context)` loads the app's library and gives it its assets, files and cache, the media engines' context and a queue on the main thread. `KompozActivity` calls it, and so do `KompozApplication` (an app's `android:name` for its `<application>`, to start it with the process), `KompozService` and the notifications' receiver and job service: a notification's button pressed while the app's UI is closed runs Rust code without an activity. `android_app!(App, Content, process = on_start)` runs `on_start` once as the process starts (a place for `set_background_notification_action_handler`, `register_service`); `android::runtime::run_on_main_thread` and `spawn_on_main_thread` run work on the main thread, an activity there or not.
@@ -1669,6 +2471,8 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 ```
 
 The surfaces and the window controls are Android's: elsewhere the surfaces lay out and show nothing and the window controls do nothing (a desktop's full screen is `WindowState.placement`). Picture-in-picture isn't: the next section. See docs/limits.md.
+
+KompozR's activity is edge to edge from the start, as androidx.activity's `enableEdgeToEdge()` makes it: the content under transparent system bars, their icons following the night mode. An app with a dark theme of its own (a switch) makes the bars follow it as Compose's apps do: `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` in a `DisposableEffect(activity, darkTheme)` (the showcase's `ShowcaseApp` does). `SystemBarStyle.dark(scrim)` and `SystemBarStyle.light(scrim, darkScrim)` fix a bar's look and draw its scrim. The styles are looked at again as the configuration changes. Elsewhere the call changes nothing.
 
 ## Picture-in-picture on a desktop and the web
 
@@ -2215,7 +3019,8 @@ How the picture is shown is `surfaceType`, as `VideoPlayerSurface`'s:
 
 One `MpvPlayer` shows a state's video at a time (mpv has one video output); while none shows it, mpv plays on
 without a picture (`vo=null`). Hardware decoding is mpv's (`hwdec=auto-safe` by default); mpv's own keyboard and mouse
-bindings and on-screen controller are off: the app's UI drives it. mpv is a desktop player: on Android and the web
+bindings and on-screen controller are off: the app's UI drives it. Its sound is listed in the system's mixer under
+the app's name (`audio-client-name`, mpv's "mpv" otherwise; an `audio-client-name` option of the app's wins). mpv is a desktop player: on Android and the web
 `load` fails, `isMpvAvailable()` is `false` and `mpvUnavailableReason()` says why (KompozR's own engine plays there).
 
 ## Folders watched, the user's folders, files shown, full screen

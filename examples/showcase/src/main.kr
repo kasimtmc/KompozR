@@ -306,6 +306,16 @@ fun ShowcaseApp(window: FrameWindowScope? = null) {
         colorSource.value == ColorSource.Wallpaper && isWallpaperColorAvailable() -> if (dark) wallpaperDarkColorScheme() else wallpaperLightColorScheme()
         else -> if (dark) darkColorScheme() else lightColorScheme()
     }
+    // The system bars follow the showcase's theme (its own switch, not only the system's), as Compose's apps make
+    // them (NowInAndroid's MainActivity): edge to edge again with styles detecting it as it changes.
+    val activity = LocalActivity.current
+    DisposableEffect(activity, dark) {
+        activity?.enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(0, 0) { dark },
+            navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { dark },
+        )
+        onDispose {}
+    }
     MaterialTheme(colorScheme = animateColorScheme(scheme)) {
         // The showcase speaks Turkish, and so do the library's own texts in it (LocalStrings).
         CompositionLocalProvider(

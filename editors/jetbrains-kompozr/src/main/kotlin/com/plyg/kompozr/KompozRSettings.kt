@@ -1,5 +1,6 @@
 // KompozR's settings (Settings, Tools, KompozR): the kompoz-lsp to run, its extra arguments, the shadow-project
-// bridge, and the kompoz tool the actions run. Applied, they restart the server in the open projects.
+// bridge, and the kompoz tool the actions run. Applied with another server or other arguments, they restart the
+// servers of the open projects for their open files.
 package com.plyg.kompozr
 
 import com.intellij.openapi.components.PersistentStateComponent
@@ -9,7 +10,6 @@ import com.intellij.openapi.components.Storage
 import com.intellij.openapi.components.service
 import com.intellij.openapi.options.BoundConfigurable
 import com.intellij.openapi.project.ProjectManager
-import com.intellij.platform.lsp.api.LspClientManager
 import com.intellij.ui.dsl.builder.COLUMNS_LARGE
 import com.intellij.ui.dsl.builder.bindSelected
 import com.intellij.ui.dsl.builder.bindText
@@ -65,6 +65,9 @@ class KompozRSettings : PersistentStateComponent<KompozRSettings.Values> {
         set(value) {
             values.toolPath = value.trim()
         }
+
+    /** What the server is started with: applied changed, the servers are restarted (the tool's path isn't). */
+    fun serverLaunch(): List<Any> = listOf(serverPath, extraArgs, shadowEnabled, shadowRustAnalyzerPath)
 
     /** The extra arguments as a command line's (quotes kept together). */
     fun extraArguments(): List<String> = ParametersListUtil.parse(extraArgs)
@@ -122,12 +125,15 @@ class KompozRConfigurable : BoundConfigurable("KompozR") {
     }
 
     override fun apply() {
+        val settings = KompozRSettings.getInstance()
+        val before = settings.serverLaunch()
         super.apply()
+        if (settings.serverLaunch() == before) return
         for (project in ProjectManager.getInstance().openProjects) {
-            if (project.isDisposed) continue
             // (a kompoz-lsp still not found with the new settings is said again)
-            KompozRServerMissing.forget(project)
-            LspClientManager.getInstance(project).stopAndRestartClientsIfNeeded(KompozRLspIntegrationProvider::class.java)
+            if (!project.isDisposed) KompozRServerMissing.forget(project)
         }
+        // (each project's servers stopped, then started for its open files: see KompozRLspReload)
+        kompozrLspReload().restart()
     }
 }

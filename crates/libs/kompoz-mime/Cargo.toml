@@ -1,0 +1,15 @@
+[package]
+name = "kompoz-mime"
+description = "KompozR's MIME types: Android's MimeTypeMap (a type from a file's extension and back) and URLConnection's guesses (from a name, from a file's first bytes: its magic numbers), the same table on every platform, with no dependency"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true

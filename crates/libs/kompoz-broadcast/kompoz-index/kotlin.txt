@@ -1,0 +1,305 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_broadcast's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_broadcast
+item	BroadcastReceiver	new	Function	receiver	BroadcastReceiver		None	BroadcastReceiver	
+param	callbacks	callbacks	impl BroadcastReceiverCallbacks	none		0
+item	FakeBroadcasts	new	Function	fake	FakeBroadcasts		None	Arc<FakeBroadcasts>	
+item	Handler	new	Function	receiver	Handler		None	Handler	
+param	looper	looper	Looper	none		0
+item	Intent	new	Function	intent	Intent		None	Intent	
+item	Intent	with_action	Function	intent	Intent		None	Intent	
+param	action	action	Option<&str>	none		0
+item	IntentFilter	new	Function	intent	IntentFilter		None	IntentFilter	
+item	IntentFilter	with_action	Function	intent	IntentFilter		None	IntentFilter	
+param	action	action	&str	none		0
+item	RECEIVER_EXPORTED	RECEIVER_EXPORTED	Constant	receiver	ContextCompat		None	i32	
+item	RECEIVER_NOT_EXPORTED	RECEIVER_NOT_EXPORTED	Constant	receiver	ContextCompat		None	i32	
+item	RECEIVER_VISIBLE_TO_INSTANT_APPS	RECEIVER_VISIBLE_TO_INSTANT_APPS	Constant	receiver	ContextCompat		None	i32	
+item	abortBroadcast	abort_broadcast	Method	receiver	BroadcastReceiver		Ref	()	
+field	aborted	aborted	receiver	BroadcastResult	bool
+item	action	action	Method	intent	Intent		Ref	Option<String>	
+field	action	action	intent	IntentData	Option<String>
+field	actions	actions	intent	IntentFilterData	Vec<String>
+item	addAction	add_action	Method	intent	IntentFilter		Ref	()	
+param	action	action	&str	none		0
+item	addCategory	add_category	Method	intent	Intent		Ref	Intent	
+param	category	category	&str	none		0
+item	addCategory	add_category	Method	intent	IntentFilter		Ref	()	
+param	category	category	&str	none		0
+item	addDataScheme	add_data_scheme	Method	intent	IntentFilter		Ref	()	
+param	scheme	scheme	&str	none		0
+field	broadcastPermission	broadcast_permission	fake	FakeRegistration	Option<String>
+item	broadcastReceiversBackend	broadcast_receivers_backend	Function	receiver			None	Option<Arc<dyn PlatformBroadcastReceivers>>	
+item	categories	categories	Method	intent	Intent		Ref	Option<Vec<String>>	
+field	categories	categories	intent	IntentData	Vec<String>
+field	categories	categories	intent	IntentFilterData	Vec<String>
+item	clearAbortBroadcast	clear_abort_broadcast	Method	receiver	BroadcastReceiver		Ref	()	
+field	code	code	receiver	BroadcastResult	i32
+item	countActions	count_actions	Method	intent	IntentFilter		Ref	i32	
+item	countCategories	count_categories	Method	intent	IntentFilter		Ref	i32	
+item	countDataSchemes	count_data_schemes	Method	intent	IntentFilter		Ref	i32	
+field	data	data	intent	IntentData	Option<String>
+field	data	data	receiver	BroadcastResult	Option<String>
+item	dataString	data_string	Method	intent	Intent		Ref	Option<String>	
+item	deliverBroadcast	deliver_broadcast	Function	receiver			None	Option<BroadcastResult>	
+param	id	id	u64	none		0
+param	intent	intent	&Intent	none		0
+param	initial	initial	BroadcastResult	none		0
+param	ordered	ordered	bool	none		0
+param	initial_sticky	initialSticky	bool	none		0
+item	extras	extras	Method	intent	Intent		Ref	Option<Bundle>	
+field	extras	extras	intent	IntentData	Option<Bundle>
+field	extras	extras	receiver	BroadcastResult	Option<Bundle>
+field	filter	filter	fake	FakeRegistration	IntentFilterData
+field	flags	flags	fake	FakeRegistration	i32
+item	flags	flags	Method	intent	Intent		Ref	i32	
+field	flags	flags	intent	IntentData	i32
+item	fromData	from_data	Function	intent	Intent		None	Intent	
+param	data	data	IntentData	none		0
+item	fromFn	from_fn	Function	receiver	BroadcastReceiver		None	BroadcastReceiver	
+param	on_receive	onReceive	impl Fn(&BroadcastReceiver, &Context, &Intent) + 'static	none		0	Fn	3	&BroadcastReceiver	&Context	&Intent	()	BroadcastReceiver	0	0
+item	getAbortBroadcast	get_abort_broadcast	Method	receiver	BroadcastReceiver		Ref	bool	
+item	getAction	get_action	Method	intent	IntentFilter		Ref	String	
+param	index	index	i32	none		0
+item	getBooleanExtra	get_boolean_extra	Method	intent	Intent		Ref	bool	
+param	name	name	&str	none		0
+param	default_value	defaultValue	bool	none		0
+item	getBundleExtra	get_bundle_extra	Method	intent	Intent		Ref	Option<Bundle>	
+param	name	name	&str	none		0
+item	getDoubleExtra	get_double_extra	Method	intent	Intent		Ref	f64	
+param	name	name	&str	none		0
+param	default_value	defaultValue	f64	none		0
+item	getFloatExtra	get_float_extra	Method	intent	Intent		Ref	f32	
+param	name	name	&str	none		0
+param	default_value	defaultValue	f32	none		0
+item	getIntExtra	get_int_extra	Method	intent	Intent		Ref	i32	
+param	name	name	&str	none		0
+param	default_value	defaultValue	i32	none		0
+item	getLongExtra	get_long_extra	Method	intent	Intent		Ref	i64	
+param	name	name	&str	none		0
+param	default_value	defaultValue	i64	none		0
+item	getMainLooper	get_main_looper	Function	receiver	Looper		None	Looper	
+item	getPackage	get_package	Method	intent	Intent		Ref	Option<String>	
+item	getResultExtras	get_result_extras	Method	receiver	BroadcastReceiver		Ref	Option<Bundle>	
+param	make_map	makeMap	bool	none		0
+item	getStringArrayExtra	get_string_array_extra	Method	intent	Intent		Ref	Option<Vec<String>>	
+param	name	name	&str	none		0
+item	getStringArrayListExtra	get_string_array_list_extra	Method	intent	Intent		Ref	Option<Vec<String>>	
+param	name	name	&str	none		0
+item	getStringExtra	get_string_extra	Method	intent	Intent		Ref	Option<String>	
+param	name	name	&str	none		0
+item	hasAction	has_action	Method	intent	IntentFilter		Ref	bool	
+param	action	action	&str	none		0
+item	hasCategory	has_category	Method	intent	Intent		Ref	bool	
+param	category	category	&str	none		0
+item	hasCategory	has_category	Method	intent	IntentFilter		Ref	bool	
+param	category	category	&str	none		0
+item	hasDataScheme	has_data_scheme	Method	intent	IntentFilter		Ref	bool	
+param	scheme	scheme	&str	none		0
+item	hasExtra	has_extra	Method	intent	Intent		Ref	bool	
+param	name	name	&str	none		0
+field	id	id	fake	FakeRegistration	u64
+item	id	id	Method	receiver	BroadcastReceiver		Ref	u64	
+item	isInitialStickyBroadcast	is_initial_sticky_broadcast	Method	receiver	BroadcastReceiver		Ref	bool	
+item	isOrderedBroadcast	is_ordered_broadcast	Method	receiver	BroadcastReceiver		Ref	bool	
+item	isReceiverRegistered	is_receiver_registered	Function	receiver			None	bool	
+param	receiver	receiver	&BroadcastReceiver	none		0
+item	looper	looper	Method	receiver	Handler		Ref	Looper	
+item	matchAction	match_action	Method	intent	IntentFilter		Ref	bool	
+param	action	action	Option<&str>	none		0
+item	matches	matches	Method	intent	IntentFilter		Ref	bool	
+param	intent	intent	&Intent	none		0
+item	matches	matches	Method	intent	IntentFilterData		Ref	bool	
+param	intent	intent	&IntentData	none		0
+item	onReceive	on_receive	Method	receiver		BroadcastReceiverCallbacks	Ref	()	
+param	receiver	receiver	&BroadcastReceiver	none		0
+param	context	context	&Context	none		0
+param	intent	intent	&Intent	none		0
+field	package	package	intent	IntentData	Option<String>
+item	priority	priority	Method	intent	IntentFilter		Ref	i32	
+field	priority	priority	intent	IntentFilterData	i32
+item	putExtras	put_extras	Method	intent	Intent		Ref	Intent	
+param	extras	extras	&Bundle	none		0
+item	putStringArrayListExtra	put_string_array_list_extra	Method	intent	Intent		Ref	Intent	
+param	name	name	&str	none		0
+param	value	value	Option<Vec<String>>	none		0
+item	putStringExtra	put_string_extra	Method	intent	Intent		Ref	Intent	
+param	name	name	&str	none		0
+param	value	value	Option<String>	none		0
+item	register	register	Method	receiver		PlatformBroadcastReceivers	Ref	Option<Intent>	
+param	id	id	u64	none		0
+param	filter	filter	&IntentFilterData	none		0
+param	broadcast_permission	broadcastPermission	Option<&str>	none		0
+param	flags	flags	i32	none		0
+item	registerReceiver	register_receiver	Method	receiver		ContextReceivers	Ref	Option<Intent>	
+param	receiver	receiver	&BroadcastReceiver	none		0
+param	filter	filter	&IntentFilter	none		0
+param	flags	flags	i32	kotlin	0	0
+item	registerReceiver	register_receiver_with_permission	Method	receiver		ContextReceivers	Ref	Option<Intent>	
+param	receiver	receiver	&BroadcastReceiver	none		0
+param	filter	filter	&IntentFilter	none		0
+param	broadcast_permission	broadcastPermission	Option<&str>	none		0
+param	scheduler	scheduler	Option<&Handler>	none		0
+param	flags	flags	i32	kotlin	0	0
+item	registerReceiver	register_receiver	Function	receiver	ContextCompat		None	Option<Intent>	
+param	context	context	&Context	none		0
+param	receiver	receiver	&BroadcastReceiver	none		0
+param	filter	filter	&IntentFilter	none		0
+param	flags	flags	i32	none		0
+item	registerReceiver	register_receiver_with_permission	Function	receiver	ContextCompat		None	Option<Intent>	
+param	context	context	&Context	none		0
+param	receiver	receiver	&BroadcastReceiver	none		0
+param	filter	filter	&IntentFilter	none		0
+param	broadcast_permission	broadcastPermission	Option<&str>	none		0
+param	scheduler	scheduler	Option<&Handler>	none		0
+param	flags	flags	i32	none		0
+item	registered	registered	Method	fake	FakeBroadcasts		Ref	Vec<FakeRegistration>	
+item	removeExtra	remove_extra	Method	intent	Intent		Ref	()	
+param	name	name	&str	none		0
+item	resultCode	result_code	Method	receiver	BroadcastReceiver		Ref	i32	
+item	resultData	result_data	Method	receiver	BroadcastReceiver		Ref	Option<String>	
+item	scheme	scheme	Method	intent	Intent		Ref	Option<String>	
+field	schemes	schemes	intent	IntentFilterData	Vec<String>
+item	sendBroadcast	send_broadcast	Method	fake	FakeBroadcasts		Ref	usize	
+param	intent	intent	&Intent	none		0
+param	sender_permissions	senderPermissions	&[&str]	none		0
+item	sendOrderedBroadcast	send_ordered_broadcast	Method	fake	FakeBroadcasts		Ref	BroadcastResult	
+param	intent	intent	&Intent	none		0
+param	sender_permissions	senderPermissions	&[&str]	none		0
+param	initial_code	initialCode	i32	none		0
+param	initial_data	initialData	Option<String>	none		0
+param	initial_extras	initialExtras	Option<Bundle>	none		0
+item	setAction	set_action	Method	intent	Intent		Ref	Intent	
+param	action	action	Option<String>	none		0
+item	setBroadcastReceiversBackend	set_broadcast_receivers_backend	Function	receiver			None	()	
+param	backend	backend	Option<Arc<dyn PlatformBroadcastReceivers>>	none		0
+item	setDataString	set_data_string	Method	intent	Intent		Ref	Intent	
+param	uri	uri	Option<String>	none		0
+item	setFlags	set_flags	Method	intent	Intent		Ref	Intent	
+param	flags	flags	i32	none		0
+item	setPackage	set_package	Method	intent	Intent		Ref	Intent	
+param	package	package	Option<String>	none		0
+item	setPriority	set_priority	Method	intent	IntentFilter		Ref	()	
+param	priority	priority	i32	none		0
+item	setResult	set_result	Method	receiver	BroadcastReceiver		Ref	()	
+param	code	code	i32	none		0
+param	data	data	Option<String>	none		0
+param	extras	extras	Option<Bundle>	none		0
+item	setResultCode	set_result_code	Method	receiver	BroadcastReceiver		Ref	()	
+param	code	code	i32	none		0
+item	setResultData	set_result_data	Method	receiver	BroadcastReceiver		Ref	()	
+param	data	data	Option<String>	none		0
+item	setResultExtras	set_result_extras	Method	receiver	BroadcastReceiver		Ref	()	
+param	extras	extras	Option<Bundle>	none		0
+item	toData	to_data	Method	intent	Intent		Ref	IntentData	
+item	toData	to_data	Method	intent	IntentFilter		Ref	IntentFilterData	
+item	unregister	unregister	Method	receiver		PlatformBroadcastReceivers	Ref	()	
+param	id	id	u64	none		0
+item	unregisterReceiver	unregister_receiver	Method	receiver		ContextReceivers	Ref	()	
+param	receiver	receiver	&BroadcastReceiver	none		0
+deref	AndroidBroadcasts	PlatformBroadcastReceivers
+deref	BroadcastReceiverCallbacks	KtClassOf
+deref	Context	ContextReceivers
+deref	FakeBroadcasts	PlatformBroadcastReceivers
+deref	FnReceiver	BroadcastReceiverCallbacks
+type	android.content.Intent	Intent
+type	android.content.IntentFilter	IntentFilter
+base	BroadcastReceiver	BroadcastReceiverCallbacks	0	BroadcastReceiver	1	on_receive	0	0
+thread-safe	PlatformBroadcastReceivers
+copy	Handler
+copy	Looper
+package	BroadcastReceiver
+package	BroadcastReceiverCallbacks
+package	BroadcastResult
+package	ContextCompat
+package	ContextReceivers
+package	FakeBroadcasts
+package	FakeRegistration
+package	Handler
+package	Intent
+package	IntentData
+package	IntentFilter
+package	IntentFilterData
+package	Looper
+package	PlatformBroadcastReceivers
+package	abortBroadcast
+package	action
+package	addAction
+package	addCategory
+package	addDataScheme
+package	android
+package	broadcastReceiversBackend
+package	categories
+package	clearAbortBroadcast
+package	countActions
+package	countCategories
+package	countDataSchemes
+package	dataString
+package	deliverBroadcast
+package	extras
+package	flags
+package	getAbortBroadcast
+package	getAction
+package	getBooleanExtra
+package	getBundleExtra
+package	getDoubleExtra
+package	getFloatExtra
+package	getIntExtra
+package	getLongExtra
+package	getPackage
+package	getResultExtras
+package	getStringArrayExtra
+package	getStringArrayListExtra
+package	getStringExtra
+package	hasAction
+package	hasCategory
+package	hasDataScheme
+package	hasExtra
+package	id
+package	isInitialStickyBroadcast
+package	isOrderedBroadcast
+package	isReceiverRegistered
+package	looper
+package	matchAction
+package	matches
+package	onReceive
+package	package
+package	priority
+package	putExtras
+package	putStringArrayListExtra
+package	putStringExtra
+package	register
+package	registerReceiver
+package	registered
+package	removeExtra
+package	result
+package	resultCode
+package	resultData
+package	resultExtras
+package	scheme
+package	sendBroadcast
+package	sendOrderedBroadcast
+package	setAction
+package	setBroadcastReceiversBackend
+package	setDataString
+package	setFlags
+package	setPackage
+package	setPriority
+package	setResult
+package	setResultCode
+package	setResultData
+package	setResultExtras
+package	toData
+package	unregister
+package	unregisterReceiver
+outside	BroadcastResult	
+outside	FakeBroadcasts	
+outside	FakeRegistration	
+outside	IntentData	
+outside	IntentFilterData	
+outside	PlatformBroadcastReceivers	
+outside	broadcast_receivers_backend	
+outside	deliver_broadcast	
+outside	is_receiver_registered	
+outside	set_broadcast_receivers_backend	

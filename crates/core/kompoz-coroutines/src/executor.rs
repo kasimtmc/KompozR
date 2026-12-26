@@ -378,6 +378,28 @@ impl Dispatcher {
         result
     }
 
+    /// What is ready runs before the next input event, as a platform's event loop runs the work dispatched to it
+    /// between two of its events (Compose for desktop's: each AWT event its own task on the EDT, `Dispatchers.Main`'s
+    /// work between them): a pointer input block launching its detectors on the first event has them waiting for
+    /// the second. Wakes of coroutines being polled further up (an event sent from inside one) are kept for later.
+    pub fn run_ready_between_events(&self) {
+        let mut busy = Vec::new();
+        loop {
+            let ready = std::mem::take(&mut *self.0.queue.ready.lock());
+            if ready.is_empty() {
+                break;
+            }
+            for (index, generation) in ready {
+                if self.0.is_polling(index, generation) {
+                    busy.push((index, generation));
+                } else {
+                    self.0.poll(index, generation);
+                }
+            }
+        }
+        self.0.queue.ready.lock().extend(busy);
+    }
+
     /// Whether a coroutine was woken and waits to be polled; on the web, or background work to be run (given by a draw,
     /// say, after the frame ran what was ready).
     pub fn has_ready(&self) -> bool {

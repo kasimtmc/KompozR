@@ -27,6 +27,19 @@ fun CurrentWindowAdaptiveInfoSample() {
     }
 }
 
+@Sample(collectFoldingFeaturesAsState)
+@Kompozable
+fun CollectFoldingFeaturesAsStateSample() {
+    // A foldable's folds and hinges (none elsewhere): the content kept off a hinge that separates the window.
+    val foldingFeatures by collectFoldingFeaturesAsState()
+    val separating = foldingFeatures.firstOrNull { it.isSeparating }
+    if (separating != null) {
+        Text("Two screens, split at ${separating.bounds}", Modifier.padding(16.dp))
+    } else {
+        Text("One screen", Modifier.padding(16.dp))
+    }
+}
+
 @Sample(currentWindowAdaptiveInfoV2)
 @Kompozable
 fun CurrentWindowAdaptiveInfoV2Sample() {

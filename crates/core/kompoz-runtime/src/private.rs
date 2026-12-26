@@ -70,9 +70,11 @@ pub trait Kompozable: Copy {
     fn __kz_new(self) -> Self::Builder;
 }
 
-/// `(&&Probe(f)).__kz_builder()`: the builder of a composable's marker, or a positional call of anything else
-/// callable (a function, `#[named]` ones taking the parameters without a default; a tuple struct; a variant).
-pub struct Probe<T>(pub T);
+/// `(&&Probe::<_, N>(f)).__kz_builder()`: the builder of a composable's marker, or a positional call of anything
+/// else callable (a function, `#[named]` ones taking the parameters without a default; a tuple struct; a variant)
+/// with the `N` arguments the call gives — (stage 20) each taken as the callee's parameter's type, so it coerces as
+/// in a call written plainly.
+pub struct Probe<T, const N: usize = 0>(pub T);
 
 pub trait ViaBuilder {
     type Builder;
@@ -82,23 +84,23 @@ pub trait ViaBuilder {
         Named(self.__kz_builder())
     }
 }
-impl<M: Kompozable> ViaBuilder for &Probe<M> {
+impl<M: Kompozable, const N: usize> ViaBuilder for &Probe<M, N> {
     type Builder = M::Builder;
     fn __kz_builder(&self) -> M::Builder {
         self.0.__kz_new()
     }
 }
 
-pub trait ViaFn {
+pub trait ViaFn<const N: usize> {
     type F;
-    fn __kz_builder(&self) -> Positional<Self::F, ()>;
+    fn __kz_builder(&self) -> Positional<Self::F, (), N>;
     /// A call with named arguments of what isn't a composable: an error from [`named`], as nothing is known of its
     /// parameters.
     fn __kz_named(&self) -> Self::F;
 }
-impl<F: Copy> ViaFn for Probe<F> {
+impl<F: Copy, const N: usize> ViaFn<N> for Probe<F, N> {
     type F = F;
-    fn __kz_builder(&self) -> Positional<F, ()> {
+    fn __kz_builder(&self) -> Positional<F, (), N> {
         Positional(self.0, ())
     }
     fn __kz_named(&self) -> F {
@@ -134,101 +136,123 @@ pub fn named<C: NamedCall>(call: C) -> C::Builder {
     call.__kz_open()
 }
 
-/// A call of a plain function, tuple struct or enum variant: the arguments in order.
-pub struct Positional<F, A>(F, A);
+/// A call of a plain function, tuple struct or enum variant of `N` arguments: the arguments in order, `A` those
+/// given so far. (stage 20) Each setter takes the callee's parameter's type (`F: FnOnce(A1, …, AN)` names them), so
+/// an argument coerces to it as in a plain call: `Some(Rc::new(|| …))` to an `Option<Rc<dyn Fn()>>`, `&String` to
+/// `&str`, a closure to a function pointer.
+pub struct Positional<F, A, const N: usize>(F, A);
 
-pub trait Push<V> {
-    type Out;
-    fn push(self, v: V) -> Self::Out;
-}
-
-pub trait CallWith<A> {
-    type Output;
-    fn call_with(self, a: A) -> Self::Output;
-}
-
-macro_rules! tuples {
-    ($($a:ident)*) => {
-        impl<V, $($a),*> Push<V> for ($($a,)*) {
-            type Out = ($($a,)* V,);
-            #[allow(non_snake_case)]
-            fn push(self, v: V) -> Self::Out {
-                let ($($a,)*) = self;
-                ($($a,)* v,)
-            }
-        }
-        impl<F: FnOnce($($a),*) -> R, R, $($a),*> CallWith<($($a,)*)> for F {
-            type Output = R;
-            #[allow(non_snake_case)]
-            fn call_with(self, a: ($($a,)*)) -> R {
-                let ($($a,)*) = a;
-                self($($a),*)
-            }
-        }
-    };
-}
-tuples!();
-tuples!(A1);
-tuples!(A1 A2);
-tuples!(A1 A2 A3);
-tuples!(A1 A2 A3 A4);
-tuples!(A1 A2 A3 A4 A5);
-tuples!(A1 A2 A3 A4 A5 A6);
-tuples!(A1 A2 A3 A4 A5 A6 A7);
-tuples!(A1 A2 A3 A4 A5 A6 A7 A8);
-tuples!(A1 A2 A3 A4 A5 A6 A7 A8 A9);
-tuples!(A1 A2 A3 A4 A5 A6 A7 A8 A9 A10);
-tuples!(A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11);
-
-macro_rules! positional_setters {
-    ($($m:ident $memo:ident $($some:ident)?),*) => {
+/// The setters of a call of `N` arguments: `[$all]` the callee's parameters' types; `[$given]` those set before
+/// the next setter, `[$next $rest]` the rest; `[$set $memo $some $none]` each setter's name and its twins'.
+macro_rules! positional {
+    ($n:literal; $($all:ident)*; $($names:tt)*) => {
+        positional!(@setters $n [$($all)*] [] [$($all)*] $($names)*);
         #[allow(non_snake_case)]
-        impl<F, A> Positional<F, A> {
-            $(
-                pub fn $m<V>(self, v: V) -> Positional<F, A::Out>
-                where
-                    A: Push<V>,
-                {
-                    Positional(self.0, self.1.push(v))
-                }
-                /// A memoized closure: nothing here keeps its identity.
-                pub fn $memo<K, V>(self, keys: K, v: V) -> Positional<F, A::Out>
-                where
-                    A: Push<V>,
-                {
-                    let _ = keys;
-                    Positional(self.0, self.1.push(v))
-                }
-                $(
-                    /// An argument written `Some(…)`: as any other here.
-                    pub fn $some<V>(self, v: V) -> Positional<F, A::Out>
-                    where
-                        A: Push<V>,
-                    {
-                        Positional(self.0, self.1.push(v))
-                    }
-                )?
-            )*
+        impl<F, $($all),*> Positional<F, ($($all,)*), $n> {
             #[track_caller]
-            pub fn __call(self) -> F::Output
+            pub fn __call<__R>(self) -> __R
             where
-                F: CallWith<A>,
+                F: FnOnce($($all),*) -> __R,
             {
-                self.0.call_with(self.1)
+                let ($($all,)*) = self.1;
+                (self.0)($($all),*)
             }
         }
     };
+    (@setters $n:literal [$($all:ident)*] [$($given:ident)*] [] $($names:tt)*) => {};
+    (@setters $n:literal [$($all:ident)*] [$($given:ident)*] [$next:ident $($rest:ident)*]
+        [$set:ident $memo:ident $some:ident $none:ident] $($names:tt)*) => {
+        #[allow(non_snake_case)]
+        impl<F, $($given),*> Positional<F, ($($given,)*), $n> {
+            pub fn $set<$next, $($rest,)* __R>(self, v: $next) -> Positional<F, ($($given,)* $next,), $n>
+            where
+                F: FnOnce($($all),*) -> __R,
+            {
+                let ($($given,)*) = self.1;
+                Positional(self.0, ($($given,)* v,))
+            }
+            /// A memoized closure: nothing here keeps its identity.
+            pub fn $memo<__K, $next, $($rest,)* __R>(self, keys: __K, v: $next) -> Positional<F, ($($given,)* $next,), $n>
+            where
+                F: FnOnce($($all),*) -> __R,
+            {
+                let _ = keys;
+                self.$set::<$next, $($rest,)* __R>(v)
+            }
+            /// An argument written `Some(…)`: as any other here (it coerces to the parameter's type).
+            pub fn $some<$next, $($rest,)* __R>(self, v: $next) -> Positional<F, ($($given,)* $next,), $n>
+            where
+                F: FnOnce($($all),*) -> __R,
+            {
+                self.$set::<$next, $($rest,)* __R>(v)
+            }
+            /// An argument written `None`: as any other here (the parameter's own `None`).
+            pub fn $none<$next, $($rest,)* __R>(self, v: $next) -> Positional<F, ($($given,)* $next,), $n>
+            where
+                F: FnOnce($($all),*) -> __R,
+            {
+                self.$set::<$next, $($rest,)* __R>(v)
+            }
+            positional!(@last [$($rest)*] $set $memo [$next $($rest)*] [$($all)*] [$($given)*] $n);
+        }
+        positional!(@setters $n [$($all)*] [$($given)* $next] [$($rest)*] $($names)*);
+    };
+    // (the last argument: a closure there is the trailing one, `__last`, as a builder's)
+    (@last [] $set:ident $memo:ident [$next:ident] [$($all:ident)*] [$($given:ident)*] $n:literal) => {
+        pub fn __last<$next, __R>(self, v: $next) -> Positional<F, ($($given,)* $next,), $n>
+        where
+            F: FnOnce($($all),*) -> __R,
+        {
+            self.$set::<$next, __R>(v)
+        }
+        /// A memoized closure: nothing here keeps its identity.
+        pub fn __kz_memo___last<__K, $next, __R>(self, keys: __K, v: $next) -> Positional<F, ($($given,)* $next,), $n>
+        where
+            F: FnOnce($($all),*) -> __R,
+        {
+            let _ = keys;
+            self.$set::<$next, __R>(v)
+        }
+    };
+    (@last [$($rest:ident)+] $set:ident $memo:ident [$($ignored:ident)*] [$($all:ident)*] [$($given:ident)*] $n:literal) => {};
 }
-positional_setters!(
-    __arg0 __kz_memo___arg0 __kz_some___arg0, __arg1 __kz_memo___arg1 __kz_some___arg1,
-    __arg2 __kz_memo___arg2 __kz_some___arg2, __arg3 __kz_memo___arg3 __kz_some___arg3,
-    __arg4 __kz_memo___arg4 __kz_some___arg4, __arg5 __kz_memo___arg5 __kz_some___arg5,
-    __arg6 __kz_memo___arg6 __kz_some___arg6, __arg7 __kz_memo___arg7 __kz_some___arg7,
-    __arg8 __kz_memo___arg8 __kz_some___arg8, __arg9 __kz_memo___arg9 __kz_some___arg9,
-    __arg10 __kz_memo___arg10 __kz_some___arg10, __arg11 __kz_memo___arg11 __kz_some___arg11,
-    // (what goes to `__last` is a closure: no `Some(…)` twin)
-    __last __kz_memo___last
-);
+
+/// The setters' names, in order: the `k`th argument's and its twins'.
+macro_rules! positional_arities {
+    ($($n:literal: $($all:ident)*;)*) => {
+        $(
+            positional!($n; $($all)*;
+                [__arg0 __kz_memo___arg0 __kz_some___arg0 __kz_none___arg0]
+                [__arg1 __kz_memo___arg1 __kz_some___arg1 __kz_none___arg1]
+                [__arg2 __kz_memo___arg2 __kz_some___arg2 __kz_none___arg2]
+                [__arg3 __kz_memo___arg3 __kz_some___arg3 __kz_none___arg3]
+                [__arg4 __kz_memo___arg4 __kz_some___arg4 __kz_none___arg4]
+                [__arg5 __kz_memo___arg5 __kz_some___arg5 __kz_none___arg5]
+                [__arg6 __kz_memo___arg6 __kz_some___arg6 __kz_none___arg6]
+                [__arg7 __kz_memo___arg7 __kz_some___arg7 __kz_none___arg7]
+                [__arg8 __kz_memo___arg8 __kz_some___arg8 __kz_none___arg8]
+                [__arg9 __kz_memo___arg9 __kz_some___arg9 __kz_none___arg9]
+                [__arg10 __kz_memo___arg10 __kz_some___arg10 __kz_none___arg10]
+                [__arg11 __kz_memo___arg11 __kz_some___arg11 __kz_none___arg11]
+            );
+        )*
+    };
+}
+positional_arities! {
+    0: ;
+    1: A1;
+    2: A1 A2;
+    3: A1 A2 A3;
+    4: A1 A2 A3 A4;
+    5: A1 A2 A3 A4 A5;
+    6: A1 A2 A3 A4 A5 A6;
+    7: A1 A2 A3 A4 A5 A6 A7;
+    8: A1 A2 A3 A4 A5 A6 A7 A8;
+    9: A1 A2 A3 A4 A5 A6 A7 A8 A9;
+    10: A1 A2 A3 A4 A5 A6 A7 A8 A9 A10;
+    11: A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11;
+    12: A1 A2 A3 A4 A5 A6 A7 A8 A9 A10 A11 A12;
+}
 
 /// `(&&&EqProbe::<T>::new()).__kz_eq()`: how a composable's arguments of type `T` compare (what makes it
 /// skippable), as Compose's strong skipping compares them: by `==` if `T` has it, else by instance if `T` is a
@@ -281,6 +305,17 @@ pub trait Instance {
 impl<T: ?Sized> Instance for Rc<T> {
     fn same_instance(&self, other: &Self) -> bool {
         Rc::ptr_eq(self, other)
+    }
+}
+/// (stage 20) An `Option` of a shared handle (`Option<Rc<dyn Fn()>>`, Kotlin's nullable lambda): both `None`, or the
+/// same instance.
+impl<T: Instance> Instance for Option<T> {
+    fn same_instance(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Some(a), Some(b)) => a.same_instance(b),
+            (None, None) => true,
+            _ => false,
+        }
     }
 }
 impl<T: ?Sized> Instance for std::rc::Weak<T> {
@@ -405,6 +440,15 @@ impl<T> KeyFallback for KeyProbe<'_, T> {
     fn __kz_key(&self) -> Unequal {
         Unequal
     }
+}
+
+/// (stage 20) An argument written `Some(Rc::new(<closure>))` (`Arc`'s too) given to a rewritten call, memoized by
+/// what the closure captures (`keys`): the `Option` kept from the last composition of this place while they are
+/// the same (one `Rc`, which a composable taking it compares by instance: Compose's remembered nullable lambda),
+/// `value` when they change, or outside a composition.
+#[track_caller]
+pub fn memo_value<K: Keys + 'static, T: Clone + 'static>(keys: K, value: T) -> T {
+    crate::remember::memo_value_at(Location::caller(), keys, value)
 }
 
 /// The identity of a closure passed where it is kept (a restartable composable's closure parameter, a

@@ -602,10 +602,7 @@ pub fn same_class(
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     let b: ::std::string::String = ::core::convert::Into::into(b);
-    ::kompoz::runtime::named_args!({
-        KClass::of_value(&*a) == KClass::of_value(&b)
-            && KClass::of_value(&b) == KClass::of_type::<::std::string::String>()
-    })
+    :: kompoz :: runtime :: named_args ! ({ { KClass :: of_value (& * a) } == { KClass :: of_value (& b) } && { KClass :: of_value (& b) } == KClass :: of_type :: < :: std :: string :: String > () })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 # [:: kompoz :: runtime :: named (pub trait I32ThenExt)]

@@ -515,10 +515,7 @@ fn build_apk(root: &Path, a: &Apk) -> Result<u64, String> {
             args.extend(["--bridges", &bridges]);
         }
     }
-    // (the tool's Gradle project for an app of this workspace takes the app's folder for the workspace: the target
-    // directory named, the workspace's, where cargo-ndk puts the library)
-    let target_dir = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| root.join("target"), Into::into);
-    crate::tool::run_with(root, "package", &args, &[("CARGO_TARGET_DIR", target_dir.as_os_str())])?;
+    crate::tool::run(root, "package", &args)?;
     let apks: Vec<_> = fs::read_dir(&out)
         .map_err(|e| format!("{}: {e}", out.display()))?
         .filter_map(|e| e.ok().map(|e| e.path()))

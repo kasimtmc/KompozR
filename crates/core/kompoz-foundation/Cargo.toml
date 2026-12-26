@@ -38,6 +38,10 @@ name = "window_insets"
 harness = false
 
 [[test]]
+name = "window_chrome"
+harness = false
+
+[[test]]
 name = "gestures"
 harness = false
 
@@ -143,6 +147,10 @@ harness = false
 
 [[test]]
 name = "desktop"
+harness = false
+
+[[test]]
+name = "text_context_menu"
 harness = false
 
 [[test]]

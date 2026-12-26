@@ -50,7 +50,7 @@ struct Counts {
 
 /// A JUnit report's suite: its name and its counts.
 fn suite(text: &str) -> Result<(String, Counts), String> {
-    let root = crate::xml::parse(text)?;
+    let root = kompoz_api_index::xml::parse(text)?;
     if root.name != "testsuite" {
         return Err(format!("a JUnit report's root is <{}>", root.name));
     }

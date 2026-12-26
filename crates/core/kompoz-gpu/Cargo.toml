@@ -10,6 +10,10 @@ repository.workspace = true
 [package.metadata.kompoz]
 part = "core"
 
+# (stage 20) The kompoz tool's prebuilt packages it needs, by platform (`kompoz add` installs them)
+[package.metadata.kompoz.prebuilt]
+windows = ["lavapipe", "vulkan-loader"]
+
 # (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
 # `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
 [[package.metadata.kompoz.system]]
@@ -24,7 +28,18 @@ name = "Vulkan loader"
 platforms = ["windows"]
 files = ["vulkan-1.dll"]
 required = false
+license = "Apache-2.0"
+shipped = "vulkan-loader"
 note = "Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe"
+
+[[package.metadata.kompoz.system]]
+name = "Mesa's lavapipe"
+platforms = ["windows"]
+files = ["vulkan_lvp.dll"]
+required = false
+license = "MIT AND Apache-2.0 WITH LLVM-exception AND Zlib AND BSD-3-Clause"
+shipped = "lavapipe"
+note = "Vulkan on the CPU where the computer has no Vulkan driver (with LLVM, zlib, Zstandard); kompoz windows-dist ships it"
 
 [lints]
 workspace = true

@@ -752,6 +752,22 @@ impl Hwnd {
         }
     }
 
+    /// (stage 20) Its extended styles alone changed (what needs no frame recomputed: WS_EX_TRANSPARENT's, as a
+    /// transparent window lets the pointer through or takes it again).
+    pub fn set_ex_style(self, ex_style: WINDOW_EX_STYLE) {
+        // SAFETY: see the module's notes on handles.
+        unsafe { SetWindowLongPtrW(self.raw(), GWL_EXSTYLE, ex_style.0 as isize) };
+    }
+
+    /// (stage 20) A layered window's alpha for all of it (`SetLayeredWindowAttributes` with LWA_ALPHA): 255 shows its
+    /// content as it is drawn (a window made layered only for WS_EX_TRANSPARENT's hit testing).
+    pub fn set_layered_alpha(self, alpha: u8) {
+        use ::windows::Win32::Foundation::COLORREF;
+        use ::windows::Win32::UI::WindowsAndMessaging::{LWA_ALPHA, SetLayeredWindowAttributes};
+        // SAFETY: see the module's notes on handles.
+        let _ = unsafe { SetLayeredWindowAttributes(self.raw(), COLORREF(0), alpha, LWA_ALPHA) };
+    }
+
     /// The window's size with its frame for a client area of `width` × `height` at `dpi`, with its styles.
     pub fn frame_size(self, width: i32, height: i32, dpi: u32) -> (i32, i32) {
         frame_size(self.style(), self.ex_style(), width, height, dpi)
@@ -934,6 +950,36 @@ impl Hwnd {
         .is_ok()
     }
 
+    /// (stage 20) DWM's frame extended over its whole client area (`DwmExtendFrameIntoClientArea`, margins of -1:
+    /// what a system backdrop shows behind), or back to none of it.
+    pub fn extend_frame(self, whole: bool) -> bool {
+        let m = if whole { -1 } else { 0 };
+        let margins = ::windows::Win32::UI::Controls::MARGINS {
+            cxLeftWidth: m,
+            cxRightWidth: m,
+            cyTopHeight: m,
+            cyBottomHeight: m,
+        };
+        // SAFETY: the margins live through the call.
+        unsafe { ::windows::Win32::Graphics::Dwm::DwmExtendFrameIntoClientArea(self.raw(), &margins) }.is_ok()
+    }
+
+    /// (stage 20) A DWM attribute read back (a `u32`'s); none where DWM doesn't know it.
+    pub fn dwm_attribute(self, attribute: u32) -> Option<u32> {
+        let mut value = 0u32;
+        // SAFETY: `value` is written, its size said.
+        unsafe {
+            ::windows::Win32::Graphics::Dwm::DwmGetWindowAttribute(
+                self.raw(),
+                DWMWINDOWATTRIBUTE(attribute as i32),
+                &mut value as *mut u32 as *mut c_void,
+                std::mem::size_of::<u32>() as u32,
+            )
+        }
+        .ok()
+        .map(|()| value)
+    }
+
     /// Its icons (WM_SETICON: the small one of its caption and Alt+Tab's list, the big one of the taskbar's button)
     /// (kept by the caller while the window shows them); none: the class's.
     pub fn set_icons(self, small: Option<&Icon>, big: Option<&Icon>) {
@@ -1064,10 +1110,17 @@ impl Cursor {
         unsafe { LoadCursorW(None, id) }.ok().map(Cursor)
     }
 
-    /// The cursor shown (until the mouse moves into another window's area that sets its own).
+    /// (stage 20) No cursor at all (`SetCursor(NULL)`: the pointer hidden over the window that sets it).
+    pub fn hidden() -> Cursor {
+        Cursor(HCURSOR::default())
+    }
+
+    /// The cursor shown (until the mouse moves into another window's area that sets its own); none for
+    /// [`Cursor::hidden`].
     pub fn show(self) {
-        // SAFETY: a cursor loaded from the system, never destroyed.
-        unsafe { SetCursor(Some(self.0)) };
+        let cursor = (!self.0.is_invalid()).then_some(self.0);
+        // SAFETY: a cursor loaded from the system, never destroyed, or none.
+        unsafe { SetCursor(cursor) };
     }
 }
 

@@ -70,6 +70,7 @@ pub const KEY_RELEASE: c_int = 3;
 pub const FOCUS_IN: c_int = 9;
 pub const FOCUS_OUT: c_int = 10;
 pub const EXPOSE: c_int = 12;
+pub const DESTROY_NOTIFY: c_int = 17;
 pub const CONFIGURE_NOTIFY: c_int = 22;
 pub const PROPERTY_NOTIFY: c_int = 28;
 pub const SELECTION_CLEAR: c_int = 29;
@@ -155,6 +156,14 @@ pub const XC_SB_H_DOUBLE_ARROW: c_uint = 108;
 pub const XC_SB_V_DOUBLE_ARROW: c_uint = 116;
 pub const XC_WATCH: c_uint = 150;
 pub const XC_XTERM: c_uint = 152;
+pub const XC_BOTTOM_LEFT_CORNER: c_uint = 12;
+pub const XC_BOTTOM_RIGHT_CORNER: c_uint = 14;
+pub const XC_BOTTOM_SIDE: c_uint = 16;
+pub const XC_LEFT_SIDE: c_uint = 70;
+pub const XC_RIGHT_SIDE: c_uint = 96;
+pub const XC_TOP_LEFT_CORNER: c_uint = 134;
+pub const XC_TOP_RIGHT_CORNER: c_uint = 136;
+pub const XC_TOP_SIDE: c_uint = 138;
 
 // The input method's styles and lookups.
 const XIM_PREEDIT_CALLBACKS: c_ulong = 0x0002;
@@ -512,6 +521,18 @@ struct XImage {
     f: [*mut c_void; 6],
 }
 
+/// (stage 20) `XColor`: a cursor's colors (an empty cursor's: unused).
+#[repr(C)]
+#[derive(Default)]
+struct XColor {
+    pixel: c_ulong,
+    red: c_ushort,
+    green: c_ushort,
+    blue: c_ushort,
+    flags: c_char,
+    pad: c_char,
+}
+
 /// `XRectangle`.
 #[repr(C)]
 struct XRectangle {
@@ -843,6 +864,7 @@ struct X11Functions {
         unsafe extern "C" fn(D, Window, Window, c_int, c_int, *mut c_int, *mut c_int, *mut Window) -> Bool,
     define_cursor: unsafe extern "C" fn(D, Window, Cursor) -> c_int,
     create_font_cursor: unsafe extern "C" fn(D, c_uint) -> Cursor,
+    create_pixmap_cursor: unsafe extern "C" fn(D, Pixmap, Pixmap, *mut XColor, *mut XColor, c_uint, c_uint) -> Cursor,
     free_cursor: unsafe extern "C" fn(D, Cursor) -> c_int,
     set_selection_owner: unsafe extern "C" fn(D, Atom, Window, Time) -> c_int,
     get_selection_owner: unsafe extern "C" fn(D, Atom) -> Window,
@@ -1018,6 +1040,7 @@ impl Xlib {
                 translate_coordinates: function(l, c"XTranslateCoordinates")?,
                 define_cursor: function(l, c"XDefineCursor")?,
                 create_font_cursor: function(l, c"XCreateFontCursor")?,
+                create_pixmap_cursor: function(l, c"XCreatePixmapCursor")?,
                 free_cursor: function(l, c"XFreeCursor")?,
                 set_selection_owner: function(l, c"XSetSelectionOwner")?,
                 get_selection_owner: function(l, c"XGetSelectionOwner")?,

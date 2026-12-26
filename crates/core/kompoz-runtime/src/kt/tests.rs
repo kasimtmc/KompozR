@@ -66,6 +66,10 @@ fn templates_nulls_and_collections() {
     assert_eq!(template!(("x", 1)), "(x, 1)");
     assert_eq!(template!((1, 2.0f32, 'c')), "(1, 2.0, c)");
     assert_eq!(template!(Vec::<i32>::new()), "[]");
+    // (a path as Java's File/Path writes it, alone and in a list)
+    let path = std::path::PathBuf::from("/tmp/a b.txt");
+    assert_eq!(template!("from ", path), "from /tmp/a b.txt");
+    assert_eq!(template!(vec![path.clone()]), "[/tmp/a b.txt]");
     // (a Display type of another crate: its Display, in a template; in a list through KtDisplay)
     struct Other;
     impl std::fmt::Display for Other {
@@ -364,6 +368,23 @@ fn collection_functions() {
 }
 
 #[test]
+fn array_list_constructors_are_javas() {
+    // `ArrayList()`, `ArrayList(16)`, `ArrayList(elements)`: a new object each, a copy of the elements given.
+    let empty: MutableList<String> = ArrayList(());
+    assert!(empty.is_empty());
+    let sized: MutableList<i32> = ArrayList(16);
+    assert!(sized.is_empty());
+    let xs = mutable_list_of([1, 2]);
+    let copy = ArrayList(&xs);
+    copy.add(3);
+    assert!(!copy.same(&xs));
+    assert_eq!((xs.to_vec(), copy.to_vec()), (vec![1, 2], vec![1, 2, 3]));
+    assert_eq!(ArrayList(&vec!["a"]).to_vec(), ["a"]);
+    assert_eq!(ArrayList(&set_of([2, 1, 2])).to_vec(), [2, 1]);
+    assert_eq!(thrown(|| drop(ArrayList::<i32>(-1))), "IllegalArgumentException: Illegal Capacity: -1");
+}
+
+#[test]
 fn mutable_collections_are_one_object_shared() {
     // A function given the list changes the caller's; two holders see one object; `==` the elements, `same` the object.
     fn drop_first(xs: MutableList<i32>) -> i32 {
@@ -570,6 +591,12 @@ fn numbers_and_math() {
     assert_eq!(sqrt(16f32), 4.0f32);
     assert!((sin(PI / 2.0) - 1.0).abs() < 1e-12);
     assert_eq!(sign(-3.0f32), -1.0);
+    // (Int's and Long's `sign` and `absoluteValue`: an Int, and MIN_VALUE its own absolute value, as Kotlin's)
+    {
+        use super::math::KtInteger;
+        assert_eq!(((-3).sign(), 7.sign(), 0.sign(), (-9i64).sign(), i64::MAX.sign()), (-1, 1, 0, -1, 1));
+        assert_eq!(((-4).absolute_value(), (-4i64).absolute_value(), i32::MIN.absolute_value()), (4, 4, i32::MIN));
+    }
     assert!((2f32.pow(3.0) - 8.0).abs() < 1e-5); // (Miri adds its noise to powf)
     assert_eq!(to_char(65), 'A');
 }

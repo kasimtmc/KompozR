@@ -197,6 +197,15 @@ impl Gen<'_, '_> {
 
     /// Whether a value of type `ty` has the user's operator function `kotlin` (its class's member, or an extension
     /// of the file for its type).
+    /// (stage 20) Whether an API type (not the user's) has the assignment operator `kotlin` (`plusAssign`,
+    /// `minusAssign`) as a method: `prefs -= KEY` of DataStore's `MutablePreferences` is its `minusAssign(KEY)`, on a
+    /// `val` too, as Kotlin's.
+    pub(crate) fn api_assign_operator(&self, ty: &Ty, kotlin: &str) -> bool {
+        let Some(owner) = ty.non_null().owner().map(|o| o.to_string()) else { return false };
+        self.user_class_rust(&owner).is_none()
+            && members_of(&owner, kotlin).any(|i| i.kind == crate::index::Kind::Method && i.params.len() == 1)
+    }
+
     pub(crate) fn has_operator(&self, ty: &Ty, kotlin: &str) -> bool {
         self.operator_ret(ty, kotlin).is_some()
     }
@@ -281,7 +290,7 @@ impl Gen<'_, '_> {
         }
         let (assign, plain) = assign_operators(op)?;
         let ty = self.peek_ty(target);
-        if self.has_operator(&ty, assign) {
+        if self.has_operator(&ty, assign) || self.api_assign_operator(&ty, assign) {
             let call = self.operator_call(target, assign, &[value], loc).ts;
             return Some(quote_spanned!(span=> #call;));
         }

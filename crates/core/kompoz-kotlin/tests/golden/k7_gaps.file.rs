@@ -4491,9 +4491,9 @@ pub fn local_names() -> ::std::string::String {
         let l = LocalNamesLocal(3);
         let p = LocalNamesPair2(1, 2);
         return ::kompoz::runtime::kt::template!(
-            ::core::option::Option::map(KClass::of_value(&l).simple_name(), ::std::string::String::from),
+            ::core::option::Option::map({ KClass::of_value(&l) }.simple_name(), ::std::string::String::from),
             " ",
-            ::core::option::Option::map(KClass::of_value(&p).simple_name(), ::std::string::String::from),
+            ::core::option::Option::map({ KClass::of_value(&p) }.simple_name(), ::std::string::String::from),
             " ",
             ::core::option::Option::map(
                 KClass::of_type::<LocalNamesLocal>()
@@ -4706,10 +4706,12 @@ pub fn generic_local_name<T: ::core::clone::Clone + 'static>(v: T) -> ::std::str
     ::kompoz::runtime::named_args!(types(GenericLocalNameWrap(r)), {
         return ::kompoz::runtime::kt::elvis(
             ::core::option::Option::map(
-                KClass::of_value(&{
-                    let __kz_made: GenericLocalNameWrap<T> = GenericLocalNameWrap(v.clone());
-                    __kz_made
-                })
+                {
+                    KClass::of_value(&{
+                        let __kz_made: GenericLocalNameWrap<T> = GenericLocalNameWrap(v.clone());
+                        __kz_made
+                    })
+                }
                 .simple_name(),
                 ::std::string::String::from,
             ),

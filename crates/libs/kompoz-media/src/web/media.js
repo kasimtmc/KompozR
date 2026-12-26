@@ -88,9 +88,11 @@ class WebMedia {
             m.ready = true;
             const d = v.duration;
             const sound = v.mozHasAudio !== undefined ? v.mozHasAudio : v.audioTracks ? v.audioTracks.length > 0 : null;
+            // (the tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: the records
+            // are handed on in their order, so the session is never ready without them)
+            this.mediaTracks(m, rec);
             rec("ready", Number.isFinite(d) && d > 0 ? Math.round(d * 1000) : 0, this.mediaWidth(m), this.mediaHeight(m),
                 sound === null ? "" : sound ? 1 : 0, "");
-            this.mediaTracks(m, rec);
             this.mediaAudio(m);
             settle();
         };
@@ -1168,7 +1170,7 @@ class WebMedia {
             w.onmessage = (e) => this.remoteMessage(dw, e.data);
             w.onerror = (e) => this.remoteBroken(dw, (e && e.message) || "the worker failed");
             // (a cross-origin isolated page's worker decodes on threads: the threaded module beside this script —
-            // `cargo xtask web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
+            // `kompoz web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
             const threads = self.crossOriginIsolated ? new URL("decoder-threads.wasm", import.meta.url).href : null;
             w.postMessage({ init: true, module: this.glue.module, threads, cores: navigator.hardwareConcurrency || 1 });
             this.dw = dw;

@@ -480,3 +480,64 @@ fn a_resize_the_window_manager_paces_waits_for_the_apps_frame() {
     p.display().sync();
     assert_eq!(d.query_sync_counter(counter), Some(value));
 }
+
+/// (stage 20) An XSETTINGS manager's mouse settings: read as it takes its selection (its MANAGER message), followed
+/// as it changes them (its property), let go as it goes (its window destroyed); each change a MetricsChanged and the
+/// view configuration's double tap timeout. Where the desktop has a manager of its own already (xsettingsd, kwin's
+/// Xwayland here) it isn't displaced: its settings are only seen read (CI's Xvfb has none: the test plays it).
+#[test]
+fn an_xsettings_managers_mouse_settings_are_read_and_followed() {
+    use crate::linux::pointer_settings::xsettings;
+    if !enabled() {
+        return;
+    }
+    let mut p = platform();
+    let manager = Display::open().expect("a second connection");
+    let selection = manager.intern_atom(&format!("_XSETTINGS_S{}", manager.screen()));
+    let desktops = manager.selection_owner(selection);
+    if desktops != NONE {
+        assert_eq!(p.xsettings_owner, desktops, "the desktop's manager followed");
+        let property = manager.property(desktops, manager.intern_atom("_XSETTINGS_SETTINGS"), false);
+        let read = property.and_then(|p| crate::linux::pointer_settings::parse_xsettings(&p.bytes));
+        assert!(read.is_some(), "its settings read");
+        eprintln!("the desktop's XSETTINGS manager: {read:?}");
+        return;
+    }
+    let settings = manager.intern_atom("_XSETTINGS_SETTINGS");
+    let window = manager.create_window(10, 10, 0).expect("a window");
+    let set = |ms: i32| {
+        let bytes = xsettings(false, &[("Net/ThemeName", Err("Adwaita")), ("Net/DoubleClickTime", Ok(ms))]);
+        manager.set_property_8(window, settings, settings, &bytes);
+        manager.flush();
+    };
+    // Until each change is told: the metrics changed, the view configuration's timeout it.
+    let told = |p: &mut X11Platform, ms: i64| {
+        let deadline = sys::monotonic_now() + 5_000_000_000;
+        while sys::monotonic_now() < deadline {
+            p.wait(Some(Duration::from_millis(20)));
+            p.pump();
+            let metrics = p.take_events().iter().any(|(_, e)| *e == Event::MetricsChanged);
+            if metrics && p.desktop.view_configuration(1.0).double_tap_timeout_millis() == ms {
+                return true;
+            }
+        }
+        false
+    };
+    set(450);
+    manager.set_selection_owner(selection, window, ffi::CURRENT_TIME);
+    let root = manager.root();
+    manager.send_client_message(
+        root,
+        root,
+        manager.intern_atom("MANAGER"),
+        [ffi::CURRENT_TIME as c_long, selection as c_long, window as c_long, 0, 0],
+        ffi::STRUCTURE_NOTIFY_MASK,
+    );
+    manager.flush();
+    assert!(told(&mut p, 450), "the manager's coming told");
+    set(620);
+    assert!(told(&mut p, 620), "its change followed");
+    manager.destroy_window(window);
+    manager.flush();
+    assert!(told(&mut p, 400), "its going: the desktops' 400 ms");
+}

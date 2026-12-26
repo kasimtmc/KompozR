@@ -389,7 +389,41 @@ pub(super) unsafe extern "C" fn on_element_added(_: Ptr, _: Ptr, element: Ptr, d
                 sh.apply_variant_locked(&mut s, -1);
             }
         }
+        if name == "urisourcebin" {
+            decoders_follow_their_parent(f, element);
+        }
         watch_decoders(f, element, data);
+    }
+}
+
+/// The decodebin3 beside a urisourcebin just added (its uridecodebin3's) brought to the state its parent is going
+/// to, before the source streams. uridecodebin3 adds and starts its source in its own change to PAUSED, before its
+/// children's: the source's thread could add decodebin3's input (its `identity`) while decodebin3 was still in
+/// READY, the input then synced to READY only — its pad flushing, the stream's start, caps and segment decodebin3
+/// hands it on lost, the stream never selected and the open stalled with neither media nor an error (more often
+/// the shorter the file and the busier the machine).
+///
+/// # Safety
+/// A live element.
+unsafe fn decoders_follow_their_parent(f: &Functions, source_bin: Ptr) {
+    // SAFETY: the caller's; the parent and each child are got with a reference of ours, released here.
+    unsafe {
+        let parent = (f.gst_object_get_parent)(source_bin);
+        if parent.is_null() {
+            return;
+        }
+        if factory_name(f, parent) == "uridecodebin3" {
+            for i in 0..(f.gst_child_proxy_get_children_count)(parent) {
+                let child = (f.gst_child_proxy_get_child_by_index)(parent, i);
+                if !child.is_null() {
+                    if factory_name(f, child) == "decodebin3" {
+                        (f.gst_element_sync_state_with_parent)(child);
+                    }
+                    (f.gst_object_unref)(child);
+                }
+            }
+        }
+        (f.gst_object_unref)(parent);
     }
 }
 

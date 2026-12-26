@@ -4,8 +4,8 @@
 //! ([`settings`](super::settings) makes them the app's) and followed as they change — a thread of its own waits on
 //! the registry's keys (`RegNotifyChangeKeyValue`: the theme's, DWM's, the accent's, the text size's, the desktop's)
 //! and tells the platform's own window, which also hears the system's broadcasts (WM_SETTINGCHANGE,
-//! WM_DWMCOLORIZATIONCOLORCHANGED). (Stage 20 U2: the wallpaper's colors are the library kompoz-wallpaper-colors'.)
-//! The registry rather
+//! WM_DWMCOLORIZATIONCOLORCHANGED). (Stage 20 U2: the wallpaper's colors are the library
+//! kompoz-wallpaper-color-scheme'.) The registry rather
 //! than WinRT's UISettings (the stage's decision: no WinRT runtime to activate, the same keys Windows' own frames
 //! read, and wine has them).
 //!
@@ -13,7 +13,8 @@
 //! font scale, high contrast the media (`UiMediaScope::high_contrast`), the animations the motion duration scale (0
 //! when off: they end at once), the mouse's and the caret's the view configuration, the accent the dynamic tonal
 //! palette (as Linux's portal accent); "intl" the language read again (the
-//! metrics; Windows' `GetUserDefaultLocaleName` is asked each time), WM_TIMECHANGE the system's time zone forgotten
+//! metrics; Windows' `GetUserDefaultLocaleName` is asked each time) and the user's 12/24-hour clock (its time
+//! format asked again), WM_TIMECHANGE the system's time zone forgotten
 //! (read again as it is next asked). `KOMPOZ_NO_DESKTOP_ACCENT`: no accent (shots the same on every machine).
 
 #![allow(unsafe_code)]
@@ -66,6 +67,7 @@ fn read_raw() -> RawSettings {
         colorization_color: sys::user_dword(DWM, "ColorizationColor"),
         color_prevalence: sys::user_dword(DWM, "ColorPrevalence"),
         text_scale_factor: sys::user_dword(ACCESSIBILITY, "TextScaleFactor"),
+        enable_transparency: sys::user_dword(PERSONALIZE, "EnableTransparency"),
         high_contrast: high_contrast(),
         client_area_animation: spi_bool(wm::SPI_GETCLIENTAREAANIMATION),
         pointer: pointer_settings(),
@@ -383,8 +385,12 @@ impl Desktop {
     }
 
     /// WM_SETTINGCHANGE (`name` its area's): all read again (Windows says which parameter or area changed only now
-    /// and then; reading is cheap); "intl" the metrics (the language).
+    /// and then; reading is cheap); "intl" the metrics (the language) and the user's clock (its time format, asked
+    /// again as it is next read: what shows times hears of it).
     pub(super) fn setting_changed(&self, name: Option<&str>) -> Changes {
+        if name == Some("intl") {
+            kompoz_runtime::environment::set_system_24_hour_format(None);
+        }
         let mut changes = self.read_again();
         changes.metrics |= self.following.get() && name == Some("intl");
         changes
@@ -415,6 +421,11 @@ impl Desktop {
 
     pub(super) fn high_contrast(&self) -> bool {
         self.settings.borrow().high_contrast
+    }
+
+    /// (stage 20) The system's transparency effects on (and not high contrast): a window's backdrop shows.
+    pub(super) fn transparency_effects(&self) -> bool {
+        self.settings.borrow().transparency_effects
     }
 
     #[cfg(test)]

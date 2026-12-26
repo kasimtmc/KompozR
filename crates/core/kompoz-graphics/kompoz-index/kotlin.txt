@@ -835,6 +835,28 @@ item	Shadow	Shadow	Function	shadow			None	Shadow	NAMED|REACHABLE
 param	color	color	Color	rust	DefaultShadowColor	0
 param	offset	offset	Offset	rust	Offset::Zero	0
 param	blur_radius	blurRadius	f32	rust	0.0	0
+item	Shadow	ShapeShadow	Function	shadow			None	ShapeShadow	NAMED|REACHABLE
+param	radius	radius	Dp	none		0
+param	color	color	Color	rust	Color::Black	0
+param	spread	spread	Dp	rust	Dp(0.0)	0
+param	offset	offset	DpOffset	rust	DpOffset::Zero	0
+param	alpha	alpha	f32	rust	1.0	0
+param	blend_mode	blendMode	BlendMode	rust	BlendMode::SrcOver	0
+item	Shadow	shape_shadow_of_brush	Function	shadow			None	ShapeShadow	NAMED|REACHABLE
+param	radius	radius	Dp	none		0
+param	brush	brush	Brush	none		0
+param	spread	spread	Dp	rust	Dp(0.0)	0
+param	offset	offset	DpOffset	rust	DpOffset::Zero	0
+param	alpha	alpha	f32	rust	1.0	0
+param	blend_mode	blendMode	BlendMode	rust	BlendMode::SrcOver	0
+item	ShapeShadow	new	Function	shadow	ShapeShadow		None	ShapeShadow	REACHABLE
+param	radius	radius	Dp	none		0
+param	spread	spread	Dp	none		0
+param	offset	offset	DpOffset	none		0
+param	color	color	Color	none		0
+param	brush	brush	Option<Brush>	none		0
+param	alpha	alpha	f32	none		0
+param	blend_mode	blendMode	BlendMode	none		0
 item	Size	Size	Function	geometry			None	Size	CONST|REACHABLE
 param	width	width	f32	none		0
 param	height	height	f32	none		0
@@ -1056,6 +1078,7 @@ field	allowAnimation	allow_animation	image::sample	ImageRequestSize	bool
 field	allowHdr	allow_hdr	image::sample	ImageRequestSize	bool
 item	alpha	alpha	Method	color	Color		Value	f32	CONST|REACHABLE
 field	alpha	alpha	shadow	Shadow	f32
+field	alpha	alpha	shadow	ShapeShadow	f32
 item	alphaFromArgb	alpha_from_argb	Function	material_color::utils::color_utils			None	i32	REACHABLE
 param	argb	argb	u32	none		0
 field	alternativeImagePrimaries	alternative_image_primaries	image::gainmap	Gainmap	Option<GainmapPrimaries>
@@ -1163,6 +1186,7 @@ param	mode	mode	BlendMode	none		0
 field	blendMode	blend_mode	brush	CompositeShaderBrush	BlendMode
 item	blendMode	blend_mode	Method	brush	Shader		Ref	BlendMode	REACHABLE
 field	blendMode	blend_mode	shadow	Shadow	BlendMode
+field	blendMode	blend_mode	shadow	ShapeShadow	BlendMode
 item	blue	blue	Method	color	Color		Value	f32	CONST|REACHABLE
 item	blue	blue	Property	colorimetry	HdrMetadata		Ref	(f32, f32)	REACHABLE
 item	blueFromArgb	blue_from_argb	Function	material_color::utils::color_utils			None	i32	REACHABLE
@@ -1189,6 +1213,7 @@ item	bounds	bounds	Method	brush	Vertices		Ref	Rect	REACHABLE
 item	bounds	bounds	Method	path::outline	Outline		Ref	Rect	
 field	brush	brush	brush	BorderStroke	Brush
 field	brush	brush	shadow	Shadow	Option<Brush>
+field	brush	brush	shadow	ShapeShadow	Option<Brush>
 item	bstar	bstar	Method	material_color::hct::cam16	Cam16		Ref	f64	
 item	bt1886	bt1886	Method	colorimetry	SdrCurve		Value	bool	CONST|REACHABLE
 field	buffer	buffer	external	ExternalImage	&'a ExternalBuffer
@@ -1305,6 +1330,7 @@ item	coldest	coldest	Method	material_color::temperature	TemperatureCache		Ref	Hc
 field	color	color	brush	ColorStop	Color
 item	color	color	Method	color		ColorArgs	Value	Color	REACHABLE
 field	color	color	shadow	Shadow	Color
+field	color	color	shadow	ShapeShadow	Color
 item	colorAt	color_at	Method	brush	Brush		Ref	Color	REACHABLE
 param	p	p	Offset	none		0
 param	area	area	Rect	none		0
@@ -1512,6 +1538,9 @@ param	bytes	bytes	&[u8]	none		0
 item	decodeImage	decode_image	Function	image::codec			None	Option<ImageBitmap>	
 param	bytes	bytes	&[u8]	none		0
 param	size	size	ImageRequestSize	none		0
+item	decodeImageBounds	decode_image_bounds	Function	image::bounds			None	Option<ImageBounds>	
+param	reader	reader	R	none		0
+param	policy	policy	ExifOrientationPolicy	none		0
 item	decodeImageOriented	decode_image_oriented	Function	image::codec			None	Option<ImageBitmap>	
 param	bytes	bytes	&[u8]	none		0
 param	size	size	ImageRequestSize	none		0
@@ -1881,11 +1910,6 @@ item	fromValue	from_value	Function	color	Color		None	Color	CONST|REACHABLE
 param	value	value	u64	none		0
 item	fromValues	from_values	Function	brush	ColorMatrix		None	ColorMatrix	CONST|REACHABLE
 param	values	values	[f32; 20]	none		0
-item	fromVectorXml	from_vector_xml	Function	vector::vector_xml	ImageVector		None	Option<ImageVector>	
-param	xml	xml	&str	none		0
-item	fromVectorXmlWith	from_vector_xml_with	Function	vector::vector_xml	ImageVector		None	Option<ImageVector>	
-param	xml	xml	&str	none		0
-param	color_reference	colorReference	&dyn Fn(&str) -> Option<Color>	none		0	Fn	1	&str	Option<Color>		0	0
 item	fromVertices	from_vertices	Function	material_shapes::rounded_polygon	RoundedPolygon		None	RoundedPolygon	
 param	vertices	vertices	&[f32]	none		0
 param	rounding	rounding	CornerRounding	none		0
@@ -2022,6 +2046,7 @@ item	height	height	Method	geometry	RoundRect		Ref	f32	REACHABLE
 item	height	height	Property	geometry	Size		Ref	f32	REACHABLE
 item	height	height	Method	image::bitmap	ImageBitmap		Ref	i32	
 field	height	height	image::bitmap	PixelMap	i32
+field	height	height	image::bounds	ImageBounds	i32
 field	height	height	image::codec	RgbaImage	i32
 field	height	height	image::heif	HeifThumbnail	i32
 field	height	height	image::sample	ImageRequestSize	i32
@@ -2104,6 +2129,12 @@ item	imageSampleSize	image_sample_size	Function	image::sample			None	i32
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 param	size	size	ImageRequestSize	none		0
+item	imageSize	image_size	Function	image::bounds			None	Option<IntSize>	
+param	path	path	impl AsRef<Path>	none		0
+item	imageSizeOfBytes	image_size_of_bytes	Function	image::bounds			None	Option<IntSize>	
+param	bytes	bytes	&[u8]	none		0
+item	imageSizeOfReader	image_size_of_reader	Function	image::bounds			None	Option<IntSize>	
+param	reader	reader	R	none		0
 item	importFailed	import_failed	Function	external			None	bool	REACHABLE
 item	inSrgb	in_srgb	Method	color	Color		Value	Color	REACHABLE
 item	inViewingConditions	in_viewing_conditions	Method	material_color::hct	Hct		Ref	Hct	REACHABLE
@@ -2263,6 +2294,10 @@ item	lerpBrush	lerp_brush	Function	brush			None	Brush	REACHABLE
 param	start	start	&Brush	none		0
 param	stop	stop	&Brush	none		0
 param	fraction	fraction	f32	none		0
+item	lerpBrushNullable	lerp_brush_nullable	Function	brush			None	Option<Brush>	REACHABLE
+param	a	a	Option<&Brush>	none		0
+param	b	b	Option<&Brush>	none		0
+param	t	t	f32	none		0
 item	lerpCornerRadius	lerp_corner_radius	Function	geometry			None	CornerRadius	REACHABLE
 param	start	start	CornerRadius	none		0
 param	stop	stop	CornerRadius	none		0
@@ -2299,6 +2334,10 @@ item	lerpShape	lerp_shape	Function	shape			None	Arc<dyn Shape>	REACHABLE
 param	start	start	&Arc<dyn Shape>	none		0
 param	stop	stop	&Arc<dyn Shape>	none		0
 param	fraction	fraction	f32	none		0
+item	lerpShapeShadow	lerp_shape_shadow	Function	shadow			None	Option<ShapeShadow>	REACHABLE
+param	a	a	Option<&ShapeShadow>	none		0
+param	b	b	Option<&ShapeShadow>	none		0
+param	t	t	f32	none		0
 item	lerpSize	lerp_size	Function	geometry			None	Size	REACHABLE
 param	start	start	Size	none		0
 param	stop	stop	Size	none		0
@@ -2402,6 +2441,7 @@ field	maxWidth	max_width	image::sample	ImageRequestSize	i32
 field	medium	medium	material_color::dynamiccolor	ContrastCurve	f64
 item	mergeWith	merge_with	Method	stretch	StretchEffect		RefMut	()	REACHABLE
 param	other	other	&StretchEffect	none		0
+field	mimeType	mime_type	image::bounds	ImageBounds	&'static str
 item	min	min	Function	unit			None	Dp	REACHABLE
 param	a	a	Dp	none		0
 param	b	b	Dp	none		0
@@ -2563,6 +2603,7 @@ param	vertical	vertical	i32	none		0
 field	offset	offset	external	DmaBufPlane	u64
 field	offset	offset	external	PlaneLayout	usize
 field	offset	offset	shadow	Shadow	Offset
+field	offset	offset	shadow	ShapeShadow	DpOffset
 item	offsetEffect	offset_effect	Function	brush	RenderEffect		None	RenderEffect	REACHABLE
 param	render_effect	renderEffect	Option<&RenderEffect>	none		0
 param	offset	offset	Offset	none		0
@@ -2589,6 +2630,7 @@ item	op	op	Method	path::ops	Path		RefMut	bool
 param	a	a	&Path	none		0
 param	b	b	&Path	none		0
 param	operation	operation	PathOperation	none		0
+field	orientation	orientation	image::bounds	ImageBounds	ExifOrientation
 item	original	original	Function	image::sample	ImageRequestSize		None	ImageRequestSize	CONST
 item	outline	outline	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	outlineVariant	outline_variant	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
@@ -2784,6 +2826,7 @@ field	radius	radius	brush	ProgressiveBlur	f32
 field	radius	radius	brush	RadialGradient	f32
 item	radius	radius	Method	brush	Shader		Ref	f32	REACHABLE
 field	radius	radius	material_shapes::rounded_polygon	CornerRounding	f32
+field	radius	radius	shadow	ShapeShadow	Dp
 field	ratioMax	ratio_max	image::gainmap	Gainmap	[f32; 3]
 item	ratioMax	ratio_max	Method	image::gainmap	Gainmap		Ref	[f32; 3]	
 field	ratioMin	ratio_min	image::gainmap	Gainmap	[f32; 3]
@@ -3069,6 +3112,7 @@ param	num	num	f64	none		0
 field	size	size	external	CudaTarget	u64
 item	size	size	Method	geometry	IntRect		Value	IntSize	REACHABLE
 item	size	size	Method	geometry	Rect		Value	Size	REACHABLE
+item	size	size	Method	image::bounds	ImageBounds		Ref	IntSize	
 item	size	size	Method	unit	DpRect		Value	DpSize	REACHABLE
 item	size	size	Method	vector::image_vector	VectorGroup		Ref	usize	
 item	sizeOk	size_ok	Function	image::bitmap	ImageBitmap		None	bool	CONST
@@ -3093,6 +3137,7 @@ field	specVersion	spec_version	material_color::dynamiccolor::dynamic_scheme	Dyna
 item	split	split	Method	material_shapes::cubic	Cubic		Ref	(Cubic, Cubic)	
 param	t	t	f32	none		0
 field	spread	spread	shadow	Shadow	f32
+field	spread	spread	shadow	ShapeShadow	Dp
 item	src	src	Method	brush	Shader		Ref	Option<&Shader>	REACHABLE
 field	srcBrush	src_brush	brush	CompositeShaderBrush	Arc<Brush>
 item	srgbComponents	srgb_components	Method	color	Color		Value	[f32; 4]	REACHABLE
@@ -3283,6 +3328,8 @@ param	start_x	startX	i32	rust	0	0
 param	start_y	startY	i32	rust	0	0
 param	width	width	i32	rust	self.width()	0
 param	height	height	i32	rust	self.height()	0
+item	toPx	to_px	Method	shadow	ShapeShadow		Ref	Shadow	REACHABLE
+param	density	density	&Density	none		0
 item	toPx	to_px	Method	shape	CornerSize		Ref	f32	REACHABLE
 param	shape_size	shapeSize	Size	none		0
 param	density	density	&Density	none		0
@@ -3388,6 +3435,7 @@ param	x	x	f32	none		0
 param	y	y	f32	none		0
 field	translationX	translation_x	vector::image_vector	VectorGroup	f32
 field	translationY	translation_y	vector::image_vector	VectorGroup	f32
+item	transparentCopy	transparent_copy	Method	shadow	ShapeShadow		Ref	ShapeShadow	REACHABLE
 item	triangles	triangles	Method	brush	Vertices		Ref	Vec<[usize; 3]>	REACHABLE
 field	trimPathEnd	trim_path_end	vector::image_vector	VectorPath	f32
 field	trimPathOffset	trim_path_offset	vector::image_vector	VectorPath	f32
@@ -3473,6 +3521,7 @@ item	width	width	Method	geometry	RoundRect		Ref	f32	REACHABLE
 item	width	width	Property	geometry	Size		Ref	f32	REACHABLE
 item	width	width	Method	image::bitmap	ImageBitmap		Ref	i32	
 field	width	width	image::bitmap	PixelMap	i32
+field	width	width	image::bounds	ImageBounds	i32
 field	width	width	image::codec	RgbaImage	i32
 field	width	width	image::heif	HeifThumbnail	i32
 field	width	width	image::sample	ImageRequestSize	i32
@@ -3565,6 +3614,8 @@ deref	PointTransformer	KtClassOf
 deref	RectangleShape	Shape
 deref	Rgb	ColorSpace
 deref	RoundedPolygonShape	Shape
+deref	SeekRead	Read
+deref	SeekRead	Seek
 deref	Shape	KtClassOf
 deref	Shape	ShapeEq
 deref	Xyz	ColorSpace
@@ -3574,8 +3625,11 @@ type	PathIterator.ConicEvaluation	ConicEvaluation
 type	PathSegment.Type	PathSegmentType
 generics	Interval	1	T
 generics	IntervalTree	1	D
+fn-bounds	image::bounds		decode_image_bounds	1	R	Read + Seek
+fn-bounds	image::bounds		image_size_of_reader	1	R	Read + Seek
 alias	PlaneBytes	Box<dyn AsRef<[u8]> + Send + Sync>
 param-bounds	BitReader	1	1	BufRead
+param-bounds	Head	1	2	Read	Seek
 param-bounds	LosslessDecoder	1	1	BufRead
 param-bounds	Vp8Decoder	1	1	Read
 thread-safe	ColorSpace
@@ -3619,6 +3673,7 @@ copy	FilterQuality
 copy	Hct
 copy	HdrMetadata
 copy	ImageBitmapConfig
+copy	ImageBounds
 copy	ImageColors
 copy	ImageRequestSize
 copy	IntOffset
@@ -3666,6 +3721,7 @@ copy	Variant
 copy	VertexMode
 copy	ViewingConditions
 copy	WhitePoint
+supertraits-only	SeekRead
 package	A
 package	ABGR2101010
 package	ABGR8888
@@ -3796,6 +3852,7 @@ package	ImageAnimation
 package	ImageAnimationFrames
 package	ImageBitmap
 package	ImageBitmapConfig
+package	ImageBounds
 package	ImageColors
 package	ImageRequestSize
 package	ImageShader
@@ -3897,6 +3954,7 @@ package	ShaderKind
 package	Shadow
 package	Shape
 package	ShapeEq
+package	ShapeShadow
 package	Size
 package	SkConic
 package	SmpteC
@@ -4094,6 +4152,7 @@ package	decodeBmp
 package	decodeExactSize
 package	decodeGainmap
 package	decodeImage
+package	decodeImageBounds
 package	decodeImageOriented
 package	decodePng
 package	decodeToImageBitmap
@@ -4214,6 +4273,9 @@ package	id
 package	image
 package	imageCovers
 package	imageSampleSize
+package	imageSize
+package	imageSizeOfBytes
+package	imageSizeOfReader
 package	importFailed
 package	inSrgb
 package	inViewingConditions
@@ -4281,6 +4343,7 @@ package	labInvf
 package	length
 package	lerp
 package	lerpBrush
+package	lerpBrushNullable
 package	lerpCornerRadius
 package	lerpCornerSize
 package	lerpDp
@@ -4290,6 +4353,7 @@ package	lerpRect
 package	lerpScaleFactor
 package	lerpShadow
 package	lerpShape
+package	lerpShapeShadow
 package	lerpSize
 package	lerpTextUnit
 package	lineTo
@@ -4585,6 +4649,7 @@ package	transformed
 package	transformedBy
 package	translate
 package	translateBy
+package	transparentCopy
 package	triangles
 package	uniforms
 package	union
@@ -4838,6 +4903,7 @@ module	ImageAnimation	image
 module	ImageAnimationFrames	image
 module	ImageBitmap	image
 module	ImageBitmapConfig	image
+module	ImageBounds	image
 module	ImageRequestSize	image
 module	ImageShader	brush
 module	ImageVector	vector
@@ -4907,6 +4973,7 @@ module	ShaderKind	brush
 module	Shadow	shadow
 module	Shape	shape
 module	ShapeEq	shape
+module	ShapeShadow	shadow
 module	Size	geometry
 module	SolidColor	brush
 module	StampedPathEffectStyle	path
@@ -4965,6 +5032,7 @@ module	decode_bmp	image
 module	decode_exact_size	image
 module	decode_gainmap	image
 module	decode_image	image
+module	decode_image_bounds	image
 module	decode_image_oriented	image
 module	decode_png	image
 module	decode_to_image_bitmap	image
@@ -4985,9 +5053,13 @@ module	heif_thumbnail	image
 module	heif_transformation	image
 module	image_covers	image
 module	image_sample_size	image
+module	image_size	image
+module	image_size_of_bytes	image
+module	image_size_of_reader	image
 module	lerp	geometry
 module	lerp	material_color::utils::math_utils
 module	lerp_brush	brush
+module	lerp_brush_nullable	brush
 module	lerp_color	color
 module	lerp_corner_radius	geometry
 module	lerp_corner_size	shape
@@ -4998,6 +5070,7 @@ module	lerp_rect	geometry
 module	lerp_scale_factor	image
 module	lerp_shadow	shadow
 module	lerp_shape	shape
+module	lerp_shape_shadow	shadow
 module	lerp_size	geometry
 module	lerp_text_unit	unit
 module	max	unit
@@ -5017,6 +5090,7 @@ module	rounded_corner_shape_px	shape
 module	save_jpeg	image
 module	save_png	image
 module	scale_down	image
+module	shape_shadow_of_brush	shadow
 module	stroke_outline	path
 module	tintable_with_alpha_mask	vector
 module	to_path	vector

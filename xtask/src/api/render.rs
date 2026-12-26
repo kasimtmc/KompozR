@@ -14,7 +14,7 @@
 //! that crate's: it is kept as a [`Reexport`] and resolved against that crate's own paths (`super::flatten`), so the
 //! umbrella's `kompoz::prelude::Button` is the same node as `kompoz_material3::Button`.
 
-use crate::json::Json;
+use kompoz_api_index::json::Json;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// What is at a public path, or a member of it.
@@ -77,10 +77,7 @@ pub fn read(doc: &Json) -> Result<RawCrate, String> {
 }
 
 fn id_of(v: &Json) -> Option<u64> {
-    match v {
-        Json::Number(n) => Some(*n as u64),
-        _ => None,
-    }
+    v.as_u64()
 }
 
 /// The one key of an object (rustdoc's enums: `{"function": {…}}`, or a bare string) and its value.
@@ -724,7 +721,7 @@ fn fn_sig(f: &Json) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json;
+    use kompoz_api_index::json;
 
     #[test]
     fn types_are_written_by_their_last_segment() {

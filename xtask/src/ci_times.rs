@@ -20,7 +20,7 @@
 //! last, prints each measurement as the notice the next run reads, and puts the numbers in the run's summary.
 
 use crate::budget_history::{Measure, Verdict};
-use crate::package::json::Json;
+use kompoz_api_index::json::Json;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
@@ -212,7 +212,7 @@ mod tests {
         assert_eq!(seconds("2026-12-20T04:36:37Z").unwrap() - seconds("2026-12-20T04:30:00Z").unwrap(), 397);
         assert_eq!(job_of("features (1)"), "features");
         assert_eq!(job_of("packages / android"), "packages");
-        let run = crate::package::json::parse(
+        let run = kompoz_api_index::json::parse(
             r#"{"jobs":[{"name":"a","startedAt":"2026-12-20T04:00:00Z","completedAt":"2026-12-20T04:10:00Z"},
                 {"name":"b","startedAt":"2026-12-20T04:05:00Z","completedAt":"2026-12-20T04:35:00Z"},
                 {"name":"c","startedAt":"0001-01-01T00:00:00Z","completedAt":"0001-01-01T00:00:00Z"}]}"#,

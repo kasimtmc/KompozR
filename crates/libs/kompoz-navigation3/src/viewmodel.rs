@@ -108,7 +108,11 @@ pub fn remember_view_model_store_nav_entry_decorator_of<T: NavEntryKey>(
 /// removeViewModelStoreOnPop)`: the lambda is ignored, never called).
 ///
 /// Kotlin: `rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner: ViewModelStoreOwner = checkNotNull(LocalViewModelStoreOwner.current) { "No ViewModelStoreOwner was provided via LocalViewModelStoreOwner" }, removeViewModelStoreOnPop: () -> Boolean = { true }): ViewModelStoreNavEntryDecorator<T>`
-/// (Deprecated in Compose: use [`remember_view_model_store_nav_entry_decorator`].)
+#[deprecated(note = "This parameter was a workaround for detecting configuration changes and was never intended for \
+                     conditional popping. Configuration changes are now handled internally. All decorator state must \
+                     clear at the same time on pop. To keep decorator state around outside of when a back stack is \
+                     passed to a NavDisplay, use the rememberDecoratedNavEntries API. (replace with \
+                     `rememberViewModelStoreNavEntryDecorator(viewModelStoreOwner)`)")]
 #[kompozable]
 pub fn remember_view_model_store_nav_entry_decorator_removing<T: NavEntryKey>(
     #[default(required_view_model_store_owner())] view_model_store_owner: Rc<dyn ViewModelStoreOwner>,

@@ -12,7 +12,7 @@ use super::scope::faded;
 use super::{DefaultBlendMode, DrawScope, DrawStyle};
 use crate::graphics_context::CornerRadii;
 use kompoz_graphics::{
-    BlendMode, Brush, Color, Constraints, Offset, Path, PathDirection, PathStroke, Rect, Shadow, Size,
+    BlendMode, Brush, Color, Constraints, Offset, Outline, Path, PathDirection, PathStroke, Rect, Shadow, Size,
 };
 use kompoz_runtime::named;
 use kompoz_text::{
@@ -63,6 +63,17 @@ impl<'a> DrawScope<'a> {
                         self.canvas.draw_path(&path, at, &b, area.translate(at), &PathStroke::default());
                     }
                 },
+                TextPaintOp::Bullet { outline, paint, draw_style } => {
+                    let outline = translated(outline, top_left);
+                    let (brush, alpha) = match paint {
+                        TextPaint::Color(c) => (Brush::from(*c), 1.0),
+                        TextPaint::Brush { brush, alpha, .. } => {
+                            (brush.clone(), if alpha.is_nan() { 1.0 } else { *alpha })
+                        }
+                    };
+                    let stroke = draw_style.path_stroke();
+                    self.paint_outline(&outline, &brush, alpha, &stroke, None, DefaultBlendMode);
+                }
             }
         }
         if blended {
@@ -308,5 +319,18 @@ impl<'a> DrawScope<'a> {
             size,
             blend_mode,
         );
+    }
+}
+
+/// `outline` moved by `offset`.
+fn translated(outline: &Outline, offset: Offset) -> Outline {
+    match outline {
+        Outline::Rectangle(r) => Outline::Rectangle(r.translate(offset)),
+        Outline::Rounded(r) => Outline::Rounded(r.translate(offset)),
+        Outline::Generic(p) => {
+            let mut p = p.clone();
+            p.translate(offset);
+            Outline::Generic(p)
+        }
     }
 }

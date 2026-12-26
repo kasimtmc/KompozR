@@ -1,0 +1,176 @@
+[package]
+name = "kompoz-hyphenation-patterns"
+description = "KompozR's hyphenation patterns (stage 20): each language's TeX patterns as the minikin .hyb file Hyphens.Auto reads, Android's languages from Android's own files and the other languages of hyph-utf8 whose licences are permissive, a feature a language"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+# The code is KompozR's (Apache-2.0); each language's patterns are under their own licence (THIRD-PARTY-NOTICES.txt:
+# MIT, BSD, LPPL, the Unicode data licence, the FSF's all-permissive licence, the Unlicense; Bulgarian's, Sanskrit's
+# and the Ethiopic script's own permissive terms; Kazakh's public domain).
+license = "Apache-2.0 AND MIT AND BSD-3-Clause AND LPPL-1.3c AND Unicode-DFS-2016 AND FSFAP AND Unlicense"
+repository.workspace = true
+# (the patterns' sources, unchanged, stay in the repository: the package has their .hyb files and the notices)
+exclude = ["sources/"]
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[features]
+# (written by `cargo xtask hyphen-patterns` from sources/languages.txt: a feature a language, `all` every one)
+default = ["all"]
+all = [
+    "af", "as", "be", "bg", "bn", "cs", "cu", "cy", "da", "de-1901", "de-1996", "de-ch-1901", "el", "en-gb", "en-us",
+    "es", "et", "eu", "fr", "ga", "gl", "gu", "hi", "hr", "it", "ka", "kn", "la", "lt", "ml", "mn-cyrl", "mr", "nb",
+    "nl", "nn", "or", "pa", "pl", "pt", "sk", "sl", "sq", "ta", "te", "tk", "uk", "und-ethi", "ru", "sv", "cop",
+    "el-polyton", "eo", "fi-x-school", "fur", "grc", "hsb", "ia", "is", "kk", "kmr", "la-x-classic", "la-x-liturgic",
+    "oc", "pi", "pms", "rm", "sa", "sh-cyrl", "sh-latn", "tr", "zh-latn-pinyin",
+]
+# Afrikaans
+af = []
+# Assamese
+as = []
+# Belarusian
+be = []
+# Bulgarian
+bg = []
+# Bengali
+bn = []
+# Czech
+cs = []
+# Church Slavonic
+cu = []
+# Welsh
+cy = []
+# Danish
+da = []
+# German (1901 orthography)
+de-1901 = []
+# German (1996 orthography)
+de-1996 = []
+# Swiss German (1901 orthography)
+de-ch-1901 = []
+# Greek (monotonic)
+el = []
+# British English
+en-gb = []
+# American English
+en-us = []
+# Spanish
+es = []
+# Estonian
+et = []
+# Basque
+eu = []
+# French
+fr = []
+# Irish
+ga = []
+# Galician
+gl = []
+# Gujarati
+gu = []
+# Hindi
+hi = []
+# Croatian
+hr = []
+# Italian
+it = []
+# Georgian
+ka = []
+# Kannada
+kn = []
+# Latin
+la = []
+# Lithuanian
+lt = []
+# Malayalam
+ml = []
+# Mongolian (Cyrillic)
+mn-cyrl = []
+# Marathi
+mr = []
+# Norwegian Bokmål
+nb = []
+# Dutch
+nl = []
+# Norwegian Nynorsk
+nn = []
+# Odia
+or = []
+# Punjabi
+pa = []
+# Polish
+pl = []
+# Portuguese
+pt = []
+# Slovak
+sk = []
+# Slovenian
+sl = []
+# Albanian
+sq = []
+# Tamil
+ta = []
+# Telugu
+te = []
+# Turkmen
+tk = []
+# Ukrainian
+uk = []
+# Ethiopic script
+und-ethi = []
+# Russian
+ru = []
+# Swedish
+sv = []
+# Coptic
+cop = []
+# Greek (polytonic)
+el-polyton = []
+# Esperanto
+eo = []
+# Finnish (school hyphenation)
+fi-x-school = []
+# Friulian
+fur = []
+# Ancient Greek
+grc = []
+# Upper Sorbian
+hsb = []
+# Interlingua
+ia = []
+# Icelandic
+is = []
+# Kazakh
+kk = []
+# Kurmanji Kurdish
+kmr = []
+# Classical Latin
+la-x-classic = []
+# Liturgical Latin
+la-x-liturgic = []
+# Occitan
+oc = []
+# Pali
+pi = []
+# Piedmontese
+pms = []
+# Romansh
+rm = []
+# Sanskrit
+sa = []
+# Serbo-Croatian (Cyrillic)
+sh-cyrl = []
+# Serbo-Croatian (Latin)
+sh-latn = []
+# Turkish
+tr = []
+# Chinese (Pinyin)
+zh-latn-pinyin = []
+
+[dependencies]
+kompoz-text = { path = "../../core/kompoz-text", version = "0.4.0" }

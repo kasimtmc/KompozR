@@ -7,7 +7,7 @@
 //!   ([`library!`]), the platforms call every library's installers as they start and stop; the explicit fallback is
 //!   [`library::add`] (the app's `App::library`).
 //! - [`linked`]: registries gathered by the linker (ELF, Mach-O, PE sections; the web's exports) — what the libraries
-//!   and the previews (kompoz-preview) are gathered with.
+//!   and the previews (kompoz-preview) are gathered with; the runtime's (`kompoz_runtime::linked`), re-exported.
 //! - [`system`]: the log, the app's id and name, its files and directories, the language the environment asks for.
 //! - [`loaded`]: the dynamic libraries the process has loaded (`KOMPOZ_INFO=1`'s list).
 //! - [`http`]: the app's HTTP client (the platform's own: libcurl, WinHTTP, HttpURLConnection).
@@ -21,15 +21,16 @@
 //!   guard, KompozContent's HTTP and `content://` reads (`android::content`).
 //!
 //! `unsafe` code is confined to the FFI modules (`dl`, `unix::sys`, `linux::sys`, `linux::curl`'s `ffi`, `windows::sys`,
-//! `windows::http`, `macos::exception`, `macos::sys`, `android::jni`, `android::ndk`) and the linked sections' bounds
-//! ([`linked`]), each block with a `// SAFETY:` comment; everything else is safe.
+//! `windows::http`, `macos::exception`, `macos::sys`, `android::jni`, `android::ndk`), each block with a `// SAFETY:`
+//! comment; everything else is safe.
 
 #![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
 pub mod dl;
 pub mod http;
 pub mod library;
-pub mod linked;
+pub use kompoz_runtime::linked;
+pub use kompoz_runtime::{linked_section, linked_slot};
 pub mod loaded;
 pub mod system;
 

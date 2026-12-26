@@ -6,11 +6,27 @@
 //! rotation the edge is drawn with.
 //!
 //! The glow type (before Android 12) is not here: KompozR's overscroll is the stretch (stage 10's decision D6).
-//! Android's "animations off" (ValueAnimator.areAnimatorsEnabled false: no effect) isn't followed: the stretch runs
-//! whatever the system's setting (docs/limits.md, Android). The time is the host's clock ([`kompoz_ui::NodeCx::dispatcher`]), what
-//! `AnimationUtils.currentAnimationTimeMillis` is to a view.
+//! With the system's animations off (Android's "remove animations": the animator duration scale 0,
+//! `ValueAnimator.areAnimatorsEnabled` false) it is EdgeEffect's `TYPE_NONE`: no pull is taken, a fling ends it, and
+//! drawing ends what was under way — no stretch at all. The time and the animator scale are the host's ([`Now`]: its
+//! clock, [`kompoz_ui::NodeCx::dispatcher`], what `AnimationUtils.currentAnimationTimeMillis` is to a view, and its
+//! coroutines' `MotionDurationScale`).
 
 use kompoz_ui::draw::GraphicsLayer;
+
+/// When an effect is told something: the host's clock, ms, and whether the system's animations are on (Android's
+/// `ValueAnimator.areAnimatorsEnabled()`, read by EdgeEffect each time). A bare time has them on.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Now {
+    pub(crate) millis: i64,
+    pub(crate) animators_enabled: bool,
+}
+
+impl From<i64> for Now {
+    fn from(millis: i64) -> Now {
+        Now { millis, animators_enabled: true }
+    }
+}
 
 /// Below this, a spring's velocity is still (EdgeEffect's VELOCITY_THRESHOLD).
 const VELOCITY_THRESHOLD: f64 = 0.01;
@@ -90,7 +106,13 @@ impl EdgeEffect {
     /// Pulled by `delta_distance` (a fraction of its height) at `now` ms (EdgeEffect's `onPull`): the stretch is
     /// drawn from its middle whatever the `displacement` along it (only the glow moves to where it is pulled, and
     /// the pull's timing is the glow's too).
-    fn on_pull(&mut self, delta_distance: f32, _displacement: f32, now: i64) {
+    fn on_pull(&mut self, delta_distance: f32, _displacement: f32, now: Now) {
+        if !now.animators_enabled {
+            // (TYPE_NONE)
+            self.finish();
+            return;
+        }
+        let now = now.millis;
         if self.state != State::Pull {
             // Restore the pull distance to the fraction it is currently showing: "catch" the current stretch.
             self.pull_distance = self.distance;
@@ -108,8 +130,12 @@ impl EdgeEffect {
     }
 
     /// Pulled by `delta_distance`, never below nothing: the part of it that pulled it (EdgeEffect's
-    /// `onPullDistance`), at `now` ms.
-    pub(crate) fn on_pull_distance(&mut self, delta_distance: f32, displacement: f32, now: i64) -> f32 {
+    /// `onPullDistance`), at `now`; none with the animations off.
+    pub(crate) fn on_pull_distance(&mut self, delta_distance: f32, displacement: f32, now: impl Into<Now>) -> f32 {
+        let now = now.into();
+        if !now.animators_enabled {
+            return 0.0;
+        }
         let final_distance = (delta_distance + self.distance).max(0.0);
         let delta = final_distance - self.distance;
         if delta == 0.0 && self.distance == 0.0 {
@@ -124,31 +150,43 @@ impl EdgeEffect {
         self.distance
     }
 
-    /// Let go: a pull springs back (EdgeEffect's `onRelease`), at `now` ms.
-    pub(crate) fn on_release(&mut self, now: i64) {
+    /// Let go: a pull springs back (EdgeEffect's `onRelease`), at `now`.
+    pub(crate) fn on_release(&mut self, now: impl Into<Now>) {
         self.pull_distance = 0.0;
         if self.state != State::Pull {
             return;
         }
         self.state = State::Recede;
         self.velocity = 0.0;
-        self.start_time = now;
+        self.start_time = now.into().millis;
     }
 
-    /// A fling of `velocity` px/s hit the edge: it springs from there (EdgeEffect's `onAbsorb`), at `now` ms.
-    pub(crate) fn on_absorb(&mut self, velocity: i32, now: i64) {
+    /// A fling of `velocity` px/s hit the edge: it springs from there (EdgeEffect's `onAbsorb`), at `now`; with the
+    /// animations off it ends.
+    pub(crate) fn on_absorb(&mut self, velocity: i32, now: impl Into<Now>) {
+        let now = now.into();
+        if !now.animators_enabled {
+            self.finish();
+            return;
+        }
         self.state = State::Recede;
         self.velocity = velocity as f32 * ON_ABSORB_VELOCITY_ADJUSTMENT;
-        self.start_time = now;
+        self.start_time = now.millis;
     }
 
     /// Draws it into the layer the canvas records into, turned `rotation_degrees` about the canvas' origin (as
     /// Compose's StretchOverscrollNode turns the canvas for each edge: 0 the top, 90 the right, 180 the bottom,
     /// 270 the left), the layer at the origin: steps a spring back, then stretches the layer by the vector its
     /// pull makes through that rotation (EdgeEffect's `draw` on a RecordingCanvas). Whether it needs drawing
-    /// again (`now` ms).
-    pub(crate) fn draw(&mut self, rotation_degrees: f32, layer: &GraphicsLayer, now: i64) -> bool {
-        let went_idle = self.step(now);
+    /// again (`now`). With the animations off nothing is drawn and what was under way ends.
+    pub(crate) fn draw(&mut self, rotation_degrees: f32, layer: &GraphicsLayer, now: impl Into<Now>) -> bool {
+        let now = now.into();
+        if !now.animators_enabled {
+            // "Animations have been disabled ... so no effect can be shown. Just end the effect."
+            self.finish();
+            return false;
+        }
+        let went_idle = self.step(now.millis);
         if self.distance != 0.0 {
             let mut points = [
                 0.0,
@@ -316,6 +354,29 @@ mod tests {
             assert!(t < 5000, "it springs back");
         }
         assert_eq!(e.distance(), 0.0);
+    }
+
+    #[test]
+    fn with_the_animations_off_there_is_no_effect() {
+        let off = |millis| Now { millis, animators_enabled: false };
+        let layer = GraphicsLayer::new(None);
+        let mut e = EdgeEffect::new();
+        e.set_size(400, 800);
+        // No pull taken, no fling absorbed (EdgeEffect's TYPE_NONE).
+        assert_eq!(e.on_pull_distance(0.2, 0.5, off(0)), 0.0);
+        assert!(e.is_finished() && e.distance() == 0.0);
+        e.on_absorb(4000, off(0));
+        assert!(e.is_finished());
+        // A stretch under way as they are turned off: drawn, it ends, nothing stretched.
+        e.on_pull_distance(0.2, 0.5, 0);
+        assert!(e.distance() > 0.0);
+        assert!(!e.draw(0.0, &layer, off(16)));
+        assert!(e.is_finished() && e.distance() == 0.0);
+        assert_eq!(layer.stretch_effect().stretch_direction().y, 0.0);
+        e.on_absorb(4000, 32);
+        assert!(!e.is_finished());
+        e.on_absorb(4000, off(48));
+        assert!(e.is_finished());
     }
 
     #[test]

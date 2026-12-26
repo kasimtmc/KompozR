@@ -21,9 +21,14 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
 
-/// Where a session's file comes from: its bytes, read at will (none: the URI can't be read this way).
-pub type SourceOpener =
-    Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Option<Box<dyn ByteSource + Send>> + Send + Sync>;
+/// Where a session's file comes from: its bytes, read at will, or why it can't be read — the kind of error the
+/// session fails with (ExoPlayer's: [`local_file_error`](crate::http::local_file_error)'s for a file,
+/// [`get_media`](crate::http::get_media)'s for an http(s) URL) and its message.
+pub type SourceOpener = Arc<
+    dyn Fn(&str, &BTreeMap<String, String>) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)>
+        + Send
+        + Sync,
+>;
 
 /// The engine of KompozR's own (module docs).
 #[derive(Clone)]
@@ -73,15 +78,22 @@ impl SoftwareEngine {
     }
 }
 
-/// A file or an HTTP(S) URL, read by ranges.
-fn open_uri(uri: &str, headers: &BTreeMap<String, String>) -> Option<Box<dyn ByteSource + Send>> {
+/// A file or an HTTP(S) URL, read by ranges; or why not, as ExoPlayer's data sources say it.
+fn open_uri(
+    uri: &str,
+    headers: &BTreeMap<String, String>,
+) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)> {
     if let Some(path) = crate::http::local_path(uri) {
-        return Some(Box::new(std::fs::File::open(path).ok()?));
+        return match std::fs::File::open(&path) {
+            Ok(file) if !path.is_dir() => Ok(Box::new(file)),
+            _ => Err(crate::http::local_file_error(&path)
+                .unwrap_or_else(|| (SessionErrorKind::Source, format!("{uri}: can't be read")))),
+        };
     }
-    if uri.starts_with("http://") || uri.starts_with("https://") {
+    if crate::http::is_http(uri) {
         return HttpSource::open(uri, headers).map(|s| Box::new(s) as Box<dyn ByteSource + Send>);
     }
-    None
+    Err((SessionErrorKind::Source, format!("{uri}: can't be read (neither a file nor an http(s) URL)")))
 }
 
 /// An HTTP resource read by ranges, a few blocks of it kept.
@@ -95,12 +107,12 @@ struct HttpSource {
 const BLOCK: u64 = 1 << 20;
 
 impl HttpSource {
-    fn open(url: &str, headers: &BTreeMap<String, String>) -> Option<HttpSource> {
-        let client = crate::http::media_http()?;
+    /// Its first block fetched (the network's or the source's error where it can't be: ExoPlayer's kinds).
+    fn open(url: &str, headers: &BTreeMap<String, String>) -> Result<HttpSource, (SessionErrorKind, String)> {
         let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        let r = client.get(url, &headers, Some((0, Some(BLOCK - 1)))).ok().filter(|r| r.ok())?;
+        let r = crate::http::get_media(url, &headers, Some((0, Some(BLOCK - 1))))?;
         let len = r.total_length.unwrap_or(r.body.len() as u64);
-        Some(HttpSource { url: url.into(), headers, len, blocks: vec![(0, r.body)] })
+        Ok(HttpSource { url: url.into(), headers, len, blocks: vec![(0, r.body)] })
     }
 
     fn block(&mut self, index: u64) -> Option<&[u8]> {
@@ -202,10 +214,16 @@ impl PlaybackEngine for SoftwareEngine {
             effects: Arc::clone(&session.effects),
             skipper: Arc::clone(&session.skipper),
         };
-        let work = move || open_session(o);
         if cfg!(target_family = "wasm") {
-            work();
+            open_session(o);
         } else {
+            // (the opening is background work until it is ready or failed, its events queued: what a test's idle and
+            // a headless script's next frame wait for, so a run sees it ready at the same frame on any machine)
+            let opening = kompoz_coroutines::BackgroundWork::begin();
+            let work = move || {
+                open_session(o);
+                drop(opening);
+            };
             std::thread::Builder::new().name("kompoz-video-open".into()).spawn(work).ok();
         }
         session
@@ -214,7 +232,7 @@ impl PlaybackEngine for SoftwareEngine {
     fn frame_decoder(&self) -> Option<FrameDecoder> {
         let opener = Arc::clone(&self.opener);
         Some(Arc::new(move |uri, position_ms, headers| {
-            let source = opener(uri, headers)?;
+            let source = opener(uri, headers).ok()?;
             decode_frame(source, position_ms.max(0) * 1000)
         }))
     }
@@ -353,7 +371,7 @@ fn start_sound(
     };
     let (stream, output, settings) = stream;
     let codec = stream.codec.filter(|c| c.decodes())?;
-    let source = opener(&uri, &headers)?;
+    let source = opener(&uri, &headers).ok()?;
     let demuxer = VideoDemuxer::open_sound(source, id)?;
     let decoder = match SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels) {
         Ok(d) => d,
@@ -474,8 +492,10 @@ fn open_session(o: Opening) {
             listener.on_error(kind, message);
         }
     };
-    let Some(source) = opener(&uri, &headers) else {
-        return fail(SessionErrorKind::Source, format!("{uri}: can't be read"));
+    // (a file that doesn't open, a URL not fetched: ExoPlayer's kinds of why)
+    let source = match opener(&uri, &headers) {
+        Ok(source) => source,
+        Err((kind, why)) => return fail(kind, why),
     };
     let Some(demuxer) = VideoDemuxer::open(source) else {
         return fail(SessionErrorKind::Source, "format not supported: not a container KompozR reads".into());
@@ -602,8 +622,8 @@ fn open_session(o: Opening) {
     s.video = video.clone();
     s.sound = sound.clone();
     s.listener = Some(listener.clone());
-    listener.on_tracks(tracks_of(&info, s.sound_track));
-    listener.on_ready(media);
+    // (the tracks with ready, first: ExoPlayer's onTracksChanged before STATE_READY)
+    listener.on_tracks_and_ready(tracks_of(&info, s.sound_track), media);
     #[cfg(target_family = "wasm")]
     {
         if let Some(v) = &video {

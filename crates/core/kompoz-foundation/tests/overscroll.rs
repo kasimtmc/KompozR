@@ -851,7 +851,40 @@ fn a_lazy_list_held_stretched_at_its_top_is_idle_at_the_current_time() {
     rule.wait_for_idle();
 }
 
+fn the_system_s_animations_off_leave_no_stretch() {
+    // Android's "remove animations" (the animator duration scale 0, the effects' MotionDurationScale): EdgeEffect's
+    // TYPE_NONE — a pull past the end stretches nothing and the content stays where it is; a fling into the end
+    // doesn't bump it either.
+    let off = kompoz_coroutines::CoroutineContext::of(kompoz_ui::motion_duration_scale::MotionDurationScale::new(0.0));
+    let rule = KompozTestRule::empty_with_effect_context(off);
+    let scroll = ScrollState::new(0);
+    let s = scroll.clone();
+    rule.set_content(kompozable_lambda!(move || {
+        Column(modifier = Modifier.fill_max_size().vertical_scroll(&s).test_tag("list"), content = || Items());
+    }));
+    rule.wait_for_idle();
+    let h = rule.host();
+    drag(&rule, at(200.0, 300.0), at(0.0, 200.0), PointerType::Touch, 10);
+    assert!(stretches(&rule).is_empty() && scroll.value() == 0, "{:?}", stretches(&rule));
+    h.pointer_up(at(200.0, 500.0), -1, 0);
+    rule.wait_for_idle();
+    scroll_to(&rule, &scroll, scroll.max_value() - 300);
+    h.pointer_down(at(200.0, 600.0), -1, 0, PointerType::Touch);
+    for i in 1..=3 {
+        rule.advance_frame();
+        h.pointer_move(at(200.0, 600.0 - 60.0 * i as f32), -1, 0);
+    }
+    h.pointer_up(at(200.0, 420.0), -1, 0);
+    for _ in 0..40 {
+        rule.advance_frame();
+        assert!(stretches(&rule).is_empty());
+    }
+    assert!(scroll.value() == scroll.max_value());
+    rule.wait_for_idle();
+}
+
 tests!(
+    the_system_s_animations_off_leave_no_stretch,
     local_overscroll_factory_turns_the_stretch_off,
     scrollable_area_scrolls_clips_and_draws_its_overscroll,
     overscroll_stretches_past_the_ends_and_springs_back,

@@ -17,8 +17,8 @@ pub struct Index {
     pub items: Vec<Item>,
     pub derefs: Vec<(&'static str, &'static str)>,
     pub types: Vec<(&'static str, &'static str)>,
-    /// (stage 20) The crate of each of [`Self::types`], by Kotlin's name: (Kotlin, crate).
-    pub type_crates: Vec<(&'static str, &'static str)>,
+    /// (stage 20) The crate of each of [`Self::types`]: (Kotlin, crate, Rust).
+    pub type_crates: Vec<(&'static str, &'static str, &'static str)>,
     pub generics: Vec<(&'static str, &'static [&'static str])>,
     pub twin_bounds: Vec<TwinBound>,
     pub fn_bounds:
@@ -437,9 +437,9 @@ impl Index {
                 }
                 Record::Deref { ty, target } => own.derefs.push((kept(ty), kept(target))),
                 Record::Type { kotlin, rust } => {
-                    let kotlin = kept(kotlin);
-                    own.types.push((kotlin, kept(rust)));
-                    own.type_crates.push((kotlin, krate));
+                    let (kotlin, rust) = (kept(kotlin), kept(rust));
+                    own.types.push((kotlin, rust));
+                    own.type_crates.push((kotlin, krate, rust));
                 }
                 Record::Generics { ty, params } => own.generics.push((kept(ty), kept_list(params))),
                 Record::Twin { module, owner, rust, param, suspending, crossinline } => {

@@ -1,0 +1,111 @@
+# kompoz-hyphenation-patterns' languages: what `cargo xtask hyphen-patterns` makes the crate's data, features and
+# notices from (`--import` copies each language's files into sources/<tag>/ from the sources below).
+#
+# Which patterns: each language Android 16 hyphenates (android_text_Hyphenator.cpp's table), from the files Android
+# ships (AOSP's external/hyphenation-patterns), with Android's fewest letters before and after a point; a language
+# whose Android patterns' licence isn't compatible with KompozR's from hyph-utf8 where its licence there is; and the
+# other languages of hyph-utf8 whose licences are compatible (MIT, BSD, LPPL, the Unicode licence, the FSF's
+# all-permissive licence, the Unlicense, public domain and the like), their fewest letters hyph-utf8's
+# (`hyphenmins`: for typesetting, else for generation). Nothing under the GPL, the LGPL or the MPL alone.
+#
+# RECORDS (fields separated by spaces):
+#   source <id> <what and which version>
+#   lang <tag> <min prefix> <min suffix> <source>:<its files, without .pat.txt> <licence> <aliases|-> <name>
+#       (tag: the table's, lower case — what a locale is looked up by; aliases: tags hyphenating as it, `,` between)
+#   exclude <tag> <what> <why>
+
+source aosp AOSP's platform/external/hyphenation-patterns, main at commit 9ee8012e3501eb35082ddb3d2bec11eed20903aa of 2025-01-08 (https://android.googlesource.com/platform/external/hyphenation-patterns)
+source hyph-utf8 hyph-utf8, CTAN release 2026-02-21 (its VERSION file) (https://ctan.org/pkg/hyph-utf8; https://github.com/hyphenation/tex-hyphen)
+
+# Android's languages, from Android's files.
+lang af 1 1 aosp:rekenaar/af/hyph-af MIT - Afrikaans
+lang as 2 2 aosp:TeX/as/hyph-as MIT - Assamese
+lang be 2 2 aosp:TeX/be/hyph-be MIT - Belarusian
+lang bg 2 2 aosp:TeX/bg/hyph-bg BSD-like - Bulgarian
+lang bn 2 2 aosp:TeX/bn/hyph-bn MIT - Bengali
+lang cs 2 2 aosp:tensojka/cs/hyph-cs MIT - Czech
+lang cu 1 2 aosp:TeX/cu/hyph-cu MIT - Church Slavonic
+lang cy 2 3 aosp:TeX/cy/hyph-cy MIT - Welsh
+lang da 2 2 aosp:TeX/da/hyph-da MIT - Danish
+lang de-1901 2 2 aosp:TeX/de/hyph-de-1901 MIT - German (1901 orthography)
+lang de-1996 2 2 aosp:TeX/de/hyph-de-1996 MIT - German (1996 orthography)
+lang de-ch-1901 2 2 aosp:TeX/de/hyph-de-ch-1901 MIT - Swiss German (1901 orthography)
+lang el 1 1 aosp:TeX/el/hyph-el MIT - Greek (monotonic)
+lang en-gb 2 3 aosp:TeX/en-GB/hyph-en-gb Unicode-DFS-2016 - British English
+lang en-us 2 3 aosp:TeX/en-US/hyph-en-us FSFAP - American English
+lang es 2 2 aosp:TeX/es/hyph-es MIT - Spanish
+lang et 2 3 aosp:TeX/et/hyph-et MIT - Estonian
+lang eu 2 2 aosp:TeX/eu/hyph-eu Unicode-DFS-2016 - Basque
+lang fr 2 3 aosp:TeX/fr/hyph-fr MIT - French
+lang ga 2 3 aosp:TeX/ga/hyph-ga MIT - Irish
+lang gl 2 2 aosp:TeX/gl/hyph-gl Unlicense - Galician
+lang gu 2 2 aosp:TeX/gu/hyph-gu MIT - Gujarati
+lang hi 2 2 aosp:TeX/hi/hyph-hi MIT - Hindi
+lang hr 2 2 aosp:TeX/hr/hyph-hr Unicode-DFS-2016 - Croatian
+lang it 2 2 aosp:TeX/it/hyph-it MIT - Italian
+lang ka 1 2 aosp:TeX/ka/hyph-ka MIT - Georgian
+lang kn 2 2 aosp:TeX/kn/hyph-kn MIT - Kannada
+lang la 2 2 aosp:TeX/la/hyph-la MIT - Latin
+lang lt 2 2 aosp:TeX/lt/hyph-lt MIT - Lithuanian
+lang ml 2 2 aosp:TeX/ml/hyph-ml MIT - Malayalam
+lang mn-cyrl 2 2 aosp:TeX/mn/hyph-mn-cyrl MIT - Mongolian (Cyrillic)
+lang mr 2 2 aosp:TeX/mr/hyph-mr MIT - Marathi
+lang nb 2 2 aosp:TeX/nb/hyph-nb FSFAP - Norwegian Bokmål
+lang nl 2 2 aosp:OpenTaal/nl/hyph-nl BSD-3-Clause - Dutch
+lang nn 2 2 aosp:TeX/nn/hyph-nn FSFAP - Norwegian Nynorsk
+lang or 2 2 aosp:TeX/or/hyph-or MIT - Odia
+lang pa 2 2 aosp:TeX/pa/hyph-pa MIT - Punjabi
+lang pl 2 2 aosp:TeX/pl/hyph-pl MIT - Polish
+lang pt 2 3 aosp:TeX/pt/hyph-pt BSD-3-Clause - Portuguese
+lang sk 2 2 aosp:TeX/sk/hyph-sk MIT - Slovak
+lang sl 2 2 aosp:TeX/sl/hyph-sl MIT - Slovenian
+lang sq 2 2 aosp:TeX/sq/hyph-sq MIT - Albanian
+lang ta 2 2 aosp:TeX/ta/hyph-ta MIT - Tamil
+lang te 2 2 aosp:TeX/te/hyph-te MIT - Telugu
+lang tk 2 2 aosp:TeX/tk/hyph-tk MIT - Turkmen
+lang uk 2 2 aosp:TeX/uk/hyph-uk MIT - Ukrainian
+lang und-ethi 1 1 aosp:TeX/Ethi/hyph-und-ethi permissive - Ethiopic script
+
+# Android's languages whose Android files' licences aren't compatible: hyph-utf8's patterns.
+lang ru 2 2 hyph-utf8:hyph-ru LPPL-1.2+ - Russian
+lang sv 1 2 hyph-utf8:hyph-sv LPPL-1.2+ - Swedish
+
+# The other languages of hyph-utf8 (Sanskrit's and liturgical Latin's files as AOSP has them).
+lang cop 1 1 hyph-utf8:hyph-cop MIT - Coptic
+lang el-polyton 1 1 hyph-utf8:hyph-el-polyton MIT - Greek (polytonic)
+lang eo 2 2 hyph-utf8:hyph-eo LPPL-1.0+ - Esperanto
+lang fi-x-school 1 1 hyph-utf8:hyph-fi-x-school MIT - Finnish (school hyphenation)
+lang fur 2 2 hyph-utf8:hyph-fur MIT - Friulian
+lang grc 1 1 hyph-utf8:hyph-grc MIT - Ancient Greek
+lang hsb 2 2 hyph-utf8:hyph-hsb LPPL-1.3c+ - Upper Sorbian
+lang ia 2 2 hyph-utf8:hyph-ia LPPL-1.3c - Interlingua
+lang is 2 2 hyph-utf8:hyph-is LPPL-1.2+ - Icelandic
+lang kk 2 2 hyph-utf8:hyph-kk public-domain - Kazakh
+lang kmr 2 2 hyph-utf8:hyph-kmr LPPL-1.3c ku Kurmanji Kurdish
+lang la-x-classic 2 2 hyph-utf8:hyph-la-x-classic MIT - Classical Latin
+lang la-x-liturgic 2 2 aosp:TeX/la/hyph-la-x-liturgic MIT - Liturgical Latin
+lang oc 2 2 hyph-utf8:hyph-oc MIT - Occitan
+lang pi 1 2 hyph-utf8:hyph-pi MIT - Pali
+lang pms 2 2 hyph-utf8:hyph-pms MIT - Piedmontese
+lang rm 2 2 hyph-utf8:hyph-rm MIT - Romansh
+lang sa 1 3 aosp:TeX/sa/hyph-sa permissive - Sanskrit
+lang sh-cyrl 2 2 hyph-utf8:hyph-sh-cyrl LPPL-1.0+ sr-cyrl,sr Serbo-Croatian (Cyrillic)
+lang sh-latn 2 2 hyph-utf8:hyph-sh-latn LPPL-1.0+ sr-latn,bs,sh Serbo-Croatian (Latin)
+lang tr 2 2 hyph-utf8:hyph-tr LPPL-1.0+ - Turkish
+lang zh-latn-pinyin 1 2 hyph-utf8:hyph-zh-latn-pinyin MIT - Chinese (Pinyin)
+
+# Left out.
+exclude hu aosp,hyph-utf8 MPL-1.1/GPL-2.0/LGPL-2.1 only (no permissive choice)
+exclude hy aosp,hyph-utf8 LGPL only
+exclude lv aosp,hyph-utf8 LGPL/GPL only
+exclude ru aosp:laboratory50/ru LGPL (hyph-utf8's Russian, LPPL, instead)
+exclude sv aosp:LibreOffice/sv MPL (hyph-utf8's Swedish, LPPL, instead)
+exclude cs hyph-utf8 GPL (AOSP's Czech, MIT, instead)
+exclude id hyph-utf8 GPL only
+exclude mk hyph-utf8 GPL only
+exclude sr-cyrl hyph-utf8 GPL only (sh-cyrl, LPPL, hyphenates Serbian in Cyrillic)
+exclude ro hyph-utf8 no licence given
+exclude fi hyph-utf8 "may be freely distributed" only: no permission to change or convert (fi-x-school, MIT, is there)
+exclude ca hyph-utf8 Android hyphenates Catalan by rules alone (its l·l), which patterns would replace
+exclude th hyph-utf8 Thai breaks between words, without a hyphen (minikin would add one)
+exclude mul-ethi hyph-utf8 the same patterns as AOSP's und-ethi

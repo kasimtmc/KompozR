@@ -348,6 +348,8 @@ impl Gen<'_, '_> {
             "mapOf" | "emptyMap" => quote_spanned!(span=> #kt::KtMap<#a0, #a1>),
             // ((stage 14 LISTS) the shared mutable ones)
             "mutableListOf" | "arrayListOf" => quote_spanned!(span=> #kt::MutableList<#a0>),
+            // ((stage 20) Java's `ArrayList<String>()`, `ArrayList<String>(16)`, `ArrayList<String>(names)`)
+            "ArrayList" if !self.user_class_hides_api(name) => quote_spanned!(span=> #kt::MutableList<#a0>),
             "mutableSetOf" | "hashSetOf" | "linkedSetOf" => quote_spanned!(span=> #kt::MutableSet<#a0>),
             "mutableMapOf" | "hashMapOf" | "linkedMapOf" => quote_spanned!(span=> #kt::MutableMap<#a0, #a1>),
 
@@ -356,6 +358,10 @@ impl Gen<'_, '_> {
             // (WP8) An API function of one type parameter its result names (`rememberListDetailPaneScaffoldNavigator<Int>()`:
             // `Rc<dyn ThreePaneScaffoldNavigator<T>>`): the result typed with the argument — a named builder call
             // takes no turbofish.
+            // (not a class or function of the file's own, which its generics type)
+            _ if self.user_class(name).is_some() || self.file.function(name).is_some() || self.is_local(name) => {
+                return out;
+            }
             _ => match generic_result_of(name, args.len()) {
                 Some(ret) => {
                     let typed = substitute_type_param(&ret, &a0.to_string());
@@ -562,6 +568,35 @@ impl Gen<'_, '_> {
                         let v = self.loose_arg(a);
                         self.shared_value(v, a, Some(&format!("{ptr}<dyn {t}>")), span)
                     }
+                    // ((stage 20) a lambda given to a parameter of a function type — `label("ad") { "-$it" }` of a
+                    // `(String, (Int) -> String) -> Unit` —: its parameters typed as the function type's, kept (a
+                    // closure's parameter holds it), shared: a closure's parameter of a function type is an `Rc<dyn Fn…>`)
+                    (_, Some(Ty::Fun(ft))) if a.value.is_lambda() && ft.receiver.is_none() => {
+                        let info = LInfo {
+                            kind: index::LambdaKind::Fn,
+                            inputs: ft.params.iter().map(|p| self.rust_of_ty(p, span).to_string()).collect(),
+                            output: if ft.ret == Ty::Unit {
+                                "()".to_string()
+                            } else {
+                                self.rust_of_ty(&ft.ret, span).to_string()
+                            },
+                            receiver: None,
+                            receiver_value: None,
+                            suspend: ft.suspend,
+                            boxed: false,
+                            stored: true,
+                            measure_policy: false,
+                            typed: true,
+                            twin: false,
+                            file_inline: false,
+                            snapshot_block: false,
+                            crossinline: None,
+                        };
+                        let l = a.value.lambda().expect("a lambda");
+                        let label = n.name.clone();
+                        let closure = self.lambda_for(l, Some(&info), Some(&label), false);
+                        quote_spanned!(span=> ::std::rc::Rc::new(#closure))
+                    }
                     // (its lambda labeled with its name: `return@f`)
                     _ => self.with_label(&n.name, |me| me.loose_arg(a)),
                 });
@@ -727,14 +762,18 @@ impl Gen<'_, '_> {
         // prelude's)
         let mut items: Vec<&'static crate::index::Item> = self.in_scope(&n.name, free_functions(&n.name).collect());
         // ((stage 16) a nested class's constructor by its own name only where Kotlin sees that name: `Stroke(…)`
-        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s)
+        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s; ((stage 20) and where Kotlin's name means the
+        // user's class, the API's of that name hidden: `Slot(2.5)` in the class nesting `Slot`, not kompoz-runtime's
+        // `linked::Slot`)
+        let own_class = self.user_class_hides_api(&n.name);
         items.retain(|i| {
-            !i.krate.is_empty()
-                || self
-                    .classes
-                    .classes
-                    .get(i.rust)
-                    .is_none_or(|c| !c.kotlin.contains('.') || c.kotlin == n.name || self.nested_seen(c))
+            if !i.krate.is_empty() {
+                return !own_class;
+            }
+            self.classes
+                .classes
+                .get(i.rust)
+                .is_none_or(|c| !c.kotlin.contains('.') || c.kotlin == n.name || self.nested_seen(c))
         });
         if !items.is_empty() && !sam && items.iter().any(|i| i.has(crate::index::flags::OVERLOADED)) {
             return self.overloaded(&n.name, items[0], args, loc);
@@ -745,7 +784,7 @@ impl Gen<'_, '_> {
         // one, else as written)
         let functions = !items.is_empty();
         if !sam {
-            items.extend(constructor_overloads(&n.name));
+            items.extend(constructor_overloads(&n.name).filter(|i| !own_class || i.krate.is_empty()));
         }
         let chosen = if functions { None } else { self.choose_quiet(&items, args) };
         if !items.is_empty() && !sam && (functions || chosen.is_some()) {
@@ -842,6 +881,9 @@ impl Gen<'_, '_> {
         if n.name == "mutableStateOf" && !self.is_local(&n.name) && self.file.function(&n.name).is_none() {
             return Some(self.mutable_state_of(n, args, loc));
         }
+        if n.name == "retain" && !self.is_local(&n.name) && self.file.function(&n.name).is_none() {
+            return self.retain_observer(n, args, loc);
+        }
         let keyed = match n.name.as_str() {
             "remember" => "rememberKeyed",
             "rememberSaveable" => "rememberSaveableKeyed",
@@ -866,6 +908,44 @@ impl Gen<'_, '_> {
         };
         let ret = lambda.and_then(|a| a.value.lambda()).map(|l| self.peek_block(&l.body)).unwrap_or(Ty::Unknown);
         let ts = self.identified(quote_spanned!(span=> #name(#keys_ts, #init)), loc, true);
+        Some(Out::plain(ts, ret))
+    }
+
+    /// (stage 20) `retain { … }` (and `retain(keys) { … }`) of a value that is a `RetainObserver` (a class of the
+    /// text implementing it, or an API type that does): the runtime's `retain_observer` (`retain_observer_keyed`),
+    /// which tells it of its retention as Compose's `retain` does; the value given back the retained one's clone (a
+    /// class's object: the same object). None for another value: the index's `retain`.
+    fn retain_observer(&mut self, n: &Ident, args: &[ArgRef], loc: Loc) -> Option<Out> {
+        let span = self.span(loc);
+        let lambda = args.iter().find(|a| a.value.is_lambda())?;
+        let ret = self.peek_block(&lambda.value.lambda()?.body);
+        let observer = match &ret {
+            Ty::Named(t, _) => match self.user_class(t).map(|c| c.rust.clone()) {
+                Some(rust) => self.decl_of(&rust).is_some_and(|d| {
+                    self.ancestors(&d)
+                        .iter()
+                        .any(|a| matches!(&a.kind, super::hierarchy::SuperKind::Api(r) if r == "RetainObserver"))
+                }),
+                None => crate::index::api_subtype(t, "RetainObserver"),
+            },
+            _ => false,
+        };
+        if !observer {
+            return None;
+        }
+        let keys: Vec<&ArgRef> = args.iter().filter(|a| !a.value.is_lambda() && a.name.is_none()).collect();
+        let kotlin = if keys.is_empty() { "retainObserver" } else { "retainObserverKeyed" };
+        let item = *free_functions(kotlin).collect::<Vec<_>>().first()?;
+        let c = Callee::from_item(item);
+        let name = ident(item.rust, self.span(n.loc));
+        let init = self.arg_value(lambda, c.params.last(), false);
+        let call = if keys.is_empty() {
+            quote_spanned!(span=> #name(#init))
+        } else {
+            let keys_ts = self.keys_tuple(&keys, span);
+            quote_spanned!(span=> #name(#keys_ts, #init))
+        };
+        let ts = self.identified(quote_spanned!(span=> ::core::clone::Clone::clone(&*#call)), loc, true);
         Some(Out::plain(ts, ret))
     }
 
@@ -994,7 +1074,14 @@ impl Gen<'_, '_> {
         }
         let vals: Vec<TokenStream> =
             vals.into_iter().map(|v| v.unwrap_or_else(|| quote_spanned!(span=> ::core::unreachable!()))).collect();
-        let name = self.item_path(f, span);
+        // ((stage 20) a kt shim's by its path, as its other functions are: Java's `ArrayList(…)`, `kt::ArrayList`)
+        let name = if f.krate == "kompoz_runtime" && f.module.starts_with("kt") {
+            let kt = self.kt(span);
+            let i = ident(f.rust, span);
+            quote_spanned!(span=> #kt::#i)
+        } else {
+            self.item_path(f, span)
+        };
         let arg = if vals.len() == 1 { vals[0].clone() } else { quote_spanned!(span=> (#(#vals),*)) };
         Out::plain(quote_spanned!(span=> #name(#arg)), ret)
     }
@@ -4578,9 +4665,9 @@ fn generic_result_of(kotlin: &str, type_args: usize) -> Option<String> {
                 && i.owner.is_empty()
                 && names_type_param(i.ret)
                 && !i.ret.starts_with("impl ")
-                // (a shared trait object of it, or it — `viewModel<T>()`, `decodeFromSavedState<T>(…)` —: what Rust
-                // can't infer the parameter of from its use)
-                && (i.ret.contains("dyn ") || i.ret == "T")
+                // (a shared trait object of it, or it — `viewModel<T>()`, `decodeFromSavedState<T>(…)` —, or a type of
+                // it — (stage 20) `spring<Float>(…)`'s `SpringSpec<T>`, whose `T` only a defaulted parameter names —:
+                // what Rust can't infer the parameter of from its use)
                 && !i.params.iter().any(|p| p.default == crate::index::Default::None && names_type_param(p.ty))
                 && !i.ret.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| {
                     w.len() == 1 && w != "T" && w.chars().all(|c| c.is_ascii_uppercase())

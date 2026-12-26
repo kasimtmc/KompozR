@@ -28,7 +28,7 @@
 mod render;
 pub mod semver;
 
-use crate::json::{self, Json};
+use kompoz_api_index::json::{self, Json};
 use render::{Entry, Node, RawCrate, Reexport};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
@@ -410,8 +410,8 @@ impl Tree {
     fn read(&self, path: &Path) -> Result<Raw, String> {
         let text = fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let doc = json::parse(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        if let Json::Number(v) = doc.get("format_version")
-            && *v != FORMAT
+        if let Some(v) = doc.get("format_version").as_f64()
+            && v != FORMAT
         {
             println!(
                 "api: {}: rustdoc's JSON format {v}, this reader's is {FORMAT} (toolchain {}): check what it reads",

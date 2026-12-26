@@ -38,7 +38,9 @@
 //!   `#[named]` impl, `#[named(trait …)]` ones included).
 //! - `name`: the function's or method's name as written (no `r#`).
 //! - `parameters`: one letter per parameter in order (the receiver not counted), `r` for one without a
-//!   `#[default(…)]`, `d` for one with, in upper case (`R`, `D`) for a `#[memoized]` one; `-` for none.
+//!   `#[default(…)]`, `d` for one with, in upper case (`R`, `D`) for a `#[memoized]` one; `-` for none. (stage 20)
+//!   Then `:<position>` where a call's trailing closure goes to a parameter before the last: the last one taking a
+//!   closure or a future as written (`rrdd:1`, `DropdownMenuItem(text, on_click, …)`; `trailing.rs`).
 //! - `owner`: where it is: the file, relative to the workspace root, with `/` separators (for readers); for a
 //!   method then a space and the impl's type as written (its last path segment, generics left out; `{T}` for an
 //!   impl of every type of its type parameter `T`, a blanket one), and ` as <Trait>` for a `#[named(trait Trait)]`
@@ -164,6 +166,9 @@ pub struct Entry {
     pub lambdas: Vec<LambdaParam>,
     /// A `lambdas`/`method-lambdas` line's: how many parameters the function has (the receiver not counted).
     pub params: usize,
+    /// (stage 20) A `fn`/`kompozable`/`method` line's: the parameter a call's trailing closure goes to, where it is
+    /// one before the last (the last taking a closure or a future as written); none for the last.
+    pub trailing: Option<usize>,
 }
 
 /// What a parameter's type takes as a lambda: a closure (`impl Fn(A) -> R`, a generic `F: FnMut(…)`, a fun
@@ -273,7 +278,8 @@ impl Entry {
         if self.defaults.is_empty() {
             return "-".into();
         }
-        self.defaults
+        let letters: String = self
+            .defaults
             .iter()
             .zip(&self.memoized)
             .map(|(d, m)| match (*d, *m) {
@@ -282,7 +288,11 @@ impl Entry {
                 (false, true) => 'R',
                 (true, true) => 'D',
             })
-            .collect()
+            .collect();
+        match self.trailing {
+            Some(t) => format!("{letters}:{t}"),
+            None => letters,
+        }
     }
 
     /// The order lines are written in.
@@ -295,7 +305,8 @@ impl Entry {
 pub const HEADER: &str = "\
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 ";
 
@@ -364,9 +375,24 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
                 owner,
                 lambdas,
                 params,
+                trailing: None,
             });
             continue;
         }
+        let (parameters, trailing) = match parameters.split_once(':') {
+            Some((letters, t)) => {
+                let t: usize = t.parse().map_err(|_| {
+                    format!("api index, line {n}: a trailing closure's parameter is `:<position>`, not `:{t}`")
+                })?;
+                if t + 1 >= letters.len() {
+                    return Err(format!(
+                        "api index, line {n}: a trailing closure's parameter `:{t}` is before the last of `{letters}`"
+                    ));
+                }
+                (letters, Some(t))
+            }
+            None => (parameters, None),
+        };
         let (defaults, memoized) = match parameters {
             "-" => (Vec::new(), Vec::new()),
             p => p
@@ -383,7 +409,7 @@ pub fn parse(text: &str) -> Result<Vec<Entry>, String> {
                 .unzip(),
         };
         let owner = next("owner")?.to_string();
-        entries.push(Entry { scope, kind, name, defaults, memoized, owner, lambdas: Vec::new(), params: 0 });
+        entries.push(Entry { scope, kind, name, defaults, memoized, owner, lambdas: Vec::new(), params: 0, trailing });
     }
     Ok(entries)
 }
@@ -404,6 +430,7 @@ mod tests {
                 owner: "crates/core/kompoz-runtime/tests/macros.rs".into(),
                 lambdas: Vec::new(),
                 params: 0,
+                trailing: None,
             },
             Entry {
                 scope: Scope::All,
@@ -414,6 +441,7 @@ mod tests {
                 owner: "crates/core/kompoz-graphics/src/constraints.rs Constraints".into(),
                 lambdas: Vec::new(),
                 params: 0,
+                trailing: None,
             },
             Entry {
                 scope: Scope::All,
@@ -424,6 +452,7 @@ mod tests {
                 owner: "examples/counter/src/main.rs".into(),
                 lambdas: Vec::new(),
                 params: 0,
+                trailing: None,
             },
             Entry {
                 scope: Scope::All,
@@ -434,6 +463,7 @@ mod tests {
                 owner: "crates/core/kompoz-ui/src/layout/composables.rs".into(),
                 lambdas: Vec::new(),
                 params: 0,
+                trailing: None,
             },
             Entry {
                 scope: Scope::All,
@@ -447,6 +477,7 @@ mod tests {
                     LambdaParam { position: 9, name: "content".into(), shape: LambdaShape::Unit(1), kept: false },
                 ],
                 params: 10,
+                trailing: None,
             },
         ];
         let text = render(&entries);
@@ -472,6 +503,13 @@ mod tests {
         assert_eq!(parse("* method-lambdas launch 2/1:block:A f T").unwrap()[0].lambdas[0].shape, LambdaShape::Future);
         assert!(want.iter().all(|e| !e.of_trait_object()));
         assert!(parse("* fn x rx f").unwrap_err().contains("line 1"));
+        // ((stage 20) a trailing closure's parameter before the last)
+        let item = parse("* kompozable DropdownMenuItem rrdd:1 crates/m.rs").unwrap();
+        assert_eq!(item[0].trailing, Some(1));
+        assert_eq!(item[0].defaults, [false, false, true, true]);
+        assert!(render(&item).ends_with("* kompozable DropdownMenuItem rrdd:1 crates/m.rs\n"));
+        assert!(parse("* fn x rd:1 f").unwrap_err().contains("before the last"));
+        assert!(parse("* fn x rd:a f").unwrap_err().contains("line 1"));
         assert!(parse("# c\n\nmine fn x r f").unwrap_err().contains("line 3"));
     }
 

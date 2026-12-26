@@ -199,10 +199,14 @@ impl<P: Platform> AppWindows<P> {
             secure.extend(opened(&w.core));
         }
         let clock = self.app.virtual_time();
+        let real_time = self.app.script_real_time();
         for w in &mut self.windows {
             w.core.set_visible(w.request.visible());
             w.core.sync_window();
             w.core.set_virtual_clock(clock);
+            if real_time {
+                w.core.set_script_real_time(); // (what the app's script hands on runs in real time too)
+            }
         }
         // "@Title: command": to the window of that title (the root's script's, or a window's); an app of windows'
         // own commands (no title) to its first window.

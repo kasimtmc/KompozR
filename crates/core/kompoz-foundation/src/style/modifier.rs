@@ -666,11 +666,11 @@ fn draw_shadows(
     let (direction, density) = (scope.layout_direction(), scope.density());
     match value {
         ShadowValue::One(shadow) => {
-            scope.context().draw_shape_shadow(rect, &*shape, direction, &density, shadow, inner);
+            scope.context().draw_shape_shadow(rect, &*shape, direction, &density, &shadow.to_px(&density), inner);
         }
         ShadowValue::Many(shadows) => {
             for shadow in shadows.iter().flatten() {
-                scope.context().draw_shape_shadow(rect, &*shape, direction, &density, shadow, inner);
+                scope.context().draw_shape_shadow(rect, &*shape, direction, &density, &shadow.to_px(&density), inner);
             }
         }
     }

@@ -346,6 +346,10 @@ impl Loop {
                 if what == "hidden" {
                     self.save();
                 }
+                // (the page back or focused: its time zone read again, a browser telling no change of it)
+                if matches!(what.as_str(), "shown" | "focus" | "language") {
+                    kompoz_web::read_time_zone();
+                }
                 // (the browser's languages changed: read again, every window's texts in them)
                 if what == "language" {
                     kompoz_web::read_languages();

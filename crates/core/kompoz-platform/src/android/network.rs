@@ -1,6 +1,7 @@
 //! What the app reads through Java on its worker threads (KompozContent, its threads attached to the VM): an
-//! http(s) URL's body through HttpURLConnection, a `content://` URI's bytes through the ContentResolver and what
-//! stamps them — kompoz-platform-sys's ([`kompoz_platform_sys::android::content`]: the KompozR libraries' backends
+//! http(s) URL's body through HttpURLConnection, a `content://` URI's bytes (or its file descriptor: what
+//! `kompoz_graphics::image_size` reads an image's header from) through the ContentResolver and what stamps them —
+//! kompoz-platform-sys's ([`kompoz_platform_sys::android::content`]: the KompozR libraries' backends
 //! read with them too) —, and here the pictures our decoders lack (HEIF, AVIF) decoded by BitmapFactory
 //! (KompozContent's `decodeImage`: the image loader's fallback decoder). BitmapFactory rather than ImageDecoder: that
 //! one always turns a picture as its file says, where the loader does it as the request says; what else it does
@@ -38,6 +39,7 @@ pub(super) fn load(env: &Env<'_>) -> bool {
     if !kompoz_platform_sys::android::content::load(env) {
         return false;
     }
+    kompoz_graphics::set_image_file_opener(Some(open_image_file));
     let found = (|| {
         let class = env.find_class(c"dev/kompozr/KompozContent")?;
         let decode_image = env.static_method(&class, c"decodeImage", c"([BIIZII)[I")?;
@@ -50,6 +52,21 @@ pub(super) fn load(env: &Env<'_>) -> bool {
     let _ = DECODER.set(decoder);
     crate::image_loader::set_fallback_decoder(Some(decode));
     true
+}
+
+/// A `content://` URI's document for [`kompoz_graphics::image_size`]: its file descriptor where it can be seeked (an
+/// image's header read without the rest), else (a pipe, a provider's stream) its bytes.
+fn open_image_file(uri: &str) -> Option<Box<dyn kompoz_graphics::SeekRead>> {
+    use std::io::Seek;
+    if !uri.starts_with("content://") {
+        return None;
+    }
+    if let Some(mut file) = kompoz_platform_sys::android::content::open_content(uri)
+        && file.stream_position().is_ok()
+    {
+        return Some(Box::new(file));
+    }
+    read_content(uri).map(|bytes| Box::new(std::io::Cursor::new(bytes)) as Box<dyn kompoz_graphics::SeekRead>)
 }
 
 /// A picture BitmapFactory decodes (the formats ours lack), for `size` as the loader asks (scaled down by a power of

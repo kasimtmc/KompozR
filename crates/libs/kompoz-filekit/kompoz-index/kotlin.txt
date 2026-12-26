@@ -144,7 +144,7 @@ param	path	path	impl Into<String>	none		0
 item	parent	parent	Method	platform_file	PlatformFile		Ref	Option<PlatformFile>	
 item	path	path	Method	platform_file	PlatformFile		Ref	String	
 item	pathStr	path_str	Method	platform_file	PlatformFile		Ref	&str	
-field	persist	persist	platform_file	ContentFiles	Arc<dyn Fn(&str) + Send + Sync>
+field	persist	persist	platform_file	ContentFiles	Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>
 item	pickFiles	pick_files	Function	filekit	FileKit		None	M::Result	SUSPEND
 param	type	type	FileKitType	none		0
 param	mode	mode	M	none		0

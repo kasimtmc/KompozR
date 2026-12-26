@@ -859,6 +859,45 @@ fn tracks_cues_and_key_frame_seeks() {
     });
 }
 
+/// (KompozR's own) An engine's tracks come before its ready (ExoPlayer's onTracksChanged before STATE_READY): a UI
+/// that reads them as the media gets ready sees them, whichever way the engine reports the two — one after the
+/// other from its thread, or together.
+fn the_tracks_are_known_as_the_media_gets_ready() {
+    let audio = MediaTrack { language: Some("en".into()), selected: true, ..MediaTrack::new("a:0", TrackType::AUDIO) };
+    let text = MediaTrack { language: Some("tr".into()), ..MediaTrack::new("t:0", TrackType::TEXT) };
+    let tracks = vec![audio, text];
+    for together in [false, true] {
+        contract(|c| {
+            let p = &c.player;
+            // What a UI reading the tracks as the state turns ready (the trace's first state with the media) sees.
+            let seen = Rc::new(RefCell::new(None));
+            let (reader, record) = (p.clone(), seen.clone());
+            p.set_trace_observer(Some(Rc::new(move |t| {
+                if let PlayerTrace::State { has_media: true, .. } = t
+                    && record.borrow().is_none()
+                {
+                    *record.borrow_mut() = Some(reader.tracks());
+                }
+            })));
+            open(p, "file:///clip.mp4", PLAY);
+            c.run_current();
+            let s = c.last();
+            let info = MediaInfo::new(10_000, 320, 240);
+            if together {
+                s.listener().on_tracks_and_ready(tracks.clone(), info);
+            } else {
+                s.listener().on_tracks(tracks.clone());
+                s.listener().on_ready(info);
+            }
+            c.run_current();
+            assert!(p.has_media());
+            assert_eq!(seen.borrow().as_ref(), Some(&tracks), "ready knows its tracks (together: {together})");
+            assert_eq!(p.tracks(), tracks);
+            p.set_trace_observer(None);
+        });
+    }
+}
+
 // ---- PlaylistContractTest ----
 
 fn items() -> Vec<MediaItem> {
@@ -1232,7 +1271,9 @@ fn video_metadata() {
 }
 
 /// (KompozR's own) Without a platform engine, media play on the clock (stage 19: `clocked`): a file there plays, one
-/// that isn't fails with a source error; a test engine installed is what `create_media_playback_state` opens through.
+/// that isn't fails with a source error; an http(s) URL it wasn't given fails as on a device offline (it fetches
+/// nothing: ExoPlayer's connection failure, the network's error); a test engine installed is what
+/// `create_media_playback_state` opens through.
 fn the_platforms_engine_or_the_clock() {
     let dispatcher = Dispatcher::new();
     dispatcher.make_main();
@@ -1241,6 +1282,13 @@ fn the_platforms_engine_or_the_clock() {
     open(&p, "a.mp4", PLAY);
     dispatcher.run_ready();
     assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "{:?}", p.error());
+    open(&p, "http://127.0.0.1:9/clip.mkv", PLAY);
+    dispatcher.run_ready();
+    assert!(
+        matches!(p.error(), Some(VideoPlayerError::NetworkError { ref message }) if message.contains("127.0.0.1:9")),
+        "a URL: {:?}",
+        p.error()
+    );
     p.dispose();
     let p = kompoz_runtime::named_args!(create_media_playback_state());
     open(&p, &format!("{}/../kompoz-media/tests/media/tone.flac", env!("CARGO_MANIFEST_DIR")), PLAY);
@@ -1325,6 +1373,7 @@ fn main() {
         ("assets_resolve_through_the_engine", assets_resolve_through_the_engine),
         ("millisecond_seeks_land_exactly_and_clamp", millisecond_seeks_land_exactly_and_clamp),
         ("tracks_cues_and_key_frame_seeks", tracks_cues_and_key_frame_seeks),
+        ("the_tracks_are_known_as_the_media_gets_ready", the_tracks_are_known_as_the_media_gets_ready),
         (
             "the_next_item_is_prepared_ahead_and_swapped_in_without_loading",
             the_next_item_is_prepared_ahead_and_swapped_in_without_loading,

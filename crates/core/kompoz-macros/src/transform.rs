@@ -27,7 +27,11 @@
 //!   `scope.r#async(start = …, …)`, which Rust can't write otherwise), and so do the
 //!   names `#[kompozable(plain(copy, …))]` lists: methods of other types with the name of an indexed one;
 //! - positional arguments fill the parameters in order, except a last unnamed closure or async block, which goes to
-//!   the last parameter (Kotlin's trailing lambda);
+//!   the parameter Kotlin's trailing lambda goes to (`__last`: (stage 20) the last one when it may take a function,
+//!   else the last taking a closure as written — `trailing.rs`); (stage 20) a positional call of what isn't a builder
+//!   takes each argument as the callee's parameter's type (`Probe::<_, N>`), an argument written `None` goes to the
+//!   setter's twin taking the parameter's type (`__kz_none_x`: its own `None`), and one written `Some(Rc::new(<closure>))`
+//!   is memoized by what the closure captures (`memo_value`);
 //! - a closure or async block passed to a rewritten call is made `move` and captures clones of the locals it uses
 //!   (they must be `Clone`: states and `Rc`s share what they hold), as Kotlin's lambdas share what they capture;
 //!   so does a `move` one passed to any call inside another closure (`on_click = || scope.launch(async move { … })`:
@@ -249,6 +253,54 @@ fn some_call(e: &Expr) -> bool {
     })
 }
 
+/// (stage 20) An argument written `None` (the prelude's: `Option::None`, `core::option::Option::None`, …): given to
+/// the setter's twin taking the parameter's type itself (`__kz_none_x`), so it is the parameter's own `None`.
+fn none_path(e: &Expr) -> bool {
+    let Expr::Path(p) = e else { return false };
+    if p.qself.is_some() || p.path.segments.iter().any(|s| !s.arguments.is_none()) {
+        return false;
+    }
+    let names: Vec<String> = p.path.segments.iter().map(|s| s.ident.to_string()).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    matches!(names.as_slice(), ["None"] | ["Option", "None"] | ["core" | "std", "option", "Option", "None"])
+}
+
+/// (stage 20) The closure of an argument written `Some(Rc::new(<closure>))` (`Arc::new` too): Kotlin's nullable
+/// lambda, memoized by what it captures where a rewritten call is given it (`memo_value`).
+fn shared_closure_in_some(e: &Expr) -> Option<&Expr> {
+    let Expr::Call(some) = e else { return None };
+    if !some_call(e) {
+        return None;
+    }
+    let Some(Expr::Call(new)) = some.args.first() else { return None };
+    let Expr::Path(f) = &*new.func else { return None };
+    let segs = &f.path.segments;
+    let shared = f.qself.is_none()
+        && segs.len() >= 2
+        && segs[segs.len() - 1].ident == "new"
+        && segs.iter().all(|s| s.arguments.is_none())
+        && ["Rc", "Arc"].iter().any(|n| segs[segs.len() - 2].ident == n);
+    match new.args.first() {
+        Some(c @ Expr::Closure(_)) if shared && new.args.len() == 1 => Some(c),
+        _ => None,
+    }
+}
+
+fn shared_closure_in_some_mut(e: &mut Expr) -> Option<&mut Expr> {
+    shared_closure_in_some(e)?;
+    let Expr::Call(some) = e else { unreachable!() };
+    let Some(Expr::Call(new)) = some.args.first_mut() else { unreachable!() };
+    new.args.first_mut()
+}
+
+/// (stage 20) An argument memoized by `memo_value` (`Some(Rc::new(<closure>))` given to a rewritten call): what it
+/// was written as, `Some(…)`.
+fn memo_value_of(e: &Expr) -> Option<&Expr> {
+    let Expr::Call(c) = e else { return None };
+    let Expr::Path(f) = &*c.func else { return None };
+    (f.path.segments.last().is_some_and(|s| s.ident == "memo_value") && c.args.len() == 2).then(|| &c.args[1])
+}
+
 /// What is done with an argument of a call.
 enum Plan {
     Keep,
@@ -261,6 +313,12 @@ enum Plan {
     },
     /// A kept closure parameter passed on: shared (a clone of it, as Kotlin passes a lambda), with its identity.
     PassOn(Ts),
+    /// (stage 20) `Some(Rc::new(<closure>))`: the closure wrapped if `wrap`, the `Some` memoized by `keys` (the
+    /// value of the closure's captures' keys).
+    MemoValue {
+        wrap: Option<Vec<(String, proc_macro2::Span)>>,
+        keys: Ts,
+    },
 }
 
 /// Rewrites a body: calls into builders, captures into clones, closures memoized. `rt` is the runtime's path.
@@ -616,6 +674,16 @@ impl Transformer {
                             Plan::Memo { wrap: Some(names), keys: quote!(|| #keys) }
                         }
                     }
+                    // (stage 20) Kotlin's nullable lambda: the `Some` kept while what the closure captures is the same
+                    _ if rewritten && shared_closure_in_some(v).is_some() => {
+                        let closure = shared_closure_in_some(v).expect("a closure in a `Some`");
+                        let (names, uncertain) = self.captures(closure);
+                        let keys = self.keys(&names, uncertain);
+                        // (a `move` one at the top moves what it captures: the keys are taken first, the arguments
+                        // evaluated in order)
+                        let wrap = (!(is_move(closure) && self.depth == 0)).then_some(names);
+                        Plan::MemoValue { wrap, keys }
+                    }
                     _ if capturing(v) => {
                         if (rewritten && !(is_move(v) && self.depth == 0)) || (is_move(v) && self.depth > 0) {
                             Plan::Wrap(self.captures(v).0)
@@ -658,6 +726,27 @@ impl Transformer {
                 Plan::Keep => (None, None),
                 Plan::Wrap(names) => (Some(names), None),
                 Plan::Memo { wrap, keys } => (wrap, Some(keys)),
+                Plan::MemoValue { wrap, keys: memo_keys } => {
+                    keys.push(None);
+                    let rt = &self.rt;
+                    let v = match named_arg_mut(a) {
+                        Some(v) => v,
+                        None => a,
+                    };
+                    // (the closure as visiting left it: one already wrapped — a `move` one inside another closure,
+                    // given its clones there — is kept so)
+                    if let Some(names) = wrap
+                        && let Some(c) = shared_closure_in_some_mut(v)
+                    {
+                        make_move(c);
+                        let taken = std::mem::replace(c, parse_quote!(()));
+                        *c = self.wrap(taken, &names);
+                    }
+                    let span = v.span();
+                    let taken = std::mem::replace(v, parse_quote!(()));
+                    *v = parse_quote_spanned!(span=> #rt::__private::memo_value(#memo_keys, #taken));
+                    continue;
+                }
                 Plan::PassOn(k) => {
                     keys.push(Some(k));
                     let rt = &self.rt;
@@ -683,7 +772,8 @@ impl Transformer {
     }
 
     /// `.name(v)` / `.__argN(v)` / `.__last(v)` for each argument (`.__kz_memo_name(keys, v)`, … for a memoized
-    /// one; `.__kz_some_name(Some(…))`, … for one written `Some(…)`).
+    /// one; `.__kz_some_name(Some(…))`, … for one written `Some(…)`, memoized too; (stage 20) `.__kz_none_name(None)`,
+    /// … for one written `None`).
     fn chain(args: &Punctuated<Expr, Token![,]>, keys: &[Option<Ts>]) -> Vec<Ts> {
         let n = args.len();
         let mut out = Vec::new();
@@ -702,8 +792,12 @@ impl Transformer {
                     let twin = format_ident!("__kz_memo_{}", setter, span = setter.span());
                     quote_spanned!(a.span()=> .#twin(#keys, #v))
                 }
-                None if some_call(v) => {
+                None if some_call(v) || memo_value_of(v).is_some_and(some_call) => {
                     let twin = format_ident!("__kz_some_{}", setter, span = setter.span());
+                    quote_spanned!(a.span()=> .#twin(#v))
+                }
+                None if none_path(v) => {
+                    let twin = format_ident!("__kz_none_{}", setter, span = setter.span());
                     quote_spanned!(a.span()=> .#twin(#v))
                 }
                 None => quote_spanned!(a.span()=> .#setter(#v)),
@@ -1005,11 +1099,14 @@ impl VisitMut for Transformer {
                     Route::Probe { named } => {
                         // (the probe and `named` at the call, so what rustc says of them is said there)
                         let probe = respanned(quote!(#rt::__private::Probe), span);
+                        // ((stage 20) with the call's count of arguments: a positional call's take its parameters'
+                        // types)
+                        let count = c.args.len();
                         let builder = if named {
                             let open = respanned(quote!(#rt::__private::named), span);
-                            quote_spanned!(span=> #open((&&#probe(#path)).__kz_named()))
+                            quote_spanned!(span=> #open((&&#probe::<_, #count>(#path)).__kz_named()))
                         } else {
-                            quote_spanned!(span=> (&&#probe(#path)).__kz_builder())
+                            quote_spanned!(span=> (&&#probe::<_, #count>(#path)).__kz_builder())
                         };
                         parse_quote_spanned!(span=> {
                             #[allow(unused_imports)]

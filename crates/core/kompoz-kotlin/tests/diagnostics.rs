@@ -559,3 +559,66 @@ fun helper(): Int {
         "{d:#?}\n{rust}"
     );
 }
+
+#[test]
+fn stage_20_gaps_translate_without_diagnostics() {
+    // (nested constructors give the local their type: `append` of the builder, not "can't tell which `append`";
+    // ui.graphics.shadow's Shadow by its radius; a const local with a policy; Int.sign; an API variant's field;
+    // a retained observer; a painter's hooks)
+    let text = "\
+val LocalLevel = compositionLocalOf(structuralEqualityPolicy()) { 3 }
+class Tracked : RetainObserver {
+    override fun onRetained() {}
+    override fun onEnteredComposition() {}
+    override fun onExitedComposition() {}
+    override fun onRetired() {}
+    override fun onUnused() {}
+}
+@Kompozable
+fun Forms() {
+    val tracked = retain { Tracked() }
+    val b = AnnotatedString.Builder()
+    b.append(\"x\")
+    val s = Shadow(radius = 4.dp)
+    val g = (-3).sign
+    val v = ColorMatrix().values[1].toInt()
+    val half = remember {
+        object : Painter() {
+            override val intrinsicSize: Size get() = Size(20f, 10f)
+            override fun DrawScope.onDraw() { drawRect(Color.Blue) }
+            override fun applyAlpha(alpha: Float): Boolean = false
+        }
+    }
+}
+fun edit(command: EditCommand): String = when (command) {
+    is EditCommand.CommitText -> command.text
+    else -> \"\"
+}
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert!(d.is_empty(), "{d:#?}");
+    let rust = rust.replace(' ', "");
+    assert!(rust.contains("pubstaticLocalLevel:"), "a static, not a thread-local: {rust}");
+    assert!(rust.contains("retain_observer(||"), "{rust}");
+    assert!(rust.contains("AnnotatedStringBuilder::new()"), "{rust}");
+    assert!(rust.contains("ShapeShadow(4.dp())"), "{rust}");
+    assert!(rust.contains("fnapply_alpha(&self,alpha:f32)->bool"), "{rust}");
+    assert!(rust.contains("EditCommand::CommitText{text,..}=>"), "{rust}");
+}
+
+/// (stage 20) `WallpaperColors` written bare is Android's `android.app.WallpaperColors`, graphics'
+/// `material_color::wallpaper::WallpaperColors`, as on Android: the wallpaper-color-scheme library's Linux watch is
+/// `WallpaperColorScheme`, so no import has to say which (it was a `by-import` name while the library's was
+/// `WallpaperColors` too).
+#[test]
+fn wallpaper_colors_bare_is_androids() {
+    let text = "\
+fun seed(colors: WallpaperColors): Color = colors.primaryColor
+fun hints(): Int = WallpaperColors.HINT_SUPPORTS_DARK_TEXT
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert!(d.is_empty(), "{d:#?}");
+    let rust = rust.replace(' ', "");
+    assert!(rust.contains("material_color::wallpaper::WallpaperColors"), "{rust}");
+    assert!(!rust.contains("wallpaper_color_scheme"), "{rust}");
+}

@@ -13,6 +13,7 @@
 //! - [`bridge`]: the seam for a second source of facts about the Kotlin; [`shadow`]: the one there is, the
 //!   shadow-project bridge (rustc's errors on the Kotlin's lines, rust-analyzer's hover of the Rust it becomes).
 //! - [`json`], [`rpc`]: JSON and LSP's framing, the server's own.
+//! - [`process`]: the server's rust-analyzers, stopped together at `exit` with one deadline (killed after it).
 //! - [`kate`]: `kompoz-lsp --kate`, Kate's highlighting definition, its LSP client's settings and its preview command.
 //! - [`names`]: KompozR's own names (`dev.kompozr.*` packages, `@Kompozable`): imports added by completion, import
 //!   lines completed, the generator's suggestions for Compose's names as quick fixes.
@@ -40,6 +41,7 @@ pub mod library;
 pub use kompoz_api_index::dependencies as manifest;
 pub mod names;
 pub mod preview;
+pub mod process;
 pub mod rank;
 pub mod rpc;
 pub mod server;

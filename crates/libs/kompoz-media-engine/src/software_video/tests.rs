@@ -439,6 +439,38 @@ fn frames_show_when_the_clock_reaches_them() {
     }
 }
 
+/// (stage 20) The start's and each seek's first frame is background work until it is shown (what a test's idle and a
+/// headless script's frames wait for); a seek waited for from the moment it is asked; nothing once released.
+#[test]
+fn first_frames_are_background_work_until_shown() {
+    for (path, _, _) in streams() {
+        let (video, _clock, events, _) = presenter(&path);
+        wait_for("the first frame no longer waited for", || !video.waits_for_first_frame());
+        assert_eq!(video.displayed_us(), Some(0), "{}", path.display());
+        let n = video.seek(500_000, true);
+        let told =
+            || events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n));
+        // (from the seek asked until its frame is shown and told: no longer waited for only once it is told)
+        for _ in 0..200 {
+            let waits = video.waits_for_first_frame();
+            assert!(waits || told(), "{}: a seek's frame not waited for before it was told", path.display());
+            if !waits {
+                break;
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        wait_for("the seek's frame no longer waited for", || !video.waits_for_first_frame());
+        assert!(told(), "{}", path.display());
+        // (a seek past the end: the last frame, then no wait)
+        video.seek(5_000_000, true);
+        wait_for("the seek past the end", || !video.waits_for_first_frame());
+        // (released with a seek asked: nothing left waited for)
+        video.seek(100_000, true);
+        video.release();
+        assert!(!video.waits_for_first_frame(), "{}", path.display());
+    }
+}
+
 #[test]
 fn exact_seeks_show_the_target_frame_and_key_seeks_the_key_frame() {
     for (path, _, _) in streams() {
@@ -561,6 +593,45 @@ fn the_engine_of_our_own_plays_seeks_and_ends() {
         )
     });
     off.release();
+}
+
+/// What the engine of our own can't open fails with ExoPlayer's kind of error, as its opener says it: a missing file
+/// and a folder the source's (IO_FILE_NOT_FOUND); an http(s) URL with no HTTP client (no network: this test process
+/// sets none) the network's (IO_NETWORK_CONNECTION_FAILED); an opener's own kind passed on.
+#[test]
+fn what_the_engine_of_our_own_cant_open_fails_with_exoplayers_kind() {
+    use crate::engine::{PlaybackEngine, SessionErrorKind};
+    let error_of = |engine: &super::SoftwareEngine, uri: &str| {
+        let queue = Arc::new(SerialQueue::default());
+        let session = engine.open(uri, SessionListener::new(1, Arc::clone(&queue)), &Default::default());
+        let mut error = None;
+        wait_for("the error", || {
+            if let std::task::Poll::Ready(crate::engine::Job::Event { event: SessionEvent::Error(kind, why), .. }) =
+                queue.poll_next(std::task::Waker::noop())
+            {
+                error = Some((kind, why));
+            }
+            error.is_some()
+        });
+        session.release();
+        error.unwrap()
+    };
+    let engine = super::SoftwareEngine::new(&crate::engine::EngineConfig::default());
+    let missing = std::env::temp_dir().join(format!("kompoz-software-missing-{}.webm", std::process::id()));
+    let (kind, why) = error_of(&engine, missing.to_str().unwrap());
+    assert_eq!((kind, why.contains("no such file")), (SessionErrorKind::Source, true), "{why}");
+    let (kind, why) = error_of(&engine, std::env::temp_dir().to_str().unwrap());
+    assert_eq!((kind, why.contains("a folder")), (SessionErrorKind::Source, true), "{why}");
+    let (kind, why) = error_of(&engine, "http://127.0.0.1:9/clip.webm");
+    assert_eq!((kind, why.contains("127.0.0.1:9")), (SessionErrorKind::Network, true), "{why}");
+    let refusing = super::SoftwareEngine::with_opener(
+        &crate::engine::EngineConfig::default(),
+        Arc::new(|uri: &str, _: &std::collections::BTreeMap<String, String>| {
+            Err((SessionErrorKind::Network, format!("{uri}: timed out")))
+        }),
+    );
+    let (kind, why) = error_of(&refusing, "blob:clip");
+    assert_eq!((kind, why.as_str()), (SessionErrorKind::Network, "blob:clip: timed out"));
 }
 
 #[test]

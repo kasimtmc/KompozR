@@ -39,7 +39,7 @@ pub(super) struct Services {
     clipboard: Global,
     drag: Global,
     window: Global,
-    system_bars_appearance: MethodId,
+    edge_to_edge: MethodId,
     can_control_ime: MethodId,
     ime_control_by: MethodId,
     ime_control_end: MethodId,
@@ -87,7 +87,7 @@ impl Services {
         };
         Some(Services {
             vm: env.vm()?,
-            system_bars_appearance: m(&ci, c"setSystemBarsAppearance", c"(ZZ)V")?,
+            edge_to_edge: m(&ci, c"setEdgeToEdge", c"(IIZZZ)V")?,
             can_control_ime: m(&ci, c"canControlIme", c"()Z")?,
             ime_control_by: m(&ci, c"imeControlBy", c"(F)V")?,
             ime_control_end: m(&ci, c"imeControlEnd", c"(F)V")?,
@@ -147,9 +147,16 @@ impl Services {
 
     // ---- KompozInsets ----
 
-    pub fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        let args = [jvalue::from(light_status_bars), jvalue::from(light_navigation_bars)];
-        self.call(&self.insets, self.system_bars_appearance, &args);
+    /// KompozInsets' `setEdgeToEdge`: the app's edge to edge styles' look.
+    pub fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
+        let args = [
+            jvalue::from(style.status_bar_scrim),
+            jvalue::from(style.navigation_bar_scrim),
+            jvalue::from(style.navigation_bar_contrast_enforced),
+            jvalue::from(style.light_status_bars),
+            jvalue::from(style.light_navigation_bars),
+        ];
+        self.call(&self.insets, self.edge_to_edge, &args);
     }
 
     pub fn can_control_ime(&self) -> bool {

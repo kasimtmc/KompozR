@@ -848,8 +848,8 @@ struct Shared {
     default_audio: AtomicU32,
     reported_size: Mutex<(i32, i32)>,
     text: Mutex<Text>,
-    /// The container's audio tracks are known and their default not chosen yet (the render thread chooses it; the
-    /// tracks are reported after).
+    /// The container's audio tracks are known and their default not chosen yet (chosen as the engine gets ready, or
+    /// by the render thread when they come after; the tracks are reported after).
     audio_pending: AtomicBool,
     /// The audio stream asked for and not switched to yet (`u32::MAX`: none). Media Foundation's switch reconfigures
     /// the engine for seconds, and a paused engine whose streams were reselected leaves its next seek unfinished
@@ -857,7 +857,7 @@ struct Shared {
     /// and no seek is in flight (a choice taken back meanwhile costs nothing). It is reported as selected from the
     /// ask on (nothing is heard of it before).
     audio_wanted: AtomicU32,
-    /// One track report at a time: the last delivered is the last read.
+    /// One track report at a time: the last delivered is the last read (the first, with ready, ahead of it).
     report_tracks_lock: Mutex<()>,
     /// The loudness and equalizer asked for, and the level measured (by the audio effect, when it is in).
     effects: Arc<AudioEffects>,

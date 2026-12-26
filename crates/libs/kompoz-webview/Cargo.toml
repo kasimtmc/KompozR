@@ -23,6 +23,10 @@ maven = []
 [package.metadata.kompoz.web]
 module = "src/web/webview.js"
 
+# (stage 20) The kompoz tool's prebuilt packages it needs, by platform (`kompoz add` installs them)
+[package.metadata.kompoz.prebuilt]
+linux = ["wpewebkit"]
+
 # (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
 # `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
 [[package.metadata.kompoz.system]]
@@ -31,6 +35,8 @@ version = ">=2.50, <3"
 platforms = ["linux"]
 files = ["libWPEWebKit-2.0.so.1"]
 required = false
+license = "LGPL-2.1-or-later AND BSD-2-Clause"
+shipped = "wpewebkit"
 note = "its platform API (2.5x's class sizes, checked as it loads)"
 
 [[package.metadata.kompoz.system]]

@@ -41,8 +41,8 @@
 //! they were).
 //!
 //! The desktop's services (`desktop`, `settings`): the apps' light or dark theme (the captions with it), the accent
-//! color as the dynamic palettes (stage 20 U2: the wallpaper's colors are the library kompoz-wallpaper-colors'), the
-//! system's text size, high contrast,
+//! color as the dynamic palettes (stage 20 U2: the wallpaper's colors are the library
+//! kompoz-wallpaper-color-scheme'), the system's text size, high contrast,
 //! the animations turned off, the mouse's and the caret's settings — from the registry and the system's
 //! parameters, followed as they change; the language and the time zone read again as they change.
 //!
@@ -50,7 +50,9 @@
 //! `Window`'s menu bar as Windows' own menu with its shortcuts as accelerators: `menus`), KompozR's own title bar with
 //! `KOMPOZ_DECORATIONS=kompoz` (Windows 11's caption drawn by the app; WM_NCCALCSIZE and WM_NCHITTEST: Windows'
 //! moving, sizing, snapping and snap layouts), none for an undecorated window (Compose Desktop's inner resizing
-//! edges), a transparent window layered (its frames' pixels shown by `UpdateLayeredWindow`).
+//! edges), a transparent window shown through DirectComposition (`native_layer`: no redirection surface, its frames in
+//! a premultiplied composition swapchain), or layered where DirectComposition can't be had (wine: its frames' pixels
+//! shown by `UpdateLayeredWindow`).
 //!
 //! The app's windows (`window`): each `Window` a top-level window of its own with its own taskbar button and icons
 //! (the picture at the sizes Windows shows at the window's DPI), its state followed both ways — moved, sized,

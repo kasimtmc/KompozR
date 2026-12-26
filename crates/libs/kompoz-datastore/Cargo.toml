@@ -1,0 +1,53 @@
+[package]
+name = "kompoz-datastore"
+description = "KompozR's app settings and data store (Jetpack DataStore's counterpart: Preferences DataStore, a typed DataStore<T> with its Serializer), a KompozR library: atomic writes off the UI thread, DataStore's own preferences file format, the app's files by its id on every platform"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[package.metadata.kompoz.web]
+module = "src/web/datastore.js"
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# A ready Serializer of serde's types (JSON, serde_json): what an app storing its own structures (bookmarks, recent
+# folders) takes. Off unless asked: nobody builds serde who didn't add it.
+serde = ["dep:serde", "dep:serde_json"]
+
+[dependencies]
+# (the data's Flow, the work off the UI thread: Dispatchers.IO's workers)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+# (its installer: Android's files directory; the app's id, the log)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+# (Kotlin's exceptions the data's Flow throws, Kotlin's Set and Map; the environment)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+serde = { version = "1", optional = true }
+serde_json = { version = "1", optional = true }
+
+# The web's storage (localStorage, through datastore.js): the glue's results.
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-web = { path = "../../core/kompoz-web", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+serde = { version = "1", features = ["derive"] }
+
+# The stores on the disk: files written and read back, two stores on one file refused, edits from many coroutines.
+[[test]]
+name = "datastore"
+harness = false
+
+# (the `serde` feature) Structured data in a typed store through its JSON serializer.
+[[test]]
+name = "json"
+harness = false
+required-features = ["serde"]

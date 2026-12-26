@@ -33,6 +33,12 @@
 //!                                the Counter's and the showcase's scripted shots in a headless browser against
 //!                                their headless native runs' (web.rs)
 //! cargo xtask tzdata [--check]   the web's time zone database from /usr/share/zoneinfo (tzdata.rs)
+//! cargo xtask cldr-relative-time [--check]  CLDR's relative times ("5 minutes ago") from the system's ICU data, for
+//!                                 kompoz-ui's DateUtils (cldr_relative_time.rs)
+//! cargo xtask hyphen-patterns [--check | --import <aosp> <hyph-utf8>]
+//!                                kompoz-hyphenation-patterns' minikin .hyb files (mk_hyb_file.py's conversion), its
+//!                                languages' Rust, features and notices from its sources; --import copies the
+//!                                sources from AOSP's hyphenation-patterns and hyph-utf8 (hyphen_patterns.rs)
 //! cargo xtask new | package | windows-dist | dev | check | preview | web build|serve …
 //!                                the app-facing commands: run by the kompoz tool (its own repository, pinned in
 //!                                xtask/kompoz-tool.toml), each as `kompoz <command>` takes it, on this workspace's
@@ -121,11 +127,13 @@ mod android_packages;
 mod api;
 #[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
+// ((stage 20) where a call's trailing closure goes, shared with kompoz-macros, whose builders send it there)
 mod bidi;
 mod budget_history;
 mod budgets;
 mod catalog;
 mod ci_times;
+mod cldr_relative_time;
 mod compat;
 mod components_list;
 mod compose_l10n;
@@ -135,8 +143,7 @@ mod docs;
 mod drive;
 mod features;
 mod fuzz;
-mod jar;
-mod json;
+mod hyphen_patterns;
 mod kotlin_index;
 mod libraries;
 mod local_tests;
@@ -145,26 +152,20 @@ mod material3_strings;
 mod material3_tokens;
 mod material_icons;
 mod msrv;
-mod png;
 mod publish;
 mod reachable;
 mod shaders;
 mod tool;
+#[path = "../../crates/core/kompoz-macros/src/trailing.rs"]
+mod trailing;
 mod tzdata;
 mod versions;
 mod wayland;
 mod web;
 mod web_gpu_test;
-mod xml;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-
-/// (stage 20) `crate::package::json`, as affected.rs and ci_times.rs import it: the JSON reader was the packaging's,
-/// which moved to the kompoz tool; it is [`json`] now.
-mod package {
-    pub(crate) use crate::json;
-}
 
 const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xtask wayland [--check] | cargo xtask kotlin-index \
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \
@@ -174,7 +175,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xta
                      budgets [--check | --size [--update] | --apk [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask catalog [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…] \
-                     | cargo xtask tzdata [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \
+                     | cargo xtask tzdata [--check] | cargo xtask cldr-relative-time [--check] | cargo xtask hyphen-patterns [--check | --import <aosp> <hyph-utf8>] | cargo xtask new|package|windows-dist|dev|check|preview|web \
                      build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
                      install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
                      [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>] | cargo xtask fuzz list | run … | --check (cargo \
@@ -206,8 +207,11 @@ fn main() -> ExitCode {
         ["android", rest @ ..] => android::run(&workspace(), rest),
         ["web", verb @ ("build" | "serve"), rest @ ..] => tool::run(&workspace(), "web", &[&[*verb], rest].concat()),
         ["web", rest @ ..] => web::run(&workspace(), rest),
+        ["cldr-relative-time"] => cldr_relative_time::run(&workspace(), false),
+        ["cldr-relative-time", "--check"] => cldr_relative_time::run(&workspace(), true),
         ["tzdata"] => tzdata::run(&workspace(), false),
         ["tzdata", "--check"] => tzdata::run(&workspace(), true),
+        ["hyphen-patterns", rest @ ..] => hyphen_patterns::run(&workspace(), rest),
         ["windows-dist", rest @ ..] => tool::run(&workspace(), "windows-dist", rest),
         ["package", rest @ ..] => tool::run(&workspace(), "package", rest),
         ["new", rest @ ..] => tool::run(&workspace(), "new", rest),

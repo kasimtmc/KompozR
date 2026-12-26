@@ -57,7 +57,8 @@ const FOLLOWED: &[(u64, &str)] = &[
 /// with nothing to play (`idle`) and at a file's end, paused on its last frame (`keep-open`), hardware decoding where
 /// it is safe (`hwdec=auto-safe`; with the app's `hwdec=no`, also `gpu-hwdec-interop=no`: no hardware decoders'
 /// interops loaded as the render API's context is made — the app's own `gpu-hwdec-interop` wins), no waiting in the
-/// render API's calls (`video-timing-offset=0`), no keyboard or mouse of its own.
+/// render API's calls (`video-timing-offset=0`), no keyboard or mouse of its own. (Before these, every instance is
+/// given the app's name for the sound system's mixers: `audio-client-name`, [`Mpv::new`](crate::Mpv::new).)
 pub const DEFAULT_OPTIONS: &[(&str, &str)] = &[
     ("vo", "null"),
     ("keepaspect", "no"),

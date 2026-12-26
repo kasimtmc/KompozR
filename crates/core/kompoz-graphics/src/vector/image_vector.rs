@@ -331,8 +331,8 @@ static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 /// its own (24 x 24 for Material icons), its size where nothing else gives one, the color it is tinted with and how
 /// (unspecified: it draws in its own colors), and whether it is drawn mirrored in a right-to-left layout (a back
 /// arrow points to the start). Made by an [`ImageVectorBuilder`] ([`ImageVector::Builder`]), from SVG path data
-/// ([`from_svg_path`](ImageVector::from_svg_path)) or an Android vector drawable
-/// ([`from_vector_xml`](ImageVector::from_vector_xml)). Copies share it; equal by all of it, not by its id.
+/// ([`from_svg_path`](ImageVector::from_svg_path)), or read from an Android vector drawable by kompoz-resources'
+/// reader. Copies share it; equal by all of it, not by its id.
 #[derive(Clone)]
 pub struct ImageVector {
     data: Arc<ImageVectorData>,
