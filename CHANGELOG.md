@@ -5,7 +5,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
-### A mouse's drag step by step in scripts; a drag source's clicks (stage 20)
+### A mouse's drag step by step in scripts; a drag source's clicks and first drag (stage 20)
+
+- A row with `Modifier.dragAndDropSource` before its background showed how it first looked: the source's drag
+  shadow, recorded once into a layer that the row then drew, kept a selection or a drop highlight from showing.
+  The content is recorded each time it draws, as Compose for desktop's `cachePicture` does.
+- A source's first gesture missed its press: the default detector launches its mouse drag detector when the first
+  event comes, and that launch ran only after the events that came with it (a mouse moved and pressed at once), so
+  a first drag never started. The coroutines dispatched since the last input event now run before the next one,
+  as a platform's event loop runs its work between two events (Compose for desktop's EDT).
 
 - Scripts drive the mouse's primary button a command at a time: `mdown x y` (the mouse moved there, then pressed),
   `mmove x y`, `mup x y`, each with modifier keys as the mouse's other commands (`mdown ctrl 40 20`), so `wait` and

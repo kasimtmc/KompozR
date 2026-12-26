@@ -11930,6 +11930,7 @@ catalog	runOnIdle	kompoz_test
 catalog	runPauseOrOnDisposeEffect	kompoz_lifecycle
 catalog	runQueuedBackgroundWork	kompoz_coroutines
 catalog	runReady	kompoz_coroutines
+catalog	runReadyBetweenEvents	kompoz_coroutines
 catalog	runSearch	kompoz_textviewer
 catalog	runStopOrDisposeEffect	kompoz_lifecycle
 catalog	runTests	kompoz_test
