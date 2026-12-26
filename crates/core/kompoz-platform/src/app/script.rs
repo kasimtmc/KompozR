@@ -7,7 +7,9 @@
 //! Commands, `;` apart (positions in dp; times in frames or ms):
 //! `wait [n]` (frames), `sleep ms` (real time, for other threads), `realtime` (the rest in real time), `click x y`,
 //! `rclick x y`, `mclick x y`, `down x y`, `up x y`, `move x y`, `fdown id x y`, `fmove id x y`, `fup id x y`,
-//! `drag x1 y1 x2 y2`, `mdrag x1 y1 x2 y2` (with the mouse), `swipe x1 y1 x2 y2 [frames]` (10), `wheel x y notches`
+//! `drag x1 y1 x2 y2`, `mdrag x1 y1 x2 y2` (with the mouse), (stage 20) `mdown x y`, `mmove x y`, `mup x y` (the
+//! mouse's primary button pressed there, the mouse moved, the button let go: a mouse's drag step by step, with
+//! `wait` and `shot` between), `swipe x1 y1 x2 y2 [frames]` (10), `wheel x y notches`
 //! (up positive) or (stage 20) `wheel x y dx dy` (sideways, right positive, then up: `wheel x y 0 -10` is ten
 //! notches down, `wheel x y 3 0` three to the right), `zoom x y [factor]` (1), `dropfile x y path`,
 //! `droptext x y text`,
@@ -24,7 +26,8 @@
 //! with blanks in double quotes, `clipfiles "/tmp/a b.png" /tmp/c.txt`), `cliptext text` (the rest of the line, as
 //! `type`'s), `cliphtml html` (`text/html`, and its text as `text/plain`), `clipclear` (nothing on it).
 //! (stage 19) The mouse's commands — `click`, `rclick`, `mclick`,
-//! `down`, `up`, `move`, `drag`, `mdrag`, `wheel` — take the modifier keys held as their first word
+//! `down`, `up`, `move`, `drag`, `mdrag`, (stage 20) `mdown`, `mmove`, `mup`, `wheel` — take the modifier keys held as
+//! their first word
 //! (`click ctrl 70 70`, `click ctrl+shift 70 70`, `wheel ctrl 70 70 1`): they are held for that command alone, a click
 //! with them is the mouse's (the button's press and release, as a Ctrl+click is), not a touch's; `@Title: command` runs `command` in the app's
 //! window of that title (a `Window`'s), at its next frame; in an app of windows (`application`,
@@ -108,6 +111,11 @@ pub(crate) enum Command {
     Down(Offset),
     Up(Offset),
     Move(Offset),
+    /// (stage 20) The mouse's primary button pressed at a point (the mouse moved there first), the mouse moved, the
+    /// button let go: a mouse's drag a command at a time.
+    MouseDown(Offset),
+    MouseMove(Offset),
+    MouseUp(Offset),
     FingerDown(i64, Offset),
     FingerMove(i64, Offset),
     FingerUp(i64, Offset),
@@ -144,7 +152,7 @@ pub(crate) enum Command {
 
 /// (stage 20) Each command's form, as the error about a line that doesn't keep to it says it (`[…]` may be left
 /// out; `modifiers`: the modifier keys held, `ctrl`, `ctrl+shift`…).
-const FORMS: [(&str, &str); 29] = [
+const FORMS: [(&str, &str); 32] = [
     ("wait", "wait [frames]"),
     ("realtime", "realtime"),
     ("sleep", "sleep ms"),
@@ -154,6 +162,9 @@ const FORMS: [(&str, &str); 29] = [
     ("down", "down [modifiers] x y"),
     ("up", "up [modifiers] x y"),
     ("move", "move [modifiers] x y"),
+    ("mdown", "mdown [modifiers] x y"),
+    ("mmove", "mmove [modifiers] x y"),
+    ("mup", "mup [modifiers] x y"),
     ("fdown", "fdown id x y"),
     ("fmove", "fmove id x y"),
     ("fup", "fup id x y"),
@@ -273,7 +284,10 @@ pub(crate) fn parse_command(line: &str) -> Option<Result<Command, String>> {
     };
     let expected = || format!("kompoz: script: '{}': expected {form}", line.trim());
     // (stage 19) A mouse's command with modifier keys held: their names before its numbers.
-    if matches!(name, "click" | "rclick" | "mclick" | "down" | "up" | "move" | "drag" | "mdrag" | "wheel") {
+    if matches!(
+        name,
+        "click" | "rclick" | "mclick" | "down" | "up" | "move" | "mdown" | "mmove" | "mup" | "drag" | "mdrag" | "wheel"
+    ) {
         let mut ahead = Words { line, at: w.at };
         if let Some(held) = ahead.next().and_then(modifiers_named) {
             let rest = format!("{name} {}", &line[ahead.at..]);
@@ -304,6 +318,9 @@ fn command_of(name: &str, w: &mut Words) -> Option<Result<Command, String>> {
         "down" => Command::Down(w.offset()?),
         "up" => Command::Up(w.offset()?),
         "move" => Command::Move(w.offset()?),
+        "mdown" => Command::MouseDown(w.offset()?),
+        "mmove" => Command::MouseMove(w.offset()?),
+        "mup" => Command::MouseUp(w.offset()?),
         "fdown" | "fmove" | "fup" => {
             let id = w.integer()?;
             let at = w.offset()?;
@@ -560,6 +577,11 @@ mod tests {
         expected("down 1", "down [modifiers] x y");
         expected("up 1 2 3", "up [modifiers] x y");
         expected("move", "move [modifiers] x y");
+        expected("mdown 1", "mdown [modifiers] x y");
+        expected("mmove 1 2 3", "mmove [modifiers] x y");
+        expected("mup", "mup [modifiers] x y");
+        expected("mup a 2", "mup [modifiers] x y");
+        expected("mdown ctrl 1", "mdown [modifiers] x y");
         expected("fdown 1 2", "fdown id x y");
         expected("fmove 1.5 2 3", "fmove id x y");
         expected("fup 1 2 3 4", "fup id x y");
@@ -686,6 +708,16 @@ mod tests {
             held(KeyModifiers::Meta, Command::Drag { from: o(1.0, 2.0), to: o(3.0, 4.0), mouse: true })
         );
         assert_eq!(parse_command("rclick shift 3 4"), held(KeyModifiers::Shift, Command::RightClick(o(3.0, 4.0))));
+        // (stage 20) a mouse's drag a command at a time
+        assert_eq!(parse_command("mdown 1 2"), ok(Command::MouseDown(o(1.0, 2.0))));
+        assert_eq!(parse_command("mmove 3.5 4"), ok(Command::MouseMove(o(3.5, 4.0))));
+        assert_eq!(parse_command("mup 5 6"), ok(Command::MouseUp(o(5.0, 6.0))));
+        assert_eq!(parse_command("mdown ctrl 1 2"), held(KeyModifiers::Ctrl, Command::MouseDown(o(1.0, 2.0))));
+        assert_eq!(parse_command("mmove shift 3 4"), held(KeyModifiers::Shift, Command::MouseMove(o(3.0, 4.0))));
+        assert_eq!(
+            parse_command("mup ctrl+alt 5 6"),
+            held(KeyModifiers::Ctrl | KeyModifiers::Alt, Command::MouseUp(o(5.0, 6.0)))
+        );
         assert_eq!(parse_command("click 70 70"), ok(Command::Click(o(70.0, 70.0))));
         // (stage 20) a word that is neither a modifier nor a number: an error, not a 0
         assert_eq!(error("click ctrl+x 1 2"), "kompoz: script: 'click ctrl+x 1 2': expected click [modifiers] x y");
