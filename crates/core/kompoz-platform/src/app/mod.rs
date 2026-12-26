@@ -14,6 +14,9 @@ mod app_icon;
 // (stage 20: a transparent window's backdrop as each platform asks for it)
 pub mod backdrop;
 mod content_min;
+// (used by Android's platform; tested on every host)
+#[cfg_attr(not(target_os = "android"), allow(dead_code))]
+pub(crate) mod context_menu;
 // (stage 16 T1: hot restart's side in the app, `cargo xtask dev`)
 mod dev;
 pub mod entry;

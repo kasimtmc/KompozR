@@ -105,6 +105,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
                 native(c"nativeImeAction", c"(II)V", native_ime_action as *mut c_void),
                 native(c"nativeImeContent", c"(I[B[B[B)Z", native_ime_content as *mut c_void),
                 native(c"nativeToolbarAction", c"(I)V", native_toolbar_action as *mut c_void),
+                native(c"nativeContextMenuClosed", c"(JI)V", native_context_menu_closed as *mut c_void),
             ],
         ),
     ];
@@ -377,6 +378,16 @@ extern "system" fn native_toolbar_action(raw: *mut JNIEnv, view: JObject, item: 
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
         with_view(&env, view, |app| app.toolbar_action(item));
+    })
+}
+
+/// (stage 20) `nativeContextMenuClosed(id, picked)`: the platform's own context menu `id` closed (KompozContextMenu's),
+/// its entry `picked` picked (-1: none).
+extern "system" fn native_context_menu_closed(raw: *mut JNIEnv, view: JObject, id: jlong, picked: jint) {
+    guard("nativeContextMenuClosed", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        with_view(&env, view, |app| app.context_menu_closed(id as u64, picked));
     })
 }
 

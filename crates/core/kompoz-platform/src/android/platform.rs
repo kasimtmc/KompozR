@@ -21,7 +21,8 @@ use super::services::Services;
 use super::system::{AdjustedResolver, FrameRateVoter, animator_scale, category_index, dynamic_palette, surface_rate};
 use super::text_input::TextInput;
 use super::vulkan;
-use crate::app::{Event, Metrics, Platform, WindowSpec};
+use crate::app::{Event, Metrics, Platform, TrayMenuItem, WindowSpec};
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use crate::unix::waker::Waker;
 use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::{IntRect, Rect};
@@ -369,6 +370,30 @@ impl AndroidPlatform {
 impl Platform for AndroidPlatform {
     fn option(&self, name: &str) -> Option<String> {
         self.read_option(name)
+    }
+
+    /// (stage 20) Android's floating toolbar (KompozContextMenu's floating `ActionMode`), as a menu and as a text
+    /// selection's toolbar, where KompozView's methods are there.
+    fn shows_context_menus(&self, _style: PlatformContextMenuStyle) -> bool {
+        self.shared.text_input.is_some()
+    }
+
+    /// (stage 20) 24 dp (a toolbar's icon), at the screen's density.
+    fn context_menu_icon_size(&self) -> i32 {
+        let density = self.number("KOMPOZ_SCALE").unwrap_or(self.shared.configuration.borrow().density);
+        (24.0 * density).round().max(1.0) as i32
+    }
+
+    fn show_context_menu(&mut self, id: u64, anchor: Rect, style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
+        if let Some(t) = &self.shared.text_input {
+            t.show_context_menu(id, anchor, style == PlatformContextMenuStyle::FloatingToolbar, items);
+        }
+    }
+
+    fn dismiss_context_menu(&mut self, id: u64) {
+        if let Some(t) = &self.shared.text_input {
+            t.dismiss_context_menu(id);
+        }
     }
 
     /// (stage 19) Full screen: the system bars hidden (immersive) at the next frame; maximized and floating are the
