@@ -289,9 +289,9 @@ impl PlatformCallbacks for AndroidCallbacks {
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::WhileFocused
     }
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
+    fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
         if let Some(s) = self.shared.services() {
-            s.system_bars_appearance(light_status_bars, light_navigation_bars);
+            s.enable_edge_to_edge(style);
         }
     }
     fn open_uri(&self, uri: &str) {

@@ -477,9 +477,12 @@ pub trait PlatformCallbacks {
     fn clipboard_watch_support(&self) -> crate::clipboard_watch::ClipboardWatchSupport {
         crate::clipboard_watch::ClipboardWatchSupport::Unsupported
     }
-    /// Dark icons over light system bars (true) or light icons over dark ones.
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        let _ = (light_status_bars, light_navigation_bars);
+    /// The window edge to edge with its system bars looking as `style` says (the app's
+    /// [`enable_edge_to_edge`](crate::edge_to_edge::EnableEdgeToEdge::enable_edge_to_edge), worked out for the
+    /// configuration now): each bar's scrim, the navigation bar's contrast, dark icons over light bars or light ones
+    /// over dark. Android's; the platforms without system bars ignore it.
+    fn enable_edge_to_edge(&self, style: crate::edge_to_edge::EdgeToEdgeStyle) {
+        let _ = style;
     }
     /// The screen shown changed (a NavHost's top entry, as its path): the web puts it in the address.
     fn location_changed(&self, path: &str) {

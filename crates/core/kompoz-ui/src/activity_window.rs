@@ -21,6 +21,8 @@
 //! nothing — a desktop's window has no brightness of its own and isn't turned; its fullscreen is
 //! `WindowState.placement` — see docs/limits.md.
 
+use crate::configuration::Resources;
+use crate::edge_to_edge::{EdgeToEdgeStyle, SystemBarStyle};
 use crate::layout::LayoutCoordinates;
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle};
 use crate::node::Owner;
@@ -287,9 +289,36 @@ pub(crate) struct HostWindow {
     pub(crate) orientation: Cell<i32>,
     /// The activity's parameters, as last set.
     pub(crate) params: RefCell<Option<PictureInPictureParams>>,
+    /// The system bars' styles the app enabled edge to edge with (none: the activity's own, the defaults), and
+    /// what they made of the resources last (told the platform as it changes).
+    pub(crate) edge_to_edge: RefCell<Option<(SystemBarStyle, SystemBarStyle)>>,
+    pub(crate) edge_to_edge_told: Cell<Option<EdgeToEdgeStyle>>,
+    /// The host's resources now (its configuration and display metrics), for the styles' `detect_dark_mode`.
+    pub(crate) resources: Box<dyn Fn() -> Resources>,
 }
 
 impl HostWindow {
+    /// Edge to edge with these styles from now on (androidx's `enableEdgeToEdge`): the platform told their look now
+    /// and again as the configuration changes ([`configuration_changed`](Self::configuration_changed)).
+    pub(crate) fn enable_edge_to_edge(&self, status_bar_style: SystemBarStyle, navigation_bar_style: SystemBarStyle) {
+        *self.edge_to_edge.borrow_mut() = Some((status_bar_style, navigation_bar_style));
+        self.edge_to_edge_told.set(None);
+        self.configuration_changed();
+    }
+
+    /// The host's configuration may have changed: the styles' look worked out again (androidx's view listening to
+    /// configuration changes), the platform told if it changed.
+    pub(crate) fn configuration_changed(&self) {
+        let style = match &*self.edge_to_edge.borrow() {
+            Some((status, navigation)) => EdgeToEdgeStyle::of(status, navigation, &(self.resources)()),
+            None => return,
+        };
+        if self.edge_to_edge_told.get() != Some(style) {
+            self.edge_to_edge_told.set(Some(style));
+            self.platform.get().enable_edge_to_edge(style);
+        }
+    }
+
     /// A frame asked for (the platform is told after it).
     fn wake(&self) {
         if let Some(waker) = self.platform.get().waker() {
@@ -334,6 +363,10 @@ impl ActivityWindow for HostWindow {
     fn set_requested_orientation(&self, orientation: i32) {
         self.orientation.set(orientation);
         self.wake();
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
     }
 }
 

@@ -58,19 +58,21 @@ pub fn folding_features(values: &[i32]) -> Vec<FoldingFeature> {
             && !(width == *window_width && height == *window_height)
     };
     features
-        .chunks_exact(6)
-        .filter_map(|f| {
-            let r#type = match f[4] {
+        .as_chunks::<6>()
+        .0
+        .iter()
+        .filter_map(|&[left, top, right, bottom, r#type, state]| {
+            let r#type = match r#type {
                 TYPE_FOLD => FoldingFeatureType::Fold,
                 TYPE_HINGE => FoldingFeatureType::Hinge,
                 _ => return None,
             };
-            let state = match f[5] {
+            let state = match state {
                 STATE_FLAT => FoldingFeatureState::Flat,
                 STATE_HALF_OPENED => FoldingFeatureState::HalfOpened,
                 _ => return None,
             };
-            let bounds = IntRect::new(f[0], f[1], f[2], f[3]);
+            let bounds = IntRect::new(left, top, right, bottom);
             if valid_bounds(bounds) { FoldingFeature::new(bounds, r#type, state) } else { None }
         })
         .collect()

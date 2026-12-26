@@ -3101,8 +3101,8 @@ impl PlatformCallbacks for AppCallbacks {
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         self.platform.clipboard_watch_support()
     }
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        self.platform.system_bars_appearance(light_status_bars, light_navigation_bars);
+    fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
+        self.platform.enable_edge_to_edge(style);
     }
     fn location_changed(&self, path: &str) {
         self.platform.location_changed(path);
