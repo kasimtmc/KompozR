@@ -15,6 +15,7 @@ kompoz-platform/app_core kompozable Board r crates/core/kompoz-platform/tests/ap
 kompoz-platform/chrome_windows kompozable Chrome - crates/core/kompoz-platform/tests/chrome_windows.rs
 kompoz-platform/wayland_display kompozable ClipboardWatcher - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/app_core kompozable Content r crates/core/kompoz-platform/tests/app_core.rs
+kompoz-platform/macos_display kompozable ContextMenus - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/app_core kompozable Counter r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/macos_display kompozable Counter - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/wayland_display kompozable Counter - crates/core/kompoz-platform/tests/wayland_display.rs

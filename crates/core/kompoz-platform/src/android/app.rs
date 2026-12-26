@@ -550,6 +550,15 @@ impl Running {
         }
     }
 
+    /// (stage 20) The platform's own context menu `id` closed (KompozContextMenu's), its entry `picked` picked (-1:
+    /// none): to the app core, the item's click and the menu's dismissal.
+    pub fn context_menu_closed(&mut self, id: u64, picked: i32) {
+        let told = self.shared.text_input.as_ref().and_then(|t| t.context_menu_closed(id, picked));
+        if let Some(picked) = told {
+            self.deliver(Event::ContextMenuClosed { id, picked });
+        }
+    }
+
     /// A key (its code, meta state and flags); whether KompozR took it (every key is Compose's, so all of them).
     pub fn key(&mut self, code: i32, down: bool, meta: i32, flags: i32, typed: &str, time: i64) -> bool {
         for event in key_events(code, down, meta, flags, typed, time) {

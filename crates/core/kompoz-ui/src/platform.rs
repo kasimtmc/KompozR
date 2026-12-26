@@ -565,6 +565,20 @@ pub trait PlatformCallbacks {
     }
     /// Hides the text toolbar.
     fn hide_text_toolbar(&self) {}
+    /// (stage 20, KompozR's own) Shows `menu` as the platform's own context menu (Windows' popup menu, macOS's
+    /// `NSMenu`, Android's floating toolbar), or — the same number again, a floating toolbar shown — moves it and
+    /// shows its items: whether the platform shows it (none where it has no menu of its own, or not of that style).
+    /// Once it closes the platform tells the host which item was picked, if any
+    /// ([`KompozHost::platform_context_menu_closed`](crate::KompozHost::platform_context_menu_closed), with its
+    /// number), however it closed but by [`dismiss_context_menu`](Self::dismiss_context_menu).
+    fn show_context_menu(&self, menu: &crate::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        let _ = menu;
+        false
+    }
+    /// (stage 20) Closes context menu `id` if it is still shown (the app closed it: nothing is told back).
+    fn dismiss_context_menu(&self, id: u64) {
+        let _ = id;
+    }
     /// Starts the platform's own drag and drop of `drag`, a drag within the app that left the window (as Compose's
     /// drags are the platform's: Wayland's data device with an icon surface of its decoration, X11's XDND source):
     /// whether it took it. It reports the drag over the window again as `external_drag_*` (the host knows it for

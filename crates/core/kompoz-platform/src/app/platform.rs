@@ -14,11 +14,14 @@ use kompoz_gpu::device::{Backend, Surface};
 use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{MenuItemKind, WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{
+    MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId, WindowPlacement, WindowPopup,
+};
 use std::rc::Rc;
 
 /// A window as it is opened (the app's from its configuration, a `Window`'s from its request and state): its
@@ -175,6 +178,10 @@ pub struct TrayMenuItem {
     pub shortcut: Option<(KeyModifiers, String)>,
     pub icon: Option<TrayImage>,
     pub items: Vec<TrayMenuItem>,
+    /// (stage 20) Where it goes in Android's floating toolbar (a context menu's), and the text action it is where
+    /// the platform labels those itself.
+    pub placement: MenuItemPlacement,
+    pub role: Option<MenuItemRole>,
 }
 
 /// The title bar KompozR draws above the app where the platform leaves the window undecorated (Wayland without the
@@ -551,6 +558,32 @@ pub trait Platform {
     fn set_menu_bar(&mut self, menus: Option<&[TrayMenuItem]>) -> MenuBarShown {
         let _ = menus;
         MenuBarShown::Drawn
+    }
+    /// (stage 20) Whether the platform shows context menus of its own of `style`
+    /// ([`show_context_menu`](Platform::show_context_menu)): Windows' and macOS's menus, Android's floating toolbar
+    /// (of both styles); none by default (Linux, the web: the app draws its own).
+    fn shows_context_menus(&self, style: PlatformContextMenuStyle) -> bool {
+        let _ = style;
+        false
+    }
+    /// (stage 20) The size (px) a context menu's items' icons are drawn at for the platform (its small icons': 16
+    /// points by default, as the menu bar's).
+    fn context_menu_icon_size(&self) -> i32 {
+        16
+    }
+    /// (stage 20) Shows `items` as the platform's own context menu `id` of `style` at `anchor` (points in the
+    /// window: a point's zero-size rectangle, or a part's bounds, the menu beside them), or — the same `id` again, a
+    /// floating toolbar shown — moves it and shows these items; once it closes, however it closes but by
+    /// [`dismiss_context_menu`](Platform::dismiss_context_menu), [`Event::ContextMenuClosed`] tells with its `id`
+    /// which item was picked (its path in `items`), if any. Asked only of the styles
+    /// [`shows_context_menus`](Platform::shows_context_menus) answers for, after the host's events are handled (a
+    /// modal menu's loop out of the app's step).
+    fn show_context_menu(&mut self, id: u64, anchor: Rect, style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
+        let _ = (id, anchor, style, items);
+    }
+    /// (stage 20) Closes context menu `id` if it is still shown (nothing told back).
+    fn dismiss_context_menu(&mut self, id: u64) {
+        let _ = id;
     }
     /// Where it is on the screen, its points (none: not told, as on Wayland).
     fn window_position(&self) -> Option<(i32, i32)> {

@@ -312,6 +312,8 @@ pub struct KompozHost {
     media_info: Cell<MediaInfo>,
     /// Drag and drop: the root node, the drag under way (within the app, or from outside).
     pub(crate) drag_and_drop: Rc<DragAndDropManager>,
+    /// (stage 20) The platform's own context menu (LocalPlatformContextMenu at the root): the menu shown, if any.
+    context_menu: Rc<crate::context_menu::PlatformContextMenu>,
     /// The links the app is opened with.
     deep_links: DeepLinks,
     /// (stage 19) Where the app's second instances go.
@@ -485,6 +487,7 @@ impl KompozHost {
             media: UiMediaScope::new(),
             media_info: Cell::new(MediaInfo::default()),
             drag_and_drop,
+            context_menu: Rc::new(crate::context_menu::PlatformContextMenu::new(platform.clone())),
             deep_links: DeepLinks::new(),
             second_instances: crate::single_instance::SecondInstances::new(),
             idle_work: IdleWorkQueue::new(),
@@ -527,6 +530,7 @@ impl KompozHost {
         let focus_manager = FocusManager { owner: Some(Rc::downgrade(&self.focus)) };
         let font_family_resolver = self.font_family_resolver.clone();
         let text_toolbar: Rc<dyn TextToolbar> = Rc::new(PlatformTextToolbar::new(platform.clone()));
+        let context_menu = self.context_menu.clone();
         let accessibility_manager: Rc<dyn AccessibilityManager> = Rc::new(DefaultAccessibilityManager);
         let text_input = self.text_input.clone();
         let media = self.media.clone();
@@ -583,6 +587,7 @@ impl KompozHost {
                 LocalWallpaperTonalPalette.provides(crate::platform::wallpaper_tonal_palette()),
                 LocalHdrCapabilities.provides(env.hdr.clone()),
                 LocalTextToolbar.provides_unequal(text_toolbar.clone()),
+                crate::context_menu::LocalPlatformContextMenu.provides(context_menu.clone()),
                 LocalAccessibilityManager.provides_unequal(Some(accessibility_manager.clone())),
                 LocalSoftwareKeyboardController.provides(SoftwareKeyboardController::new(text_input.clone())),
                 LocalPlatform.provides(platform.clone()),
@@ -2050,6 +2055,18 @@ impl KompozHost {
     /// told (Compose desktop's `onTransferCompleted`).
     pub fn platform_drag_ended(&self, action: Option<DragAndDropTransferAction>) {
         self.drag_and_drop.platform_drag_ended(action);
+    }
+
+    /// (stage 20) The platform's own context menu `id` (one [`PlatformCallbacks::show_context_menu`] showed)
+    /// closed, the item at `picked` (its path in the menu) picked or none: its click runs, then the menu's
+    /// `on_dismiss` ([`PlatformContextMenu`](crate::context_menu::PlatformContextMenu)).
+    pub fn platform_context_menu_closed(&self, id: u64, picked: Option<&[usize]>) {
+        self.context_menu.closed(id, picked);
+    }
+
+    /// (stage 20) The platform's own context menu, as the root's `LocalPlatformContextMenu` has it.
+    pub fn platform_context_menu(&self) -> Rc<crate::context_menu::PlatformContextMenu> {
+        self.context_menu.clone()
     }
 }
 

@@ -571,6 +571,11 @@ kompoz-foundation/text_input kompozable ModelField rr crates/core/kompoz-foundat
 * super PinnedItem - KtClassOf
 * super PinnedItemRef - PinnedItem
 * super PivotBringIntoViewSpec - BringIntoViewSpec
+* super PlatformContextMenuElement - ModifierNodeElement
+* super PlatformContextMenuNode - GlobalPositionAwareModifierNode
+* super PlatformContextMenuNode - KeyInputModifierNode
+* super PlatformContextMenuNode - ModifierNode
+* super PlatformContextMenuRepresentation - ContextMenuRepresentation
 * super PointerEvent - PointerEventTransforms
 * super PointerInputScope - PointerInputScopeGestures
 * super PointerInputScope - PointerInputScopeMatchedDrags
@@ -1097,6 +1102,8 @@ kompoz-foundation/selection lambdas WithToolbar 2/1:content:f0 crates/core/kompo
 * method padding_hv dd crates/core/kompoz-foundation/src/layout/padding.rs Modifier as PaddingModifiers
 * method padding_sides dddd crates/core/kompoz-foundation/src/layout/padding.rs Modifier as PaddingModifiers
 * method pan_by rd crates/core/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method platform_context_menu ddr crates/core/kompoz-foundation/src/platform_context_menu.rs Modifier as PlatformContextMenuModifiers
+* method-lambdas platform_context_menu 3/2:items:F1 crates/core/kompoz-foundation/src/platform_context_menu.rs Modifier as PlatformContextMenuModifiers
 * method-lambdas pressed 1/0:block:f0 crates/core/kompoz-foundation/src/style/scope.rs StyleStateScopeExt
 * method progress_semantics rdd crates/core/kompoz-foundation/src/progress_semantics.rs Modifier as ProgressSemanticsModifiers
 * kompozable remember_animated_magnifier_position r crates/core/kompoz-foundation/src/text/selection/container.rs

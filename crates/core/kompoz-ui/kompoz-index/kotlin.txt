@@ -26,6 +26,7 @@ param	label	label	Option<String>	none		0
 param	action	action	Option<Rc<F>>	none		0
 item	Acrylic	Acrylic	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
 item	Acrylic	Acrylic	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
+item	Action	Action	Variant	window::menu	MenuItemPlacement		None	MenuItemPlacement	REACHABLE
 item	Active	Active	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	ActiveParent	ActiveParent	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	AddressAuxiliaryDetails	AddressAuxiliaryDetails	Function	semantics::properties	ContentType		None	ContentType	
@@ -64,6 +65,7 @@ item	Assertive	Assertive	Variant	semantics::properties	LiveRegionMode		None	Live
 item	Assist	Assist	Constant	input::key	Key		None	Key	
 item	At	At	Constant	input::key	Key		None	Key	
 item	Auto	Auto	Variant	layout::layer	CompositingStrategy		None	CompositingStrategy	
+item	Autofill	Autofill	Variant	window::menu	MenuItemRole		None	MenuItemRole	REACHABLE
 item	AvReceiverInput	AvReceiverInput	Constant	input::key	Key		None	Key	
 item	AvReceiverPower	AvReceiverPower	Constant	input::key	Key		None	Key	
 item	B	B	Constant	input::key	Key		None	Key	
@@ -219,6 +221,7 @@ param	icon	icon	Option<Rc<dyn Painter>>	rust	None	0
 param	enabled	enabled	bool	rust	true	0
 param	mnemonic	mnemonic	Option<char>	rust	None	0
 param	shortcut	shortcut	Option<KeyShortcut>	rust	None	0
+param	placement	placement	MenuItemPlacement	rust	MenuItemPlacement::Action	0
 param	on_checked_change	onCheckedChange	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
 item	Clear	Clear	Constant	input::key	Key		None	Key	
 item	ClearTextSubstitution	ClearTextSubstitution	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
@@ -257,6 +260,7 @@ item	ContextClick	ContextClick	Variant	platform	HapticFeedbackType		None	HapticF
 item	ContinueTraversal	ContinueTraversal	Variant	modifier::node	TraversalDecision		None	TraversalDecision	
 item	Copy	Copy	Constant	draganddrop	DragAndDropTransferAction		None	DragAndDropTransferAction	REACHABLE
 item	Copy	Copy	Constant	input::key	Key		None	Key	
+item	Copy	Copy	Variant	window::menu	MenuItemRole		None	MenuItemRole	REACHABLE
 item	CopyText	CopyText	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	CopyText	CopyText	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	CornerRadii	new	Function	graphics_context	CornerRadii		None	CornerRadii	CONST|REACHABLE
@@ -288,6 +292,7 @@ item	CustomAction	CustomAction	Variant	semantics::accessibility	SemanticsAction	
 param	0	0	usize	none		0
 item	CustomActions	CustomActions	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<Vec<CustomAccessibilityAction>>	
 item	Cut	Cut	Constant	input::key	Key		None	Key	
+item	Cut	Cut	Variant	window::menu	MenuItemRole		None	MenuItemRole	REACHABLE
 item	CutText	CutText	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	CutText	CutText	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	D	D	Constant	input::key	Key		None	Key	
@@ -517,6 +522,7 @@ item	Flat	Flat	Variant	media_query	Posture		None	Posture	REACHABLE
 item	Flat	Flat	Variant	window_layout	FoldingFeatureState		None	FoldingFeatureState	REACHABLE
 item	Fling	Fling	Constant	input::nested_scroll	NestedScrollSource		None	NestedScrollSource	
 item	Floating	Floating	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
+item	FloatingToolbar	FloatingToolbar	Variant	context_menu	PlatformContextMenuStyle		None	PlatformContextMenuStyle	REACHABLE
 item	Focus	Focus	Constant	input::key	Key		None	Key	
 item	Focus	Focus	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	FocusEvent	FocusEvent	Constant	modifier::node	NodeKind		None	NodeKind	
@@ -677,6 +683,7 @@ param	icon	icon	Option<Rc<dyn Painter>>	rust	None	0
 param	enabled	enabled	bool	rust	true	0
 param	mnemonic	mnemonic	Option<char>	rust	None	0
 param	shortcut	shortcut	Option<KeyShortcut>	rust	None	0
+param	placement	placement	MenuItemPlacement	rust	MenuItemPlacement::Action	0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	J	J	Constant	input::key	Key		None	Key	
 item	K	K	Constant	input::key	Key		None	Key	
@@ -768,6 +775,7 @@ item	LocalLayoutDirection	LocalLayoutDirection	Value	platform			None	Kompozition
 item	LocalPermissions	LocalPermissions	Value	permissions			None	KompozitionLocal<Permissions>	REACHABLE
 item	LocalPinnableContainer	LocalPinnableContainer	Value	layout::pinnable			None	KompozitionLocal<Option<PinnableContainerRef>>	
 item	LocalPlatform	LocalPlatform	Value	platform			None	KompozitionLocal<PlatformHandle>	REACHABLE
+item	LocalPlatformContextMenu	LocalPlatformContextMenu	Value	context_menu			None	KompozitionLocal<Rc<PlatformContextMenu>>	REACHABLE
 item	LocalSecondInstances	LocalSecondInstances	Value	single_instance			None	KompozitionLocal<SecondInstances>	REACHABLE
 item	LocalSoftwareKeyboardController	LocalSoftwareKeyboardController	Value	platform			None	KompozitionLocal<SoftwareKeyboardController>	REACHABLE
 item	LocalStrings	LocalStrings	Value	strings			None	KompozitionLocal<Strings>	REACHABLE
@@ -834,6 +842,7 @@ item	MediaStepForward	MediaStepForward	Constant	input::key	Key		None	Key
 item	MediaStop	MediaStop	Constant	input::key	Key		None	Key	
 item	MediaTopMenu	MediaTopMenu	Constant	input::key	Key		None	Key	
 item	Medium	Medium	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
+item	Menu	Menu	Variant	context_menu	PlatformContextMenuStyle		None	PlatformContextMenuStyle	REACHABLE
 item	Menu	Menu	Constant	input::key	Key		None	Key	
 item	Menu	Menu	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Menu	Menu	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
@@ -991,6 +1000,7 @@ item	OnRemeasured	OnRemeasured	Constant	modifier::node	NodeKind		None	NodeKind
 item	One	One	Constant	input::key	Key		None	Key	
 item	Other	Other	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	Other	Other	Variant	input::nested_scroll	NestedScrollInput		None	NestedScrollInput	
+item	Overflow	Overflow	Variant	window::menu	MenuItemPlacement		None	MenuItemPlacement	REACHABLE
 item	P	P	Constant	input::key	Key		None	Key	
 item	PASSWORD_MANAGER_HINT	PASSWORD_MANAGER_HINT	Value	clipboard			None	&str	REACHABLE
 item	POST_NOTIFICATIONS	POST_NOTIFICATIONS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -1017,6 +1027,7 @@ item	Password	Password	Function	semantics::properties	ContentType		None	ContentT
 item	Password	Password	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	PasswordVisible	PasswordVisible	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Paste	Paste	Constant	input::key	Key		None	Key	
+item	Paste	Paste	Variant	window::menu	MenuItemRole		None	MenuItemRole	REACHABLE
 item	PasteText	PasteText	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	PasteText	PasteText	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	Path	Path	Function	draw::vector			None	()	INLINE|KOMPOZABLE|NAMED|REACHABLE
@@ -1061,6 +1072,8 @@ item	PivotX	PivotX	Variant	draw::vector	VectorProperty		None	VectorProperty	REAC
 item	PivotY	PivotY	Variant	draw::vector	VectorProperty		None	VectorProperty	REACHABLE
 item	Placeable	new	Function	layout::measure	Placeable		None	Placeable	
 param	target	target	Rc<dyn PlaceTarget>	none		0
+item	PlatformContextMenu	new	Function	context_menu	PlatformContextMenu		None	PlatformContextMenu	REACHABLE
+param	platform	platform	PlatformHandle	none		0
 item	PlatformDefault	PlatformDefault	Variant	window::application	WindowPosition		None	WindowPosition	REACHABLE
 item	PlatformTextInputInterceptor	PlatformTextInputInterceptor	FunInterface	platform_text_input			None	PlatformTextInputInterceptor	REACHABLE
 param	block	block	impl PlatformTextInputInterceptor	none		0	Fn	2	PlatformTextInputMethodRequest	PlatformTextInputSession	Infallible		1	1
@@ -1156,6 +1169,7 @@ param	icon	icon	Option<Rc<dyn Painter>>	rust	None	0
 param	enabled	enabled	bool	rust	true	0
 param	mnemonic	mnemonic	Option<char>	rust	None	0
 param	shortcut	shortcut	Option<KeyShortcut>	rust	None	0
+param	placement	placement	MenuItemPlacement	rust	MenuItemPlacement::Action	0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	Rate	Rate	Variant	platform	FrameRate		None	FrameRate	REACHABLE
 param	0	0	f32	none		0
@@ -1243,6 +1257,7 @@ item	SecondInstances	new	Function	single_instance	SecondInstances		None	SecondIn
 item	Secondary	Secondary	Constant	input::pointer	PointerButton		None	PointerButton	
 item	SegmentFrequentTick	SegmentFrequentTick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	SegmentTick	SegmentTick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
+item	SelectAll	SelectAll	Variant	window::menu	MenuItemRole		None	MenuItemRole	REACHABLE
 item	SelectableGroup	SelectableGroup	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	Selected	Selected	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<bool>	
 item	SelfOnly	SelfOnly	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
@@ -1699,6 +1714,7 @@ field	ambientColor	ambient_color	graphics_context	ElevationShadow	Color
 item	ambientShadowColor	ambient_shadow_color	Method	draw::graphics_layer	GraphicsLayer		Ref	Color	
 field	ambientShadowColor	ambient_shadow_color	draw::graphics_layer	GraphicsLayerProperties	Color
 item	ambientShadowColor	ambient_shadow_color	Property	layout::layer	GraphicsLayerScope		Ref	Color	SETTER
+field	anchor	anchor	context_menu	PlatformContextMenuRequest	Rect
 item	anchor	anchor	Method	window	LayoutNode		Ref	Option<Rc<LayoutNode>>	REACHABLE
 field	anchor	anchor	window::application	WindowPopup	Option<IntOffset>
 item	animation	animation	Method	platform	SystemInsets		Ref	Option<InsetsAnimation>	REACHABLE
@@ -1982,6 +1998,10 @@ param	point	point	Offset	none		0
 item	characterIndex	character_index	Method	platform_text_layout	PlatformTextLayout		Ref	Option<usize>	REACHABLE
 param	offset	offset	usize	none		0
 field	characters	characters	platform_text_layout	PlatformTextLayout	Vec<CharacterBounds>
+item	checkbox	checkbox	Function	window::menu	MenuItem		None	MenuItem	REACHABLE
+param	text	text	impl Into<String>	none		0
+param	checked	checked	bool	none		0
+param	on_checked_change	onCheckedChange	impl Fn(bool) + 'static	none		0	Fn	1	bool	()		0	0
 field	checked	checked	semantics::accessibility	AccessibilityNode	Option<bool>
 field	checked	checked	strings	Strings	String
 item	children	children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNode>>	
@@ -2094,6 +2114,9 @@ field	clippingEnabled	clipping_enabled	window::popup	PopupProperties	bool
 field	close	close	strings	Strings	String
 field	closeMenu	close_menu	strings	Strings	String
 item	closeRequested	close_requested	Method	window::application	WindowRequest		Ref	()	REACHABLE
+item	closed	closed	Method	context_menu	PlatformContextMenu		Ref	()	REACHABLE
+param	id	id	u64	none		0
+param	picked	picked	Option<&[usize]>	none		0
 item	coerceToText	coerce_to_text	Method	clipboard	ClipEntry		Ref	String	REACHABLE
 item	coerceToText	coerce_to_text	Method	clipboard	ClipItem		Ref	String	REACHABLE
 item	collapse	collapse	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
@@ -2368,10 +2391,13 @@ item	directory	directory	Method	user_dirs	XdgUserDirs		Ref	Option<PathBuf>	REACH
 param	dir	dir	UserDirectory	none		0
 item	disableZ	disable_z	Method	draw::canvas	Canvas		RefMut	()	
 item	disabled	disabled	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
+item	dismiss	dismiss	Method	context_menu	PlatformContextMenu		Ref	()	REACHABLE
 item	dismiss	dismiss	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
 field	dismiss	dismiss	strings	Strings	String
+item	dismissContextMenu	dismiss_context_menu	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
+param	id	id	u64	none		0
 field	dismissOnBackPress	dismiss_on_back_press	window::dialog	DialogProperties	bool
 field	dismissOnBackPress	dismiss_on_back_press	window::popup	PopupProperties	bool
 field	dismissOnClickOutside	dismiss_on_click_outside	window::dialog	DialogProperties	bool
@@ -3283,6 +3309,7 @@ item	htmlText	html_text	Method	clipboard	ClipItem		Ref	Option<String>	REACHABLE
 item	icon	icon	Method	input::hover_icon	HoverIconModifierNode		Ref	PointerIcon	
 field	icon	icon	window::application	WindowProperties	Option<Rc<dyn Painter>>
 field	icon	icon	window::menu	MenuItem	Option<Rc<dyn Painter>>
+field	id	id	context_menu	PlatformContextMenuRequest	u64
 field	id	id	input::indirect	IndirectPointerInputChange	PointerId
 item	id	id	Property	input::pointer	PointerInputChange		Ref	PointerId	
 field	id	id	layout::modifiers	LayoutIdParentData	Rc<dyn LayoutIdKey>
@@ -3570,6 +3597,7 @@ item	isSensitive	is_sensitive	Method	clipboard	ClipMetadata		Ref	bool	REACHABLE
 item	isSeparating	is_separating	Method	window_layout	FoldingFeature		Ref	bool	REACHABLE
 item	isShiftPressed	is_shift_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isShiftPressed	is_shift_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
+item	isShown	is_shown	Method	context_menu	PlatformContextMenu		Ref	bool	REACHABLE
 item	isSpecified	is_specified	Method	window::application	WindowPosition		Ref	bool	REACHABLE
 item	isStylusHandwritingSupported	is_stylus_handwriting_supported	Function	platform			None	bool	REACHABLE
 item	isSupported	is_supported	Method	window::fullscreen	WindowFullscreen		Ref	bool	REACHABLE
@@ -3587,11 +3615,15 @@ item	isWhole	is_whole	Method	window::chrome	WindowShape		Ref	bool	REACHABLE
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	isWindowFocused	is_window_focused	Method	platform	WindowInfo		Ref	bool	REACHABLE
+item	item	item	Function	window::menu	MenuItem		None	MenuItem	REACHABLE
+param	text	text	impl Into<String>	none		0
+param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	itemAt	item_at	Function	window::menu			None	Option<MenuItem>	REACHABLE
 param	items	items	&[MenuItem]	none		0
 param	path	path	&[usize]	none		0
 item	itemCount	item_count	Method	clipboard	ClipEntry		Ref	usize	REACHABLE
 item	items	items	Method	clipboard	ClipEntry		Ref	&[ClipItem]	REACHABLE
+field	items	items	context_menu	PlatformContextMenuRequest	&'a[MenuItem]
 field	items	items	window::menu	MenuItem	Vec<MenuItem>
 item	iter	iter	Method	layout::subcompose	SlotIdsSet		Ref	impl Iterator<Item = &SlotKey>	
 field	jpegDctScaling	jpeg_dct_scaling	platform	ImageRequestSize	bool
@@ -3874,6 +3906,8 @@ item	menuBarMenus	menu_bar_menus	Method	window::application	WindowRequest		Ref	O
 item	menuBarPreviewKey	menu_bar_preview_key	Method	window::application	WindowRequest		Ref	bool	REACHABLE
 param	event	event	&KeyEvent	none		0
 item	menuBarVersion	menu_bar_version	Method	window::application	WindowRequest		Ref	u64	REACHABLE
+item	menuItems	menu_items	Function	window::menu			None	Vec<MenuItem>	REACHABLE
+param	content	content	impl FnOnce(&MenuScope)	none		0	FnOnce	1	&MenuScope	()	MenuScope	0	0
 item	merge	merge	Method	layout::alignment_line	AlignmentLine		Ref	i32	
 param	a	a	i32	none		0
 param	b	b	i32	none		0
@@ -4505,9 +4539,14 @@ param	z_index	zIndex	f32	none		0
 item	placeablesCount	placeables_count	Method	layout::subcompose	PrecomposedSlotHandle		Ref	usize	
 item	placedByParent	placed_by_parent	Method	node::owner	LayoutNode		Ref	bool	
 item	placement	placement	Method	window::application	WindowState		Ref	WindowPlacement	REACHABLE
+field	placement	placement	window::menu	MenuItem	MenuItemPlacement
 item	plain	plain	Function	draw::layer_draw	LayerDraw		None	LayerDraw	
 param	bounds	bounds	Rect	none		0
 field	plane	plane	graphics_context	ElevationShadow	[f32; 3]
+item	platformContextMenu	platform_context_menu	Method	host	KompozHost		Ref	Rc<crate::context_menu::PlatformContextMenu>	REACHABLE
+item	platformContextMenuClosed	platform_context_menu_closed	Method	host	KompozHost		Ref	()	REACHABLE
+param	id	id	u64	none		0
+param	picked	picked	Option<&[usize]>	none		0
 item	platformDragEnded	platform_drag_ended	Method	host	KompozHost		Ref	()	REACHABLE
 param	action	action	Option<DragAndDropTransferAction>	none		0
 field	platformImeOptions	platform_ime_options	platform	ImeOptions	Option<PlatformImeOptions>
@@ -4958,6 +4997,7 @@ field	right	right	layout::layer	LayerOutsets	Dp
 field	right	right	layout::ruler	RectRulers	VerticalRuler
 field	right	right	platform	Insets	i32
 field	role	role	semantics::accessibility	AccessibilityNode	Option<Role>
+field	role	role	window::menu	MenuItem	Option<MenuItemRole>
 item	root	root	Method	host	KompozHost		Ref	&Rc<LayoutNode>	REACHABLE
 item	rootSemanticsNode	root_semantics_node	Method	semantics::node	SemanticsOwner		Ref	Option<SemanticsNode>	
 item	rootSemanticsNodes	root_semantics_nodes	Method	semantics::node	SemanticsOwner		Ref	Vec<SemanticsNode>	
@@ -5198,6 +5238,7 @@ param	event	event	KeyEvent	none		0
 item	sensitiveContent	sensitive_content	Method	host	KompozHost		Ref	bool	REACHABLE
 item	sensitiveContent	sensitive_content	Method	platform	Modifier		Value	Modifier	REACHABLE
 param	is_content_sensitive	isContentSensitive	bool	none		0
+item	separator	separator	Function	window::menu	MenuItem		None	MenuItem	REACHABLE
 item	session	session	Method	platform_text_input	PlatformTextInputSessionScope		Ref	PlatformTextInputSession	REACHABLE
 item	sessionContentMimeTypes	session_content_mime_types	Method	text_input	TextInputService		Ref	Vec<String>	REACHABLE
 item	sessionOptions	session_options	Method	text_input	TextInputService		Ref	Option<ImeOptions>	REACHABLE
@@ -5610,8 +5651,18 @@ item	shouldClearDescendantSemantics	should_clear_descendant_semantics	Method	sem
 item	shouldMergeDescendantSemantics	should_merge_descendant_semantics	Method	semantics::modifier		SemanticsModifierNode	Ref	bool	
 item	shouldShowRationale	should_show_rationale	Method	permissions	MultiplePermissionsState		Ref	bool	REACHABLE
 item	shouldShowRationale	should_show_rationale	Method	permissions	PermissionStatus		Ref	bool	REACHABLE
+item	show	show	Method	context_menu	PlatformContextMenu		Ref	bool	REACHABLE
+param	anchor	anchor	Rect	none		0
+param	items	items	Vec<MenuItem>	none		0
+param	on_dismiss	onDismiss	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	show	show	Method	platform	SoftwareKeyboardController		Ref	()	REACHABLE
 item	showCharacterPalette	show_character_palette	Function	platform			None	()	REACHABLE
+item	showContextMenu	show_context_menu	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
+param	menu	menu	&crate::context_menu::PlatformContextMenuRequest<'_>	none		0
+item	showFloatingToolbar	show_floating_toolbar	Method	context_menu	PlatformContextMenu		Ref	bool	REACHABLE
+param	anchor	anchor	Rect	none		0
+param	items	items	Vec<MenuItem>	none		0
+param	on_dismiss	onDismiss	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	showInFolder	show_in_folder	Function	shell			None	Result<(), ShellError>	REACHABLE|SUSPEND
 param	paths	paths	impl IntoIterator<Item = P>	none		0
 item	showInFolder	show_in_folder	Method	shell		ShellBackend	Ref	()	REACHABLE
@@ -5774,6 +5825,7 @@ param	width	width	f32	none		0
 param	brush	brush	&Brush	none		0
 param	brush_area	brushArea	Rect	none		0
 item	strokeWidth	stroke_width	Property	draw::canvas	Paint		Ref	f32	SETTER
+field	style	style	context_menu	PlatformContextMenuRequest	PlatformContextMenuStyle
 item	style	style	Property	draw::canvas	Paint		Ref	PaintingStyle	SETTER
 item	stylus	stylus	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
@@ -5799,6 +5851,9 @@ item	subcomposeShared	subcompose_shared	Method	layout::subcompose	SubcomposeMeas
 param	slot_id	slotId	K	none		0
 param	content	content	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
 field	submenu	submenu	strings	Strings	String
+item	submenu	submenu	Function	window::menu	MenuItem		None	MenuItem	REACHABLE
+param	text	text	impl Into<String>	none		0
+param	items	items	Vec<MenuItem>	none		0
 item	subtree	subtree	Method	semantics::node	SemanticsNode		Ref	Vec<SemanticsNode>	
 item	subtreeSortedByGeometryGrouping	subtree_sorted_by_geometry_grouping	Method	semantics::sort	SemanticsNode		Ref	Vec<SemanticsNode>	
 param	is_visible	isVisible	&dyn Fn(&SemanticsNode) -> bool	none		0	Fn	1	&SemanticsNode	bool		0	0
@@ -6191,6 +6246,8 @@ param	modifiers	modifiers	KeyModifiers	none		0
 item	withEffectCoroutineContext	with_effect_coroutine_context	Function	host	KompozHost		None	KompozHost	REACHABLE
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 param	effect_coroutine_context	effectCoroutineContext	CoroutineContext	none		0
+item	withEnabled	with_enabled	Method	window::menu	MenuItem		Value	MenuItem	REACHABLE
+param	enabled	enabled	bool	none		0
 item	withFile	with_file	Function	clipboard	ClipItem		None	ClipItem	REACHABLE
 param	path	path	&str	none		0
 item	withFiles	with_files	Function	clipboard	ClipEntry		None	ClipEntry	REACHABLE
@@ -6203,6 +6260,8 @@ param	html_text	htmlText	impl Into<String>	none		0
 item	withHtmlText	with_html_text	Function	clipboard	ClipItem		None	ClipItem	REACHABLE
 param	text	text	impl Into<String>	none		0
 param	html_text	htmlText	impl Into<String>	none		0
+item	withIcon	with_icon	Method	window::menu	MenuItem		Value	MenuItem	REACHABLE
+param	icon	icon	Rc<dyn Painter>	none		0
 item	withImage	with_image	Function	clipboard	ClipEntry		None	ClipEntry	REACHABLE
 param	image	image	ImageBitmap	none		0
 item	withImage	with_image	Function	clipboard	ClipItem		None	ClipItem	REACHABLE
@@ -6221,6 +6280,8 @@ param	block	block	impl FnOnce(&PlacementScope)	none		0	FnOnce	1	&PlacementScope	
 item	withNestedScrollInput	with_nested_scroll_input	Function	input::nested_scroll			None	R	
 param	input	input	NestedScrollInput	none		0
 param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	withPlacement	with_placement	Method	window::menu	MenuItem		Value	MenuItem	REACHABLE
+param	placement	placement	MenuItemPlacement	none		0
 item	withPlainText	with_plain_text	Function	clipboard	ClipEntry		None	ClipEntry	REACHABLE
 param	text	text	impl Into<String>	none		0
 item	withPlatformService	with_platform_service	Function	text_input	TextInputService		None	TextInputService	REACHABLE
@@ -6228,6 +6289,8 @@ param	platform_text_input_service	platformTextInputService	Rc<dyn PlatformTextIn
 item	withQuality	with_quality	Function	draw::painter	BitmapPainter		None	Self	REACHABLE
 param	image	image	ImageBitmap	none		0
 param	filter_quality	filterQuality	FilterQuality	none		0
+item	withRole	with_role	Method	window::menu	MenuItem		Value	MenuItem	REACHABLE
+param	role	role	MenuItemRole	none		0
 item	withSave	with_save	Method	draw::canvas	Canvas		RefMut	()	ASYNC_TWIN
 param	block	block	impl FnOnce(&mut Canvas<'a>)	none		0	FnOnce	1	&mut Canvas<'a>	()		0	0
 item	withSaveLayer	with_save_layer	Method	draw::canvas	Canvas		RefMut	()	ASYNC_TWIN
@@ -6329,6 +6392,7 @@ deref	DrawWithContentModifier	DrawModifierNode
 deref	DrawWithContentModifier	ModifierNode
 deref	Fake	ShellBackend
 deref	FakePermissions	PlatformPermissions
+deref	FakePlatform	PlatformCallbacks
 deref	FixedCountSubcomposeSlotReusePolicy	SubcomposeSlotReusePolicy
 deref	FixedSize	PlaceTarget
 deref	FocusEventElement	ModifierNodeElement
@@ -6716,6 +6780,8 @@ copy	LiveRegionMode
 copy	LoremIpsum
 copy	ManifestPermission
 copy	MenuItemKind
+copy	MenuItemPlacement
+copy	MenuItemRole
 copy	Move
 copy	NativeLayerHandle
 copy	NativeWindow
@@ -6725,6 +6791,8 @@ copy	NodeKind
 copy	NodeRecording
 copy	PaintingStyle
 copy	PermissionStatus
+copy	PlatformContextMenuRequest
+copy	PlatformContextMenuStyle
 copy	PointMode
 copy	PointerButton
 copy	PointerButtons
@@ -7011,6 +7079,7 @@ package	LocalLayoutDirection
 package	LocalPermissions
 package	LocalPinnableContainer
 package	LocalPlatform
+package	LocalPlatformContextMenu
 package	LocalSecondInstances
 package	LocalSoftwareKeyboardController
 package	LocalStrings
@@ -7045,6 +7114,8 @@ package	MenuBar
 package	MenuBarScope
 package	MenuItem
 package	MenuItemKind
+package	MenuItemPlacement
+package	MenuItemRole
 package	MenuScope
 package	Modifier
 package	ModifierLocal
@@ -7103,6 +7174,9 @@ package	PlaceTarget
 package	Placeable
 package	PlacementApproachInProgress
 package	PlatformCallbacks
+package	PlatformContextMenu
+package	PlatformContextMenuRequest
+package	PlatformContextMenuStyle
 package	PlatformDragAndDrop
 package	PlatformHandle
 package	PlatformImeOptions
@@ -7425,6 +7499,7 @@ package	clipRectWith
 package	clipToBounds
 package	clipboardWatchSupport
 package	closeRequested
+package	closed
 package	coerceToText
 package	collapse
 package	collapsePeer
@@ -7515,6 +7590,7 @@ package	directory
 package	disableZ
 package	disabled
 package	dismiss
+package	dismissContextMenu
 package	dispatchOnScrollChanged
 package	dispatchPostFling
 package	dispatchPostScroll
@@ -7852,6 +7928,7 @@ package	isSensitiveData
 package	isSeparating
 package	isShiftPressed
 package	isShowingTextSubstitution
+package	isShown
 package	isSpecified
 package	isStylusHandwritingSupported
 package	isSupported
@@ -7957,6 +8034,7 @@ package	menuBarKeys
 package	menuBarMenus
 package	menuBarPreviewKey
 package	menuBarVersion
+package	menuItems
 package	merge
 package	mergeChild
 package	mergingEnabled
@@ -8133,6 +8211,8 @@ package	placeWithLayerBlock
 package	placeablesCount
 package	placedByParent
 package	placement
+package	platformContextMenu
+package	platformContextMenuClosed
 package	platformDragEnded
 package	platformTextLayout
 package	pointerCancel
@@ -8526,6 +8606,8 @@ package	shouldMergeDescendantSemantics
 package	shouldShowRationale
 package	show
 package	showCharacterPalette
+package	showContextMenu
+package	showFloatingToolbar
 package	showInFolder
 package	showMenu
 package	showSoftwareKeyboard
@@ -8708,10 +8790,14 @@ package	windowWidth
 package	windows
 package	with
 package	withBackend
+package	withEnabled
 package	withHistorical
+package	withIcon
 package	withMergingEnabled
 package	withMotionFrameOfReferencePlacement
 package	withNestedScrollInput
+package	withPlacement
+package	withRole
 package	withSave
 package	withSaveLayer
 package	withSensitive
@@ -8895,7 +8981,6 @@ outside	MIMETYPE_TEXT_URILIST	clipboard
 outside	MeasureFn	layout
 outside	MediaInfo	media_query
 outside	MenuBarScope	window::menu
-outside	MenuItem	window::menu
 outside	MenuItemKind	window::menu
 outside	ModifierLocal	modifier
 outside	ModifierLocalMap	modifier
@@ -8933,6 +9018,7 @@ outside	PinnedHandle	layout
 outside	PlaceTarget	layout
 outside	PlacementApproachInProgress	layout
 outside	PlatformCallbacks	platform
+outside	PlatformContextMenuRequest	context_menu
 outside	PlatformDragAndDrop	draganddrop
 outside	PlatformHandle	platform
 outside	PlatformImeOptions	platform
@@ -9247,6 +9333,7 @@ module	LocalInputModeManager	platform
 module	LocalLayoutDirection	platform
 module	LocalPermissions	permissions
 module	LocalPlatform	platform
+module	LocalPlatformContextMenu	context_menu
 module	LocalSecondInstances	single_instance
 module	LocalSoftwareKeyboardController	platform
 module	LocalSystemInsets	platform
@@ -9266,6 +9353,9 @@ module	Measurable	layout
 module	MeasurePolicy	layout
 module	MeasureResult	layout
 module	MeasureScope	layout
+module	MenuItem	window::menu
+module	MenuItemPlacement	window::menu
+module	MenuItemRole	window::menu
 module	MenuScope	window::menu
 module	Modifier	modifier
 module	ModifierNode	modifier
@@ -9290,6 +9380,8 @@ module	PermissionStatus	permissions
 module	Permissions	permissions
 module	Placeable	layout
 module	PlacementScope	layout
+module	PlatformContextMenu	context_menu
+module	PlatformContextMenuStyle	context_menu
 module	PointerInputScope	input
 module	PopupPositionProvider	window
 module	Posture	media_query
@@ -9338,6 +9430,7 @@ module	drag_and_drop_transfer_data	draganddrop
 module	exit_application	window::application
 module	is_system_in_dark_theme	platform
 module	measure_policy	layout
+module	menu_items	window::menu
 module	open_uri_for_result	shell
 module	remember_multiple_permissions_state	permissions
 module	remember_permission_state	permissions

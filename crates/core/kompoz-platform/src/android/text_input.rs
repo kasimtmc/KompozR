@@ -44,6 +44,8 @@ struct ViewCalls {
     set_stylus_pointer_icon: MethodId,
     show_text_toolbar: MethodId,
     hide_text_toolbar: MethodId,
+    show_context_menu: MethodId,
+    dismiss_context_menu: MethodId,
 }
 
 impl ViewCalls {
@@ -64,6 +66,8 @@ impl ViewCalls {
             set_stylus_pointer_icon: m(c"setStylusPointerIconType", c"(I)V")?,
             show_text_toolbar: m(c"showTextToolbar", c"([FI)V")?,
             hide_text_toolbar: m(c"hideTextToolbar", c"()V")?,
+            show_context_menu: m(c"showContextMenu", c"(J[FZ[Ljava/lang/String;[I[I)V")?,
+            dismiss_context_menu: m(c"dismissContextMenu", c"(J)V")?,
         })
     }
 
@@ -136,6 +140,9 @@ pub(super) struct TextInput {
     content: Cell<bool>,
     /// The text toolbar's actions while it shows.
     toolbar: RefCell<TextToolbarActions>,
+    /// (stage 20) The context menu shown (KompozContextMenu's): its number, and each of its entries' paths in its
+    /// items (the entries as KompozContextMenu has them, in order).
+    context_menu: RefCell<Option<(u64, Vec<Vec<usize>>)>>,
     /// The field's text layout as last told (none before it is laid out, or without a session).
     layout: RefCell<Option<PlatformTextLayout>>,
     /// The layout and the Editable's state KompozIme's cursor anchor was last told of.
@@ -159,6 +166,7 @@ impl TextInput {
             told_cursor: Cell::new(None),
             content: Cell::new(false),
             toolbar: RefCell::new(TextToolbarActions::default()),
+            context_menu: RefCell::new(None),
             layout: RefCell::new(None),
             told_layout: RefCell::new(None),
             reattached: Cell::new(false),
@@ -524,6 +532,47 @@ impl TextInput {
     pub fn hide_text_toolbar(&self) {
         *self.toolbar.borrow_mut() = TextToolbarActions::default();
         self.calls.call(self.calls.hide_text_toolbar, &[]);
+    }
+
+    /// (stage 20) The platform's own context menu `id` (KompozContextMenu's floating `ActionMode`) over `anchor` (px
+    /// in the view): its items flattened for it ([`flatten`](crate::app::context_menu::flatten)), a floating toolbar
+    /// (`floating`: a text selection's, kept as the screen is touched) or a menu (closed by a touch elsewhere); the
+    /// same number again moves it.
+    pub fn show_context_menu(&self, id: u64, anchor: Rect, floating: bool, items: &[crate::app::TrayMenuItem]) {
+        let flat = crate::app::context_menu::flatten(items);
+        *self.context_menu.borrow_mut() = Some((id, flat.paths.clone()));
+        let values = [anchor.left, anchor.top, anchor.right, anchor.bottom];
+        let method = self.calls.show_context_menu;
+        self.calls.with(|env, view| {
+            let rect = env.new_floats(&values)?;
+            let titles = env.new_strings(&flat.titles)?;
+            let info = env.new_ints(&flat.info)?;
+            let pixels = env.new_ints(&flat.pixels)?;
+            let args = [
+                (id as i64).into(),
+                rect.object().into(),
+                floating.into(),
+                titles.object().into(),
+                info.object().into(),
+                pixels.object().into(),
+            ];
+            env.call_void(view, method, &args).then_some(())
+        });
+    }
+
+    /// (stage 20) Context menu `id` closed by the app (nothing told back).
+    pub fn dismiss_context_menu(&self, id: u64) {
+        let shown = self.context_menu.borrow_mut().take_if(|(shown, _)| *shown == id);
+        if shown.is_some() {
+            self.calls.call(self.calls.dismiss_context_menu, &[(id as i64).into()]);
+        }
+    }
+
+    /// (stage 20) KompozContextMenu closed menu `id`, entry `picked` picked (-1: none): the entry's path in the
+    /// menu's items, for the app core's `Event::ContextMenuClosed`; none for a menu no longer shown (replaced).
+    pub fn context_menu_closed(&self, id: u64, picked: i32) -> Option<Option<Vec<usize>>> {
+        let (_, paths) = self.context_menu.borrow_mut().take_if(|(shown, _)| *shown == id)?;
+        Some(usize::try_from(picked).ok().and_then(|i| paths.get(i).cloned()))
     }
 
     /// A toolbar item clicked (its `ITEM_*`): its action (run by the caller with nothing of the host borrowed).

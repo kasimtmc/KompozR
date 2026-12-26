@@ -353,6 +353,89 @@ fn touch_selection_shows_the_platform_toolbar() {
     assert_eq!(value.peek().selection(), TextRange::new(0, "eski metin".len()));
 }
 
+/// (stage 20) A platform whose floating toolbar shows the app's items (Android's), with a clipboard: the toolbars
+/// it was handed (number, style, items' texts and roles).
+#[derive(Default)]
+struct FloatingToolbarPlatform {
+    clipboard: RefCell<Option<String>>,
+    shown: RefCell<Vec<(u64, kompoz_ui::context_menu::PlatformContextMenuStyle, Vec<String>, Vec<bool>)>>,
+    dismissed: RefCell<Vec<u64>>,
+}
+
+impl PlatformCallbacks for FloatingToolbarPlatform {
+    fn get_clip_entry(&self) -> Option<kompoz_ui::clipboard::ClipEntry> {
+        self.clipboard.borrow().clone().map(kompoz_ui::clipboard::ClipEntry::with_plain_text)
+    }
+    fn set_clip_entry(&self, entry: Option<kompoz_ui::clipboard::ClipEntry>) {
+        *self.clipboard.borrow_mut() = entry.and_then(|e| e.read_plain_text());
+    }
+    fn show_context_menu(&self, menu: &kompoz_ui::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        let texts = menu.items.iter().map(|i| i.text.clone()).collect();
+        let roles = menu.items.iter().map(|i| i.role.is_some()).collect();
+        self.shown.borrow_mut().push((menu.id, menu.style, texts, roles));
+        true
+    }
+    fn dismiss_context_menu(&self, id: u64) {
+        self.dismissed.borrow_mut().push(id);
+    }
+}
+
+fn touch_selection_shows_the_apps_items_in_the_platforms_floating_toolbar() {
+    // (stage 20) Where the platform's floating toolbar shows the app's items: a long press in a selection container
+    // shows every enabled item of its menu there — copy and select all (the platform's text actions: roles), a
+    // separator, the app's own — rather than the host's text toolbar; the app's item picked runs and closes the
+    // session (the toolbar dismissed); copy picked copies.
+    let _flags = Flags::set(true, false);
+    let toolbar = Rc::new(RecordingToolbar::default());
+    let searched: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
+    let (t, s) = (toolbar.clone(), searched.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let t: Rc<dyn TextToolbar> = t.clone();
+            let s = s.clone();
+            KompozitionLocalProvider(&[LocalTextToolbar.provides_unequal(t)], move || {
+                let s = s.clone();
+                SelectionContainer(
+                    modifier =
+                        Modifier.append_text_context_menu_components(move |scope: &mut TextContextMenuBuilderScope| {
+                            let s = s.clone();
+                            scope.separator();
+                            named_args!(scope.item(
+                                key = TextContextMenuKey::from("search"),
+                                label = "Search",
+                                on_click = move |session: &dyn TextContextMenuSession| {
+                                    s.borrow_mut().push("search".into());
+                                    session.close();
+                                },
+                            ));
+                        }),
+                    content = || BasicText("seçilir metin", modifier = Modifier.test_tag("metin"), style = style()),
+                );
+            });
+        }),
+        IntSize::new(400, 400),
+    );
+    let platform = Rc::new(FloatingToolbarPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    let word = at(bounds(&rule, "metin").left + 4.0, bounds(&rule, "metin").center().y);
+    long_press(&rule, word);
+    assert_eq!(toolbar.shows.get(), 0);
+    let (id, style, texts, roles) = platform.shown.borrow().last().cloned().expect("the platform's toolbar shown");
+    assert_eq!(style, kompoz_ui::context_menu::PlatformContextMenuStyle::FloatingToolbar);
+    assert_eq!(texts, ["Copy", "Select all", "", "Search"]);
+    assert_eq!(roles, [true, true, false, false]);
+    rule.host().platform_context_menu_closed(id, Some(&[3]));
+    rule.wait_for_idle();
+    assert_eq!(*searched.borrow(), ["search"]);
+    long_press(&rule, word);
+    let (id, _, texts, _) = platform.shown.borrow().last().cloned().unwrap();
+    assert_eq!(texts[0], "Copy");
+    rule.host().platform_context_menu_closed(id, Some(&[0]));
+    rule.wait_for_idle();
+    assert_eq!(platform.clipboard.borrow().as_deref(), Some("seçilir"));
+    assert_eq!(toolbar.shows.get(), 0);
+}
+
 fn smart_selection_grows_to_the_entity() {
     // A double click on a URL's word selects the URL; a long press in a field on an email address's word, the
     // address; smart selection off: the word only.
@@ -422,6 +505,7 @@ tests!(
     selection_container_menu_has_the_apps_items_filtered,
     text_fields_menus_and_an_apps_dropdown_provider,
     touch_selection_shows_the_platform_toolbar,
+    touch_selection_shows_the_apps_items_in_the_platforms_floating_toolbar,
     smart_selection_grows_to_the_entity,
     smart_selection_off_selects_the_word,
 );

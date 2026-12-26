@@ -47,6 +47,7 @@ use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_graphics::{Color, ImageBitmap, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
@@ -83,6 +84,18 @@ const WM_NCMOUSELEAVE: u32 = 0x02A2;
 /// The window's system menu to show (KompozR's title bar asked: `WindowAction::Menu`), at the screen's point in
 /// lParam: posted, so that its modal loop runs out of the app's frame.
 const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
+
+/// (stage 20) A context menu of the app's to show (`Platform::show_context_menu`, kept in the window's state):
+/// posted, so that its modal loop runs out of the app's frame.
+const WM_CONTEXT_MENU: u32 = wm::WM_APP + 0x63;
+
+/// (stage 20) A context menu of the app's asked for: its number, its anchor (px in the client area) and items.
+#[derive(Clone, Debug)]
+struct ContextMenuAsk {
+    id: u64,
+    anchor: Rect,
+    items: Vec<TrayMenuItem>,
+}
 
 /// The command moving a window by the mouse (SC_MOVE with HTCAPTION in its low bits: what a press on a caption
 /// starts).
@@ -537,6 +550,10 @@ pub struct WindowState {
     minimized: Cell<bool>,
     /// In Windows' own loop (resizing or moving it, its system menu): its frames stepped by a timer.
     modal: Cell<bool>,
+    /// (stage 20) The context menu of the app's to show (posted: `WM_CONTEXT_MENU`), and the one shown now (its
+    /// number: what `dismiss_context_menu` ends).
+    context_menu: RefCell<Option<ContextMenuAsk>>,
+    context_menu_shown: Cell<Option<u64>>,
     /// WM_MOUSELEAVE asked for.
     tracking_leave: Cell<bool>,
     /// The child window that has the keyboard's focus (a WebView2's input window: the page's keys), or had it as
@@ -633,6 +650,8 @@ impl WindowState {
             placement: Cell::new(WindowPlacement::Floating),
             minimized: Cell::new(false),
             modal: Cell::new(false),
+            context_menu: RefCell::new(None),
+            context_menu_shown: Cell::new(None),
             tracking_leave: Cell::new(false),
             focus_child: Cell::new(Hwnd::NONE),
             focused: Cell::new(false),
@@ -1040,6 +1059,39 @@ impl WindowState {
     /// `cancelPointerInput`, rather than left held with no release ever coming; the release Windows may still send
     /// is left out. Not while the app's own drag runs through OLE (its modal loop holds the mouse; `run_drag` tells
     /// the release as it ends, AWT's drag gesture's end), nor as the window releases it or takes it again itself.
+    /// (stage 20) The context menu asked for (`WM_CONTEXT_MENU`), if it is still asked: built as the menu bar is
+    /// ([`MenuModel`]: mnemonics, shortcuts written after a tab, checks, radio dots, submenus, icons), in the
+    /// system's theme (dark menus where it is dark, as the window's frame), shown at its anchor in Windows' own loop
+    /// (the app's frames stepped meanwhile by the modal timer); then the app told the item picked, if any.
+    fn show_context_menu(&self, shared: &Shared, hwnd: Hwnd) {
+        let Some(ask) = self.context_menu.borrow_mut().take() else { return };
+        let model = MenuModel::of(&ask.items, &sys::key_of_character);
+        let picked = Menu::popup(&model.menus).and_then(|popup| {
+            sys::menus_dark(shared.desktop.dark());
+            let (ox, oy) = hwnd.client_origin();
+            let a = ask.anchor;
+            let anchor = sys::Rect {
+                left: ox + a.left.floor() as i32,
+                top: oy + a.top.floor() as i32,
+                right: ox + a.right.ceil() as i32,
+                bottom: oy + a.bottom.ceil() as i32,
+            };
+            self.context_menu_shown.set(Some(ask.id));
+            let was_modal = self.modal.replace(true);
+            if !was_modal {
+                hwnd.set_timer(MODAL_TIMER, MODAL_TIMER_MS);
+            }
+            let command = hwnd.track_context_menu(&popup, anchor);
+            if !was_modal {
+                self.modal.set(false);
+                hwnd.kill_timer(MODAL_TIMER);
+            }
+            self.context_menu_shown.set(None);
+            u16::try_from(command).ok().and_then(|id| model.path_of(id)).map(<[usize]>::to_vec)
+        });
+        self.push(Event::ContextMenuClosed { id: ask.id, picked });
+    }
+
     fn capture_changed(&self, shared: &Shared, hwnd: Hwnd, taker: isize) {
         if taker == hwnd.value() {
             return;
@@ -1387,6 +1439,10 @@ impl WindowHandler for WindowState {
             WM_SYSTEM_MENU => {
                 let (x, y) = point_of(l);
                 hwnd.show_system_menu(x, y, self.resizable.get());
+                Some(0)
+            }
+            WM_CONTEXT_MENU => {
+                self.show_context_menu(&shared, hwnd);
                 Some(0)
             }
             // A menu bar's item clicked, or its shortcut typed (lParam 0: a menu's or an accelerator's command).
@@ -2184,6 +2240,40 @@ impl Platform for Win32Window {
     fn set_window_hit_areas(&mut self, areas: &[(WindowHitArea, IntRect)]) {
         *self.state.hit_areas.borrow_mut() = areas.to_vec();
         self.state.follow_cursor(self.hwnd());
+    }
+
+    /// (stage 20) Windows' popup menus (`TrackPopupMenuEx`); no floating toolbar.
+    fn shows_context_menus(&self, style: PlatformContextMenuStyle) -> bool {
+        style == PlatformContextMenuStyle::Menu
+    }
+
+    /// (stage 20) A small icon's size at the window's DPI (`SM_CXSMICON`: what Windows' own menus show).
+    fn context_menu_icon_size(&self) -> i32 {
+        sys::system_metric_for_dpi(wm::SM_CXSMICON, self.state.dpi.get()).max(1)
+    }
+
+    /// (stage 20) Kept and posted (`WM_CONTEXT_MENU`): shown as the loop takes the message, out of the app's frame
+    /// (the window's points are its pixels).
+    fn show_context_menu(&mut self, id: u64, anchor: Rect, _style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
+        let hwnd = self.hwnd();
+        if hwnd.is_none() {
+            self.state.push(Event::ContextMenuClosed { id, picked: None });
+            return;
+        }
+        // (one asked before and not shown yet: called off, as the host has it)
+        let before = self.state.context_menu.borrow_mut().replace(ContextMenuAsk { id, anchor, items: items.to_vec() });
+        if before.is_none() {
+            hwnd.post(WM_CONTEXT_MENU, 0, 0);
+        }
+    }
+
+    /// (stage 20) Not shown yet: not shown at all; shown: ended (`EndMenu`; its loop then returns as it would for a
+    /// press outside it).
+    fn dismiss_context_menu(&mut self, id: u64) {
+        self.state.context_menu.borrow_mut().take_if(|a| a.id == id);
+        if self.state.context_menu_shown.get() == Some(id) {
+            sys::end_menu();
+        }
     }
 
     /// What KompozR's title bar asks (Linux's): moved by the mouse it was dragged with (Windows'
@@ -2996,6 +3086,8 @@ mod tests {
             shortcut: None,
             icon: None,
             items,
+            placement: Default::default(),
+            role: None,
         };
         let mut open_item = item("Aç", MenuItemKind::Item, Some('a'), vec![]);
         open_item.shortcut = Some((KeyModifiers::Ctrl, "o".into()));
@@ -3059,6 +3151,78 @@ mod tests {
         assert!(w.hwnd().has_menu());
         assert_eq!(w.set_menu_bar(None), MenuBarShown::Drawn);
         assert!(!w.hwnd().has_menu());
+        drop(w);
+        shared.close();
+    }
+
+    /// (stage 20) The platform's own context menu: its popup menu made of the items (texts, shortcuts after a tab,
+    /// checks, disabled items, separators, a submenu; each command's path); shown after the app's turn (a posted
+    /// message) and closed by Windows' cancel (`WM_CANCELMODE`, as a press elsewhere): nothing picked told back;
+    /// dismissed by the app before it shows: never shown, nothing told.
+    #[test]
+    fn a_context_menu_of_windows_own() {
+        use crate::app::TrayMenuItem;
+        use kompoz_ui::window::MenuItemKind;
+        let item = |text: &str, kind: MenuItemKind, items: Vec<TrayMenuItem>| TrayMenuItem {
+            kind,
+            text: text.into(),
+            enabled: true,
+            mnemonic: None,
+            shortcut: None,
+            icon: None,
+            items,
+            placement: Default::default(),
+            role: None,
+        };
+        let mut open_item = item("Aç", MenuItemKind::Item, vec![]);
+        open_item.shortcut = Some((KeyModifiers::None, "F2".into()));
+        let mut hidden = item("Gizli", MenuItemKind::Checkbox { checked: true }, vec![]);
+        hidden.enabled = false;
+        hidden.icon = Some(TrayImage { width: 2, height: 2, rgba: vec![255; 16] });
+        let items = vec![
+            open_item,
+            item("", MenuItemKind::Separator, vec![]),
+            hidden,
+            item("Sırala", MenuItemKind::Menu, vec![item("Ada göre", MenuItemKind::Item, vec![])]),
+        ];
+        // The popup menu as it is made.
+        let model = MenuModel::of(&items, &sys::key_of_character);
+        let popup = Menu::popup(&model.menus).expect("a popup menu");
+        let top = popup.items(&[]);
+        assert_eq!(
+            top[..3],
+            [("Aç\tF2".into(), false, false, 1), ("-".into(), false, false, 0), ("Gizli".into(), true, true, 2),]
+        );
+        // (a submenu's id is its menu's: not a command)
+        assert_eq!((top[3].0.as_str(), top[3].1, top[3].2), ("Sırala", false, false));
+        assert_eq!(popup.items(&[3]), [("Ada göre".into(), false, false, 3)]);
+        assert_eq!(model.path_of(3), Some(&[3, 0][..]));
+        drop(popup);
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open(&shared, WindowId::MAIN, "Bağlam");
+        let hwnd = w.hwnd();
+        events(&shared, WindowId::MAIN);
+        assert!(w.shows_context_menus(PlatformContextMenuStyle::Menu));
+        assert!(!w.shows_context_menus(PlatformContextMenuStyle::FloatingToolbar));
+        // Shown (its loop Windows', modal) and cancelled from another thread as it shows.
+        w.show_context_menu(7, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, &items);
+        let raw = hwnd.value();
+        let canceller = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            Hwnd::from_value(raw).post(::windows::Win32::UI::WindowsAndMessaging::WM_CANCELMODE, 0, 0);
+        });
+        let closed: Vec<Event> = events(&shared, WindowId::MAIN)
+            .into_iter()
+            .filter(|e| matches!(e, Event::ContextMenuClosed { .. }))
+            .collect();
+        canceller.join().unwrap();
+        assert_eq!(closed, [Event::ContextMenuClosed { id: 7, picked: None }]);
+        // Dismissed before its message came: never shown.
+        w.show_context_menu(8, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, &items);
+        w.dismiss_context_menu(8);
+        let closed =
+            events(&shared, WindowId::MAIN).into_iter().filter(|e| matches!(e, Event::ContextMenuClosed { .. }));
+        assert_eq!(closed.count(), 0);
         drop(w);
         shared.close();
     }

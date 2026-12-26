@@ -346,6 +346,13 @@ pub enum Event {
     /// Where the platform can show a menu bar changed (a global menu came or went): each window shows its own again
     /// ([`Platform::set_menu_bar`](super::Platform::set_menu_bar) asked again).
     MenuBarHostChanged,
+    /// (stage 20) The platform's own context menu `id` closed
+    /// ([`Platform::show_context_menu`](super::Platform::show_context_menu)): the item picked, as its path in the
+    /// menu (an index at each level), or none.
+    ContextMenuClosed {
+        id: u64,
+        picked: Option<Vec<usize>>,
+    },
 }
 
 impl Event {

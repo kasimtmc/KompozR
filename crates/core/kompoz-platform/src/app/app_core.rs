@@ -24,7 +24,7 @@ use super::regions::drawn_area;
 use super::render_thread::{FrameJob, FrameReport, GpuOptions, Mail, Mailbox, RenderThread, ThreadBitmaps, UiFrame};
 use super::script::{Command, Script, WindowEvent, parse_command};
 use super::title_bar::{ShapedWindowFrame, WindowActions, WindowChrome};
-use super::windows::menu_item;
+use super::windows::{menu_item, menu_item_sized};
 use super::{
     AppConfig, Event, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage, WindowAction,
     WindowSpec,
@@ -42,6 +42,7 @@ use kompoz_runtime::{
     Content, KompozitionLocalProvider, MutableState, RecompositionStats, kompozable_lambda, mutable_state_of,
 };
 use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
+use kompoz_ui::context_menu::{PlatformContextMenuRequest, PlatformContextMenuStyle};
 use kompoz_ui::draganddrop::DragAndDropTransferData;
 use kompoz_ui::draw::Picture;
 use kompoz_ui::graphics_context::{GraphicsContext, ShadowLight};
@@ -253,6 +254,8 @@ pub struct AppCore<P: Platform> {
     menu_bar_shown: MutableState<MenuBarShown>,
     /// What the title bar asked of the window while the host was busy (its input, its frame), done after.
     window_actions: Rc<RefCell<Vec<(WindowAction, Offset)>>>,
+    /// (stage 20) The platform's own context menus the host asked for while it was busy, shown (or closed) after.
+    context_menus: Rc<RefCell<ContextMenus>>,
     /// (stage 20) An undecorated window's own frame as KompozR keeps it now (its resizing band, the room for its
     /// shadow, its corners): what the window's frame composes.
     chrome: MutableState<WindowChrome>,
@@ -413,6 +416,7 @@ impl<P: Platform> AppCore<P> {
             title_bar: mutable_state_of(None),
             menu_bar_shown: mutable_state_of(MenuBarShown::Drawn),
             window_actions: Rc::default(),
+            context_menus: Rc::default(),
             chrome: mutable_state_of(WindowChrome::default()),
             hit_areas: Rc::default(),
             quit: false,
@@ -641,6 +645,22 @@ impl<P: Platform> AppCore<P> {
         let asked = std::mem::take(&mut *self.window_actions.borrow_mut());
         for (action, at) in asked {
             self.window_action(action, at);
+        }
+        // (stage 20) The platform's own context menus asked for, shown or closed.
+        let asked = self.context_menus.borrow_mut().take_asked();
+        if !asked.is_empty() {
+            let (k, icon_size) = (1.0 / self.point_to_px, self.platform.context_menu_icon_size());
+            for ask in asked {
+                match ask {
+                    ContextMenuAsk::Show { id, anchor, style, items } => {
+                        let items: Vec<super::TrayMenuItem> =
+                            items.iter().map(|i| menu_item_sized(i, icon_size)).collect();
+                        let anchor = Rect::new(anchor.left * k, anchor.top * k, anchor.right * k, anchor.bottom * k);
+                        self.platform.show_context_menu(id, anchor, style, &items);
+                    }
+                    ContextMenuAsk::Dismiss(id) => self.platform.dismiss_context_menu(id),
+                }
+            }
         }
         // (stage 20) The window's own chrome as it is now, and what its parts are to the window system.
         let chrome = self.current_chrome();
@@ -904,7 +924,13 @@ impl<P: Platform> AppCore<P> {
             content_min: self.content_min.clone(),
             window_actions: self.window_actions.clone(),
             hit_areas: self.hit_areas.clone(),
+            context_menus: self.context_menus.clone(),
         };
+        {
+            let mut menus = self.context_menus.borrow_mut();
+            menus.menu = self.platform.shows_context_menus(PlatformContextMenuStyle::Menu);
+            menus.toolbar = self.platform.shows_context_menus(PlatformContextMenuStyle::FloatingToolbar);
+        }
         host.set_callbacks(Rc::new(callbacks));
         host.set_keep_check(self.flags.keep_check);
         // (A phone's frames stop while the app is stopped, as Android's do — what the app does as it goes, a player
@@ -1592,6 +1618,7 @@ impl<P: Platform> AppCore<P> {
                 }
             }
             Event::MenuBarHostChanged => self.applied.menu_bar = None, // (shown again at the next sync)
+            Event::ContextMenuClosed { id, picked } => host.platform_context_menu_closed(*id, picked.as_deref()),
             Event::CloseRequest => match &self.kind {
                 Kind::Main => self.quit = true,
                 Kind::Window(r) => r.clone().close_requested(),
@@ -3170,6 +3197,52 @@ struct AppCallbacks {
     /// parts are to the window system.
     window_actions: Rc<RefCell<Vec<(WindowAction, Offset)>>>,
     hit_areas: Rc<RefCell<HitAreas>>,
+    /// (stage 20) The platform's own context menus asked for (the core's queue, done once the host is).
+    context_menus: Rc<RefCell<ContextMenus>>,
+}
+
+/// (stage 20) The platform's own context menus: the styles the platform shows, and what the host asked while it was
+/// busy (shown by the core once it is done: a modal menu's loop out of the app's step).
+#[derive(Default)]
+struct ContextMenus {
+    menu: bool,
+    toolbar: bool,
+    asked: Vec<ContextMenuAsk>,
+}
+
+enum ContextMenuAsk {
+    /// A menu to show (or a floating toolbar to move): its anchor px in the window.
+    Show {
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        items: Vec<kompoz_ui::window::MenuItem>,
+    },
+    Dismiss(u64),
+}
+
+impl ContextMenus {
+    fn shows(&self, style: PlatformContextMenuStyle) -> bool {
+        match style {
+            PlatformContextMenuStyle::Menu => self.menu,
+            PlatformContextMenuStyle::FloatingToolbar => self.toolbar,
+        }
+    }
+
+    /// What was asked, in order, without what came to nothing: a menu closed in the same turn it was shown in isn't
+    /// shown (the platform still told to close it: a toolbar shown again may be shown already), and of a toolbar
+    /// shown again only the last showing is.
+    fn take_asked(&mut self) -> Vec<ContextMenuAsk> {
+        let asked = std::mem::take(&mut self.asked);
+        let mut kept: Vec<ContextMenuAsk> = Vec::with_capacity(asked.len());
+        for ask in asked {
+            let (ContextMenuAsk::Dismiss(id) | ContextMenuAsk::Show { id, .. }) = &ask;
+            let id = *id;
+            kept.retain(|k| !matches!(k, ContextMenuAsk::Show { id: shown, .. } if *shown == id));
+            kept.push(ask);
+        }
+        kept
+    }
 }
 
 /// (stage 20) The parts of a window's own chrome by their nodes' numbers, where each is (px in the window), and
@@ -3371,6 +3444,20 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn hide_text_toolbar(&self) {
         self.platform.hide_text_toolbar();
+    }
+    /// (stage 20) The platform's own context menu: shown by the core once the host is done (the platform's
+    /// [`Platform::show_context_menu`]), where the platform shows its style.
+    fn show_context_menu(&self, menu: &PlatformContextMenuRequest<'_>) -> bool {
+        let mut menus = self.context_menus.borrow_mut();
+        if !menus.shows(menu.style) {
+            return false;
+        }
+        let (id, anchor, style, items) = (menu.id, menu.anchor, menu.style, menu.items.to_vec());
+        menus.asked.push(ContextMenuAsk::Show { id, anchor, style, items });
+        true
+    }
+    fn dismiss_context_menu(&self, id: u64) {
+        self.context_menus.borrow_mut().asked.push(ContextMenuAsk::Dismiss(id));
     }
     /// The platform's own drag of a drag within the app that left the window; while it runs, the window is told
     /// the app's own MIME types as it comes back over it.

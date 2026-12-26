@@ -154,6 +154,10 @@ name = "text_context_menu"
 harness = false
 
 [[test]]
+name = "platform_context_menu"
+harness = false
+
+[[test]]
 name = "lookahead"
 harness = false
 

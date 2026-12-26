@@ -325,9 +325,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 ## Text and text input
 
 - Compose 1.12's new text context menu is off by default on every platform (Compose for desktop's default; Compose's
-  Android default is on). Its default toolbar is the host's text toolbar, which shows only the standard items (cut,
-  copy, paste, select all, autofill): an app's own items show in the dropdown, or in a toolbar of its own given as
-  `LocalTextContextMenuToolbarProvider`.
+  Android default is on). (stage 20) Its default toolbar on Android is the floating toolbar with every enabled item of
+  the menu, the app's own too (see "The platform's own context menus"); on the web it is the page's text toolbar,
+  which shows only the standard items (cut, copy, paste, select all, autofill): an app's own items show in the
+  dropdown there, or in a toolbar of its own given as `LocalTextContextMenuToolbarProvider`. The items' leading icons
+  aren't shown in Android's toolbar (it shows texts in its row).
 - Smart selection is KompozR's own on every platform: it finds URLs, email addresses and phone numbers, not Android's
   TextClassifier entities (addresses, dates, flight numbers), and offers no entity's actions (call, open the map) in the
   menu.
@@ -1514,6 +1516,32 @@ for its shadow, and square while it is maximized or full screen.
   (`isBlurred` false). Tried only on CI's macOS (an undecorated and a titled window). `WindowFrameStyle(resizeBand =
   false)` keeps KompozR's band away, but AppKit still resizes a resizable window from its edges.
 - The web and Android: nothing (the window, the page or the activity stays as it is).
+
+## The platform's own context menus
+
+`Modifier.platformContextMenu`, `PlatformContextMenu` and `PlatformContextMenuRepresentation` are KompozR's own
+(Compose has none).
+
+- Linux and the web have no menu of the platform's own to show: `show` says no and the modifier calls its
+  `fallback` (a desktop portal or a toolkit's menu would draw a look of its own, not the desktop's; the app's own
+  menu is the honest one there). The headless platform shows them only when `KOMPOZ_HEADLESS_CONTEXT_MENUS` says so.
+- Windows: a popup menu of the window's (`TrackPopupMenuEx`), modal as Windows' menus are (the app goes on stepping
+  on a timer while it shows); its dark theme follows the system's through uxtheme's undocumented
+  `SetPreferredAppMode`/`FlushMenuThemes` (Windows 10 1903 on; earlier ones light). Radio items show Windows' bullet,
+  icons are bitmaps at the small icon size of the window's DPI. Shown and closed by CI's Windows test; not tried by
+  hand.
+- macOS: an `NSMenu` popped up in the view (`popUpMenuPositioningItem:atLocation:inView:`), modal (the app stepped by
+  a timer in the menu's tracking mode). Checked by CI's macOS display test (shown, the app stepping, closed by the
+  app); an item picked by hand only.
+- Android: the floating toolbar (a floating `ActionMode`, Android 6 on). It has no submenus: the toolbar lists a
+  submenu's items in its place, among the others; it shows no checks (a checkbox or radio item is a plain item there)
+  and leaves disabled items out; icons show as the toolbar shows them. Its place is over the anchor, as Android
+  places it (above, or below where there is no room). As a menu it closes when the screen is touched elsewhere (that
+  touch left out) or back is pressed; the text selection's toolbar stays. Android's own text-processing actions
+  (`ACTION_PROCESS_TEXT`: Translate, other apps' items) are not added to a text's toolbar. Tried only through the
+  compile checks; the lead's device steps check it on a phone.
+- Shortcuts' texts show in Windows' and macOS's menus (as key equivalents there), not in Android's toolbar;
+  mnemonics only in Windows' menu.
 
 ## Tools and editors
 

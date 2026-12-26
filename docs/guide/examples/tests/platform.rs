@@ -30,6 +30,7 @@ mod kotlin {
     kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
+    kompoz_file!("kr/platform/context_menu.kr");
     kompoz_file!("kr/platform/single_instance.kr");
     kompoz_file!("kr/platform/gpu_backend.kr");
     kompoz_file!("kr/platform/dragdrop.kr");
@@ -71,6 +72,8 @@ mod broadcast;
 mod clipboard;
 #[path = "../rs/platform/clipboard_watch.rs"]
 mod clipboard_watch;
+#[path = "../rs/platform/context_menu.rs"]
+mod context_menu;
 #[path = "../rs/platform/datastore.rs"]
 mod datastore;
 #[path = "../rs/platform/desktop_services.rs"]
@@ -815,6 +818,56 @@ fn copied(content: impl Content + 'static) {
     rule.on_node_with_text("Copied: ours").assert_exists();
 }
 
+// ---- the platform's own context menu --------------------------------------------------------------------------------
+
+/// A platform with context menus of its own (or none), the items' texts of the last one shown.
+struct ContextMenus {
+    shows: Cell<bool>,
+    shown: RefCell<Option<(u64, Vec<String>)>>,
+}
+
+impl PlatformCallbacks for ContextMenus {
+    fn show_context_menu(&self, menu: &kompoz::ui::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        if self.shows.get() {
+            *self.shown.borrow_mut() = Some((menu.id, menu.items.iter().map(|i| i.text.clone()).collect()));
+        }
+        self.shows.get()
+    }
+}
+
+fn context_menu(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let platform = Rc::new(ContextMenus { shows: Cell::new(true), shown: RefCell::new(None) });
+    rule.host().set_callbacks(platform.clone());
+    rule.wait_for_idle();
+    let row = rule.on_node_with_text("notes.txt: nothing yet").fetch_semantics_node().bounds_in_root().center();
+    let right_click = |p: Offset| {
+        rule.host().mouse_button(p, -1, kompoz::ui::input::PointerButton::Secondary, true);
+        rule.host().mouse_button(p, -1, kompoz::ui::input::PointerButton::Secondary, false);
+        rule.wait_for_idle();
+    };
+    // The system's menu, its items as built; Open picked.
+    right_click(row);
+    let (id, texts) = platform.shown.borrow().clone().expect("the platform's menu");
+    assert_eq!(texts, ["Open", "Hidden", "Sort", "", "Delete"]);
+    rule.host().platform_context_menu_closed(id, Some(&[0]));
+    rule.wait_for_idle();
+    rule.on_node_with_text("notes.txt: opened").assert_exists();
+    // No menus of the platform's own: the app's dropdown.
+    platform.shows.set(false);
+    right_click(row);
+    rule.on_node_with_text("Delete").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("notes.txt: deleted").assert_exists();
+}
+
+fn context_menu_kotlin() {
+    context_menu(kompozable_lambda!(|| kotlin::FileActions("notes.txt".to_string())));
+}
+fn context_menu_rust() {
+    context_menu(kompozable_lambda!(|| context_menu::FileActions("notes.txt".to_string())));
+}
+
 fn clipboard_watch_kotlin() {
     copied(kompozable_lambda!(|| kotlin::CopiedTexts()));
 }
@@ -1442,6 +1495,8 @@ guide_examples::checks!(
     clipboard_rust,
     clipboard_watch_kotlin,
     clipboard_watch_rust,
+    context_menu_kotlin,
+    context_menu_rust,
     single_instance_kotlin,
     single_instance_rust,
     gpu_backend_kotlin,

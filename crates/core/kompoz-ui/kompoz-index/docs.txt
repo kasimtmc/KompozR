@@ -12,6 +12,7 @@ doc	alignment	HorizontalAlignment	Absolute	From -1 (the left) to 1 (the right), 
 doc	window::application	WindowPosition	Absolute	At `x`, `y` dp from the screen's top left (Compose's `WindowPosition.Absolute`).
 doc	window::backdrop	WindowBackdrop	Acrylic	Acrylic behind the whole window.
 doc	window::backdrop	WindowBackdropMaterial	Acrylic	A strong frosted blur with the system's tint, for transient surfaces (Windows' Acrylic, macOS's HUD window).
+doc	window::menu	MenuItemPlacement	Action	In the floating toolbar's row while there is room.
 doc	focus	FocusState	Active	It has the focus.
 doc	focus	FocusState	ActiveParent	A target below it has the focus.
 doc	semantics::properties	ContentType	AddressAuxiliaryDetails	The `extendedAddress` autofill hint.
@@ -107,7 +108,8 @@ doc	focus	FocusState	Captured	It has the focus, which can't be taken away unless
 doc	input::key	Key	ChannelDown	Android's `KEYCODE_CHANNEL_DOWN`.
 doc	input::key	Key	ChannelUp	Android's `KEYCODE_CHANNEL_UP`.
 doc	window::menu	MenuItemKind	Checkbox	Checked or not, toggled as it is clicked.
-doc	window::menu	MenuScope	CheckboxItem	An item checked or not (Compose Desktop's `MenuScope.CheckboxItem`): `onCheckedChange` with what a click toggles it to.
+doc	window::menu	MenuScope	CheckboxItem	An item checked or not (Compose Desktop's `MenuScope.CheckboxItem`): `onCheckedChange` with what a click toggles it to. `placement` (KompozR's own): see `Item`.
+param	placement	(KompozR's own): see `Item`
 doc	input::key	Key	Clear	Android's `KEYCODE_CLEAR`.
 doc	clipboard	ClipEntry	new	An entry of `items`, described by their types (each once, in order: as Android's ClipData made of items).
 doc	clipboard_watch		ClipboardChangedEffect	Runs `onChange` each time the clipboard's content changes while it is composed (Android's `OnPrimaryClipChangedListener`, as a Compose effect): the latest `onChange` given, on the UI thread. What changed is read with the clipboard's `getClipEntry`. How much is told depends on the platform: `Clipboard.watchSupport`.
@@ -247,6 +249,7 @@ doc	input::key	Key	Five	Android's `KEYCODE_5`.
 doc	window_layout	FoldingFeatureState	Flat	Fully open: the screen presented to the user is flat (`FLAT`).
 doc	input::nested_scroll	NestedScrollSource	Fling	Compose's deprecated name of `SideEffect`.
 doc	window::application	WindowPlacement	Floating	Where its position and size put it.
+doc	context_menu	PlatformContextMenuStyle	FloatingToolbar	A floating toolbar over the anchor (a text selection's), shown until it is dismissed or an item closes it, moving as it is shown again: Android's floating `ActionMode` alone (elsewhere `show` says no).
 doc	input::key	Key	Focus	Android's `KEYCODE_FOCUS`.
 doc	semantics::accessibility	SemanticsAction	Focus	The keyboard focus put on it (its `RequestFocus` action, else its focus target).
 doc	focus::requester	FocusRequester	new	A requester of its own, attached to nothing yet (Compose's `FocusRequester()`).
@@ -315,7 +318,8 @@ doc	semantics::properties	SemanticsProperties	IsSensitiveData	It shows sensitive
 doc	semantics::properties	SemanticsProperties	IsShowingTextSubstitution	Whether the translation shows.
 doc	semantics::properties	SemanticsProperties	IsTraversalGroup	Its descendants are read before what comes after it.
 doc	window::menu	MenuItemKind	Item	Clicked.
-doc	window::menu	MenuScope	Item	An item (Compose Desktop's `MenuScope.Item`): `onClick` as it is clicked.
+doc	window::menu	MenuScope	Item	An item (Compose Desktop's `MenuScope.Item`): `onClick` as it is clicked. `placement` (KompozR's own): where it goes in Android's floating toolbar, the platform's own context menu there (`MenuItemPlacement`).
+param	placement	(KompozR's own): where it goes in Android's floating toolbar, the platform's own context menu there (`MenuItemPlacement`)
 doc	input::key	Key	J	Android's `KEYCODE_J`.
 doc	input::key	Key	K	Android's `KEYCODE_K`.
 doc	input::key	Key	Kana	Android's `KEYCODE_KANA`.
@@ -361,6 +365,7 @@ doc	platform		LocalLayoutDirection	Which way layouts go (Compose's LocalLayoutDi
 doc	permissions		LocalPermissions	The app's run-time permissions: the host's platform's.
 doc	layout::pinnable		LocalPinnableContainer	The container what is composed here is in, none outside one (Compose's LocalPinnableContainer).
 doc	platform		LocalPlatform	The platform's callbacks, for what calls them directly (images, assets, autofill).
+doc	context_menu		LocalPlatformContextMenu	(stage 20, KompozR's own; Compose has none) The platform's own context menu (the host's, which hands it to the platform): `PlatformContextMenu.show` a menu of items at an anchor in the window.
 doc	single_instance		LocalSecondInstances	Where the app's second instances go (the app's root host's: a window of the app sees the app's).
 doc	platform		LocalSoftwareKeyboardController	The software keyboard (Compose's LocalSoftwareKeyboardController).
 doc	strings		LocalStrings	The framework's texts: the host's, in the system's language.
@@ -408,6 +413,7 @@ doc	input::key	Key	MediaStepBackward	Android's `KEYCODE_MEDIA_STEP_BACKWARD`.
 doc	input::key	Key	MediaStepForward	Android's `KEYCODE_MEDIA_STEP_FORWARD`.
 doc	input::key	Key	MediaStop	Android's `KEYCODE_MEDIA_STOP`.
 doc	input::key	Key	MediaTopMenu	Android's `KEYCODE_MEDIA_TOP_MENU`.
+doc	context_menu	PlatformContextMenuStyle	Menu	A menu at the anchor, closed by a pick or a press outside it (Windows' popup menu, macOS's context menu, Android's floating toolbar closing as the screen is touched elsewhere).
 doc	input::key	Key	Menu	Android's `KEYCODE_MENU`.
 doc	window::backdrop	WindowBackdropMaterial	Menu	macOS's menu material.
 doc	window::chrome	WindowAction	Menu	The window manager's menu, where the action says (Wayland's `xdgToplevel.showWindowMenu`, X11's `GTKSHOWWINDOWMENU`, Windows' system menu; macOS has none).
@@ -494,6 +500,7 @@ doc	semantics::properties	SemanticsActions	OnImeAction	Performs a field's input 
 doc	input::key	Key	One	Android's `KEYCODE_1`.
 doc	graphics_context	NodeRecording	Other	It is drawn, but not into what is kept (any other canvas, or a node drawn a second time in a frame).
 doc	input::nested_scroll	NestedScrollInput	Other	Anything else: a drag (a finger's, a pen's, a mouse's), a fling, a key, accessibility, an animation.
+doc	window::menu	MenuItemPlacement	Overflow	Behind the floating toolbar's overflow button.
 doc	input::key	Key	P	Android's `KEYCODE_P`.
 doc	clipboard		PASSWORD_MANAGER_HINT	The type a Linux password manager (KeePassXC, Klipper's, …) offers beside a password it copies, asking that it be kept out of clipboard histories and syncs ("secret").
 doc	permissions	ManifestPermission	POST_NOTIFICATIONS	The notifications (Android 13; granted before it, where the app's notifications are on).
@@ -523,6 +530,7 @@ doc	semantics::properties	ContentType	PhoneNumberDevice	The `phoneNumberDevice` 
 doc	semantics::properties	ContentType	PhoneNumberNational	The `phoneNational` autofill hint.
 doc	platform	KeyboardType	Phonetic	Text spelled out phonetically.
 doc	input::key	Key	PictureSymbols	Android's `KEYCODE_PICTSYMBOLS`.
+doc	context_menu	PlatformContextMenu	new	The context menu of the platform `platform` is (the host's; a default handle's: none, `show` says no).
 doc	window::application	WindowPosition	PlatformDefault	The platform's (Compose's `WindowPosition.PlatformDefault`).
 doc	platform_text_input	PlatformTextInputSession	new	One starting input methods with `start`.
 doc	platform_text_layout	PlatformTextLayout	new	The layout of `text`, shown as `textLayoutResult` lays out what `offsetMapping` maps it to, the layout's coordinates taken to the window's by `transform`; what shows of it and the field's box (`inner_text_field_ bounds`, `decorationBoxBounds`) in the window's coordinates already.
@@ -554,7 +562,8 @@ doc	input::key	Key	Q	Android's `KEYCODE_Q`.
 doc	input::key	Key	R	Android's `KEYCODE_R`.
 doc	window::chrome		RESIZER_THICKNESS	How thick the band inside an undecorated resizable window's edges is that resizes it (Compose Desktop's `UndecoratedWindowResizer`'s 8 dp), where its shadow reaches out beyond its bounds the band reaching as far outside them too.
 doc	window::menu	MenuItemKind	RadioButton	Selected or not, one of a group.
-doc	window::menu	MenuScope	RadioButtonItem	An item of a group, selected or not (Compose Desktop's `MenuScope.RadioButtonItem`).
+doc	window::menu	MenuScope	RadioButtonItem	An item of a group, selected or not (Compose Desktop's `MenuScope.RadioButtonItem`). `placement` (KompozR's own): see `Item`.
+param	placement	(KompozR's own): see `Item`
 doc	platform	FrameRate	Rate	A rate in Hz.
 doc	layout::ruler	RectRulers	new	Four rulers of its own (Compose's `RectRulers()`).
 doc	input::key	Key	Refresh	Android's `KEYCODE_REFRESH`.
@@ -881,6 +890,7 @@ doc	input::pointer	PointerInputChange	changed_to_up	Let go now, not consumed (Co
 doc	platform_text_layout	PlatformTextLayout	character_at	The character whose box holds `point` (px in the window): its index into `characters`, if one does (AT-SPI's GetOffsetAtPoint, macOS's characterIndexForPoint).
 doc	platform_text_layout	PlatformTextLayout	character_index	The character starting at byte `offset` (an index into `characters`), if one does.
 doc	platform_text_layout	PlatformTextLayout	characters	Each character's bounds, in the text's order (one per `char`).
+doc	window::menu	MenuItem	checkbox	(stage 20, KompozR's own; Compose has none) An item checked or not, `onCheckedChange` with what a click toggles it to: what `MenuScope.CheckboxItem` adds, for plain code.
 doc	semantics::accessibility	AccessibilityNode	checked	On or off (a toggleable's state, or a selectable's selection); none if neither, or indeterminate.
 doc	node::layout_node	LayoutNode	children	Its children, in the order they were emitted (copied out).
 doc	semantics::node	SemanticsNode	children	Its children in this tree (Compose's `children`): in the merged tree none past a clearing node; a merging node's only those below that merge their own.
@@ -911,6 +921,7 @@ doc	draw::scope	DrawScope	clip_rect_with	`clipRect` with every parameter, for pl
 doc	draw::modifiers	Modifier	clip_to_bounds	Cut to its bounds (Compose's `Modifier.clipToBounds`).
 doc	platform		clipboard_watch_support	(stage 19) How the platform tells the clipboard's changes.
 doc	window::application	WindowRequest	close_requested	The user closing it (its title bar's ×, Alt+F4): its `onCloseRequest`.
+doc	context_menu	PlatformContextMenu	closed	The platform closed menu `id`: the item at `picked` (its path in the menu: an index at each level) picked, or none. Its click runs, then the menu's `onDismiss`; a menu no longer shown (closed by the app, or replaced) is left out.
 doc	clipboard	ClipEntry	coerce_to_text	What it is as text: its items' (`ClipItem.coerceToText`), a line between each.
 doc	clipboard	ClipItem	coerce_to_text	What it is as text (Android's `Item.coerceToText`): its text, else its URIs a line each, else nothing.
 doc	semantics::configuration	SemanticsConfiguration	collapse_peer	Another node's properties taken in as if set here (Compose's `collapsePeer`): those not set here yet, and for an action set on both, what this one lacks.
@@ -1030,7 +1041,9 @@ doc	configuration	Configuration	diff	What `delta` defines otherwise (Android's `
 doc	configuration	ConfigurationValues	diff	The fields `delta` defines that differ from these: Android's `diff(delta)`, its `ActivityInfo.CONFIG_*` bits.
 doc	user_dirs		directory	Where `dir` is (none: the system doesn't name it).
 doc	user_dirs	XdgUserDirs	directory	Where `dir` is: the file's entry (none if it is the home folder: turned off), else the desktop's default (`~/Desktop`, GLib's), none for the others.
+doc	context_menu	PlatformContextMenu	dismiss	Closes the menu shown, if any (its `onDismiss` called).
 doc	strings	Strings	dismiss	A snackbar's close button.
+doc	platform		dismiss_context_menu	(stage 20) Closes context menu `id` if it is still shown (the app closed it: nothing is told back).
 doc	modifier::node	NodeCx	dispatch_on_scroll_changed	Tells the platform its layout scrolled by `delta`, what a scrollable consumed (Compose's `DelegatableNode.dispatchOnScrollChanged`, which calls the owner's): Compose's Android owner tells its view tree's scroll observers, KompozR's Android host doesn't (nothing is told on any platform); a desktop owner, as Compose's default `Owner.dispatchOnScrollChanged`, has none to tell.
 doc	input::nested_scroll	NestedScrollDispatcher	dispatch_post_fling	Tells the chain above what the fling used and left (Compose's `dispatchPostFling`): the parent it last had, if its node was detached meanwhile.
 doc	input::nested_scroll	NestedScrollDispatcher	dispatch_post_scroll	Tells the chain above what the scroll used and left: what it used of that (Compose's `dispatchPostScroll`).
@@ -1448,6 +1461,7 @@ doc	configuration	Configuration	is_screen_wide_color_gamut	The screen shows a wi
 doc	semantics::node	SemanticsNode	is_scroll_node	Whether it scrolls (it has a scroll axis range).
 doc	clipboard	ClipMetadata	is_sensitive	Whether it is a password or the like, its source asking for it not to be kept or shown (Compose's `isSensitive`).
 doc	window_layout	FoldingFeature	is_separating	Whether it parts the window in two (androidx.window's `isSeparating`): a hinge always, a fold while half open.
+doc	context_menu	PlatformContextMenu	is_shown	Whether a menu is shown.
 doc	window::application	WindowPosition	is_specified	Whether it is a point (absolute).
 doc	platform		is_stylus_handwriting_supported	Whether stylus handwriting is supported (Compose's `isStylusHandwritingSupported`).
 doc	window::fullscreen	WindowFullscreen	is_supported	Whether a window follows it (false outside a platform's window: a test's composition).
@@ -1457,6 +1471,7 @@ doc	platform	SystemInsets	is_visible	Whether `kind` is shown.
 doc	platform	SystemInsetsHolder	is_visible	Whether `kind` is shown (read).
 doc	window::chrome	WindowShape	is_whole	Whether it is all of a `width` by `height` drawable (nothing left out).
 doc	platform	WindowInfo	is_window_focused	Whether this window has the focus: the host's window has it and (stage 19, Android's behavior) no focusable popup or dialog is above this one.
+doc	window::menu	MenuItem	item	(stage 20, KompozR's own; Compose has none) An item showing `text`, `onClick` as it is clicked: what `MenuScope.Item` adds, for plain code (the items handed to the platform's own context menu, `PlatformContextMenu.show`).
 doc	window::menu		item_at	The item at `path` in `items` (an index at each level: a submenu's items below it).
 doc	clipboard	ClipEntry	item_count	How many items it has (Android's `getItemCount`).
 doc	clipboard	ClipEntry	items	Its items.
@@ -1562,6 +1577,7 @@ param	accelerators	: whether shortcuts are KompozR's to run (not where the platf
 doc	window::application	WindowRequest	menu_bar_menus	Its menu bar's menus as last composed, not observed (the platform's view, a click's).
 doc	window::application	WindowRequest	menu_bar_preview_key	A key before the window's focused path sees it: what the drawn menu bar's open menu does with it (its navigation: an open menu has the keyboard, Swing's). Whether it was taken.
 doc	window::application	WindowRequest	menu_bar_version	Bumped as what its menu bar shows changes (the platform shows it again).
+doc	window::menu		menu_items	(stage 20, KompozR's own; Compose has none) The items `content` makes in a menu's scope (`MenuScope.Item`, `Separator`, `Menu`…): a list for the platform's own context menu (`PlatformContextMenu.show`).
 doc	layout::alignment_line	AlignmentLine	merge	The value of the line where two children give `a` and `b`.
 doc	semantics::configuration	SemanticsPropertyKey	merge	The value a merging parent ends up with (Compose's `merge`).
 doc	semantics::configuration	SemanticsConfiguration	merge_child	A child's properties taken in by a merging parent (Compose's `mergeChild`).
@@ -1791,7 +1807,10 @@ doc	layout::measure	PlacementScope	place_with_layer	Places it through a graphics
 doc	layout::measure	PlacementScope	place_with_layer_block	The same with a layer block kept elsewhere (so placing again with it isn't taken as a new layer).
 doc	layout::subcompose	PrecomposedSlotHandle	placeables_count	How many layouts its content emitted (Compose's `placeablesCount`).
 doc	node::owner	LayoutNode	placed_by_parent	Whether its parent placed it in the last placement.
+doc	window::menu	MenuItem	placement	(stage 20, KompozR's own) Where it goes in Android's floating toolbar (the platform's own context menu there).
 doc	draw::layer_draw	LayerDraw	plain	A layer over `bounds` that does nothing: drawn straight through.
+doc	host	KompozHost	platform_context_menu	(stage 20) The platform's own context menu, as the root's `LocalPlatformContextMenu` has it.
+doc	host	KompozHost	platform_context_menu_closed	(stage 20) The platform's own context menu `id` (one `PlatformCallbacks.showContextMenu` showed) closed, the item at `picked` (its path in the menu) picked or none: its click runs, then the menu's `onDismiss` (`PlatformContextMenu`).
 doc	host	KompozHost	platform_drag_ended	The platform's drag of the app's own (a drag within the app it took as it left the window: `PlatformCallbacks.startDragAndDrop`) ended, dropped with `action` or not taken (none): its source is told (Compose desktop's `onTransferCompleted`).
 doc	platform_text_input	PlatformTextInputMethodRequest	platform_text_layout	How the editor's text is laid out and where, as the platform reads it (read in a snapshot): none until it is laid out and placed.
 doc	strings	Strings	play	(stage 19) Media controls KompozR draws (the desktop's picture-in-picture window's, from the app's media session).
@@ -1979,6 +1998,7 @@ doc	layout::subcompose	SlotIdsSet	retain_if	Keeps only the ids `predicate` holds
 doc	text_input	TextInputService	retell	(stage 19) The open session told to the platform again, whole: its input method's view was made again (an Android activity made again in the same process) and knows nothing of it.
 doc	graphics_context		reuses_node_recordings	Whether a node drawn into it may be drawn as the recording it made the last time it was drawn into one, when nothing it and those in it draw from changed since (`drawPicture`): a recording canvas, which draws the same whatever it is drawn into (it rejects nothing, its light is asked where it is replayed), as hwui reuses a child's RenderNode while it isn't invalidated. False for a canvas whose answers depend on where things are (a display list, which keeps nodes its own way).
 doc	permissions	MultiplePermissionsState	revoked_permissions	The states of those not granted (Accompanist's `revokedPermissions`).
+doc	window::menu	MenuItem	role	(stage 20, KompozR's own) The text action it is, where the platform labels those itself.
 doc	host	KompozHost	root	The root layout node.
 doc	semantics::node	SemanticsOwner	root_semantics_node	The root of the merged tree of the host's window (Compose's `rootSemanticsNode`).
 doc	semantics::node	SemanticsOwner	root_semantics_nodes	The roots of the windows: the host's, then its popups' and dialogs', bottom first (Compose's roots of a test's compose views).
@@ -2062,6 +2082,7 @@ doc	host	KompozHost	send_indirect_pointer_event	An indirect pointer event (a tou
 doc	host	KompozHost	send_key_event	A key event (with the platform's character): along the focused path (previews down, events up), then the default (the root's: Tab and arrows move the focus; Escape and Back go back). Whether it was taken.
 doc	host	KompozHost	sensitive_content	Whether something sensitive is in the tree: the platform protects the window.
 doc	platform	Modifier	sensitive_content	Marks the layout's content sensitive while it is in the tree: the platform protects the window (from screen sharing; Compose's `Modifier.sensitiveContent`).
+doc	window::menu	MenuItem	separator	(stage 20, KompozR's own; Compose has none) A line between items: what `MenuScope.Separator` adds, for plain code.
 doc	platform_text_input	PlatformTextInputSessionScope	session	The session as a handler (what an interceptor is given as the next one).
 doc	text_input	TextInputService	session_content_mime_types	The MIME types of content the open session's editor takes from the input method besides text (Android's `EditorInfo.contentMimeTypes`): empty if it takes text only, or none is open.
 doc	text_input	TextInputService	session_options	The open session's options, if one is open.
@@ -2211,8 +2232,12 @@ doc	semantics::modifier		should_clear_descendant_semantics	Whether the semantics
 doc	semantics::modifier		should_merge_descendant_semantics	Whether what is below it merges into it (Compose's `shouldMergeDescendantSemantics`).
 doc	permissions	MultiplePermissionsState	should_show_rationale	Whether the system suggests telling the user why for any of them (Accompanist's `shouldShowRationale`).
 doc	permissions	PermissionStatus	should_show_rationale	Whether the system suggests telling the user why before asking again (Accompanist's `shouldShowRationale`).
+doc	context_menu	PlatformContextMenu	show	Shows `items` as the platform's own context menu at `anchor` (px in the window: a point's zero-size rectangle — a click's, a long press's —, or the bounds of the part it is for, the menu beside them): whether the platform shows it (none where it has no menu of its own: Linux, the web — the app shows its own). An item picked runs its click; then, however the menu closes (an item picked, a press outside it, Escape, another menu shown), `onDismiss` is called. The menu shown before is closed first.
 doc	platform	SoftwareKeyboardController	show	Shows the keyboard for the session open now, if one is (Compose's `show`).
 doc	platform		show_character_palette	Opens the system's emoji and symbols palette where the platform has one (a text field's `KeyCommand.CHARACTER_PALETTE`, macOS's Control-Command-Space); nothing elsewhere.
+doc	platform		show_context_menu	(stage 20, KompozR's own) Shows `menu` as the platform's own context menu (Windows' popup menu, macOS's `NSMenu`, Android's floating toolbar), or — the same number again, a floating toolbar shown — moves it and shows its items: whether the platform shows it (none where it has no menu of its own, or not of that style). Once it closes the platform tells the host which item was picked, if any (`KompozHost.platformContextMenuClosed`, with its number), however it closed but by `dismissContextMenu`.
+doc	context_menu	PlatformContextMenu	show_floating_toolbar	Shows `items` as the platform's floating toolbar over `anchor` (a text selection's: Android's floating `ActionMode`), or moves the one shown there with these items: whether the platform shows one (none but Android's). It stays until `dismiss` is called, an item's click dismisses it, or another menu is shown; `onDismiss` is then called (the last one given).
+param	onDismiss	is then called (the last one given)
 doc	shell		show_in_folder	`paths` (there, absolute) shown in the file manager, selected (several: in one window where it can).
 param	paths	(there, absolute) shown in the file manager, selected (several: in one window where it can)
 doc	platform	ImeOptions	show_keyboard	False: the typing goes to the field, the software keyboard stays as it is (Compose's fields decide it with KeyboardOptions' `showKeyboardOnFocus`).
@@ -2285,6 +2310,7 @@ doc	input::hover_icon	Modifier	stylus_hover_icon	The same for a hovering stylus,
 doc	platform		stylus_hover_icon	The icon a hovering stylus shows, none for the platform's own (Compose's `setStylusHoverIcon`).
 doc	layout::subcompose	SubcomposeMeasureScope	subcompose	Composes `content` into the slot `slotId` now, as the layout measures (Compose's `subcompose`): composed the first time it is asked for, and again when it changes (a closure here is new content each time it is given, as a Kotlin lambda is), when what it read changed or the layout composed again. The layouts it emits, to measure. Slot ids are any `Hash + Eq` values (an enum for fixed slots, a key for list items); one asked for twice in a measure panics.
 doc	layout::subcompose	SubcomposeMeasureScope	subcompose_shared	`subcompose` with content kept by its instance: the same `Rc` is the same content, not composed again for itself (as Compose compares a lambda by its instance: a lazy layout's item content, kept by its key).
+doc	window::menu	MenuItem	submenu	(stage 20, KompozR's own; Compose has none) A submenu of `items`: what `MenuScope.Menu` adds, for plain code.
 doc	semantics::node	SemanticsNode	subtree	It and every node below it in this tree, depth first.
 doc	semantics::sort	SemanticsNode	subtree_sorted_by_geometry_grouping	The nodes of `list` and below, in reading order (Compose's `subtreeSortedByGeometryGrouping`): the visible traversal groups and screen-reader-focusable containers, each group's descendants right after it.
 doc	strings	Strings	success	A toast's type, said for its icon (Toaster).
@@ -2463,11 +2489,13 @@ doc	clipboard	ClipItem	with_annotated_string	Styled text (`text/plain`, its styl
 doc	permissions	Permissions	with_backend	These permissions decided by `backend` (a test's), not the platform's.
 doc	input::key	KeyEvent	with_code_point	An event with the character the platform says it types.
 doc	host	KompozHost	with_effect_coroutine_context	The same, the composition's effects and the modifier nodes' coroutines running with `effectCoroutineContext` (Compose's `Recomposer(effectCoroutineContext)`: a test rule's has its `InfiniteAnimationPolicy`, a window's its `MotionDurationScale`).
+doc	window::menu	MenuItem	with_enabled	(stage 20, KompozR's own; Compose has none) The same, enabled or not.
 doc	clipboard	ClipItem	with_file	A local file: its `file://` URI (`fileUri`: a relative path taken from the working directory).
 doc	clipboard	ClipEntry	with_files	Local files, an item each (their `file://` URIs).
 doc	input::pointer	PointerInputChange	with_historical	The same with the positions it passed through since the last event.
 doc	clipboard	ClipEntry	with_html_text	HTML and its text (Android's `ClipData.newHtmlText`).
 doc	clipboard	ClipItem	with_html_text	HTML and its text (Android's `ClipData.Item(text, htmlText)`): `text/html` and `text/plain`.
+doc	window::menu	MenuItem	with_icon	(stage 20, KompozR's own; Compose has none) The same, `icon` beside its text.
 doc	clipboard	ClipEntry	with_image	An image (as `image/png`).
 doc	clipboard	ClipItem	with_image	An image (`image/png`).
 doc	layout::subcompose	SubcomposeLayoutState	with_max_slots_to_retain_for_reuse	A state keeping up to `maxSlotsToRetainForReuse` slots (Compose's deprecated `SubcomposeLayoutState(maxSlotsToRetainForReuse)`).
@@ -2476,9 +2504,11 @@ doc	semantics::node	SemanticsNode	with_merging_enabled	The same node in the merg
 doc	clipboard	ClipEntry	with_metadata	An entry of `items` described by `metadata` (another app's, as it lists its types).
 doc	layout::measure	PlacementScope	with_motion_frame_of_reference_placement	Places what `block` places on the same frame of reference as this layout (Compose's `withMotionFrameOfReferencePlacement`): their coordinates introduce a motion frame of reference, whose offset `localPositionOf(…, includeMotionFrameOfReference = false)` leaves out — a scrolling layout's content, whose position changes as it scrolls, not as the layout moves, and which lookahead animations shouldn't chase.
 doc	input::nested_scroll		with_nested_scroll_input	KompozR's: `block` run as a scroll of `input` (what `currentNestedScrollInput` says meanwhile): the wheel's and the trackpad's scrolling, or a gesture of one's own dispatching through a `NestedScrollDispatcher`.
+doc	window::menu	MenuItem	with_placement	(stage 20, KompozR's own; Compose has none) The same, placed in Android's floating toolbar as `placement` says.
 doc	clipboard	ClipEntry	with_plain_text	Plain text (Compose's `ClipEntry.withPlainText`, Android's `ClipData.newPlainText`).
 doc	text_input	TextInputService	with_platform_service	One whose sessions go to `platformTextInputService` (Compose's `TextInputService(platformTextInputService)`): a session started is the service's input started, its updates the service's, its end the service's input stopped; one session is current at a time.
 doc	draw::painter	BitmapPainter	with_quality	All of `image`, sampled as `filterQuality` says.
+doc	window::menu	MenuItem	with_role	(stage 20, KompozR's own; Compose has none) The same, the text action `role` to the platform.
 doc	draw::canvas	Canvas	with_save	`block` drawn saved, restored after it (Compose's withSave).
 param	block	drawn saved, restored after it (Compose's withSave)
 doc	draw::canvas	Canvas	with_save_layer	`block` drawn in a layer, restored after it (Compose's withSaveLayer).
@@ -2524,6 +2554,9 @@ type	configuration	Context	Where the app runs (Android's `android.content.Contex
 type	configuration	DisplayMetrics	The display's metrics (Android's `android.util.DisplayMetrics`), as a `android.content.res.Resources` gives them.
 type	configuration	Resources	A context's resources (Android's `android.content.res.Resources`): its `android.content.res.Configuration` and `android.util.DisplayMetrics`.
 type	configuration	WindowFacts	What a window is, for `ConfigurationValues.ofWindow`.
+type	context_menu	PlatformContextMenu	(stage 20, KompozR's own; Compose has none) The platform's own context menu, as the host hands it to the platform (`LocalPlatformContextMenu`): `show` a menu at an anchor, `dismiss` it.
+type	context_menu	PlatformContextMenuRequest	(stage 20, KompozR's own; Compose has none) A context menu as the platform is handed it (`PlatformCallbacks.showContextMenu`): its number (the one the platform tells back as it closes, the same while a floating toolbar is shown again), its anchor (px in the window: a point's zero-size rectangle, or a part's bounds), its items and its style.
+type	context_menu	PlatformContextMenuStyle	(stage 20, KompozR's own; Compose has none) How the platform shows a context menu.
 type	display_list	DisplayFrame	A frame a `DisplayList` recorded (`DisplayList.frame`), its commands shared with the list: what drawing it needs — the frame's damage (its moves, then its areas) and its commands —, `Send`, so that a render thread draws it while the UI thread records the next frame (Android's RenderThread drawing the RenderNodes synced to it).
 type	display_list	DisplayList	A frame's drawing, recorded: a `GraphicsContext` that keeps what is drawn into it as commands with the screen area each can touch, lines frames up by the nodes that drew them, and tells what changed since the last frame (see the module).
 type	display_list	Move	Pixels of the kept frame to move before areas are drawn again: content that moved by whole pixels within a rect clip, as a scrolled list's does. From `from` (px, whole pixels) by `by`.
@@ -2925,6 +2958,8 @@ type	window::menu	KeyShortcut	A key combination shown beside a menu item (Compos
 type	window::menu	MenuBarScope	The menus a window's menu bar's content makes (Compose Desktop's MenuBarScope), in order, each a submenu item.
 type	window::menu	MenuItem	An item of a menu: what it shows, and what its click does.
 type	window::menu	MenuItemKind	What kind of item a menu item is.
+type	window::menu	MenuItemPlacement	(stage 20, KompozR's own; Compose has none) Where an item of the platform's own context menu goes on Android, whose floating toolbar (a floating `ActionMode`) shows its items in a row and the rest behind its overflow button (⋮): in the row while there is room (`MenuItem.SHOW_AS_ACTION_IF_ROOM`), or always behind the overflow button (`SHOW_AS_ACTION_NEVER`). The desktops' menus list every item, whatever it says.
+type	window::menu	MenuItemRole	(stage 20, KompozR's own; Compose has none) What a menu item is to the platform when it is one of the text actions the platform has texts of its own for: Android's floating text toolbar labels it with the system's string (`android.R.string.copy`, in the system's language) instead of the item's text. Set by the text context menus; none for an app's own items.
 type	window::menu	MenuScope	The items a menu's content makes (Compose Desktop's MenuScope), in order; a submenu's in its own scope.
 type	window::popup	AlignmentOffsetPositionProvider	Places a popup at a point of its anchor's bounds `alignment` gives, aligned to it the same way, moved by `offset` (mirrored right to left) (Compose's AlignmentOffsetPositionProvider).
 type	window::popup	PopupPositionProvider	Where a popup goes (Compose's PopupPositionProvider): from its anchor's bounds in the window (the layout it is composed in), the window's size, the layout direction and its own size, its top left in the window, px. (`Any`: what Kotlin's `provider is SomeProvider` checks, `(provider as &dyn Any).downcastRef<T>()` — WP5: material3's tooltip caret asks whether its provider is the tooltip's own.)

@@ -55,6 +55,18 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::context_menu::PlatformContextMenuStyle;
+    impl ::kompoz_runtime::kt::KtToString for PlatformContextMenuStyle {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Menu => "Menu",
+                Self::FloatingToolbar => "FloatingToolbar",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::draw::modifiers::BlurType;
     impl ::kompoz_runtime::kt::KtToString for BlurType {
         fn kt_write(&self, out: &mut String) {
@@ -580,6 +592,33 @@ const _: () = {
                 Self::Minimize => "Minimize",
                 Self::Maximize => "Maximize",
                 Self::Close => "Close",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window::menu::MenuItemPlacement;
+    impl ::kompoz_runtime::kt::KtToString for MenuItemPlacement {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Action => "Action",
+                Self::Overflow => "Overflow",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window::menu::MenuItemRole;
+    impl ::kompoz_runtime::kt::KtToString for MenuItemRole {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Cut => "Cut",
+                Self::Copy => "Copy",
+                Self::Paste => "Paste",
+                Self::SelectAll => "SelectAll",
+                Self::Autofill => "Autofill",
             });
         }
     }

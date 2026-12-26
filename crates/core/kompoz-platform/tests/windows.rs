@@ -689,6 +689,97 @@ fn a_menu_bar_the_platform_shows() {
     }
 }
 
+/// (stage 20) A window whose box opens the platform's context menu (`Modifier.platform_context_menu`), its fallback
+/// recorded in `ran` with the place it was asked for, its items' clicks too.
+fn context_menu_window(ran: Seen) -> AppContent {
+    AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        let ran = ran.clone();
+        Window(
+            on_close_request = || {},
+            title = "Menus".to_string(),
+            state = remember_window_state(size = DpSize(Dp(300.0), Dp(200.0))),
+            content = move |_: &FrameWindowScope| {
+                let (items, fallback) = (ran.clone(), ran.clone());
+                Box(modifier = Modifier.fill_max_size().background(Color::White).platform_context_menu(
+                    fallback =
+                        Some(Rc::new(move |p: Offset| fallback.borrow_mut().push(format!("fallback {} {}", p.x, p.y)))
+                            as Rc<dyn Fn(Offset)>),
+                    items = move |m: &MenuScope| {
+                        let (open, name) = (items.clone(), items.clone());
+                        m.Item(text = "Open".to_string(), on_click = move || open.borrow_mut().push("open".into()));
+                        m.Separator();
+                        m.Menu(
+                            text = "Sort".to_string(),
+                            content = move |sub: &MenuScope| {
+                                let name = name.clone();
+                                sub.Item(
+                                    text = "By name".to_string(),
+                                    on_click = move || name.borrow_mut().push("by name".into()),
+                                );
+                            },
+                        );
+                    },
+                ));
+            },
+        );
+    })))
+}
+
+/// (stage 20) The platform's own context menus through the app core (`KOMPOZ_HEADLESS_CONTEXT_MENUS=menu`): a
+/// right click hands the platform the menu after the app's step (its items as the tray's, the anchor in points),
+/// the platform's closing with an item (`Event::ContextMenuClosed`) runs its click; without menus of the
+/// platform's own the fallback is called, at the click in the box's coordinates.
+fn the_platforms_context_menu_goes_through_the_app_core() {
+    for shows in [true, false] {
+        let ran: Seen = Rc::default();
+        let mut platform = HeadlessPlatform::new();
+        platform.set_option("KOMPOZ_SCRIPT", "wait 3; @Menus: rclick 40 60; wait 4; quit");
+        if shows {
+            platform.set_option("KOMPOZ_HEADLESS_CONTEXT_MENUS", "menu");
+        }
+        let shared = platform.shared();
+        let queue = platform.queue();
+        let mut windows = headless_windows(platform, &config(), &context_menu_window(ran.clone()));
+        assert!(windows.start());
+        let mut told = None;
+        loop {
+            for (id, e) in queue.take() {
+                windows.handle(id, &e);
+            }
+            windows.sync();
+            for core in windows.cores_mut() {
+                core.frame(None);
+            }
+            windows.sync();
+            if told.is_none()
+                && let Some((window, menu)) =
+                    shared.windows().into_iter().find_map(|(id, w)| w.context_menu.clone().map(|m| (id, m)))
+            {
+                // (as the platform tells it: from the window the menu was shown in)
+                windows.handle(window, &Event::ContextMenuClosed { id: menu.0, picked: Some(vec![2, 0]) });
+                told = Some(menu);
+            }
+            if windows.quitting() {
+                break;
+            }
+        }
+        windows.quit();
+        if !shows {
+            assert!(told.is_none());
+            assert_eq!(*ran.borrow(), ["fallback 40 60"]);
+            continue;
+        }
+        let (_, anchor, style, items) = told.expect("the platform shown the menu");
+        assert_eq!(style, kompoz_ui::context_menu::PlatformContextMenuStyle::Menu);
+        assert_eq!((anchor.left, anchor.top, anchor.width()), (40.0, 60.0, 0.0));
+        let texts: Vec<&str> = items.iter().map(|i| i.text.as_str()).collect();
+        assert_eq!(texts, ["Open", "", "Sort"]);
+        assert_eq!(items[1].kind, MenuItemKind::Separator);
+        assert_eq!(items[2].items[0].text, "By name");
+        assert_eq!(*ran.borrow(), ["by name"]);
+    }
+}
+
 /// A transparent window (`Window(transparent = true)`, Compose Desktop's): its pixels where the app draws nothing
 /// have no alpha (what is behind it shows), what it draws is as drawn; an opaque window's are white there. With
 /// `KOMPOZ_HEADLESS_SWAPCHAIN=1` the same through a swapchain (its composite alpha the transparent window's).
@@ -1144,6 +1235,7 @@ fn main() {
         ("a_disabled_windows_press_is_called_off", a_disabled_windows_press_is_called_off),
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
+        ("the_platforms_context_menu_goes_through_the_app_core", the_platforms_context_menu_goes_through_the_app_core),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
         ("a_windows_backdrop_follows_the_compositor", a_windows_backdrop_follows_the_compositor),
         ("a_windows_frame_style_shapes_it", a_windows_frame_style_shapes_it),

@@ -2,8 +2,8 @@
 //! [`TextContextMenuProvider`]s of [`LocalTextContextMenuDropdownProvider`] (a right click's menu) and
 //! [`LocalTextContextMenuToolbarProvider`] (a touch selection's toolbar), the [`TextContextMenuDataProvider`] they
 //! are given, and KompozR's defaults: the dropdown drawn as Compose for desktop's (the menu of
-//! [`ContextMenuArea`](crate::context_menu::ContextMenuArea)s), the toolbar the platform's own (the host's
-//! [`TextToolbar`]).
+//! [`ContextMenuArea`](crate::context_menu::ContextMenuArea)s), the toolbar the platform's own (its floating
+//! toolbar with every item where it shows the app's: [`PlatformContextMenu`]; else the host's [`TextToolbar`]).
 
 use super::{TextContextMenuComponent, TextContextMenuData, TextContextMenuKey, TextContextMenuSession};
 use crate::context_menu::{ContextMenuColors, DefaultOpenContextMenu, LightDefaultContextMenuRepresentation};
@@ -16,9 +16,10 @@ use kompoz_runtime::{
     mutable_state_of_with_policy, never_equal_policy, on_dispose, remember, remember_keyed,
 };
 use kompoz_ui::Modifier;
+use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenu};
 use kompoz_ui::layout::LayoutCoordinates;
 use kompoz_ui::platform::{LocalTextToolbar, TextToolbar, TextToolbarAction};
-use kompoz_ui::window::PopupPositionProvider;
+use kompoz_ui::window::{MenuItem, MenuItemRole, PopupPositionProvider};
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::pin::Pin;
@@ -225,13 +226,14 @@ impl TextContextMenuSession for BasicSession {
 
 /// The content with KompozR's providers where none is (Compose's internal
 /// `ProvideDefaultPlatformTextContextMenuProviders`): the dropdown as the desktop's, the toolbar the platform's own
-/// through the host's text toolbar ([`DefaultTextContextMenuToolbarProvider`], placed in the root's coordinates).
+/// ([`DefaultTextContextMenuToolbarProvider`]).
 #[track_caller]
 pub(crate) fn provide_default_platform_text_context_menu_providers(modifier: Modifier, content: Rc<dyn Fn()>) {
     kompozable_block!({
         let dropdown_defined = LocalTextContextMenuDropdownProvider.current().is_some();
         let toolbar_defined = LocalTextContextMenuToolbarProvider.current().is_some();
         let toolbar = LocalTextToolbar.current();
+        let menu = LocalPlatformContextMenu.current();
         let block = remember(|| Rc::new(open_context_menu) as ContextMenuBlock);
         // (the area's box, its modifier's nodes reading the providers: inside them, as Compose's)
         let area: Rc<dyn Fn(Modifier)> = Rc::new(move |modifier: Modifier| {
@@ -250,10 +252,11 @@ pub(crate) fn provide_default_platform_text_context_menu_providers(modifier: Mod
         if toolbar_defined {
             area(modifier);
         } else {
-            let key = Rc::as_ptr(&toolbar) as *const () as usize;
+            let key = (Rc::as_ptr(&toolbar) as *const () as usize, Rc::as_ptr(&menu) as usize);
             let provider = remember_keyed(key, || {
                 Rc::new(DefaultTextContextMenuToolbarProvider {
                     toolbar: toolbar.clone(),
+                    menu: menu.clone(),
                     anchor: ObservedCell::new(None),
                     shown: Rc::new(Cell::new(0)),
                 })
@@ -395,14 +398,15 @@ impl PopupPositionProvider for MaintainWindowPositionPopupPositionProvider {
 
 // ---- The default toolbar ---------------------------------------------------------------------------------------
 
-/// KompozR's toolbar provider: the platform's floating toolbar (the host's [`TextToolbar`]: Android's floating
-/// ActionMode, the web page's), showing the menu's enabled cut, copy, paste, select all and autofill items — the
-/// platform toolbars' items — over the content's bounds, again as they change. (Compose's Android provider shows
-/// every item of the menu in the ActionMode; the KompozR hosts' toolbars take those five only: an app's own items
-/// show in the dropdown, or in the toolbar of a provider of the app's.)
+/// KompozR's toolbar provider: the platform's floating toolbar over the content's bounds, again as they change.
+/// Where the platform shows the app's own items in it ([`PlatformContextMenu::show_floating_toolbar`]: Android's
+/// floating ActionMode) every enabled item of the menu, the app's appended ones too, a separator between groups, as
+/// Compose's Android provider shows them; elsewhere the host's [`TextToolbar`] (the web page's), which takes the
+/// enabled cut, copy, paste, select all and autofill items only (the app's own show in the dropdown there).
 pub(crate) struct DefaultTextContextMenuToolbarProvider {
     toolbar: Rc<dyn TextToolbar>,
-    /// Where the providing layout is (the bounds are asked in its root's coordinates, the host toolbar's).
+    menu: Rc<PlatformContextMenu>,
+    /// Where the providing layout is (the bounds are asked in its root's coordinates, then put in the window's).
     anchor: Rc<ObservedCell<Option<LayoutCoordinates>>>,
     /// Which showing is the current one (an older one ending doesn't hide the newer one's toolbar).
     shown: Rc<Cell<u64>>,
@@ -410,44 +414,61 @@ pub(crate) struct DefaultTextContextMenuToolbarProvider {
 
 impl TextContextMenuProvider for DefaultTextContextMenuToolbarProvider {
     fn show_text_context_menu(&self, data_provider: Rc<dyn TextContextMenuDataProvider>) -> ShowTextContextMenuFuture {
-        let (toolbar, shown, anchor) = (self.toolbar.clone(), self.shown.clone(), self.anchor.clone());
+        let (toolbar, menu, shown, anchor) =
+            (self.toolbar.clone(), self.menu.clone(), self.shown.clone(), self.anchor.clone());
         let id = shown.get() + 1;
         shown.set(id);
         Box::pin(async move {
+            // (whether the platform's toolbar shows this showing's items: until its `on_dismiss`)
+            let platform_shown = Rc::new(Cell::new(false));
             /// The toolbar hidden however the showing ends (closed, or cancelled as the selection's toolbar hides).
-            struct Hide(Rc<dyn TextToolbar>, Rc<Cell<u64>>, u64);
+            struct Hide(Rc<dyn TextToolbar>, Rc<PlatformContextMenu>, Rc<Cell<bool>>, Rc<Cell<u64>>, u64);
             impl Drop for Hide {
                 fn drop(&mut self) {
-                    if self.1.get() == self.2 {
+                    if self.2.take() {
+                        self.1.dismiss();
+                    }
+                    if self.3.get() == self.4 {
                         self.0.hide();
                     }
                 }
             }
-            let _hide = Hide(toolbar.clone(), shown.clone(), id);
+            let _hide = Hide(toolbar.clone(), menu.clone(), platform_shown.clone(), shown.clone(), id);
             let session = Rc::new(ToolbarSession { channel: Channel::conflated() });
             let flow = kompoz_coroutines::snapshot_flow(move || {
                 let root = anchor.get().filter(|c| c.is_attached()).map(|c| c.find_root_coordinates());
-                let bounds = root.map(|root| data_provider.content_bounds(&root));
+                let bounds = root.map(|root| (data_provider.content_bounds(&root), root.local_to_window(Offset::Zero)));
                 (bounds, toolbar_items(&data_provider.data()))
             });
             let closer = session.clone();
             kompoz_coroutines::coroutine_scope(move |scope| async move {
-                let collector = scope.launch(flow.collect(move |(bounds, items): (Option<Rect>, ToolbarItems)| {
-                    let Some(bounds) = bounds else { return };
-                    let action = |item: &ToolbarItemClick| -> TextToolbarAction {
-                        let item = item.clone()?;
-                        let closer = closer.clone();
-                        Some(Rc::new(move || item(&*closer)) as Rc<dyn Fn()>)
-                    };
-                    toolbar.show_menu(
-                        bounds,
-                        action(&items.copy),
-                        action(&items.paste),
-                        action(&items.cut),
-                        action(&items.select_all),
-                        action(&items.autofill),
-                    );
-                }));
+                let collector =
+                    scope.launch(flow.collect(move |(bounds, items): (Option<(Rect, Offset)>, ToolbarItems)| {
+                        let Some((bounds, root_in_window)) = bounds else { return };
+                        // (closed by the platform or by an item picked: no longer this showing's to close; the
+                        // session goes on — its items close it — and the toolbar shows again as the selection
+                        // changes, as the host toolbar's)
+                        let dismissed = platform_shown.clone();
+                        let on_dismiss = move || dismissed.set(false);
+                        let in_window = bounds.translate(root_in_window);
+                        if menu.show_floating_toolbar(in_window, items.menu_items(&closer), on_dismiss) {
+                            platform_shown.set(true);
+                            return;
+                        }
+                        let action = |key: TextContextMenuKey| -> TextToolbarAction {
+                            let item = items.click(key)?;
+                            let closer = closer.clone();
+                            Some(Rc::new(move || item(&*closer)) as Rc<dyn Fn()>)
+                        };
+                        toolbar.show_menu(
+                            bounds,
+                            action(TextContextMenuKey::Copy),
+                            action(TextContextMenuKey::Paste),
+                            action(TextContextMenuKey::Cut),
+                            action(TextContextMenuKey::SelectAll),
+                            action(TextContextMenuKey::Autofill),
+                        );
+                    }));
                 let _ = session.channel.receive().await;
                 collector.cancel();
             })
@@ -467,51 +488,94 @@ impl TextContextMenuSession for ToolbarSession {
     }
 }
 
-type ToolbarItemClick = Option<Rc<dyn Fn(&dyn TextContextMenuSession)>>;
+type ToolbarItemClick = Rc<dyn Fn(&dyn TextContextMenuSession)>;
 
-/// The menu's items the platform toolbars show (the enabled ones of the five keys).
-#[derive(Clone, Default)]
-struct ToolbarItems {
-    copy: ToolbarItemClick,
-    paste: ToolbarItemClick,
-    cut: ToolbarItemClick,
-    select_all: ToolbarItemClick,
-    autofill: ToolbarItemClick,
+/// An entry of the toolbar: an enabled item, or a separator between two groups.
+#[derive(Clone)]
+enum ToolbarEntry {
+    Item { key: TextContextMenuKey, label: String, on_click: ToolbarItemClick },
+    Separator,
 }
+
+/// The menu's entries a toolbar shows: its enabled items, a separator between two groups.
+#[derive(Clone, Default)]
+struct ToolbarItems(Vec<ToolbarEntry>);
 
 impl PartialEq for ToolbarItems {
     fn eq(&self, other: &Self) -> bool {
-        fn same(a: &ToolbarItemClick, b: &ToolbarItemClick) -> bool {
-            match (a, b) {
-                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
-                (None, None) => true,
+        self.0.len() == other.0.len()
+            && self.0.iter().zip(&other.0).all(|pair| match pair {
+                (
+                    ToolbarEntry::Item { key: a, label: la, on_click: ca },
+                    ToolbarEntry::Item { key: b, label: lb, on_click: cb },
+                ) => a == b && la == lb && Rc::ptr_eq(ca, cb),
+                (ToolbarEntry::Separator, ToolbarEntry::Separator) => true,
                 _ => false,
-            }
-        }
-        same(&self.copy, &other.copy)
-            && same(&self.paste, &other.paste)
-            && same(&self.cut, &other.cut)
-            && same(&self.select_all, &other.select_all)
-            && same(&self.autofill, &other.autofill)
+            })
     }
 }
 
-fn toolbar_items(data: &TextContextMenuData) -> ToolbarItems {
-    let mut items = ToolbarItems::default();
-    for component in &data.components {
-        let TextContextMenuComponent::Item(item) = component else { continue };
-        if !item.enabled {
-            continue;
-        }
-        let slot = match item.key {
-            TextContextMenuKey::Copy => &mut items.copy,
-            TextContextMenuKey::Paste => &mut items.paste,
-            TextContextMenuKey::Cut => &mut items.cut,
-            TextContextMenuKey::SelectAll => &mut items.select_all,
-            TextContextMenuKey::Autofill => &mut items.autofill,
-            _ => continue,
-        };
-        slot.get_or_insert_with(|| item.on_click.clone());
+impl ToolbarItems {
+    /// The click of the first item of `key` (the host toolbar's five).
+    fn click(&self, key: TextContextMenuKey) -> Option<ToolbarItemClick> {
+        self.0.iter().find_map(|entry| match entry {
+            ToolbarEntry::Item { key: k, on_click, .. } if *k == key => Some(on_click.clone()),
+            _ => None,
+        })
     }
-    items
+
+    /// The platform toolbar's items: each picked runs its click with `session`; the platform's text actions
+    /// labelled by it (their roles).
+    fn menu_items(&self, session: &Rc<ToolbarSession>) -> Vec<MenuItem> {
+        self.0
+            .iter()
+            .map(|entry| match entry {
+                ToolbarEntry::Separator => MenuItem::separator(),
+                ToolbarEntry::Item { key, label, on_click } => {
+                    let (click, session) = (on_click.clone(), session.clone());
+                    let item = MenuItem::item(label.clone(), move || click(&*session));
+                    match role(key) {
+                        Some(role) => item.with_role(role),
+                        None => item,
+                    }
+                }
+            })
+            .collect()
+    }
+}
+
+/// The platform's text action a key is.
+fn role(key: &TextContextMenuKey) -> Option<MenuItemRole> {
+    Some(match key {
+        TextContextMenuKey::Cut => MenuItemRole::Cut,
+        TextContextMenuKey::Copy => MenuItemRole::Copy,
+        TextContextMenuKey::Paste => MenuItemRole::Paste,
+        TextContextMenuKey::SelectAll => MenuItemRole::SelectAll,
+        TextContextMenuKey::Autofill => MenuItemRole::Autofill,
+        _ => return None,
+    })
+}
+
+fn toolbar_items(data: &TextContextMenuData) -> ToolbarItems {
+    let mut entries = Vec::new();
+    for component in &data.components {
+        match component {
+            TextContextMenuComponent::Item(item) if item.enabled => entries.push(ToolbarEntry::Item {
+                key: item.key.clone(),
+                label: item.label.clone(),
+                on_click: item.on_click.clone(),
+            }),
+            TextContextMenuComponent::Item(_) => {}
+            // (one between two groups: none first, last or twice)
+            TextContextMenuComponent::Separator => {
+                if matches!(entries.last(), Some(ToolbarEntry::Item { .. })) {
+                    entries.push(ToolbarEntry::Separator);
+                }
+            }
+        }
+    }
+    if matches!(entries.last(), Some(ToolbarEntry::Separator)) {
+        entries.pop();
+    }
+    ToolbarItems(entries)
 }

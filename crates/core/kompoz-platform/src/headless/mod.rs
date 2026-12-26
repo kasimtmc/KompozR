@@ -25,6 +25,7 @@ use kompoz_graphics::Rect;
 use kompoz_runtime::clock::Instant;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
@@ -144,6 +145,9 @@ pub struct HeadlessWindow {
     pub icon: Option<TrayImage>,
     /// Its menu bar's menus as the platform was last given them (none: none).
     pub menu_bar: Option<Vec<TrayMenuItem>>,
+    /// (stage 20) The context menu of the platform's own shown (`KOMPOZ_HEADLESS_CONTEXT_MENUS`), until it is
+    /// dismissed: its number, anchor (points), style and items. A test closes it with `Event::ContextMenuClosed`.
+    pub context_menu: Option<(u64, Rect, PlatformContextMenuStyle, Vec<TrayMenuItem>)>,
     /// (stage 20) Its backdrop as the platform was last given it (`Window(backdrop = …)`, KompozR's).
     pub backdrop: WindowBackdrop,
     /// (stage 20) An undecorated transparent window's shape as it opened (KompozR's `Window(cornerRadius, shadow)`,
@@ -397,6 +401,7 @@ impl Platform for HeadlessPlatform {
                 fronted: 0,
                 icon: None,
                 menu_bar: None,
+                context_menu: None,
                 backdrop: window.backdrop,
                 corner_radius: window.corner_radius,
                 shadow: window.shadow.clone(),
@@ -562,6 +567,28 @@ impl Platform for HeadlessPlatform {
             Some("native") => MenuBarShown::Native,
             _ => MenuBarShown::Drawn,
         }
+    }
+
+    /// (stage 20) None, unless `KOMPOZ_HEADLESS_CONTEXT_MENUS` says the platform shows them: `menu`, `toolbar`
+    /// (a floating toolbar, as Android's) or `both`.
+    fn shows_context_menus(&self, style: PlatformContextMenuStyle) -> bool {
+        match self.option("KOMPOZ_HEADLESS_CONTEXT_MENUS").as_deref() {
+            Some("both") => true,
+            Some("menu") => style == PlatformContextMenuStyle::Menu,
+            Some("toolbar") => style == PlatformContextMenuStyle::FloatingToolbar,
+            _ => false,
+        }
+    }
+
+    /// (stage 20) Kept as the window's (`HeadlessWindow::context_menu`) until dismissed or closed by a test.
+    fn show_context_menu(&mut self, id: u64, anchor: Rect, style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
+        self.with_window(|w| w.context_menu = Some((id, anchor, style, items.to_vec())));
+    }
+
+    fn dismiss_context_menu(&mut self, id: u64) {
+        self.with_window(|w| {
+            w.context_menu.take_if(|m| m.0 == id);
+        });
     }
 
     fn window_position(&self) -> Option<(i32, i32)> {
