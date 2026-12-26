@@ -1,0 +1,23 @@
+// Java's `HashSet`, `LinkedHashSet`, `HashMap` and `LinkedHashMap` constructors as Kotlin calls them: empty (its
+// type arguments written or told by where it goes), of an initial capacity (and a load factor), a copy of a
+// collection or a map.
+
+fun hashes(names: List<String>, ages: Map<String, Int>): String {
+    val empty = HashSet<String>()
+    empty.add("a")
+    val typed: LinkedHashSet<Int> = LinkedHashSet()
+    typed.add(1)
+    val sized = HashSet<String>(8)
+    val loaded = LinkedHashSet<String>(8, 0.5f)
+    val copy = HashSet(names)
+    val linked = LinkedHashSet(copy)
+    val map = HashMap<String, Int>()
+    map["x"] = 1
+    val typedMap: LinkedHashMap<String, Int> = LinkedHashMap(4)
+    typedMap["y"] = 2
+    val loadedMap = HashMap<String, Int>(16, 0.75f)
+    val mapCopy = HashMap(ages)
+    mapCopy["z"] = 3
+    val linkedCopy = LinkedHashMap(mapCopy)
+    return "$empty $typed $sized $loaded $copy $linked $map $typedMap $loadedMap $mapCopy $linkedCopy"
+}

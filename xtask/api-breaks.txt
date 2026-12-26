@@ -90,3 +90,11 @@ changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20
 changed kompoz_media_engine::software_video::SourceOpener a source that cannot be read says why (stage 20): `Result<…, (SessionErrorKind, String)>`, not an `Option`, so an http(s) URL with no answer fails as ExoPlayer's HttpDataSource does (NetworkError), a bad status or a missing file as the source's
 changed kompoz_runtime::kt::ArrayList Java's three ArrayList constructors in the Kotlin syntax (stage 20): it takes `impl ArrayListArgs<T>` as Kotlin's overloads (`()` empty, an `i32` initial capacity, a lent collection copied); `ArrayList()` from Rust is `ArrayList(())`
 changed kompoz_runtime::kt::collections::ArrayList the same, by its module's path
+changed kompoz_runtime::kt::HashSet Java's HashSet constructors in the Kotlin syntax (stage 20): it takes `impl HashSetArgs<T>` as Kotlin's overloads (`()` empty, an `i32` initial capacity, `(i32, f32)` with a load factor, a lent collection copied); `HashSet()` from Rust is `HashSet(())`
+changed kompoz_runtime::kt::collections::HashSet the same, by its module's path
+changed kompoz_runtime::kt::LinkedHashSet the same as HashSet, by `impl LinkedHashSetArgs<T>`
+changed kompoz_runtime::kt::collections::LinkedHashSet the same, by its module's path
+changed kompoz_runtime::kt::HashMap Java's HashMap constructors in the Kotlin syntax (stage 20): it takes `impl HashMapArgs<K, V>` (`()`, an `i32` initial capacity, `(i32, f32)`, a lent map copied); `HashMap()` from Rust is `HashMap(())`
+changed kompoz_runtime::kt::collections::HashMap the same, by its module's path
+changed kompoz_runtime::kt::LinkedHashMap the same as HashMap, by `impl LinkedHashMapArgs<K, V>`
+changed kompoz_runtime::kt::collections::LinkedHashMap the same, by its module's path

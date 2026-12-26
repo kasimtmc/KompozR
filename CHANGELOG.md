@@ -21,6 +21,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `impl ArrayListArgs<T>` (`()`, an `i32`, a lent collection) as Kotlin's overloads; an overloaded kt function is
   called by its path. Tests: the runtime's constructors, the `array_list_constructors` golden, the umbrella's
   `kotlin_collections_live` (a copy left alone, the capacity's exception caught in Kotlin).
+- Kotlin syntax: Java's `HashSet`, `LinkedHashSet`, `HashMap` and `LinkedHashMap` have their constructors —
+  empty, `(initialCapacity)`, `(initialCapacity, loadFactor)` (a negative capacity throws `IllegalArgumentException:
+  Illegal initial capacity: -1`, a load factor not above 0 `Illegal load factor: 0.0`, as Java's) and a copy of a
+  collection (the sets) or of a map (the maps) —, typed by written type arguments, a declared type or what they
+  copy. In the runtime they take `impl HashSetArgs<T>` (`LinkedHashSetArgs`, `HashMapArgs<K, V>`,
+  `LinkedHashMapArgs`) as Kotlin's overloads. Choosing an overload: numbers each of their parameter's kind first
+  (`HashMap(16, 0.75f)` the load factor's one), and a map is never an `Int` capacity. (`LinkedHashMap`'s
+  `accessOrder` form isn't there: Kotlin/JVM's only, it needs a map kept in access order.) Tests: the runtime's
+  constructors, the `hash_collection_constructors` golden, the umbrella's `kotlin_collections_live`.
+- Kotlin syntax: a generic nested class made by its outer class's name (`fun outer() = Holder.Slot(1)`) is of the
+  type arguments its arguments tell (`HolderSlot<i32>`) or the ones written (`Holder.Slot<Long>(2L)`), as it is
+  inside its outer class. Tests: the `own_class_names` golden, the umbrella's `kotlin_hierarchy`.
 
 ### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 
