@@ -25,9 +25,11 @@ full = [
     "markdown", "richtext", "chiptextfield", "placeholder", "shimmer", "sonner", "unstyled", "reorderable",
     "splitpane", "jewel", "datatable", "zoomable", "ratingbar", "kotstep", "fluent", "colorpicker", "qr", "scaling",
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
-    "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-exoplayer", "media-streaming",
-    "media-control", "secrets", "folder-watch", "storage-volumes", "authentication", "haptics", "camera",
-    "single-instance", "notifications", "tray", "wallpaper-colors", "pip", "gles", "audio",
+    "filekit", "preview", "video", "mpv", "media", "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora",
+    "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3", "media-codecs",
+    "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
+    "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-colors", "pip",
+    "gles", "audio",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -100,21 +102,22 @@ mpv = ["dep:kompoz-mpv", "video"]
 # Media: the engine over each platform's own, the player, audio, effects and the transformer (on Android KompozR's
 # own engine on the NDK's MediaCodec: no AndroidX, no Media3)
 media = [
-    "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-player", "dep:kompoz-audio-player",
-    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "audio",
+    "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-codec", "dep:kompoz-media-player",
+    "dep:kompoz-audio-player", "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "audio",
 ]
-# The media engine's software decoders, one by one (AV1 needs nasm to build its assembly); `media-codecs` all of them
+# The media engine's own decoders, each codec family a codec library of its own (stage 20, the media-codecs unit):
+# what plays where the platform has no decoder (AV1 needs nasm to build its assembly); `media-codecs` all of them
 media-codecs = [
     "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora", "media-codecs-opus", "media-codecs-vorbis",
     "media-codecs-flac", "media-codecs-mp3",
 ]
-media-codecs-av1 = ["media", "kompoz-media-engine/av1"]
-media-codecs-vpx = ["media", "kompoz-media-engine/vpx"]
-media-codecs-theora = ["media", "kompoz-media-engine/theora"]
-media-codecs-opus = ["media", "kompoz-media-engine/opus"]
-media-codecs-vorbis = ["media", "kompoz-media-engine/vorbis"]
-media-codecs-flac = ["media", "kompoz-media-engine/flac"]
-media-codecs-mp3 = ["media", "kompoz-media-engine/mp3"]
+media-codecs-av1 = ["dep:kompoz-media-codec-av1", "media"]
+media-codecs-vpx = ["dep:kompoz-media-codec-vpx", "media"]
+media-codecs-theora = ["dep:kompoz-media-codec-theora", "media"]
+media-codecs-opus = ["dep:kompoz-media-codec-opus", "media"]
+media-codecs-vorbis = ["dep:kompoz-media-codec-vorbis", "media"]
+media-codecs-flac = ["dep:kompoz-media-codec-flac", "media"]
+media-codecs-mp3 = ["dep:kompoz-media-codec-mp3", "media"]
 # Media3's ExoPlayer as Android's media engine (stage 20: out of `media`; its adaptive streams, downloads and disk
 # cache), registered over KompozR's own MediaCodec engine; nothing elsewhere
 media-exoplayer = ["dep:kompoz-media-exoplayer", "media"]
@@ -214,11 +217,19 @@ kompoz-motion = { path = "../../libs/kompoz-motion", version = "0.4.0", optional
 kompoz-webview = { path = "../../libs/kompoz-webview", version = "0.4.0", optional = true }
 kompoz-filekit = { path = "../../libs/kompoz-filekit", version = "0.4.0", optional = true }
 kompoz-preview = { path = "../../libs/kompoz-preview", version = "0.4.0", optional = true }
-# (stage 17: Nucleus's media-engine and media-player: playback, the video player; the engine's software decoders are
-# the `media-codecs-*` features)
+# (stage 17: Nucleus's media-engine and media-player: playback, the video player)
 kompoz-video = { path = "../../libs/kompoz-video", version = "0.4.0", optional = true }
 kompoz-media = { path = "../../libs/kompoz-media", version = "0.4.0", optional = true }
 kompoz-media-engine = { path = "../../libs/kompoz-media-engine", version = "0.4.0", optional = true }
+# (stage 20, the media-codecs unit: the codecs' contract, and the engine's own decoders, one codec library each)
+kompoz-media-codec = { path = "../../libs/kompoz-media-codec", version = "0.4.0", optional = true }
+kompoz-media-codec-av1 = { path = "../../libs/kompoz-media-codec-av1", version = "0.4.0", optional = true }
+kompoz-media-codec-vpx = { path = "../../libs/kompoz-media-codec-vpx", version = "0.4.0", optional = true }
+kompoz-media-codec-theora = { path = "../../libs/kompoz-media-codec-theora", version = "0.4.0", optional = true }
+kompoz-media-codec-opus = { path = "../../libs/kompoz-media-codec-opus", version = "0.4.0", optional = true }
+kompoz-media-codec-vorbis = { path = "../../libs/kompoz-media-codec-vorbis", version = "0.4.0", optional = true }
+kompoz-media-codec-flac = { path = "../../libs/kompoz-media-codec-flac", version = "0.4.0", optional = true }
+kompoz-media-codec-mp3 = { path = "../../libs/kompoz-media-codec-mp3", version = "0.4.0", optional = true }
 kompoz-media-player = { path = "../../libs/kompoz-media-player", version = "0.4.0", optional = true }
 # (stage 20: Media3's ExoPlayer, Android's engine where the app adds it, out of kompoz-media)
 kompoz-media-exoplayer = { path = "../../libs/kompoz-media-exoplayer", version = "0.4.0", optional = true }

@@ -14,34 +14,19 @@ core = "0.4.0"
 [lints]
 workspace = true
 
-# (stage 18) KompozR's own video decoders, played where the platform has none for a picture
-# (`software_video`; `ExtensionRendererMode`): each its decoder crate and kompoz-video's adapter, none by default (stage 20:
-# the media-codecs unit, each chosen; the umbrella `kompoz` turns them on).
 [features]
 default = []
-av1 = ["dep:kompoz-av1", "kompoz-video/av1"]
-vpx = ["dep:kompoz-vpx", "kompoz-video/vpx"]
-theora = ["dep:kompoz-theora", "kompoz-video/theora"]
-# (stage 18) KompozR's own sound decoders (`software_video::sound`), played where the platform has none for a sound
-# or reads no container of the media.
-opus = ["dep:kompoz-opus"]
-vorbis = ["dep:kompoz-vorbis"]
-flac = ["dep:kompoz-flac"]
-mp3 = ["dep:kompoz-mp3"]
 # (stage 20) A file FileKit picked, opened by the player (`open_file(PlatformFile)`): where the app has FileKit — the
 # umbrella's `filekit` with `media` turns it on —, so that an app of media alone carries no file dialogs (on Android
 # no `:kompoz-filekit` module).
 filekit = ["dep:kompoz-filekit"]
 
 [dependencies]
-kompoz-thread = { path = "../kompoz-thread", version = "0.4.0" }
-kompoz-av1 = { path = "../kompoz-av1", version = "0.4.0", default-features = false, optional = true }
-kompoz-vpx = { path = "../kompoz-vpx", version = "0.4.0", optional = true }
-kompoz-theora = { path = "../kompoz-theora", version = "0.4.0", optional = true }
-kompoz-opus = { path = "../kompoz-opus", version = "0.4.0", optional = true }
-kompoz-vorbis = { path = "../kompoz-vorbis", version = "0.4.0", optional = true }
-kompoz-flac = { path = "../kompoz-flac", version = "0.4.0", optional = true }
-kompoz-mp3 = { path = "../kompoz-mp3", version = "0.4.0", optional = true }
+# (stage 18) KompozR's own decoders, played where the platform has none for a picture or a sound, or reads no
+# container of the media (`software_video`, `ExtensionRendererMode`): (stage 20, the media-codecs unit) the codec
+# libraries the program links, each a crate of its own an app adds (kompoz-media-codec-av1, -vpx, -theora, -opus,
+# -vorbis, -flac, -mp3; the umbrella's `media-codecs-<family>` features), found through their contract.
+kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.4.0" }
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
 kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0", optional = true }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
@@ -49,9 +34,19 @@ kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 parking_lot = { workspace = true }
 
-# (the unit tests decode with every one of KompozR's own decoders)
+# (the unit tests decode with every one of KompozR's own decoders: the codec libraries, linked by the tests'
+# `link_codecs!`)
 [dev-dependencies]
-kompoz-media-engine = { path = ".", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3", "filekit"] }
+kompoz-media-engine = { path = ".", features = ["filekit"] }
+kompoz-media-codec-av1 = { path = "../kompoz-media-codec-av1" }
+kompoz-media-codec-vpx = { path = "../kompoz-media-codec-vpx" }
+kompoz-media-codec-theora = { path = "../kompoz-media-codec-theora" }
+kompoz-media-codec-opus = { path = "../kompoz-media-codec-opus" }
+kompoz-media-codec-vorbis = { path = "../kompoz-media-codec-vorbis" }
+kompoz-media-codec-flac = { path = "../kompoz-media-codec-flac" }
+kompoz-media-codec-mp3 = { path = "../kompoz-media-codec-mp3" }
+# (tests that read a stream's own metadata to check what the engine made of it)
+kompoz-flac = { path = "../kompoz-flac" }
 kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # Nucleus's media-engine tests (PlayerContractTest, PlaylistContractTest, VideoPlayerErrorTest, VideoMetadataTest,
@@ -60,7 +55,3 @@ kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 [[test]]
 name = "media_engine"
 harness = false
-
-# (the fast cores' count outside the web, where kompoz-thread counts the worker pool's threads)
-[target.'cfg(not(target_family = "wasm"))'.dependencies]
-kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.4.0" }

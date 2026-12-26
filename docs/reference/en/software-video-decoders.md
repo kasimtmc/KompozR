@@ -34,15 +34,15 @@ Speed in frames a second on 1, 2, 4 and 8 threads (VP9 frame-parallel from 2 thr
 
 ## Showing the frames
 
-A `Frame` becomes a frame for the video renderer without a copy. With kompoz-video's `vpx` feature, the `SoftwareFrame` trait (`kompoz_video::software`) gives `frame.into_video_frame(&hints)`: a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included), and showing it in whatever primaries and transfer H.273 names (XYZ, DCI-P3, sRGB's, the log curves, xvYCC's and the rest included). The video player uses them where the platform can't decode a video: below.
+A `Frame` becomes a frame for the video renderer without a copy. The codec library `kompoz-media-codec-vpx` describes it (`planar(frame)`: kompoz-video's `PlanarFrame`, `kompoz_video::software`), and `into_video_frame(&hints)` makes that a `GpuVideoFrame` that holds the decoder's buffer until the renderer is done with it, after which the decoder reuses it. `StreamHints` carries what the container says and the bitstream doesn't: VP8 and VP9 give no colour primaries or transfer (WebM's `Colour` element may), no chroma siting and no pixel aspect ratio. The renderer draws every layout the decoders give (4:2:0, 4:2:2, 4:4:0 and 4:4:4 at 8, 10 and 12 bits, and sRGB's G, B, R planes), converting to RGB on the GPU in whatever matrix H.273 names (BT.2020's constant luminance, ICtCp and YCgCo-R included), and showing it in whatever primaries and transfer H.273 names (XYZ, DCI-P3, sRGB's, the log curves, xvYCC's and the rest included). The video player uses them where the platform can't decode a video: below.
 
 ```rust
-use kompoz_video::software::{SoftwareFrame, StreamHints};
+use kompoz_video::software::StreamHints;
 
 if let Some(frame) = decoder.decode(&packet)? {
     // BT.709's primaries, transfer and matrix, as the container says.
     let hints = StreamHints { h273: Some((1, 1, 1)), ..StreamHints::default() };
-    if let Some(video) = frame.into_video_frame(&hints) {
+    if let Some(video) = kompoz_media_codec_vpx::planar(frame).into_video_frame(&hints) {
         bitmap.show_video_frame(std::sync::Arc::new(video));
     }
 }
@@ -55,7 +55,23 @@ video, as `ExtensionRendererMode` says (`create_media_playback_state(extension_r
 `extensionRendererMode`; Media3's `EXTENSION_RENDERER_MODE_OFF`, `_ON`, `_PREFER`): `OFF` the platform's decoders
 only; `ON` (the default) KompozR's where the platform has no decoder of the video's codec, profile or depth; `PREFER`
 KompozR's for every video they decode. `MediaTrack.playable` (Kotlin's `playable`) is true where either decoder
-takes the track under the mode. How each engine places them:
+takes the track under the mode.
+
+(stage 20) The player has those of KompozR's decoders the app added: each codec family is a codec library of its own,
+`kompoz-media-codec-av1` (AV1), `kompoz-media-codec-vpx` (VP8 and VP9) and `kompoz-media-codec-theora` (Theora) —
+and for sound `-opus`, `-vorbis`, `-flac` and `-mp3` —, the umbrella's features `media-codecs-av1`, `media-codecs-vpx`,
+`media-codecs-theora` … (`media-codecs` all of them). `media` alone has none: an app builds, waits for and ships only
+the decoders it added (AV1's assembly needs nasm to build). A codec library adds its codecs by being linked: it puts
+itself into a linked section of the program that the engine reads (kompoz-media-codec's registry), with no hook and
+nothing run at start — the web's decoding worker finds them as the page does. The umbrella anchors the ones its
+features add; an app on the crates directly anchors those it added once, with
+`kompoz_media_codec::link_codecs!(kompoz_media_codec_vpx, kompoz_media_codec_opus)`, and where its program has no
+linked section (a static library handed to another linker) registers them with each crate's `register()`. A codec no
+library is linked for is not KompozR's: its tracks are `playable` only where the platform decodes them. The threaded
+decoding module of a cross-origin isolated page (`decoder-threads.wasm`) is built with the codec libraries the app
+links.
+
+How each engine places them:
 
 - **GStreamer (Linux)**: `kompozav1dec`, `kompozvp9dec`, `kompozvp8dec` and `kompoztheoradec`, `GstVideoDecoder`
   subclasses registered in the process as GStreamer loads, ranked above every decoder. Each opens only where its session

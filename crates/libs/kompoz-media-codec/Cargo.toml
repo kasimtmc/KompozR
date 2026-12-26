@@ -1,0 +1,30 @@
+[package]
+name = "kompoz-media-codec"
+description = "KompozR's media codecs' contract (stage 20, the media-codecs unit): the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3: each adds its codecs by being linked)"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the codec libraries' linked section, as the KompozR libraries' and the previews')
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+# (a video decoder's frames: decoded planes as GPU video frames, the container's hints, the bitstream's colours)
+kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
+# (Kotlin's `toString()` of the codecs: kotlin_names.rs)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+
+# (how many threads a decoder runs when the engine leaves it to the machine: its fast cores; the web's worker pool)
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+kompoz-cpus = { path = "../../core/kompoz-cpus", version = "0.4.0" }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+kompoz-thread = { path = "../kompoz-thread", version = "0.4.0" }

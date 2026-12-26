@@ -199,6 +199,24 @@ pub use kompoz_filekit as filekit;
 pub use kompoz_media_engine as media_engine;
 #[cfg(feature = "media")]
 pub use kompoz_media_player as media_player;
+// (stage 20, the media-codecs unit: the codecs' contract — the codec libraries a program has, one added explicitly —
+// and the engine's own decoders, each codec family a codec library its feature adds)
+#[cfg(feature = "media")]
+pub use kompoz_media_codec as media_codec;
+#[cfg(feature = "media-codecs-av1")]
+pub use kompoz_media_codec_av1 as media_codec_av1;
+#[cfg(feature = "media-codecs-flac")]
+pub use kompoz_media_codec_flac as media_codec_flac;
+#[cfg(feature = "media-codecs-mp3")]
+pub use kompoz_media_codec_mp3 as media_codec_mp3;
+#[cfg(feature = "media-codecs-opus")]
+pub use kompoz_media_codec_opus as media_codec_opus;
+#[cfg(feature = "media-codecs-theora")]
+pub use kompoz_media_codec_theora as media_codec_theora;
+#[cfg(feature = "media-codecs-vorbis")]
+pub use kompoz_media_codec_vorbis as media_codec_vorbis;
+#[cfg(feature = "media-codecs-vpx")]
+pub use kompoz_media_codec_vpx as media_codec_vpx;
 // (stage 18: Media3's Transformer — editing and exporting video to MP4 — and its effects, a player's too)
 #[cfg(feature = "media")]
 pub use kompoz_media_effect as media_effect;
@@ -283,6 +301,22 @@ kompoz_platform::link_libraries!(kompoz_mpv);
 kompoz_platform::link_libraries!(kompoz_media);
 #[cfg(feature = "media-exoplayer")]
 kompoz_platform::link_libraries!(kompoz_media_exoplayer);
+// (stage 20: the codec libraries the features add, anchored as the libraries are: found by the engine through
+// their linked section)
+#[cfg(feature = "media-codecs-av1")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_av1);
+#[cfg(feature = "media-codecs-vpx")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vpx);
+#[cfg(feature = "media-codecs-theora")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_theora);
+#[cfg(feature = "media-codecs-opus")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_opus);
+#[cfg(feature = "media-codecs-vorbis")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vorbis);
+#[cfg(feature = "media-codecs-flac")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_flac);
+#[cfg(feature = "media-codecs-mp3")]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_mp3);
 #[cfg(feature = "media-control")]
 kompoz_platform::link_libraries!(kompoz_media_control);
 #[cfg(feature = "media-control")]

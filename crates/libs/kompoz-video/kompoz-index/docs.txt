@@ -86,8 +86,6 @@ doc	dynamic::craft		hdr10plus_payload	An HDR10+ T.35 payload of one window: maxs
 doc	grading		hdr_code_to_relative	An HDR code value (`Pq` or `Hlg`, BT.2020) to linear light relative to SDR white, in BT.709's primaries (out of BT.709's gamut: negative parts).
 doc	grading	Lut3d	identity	The identity of `size`³.
 doc	layer	LayerDrawer	import	`target` as a texture `width` × `height` of `format` (imported once; none where the device can't).
-doc	software		into_planar	The frame described: its planes (the decoder's buffer, shared) and what they are.
-doc	software		into_video_frame	The frame for the renderer, with what the container says (`hints`); none where its layout has no format.
 doc	software	PlanarFrame	into_video_frame	The frame for the renderer: none where its layout has no format or its planes don't fit their bytes.
 doc	container		is_empty	Whether it has no bytes.
 doc		GpuVideoFrame	is_hdr	Whether it is HDR (PQ or HLG).
@@ -174,6 +172,5 @@ type	layer	LayerDrawer	A renderer drawing decoders' frames into layers' buffers.
 type	layer	LayerScratch	What drawing frames into layers' buffers keeps between frames.
 type	layer	VideoLayerRenderer	A `LayerDrawer` on a thread of its own (on the platform's GPU API: Vulkan), shared by the layers.
 type	software	BitstreamColor	(stage 18) What a stream's bitstream says of its colours (a frame's, or its headers' read without decoding).
-type	software	PlanarFrame	A planar frame of a software decoder, described: its planes' bytes (`data`, laid out as `planes` say) and what they are. What the decoders' frames are turned into (`SoftwareFrame`) before they are a `GpuVideoFrame`.
-type	software	SoftwareFrame	A software decoder's frame, made a `GpuVideoFrame` without copying its planes: kompoz-av1's, kompoz-vpx's and kompoz-theora's `Frame` (each with the feature of its crate's name).
+type	software	PlanarFrame	A planar frame of a software decoder, described: its planes' bytes (`data`, laid out as `planes` say) and what they are. What a decoder's frame is turned into (by its codec library) before it is a `GpuVideoFrame`.
 type	software	StreamHints	What a stream's container (or its engine) says of the frames that their bitstream may not.

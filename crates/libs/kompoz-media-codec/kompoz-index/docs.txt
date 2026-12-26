@@ -1,0 +1,55 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_media_codec's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_media_codec
+doc	video	VideoCodec	ALL	Every codec, whether this build decodes it or not.
+doc	sound	PcmFormat	ALaw	G.711 A-law.
+doc	sound	PcmFormat	Float	IEEE floats of 32 or 64 bits.
+doc	sound	PcmFormat	Int	Integers of `bits` (8, 16, 24, 32; 8-bit WAV is unsigned), stored in `bytes` each (a 24-bit sample may be stored in 4).
+doc	sound	SoundCodec	Mpeg	MPEG-1, -2 and -2.5 audio, Layers I, II and III (the layer is read from each frame).
+doc	sound	PcmFormat	MuLaw	G.711 µ-law.
+doc	registry	CodecLibrary	NONE	A library of no codec: what a library's fields default to (`..CodecLibrary.NONE`).
+doc	registry		add	Adds a codec library explicitly (a crate's `KOMPOZ_CODECS`): where the program has no linked section (a static library handed to another linker, a target with none of the object formats), or a test's. One of a name already there is left out. Any thread.
+doc	sound	PcmFormat	bytes	The bytes one sample takes.
+doc	sound		conceal	A lost packet of `frames` sample frames, concealed into `out` (Opus's); none: the engine gives silence.
+doc	sound		decode	One packet (or, of a decoder of a stream's bytes, a piece of them): its samples appended to `out`; the number of sample frames.
+doc	video		decode	Decodes a coded frame shown at `ptsUs`; the frames it gives (none, one; a decoder on threads gives them a few frames later, each with its own coded frame's time) appended to `out`.
+doc			decoder_threads	How many threads a decoder of `threads` runs (0: chosen from the machine): what the codec libraries of decoders on threads (AV1's, VP9's) use.
+doc	sound	SoundCodec	decodes	Whether the program decodes it: PCM always (the engine's own), the others where a codec library of theirs is linked or added (`kompoz-media-codec-opus`, `-vorbis`, `-flac`, `-mp3`; `decodesSound`).
+doc	video	VideoCodec	decodes	Whether the program decodes it: whether a codec library of it is linked or added (`kompoz-media-codec-av1` for AV1, `-vpx` for VP8 and VP9, `-theora` for Theora; `decodesVideo`).
+doc	registry		decodes_sound	Whether a codec library of the program decodes a sound codec (PCM is the engine's own: none does).
+doc	registry		decodes_video	Whether a codec library of the program decodes a video codec.
+doc	video		drain	The frames still inside the decoder, at the stream's end (one that holds none back gives none).
+doc	sound		format	The rate and channels as the decoder knows them now (MPEG audio's: its last frame's); 0 where it doesn't yet.
+doc	sound		fresh	A new one for the same stream, with nothing before (each reader of the stream its own).
+doc	video	VideoCodec	is_key_frame	Whether a coded frame of this codec is a key frame (decoding may start with it), from its first bytes: for containers that don't say (IVF; MP4 without a sync sample table says every sample is one).
+doc	sound		length	The next packet's length in samples (none: unknown). Packets are given in order; `reset` after a seek.
+doc	registry		libraries	The program's codec libraries: those linked (sorted by name: the linker's order is no order), then those added; one of each name, the first. Any thread.
+doc	sound	SoundCodec	mime	Its MIME type as Android and Media3 name it.
+doc	video	VideoCodec	mime	Its MIME type as Android and Media3 name it.
+doc	video	VideoCodec	of_fourcc	The codec of an MP4 sample entry or an IVF / Media Foundation FourCC.
+doc	sound	SoundCodec	of_matroska	The codec of a Matroska `CodecID` (PCM's format from the track's bit depth).
+doc	video	VideoCodec	of_matroska	The codec of a Matroska `CodecID`.
+doc	sound	SoundCodec	of_mime	The codec of an Android / Media3 MIME type (GStreamer's caps names too); PCM as 16-bit little-endian.
+doc	video	VideoCodec	of_mime	The codec of an Android / Media3 MIME type (as `codecMime` names them; GStreamer's caps names too).
+doc	registry		packet_lengths	A sound stream's packet lengths (`CodecLibrary.packetLengths`'s), by a library of its codec.
+doc	sound	SoundCodec	preroll_us	How long before a seek's target decoding starts so the samples at the target are whole (Opus's 80 ms pre-roll, RFC 7845; MPEG audio's bit reservoir reaches a few frames back; Vorbis's first packet only overlaps).
+doc	sound		reset	Everything between packets forgotten (after a seek).
+doc	video		reset	Forgets the stream so far (a seek): the next coded frame given is a key frame.
+doc	registry		sound_decoder	A decoder of a sound stream (`CodecLibrary.soundDecoder`'s) by the first library of its codec.
+doc	registry		sound_stream	A decoder of a sound stream's bytes as they come (`CodecLibrary.soundStream`'s); none where its codec's library has none (or no library has its codec).
+doc	registry		stream_headers	A video stream's layout and colours from its headers, by a library of its codec (none: none reads them).
+doc	sound		takes_bytes	Whether its packets are a stream's bytes as a platform hands them over, not one frame each (a `CodecLibrary.soundStream`'s).
+doc	sound	PcmFormat	valid	Whether its fields can be a format's (1 to 4 bytes holding its bits; floats of 32 or 64 bits).
+doc	registry		video_decoder	A decoder of a video stream (`CodecLibrary.videoDecoder`'s) by the first library of its codec; an error where none is linked.
+doc	xiph		xiph_lace	Packets put together with Xiph lacing (what `xiphUnlace` takes apart).
+doc	xiph		xiph_unlace	Xiph lacing (Matroska's Theora and Vorbis `CodecPrivate`): a count less one, the sizes of all but the last as runs of 255 and a rest, then the packets.
+type	registry	CodecLibrary	A codec library: its name, its codecs, and the functions making their decoders. A `static` of its crate's, registered by `codecLibrary` (or `add`); the fields a library has nothing for are `CodecLibrary.NONE`'s.
+type	sound	PacketLengths	How long each packet of a sound stream is, in samples, where the container doesn't say (Ogg's pages time only their last packet: Vorbis's from its block sizes, FLAC's from its frames' headers): a codec library's, made for a stream from its configuration.
+type	sound	PcmFormat	How PCM samples are stored.
+type	sound	SoundCodec	A sound codec KompozR decodes itself.
+type	sound	SoundDecoder	A codec library's decoder of one sound stream (made by its `CodecLibrary.soundDecoder` with the stream's configuration): packets in, interleaved `f32` samples out, in WAVE's order of channels.
+type	video	DecodedFrame	A decoded frame, ready for a video output.
+type	video	StreamLayout	(stage 18) What a stream's pictures are, as its headers say (no decoding): what a platform looks at before handing it to a decoder of its own that may take only some (Windows' VP9 and AV1 decoders: 4:2:0 at 8 or 10 bits).
+type	video	VideoCodec	A video codec KompozR decodes itself.
+type	video	VideoDecoder	A codec library's decoder of one video stream (made by its `CodecLibrary.videoDecoder` with the stream's configuration and the container's hints, which its frames are shown with): coded frames in, the frames to show out, the decoder's pooled planes not copied. On the engine's decoding thread.

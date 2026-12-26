@@ -50,3 +50,16 @@ changed kompoz_foundation::**::Arrangement::SpaceBetween the same alias of the s
 changed kompoz_foundation::**::Arrangement::SpaceEvenly the same alias of the same type
 changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same type
 changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
+gated kompoz::filekit::** media no longer turns on FileKit (stage 20): with `media` alone an app carries no file dialogs (on Android no `:kompoz-filekit` module); FileKit is the umbrella's `filekit` feature, which also turns on the player's `open_file(PlatformFile)`
+gated kompoz::ui::file_dialog::** the same: FileKit's dialogs in `kompoz::ui` come with the `filekit` feature, no longer with `media`
+gated kompoz::prelude::FileKit* the same: FileKit's prelude names come with the `filekit` feature, no longer with `media`
+gated kompoz::prelude::*Launcher the same
+gated kompoz::prelude::PlatformFile the same
+gated kompoz::prelude::*_launcher* the same
+removed **::MediaPlaybackState::open_file the same: a FileKit file opened by the engine is its `filekit` feature's (kompoz-media-engine?/filekit, turned on by the umbrella's `filekit`); `open_uri(file.path())` opens one elsewhere
+removed **::VideoPlayerStateCalls::open_file the same: the player's `filekit` feature (kompoz-media-player?/filekit)
+removed **::VideoPlayerState::open_file_full the same; with the feature it is a provided method (it opens the file's path), so an implementation of the trait need not write it
+changed **::VideoPlayerState::open_file_full the same: provided now (its default opens the file's path), not required
+removed *::**::SoftwareFrame KompozR's decoders are codec libraries of their own (stage 20, the media-codecs unit): each describes its decoder's frame as a PlanarFrame (`kompoz_media_codec_av1::planar`, `kompoz_media_codec_vpx::planar`, `kompoz_media_codec_theora::planar`), which `PlanarFrame::into_video_frame` makes a GpuVideoFrame; kompoz-video's `av1`, `vpx` and `theora` features are gone
+any kompoz_media_engine::software_video::SoftwareVideoDecoder::impl* the same: it holds its codec library's decoder (`Box<dyn kompoz_media_codec::VideoDecoder>`, Send: what a decoding thread needs), so it is no longer Sync, UnwindSafe or RefUnwindSafe
+any kompoz_media_engine::software_video::sound::SoundDecoder::impl* the same: it holds its codec library's decoder (`Box<dyn kompoz_media_codec::SoundDecoder>`, Send)

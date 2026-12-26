@@ -61,10 +61,7 @@ fn an_instance_starts_with_the_defaults_then_the_apps_options() {
 fn an_instance_reports_the_apps_name_to_the_mixers_unless_the_app_names_another() {
     let (s, _d) = state(&[]);
     let f = fake::fake(handle(&s));
-    assert_eq!(
-        f.props.get("audio-client-name"),
-        Some(&MpvNode::String(kompoz_platform_sys::system::app_name()))
-    );
+    assert_eq!(f.props.get("audio-client-name"), Some(&MpvNode::String(kompoz_platform_sys::system::app_name())));
     assert_ne!(f.props.get("audio-client-name"), Some(&MpvNode::String("mpv".into())));
     drop(f);
     let (s, _d) = state(&[("audio-client-name", "Night Radio")]);

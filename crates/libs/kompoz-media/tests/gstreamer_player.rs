@@ -8,6 +8,17 @@
 //! release. The checks of Nucleus's desktop conformance suite this engine can run headless. Skipped where GStreamer
 //! (with playbin3 and gst-launch-1.0) isn't installed, unless `KOMPOZ_GSTREAMER_REQUIRED=1`. One thread, in sequence.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 #[cfg(target_os = "linux")]
 #[path = "media_common/mod.rs"]
 mod common;

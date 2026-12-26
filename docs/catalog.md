@@ -44,7 +44,14 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
 | [`video`](#video) | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
-| [`media`](#media) | `kompoz-media`, `kompoz-media-engine`, `kompoz-media-player`, `kompoz-audio-player`, `kompoz-media-effect`, `kompoz-media-transformer` | `kompoz::media`, `kompoz::media_engine`, `kompoz::media_player`, `kompoz::audio_player`, `kompoz::media_effect`, `kompoz::media_transformer` | `dev.kompozr.media.engine`, `dev.kompozr.media.player`, `dev.kompozr.audio.player`, `dev.kompozr.media.effect`, `dev.kompozr.media.transformer` | `video`, `audio` |
+| [`media`](#media) | `kompoz-media`, `kompoz-media-engine`, `kompoz-media-codec`, `kompoz-media-player`, `kompoz-audio-player`, `kompoz-media-effect`, `kompoz-media-transformer` | `kompoz::media`, `kompoz::media_engine`, `kompoz::media_codec`, `kompoz::media_player`, `kompoz::audio_player`, `kompoz::media_effect`, `kompoz::media_transformer` | `dev.kompozr.media.engine`, `dev.kompozr.media.codec`, `dev.kompozr.media.player`, `dev.kompozr.audio.player`, `dev.kompozr.media.effect`, `dev.kompozr.media.transformer` | `video`, `audio` |
+| [`media-codecs-av1`](#media-codecs-av1) | `kompoz-media-codec-av1` | `kompoz::media_codec_av1` |  | `media` |
+| [`media-codecs-vpx`](#media-codecs-vpx) | `kompoz-media-codec-vpx` | `kompoz::media_codec_vpx` |  | `media` |
+| [`media-codecs-theora`](#media-codecs-theora) | `kompoz-media-codec-theora` | `kompoz::media_codec_theora` |  | `media` |
+| [`media-codecs-opus`](#media-codecs-opus) | `kompoz-media-codec-opus` | `kompoz::media_codec_opus` |  | `media` |
+| [`media-codecs-vorbis`](#media-codecs-vorbis) | `kompoz-media-codec-vorbis` | `kompoz::media_codec_vorbis` |  | `media` |
+| [`media-codecs-flac`](#media-codecs-flac) | `kompoz-media-codec-flac` | `kompoz::media_codec_flac` |  | `media` |
+| [`media-codecs-mp3`](#media-codecs-mp3) | `kompoz-media-codec-mp3` | `kompoz::media_codec_mp3` |  | `media` |
 | [`media-exoplayer`](#media-exoplayer) | `kompoz-media-exoplayer` | `kompoz::media_exoplayer` |  | `media` |
 | [`media-streaming`](#media-streaming) | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
 | [`media-control`](#media-control) | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
@@ -650,7 +657,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-video
 
-*KompozR's video library: decoded video frames (a decoder's own buffer or a software decoder's planes, their colours, HDR metadata, colour transforms and LUTs, containers' colour tags, HDR10+ and Dolby Vision metadata) drawn by KompozR's GPU renderer through its plug-in (YCbCr made RGB, HDR tone mapped), into native video layers' buffers, or made RGBA on the CPU; KompozR's own decoders' frames behind their features*
+*KompozR's video library: decoded video frames (a decoder's own buffer or a software decoder's planes, their colours, HDR metadata, colour transforms and LUTs, containers' colour tags, HDR10+ and Dolby Vision metadata) drawn by KompozR's GPU renderer through its plug-in (YCbCr made RGB, HDR tone mapped), into native video layers' buffers, or made RGBA on the CPU*
 
 - Rust `kompoz::video` · Kotlin `dev.kompozr.video`
 - **In `kompoz::prelude`:** none of its names (named by their paths)
@@ -659,15 +666,6 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 ### `media`
 
 - **Turns on:** `video`, `audio`
-- **Its extra features:**
-  - `media-codecs`: turns on `media-codecs-av1`, `media-codecs-vpx`, `media-codecs-theora`, `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`
-  - `media-codecs-av1`: turns on `kompoz-media-engine`'s feature `av1`; turns on `media`
-  - `media-codecs-flac`: turns on `kompoz-media-engine`'s feature `flac`; turns on `media`
-  - `media-codecs-mp3`: turns on `kompoz-media-engine`'s feature `mp3`; turns on `media`
-  - `media-codecs-opus`: turns on `kompoz-media-engine`'s feature `opus`; turns on `media`
-  - `media-codecs-theora`: turns on `kompoz-media-engine`'s feature `theora`; turns on `media`
-  - `media-codecs-vorbis`: turns on `kompoz-media-engine`'s feature `vorbis`; turns on `media`
-  - `media-codecs-vpx`: turns on `kompoz-media-engine`'s feature `vpx`; turns on `media`
 - **Guide:** [10. Platform services: Video and HDR](guide/en/10-platform-services.md#video-and-hdr), [10. Platform services: Editing and exporting video](guide/en/10-platform-services.md#editing-and-exporting-video)
 
 #### kompoz-media
@@ -691,6 +689,13 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Counterpart:** Nucleus's media-engine
 - **In `kompoz::prelude`:** these names: `MediaItem`, `MediaPlaybackState`
 - **Public submodules:** `audio` (`kompoz::media_engine::audio`, `dev.kompozr.media.engine.audio`); `bridge` (`kompoz::media_engine::bridge`, `dev.kompozr.media.engine.bridge`; only where `not(target_family = "wasm")`); `clocked` (`kompoz::media_engine::clocked`, `dev.kompozr.media.engine.clocked`); `codec_mime` (`kompoz::media_engine::codec_mime`, `dev.kompozr.media.engine.codec_mime`); `downloads` (`kompoz::media_engine::downloads`, `dev.kompozr.media.engine.downloads`); `engine` (`kompoz::media_engine::engine`, `dev.kompozr.media.engine.engine`); `export` (`kompoz::media_engine::export`, `dev.kompozr.media.engine.export`); `http` (`kompoz::media_engine::http`, `dev.kompozr.media.engine.http`); `loopback` (`kompoz::media_engine::loopback`, `dev.kompozr.media.engine.loopback`; only where `not(target_family = "wasm")`); `mp4` (`kompoz::media_engine::mp4`, `dev.kompozr.media.engine.mp4`); `offline` (`kompoz::media_engine::offline`, `dev.kompozr.media.engine.offline`; only where `not(target_family = "wasm")`); `probe` (`kompoz::media_engine::probe`, `dev.kompozr.media.engine.probe`); `software_video` (`kompoz::media_engine::software_video`, `dev.kompozr.media.engine.software_video`); `streaming` (`kompoz::media_engine::streaming`, `dev.kompozr.media.engine.streaming`); `test_engine` (`kompoz::media_engine::test_engine`, `dev.kompozr.media.engine.test_engine`); `time_stretch` (`kompoz::media_engine::time_stretch`, `dev.kompozr.media.engine.time_stretch`)
+
+#### kompoz-media-codec
+
+*KompozR's media codecs' contract (stage 20, the media-codecs unit): the video and sound codecs KompozR decodes itself, the decoder a codec library gives the media engine, and the codec libraries a program links (kompoz-media-codec-av1, -vpx, -theora, -opus, -vorbis, -flac, -mp3: each adds its codecs by being linked)*
+
+- Rust `kompoz::media_codec` · Kotlin `dev.kompozr.media.codec`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
 
 #### kompoz-media-player
 
@@ -725,6 +730,85 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Counterpart:** Media3's transformer
 - **In `kompoz::prelude`:** its prelude, `kompoz_media_transformer::prelude`
 - **Public submodules:** `audio` (`kompoz::media_transformer::audio`, `dev.kompozr.media.transformer.audio`); `composition` (`kompoz::media_transformer::composition`, `dev.kompozr.media.transformer.composition`); `gpu` (`kompoz::media_transformer::gpu`, `dev.kompozr.media.transformer.gpu`); `pipeline` (`kompoz::media_transformer::pipeline`, `dev.kompozr.media.transformer.pipeline`); `speed` (`kompoz::media_transformer::speed`, `dev.kompozr.media.transformer.speed`); `transformer` (`kompoz::media_transformer::transformer`, `dev.kompozr.media.transformer.transformer`); `yuv` (`kompoz::media_transformer::yuv`, `dev.kompozr.media.transformer.yuv`)
+
+### `media-codecs-av1`
+
+- **Turns on:** `media`
+- **Its extra features:**
+  - `media-codecs`: turns on `media-codecs-av1`, `media-codecs-vpx`, `media-codecs-theora`, `media-codecs-opus`, `media-codecs-vorbis`, `media-codecs-flac`, `media-codecs-mp3`
+
+#### kompoz-media-codec-av1
+
+*KompozR's AV1 (kompoz-av1, dav1d's decoder in Rust: its assembly built with nasm on x86) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode AV1 themselves where the platform doesn't*
+
+- Rust `kompoz::media_codec_av1`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-vpx`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-vpx
+
+*KompozR's VP8 and VP9 (kompoz-vpx, profiles 0-3) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode VP8 and VP9 themselves where the platform doesn't*
+
+- Rust `kompoz::media_codec_vpx`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-theora`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-theora
+
+*KompozR's Theora (kompoz-theora) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode Theora themselves where the platform doesn't*
+
+- Rust `kompoz::media_codec_theora`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-opus`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-opus
+
+*KompozR's Opus (kompoz-opus) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode Opus themselves where the platform doesn't*
+
+- Rust `kompoz::media_codec_opus`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-vorbis`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-vorbis
+
+*KompozR's Vorbis (kompoz-vorbis) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode Vorbis themselves where the platform doesn't*
+
+- Rust `kompoz::media_codec_vorbis`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-flac`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-flac
+
+*KompozR's FLAC (kompoz-flac) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode FLAC themselves where the platform doesn't*
+
+- Rust `kompoz::media_codec_flac`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
+
+### `media-codecs-mp3`
+
+- **Turns on:** `media`
+
+#### kompoz-media-codec-mp3
+
+*KompozR's MPEG audio Layers I, II and III (kompoz-mp3) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode MPEG audio themselves where the platform doesn't*
+
+- Rust `kompoz::media_codec_mp3`
+- **In `kompoz::prelude`:** none of its names (named by their paths)
 
 ### `media-exoplayer`
 

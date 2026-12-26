@@ -15,3 +15,20 @@ extern crate kompoz_media;
 extern crate kompoz_media_engine;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 extern crate kompoz_thread;
+
+// (stage 20) The codec libraries the module was built with (the app's), anchored: the worker finds them through their
+// linked section, as the app's module does.
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-av1"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_av1);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-vpx"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vpx);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-theora"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_theora);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-opus"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_opus);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-vorbis"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_vorbis);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-flac"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_flac);
+#[cfg(all(target_family = "wasm", target_os = "unknown", feature = "kompoz-media-codec-mp3"))]
+kompoz_media_codec::link_codecs!(kompoz_media_codec_mp3);

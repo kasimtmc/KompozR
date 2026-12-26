@@ -126,8 +126,8 @@ impl Steps {
     fn add_missing(&mut self, file: NotHere, #[default(1)] times: i32) -> &mut Steps {
         self
     }
-    /// One under a `#[cfg]` that is on: as any.
-    #[cfg(all())]
+    /// One under a `#[cfg]` that is on (a test is built with `test`): as any.
+    #[cfg(test)]
     fn add_twice(&mut self, name: &str, #[default(2)] times: i32) -> &mut Steps {
         self.done.push(format!("{name}x{times}"));
         self

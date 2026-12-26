@@ -347,7 +347,9 @@ pub fn check(root: &Path) -> Result<(), String> {
                 if d.optional {
                     if let Some(g) = &other.feature
                         && other.name != l.name
-                        && !map.get(g).is_some_and(|items| items.iter().any(|i| i.starts_with(&format!("{}?/", c.name))))
+                        && !map
+                            .get(g)
+                            .is_some_and(|items| items.iter().any(|i| i.starts_with(&format!("{}?/", c.name))))
                     {
                         errors.push(format!(
                             "{UMBRELLA}: `{g}` must turn on {}'s integration with it (`{}?/<its feature>`: {} \

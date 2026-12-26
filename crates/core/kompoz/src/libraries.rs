@@ -379,6 +379,111 @@ macro_rules! __kompoz_feature_media {
     };
 }
 
+#[cfg(feature = "media-codecs-av1")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_av1 {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-av1"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_av1 {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-av1` library (feature `media-codecs-av1` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-flac")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_flac {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-flac"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_flac {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-flac` library (feature `media-codecs-flac` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-mp3")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_mp3 {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-mp3"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_mp3 {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-mp3` library (feature `media-codecs-mp3` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-opus")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_opus {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-opus"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_opus {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-opus` library (feature `media-codecs-opus` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-theora")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_theora {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-theora"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_theora {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-theora` library (feature `media-codecs-theora` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-vorbis")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_vorbis {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-vorbis"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_vorbis {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-vorbis` library (feature `media-codecs-vorbis` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "media-codecs-vpx")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_vpx {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "media-codecs-vpx"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_media_codecs_vpx {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `media-codecs-vpx` library (feature `media-codecs-vpx` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "media-control")]
 #[doc(hidden)]
 #[macro_export]

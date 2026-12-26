@@ -4,9 +4,7 @@ kompoz-kotlin-index 1.1
 crate	kompoz_media_engine
 item	AAC_FREQUENCIES	AAC_FREQUENCIES	Value	mp4			None	[u32; 13]	REACHABLE
 item	AHEAD	AHEAD	Value	software_video::presenter			None	usize	
-item	ALL	ALL	Constant	software_video	VideoCodec		None	[VideoCodec; 4]	REACHABLE
 item	ALL	ALL	Variant	types	RepeatMode		None	RepeatMode	
-item	ALaw	ALaw	Variant	software_video::sound::codec	PcmFormat		None	PcmFormat	
 item	AUDIO	AUDIO	Variant	types	TrackType		None	TrackType	
 item	Aac	Aac	Variant	mp4	Codec		None	Codec	REACHABLE
 param	config	config	Vec<u8>	none		0
@@ -23,7 +21,6 @@ item	AudioMode	AudioMode	Function	types			None	AudioMode	NAMED
 param	interruption_mode	interruptionMode	InterruptionMode	rust	InterruptionMode::DoNotMix	0
 param	plays_in_silent_mode	playsInSilentMode	bool	rust	true	0
 item	Auto	Auto	Variant	types	AndroidEngine		None	AndroidEngine	
-item	Av1	Av1	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
 item	Avc	Avc	Variant	mp4	Codec		None	Codec	REACHABLE
 param	config	config	Vec<u8>	none		0
 item	Buffering	Buffering	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
@@ -81,10 +78,6 @@ item	FAILED	FAILED	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
 item	File	File	Variant	loopback	LoopbackBody		None	LoopbackBody	REACHABLE
 param	0	0	PathBuf	none		0
 item	Flac	Flac	Variant	software_video::demux	Container		None	Container	REACHABLE
-item	Flac	Flac	Variant	software_video::sound::codec	SoundCodec		None	SoundCodec	
-item	Float	Float	Variant	software_video::sound::codec	PcmFormat		None	PcmFormat	
-param	bits	bits	u8	none		0
-param	big_endian	bigEndian	bool	none		0
 item	Frame	Frame	Variant	engine	OutputChange		None	OutputChange	REACHABLE
 param	0	0	VideoFrame	none		0
 item	Frame	Frame	Variant	software_video::presenter	SourceNext		None	SourceNext	
@@ -98,11 +91,6 @@ item	Hlg	Hlg	Variant	probe	DynamicRange		None	DynamicRange	REACHABLE
 item	ID3_EMSG_SCHEME	ID3_EMSG_SCHEME	Value	mp4			None	&str	REACHABLE
 item	ID3_SCHEME	ID3_SCHEME	Value	types			None	&str	
 item	INFO	INFO	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
-item	Int	Int	Variant	software_video::sound::codec	PcmFormat		None	PcmFormat	
-param	bits	bits	u8	none		0
-param	bytes	bytes	u8	none		0
-param	big_endian	bigEndian	bool	none		0
-param	signed	signed	bool	none		0
 item	ItemChanged	ItemChanged	Variant	types	PlayerTrace		None	PlayerTrace	
 param	index	index	i32	none		0
 item	ItemTransition	ItemTransition	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
@@ -154,11 +142,8 @@ item	Mp4	Mp4	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Mp4	Mp4	Variant	sound	SoundContainer		None	SoundContainer	REACHABLE
 item	Mp4	Mp4	Variant	streaming	Container		None	Container	REACHABLE
 item	Mpa	Mpa	Variant	software_video::demux	Container		None	Container	REACHABLE
-item	Mpeg	Mpeg	Variant	software_video::sound::codec	SoundCodec		None	SoundCodec	
-param	layer	layer	u8	none		0
 item	Mpeg	Mpeg	Variant	sound::frames	Coding		None	Coding	
 item	MpegTs	MpegTs	Variant	sound	SoundContainer		None	SoundContainer	REACHABLE
-item	MuLaw	MuLaw	Variant	software_video::sound::codec	PcmFormat		None	PcmFormat	
 item	Network	Network	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
 item	NetworkError	NetworkError	Variant	types	VideoPlayerError		None	VideoPlayerError	
 param	message	message	String	none		0
@@ -167,7 +152,6 @@ item	OFF	OFF	Variant	types	RepeatMode		None	RepeatMode
 item	ON	ON	Variant	types	ExtensionRendererMode		None	ExtensionRendererMode	
 item	ONE	ONE	Variant	types	RepeatMode		None	RepeatMode	
 item	Ogg	Ogg	Variant	software_video::demux	Container		None	Container	REACHABLE
-item	Opus	Opus	Variant	software_video::sound::codec	SoundCodec		None	SoundCodec	
 item	PAUSE	PAUSE	Variant	types	InitialPlayerState		None	InitialPlayerState	
 item	PAUSED	PAUSED	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
 item	PLAY	PLAY	Variant	types	InitialPlayerState		None	InitialPlayerState	
@@ -177,8 +161,6 @@ item	PRELOAD_MS	PRELOAD_MS	Value	state			None	i64
 item	PREVIOUS_RESTARTS_AFTER_MS	PREVIOUS_RESTARTS_AFTER_MS	Value	state			None	i64	
 item	PackedAudio	PackedAudio	Variant	streaming	Container		None	Container	REACHABLE
 item	PausedByEngine	PausedByEngine	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
-item	Pcm	Pcm	Variant	software_video::sound::codec	SoundCodec		None	SoundCodec	
-param	0	0	PcmFormat	none		0
 item	Pending	Pending	Variant	software_video::presenter	SourceNext		None	SourceNext	
 item	Pending	Pending	Variant	sound	SoundNext		None	SoundNext	REACHABLE
 item	PictureInPicture	PictureInPicture	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
@@ -227,7 +209,6 @@ item	TEXT	TEXT	Variant	types	TrackType		None	TrackType
 item	TONE_WAV_LEVEL_DB	TONE_WAV_LEVEL_DB	Value	test_engine			None	f32	REACHABLE
 item	TONE_WAV_RATE	TONE_WAV_RATE	Value	test_engine			None	u32	REACHABLE
 item	Text	Text	Variant	sound::ts	Kind		None	Kind	
-item	Theora	Theora	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
 item	TimedMetadata	TimedMetadata	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	TimedMetadata	none		0
 item	TimedMetadata	TimedMetadata	Function	types			None	TimedMetadata	NAMED
@@ -268,9 +249,6 @@ item	VideoPlayerState.MIN_PLAYBACK_SPEED	MIN_PLAYBACK_SPEED	Value	state			None	f
 item	VideoSize	VideoSize	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	i32	none		0
 param	1	1	i32	none		0
-item	Vorbis	Vorbis	Variant	software_video::sound::codec	SoundCodec		None	SoundCodec	
-item	Vp8	Vp8	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
-item	Vp9	Vp9	Variant	software_video	VideoCodec		None	VideoCodec	REACHABLE
 item	WARN	WARN	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
 item	Wav	Wav	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Wayland	Wayland	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
@@ -362,7 +340,6 @@ param	content_type	contentType	&str	none		0
 param	body	body	Vec<u8>	none		0
 item	bytes	bytes	Method	mp4	BoxWriter		RefMut	()	REACHABLE
 param	v	v	&[u8]	none		0
-item	bytes	bytes	Method	software_video::sound::codec	PcmFormat		Value	usize	
 item	bytesDownloaded	bytes_downloaded	Property	downloads	MediaDownload		Ref	i64	REACHABLE
 item	cacheCleared	cache_cleared	Method	test_engine	TestEngine		Ref	i32	REACHABLE
 item	canEncode	can_encode	Method	export		ExportPlatform	Ref	bool	REACHABLE
@@ -484,8 +461,6 @@ param	codec	codec	SoundCodec	none		0
 param	blobs	blobs	&[&[u8]]	none		0
 param	rate	rate	u32	none		0
 param	channels	channels	usize	none		0
-item	decodes	decodes	Method	software_video	VideoCodec		Value	bool	REACHABLE
-item	decodes	decodes	Method	software_video::sound::codec	SoundCodec		Value	bool	
 item	decodesMime	decodes_mime	Function	software_video			None	bool	REACHABLE
 param	mime	mime	&str	none		0
 item	decodesSoundMime	decodes_sound_mime	Function	software_video::sound::codec			None	bool	
@@ -679,8 +654,6 @@ item	isEnabled	is_enabled	Method	audio	SilenceSkipper		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	engine	VideoOutput		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	probe	DynamicRange		Ref	bool	REACHABLE
 item	isInPictureInPicture	is_in_picture_in_picture	Method	state	MediaPlaybackState		Ref	bool	
-item	isKeyFrame	is_key_frame	Method	software_video	VideoCodec		Value	bool	REACHABLE
-param	data	data	&[u8]	none		0
 item	isLive	is_live	Method	state	MediaPlaybackState		Ref	bool	
 item	isLoading	is_loading	Method	state	MediaPlaybackState		Ref	bool	
 item	isPlaying	is_playing	Method	software_video::presenter	WallClock		Ref	bool	
@@ -759,10 +732,8 @@ item	message	message	Method	types	VideoPlayerError		Ref	String
 item	metadata	metadata	Method	state	MediaPlaybackState		Ref	VideoMetadata	
 item	micros	micros	Function	sound::ts			None	i64	
 param	ticks	ticks	i64	none		0
-item	mime	mime	Method	software_video	VideoCodec		Value	&'static str	REACHABLE
 item	mime	mime	Method	software_video::demux	Container		Value	&'static str	REACHABLE
 param	webm	webm	bool	none		0
-item	mime	mime	Method	software_video::sound::codec	SoundCodec		Value	&'static str	
 item	mimeType	mime_type	Property	probe	MediaProbe		Ref	Option<String>	REACHABLE
 item	mimeType	mime_type	Property	probe	ProbedAudioTrack		Ref	Option<String>	REACHABLE
 item	mimeType	mime_type	Property	probe	ProbedSubtitleTrack		Ref	Option<String>	REACHABLE
@@ -884,24 +855,13 @@ param	codec	codec	&str	none		0
 item	ofCodecs	of_codecs	Function	codec_mime			None	Option<&'static str>	REACHABLE
 param	codecs	codecs	&str	none		0
 param	kind	kind	TrackType	none		0
-item	ofFourcc	of_fourcc	Function	software_video	VideoCodec		None	Option<VideoCodec>	REACHABLE
-param	fourcc	fourcc	&[u8; 4]	none		0
 item	ofGstreamerCaps	of_gstreamer_caps	Function	codec_mime			None	Option<&'static str>	REACHABLE
 param	caps	caps	&str	none		0
-item	ofMatroska	of_matroska	Function	software_video	VideoCodec		None	Option<VideoCodec>	REACHABLE
-param	id	id	&str	none		0
-item	ofMatroska	of_matroska	Function	software_video::sound::codec	SoundCodec		None	Option<SoundCodec>	
-param	id	id	&str	none		0
-param	bits	bits	u8	none		0
 item	ofMediaFoundation	of_media_foundation	Function	codec_mime			None	Option<&'static str>	REACHABLE
 param	data1	data1	u32	none		0
 param	data2	data2	u16	none		0
 param	data3	data3	u16	none		0
 param	data4	data4	[u8; 8]	none		0
-item	ofMime	of_mime	Function	software_video	VideoCodec		None	Option<VideoCodec>	REACHABLE
-param	mime	mime	&str	none		0
-item	ofMime	of_mime	Function	software_video::sound::codec	SoundCodec		None	Option<SoundCodec>	
-param	mime	mime	&str	none		0
 item	ofUrl	of_url	Function	streaming	Container		None	Container	REACHABLE
 param	url	url	&str	none		0
 param	fallback	fallback	Container	none		0
@@ -1026,7 +986,6 @@ item	positionMs	position_ms	Method	state	MediaPlaybackState		Ref	i64
 item	positionText	position_text	Method	state	MediaPlaybackState		Ref	String	
 item	positionUs	position_us	Method	software_video::presenter	WallClock		Ref	i64	
 item	positionUs	position_us	Method	software_video::sound::output	MediaClock		Ref	i64	REACHABLE
-item	prerollUs	preroll_us	Method	software_video::sound::codec	SoundCodec		Value	i64	
 item	presentationTimeMs	presentation_time_ms	Property	types	TimedMetadata		Ref	i64	
 item	preservesPitch	preserves_pitch	Method	state	MediaPlaybackState		Ref	bool	
 item	previous	previous	Method	state	MediaPlaybackState		Ref	()	
@@ -1585,10 +1544,6 @@ param	time_us	timeUs	i64	none		0
 item	writeVideo	write_video	Method	export		MediaSink	RefMut	Result<(), String>	REACHABLE
 param	yuv	yuv	&[u8]	none		0
 param	time_us	timeUs	i64	none		0
-item	xiphLace	xiph_lace	Function	software_video			None	Vec<u8>	REACHABLE
-param	packets	packets	&[&[u8]]	none		0
-item	xiphUnlace	xiph_unlace	Function	software_video			None	Option<Vec<&[u8]>>	REACHABLE
-param	data	data	&[u8]	none		0
 item	zeroBySample	zero_by_sample	Function	sound::ts			None	Option<i64>	
 param	source	source	&mut dyn ByteSource	none		0
 param	layout	layout	Layout	none		0
@@ -1693,14 +1648,11 @@ copy	RepeatMode
 copy	SeekMode
 copy	SessionErrorKind
 copy	SoftwareVideoStats
-copy	SoundCodec
 copy	SoundContainer
 copy	SoundFormat
 copy	SoundNext
 copy	SoundTiming
-copy	StreamLayout
 copy	TrackType
-copy	VideoCodec
 copy	YuvLayout
 package	AAC_FREQUENCIES
 package	AHEAD
@@ -1725,7 +1677,6 @@ package	Coding
 package	Container
 package	ContainerSound
 package	DTS_EXPRESS
-package	DecodedFrame
 package	Demuxed
 package	DemuxedTrack
 package	DownloadState
@@ -1831,7 +1782,6 @@ package	SoftwareSound
 package	SoftwareVideo
 package	SoftwareVideoDecoder
 package	SoftwareVideoStats
-package	SoundCodec
 package	SoundContainer
 package	SoundDecoder
 package	SoundDevice
@@ -1852,7 +1802,6 @@ package	SourceOpener
 package	StorePlan
 package	StoreResource
 package	Stream
-package	StreamLayout
 package	StreamTrack
 package	StreamingFormat
 package	TONE_WAV_LEVEL_DB
@@ -1870,7 +1819,6 @@ package	TsSound
 package	UNKNOWN_US
 package	UnavailableEngine
 package	Unit
-package	VideoCodec
 package	VideoConfig
 package	VideoDecoder
 package	VideoDemuxer
@@ -1954,7 +1902,6 @@ package	decodeWith
 package	decoded
 package	decodedPacket
 package	decoderConfig
-package	decodes
 package	decodesMime
 package	decodesSoundMime
 package	defaultAndroidEngine
@@ -2037,7 +1984,6 @@ package	isEmpty
 package	isEnabled
 package	isHdr
 package	isInPictureInPicture
-package	isKeyFrame
 package	isLive
 package	isLoading
 package	isPlaying
@@ -2146,7 +2092,6 @@ package	port
 package	positionMs
 package	positionText
 package	positionUs
-package	prerollUs
 package	preservesPitch
 package	previous
 package	probe
@@ -2342,8 +2287,6 @@ package	withSoundOutput
 package	write
 package	writeAudio
 package	writeVideo
-package	xiphLace
-package	xiphUnlace
 package	zeroBySample
 package	zeros
 outside	AAC_FREQUENCIES	mp4
@@ -2364,7 +2307,6 @@ outside	Container	software_video::demux
 outside	Container	streaming
 outside	ContainerSound	sound
 outside	DTS_EXPRESS	sound
-outside	DecodedFrame	software_video
 outside	Demuxed	software_video::demux
 outside	DemuxedTrack	software_video::demux
 outside	DownloadsBackend	downloads
@@ -2407,7 +2349,6 @@ outside	POSITION_TICK_MS
 outside	PRELOAD_MS	
 outside	PREVIOUS_RESTARTS_AFTER_MS	
 outside	PcmFormat	export
-outside	PcmFormat	software_video::sound
 outside	PicturePart	engine
 outside	PlaybackEngine	engine
 outside	PlaybackEngineFactory	engine
@@ -2436,7 +2377,6 @@ outside	SoftwareSound	software_video::sound
 outside	SoftwareVideo	software_video
 outside	SoftwareVideoDecoder	software_video
 outside	SoftwareVideoStats	software_video
-outside	SoundCodec	software_video::sound
 outside	SoundContainer	sound
 outside	SoundDecoder	software_video::sound
 outside	SoundDevice	software_video::sound::output
@@ -2456,7 +2396,6 @@ outside	SourceNext	software_video
 outside	SourceOpener	software_video
 outside	StorePlan	streaming
 outside	StoreResource	streaming
-outside	StreamLayout	software_video
 outside	StreamTrack	streaming
 outside	StreamingFormat	streaming
 outside	TONE_WAV_LEVEL_DB	test_engine
@@ -2469,7 +2408,6 @@ outside	TrackConfig	mp4
 outside	TrackRun	mp4
 outside	UNKNOWN_US	software_video::demux
 outside	UnavailableEngine	engine
-outside	VideoCodec	software_video
 outside	VideoDecoder	export
 outside	VideoDemuxer	software_video::demux
 outside	VideoEncoding	export
@@ -2571,8 +2509,6 @@ outside	tracks_of	software_video
 outside	unplayable_sound	engine
 outside	uses_ours	software_video
 outside	uses_ours_for_sound	software_video::sound
-outside	xiph_lace	software_video
-outside	xiph_unlace	software_video
 module	MediaDownload	downloads
 module	Presentation	streaming
 module	Segment	streaming
