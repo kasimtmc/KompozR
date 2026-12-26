@@ -63,6 +63,7 @@ param	on_dispose	onDispose	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
 item	awaitFrame	await_frame	Function	time			None	AwaitFrame	SUSPEND
 item	awaitFrameEnd	await_frame_end	Function	time			None	AwaitFrameEnd	SUSPEND
 item	backgroundWorkInFlight	background_work_in_flight	Function	background			None	usize	
+item	begin	begin	Function	background	BackgroundWork		None	BackgroundWork	
 item	buffered	buffered	Function	channel	Channel		None	Self	
 item	cancel	cancel	Method	channel	Channel		Ref	()	
 item	cancel	cancel	Method	executor	CoroutineScope		Ref	()	
@@ -398,6 +399,7 @@ package	AwaitFrame
 package	AwaitFrameEnd
 package	Background
 package	BackgroundDispatcher
+package	BackgroundWork
 package	BoxFuture
 package	BufferOverflow
 package	Cancelled
