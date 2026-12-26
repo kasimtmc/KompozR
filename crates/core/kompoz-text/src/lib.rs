@@ -77,7 +77,8 @@ pub use input::{
 };
 pub use intl::{Locale, LocaleList};
 pub use line_break::{
-    BreakOpportunity, BrokenLine, LineBreakParams, LineMeasure, LineWidths, TabStops, break_lines, break_opportunities,
+    BreakOpportunity, BrokenLine, HyphenatorMap, LineBreakParams, LineMeasure, LineWidths, PatternHyphenator, TabStops,
+    break_lines, break_opportunities,
 };
 pub use link::{LinkAnnotation, LinkInteractionListener, TextLinkStyles, TtsAnnotation, UrlAnnotation};
 pub use multi_paragraph::{MultiParagraph, MultiParagraphIntrinsics, ParagraphInfo, ParagraphIntrinsicInfo};

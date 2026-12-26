@@ -1,6 +1,6 @@
 //! The hyphenation hook (minikin's Hyphenator, HyphenationType and hyphen edits): what breaking a word at a
-//! hyphenation point does to the two lines. KompozR ships no hyphenation patterns, so `Hyphens.Auto` breaks
-//! nothing more unless a [`Hyphenator`] is given (Android's patterns would plug in here).
+//! hyphenation point does to the two lines, and what hyphenates `Hyphens.Auto` text on a thread — the
+//! [`HyphenatorMap::system`](super::HyphenatorMap::system) of the platform's patterns unless another is installed.
 
 use crate::intl::Locale;
 
@@ -117,14 +117,23 @@ kompoz_runtime::tls::thread_local! {
     static HYPHENATOR: std::cell::RefCell<Option<std::rc::Rc<dyn Hyphenator>>> = const { std::cell::RefCell::new(None) };
 }
 
-/// Installs the hyphenator the paragraph engine hyphenates `Hyphens.Auto` text with on this thread (as Android's
-/// Hyphenator.init installs the system's patterns; KompozR ships none, so there is none until one is installed:
-/// `Hyphens.Auto` then hyphenates nothing). None removes it.
+/// Installs the hyphenator the paragraph engine hyphenates `Hyphens.Auto` text with on this thread, in place of
+/// the [`HyphenatorMap::system`](super::HyphenatorMap::system) (the platform's patterns, as Android's
+/// Hyphenator.init installs the system's). None goes back to it.
 pub fn set_hyphenator(hyphenator: Option<std::rc::Rc<dyn Hyphenator>>) {
     HYPHENATOR.with(|h| *h.borrow_mut() = hyphenator);
 }
 
-/// The hyphenator installed on this thread.
+/// The hyphenator of this thread: the one installed, else the system's map.
 pub fn hyphenator() -> Option<std::rc::Rc<dyn Hyphenator>> {
-    HYPHENATOR.with(|h| h.borrow().clone())
+    HYPHENATOR.with(|h| h.borrow().clone()).or_else(|| Some(std::rc::Rc::new(SystemHyphenator)))
+}
+
+/// The system's map, as a thread's hyphenator.
+struct SystemHyphenator;
+
+impl Hyphenator for SystemHyphenator {
+    fn hyphenate(&self, word: &str, locale: &Locale) -> Vec<(usize, HyphenationType)> {
+        super::HyphenatorMap::system().hyphenate(word, locale)
+    }
 }

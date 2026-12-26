@@ -2301,8 +2301,10 @@ catalog	Https	kompoz_material_icons_extended
 catalog	Hub	kompoz_material_icons_extended
 catalog	HueSlider	kompoz_colorpicker
 catalog	Hvac	kompoz_material_icons_extended
+catalog	HyphenationLocale	kompoz_text
 catalog	HyphenationType	kompoz_text
 catalog	Hyphenator	kompoz_text
+catalog	HyphenatorMap	kompoz_text
 catalog	Hyphens	kompoz_text
 catalog	HyphensScope	kompoz_foundation
 catalog	ICON_DATA	kompoz_pip
@@ -3633,6 +3635,8 @@ catalog	PathParser	kompoz_graphics
 catalog	PathSegment	kompoz_graphics
 catalog	PathStroke	kompoz_graphics
 catalog	Pattern	kompoz_material_icons_extended
+catalog	PatternError	kompoz_text
+catalog	PatternHyphenator	kompoz_text
 catalog	PausableComposition	kompoz_runtime
 catalog	Pause	kompoz_material_icons_extended
 catalog	PauseCircle	kompoz_material_icons_extended
@@ -4549,6 +4553,7 @@ catalog	Share	kompoz_material_icons_core
 catalog	ShareLocation	kompoz_material_icons_extended
 catalog	SharedContentConfig	kompoz_animation
 catalog	SharedFlow	kompoz_coroutines
+catalog	SharedHyphenator	kompoz_text
 catalog	SharedState	kompoz_runtime
 catalog	SharedTransitionDefaults	kompoz_animation
 catalog	SharedTransitionLayout	kompoz_animation
@@ -5813,7 +5818,9 @@ catalog	add	kompoz_foundation
 catalog	add	kompoz_media_engine
 catalog	add	kompoz_navigation3
 catalog	add	kompoz_runtime
+catalog	add	kompoz_text
 catalog	add	kompoz_vico
+catalog	addAlias	kompoz_text
 catalog	addAll	kompoz_navigation
 catalog	addAll	kompoz_navigation3
 catalog	addArc	kompoz_graphics
@@ -8569,6 +8576,7 @@ catalog	hasNoScrollAction	kompoz_test
 catalog	hasOverlaysAt	kompoz_media_effect
 catalog	hasParent	kompoz_test
 catalog	hasPartiallyExpandedState	kompoz_material3
+catalog	hasPatterns	kompoz_text
 catalog	hasPendingInvalidation	kompoz_ui
 catalog	hasPendingWork	kompoz_ui
 catalog	hasPendingWorkBeforeDrawing	kompoz_ui
@@ -8709,6 +8717,7 @@ catalog	httpDate	kompoz_webview
 catalog	hue	kompoz_colorpicker
 catalog	hue	kompoz_graphics
 catalog	hyphenate	kompoz_text
+catalog	hyphenateWord	kompoz_text
 catalog	hyphenator	kompoz_text
 catalog	hyphens	kompoz_foundation
 catalog	i	kompoz_media_engine
@@ -9706,6 +9715,7 @@ catalog	lookaheadScopeCoordinates	kompoz_ui
 catalog	lookaheadScopeCoordinatesOf	kompoz_ui
 catalog	lookaheadSize	kompoz_ui
 catalog	looksLike	kompoz_ui
+catalog	lookup	kompoz_text
 catalog	lookupPrefix	kompoz_resources
 catalog	loop	kompoz_audio_player
 catalog	loop	kompoz_media_engine
@@ -9928,9 +9938,11 @@ catalog	minIntrinsicWidth	kompoz_text
 catalog	minIntrinsicWidth	kompoz_ui
 catalog	minLines	kompoz_foundation
 catalog	minPosition	kompoz_foundation
+catalog	minPrefix	kompoz_text
 catalog	minScale	kompoz_graphics
 catalog	minSize	kompoz_foundation
 catalog	minSize	kompoz_material3
+catalog	minSuffix	kompoz_text
 catalog	minTargetSize	kompoz_scaling
 catalog	minTouchTargetSize	kompoz_material3_adaptive
 catalog	minWidth	kompoz_foundation
@@ -10836,6 +10848,7 @@ catalog	pointerPrecision	kompoz_ui
 catalog	pointerUp	kompoz_ui
 catalog	pointersDown	kompoz_ui
 catalog	points	kompoz_graphics
+catalog	points	kompoz_text
 catalog	policy	kompoz_scaling
 catalog	pollChange	kompoz_media_engine
 catalog	polygon	kompoz_graphics

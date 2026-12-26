@@ -17,6 +17,10 @@ item	Background	Background	Variant	paragraph::paint	TextPaintOp		None	TextPaintO
 param	rect	rect	Rect	none		0
 param	color	color	Color	none		0
 item	Backspace	Backspace	Variant	edit_command	EditCommand		None	EditCommand	
+item	BadHyb	BadHyb	Variant	line_break::patterns	PatternError		None	PatternError	
+param	0	0	String	none		0
+item	BadPattern	BadPattern	Variant	line_break::patterns	PatternError		None	PatternError	
+param	0	0	String	none		0
 item	Balanced	Balanced	Variant	style::line_break	Strategy		None	Strategy	REACHABLE
 item	Bitmap	Bitmap	Variant	draw	GlyphColorKind		None	GlyphColorKind	REACHABLE
 item	Black	Black	Constant	font::weight	FontWeight		None	FontWeight	
@@ -59,6 +63,7 @@ param	identity	identity	Arc<str>	none		0
 param	data	data	Arc<[u8]>	none		0
 param	index	index	u32	none		0
 item	COMBINING_ENCLOSING_KEYCAP	COMBINING_ENCLOSING_KEYCAP	Value	segment			None	char	REACHABLE
+item	Catalan	Catalan	Variant	line_break::patterns	HyphenationLocale		None	HyphenationLocale	
 item	Center	Center	Variant	placeholder	PlaceholderVerticalAlign		None	PlaceholderVerticalAlign	REACHABLE
 item	Center	Center	Variant	style	TextAlign		None	TextAlign	REACHABLE
 item	Center	Center	Constant	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
@@ -223,6 +228,7 @@ item	Normal	Normal	Constant	font::weight	FontWeight		None	FontWeight
 item	Normal	Normal	Variant	style::line_break	Strictness		None	Strictness	REACHABLE
 item	Number	Number	Variant	segment	WordKind		None	WordKind	REACHABLE
 item	OptionalLocal	OptionalLocal	Variant	font::font	FontLoadingStrategy		None	FontLoadingStrategy	
+item	Other	Other	Variant	line_break::patterns	HyphenationLocale		None	HyphenationLocale	
 item	Outline	Outline	Variant	draw	GlyphColorKind		None	GlyphColorKind	REACHABLE
 item	OwnedParagraph	OwnedParagraph	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
 param	0	0	ParagraphStyle	none		0
@@ -262,6 +268,8 @@ item	Placeholder	new	Function	placeholder	Placeholder		None	Placeholder	REACHABL
 param	width	width	TextUnit	none		0
 param	height	height	TextUnit	none		0
 param	placeholder_vertical_align	placeholderVerticalAlign	PlaceholderVerticalAlign	none		0
+item	Polish	Polish	Variant	line_break::patterns	HyphenationLocale		None	HyphenationLocale	
+item	Portuguese	Portuguese	Variant	line_break::patterns	HyphenationLocale		None	HyphenationLocale	
 item	Proportional	Proportional	Constant	style::line_height_style	LineHeightStyleAlignment		None	LineHeightStyleAlignment	REACHABLE
 item	ReplaceWithHyphen	ReplaceWithHyphen	Variant	line_break::hyphenation	EndHyphenEdit		None	EndHyphenEdit	
 item	Right	Right	Variant	style	TextAlign		None	TextAlign	REACHABLE
@@ -293,6 +301,7 @@ param	color	color	Color	none		0
 param	blur_radius	blurRadius	f32	none		0
 item	Simple	Simple	Constant	style::line_break	LineBreak		None	LineBreak	REACHABLE
 item	Simple	Simple	Variant	style::line_break	Strategy		None	Strategy	REACHABLE
+item	Slovenian	Slovenian	Variant	line_break::patterns	HyphenationLocale		None	HyphenationLocale	
 item	Span	Span	Variant	text_style	TextStyleMerge		None	TextStyleMerge	REACHABLE
 param	0	0	&'a SpanStyle	none		0
 item	SpanStyle	SpanStyle	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
@@ -403,6 +412,8 @@ item	Unspecified	Unspecified	Constant	style::line_break	LineBreak		None	LineBrea
 item	Unspecified	Unspecified	Variant	style::line_break	Strategy		None	Strategy	REACHABLE
 item	Unspecified	Unspecified	Variant	style::line_break	Strictness		None	Strictness	REACHABLE
 item	Unspecified	Unspecified	Variant	style::line_break	WordBreak		None	WordBreak	REACHABLE
+item	UnsupportedEncoding	UnsupportedEncoding	Variant	line_break::patterns	PatternError		None	PatternError	
+param	0	0	String	none		0
 item	Url	Url	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
 param	0	0	UrlAnnotation	none		0
 item	Url	Url	Variant	link	LinkAnnotation		None	LinkAnnotation	REACHABLE
@@ -436,6 +447,12 @@ item	Weight	Weight	Constant	font::synthesis	FontSynthesis		None	FontSynthesis
 item	Word	Word	Variant	text_granularity	TextGranularity		None	TextGranularity	REACHABLE
 item	ZERO_WIDTH_JOINER	ZERO_WIDTH_JOINER	Value	segment			None	char	REACHABLE
 item	Zero	Zero	Constant	range	TextRange		None	TextRange	REACHABLE
+item	add	add	Method	line_break::hyphenator_map	HyphenatorMap		Ref	()	
+param	language_tag	languageTag	&str	none		0
+param	hyphenator	hyphenator	SharedHyphenator	none		0
+item	addAlias	add_alias	Method	line_break::hyphenator_map	HyphenatorMap		Ref	()	
+param	from	from	&str	none		0
+param	to	to	&str	none		0
 item	addBullet	add_bullet	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
 param	bullet	bullet	Bullet	none		0
 param	start	start	usize	none		0
@@ -794,10 +811,27 @@ item	fromHtml	from_html_with	Function	html	AnnotatedString		None	AnnotatedString
 param	html	htmlString	&str	none		0
 param	link_styles	linkStyles	Option<TextLinkStyles>	kotlin	null	0
 param	link_interaction_listener	linkInteractionListener	Option<LinkInteractionListener>	kotlin	null	0
+item	fromHyb	from_hyb	Function	line_break::patterns	PatternHyphenator		None	Result<PatternHyphenator, PatternError>	
+param	data	data	impl Into<Arc<[u8]>>	none		0
+param	min_prefix	minPrefix	usize	none		0
+param	min_suffix	minSuffix	usize	none		0
+param	locale	locale	HyphenationLocale	none		0
+item	fromLibhyphen	from_libhyphen	Function	line_break::patterns	PatternHyphenator		None	Result<PatternHyphenator, PatternError>	
+param	dic	dic	&[u8]	none		0
+param	min_prefix	minPrefix	usize	none		0
+param	min_suffix	minSuffix	usize	none		0
+param	locale	locale	HyphenationLocale	none		0
 item	fromName	from_name	Function	font::family	GenericFontFamily		None	Option<GenericFontFamily>	
 param	name	name	&str	none		0
 item	fromTags	from_tags	Function	intl	LocaleList		None	LocaleList	REACHABLE
 param	language_tags	languageTags	&str	none		0
+item	fromTex	from_tex	Function	line_break::patterns	PatternHyphenator		None	Result<PatternHyphenator, PatternError>	
+param	patterns	patterns	&str	none		0
+param	exceptions	exceptions	&str	none		0
+param	alphabet	alphabet	Option<&str>	none		0
+param	min_prefix	minPrefix	usize	none		0
+param	min_suffix	minSuffix	usize	none		0
+param	locale	locale	HyphenationLocale	none		0
 item	fromText	from_text	Function	editing_buffer	EditingBuffer		None	EditingBuffer	
 param	text	text	&str	none		0
 param	selection	selection	TextRange	none		0
@@ -1008,6 +1042,7 @@ param	other	other	&AnnotatedString	none		0
 item	hasLinkAnnotations	has_link_annotations	Method	annotated_string	AnnotatedString		Ref	bool	REACHABLE
 param	start	start	usize	none		0
 param	end	end	usize	none		0
+item	hasPatterns	has_patterns	Method	line_break::patterns	PatternHyphenator		Ref	bool	
 item	hasSameDrawAffectingAttributes	has_same_draw_affecting_attributes	Method	text_style	TextStyle		Ref	bool	REACHABLE
 param	other	other	&TextStyle	none		0
 item	hasSameLayoutAffectingAttributes	has_same_layout_affecting_attributes	Method	span_style	SpanStyle		Ref	bool	REACHABLE
@@ -1033,6 +1068,8 @@ param	width	width	impl FnMut(Range<usize>) -> f32	none		0	FnMut	1	Range<usize>	f
 item	hyphenate	hyphenate	Method	line_break::hyphenation		Hyphenator	Ref	Vec<(usize, HyphenationType)>	
 param	word	word	&str	none		0
 param	locale	locale	&Locale	none		0
+item	hyphenateWord	hyphenate_word	Method	line_break::patterns	PatternHyphenator		Ref	Vec<HyphenationType>	
+param	word	word	&str	none		0
 item	hyphenator	hyphenator	Function	line_break::hyphenation			None	Option<std::rc::Rc<dyn Hyphenator>>	
 item	hyphens	hyphens	Property	paragraph_style	ParagraphStyle		Ref	Hyphens	REACHABLE
 item	hyphens	hyphens	Property	text_style	TextStyle		Ref	Hyphens	REACHABLE
@@ -1214,6 +1251,8 @@ param	locale	locale	&Locale	none		0
 item	localeList	locale_list	Property	span_style	SpanStyle		Ref	Option<LocaleList>	REACHABLE
 item	localeList	locale_list	Property	text_style	TextStyle		Ref	Option<LocaleList>	REACHABLE
 item	logicalRuns	logical_runs	Method	bidi	BidiLine		Ref	Vec<BidiRun>	REACHABLE
+item	lookup	lookup	Method	line_break::hyphenator_map	HyphenatorMap		Ref	SharedHyphenator	
+param	locale	locale	&Locale	none		0
 item	mapAnnotations	map_annotations	Method	annotated_string	AnnotatedString		Ref	AnnotatedString	REACHABLE
 param	transform	transform	impl FnMut(&Range<Annotation>) -> Range<Annotation>	none		0	FnMut	1	&Range<Annotation>	Range<Annotation>		0	0
 item	mapAnnotations	map_annotations	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
@@ -1303,6 +1342,8 @@ item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraph
 item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	f32	REACHABLE
 item	minIntrinsicWidth	min_intrinsic_width	Method	paragraph	Paragraph		Ref	f32	REACHABLE
 item	minIntrinsicWidth	min_intrinsic_width	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	f32	
+item	minPrefix	min_prefix	Method	line_break::patterns	PatternHyphenator		Ref	usize	
+item	minSuffix	min_suffix	Method	line_break::patterns	PatternHyphenator		Ref	usize	
 item	mirroredChar	mirrored_char	Function	bidi			None	Option<char>	REACHABLE
 param	c	c	char	none		0
 item	moved	moved	Method	annotated_string	Range		Ref	Range<T>	REACHABLE
@@ -1364,6 +1405,7 @@ param	rest	rest	f32	none		0
 item	new	new	Function	line_break	TabStops		None	TabStops	REACHABLE
 param	stops	stops	impl IntoIterator<Item = f32>	none		0
 param	increment	increment	f32	none		0
+item	new	new	Function	line_break::hyphenator_map	HyphenatorMap		None	HyphenatorMap	
 item	new	new	Function	link	LinkInteractionListener		None	LinkInteractionListener	REACHABLE
 param	on_click	onClick	impl Fn(&LinkAnnotation) + Send + Sync + 'static	none		0	Fn	1	&LinkAnnotation	()		0	0
 item	new	new	Function	link	TextLinkStyles		None	TextLinkStyles	REACHABLE
@@ -1483,6 +1525,8 @@ param	transformation	transformation	impl FilterText + 'static	none		0
 item	ofDirectory	of_directory	Function	font::collection	FontCollection		None	FontCollection	
 param	dir	dir	impl AsRef<Path>	none		0
 item	ofEnvironment	of_environment	Function	font::collection	FontCollection		None	FontCollection	
+item	ofLanguage	of_language	Function	line_break::patterns	HyphenationLocale		None	HyphenationLocale	
+param	language	language	&str	none		0
 item	ofText	of_text	Function	multi_paragraph	MultiParagraph		None	MultiParagraph	REACHABLE
 param	annotated_string	annotatedString	&AnnotatedString	none		0
 param	style	style	&TextStyle	none		0
@@ -1541,6 +1585,8 @@ param	font	font	FontId	none		0
 item	platformStyle	platform_style	Property	paragraph_style	ParagraphStyle		Ref	Option<PlatformParagraphStyle>	REACHABLE
 item	platformStyle	platform_style	Property	span_style	SpanStyle		Ref	Option<PlatformSpanStyle>	REACHABLE
 item	platformStyle	platform_style	Property	text_style	TextStyle		Ref	Option<PlatformTextStyle>	REACHABLE
+item	points	points	Method	line_break::patterns	PatternHyphenator		Ref	Vec<(usize, HyphenationType)>	
+param	word	word	&str	none		0
 item	pop	pop	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
 item	popTo	pop_to	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
 param	index	index	usize	none		0
@@ -1723,6 +1769,7 @@ param	wanted	wanted	FontWeight	none		0
 param	actual	actual	FontWeight	none		0
 item	system	system	Function	font::collection	FontCollection		None	FontCollection	
 item	system	system	Function	font::resolver_impl	FontFamilyResolverImpl		None	Rc<FontFamilyResolverImpl>	
+item	system	system	Function	line_break::hyphenator_map	HyphenatorMap		None	&'static HyphenatorMap	
 item	tag	tag	Method	font::variation	FontVariationSetting		Ref	[u8; 4]	
 item	tagStr	tag_str	Method	font::feature	FontFeature		Ref	&str	REACHABLE
 item	tagged	tagged	Function	annotated_string	Range		None	Range<T>	REACHABLE
@@ -1880,6 +1927,11 @@ param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1
 item	withWeightAndStyle	with_weight_and_style	Method	font::font	Font		Ref	Font	
 param	weight	weight	FontWeight	none		0
 param	style	style	FontStyle	none		0
+item	withoutPatterns	without_patterns	Function	line_break::patterns	PatternHyphenator		None	PatternHyphenator	
+param	min_prefix	minPrefix	usize	none		0
+param	min_suffix	minSuffix	usize	none		0
+param	locale	locale	HyphenationLocale	none		0
+item	withoutPlatformPatterns	without_platform_patterns	Function	line_break::hyphenator_map	HyphenatorMap		None	HyphenatorMap	
 item	wordBoundary	word_boundary	Function	word_boundary			None	TextRange	REACHABLE
 param	text	text	&str	none		0
 param	offset	offset	usize	none		0
@@ -1898,6 +1950,7 @@ param	text	text	&str	none		0
 param	locale	locale	Option<&Locale>	none		0
 deref	AnnotatedString	BuilderAppend
 deref	AnnotatedString	Saveable
+deref	AppleHyphenator	Hyphenator
 deref	BulletScope	AnnotatedStringBuilder
 deref	FakeBackend	FontBackend
 deref	FakeFontFamilyResolver	FontFamilyResolver
@@ -1906,6 +1959,7 @@ deref	FixedState	StateSource
 deref	FontFamilyResolver	KtClassOf
 deref	FontFamilyResolverImpl	FontFamilyResolver
 deref	HarfrustBackend	FontBackend
+deref	HyphenatorMap	Hyphenator
 deref	Locale	Saveable
 deref	LocaleList	Saveable
 deref	MapOffsets	KtClassOf
@@ -1914,10 +1968,12 @@ deref	MaskMapping	MapOffsets
 deref	ParagraphMeasure	LineMeasure
 deref	ParagraphStyle	BuilderStyle
 deref	ParagraphStyle	Saveable
+deref	PatternHyphenator	Hyphenator
 deref	SpanStyle	BuilderStyle
 deref	SpanStyle	Saveable
 deref	String	BuilderAppend
 deref	SuspendingBuilderStyle	BuilderStyle
+deref	SystemHyphenator	Hyphenator
 deref	TextFieldValue	Saveable
 deref	TextLinkStyles	Saveable
 deref	TextRange	Saveable
@@ -1940,6 +1996,7 @@ fn-bounds	font::resolver		fixed_state	1	T	Clone
 alias	AssetLoader	Rc<dyn Fn(&str) -> Option<FontBytes>>
 alias	AsyncFontLoader	Rc<dyn Fn(&Font, Box<dyn FnOnce(Option<FontBytes>) + Send>)>
 alias	FontBytes	Arc<dyn AsRef<[u8]> + Send + Sync>
+alias	SharedHyphenator	Arc<dyn Hyphenator + Send + Sync>
 thread-safe	PlatformGlyphs
 copy	BaselineShift
 copy	BreakOpportunity
@@ -1961,6 +2018,7 @@ copy	GenericFontFamily
 copy	Glyph
 copy	GlyphColorKind
 copy	GlyphSynthesis
+copy	HyphenationLocale
 copy	HyphenationType
 copy	Hyphens
 copy	LineBreak
@@ -2059,8 +2117,10 @@ package	GlyphColorKind
 package	GlyphRun
 package	GlyphSynthesis
 package	HarfrustBackend
+package	HyphenationLocale
 package	HyphenationType
 package	Hyphenator
+package	HyphenatorMap
 package	Hyphens
 package	INLINE_CONTENT_TAG
 package	LineBreak
@@ -2084,6 +2144,8 @@ package	ParagraphIntrinsicInfo
 package	ParagraphIntrinsics
 package	ParagraphStyle
 package	PasswordVisualTransformation
+package	PatternError
+package	PatternHyphenator
 package	Placeholder
 package	PlaceholderVerticalAlign
 package	PlatformGlyphImage
@@ -2100,6 +2162,7 @@ package	ShapeCacheStats
 package	ShapeRequest
 package	ShapedGlyph
 package	ShapedRun
+package	SharedHyphenator
 package	SpanStyle
 package	StartHyphenEdit
 package	StringTextRangeExt
@@ -2141,6 +2204,8 @@ package	WordKind
 package	WordSegment
 package	WordSegmentFinder
 package	ZERO_WIDTH_JOINER
+package	add
+package	addAlias
 package	addBullet
 package	addLink
 package	addStringAnnotation
@@ -2281,6 +2346,7 @@ package	hasChar
 package	hasComposition
 package	hasEqualAnnotations
 package	hasLinkAnnotations
+package	hasPatterns
 package	hasSameDrawAffectingAttributes
 package	hasSameLayoutAffectingAttributes
 package	hasSameNonLayoutAttributes
@@ -2291,6 +2357,7 @@ package	hasVisualOverflow
 package	height
 package	horizontal
 package	hyphenate
+package	hyphenateWord
 package	hyphenator
 package	infoList
 package	inkRect
@@ -2361,6 +2428,7 @@ package	linkInteractionListener
 package	loadFontFile
 package	localeIsRtl
 package	logicalRuns
+package	lookup
 package	mapAnnotations
 package	mapEachParagraphStyle
 package	matchFamily
@@ -2375,6 +2443,8 @@ package	merge
 package	metrics
 package	min
 package	minIntrinsicWidth
+package	minPrefix
+package	minSuffix
 package	mirroredChar
 package	moved
 package	multiplier
@@ -2403,6 +2473,7 @@ package	placeholders
 package	platformFont
 package	platformGlyphs
 package	platformStyle
+package	points
 package	pop
 package	popTo
 package	position
@@ -2537,11 +2608,13 @@ outside	FontLoadError	font
 outside	FontMatcher	font
 outside	FontRun	shape
 outside	FontRunRequest	shape
+outside	HyphenationLocale	line_break
 outside	HyphenationType	line_break
 outside	Hyphenator	line_break
 outside	Linearity	style
 outside	MapOffsets	input
 outside	Mode	style::line_height_style
+outside	PatternError	line_break
 outside	PlatformGlyphImage	font::platform
 outside	PlatformGlyphMetrics	font::platform
 outside	PlatformGlyphs	font::platform
@@ -2550,6 +2623,7 @@ outside	ShapeCacheStats	shape
 outside	ShapeRequest	shape
 outside	ShapedGlyph	shape
 outside	ShapedRun	shape
+outside	SharedHyphenator	line_break
 outside	StartHyphenEdit	line_break
 outside	Strategy	style::line_break
 outside	Strictness	style::line_break
@@ -2677,6 +2751,7 @@ module	GlyphColorKind	draw
 module	GlyphRun	draw
 module	GlyphSynthesis	draw
 module	HarfrustBackend	shape
+module	HyphenatorMap	line_break
 module	Hyphens	style
 module	INLINE_CONTENT_TAG	annotated_string
 module	LineBreak	style::line_break
@@ -2695,6 +2770,7 @@ module	ParagraphInfo	multi_paragraph
 module	ParagraphIntrinsicInfo	multi_paragraph
 module	ParagraphIntrinsics	paragraph
 module	ParagraphStyle	paragraph_style
+module	PatternHyphenator	line_break
 module	Placeholder	placeholder
 module	PlaceholderVerticalAlign	placeholder
 module	PlatformParagraphStyle	platform_style

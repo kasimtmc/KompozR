@@ -4,6 +4,7 @@
 # <scope> <kind> <name> <parameters> <owner>
 * super AnnotatedString - BuilderAppend
 * super AnnotatedString - Saveable
+* super AppleHyphenator - Hyphenator
 * fn Bullet rrrrddd crates/core/kompoz-text/src/bullet.rs
 * super BulletScope - AnnotatedStringBuilder
 * super FakeBackend - FontBackend
@@ -14,6 +15,7 @@
 * super FontFamilyResolver - KtClassOf
 * super FontFamilyResolverImpl - FontFamilyResolver
 * super HarfrustBackend - FontBackend
+* super HyphenatorMap - Hyphenator
 * fn LineHeightStyle rrd crates/core/kompoz-text/src/style/line_height_style.rs
 * super Locale - Saveable
 * super LocaleList - Saveable
@@ -27,11 +29,13 @@
 * super ParagraphStyle - BuilderStyle
 * super ParagraphStyle - Saveable
 * fn PasswordVisualTransformation d crates/core/kompoz-text/src/visual_transformation.rs
+* super PatternHyphenator - Hyphenator
 * fn SpanStyle dddddddddddddddddd crates/core/kompoz-text/src/span_style.rs
 * super SpanStyle - BuilderStyle
 * super SpanStyle - Saveable
 * super String - BuilderAppend
 * super SuspendingBuilderStyle - BuilderStyle
+* super SystemHyphenator - Hyphenator
 * fn TextFieldValue ddd crates/core/kompoz-text/src/input.rs
 * super TextFieldValue - Saveable
 * fn TextGeometricTransform dd crates/core/kompoz-text/src/style/mod.rs
