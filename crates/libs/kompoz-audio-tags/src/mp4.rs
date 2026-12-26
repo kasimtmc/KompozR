@@ -391,6 +391,7 @@ impl Ilst {
             if edits.field(number).is_none() && edits.field(total).is_none() {
                 continue;
             }
+            // (a number 0 beside a total is iTunes' "no number", read back as none)
             let (n, t) = pair_after(edits, &current, number, total);
             let n = n.as_deref().and_then(crate::model::number).and_then(|v| u16::try_from(v).ok()).unwrap_or(0);
             let t = t.as_deref().and_then(crate::model::number).and_then(|v| u16::try_from(v).ok()).unwrap_or(0);

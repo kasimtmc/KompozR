@@ -63,6 +63,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   in the file each time; the output checked with ffprobe, `flac -t`, `metaflac` and `opusinfo` here. A fuzz target
   (`audio_tags`, group `media`) reads, edits and writes any input; the guide's example (Kotlin and Rust) retitles a
   FLAC and sets its cover.
+- A track or disc number (or total) of 0 is none (Tını's report: an MP3 with a disc total, its disc number removed,
+  was written `TPOS` `0/2` and read back as disc 0). Read: `0/2`, `/2`, `TRACKNUMBER=0`, APEv2's `0/12`, MP4's
+  `trkn`/`disk` number 0, ID3v1.1's track byte 0, a WAV INFO's `0` give no number (a total 0 no total); a setter's 0
+  removes the field. Written, a total without its number: Vorbis comments' `TRACKTOTAL`/`DISCTOTAL` alone
+  (`TOTALTRACKS`/`TOTALDISCS` replaced by them, read too), MP4's number 0 (iTunes' "no number"), ID3v2's and
+  APEv2's own `TRACKTOTAL`/`DISCTOTAL` (`TXXX`, item: `TRCK`/`TPOS`/`Track`/`Disc` are `number[/total]`; read back,
+  removed once the number returns), ID3v1's track byte 0; neither: the field removed. A WAV's INFO `IPRT` (ffmpeg's
+  track, `3/12`) is read beside `ITRK` and updated with it. Tests: each format's four combinations round-tripped,
+  other taggers' `0/…` files read, Tını's steps.
 
 ### The program's own class names before the API's; Java's `ArrayList` constructors (stage 20)
 

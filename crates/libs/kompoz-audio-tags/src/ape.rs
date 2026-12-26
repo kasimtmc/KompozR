@@ -2,7 +2,7 @@
 //! byte for byte but those of the changed fields; written as APEv2 with its header.
 
 use crate::model::{
-    Edits, Fields, Picture, PictureType, RawTag, TagFormat, TagKey, add, add_pair, join_pair, pair_after,
+    Edits, Fields, Picture, PictureType, RawTag, TagFormat, TagKey, add, add_pair, join_pair, pair_after, total_names,
 };
 use crate::text;
 
@@ -112,18 +112,27 @@ impl Tag {
     pub(crate) fn fields(&self) -> Fields {
         let mut f = Fields::new();
         for key in TagKey::ALL {
-            if matches!(key, TagKey::TrackNumber | TagKey::TrackTotal | TagKey::DiscNumber | TagKey::DiscTotal) {
+            if key.is_number() {
                 continue;
             }
             for v in self.values(&keys(key)) {
                 add(&mut f, key, v);
             }
         }
-        if let Some(v) = self.values(&["Track"]).first() {
-            add_pair(&mut f, TagKey::TrackNumber, TagKey::TrackTotal, v);
-        }
-        if let Some(v) = self.values(&["Disc"]).first() {
-            add_pair(&mut f, TagKey::DiscNumber, TagKey::DiscTotal, v);
+        // (`number[/total]`; a total without a number in an item of its own: see `apply`)
+        for (number, total, key) in
+            [(TagKey::TrackNumber, TagKey::TrackTotal, "Track"), (TagKey::DiscNumber, TagKey::DiscTotal, "Disc")]
+        {
+            if let Some(v) = self.values(&[key]).first() {
+                add_pair(&mut f, number, total, v);
+            }
+            for name in total_names(total) {
+                if !f.contains_key(&total)
+                    && let Some(v) = self.values(&[name]).first()
+                {
+                    add(&mut f, total, v.clone());
+                }
+            }
         }
         f
     }
@@ -183,7 +192,7 @@ impl Tag {
     pub(crate) fn apply(&mut self, edits: &Edits) {
         let current = self.fields();
         for (key, values) in &edits.fields {
-            if matches!(key, TagKey::TrackNumber | TagKey::TrackTotal | TagKey::DiscNumber | TagKey::DiscTotal) {
+            if key.is_number() {
                 continue;
             }
             let k = keys(*key);
@@ -193,9 +202,13 @@ impl Tag {
             [(TagKey::TrackNumber, TagKey::TrackTotal, "Track"), (TagKey::DiscNumber, TagKey::DiscTotal, "Disc")]
         {
             if edits.field(number).is_some() || edits.field(total).is_some() {
+                // (`Track` and `Disc` are `number[/total]`: a total without a number is kept in an item
+                // `TRACKTOTAL`/`DISCTOTAL` of its own, as ID3v2's is in a TXXX)
                 let (n, t) = pair_after(edits, &current, number, total);
                 let v: Vec<String> = join_pair(n.as_deref(), t.as_deref()).into_iter().collect();
                 self.set(&[key], key, &v);
+                let alone: Vec<String> = t.filter(|_| n.is_none()).into_iter().collect();
+                self.set(&total_names(total), total_names(total)[0], &alone);
             }
         }
         if let Some(pictures) = &edits.pictures {
@@ -260,5 +273,59 @@ fn keys(key: TagKey) -> Vec<&'static str> {
         TagKey::TrackNumber | TagKey::TrackTotal => vec!["Track"],
         TagKey::DiscNumber | TagKey::DiscTotal => vec!["Disc"],
         k => vec![k.vorbis_name()],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tag(items: &[(&str, &str)]) -> Tag {
+        Tag {
+            items: items
+                .iter()
+                .map(|(k, v)| Item { flags: 0, key: k.to_string(), value: v.as_bytes().to_vec() })
+                .collect(),
+        }
+    }
+
+    fn set_pair(t: &mut Tag, n: Option<&str>, total: Option<&str>) {
+        let mut e = Edits::default();
+        e.fields.insert(TagKey::TrackNumber, n.into_iter().map(str::to_string).collect());
+        e.fields.insert(TagKey::TrackTotal, total.into_iter().map(str::to_string).collect());
+        t.apply(&e);
+    }
+
+    fn texts(t: &Tag) -> Vec<(String, String)> {
+        t.items.iter().map(|i| (i.key.clone(), text::utf8(&i.value))).collect()
+    }
+
+    fn pair(k: &str, v: &str) -> (String, String) {
+        (k.to_string(), v.to_string())
+    }
+
+    #[test]
+    fn a_number_0_reads_as_none_and_a_total_alone_is_an_item_of_its_own() {
+        let f = tag(&[("Track", "0/12"), ("Disc", "/2")]).fields();
+        assert_eq!(f.get(&TagKey::TrackNumber), None);
+        assert_eq!(f[&TagKey::TrackTotal], vec!["12"]);
+        assert_eq!(f.get(&TagKey::DiscNumber), None);
+        assert_eq!(f[&TagKey::DiscTotal], vec!["2"]);
+        let f = tag(&[("TOTALDISCS", "3"), ("Track", "0")]).fields();
+        assert_eq!(f[&TagKey::DiscTotal], vec!["3"]);
+        assert_eq!(f.get(&TagKey::TrackNumber), None);
+
+        let mut t = tag(&[("Title", "a"), ("Track", "3/12")]);
+        set_pair(&mut t, None, Some("12"));
+        assert_eq!(texts(&t), [pair("Title", "a"), pair("TRACKTOTAL", "12")]);
+        let f = t.fields();
+        assert_eq!(f.get(&TagKey::TrackNumber), None);
+        assert_eq!(f[&TagKey::TrackTotal], vec!["12"]);
+        set_pair(&mut t, Some("4"), Some("12"));
+        assert_eq!(texts(&t), [pair("Title", "a"), pair("Track", "4/12")], "the total in `Track`, no item left");
+        set_pair(&mut t, Some("4"), None);
+        assert_eq!(texts(&t), [pair("Title", "a"), pair("Track", "4")]);
+        set_pair(&mut t, None, None);
+        assert_eq!(texts(&t), [pair("Title", "a")]);
     }
 }

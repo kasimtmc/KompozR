@@ -13,7 +13,8 @@ pub enum TagKey {
     Artist,
     Album,
     AlbumArtist,
-    /// The track's number on its disc (its first number: `3` of `3/12`).
+    /// The track's number on its disc (its first number: `3` of `3/12`). A number 0 means none: it is read as
+    /// none and never written (the same for the other three numbers).
     TrackNumber,
     /// How many tracks the disc has (`12` of `3/12`).
     TrackTotal,
@@ -74,6 +75,11 @@ impl TagKey {
             TagKey::ReplayGainAlbumGain => "REPLAYGAIN_ALBUM_GAIN",
             TagKey::ReplayGainAlbumPeak => "REPLAYGAIN_ALBUM_PEAK",
         }
+    }
+
+    /// Whether it is one of the four numbers (track and disc, number and total), whose 0 means none.
+    pub(crate) fn is_number(self) -> bool {
+        matches!(self, TagKey::TrackNumber | TagKey::TrackTotal | TagKey::DiscNumber | TagKey::DiscTotal)
     }
 
     pub(crate) fn is_replay_gain(self) -> bool {
@@ -355,13 +361,19 @@ impl Edits {
 /// The fields' values a format's reader found: each key's values in order.
 pub(crate) type Fields = BTreeMap<TagKey, Vec<String>>;
 
-/// Adds a value to a key's, unless empty.
+/// Adds a value to a key's, unless empty (or, for a number, 0: see [`no_number`]).
 pub(crate) fn add(fields: &mut Fields, key: TagKey, value: impl Into<String>) {
     let v: String = value.into();
     let v = v.trim_end_matches('\0').to_string();
-    if !v.is_empty() {
+    if !v.is_empty() && !(key.is_number() && no_number(&v)) {
         fields.entry(key).or_default().push(v);
     }
+}
+
+/// Whether a track or disc number's (or total's) value says no number: empty, or a number 0 (`0`, `00`, `0/12`'s
+/// `0`: the "unknown number" taggers write beside a total). Read as none, never written.
+pub(crate) fn no_number(value: &str) -> bool {
+    value.trim().is_empty() || number(value) == Some(0)
 }
 
 /// A "3/12" pair's numbers (either may be missing, or not a number: kept as text).
@@ -375,7 +387,7 @@ pub(crate) fn split_pair(value: &str) -> (Option<String>, Option<String>) {
     (a, b)
 }
 
-/// Adds a "3/12" value as a number and a total.
+/// Adds a "3/12" value as a number and a total (`0/12`, `/12`: a total alone; `3/0`: a number alone).
 pub(crate) fn add_pair(fields: &mut Fields, number: TagKey, total: TagKey, value: &str) {
     let (a, b) = split_pair(value);
     if let Some(a) = a {
@@ -403,13 +415,21 @@ pub(crate) fn pair_after(
     (pick(number), pick(total))
 }
 
-/// A pair as text: `3/12`, `3`, `/12`; none for neither.
+/// A pair as the `number[/total]` text ID3v2's `TRCK`/`TPOS` and APEv2's `Track`/`Disc` hold: `3/12`, `3`; none
+/// without a number (a total alone can't be said in it: the caller writes it as its own field).
 pub(crate) fn join_pair(number: Option<&str>, total: Option<&str>) -> Option<String> {
     match (number, total) {
-        (None, None) => None,
+        (None, _) => None,
         (Some(n), None) => Some(n.to_string()),
-        (n, Some(t)) => Some(format!("{}/{t}", n.unwrap_or("0"))),
+        (Some(n), Some(t)) => Some(format!("{n}/{t}")),
     }
+}
+
+/// The names a total has as a field of its own, where the format's `number[/total]` field has no number (ID3v2's
+/// `TXXX`, APEv2's items: named as the Vorbis comments, as other taggers name those free-form fields), the one
+/// written first.
+pub(crate) fn total_names(total: TagKey) -> [&'static str; 2] {
+    if total == TagKey::DiscTotal { ["DISCTOTAL", "TOTALDISCS"] } else { ["TRACKTOTAL", "TOTALTRACKS"] }
 }
 
 /// A number field's value read leniently: its leading digits (`03`, `3 `); none for no number.
@@ -445,8 +465,29 @@ mod tests {
         assert_eq!(split_pair("3"), (Some("3".into()), None));
         assert_eq!(split_pair("/12"), (None, Some("12".into())));
         assert_eq!(join_pair(Some("3"), Some("12")).unwrap(), "3/12");
-        assert_eq!(join_pair(None, Some("12")).unwrap(), "0/12");
+        assert_eq!(join_pair(Some("3"), None).unwrap(), "3");
+        assert_eq!(join_pair(None, Some("12")), None, "a total alone isn't written as `0/12`");
         assert_eq!(join_pair(None, None), None);
+    }
+
+    #[test]
+    fn a_number_0_is_no_number() {
+        let mut f = Fields::new();
+        add_pair(&mut f, TagKey::DiscNumber, TagKey::DiscTotal, "0/2");
+        assert_eq!(f.get(&TagKey::DiscNumber), None);
+        assert_eq!(f[&TagKey::DiscTotal], vec!["2"]);
+        let mut f = Fields::new();
+        add_pair(&mut f, TagKey::TrackNumber, TagKey::TrackTotal, "3/0");
+        assert_eq!(f[&TagKey::TrackNumber], vec!["3"]);
+        assert_eq!(f.get(&TagKey::TrackTotal), None);
+        add(&mut f, TagKey::TrackTotal, "00");
+        add(&mut f, TagKey::DiscNumber, " ");
+        assert_eq!(f.len(), 1);
+        // (a 0 elsewhere is text like any other)
+        add(&mut f, TagKey::Title, "0");
+        assert_eq!(f[&TagKey::Title], vec!["0"]);
+        assert!(no_number("0") && no_number(" 00 ") && no_number(""));
+        assert!(!no_number("1") && !no_number("A1"));
     }
 
     #[test]

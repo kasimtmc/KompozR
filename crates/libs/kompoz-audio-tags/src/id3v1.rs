@@ -118,3 +118,34 @@ impl Tag {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tag(track: u8) -> Tag {
+        let mut bytes = [0u8; 128];
+        bytes[..3].copy_from_slice(b"TAG");
+        bytes[3..6].copy_from_slice(b"abc");
+        bytes[97..104].copy_from_slice(b"comment");
+        bytes[126] = track;
+        bytes[127] = 255;
+        Tag { bytes }
+    }
+
+    #[test]
+    fn a_track_byte_0_is_no_track_and_none_writes_0() {
+        assert_eq!(tag(0).fields().get(&TagKey::TrackNumber), None);
+        assert_eq!(tag(3).fields()[&TagKey::TrackNumber], vec!["3"]);
+        let mut t = tag(3);
+        let mut e = Edits::default();
+        e.fields.insert(TagKey::TrackNumber, Vec::new());
+        t.apply(&e);
+        assert_eq!(t.bytes[126], 0);
+        assert_eq!(t.fields().get(&TagKey::TrackNumber), None);
+        assert_eq!(t.fields()[&TagKey::Comment], vec!["comment"]);
+        e.fields.insert(TagKey::TrackNumber, vec!["7".into()]);
+        t.apply(&e);
+        assert_eq!((t.bytes[125], t.bytes[126]), (0, 7));
+    }
+}
