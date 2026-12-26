@@ -303,6 +303,34 @@ fn background_failures_reach_the_awaiting_coroutine() {
     assert_eq!(*seen.borrow(), ["behind (expected in this test)"]);
 }
 
+/// (stage 20) Work on a thread of its own counts as background work while its `BackgroundWork` lasts: what waits for
+/// the background work (a test's idle, a headless script's frame) waits for it, and it no longer counts once dropped,
+/// on whichever thread.
+fn a_threads_own_work_counts_as_background_work_while_it_lasts() {
+    let (rule, _scope) = scope_rule();
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let before = background_work_in_flight();
+    let work = BackgroundWork::begin();
+    assert_eq!(background_work_in_flight(), before + 1);
+    let d = done.clone();
+    let thread = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(50));
+        d.store(true, std::sync::atomic::Ordering::SeqCst);
+        drop(work);
+    });
+    rule.wait_for_idle();
+    assert!(done.load(std::sync::atomic::Ordering::SeqCst), "idle before the thread's work was done");
+    assert_eq!(background_work_in_flight(), before);
+    thread.join().unwrap();
+    // (two at once, each counted)
+    let (a, b) = (BackgroundWork::begin(), BackgroundWork::begin());
+    assert_eq!(background_work_in_flight(), before + 2);
+    drop(a);
+    assert_eq!(background_work_in_flight(), before + 1);
+    drop(b);
+    assert_eq!(background_work_in_flight(), before);
+}
+
 /// (stage 16 K5) Kotlin's `withContext(Dispatchers.IO) { … }`: a suspending block on a worker (its `delay` waiting there
 /// in real time), its value given back on the UI thread, its failure thrown there; the awaiting coroutine cancelled,
 /// the block is cancelled at its suspension and never goes on.
@@ -2211,6 +2239,7 @@ tests!(
     launched_effect_ticks_and_is_cancelled_on_leave,
     coroutines_give_back_values_and_work_in_the_background,
     background_failures_reach_the_awaiting_coroutine,
+    a_threads_own_work_counts_as_background_work_while_it_lasts,
     with_context_runs_suspending_blocks_on_workers,
     launch_gives_a_job_and_async_a_deferred,
     coroutine_scopes_wait_for_their_children_and_fail_with_them,

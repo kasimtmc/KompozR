@@ -11,6 +11,10 @@
 //!   over undecoded and decoding starts again from it (what Media3's decoder renderers do).
 //! - **Memory**: at most [`AHEAD`] frames wait, each the decoder's pooled planes; a frame dropped or replaced on the
 //!   output goes back to the pool as soon as the renderer lets it go.
+//! - **Waited for**: (stage 20) the first frame after the start or a seek is background work until it is shown (or
+//!   the stream ends first, or the presenter is released): a test's idle and a headless script's next frame wait for
+//!   it ([`kompoz_coroutines::BackgroundWork`]), so a run shows it at the same frame on any machine. Natively only:
+//!   on the web the platform's loop pumps it between frames.
 
 use super::CodedFrame;
 use super::decoder::{DecodedFrame, SoftwareVideoDecoder};
@@ -168,6 +172,8 @@ struct Pipeline {
     /// After a seek: frames before this aren't shown (the last of them kept in case none comes after), and the
     /// first one is shown at once; the seek's number.
     seeking: Option<(i64, u64)>,
+    /// While a seek's (or the start's) first frame isn't shown: background work (see the module docs).
+    first_frame: Option<kompoz_coroutines::BackgroundWork>,
     before_target: Option<DecodedFrame>,
     /// Coded frames are passed over until a key frame (after a seek, an error, or when far behind).
     to_key: bool,
@@ -176,6 +182,9 @@ struct Pipeline {
 
 struct Control {
     seek: Option<(i64, bool, u64)>,
+    /// The seek's first frame as background work, from the seek asked for (on the caller's thread: waited for at
+    /// once) until the pipeline takes it with the seek.
+    seek_work: Option<kompoz_coroutines::BackgroundWork>,
     stop: bool,
     seeks: u64,
 }
@@ -233,12 +242,13 @@ impl SoftwareVideo {
             ended: false,
             ended_told: false,
             seeking: Some((i64::MIN, 0)),
+            first_frame: first_frame_work(),
             before_target: None,
             to_key: true,
             size: None,
         };
         let shared = Arc::new(Shared {
-            control: Mutex::new(Control { seek: None, stop: false, seeks: 0 }),
+            control: Mutex::new(Control { seek: None, seek_work: None, stop: false, seeks: 0 }),
             wake: Condvar::new(),
             pipeline: Mutex::new(Some(pipeline)),
             displayed_us: AtomicI64::new(0),
@@ -263,6 +273,9 @@ impl SoftwareVideo {
         c.seeks += 1;
         let n = c.seeks;
         c.seek = Some((us, exact, n));
+        if c.seek_work.is_none() {
+            c.seek_work = first_frame_work();
+        }
         drop(c);
         self.shared.wake.notify_all();
         n
@@ -277,6 +290,14 @@ impl SoftwareVideo {
     /// The time of the frame on the output, once one is.
     pub fn displayed_us(&self) -> Option<i64> {
         self.shared.has_displayed.load(Ordering::Acquire).then(|| self.shared.displayed_us.load(Ordering::Acquire))
+    }
+
+    /// Whether a first frame (the start's, a seek's) is waited for as background work.
+    #[cfg(test)]
+    pub(crate) fn waits_for_first_frame(&self) -> bool {
+        // (the control's lock, then the pipeline's, as a step takes a seek's work from one to the other)
+        let c = lock(&self.shared.control);
+        c.seek_work.is_some() || lock(&self.shared.pipeline).as_ref().is_some_and(|p| p.first_frame.is_some())
     }
 
     pub fn stats(&self) -> SoftwareVideoStats {
@@ -305,7 +326,11 @@ impl SoftwareVideo {
     /// Stops decoding and lets the decoder, the source and the frames waiting go (the frame on the output stays
     /// until the output is cleared). Nothing is told after it returns.
     pub fn release(&self) {
-        lock(&self.shared.control).stop = true;
+        {
+            let mut c = lock(&self.shared.control);
+            c.stop = true;
+            c.seek_work = None; // (no first frame to wait for any more; the pipeline's goes with it below)
+        }
         self.shared.wake.notify_all();
         if let Some(t) = lock(&self.thread).take() {
             let _ = t.join();
@@ -318,6 +343,12 @@ impl Drop for SoftwareVideo {
     fn drop(&mut self) {
         self.release();
     }
+}
+
+/// The background work of a first frame to show (natively; on the web the platform's loop pumps the presenter
+/// between frames, which a wait for it would hold).
+fn first_frame_work() -> Option<kompoz_coroutines::BackgroundWork> {
+    (!cfg!(target_family = "wasm")).then(kompoz_coroutines::BackgroundWork::begin)
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -354,16 +385,19 @@ fn run(shared: &Shared) {
 
 /// One step: a seek asked for, a frame decoded, the frames due shown. None once stopped.
 fn step(shared: &Shared) -> Option<Next> {
-    let seek = {
-        let mut c = lock(&shared.control);
-        if c.stop {
-            return None;
-        }
-        c.seek.take()
-    };
+    let mut c = lock(&shared.control);
+    if c.stop {
+        return None;
+    }
+    let seek = c.seek.take().map(|seek| (seek, c.seek_work.take()));
+    // (the pipeline's lock taken before the control's is let go: a seek's work goes from one to the other at once)
     let mut guard = lock(&shared.pipeline);
+    drop(c);
     let p = guard.as_mut()?;
-    if let Some((us, exact, n)) = seek {
+    if let Some(((us, exact, n), work)) = seek {
+        if work.is_some() {
+            p.first_frame = work; // (the work of an earlier first frame not shown: done with this one's)
+        }
         p.queue.clear();
         p.before_target = None;
         p.decoder.reset();
@@ -475,7 +509,9 @@ impl Pipeline {
                     Some(f) => f,
                     None => {
                         self.seeking = None;
-                        return self.tell_end();
+                        let told = self.tell_end();
+                        self.first_frame = None; // (nothing to show: the end told first)
+                        return told;
                     }
                 },
                 None => return false,
@@ -485,6 +521,7 @@ impl Pipeline {
             let pts_us = first.pts_us;
             self.show(first, shared);
             (self.events)(PresenterEvent::Shown { pts_us, seek: n });
+            self.first_frame = None; // (on the output, its events told: no longer waited for)
             return true;
         }
         let Some(now) = self.clock.now_us() else { return false };

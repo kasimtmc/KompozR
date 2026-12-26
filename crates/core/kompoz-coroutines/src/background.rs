@@ -117,9 +117,38 @@ pub fn run_in_background(work: impl FnOnce() + Send + 'static) {
     p.ready.notify_one();
 }
 
-/// How much background work is running or waiting (what a test waits for).
+/// How much background work is running or waiting (what a test waits for, and a headless script's next frame): the
+/// workers' ([`run_in_background`]) and what threads of their own do while a [`BackgroundWork`] of theirs lasts.
 pub fn background_work_in_flight() -> usize {
     IN_FLIGHT.load(Ordering::Acquire)
+}
+
+/// (stage 20) Work a thread of its own does that counts as background work while this lasts
+/// ([`background_work_in_flight`]), as the workers' does: a media opened, its first picture decoded. A test's
+/// `wait_for_idle` and a headless script's frames wait for it in real time, so what it brings is there at the same
+/// frame however long the machine takes. Begun with [`BackgroundWork::begin`], done when dropped. Only for work that
+/// ends by itself: what runs for as long as something plays is not waited for.
+#[must_use = "the work is done when this is dropped"]
+pub struct BackgroundWork(());
+
+impl BackgroundWork {
+    /// Background work begun (counted until this is dropped).
+    pub fn begin() -> BackgroundWork {
+        IN_FLIGHT.fetch_add(1, Ordering::AcqRel);
+        BackgroundWork(())
+    }
+}
+
+impl Drop for BackgroundWork {
+    fn drop(&mut self) {
+        IN_FLIGHT.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
+impl std::fmt::Debug for BackgroundWork {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("BackgroundWork")
+    }
 }
 
 struct Shared<T> {

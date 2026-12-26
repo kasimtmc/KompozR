@@ -449,6 +449,48 @@ fn frames_are_paced_on_the_displays_beat() {
     assert!(ran.get());
 }
 
+/// (stage 20) A script in virtual time holds its next frame, in real time, while background work is in flight (a
+/// media opening on a thread of its own, an image read): no frame meanwhile, its virtual time unmoved, so what the
+/// work brings lands at the same frame however long it takes; the frames go on once it is done. In real time
+/// (`realtime`) nothing is held.
+fn a_scripts_frames_wait_for_background_work() {
+    let seen = Rc::new(Cell::new(-1));
+    let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", "wait 20;quit")]), 100.0, 100.0, counter(&seen));
+    core.frame(None);
+    core.frame(None);
+    let time = |core: &AppCore<TestPlatform>| core.host().unwrap().frame_time();
+    let before = time(&core);
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let work = kompoz_coroutines::BackgroundWork::begin();
+    for _ in 0..5 {
+        assert!(core.frame(None).busy, "held, to be called again");
+    }
+    assert_eq!(time(&core), before, "no frame while the work runs");
+    let d = done.clone();
+    let thread = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        d.store(true, std::sync::atomic::Ordering::SeqCst);
+        drop(work);
+    });
+    // (the frames called on, as the platform's loop does: the next one comes once the work is done)
+    while time(&core) == before {
+        core.frame(None);
+    }
+    assert!(done.load(std::sync::atomic::Ordering::SeqCst), "a frame before the work was done");
+    assert_eq!(time(&core), before + 16_666_667, "the next frame at the next virtual time");
+    thread.join().unwrap();
+    // In real time a script's frames don't wait.
+    let mut real =
+        started(TestPlatform::new(&[("KOMPOZ_SCRIPT", "realtime;wait 20;quit")]), 100.0, 100.0, counter(&seen));
+    real.frame(None);
+    let work = kompoz_coroutines::BackgroundWork::begin();
+    let at = time(&real);
+    std::thread::sleep(std::time::Duration::from_millis(2));
+    real.frame(None);
+    assert_ne!(time(&real), at, "a frame in real time with the work in flight");
+    drop(work);
+}
+
 /// A target recording drops.
 struct Drops(Log);
 
@@ -1841,6 +1883,7 @@ fn main() {
         ),
         ("the_saved_state_goes_to_its_file_and_comes_back", the_saved_state_goes_to_its_file_and_comes_back),
         ("frames_are_paced_on_the_displays_beat", frames_are_paced_on_the_displays_beat),
+        ("a_scripts_frames_wait_for_background_work", a_scripts_frames_wait_for_background_work),
         ("the_platforms_events_are_the_hosts_input", the_platforms_events_are_the_hosts_input),
         ("the_title_bar_frames_the_content_and_asks_the_window", the_title_bar_frames_the_content_and_asks_the_window),
         ("metrics_are_read_once_before_the_next_input_or_frame", metrics_are_read_once_before_the_next_input_or_frame),

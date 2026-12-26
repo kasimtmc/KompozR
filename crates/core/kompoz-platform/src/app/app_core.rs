@@ -80,6 +80,10 @@ pub struct Next {
 /// Frames of a script in virtual time: 60 a second.
 const SCRIPT_FRAME_NS: i64 = 16_666_667;
 
+/// (stage 20) How long a script in virtual time holds its next frame for background work at most (real time): ten
+/// seconds, a loaded machine's slowest image or media opening many times over.
+const BACKGROUND_WAIT_NS: i64 = 10_000_000_000;
+
 /// A popup's first moments (ns), in which its focus lost is the opening click's (the tray icon taking the focus back
 /// to the panel) and doesn't close it (300 ms).
 const POPUP_OPENING_GRACE: u64 = 300_000_000;
@@ -228,6 +232,10 @@ pub struct AppCore<P: Platform> {
     script_out: Vec<(String, String)>,
     /// The app's virtual clock while its script runs: a window's frames are at its times (none: its own clock).
     virtual_clock: Option<i64>,
+    /// (stage 20) Since when (the platform's clock) a script in virtual time has held its next frame for the
+    /// background work in flight; and whether it gave up waiting (it waits again once that work is all done).
+    background_wait: Option<i64>,
+    background_wait_over: bool,
     /// A `Window`'s icon given to the platform once.
     icon_told: bool,
     /// Frames so far.
@@ -388,6 +396,8 @@ impl<P: Platform> AppCore<P> {
             exit_wake: Rc::default(),
             script_out: Vec::new(),
             virtual_clock: None,
+            background_wait: None,
+            background_wait_over: false,
             icon_told: false,
             frames: 0,
             display,
@@ -1868,6 +1878,42 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
+    /// (stage 20) Whether a script in virtual time holds its next frame for KompozR's background work in flight (an
+    /// image read, a font found, a media opened and its first picture decoded: `background_work_in_flight`), waited
+    /// for in real time as a test's `wait_for_idle` waits for it, its virtual time unmoved meanwhile: what that work
+    /// brings is there at the same frame each run, however long the machine takes (a loaded one's threads late). At
+    /// most [`BACKGROUND_WAIT_NS`] at a time: past that the script goes on, said once, and waits again once the work
+    /// in flight is all done. Not on the web, whose background work runs as the dispatcher does (in the frames).
+    fn holds_for_background_work(&mut self) -> bool {
+        if cfg!(all(target_family = "wasm", target_os = "unknown"))
+            || !self.script.running()
+            || self.script.realtime
+            || self.virtual_clock.is_some()
+            || kompoz_coroutines::background_work_in_flight() == 0
+        {
+            self.background_wait = None;
+            if kompoz_coroutines::background_work_in_flight() == 0 {
+                self.background_wait_over = false;
+            }
+            return false;
+        }
+        if self.background_wait_over {
+            return false;
+        }
+        let now = self.platform.now();
+        let since = *self.background_wait.get_or_insert(now);
+        if now - since > BACKGROUND_WAIT_NS {
+            self.background_wait = None;
+            self.background_wait_over = true;
+            self.logf(&format!(
+                "kompoz: script: background work still running after {} s; the script goes on without it",
+                BACKGROUND_WAIT_NS / 1_000_000_000
+            ));
+            return false;
+        }
+        true
+    }
+
     /// Frame phases are timed (`KOMPOZ_PROFILE`, `KOMPOZ_FRAME_TIMES`).
     fn timing(&self) -> bool {
         self.flags.profile || self.flags.frame_times
@@ -1883,6 +1929,12 @@ impl<P: Platform> AppCore<P> {
         }
         if self.holds_script() && self.render_behind() {
             return Next { busy: true, wake_at: None, quit: false }; // (its next step once the render thread took it)
+        }
+        if self.holds_for_background_work() {
+            // (no frame, its virtual time unmoved: the work given a moment of real time)
+            #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            return Next { busy: true, wake_at: None, quit: false };
         }
         let frame_start = self.now();
         self.frames += 1;
