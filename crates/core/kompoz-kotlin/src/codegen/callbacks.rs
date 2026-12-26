@@ -99,8 +99,19 @@ fn kt_binds(b: index::Base, trait_items: &[&index::Item], kt: &TokenStream, bind
             for w in text.split(|c: char| !c.is_alphanumeric() && c != '_') {
                 let std = matches!(
                     w,
-                    "Self" | "Option" | "Result" | "String" | "Vec" | "Box" | "Rc" | "Arc" | "Fn" | "FnMut" | "FnOnce"
-                        | "Pin" | "Future"
+                    "Self"
+                        | "Option"
+                        | "Result"
+                        | "String"
+                        | "Vec"
+                        | "Box"
+                        | "Rc"
+                        | "Arc"
+                        | "Fn"
+                        | "FnMut"
+                        | "FnOnce"
+                        | "Pin"
+                        | "Future"
                 );
                 if w.starts_with(char::is_uppercase) && !std && !binds.contains_key(w) {
                     names.push(w.to_string());

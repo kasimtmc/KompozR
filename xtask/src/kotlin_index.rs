@@ -2357,10 +2357,9 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                         // ((stage 20) a class whose struct is one of its supertypes, its other name: `open class
                         // LinkedHashMap<K, V>(…) : MutableMap<K, V>`, a `MutableMap` its constructor functions make)
                         let (rest, supertype) = match rest.rsplit_once(") : ") {
-                            Some((head, sup)) => (
-                                format!("{head})"),
-                                Some(sup.split(['<', ' ']).next().unwrap_or(sup).to_string()),
-                            ),
+                            Some((head, sup)) => {
+                                (format!("{head})"), Some(sup.split(['<', ' ']).next().unwrap_or(sup).to_string()))
+                            }
                             None => (rest.to_string(), None),
                         };
                         let value = match supertype {

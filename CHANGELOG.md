@@ -197,6 +197,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   before it is sent. Tests: the gstreamer player's stream tests (the variant test plays on after that last step).
 - Tests: the Wayland connection test's fake compositor names itself in the protocol error it sends (libwayland
   prints it to stderr: `wl_surface#4: error 5: …` read as a real explicit-sync fault).
+- GStreamer: no open stuck for good as a stream's type is found — urisourcebin, raised to PAUSED by the opening
+  thread, could meet in its walk over its children the parsebin its typefind thread had just added for the type it
+  found, and take its state lock first: parsebin's activation then pulls from typefind (pausing its task: its
+  stream lock, held by the typefind thread) while the typefind thread waited for parsebin's state lock (a
+  1-in-10 hang of the gstreamer_player suite's `audio_effects_change_the_sound_and_its_level`, inside GStreamer
+  alone). A typefind of a pipeline now makes known the type it finds (`have-type`'s emission hook, before the bins'
+  handlers) only once a change of the pipeline's state up running on another thread has returned: the player's
+  open, its play and pause, the thumbnail's preroll. Tests: the gate's (a typefind's type held while a change up
+  runs, given once it returns, the gate open after a change that fails), the gstreamer player suite run in a loop.
 
 ### The program's own class names before the API's; Java's collection constructors (stage 20)
 
@@ -220,9 +229,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   collection (the sets) or of a map (the maps) —, typed by written type arguments, a declared type or what they
   copy. In the runtime they take `impl HashSetArgs<T>` (`LinkedHashSetArgs`, `HashMapArgs<K, V>`,
   `LinkedHashMapArgs`) as Kotlin's overloads. Choosing an overload: numbers each of their parameter's kind first
-  (`HashMap(16, 0.75f)` the load factor's one), and a map is never an `Int` capacity. (`LinkedHashMap`'s
-  `accessOrder` form isn't there: Kotlin/JVM's only, it needs a map kept in access order.) Tests: the runtime's
+  (`HashMap(16, 0.75f)` the load factor's one), and a map is never an `Int` capacity. Tests: the runtime's
   constructors, the `hash_collection_constructors` golden, the umbrella's `kotlin_collections_live`.
+- Kotlin syntax: Java's access-ordered `LinkedHashMap(initialCapacity, loadFactor, accessOrder = true)` — its
+  entries in the order they were last used (`get`, `put`, `getOrPut`; `containsKey` and an entry's `setValue` are
+  no use), the least recently used first — and the LRU cache idiom, a subclass overriding `removeEldestEntry`:
+  `object : LinkedHashMap<K, V>(16, 0.75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K,
+  V>?) = size > N }` or `class Cache(…) : LinkedHashMap<K, V>(…) { … }`, asked after each new entry (as Java asks
+  it), the eldest removed when it says so, `this` the map. In the runtime `LinkedHashMapArgs` takes `(i32, f32,
+  bool)`, and a subclass is `MutableMap::linked(initial_capacity, load_factor, access_order, callbacks)` of a
+  `LinkedHashMapCallbacks<K, V>` (`linked_with_load_factor`, `linked_with_capacity`, `linked_empty` its other
+  constructors'). The front end names a base of kt's (its trait, its struct, the kt types of its methods) by their
+  kt paths, and gives an override's Java-nullable parameter (`eldest: …?`) the value the Rust method always has.
+  Tests: the runtime's access order and eviction, the `linked_hash_map_access_order` golden, the umbrella's
+  `kotlin_collections_live` (an object and a class of their own, as Android's LRU caches write them).
 - Kotlin syntax: a generic nested class made by its outer class's name (`fun outer() = Holder.Slot(1)`) is of the
   type arguments its arguments tell (`HolderSlot<i32>`) or the ones written (`Holder.Slot<Long>(2L)`), as it is
   inside its outer class. Tests: the `own_class_names` golden, the umbrella's `kotlin_hierarchy`.
