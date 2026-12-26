@@ -69,9 +69,10 @@ internal class KompozInputDevices(private val view: KompozView) : InputManager.I
         if (configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_YES) keyboard = false
         val packages = view.context.packageManager
         val uiMode = configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+        // (far: a TV, Compose's `isTvDevice()` — FEATURE_LEANBACK alone, what its UiMediaScope and its Android
+        // LocalBringIntoViewSpec read: the pivot follows it)
         val distance = when {
-            uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
-                packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> 2
+            packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> 2
             uiMode == Configuration.UI_MODE_TYPE_CAR ||
                 packages.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) -> 1
             else -> 0
