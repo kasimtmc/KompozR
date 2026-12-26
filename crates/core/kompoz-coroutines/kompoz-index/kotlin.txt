@@ -74,8 +74,6 @@ item	channel	channel	Method	channel	ProducerScope		Ref	Channel<T>
 item	close	close	Method	channel	Channel		Ref	bool	
 item	close	close	Method	channel	ProducerScope		Ref	bool	
 item	closed	closed	Function	channel	ChannelResult		None	ChannelResult<T>	
-item	collect	collect	Method	flow	Flow		Ref	BoxFuture	SUSPEND
-param	on_value	onValue	impl FnMut(T) + 'static	none		0	FnMut	1	T	()		0	0
 item	collect	collect_async	Method	flow	Flow		Ref	BoxFuture	SUSPEND
 param	on_value	collector	impl FnMut(T) -> Fut + 'static	none		0	FnMut	1	T	()		1	0
 item	collect	collect_async	Method	hot		AsFlow	Ref	BoxFuture	SUSPEND

@@ -769,7 +769,11 @@ pub fn signature_help(doc: &Doc, offset: usize) -> Option<Json> {
     for i in api {
         let (label, ranges) = item_signature_parts(i);
         let names = i.params.iter().map(|p| p.kotlin.to_string()).collect();
-        let mut json = signature_json(&label, &ranges, Some(crate::kotlin::api_markdown(i, false, false, None, None)));
+        let mut json = signature_json(
+            &label,
+            &ranges,
+            Some(crate::kotlin::api_markdown(i, false, crate::kotlin::Samples::None, None, None)),
+        );
         // ((stage 20) each parameter's description, where the documentation has one)
         if let (Some(docs), Some(params)) = (index::docs_of(i), json.entry("parameters").array_mut()) {
             for (j, p) in params.iter_mut().zip(i.params) {

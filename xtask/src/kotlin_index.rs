@@ -1808,11 +1808,12 @@ fn interface_supertypes(items: &[KItem], impls: &BTreeSet<(String, String)>, der
 /// another crate's item, or Rust's form of what Kotlin has as overloads. kompoz-test's one-line `Text` (the lower
 /// crates' tests' stand-in) is Material's `Text` in Kotlin (stage 12's D9: Compose's `Text` is material3's, 14 sp
 /// outside a `MaterialTheme`). A flow's plain `collect` (WP5): Kotlin's `collect` takes a suspending collector,
-/// `collect_async` (doc-lined `collect`). (stage 20) `Arrangement`'s spaced and aligned arrangements of either
+/// `collect_async` (doc-lined `collect`), `Flow`'s and `AsFlow`'s. (stage 20) `Arrangement`'s spaced and aligned arrangements of either
 /// axis's alignment (`spaced_by_aligned<L>`, `aligned<L>`): Kotlin's are Compose's overloads by the alignment's
 /// type, `spacedBy(space, alignment: Alignment.Horizontal): Arrangement.Horizontal` and the vertical one.
 const NOT_KOTLIN: &[(&str, &str, &str)] = &[
     ("kompoz_test", "", "Text"),
+    ("kompoz_coroutines", "Flow", "collect"),
     ("kompoz_coroutines", "", "collect"),
     ("kompoz_foundation", "Arrangement", "spaced_by_aligned"),
     ("kompoz_foundation", "Arrangement", "aligned"),

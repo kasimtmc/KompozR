@@ -2426,10 +2426,10 @@ impl Gen<'_, '_> {
                     let many = matches!(rhs_ty.read_only().unwrap_or(rhs_ty), Ty::List(_) | Ty::Set(_) | Ty::Range(_));
                     let b = if many { self.expr(rhs).ts } else { self.value(rhs) };
                     let ts = match (op, many) {
-                        (BinaryOp::Add, true) => quote_spanned!(span=> #kt::KtSetExt::plus(&#a, &#b)),
-                        (BinaryOp::Add, false) => quote_spanned!(span=> #kt::KtSetExt::plus_element(&#a, #b)),
-                        (_, true) => quote_spanned!(span=> #kt::KtSetExt::minus(&#a, &#b)),
-                        _ => quote_spanned!(span=> #kt::KtSetExt::minus_element(&#a, #b)),
+                        (BinaryOp::Add, true) => quote_spanned!(span=> #kt::KtSetExt::set_plus(&#a, &#b)),
+                        (BinaryOp::Add, false) => quote_spanned!(span=> #kt::KtSetExt::set_plus_element(&#a, #b)),
+                        (_, true) => quote_spanned!(span=> #kt::KtSetExt::set_minus(&#a, &#b)),
+                        _ => quote_spanned!(span=> #kt::KtSetExt::set_minus_element(&#a, #b)),
                     };
                     return Out::plain(ts, ty);
                 }

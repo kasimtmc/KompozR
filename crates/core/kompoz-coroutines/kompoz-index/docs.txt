@@ -47,7 +47,6 @@ doc	channel	ProducerScope	channel	The channel it sends to (Kotlin's `channel`).
 doc	channel	Channel	close	No more sends; what is in it is still received. False if it was closed already.
 doc	channel	ProducerScope	close	No more sends (Kotlin's `close()`).
 doc	channel	ChannelResult	closed	Closed (Kotlin's `ChannelResult.closed(cause)`; a closed channel has no cause here).
-doc	flow	Flow	collect	Calls `onValue` with each value, until the flow ends (or the collecting coroutine is cancelled).
 doc	flow	Flow	collect_async	The same with a suspending `collector`: the producer waits until it is done with each value. Kotlin's `collect { … }` (its collector is a suspending function: the Kotlin syntax's `collect` is this one; WP5).
 doc	hot		collect_async	`Flow.collect`.
 doc	compose	Flow	collect_as_confined_state	`collectAsState` of values that needn't be `Send` or `Sync` (Compose's `collectAsState(initial)` of any value: navigation's back stack entries): the state confined to this thread (see `MutableState.newConfined`).

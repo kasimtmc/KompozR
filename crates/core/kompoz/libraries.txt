@@ -157,7 +157,8 @@ none Sealed
 # only <name> <crate>
 # (a name several crates' packages have that only this crate's prelude has as a Rust item of that name: the others'
 # Kotlin name is another Rust one's — Material 3's `WindowSizeClass` is `Material3WindowSizeClass` —; Kotlin files keep
-# naming theirs by their imports)
+# naming theirs by their imports, a wildcard's too: `import dev.kompozr.material3.*` makes `WindowWidthSizeClass`
+# Material 3's, as Compose's `windowsizeclass` import does)
 only WindowHeightSizeClass kompoz_material3_adaptive
 only WindowSizeClass kompoz_material3_adaptive
 only WindowWidthSizeClass kompoz_material3_adaptive

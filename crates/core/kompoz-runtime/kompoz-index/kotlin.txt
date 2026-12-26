@@ -1445,14 +1445,8 @@ item	minus	minus	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	elements	elements	&O	none		0
 item	minus	minus	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
 param	key	key	Self::K	none		0
-item	minus	minus	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
-param	elements	elements	&O	none		0
 item	minusElement	minus_element	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	element	element	Self::Item	none		0
-item	minusElement	minus_element	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
-param	element	element	Self::Item	none		0
-item	minusKeys	minus_keys	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
-param	keys	keys	&O	none		0
 item	minute	minute	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
 item	minutes	minutes	Method	kt::math		KtNumber	Value	Duration	REACHABLE
 field	monotonicMillis	monotonic_millis	clock	ClockSource	fn() -> f64
@@ -1645,18 +1639,10 @@ item	plus	plus	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	elements	elements	&O	none		0
 item	plus	plus	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
 param	pair	pair	(Self::K, Self::V)	none		0
-item	plus	plus	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
-param	elements	elements	&O	none		0
 item	plusDays	plus_days	Method	kt::java_time	LocalDate		Ref	LocalDate	REACHABLE
 param	days	days	i64	none		0
 item	plusElement	plus_element	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	element	element	Self::Item	none		0
-item	plusElement	plus_element	Method	kt::collections		KtSetExt	Ref	KtSet<Self::Item>	REACHABLE
-param	element	element	Self::Item	none		0
-item	plusMap	plus_map	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
-param	map	map	&O	none		0
-item	plusPairs	plus_pairs	Method	kt::collections		KtMapExt	Ref	KtMap<Self::K, Self::V>	REACHABLE
-param	pairs	pairs	&O	none		0
 item	postDec	post_dec	Function	kt::delegate			None	D::Value	REACHABLE
 param	delegate	delegate	&D	none		0
 item	postInc	post_inc	Function	kt::delegate			None	D::Value	REACHABLE
@@ -2627,7 +2613,6 @@ fn-bounds	kt::collections		min_of	1	R	PartialOrd
 fn-bounds	kt::math		min_of	1	T	PartialOrd
 fn-bounds	kt::collections		min_of_or_null	1	R	PartialOrd
 fn-bounds	kt::collections		minus	1	O	KtIterable<Item = Self::Item>
-fn-bounds	kt::collections		minus_keys	1	O	KtIterable<Item = Self::K>
 fn-bounds	collections		mutable_confined_state_list_of	1	T	Clone
 fn-bounds	collections		mutable_confined_state_map_of	2	K	Ord + Clone	V	Clone
 fn-bounds	state		mutable_confined_state_of	1	T	PartialEq + Clone
@@ -2647,8 +2632,6 @@ fn-bounds	kt::range		ordered_contains	1	T	PartialOrd
 fn-bounds	kt::range		ordered_is_empty	1	T	PartialOrd
 fn-bounds	local	KompozitionLocalContext	peek	1	T	Clone
 fn-bounds	kt::collections		plus	1	O	KtIterable<Item = Self::Item>
-fn-bounds	kt::collections		plus_map	1	O	KtMapLike<K = Self::K, V = Self::V>
-fn-bounds	kt::collections		plus_pairs	1	O	KtIterable<Item = (Self::K, Self::V)>
 fn-bounds	kt::delegate		post_dec	1	D	KtMutableDelegate
 fn-bounds	kt::delegate		post_inc	1	D	KtMutableDelegate
 fn-bounds	kt::math		pow	1	F	KtFloat

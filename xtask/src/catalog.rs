@@ -1217,7 +1217,7 @@ pub mod prelude {
 
     #[test]
     fn kotlin_modules_are_those_an_import_may_name() {
-        let text = "kompoz-kotlin-index 1.1
+        let text = "kompoz-kotlin-index 1.2
 crate\tkompoz_material3
 item\tPullToRefreshBox\tPullToRefreshBox\tFunction\tpulltorefresh\t\t\tNone\t()\tKOMPOZABLE|REACHABLE
 item\tHorizontalMultiBrowseCarousel\tHorizontalMultiBrowseCarousel\tFunction\tcarousel::carousel\t\t\tNone\t()\t

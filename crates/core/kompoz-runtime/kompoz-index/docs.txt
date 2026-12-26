@@ -463,7 +463,6 @@ doc	kt::math		min_of	Kotlin's `minOf(a, b)`: the lesser (a NaN wins; on a tie th
 doc	kt::java_util	Calendar	minimal_days_in_first_week	The days the year's first week needs (Java's `getMinimalDaysInFirstWeek`): 1, or 4 for ISO's weeks.
 doc	kt::collections		minus	Kotlin: `minus(elements: Iterable<T>): List<T>` (`list - other`: every element of the other left out)
 doc	kt::collections		minus_element	Kotlin: `minus(element: T): List<T>` (`list - element`: the first equal one left out)
-doc	kt::collections		minus_keys	(stage 20) The map without the keys' entries. Kotlin: `minus(keys: Iterable<K>): Map<K, V>` (`map - listOf(k)`)
 doc	kt::java_time	ZonedDateTime	minute	The minute (Java's `getMinute`, Kotlin's `minute`).
 doc	clock	ClockSource	monotonic_millis	The monotonic clock (`performance.now()`: since the page's time origin, never going back).
 doc	clock		monotonic_nanos	The monotonic clock's reading in nanoseconds since its origin (Java's `System.nanoTime`: only differences mean something).
@@ -549,8 +548,6 @@ doc	kt::collections		plus	Kotlin: `plus(elements: Iterable<T>): List<T>` (`list 
 doc	kt::java_time	LocalDate	plus_days	`days` days later (Java's `plusDays`).
 param	days	days later (Java's `plusDays`)
 doc	kt::collections		plus_element	Kotlin: `plus(element: T): List<T>` (`list + element`)
-doc	kt::collections		plus_map	(stage 20) The map with another's entries, the other's value where both have a key. Kotlin: `plus(map: Map<out K, V>): Map<K, V>` (`map + other`)
-doc	kt::collections		plus_pairs	(stage 20) The map with the pairs as entries, a later pair's value where a key is there. Kotlin: `plus(pairs: Iterable<Pair<K, V>>): Map<K, V>` (`map + listOf(k to v)`)
 doc	kt::delegate		post_dec	`x--` on a delegated `var`, as a value: the old value.
 doc	kt::delegate		post_inc	`x++` on a delegated `var`, as a value: the old value (the delegate set to the next).
 doc	kt::delegate		pre_dec	`--x` on a delegated `var`, as a value: the new value.
@@ -856,7 +853,7 @@ type	kt::collections	KtMapLike	What Kotlin's `Map` functions (`KtMapExt`) read: 
 type	kt::collections	KtMutableList	Kotlin's `MutableList` functions, on a `Vec` (a `SnapshotStateList` has them itself, taking `&self`). `Vec`'s own `remove(index)` comes first in a method call: Kotlin's `remove(element)` is `KtMutableList.remove(list, x)`.
 type	kt::collections	KtPair	A pair's parts by Kotlin's names (`pair.first`, `pair.second`; a triple's `third`).
 type	kt::collections	KtSet	Kotlin's `Set` (`setOf`, a `LinkedHashSet`): unique elements in the order they were added; equal to another with the same elements in any order. Asks only `PartialEq` of them (a set is small in a UI; floats and data classes go in).
-type	kt::collections	KtSetExt	(stage 20) Kotlin's `Set` operators `plus` and `minus` over anything `KtIterable`: a new read-only set (a `Set`'s `+` is a set, a `List`'s a list — `KtList.plus`). Not in `ext`: the generated code names it, a list's methods of the same names being `KtList`'s.
+type	kt::collections	KtSetExt	(stage 20) Kotlin's `Set` operators `plus` and `minus` over anything `KtIterable`: a new read-only set (a `Set`'s `+` is a set, a `List`'s a list — `KtList.plus`). The generated code calls them by path for a set's `+` and `-` (`KtSetExt.setPlus(a, b)`): their names aren't `KtList`'s, which a glob import of `kt` brings into scope beside them, and Kotlin calls them only as operators (hidden from its index).
 type	kt::collections	KtTriple	A triple's `third`.
 type	kt::delegate	KtDelegate	What `val x by d` reads: `d.getValue()` (Kotlin's `getValue` operator), each time `x` is read.
 type	kt::delegate	KtInc	Kotlin's `inc()`/`dec()` operators: what `x++` and `x--` add and take (an `Int` wraps, as Kotlin's).

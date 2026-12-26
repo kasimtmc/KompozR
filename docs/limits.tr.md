@@ -414,6 +414,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     (hiçbir değer kırpılmaz). `i128` ve `u128`'in Kotlin türü yoktur: böyle bir değer Rust'ın türünü korur ve
     aritmetikte `Int` ve `Long` ile karışmaz.
   - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
+  - (aşama 20) Arayüzün bir yapısının açık bir alanı Kotlin'in özelliği olarak, değerinin bir kopyası olarak okunur;
+    ona yazılmaz (`action.enabled = false`, değerle yeni bir tane yapmayı söyleyen bir hatadır): yapı bir Rust
+    değeridir, Kotlin ise tek bir nesneyi paylaşırdı.
   - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
     kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
     kopyasını görür.
@@ -1408,8 +1411,11 @@ Android telefon).
   aktarım da gerekmez).
 - kompoz-lsp: (aşama 20) üzerine gelince çıkan bilgi ve tamamlama, bir öğenin belgesini Rust belgesinden kurala göre
   çevrilmiş olarak gösterir: bir parametre yalnızca belge ona kendine ait bir cümle ayırdığında ayrıca listelenir
-  (KompozR'ınkilerden 466 parametre), ötekiler açıklamanın metninde anlatılır; Rust'la yazılmış örnekler gösterilmez,
-  Kotlin'le de örnek gösterilmez; Kotlin'in gösterdiği, Rust varsayılanının çevirisinden başka bir varsayılan öğenin
+  (KompozR'ınkilerden 466 parametre), ötekiler açıklamanın metninde anlatılır; Rust'la yazılmış örnekler gösterilmez
+  (yerine her birleşenin, crate'inin `samples/` klasöründeki bir `.kr` dosyasında yazılmış örneği gösterilir:
+  çözülmüş bir çağrının kendi aşırı yüklemesininkiler, adın birkaç aşırı yüklemesi varsa her biri kendi aşırı
+  yüklemesiyle işaretli; örnek, dosyasının içe aktarmalarıyla değil öğenin paketinin joker içe aktarmasıyla
+  çevrilerek bulunur — çağrısı böyle çözülemeyen bir örnek her aşırı yükleme için gösterilir); Kotlin'in gösterdiği, Rust varsayılanının çevirisinden başka bir varsayılan öğenin
   `Kotlin:` belge satırından gelir (882 parametre, aralarında foundation'ın tembel listeleri, ızgaraları ve sayfa
   çeviricileri), ötekiler Rust varsayılanlarının çevirisidir. Bir çağrının tamamlanmasından sonra açılan imza yardımı
   VS Code'da, Parameter Info olarak da RustRover ve CLion'da çalışır (yalnızca birim testleri ve doğrulayıcıyla
