@@ -631,6 +631,10 @@ pub fn FruitBasket() {
 }
 ```
 
+Bir kaynak ile bir tıklanabilir aynı düğümde olabilir, Compose'daki gibi: farenin tıklamaları, çift tıklamaları ve uzun tıklamaları zincirde hangisi önce gelirse gelsin tıklanabilirindir; sürüklemeyi yalnızca dokunma eşiğini aşan bir sürükleme başlatır. Bir parmağın basışı ise içteki değiştiriciye gider ve orada tüketilir (Compose'un tıklanabiliri de kaynağın uzun basma algılayıcısı da onu tüketilmemiş ister): kaynak önce gelirse (`Modifier.dragAndDropSource { … }.combinedClickable(…)`) parmak tıklar, çift ve uzun tıklar, fare sürükler; kaynak sonra gelirse parmağın uzun basışı sürükler ve dokunuşları hiçbir şeyi tıklamaz.
+
+Hedefi hatırlayın (yukarıdaki gibi `remember { object : DragAndDropTarget { … } }`): bir yeniden oluşturmada `dragAndDropTarget`'e verilen yeni bir hedef — örneğin değiştiricinin yanında yapılmış ve üzerindeki sürükleme onu yeniden oluşturan bir durumu değiştirdiğinde — Compose'daki gibi eskisinin düğümünün yerini alır ve süren sürükleme artık o düğümün değildir: ne bırakma ne bitiş bildirilir.
+
 ## Dosya pencereleri
 
 FileKit'in API'si (`kompoz-filekit`) sistemin kendi pencerelerini açar: Linux'ta XDG portalının dosya seçicisi, Windows'ta `IFileOpenDialog`, macOS'ta `NSOpenPanel`/`NSSavePanel`, Android'de Storage Access Framework, webde tarayıcının seçicileri. Bir `PlatformFile` seçileni okur ve yazar.

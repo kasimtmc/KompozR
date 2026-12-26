@@ -44,6 +44,10 @@ impl Modifier {
     /// The layout is a source of drags (Compose's `Modifier.dragAndDropSource(transferData)`): a mouse's primary
     /// drag past the touch slop, or a finger's long press, starts one carrying what `transfer_data` gives for
     /// where it started (none: no drag), shown under the pointer as the layout looks (its drag shadow).
+    ///
+    /// With a clickable on the same node, as Compose's: the mouse's clicks stay the clickable's in either order (its
+    /// drag detector consumes nothing before the slop); a finger's press is the inner one's, consumed there — the
+    /// source first, a finger clicks and long clicks; the source last, its long press drags and its taps click nothing.
     fn drag_and_drop_source(
         self,
         transfer_data: impl Fn(Offset) -> Option<DragAndDropTransferData> + 'static,
@@ -308,8 +312,8 @@ impl ModifierNodeElement for DragAndDropSourceWithDefaultShadowElement {
     }
 }
 
-/// What draws a source's default drag shadow (Compose's CacheDrawScopeDragShadowCallback, Android's): the content
-/// recorded into a graphics layer as the layout draws, drawn again as the decoration.
+/// What draws a source's default drag shadow (Compose's CacheDrawScopeDragShadowCallback, Compose for desktop's):
+/// the content recorded into a graphics layer each time the layout draws, drawn again as the decoration.
 #[derive(Default)]
 struct CacheDrawScopeDragShadowCallback {
     graphics_layer: RefCell<Option<GraphicsLayer>>,
@@ -328,12 +332,20 @@ impl CacheDrawScopeDragShadowCallback {
         }
     }
 
-    /// Compose's `cachePicture`: a layer of the content, drawn in its place.
+    /// Compose's `cachePicture`: the content recorded into a layer as it draws, each time (Compose for desktop's:
+    /// what it draws inside this node — a background after the source, its children — changes without the cache
+    /// being built again, so a recording made once, Android's, would go on showing how it first looked), drawn in
+    /// its place.
     fn cache_picture(&self, scope: &mut CacheDrawScope) -> DrawResult {
         let layer = scope.obtain_graphics_layer();
-        scope.record(&layer, |c| c.draw_content());
         *self.graphics_layer.borrow_mut() = Some(layer.clone());
-        scope.on_draw_with_content(move |c| c.draw_layer(&layer))
+        scope.on_draw_with_content(move |c| {
+            let size = c.size();
+            c.record_with(&layer, IntSize::new(size.width.round() as i32, size.height.round() as i32), |c| {
+                c.draw_content()
+            });
+            c.draw_layer(&layer);
+        })
     }
 }
 

@@ -31,7 +31,7 @@ use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::clipboard_watch::ClipboardChangedEffect;
-use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget};
+use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget, DragAndDropTransferData};
 use kompoz_ui::input::*;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState, ViewConfiguration};
@@ -1466,6 +1466,102 @@ fn a_scripts_mouse_holds_its_modifiers() {
     );
 }
 
+/// The target of `a_scripts_mouse_drags_a_command_at_a_time`: green while a drag is over it, what is dropped logged.
+struct Highlighted {
+    log: Log,
+    over: MutableState<bool>,
+}
+
+impl DragAndDropTarget for Highlighted {
+    fn on_drop(&self, event: &DragAndDropEvent) -> bool {
+        push(&self.log, format!("drop {}", event.text()));
+        true
+    }
+    fn on_entered(&self, _: &DragAndDropEvent) {
+        self.over.set(true);
+    }
+    fn on_exited(&self, _: &DragAndDropEvent) {
+        self.over.set(false);
+    }
+    fn on_ended(&self, _: &DragAndDropEvent) {
+        self.over.set(false);
+    }
+}
+
+/// (stage 20) A mouse's drag a command at a time (`mdown`, `mmove`, `mup`): each the mouse's own event (moved there
+/// before the press), with the modifiers its line names; frames and a shot between them see the drag in progress —
+/// the target it is over shows it, which `mdrag`'s drag in one step never lets a shot see.
+fn a_scripts_mouse_drags_a_command_at_a_time() {
+    #[kompozable]
+    fn Board(log: Log) {
+        let over = remember(|| mutable_state_of(false));
+        let record = |label: &'static str, log: &Log| {
+            let log = log.clone();
+            move |_: &AwaitPointerEventScope, e: &PointerEvent| {
+                let kind = if e.changes[0].r#type == PointerType::Mouse { "mouse" } else { "touch" };
+                let ctrl = if e.keyboard_modifiers.is_ctrl_pressed() { " ctrl" } else { "" };
+                push(&log, format!("{label} {kind}{ctrl}"));
+            }
+        };
+        let target: Rc<dyn DragAndDropTarget> =
+            remember(|| Rc::new(Highlighted { log: log.clone(), over: over.clone() }) as Rc<dyn DragAndDropTarget>);
+        Column(
+            modifier = Modifier.fill_max_size().background(Color::White),
+            content = move || {
+                Box(
+                    modifier = Modifier
+                        .size_wh(100.dp(), 50.dp())
+                        .background(Color::Blue)
+                        .on_pointer_event(PointerEventType::Press, on_event = record("press", &log))
+                        .on_pointer_event(PointerEventType::Move, on_event = record("move", &log))
+                        .on_pointer_event(PointerEventType::Release, on_event = record("release", &log))
+                        .drag_and_drop_source(|_| {
+                            Some(DragAndDropTransferData {
+                                clip_entry: ClipEntry::with_plain_text("kutu"),
+                                ..Default::default()
+                            })
+                        }),
+                    content = || {},
+                );
+                Box(
+                    modifier = Modifier
+                        .fill_max_width()
+                        .height(100.dp())
+                        .background(if over.get() { Color::Green } else { Color::White })
+                        .drag_and_drop_target(|_: &DragAndDropEvent| true, target.clone()),
+                    content = || {},
+                );
+            },
+        );
+    }
+    let dir = temp_dir("mouse-drag");
+    let (mid, after) = (dir.join("mid.png"), dir.join("after.png"));
+    let log = new_log();
+    let l = log.clone();
+    let content = kompozable_lambda!(move || Board(l.clone()));
+    // (a click first, the mouse's: pressed and let go where it is)
+    let script = format!(
+        "wait 3;mdown 20 20;wait 1;mup 20 20;wait 1;mdown ctrl 20 20;wait 1;mmove 30 30;wait 1;mmove 50 100;wait 2;\
+         shot {};mup 50 100;wait 2;shot {};quit",
+        mid.display(),
+        after.display()
+    );
+    let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", script.as_str())]), 200.0, 200.0, content);
+    run(&mut core);
+    drop(core);
+    assert_eq!(
+        taken(&log),
+        ["press mouse", "release mouse", "press mouse ctrl", "move mouse", "release mouse", "drop kutu"],
+        "each its own event; past the touch slop the in-app drag's (its pointer's moves move it, not the nodes), the \
+         release the nodes' too"
+    );
+    let at = |img: &ImageBitmap, x: usize, y: usize| img.pixels()[(y * 200 + x) * 4..][..4].to_vec();
+    let (mid, after) = (picture(&mid), picture(&after));
+    assert_eq!(at(&mid, 150, 100), [0, 255, 0, 255], "the target shows the drag over it");
+    assert_eq!(at(&after, 150, 100), [255, 255, 255, 255], "and no longer once dropped");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[kompozable]
 fn DoubleClickable(log: Log) {
     let (single, double) = (log.clone(), log.clone());
@@ -1731,6 +1827,7 @@ fn main() {
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
+        ("a_scripts_mouse_drags_a_command_at_a_time", a_scripts_mouse_drags_a_command_at_a_time),
         ("a_scripts_clicks_on_a_double_clickable", a_scripts_clicks_on_a_double_clickable),
         (
             "a_scripts_select_all_then_typing_replaces_a_fields_text",

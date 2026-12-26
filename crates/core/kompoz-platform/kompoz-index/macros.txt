@@ -5,6 +5,7 @@
 # <scope> <kind> <name> <parameters> <owner>
 kompoz-platform/macos_display kompozable Accessible - crates/core/kompoz-platform/tests/macos_display.rs
 * kompozable Bar rrr crates/core/kompoz-platform/src/app/title_bar.rs
+kompoz-platform/app_core kompozable Board r crates/core/kompoz-platform/tests/app_core.rs
 * kompozable CaptionBar rrr crates/core/kompoz-platform/src/app/title_bar.rs
 * kompozable CaptionButtonView rrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 * kompozable CaptionButtons rrrrrr crates/core/kompoz-platform/src/app/title_bar.rs

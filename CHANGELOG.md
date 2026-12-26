@@ -103,6 +103,25 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `chrome_windows`' real mouse clicking through the window to the test's own window behind it, its square's click
   its own (CI's real Windows; skipped under wine, where the window is layered).
 
+### A mouse's drag step by step in scripts; a drag source's clicks and first drag (stage 20)
+
+- A row with `Modifier.dragAndDropSource` before its background showed how it first looked: the source's drag
+  shadow, recorded once into a layer that the row then drew, kept a selection or a drop highlight from showing.
+  The content is recorded each time it draws, as Compose for desktop's `cachePicture` does.
+- A source's first gesture missed its press: the default detector launches its mouse drag detector when the first
+  event comes, and that launch ran only after the events that came with it (a mouse moved and pressed at once), so
+  a first drag never started. The coroutines dispatched since the last input event now run before the next one,
+  as a platform's event loop runs its work between two events (Compose for desktop's EDT).
+
+- Scripts drive the mouse's primary button a command at a time: `mdown x y` (the mouse moved there, then pressed),
+  `mmove x y`, `mup x y`, each with modifier keys as the mouse's other commands (`mdown ctrl 40 20`), so `wait` and
+  `shot` go in the middle of a mouse's drag — a drop target's highlight under it, which `mdrag`'s drag in one step
+  never showed.
+- `Modifier.dragAndDropSource` on the same node as `clickable`/`combinedClickable` is tested and documented as
+  Compose's: the mouse's clicks, double clicks and long clicks stay the clickable's in either order, only a drag past
+  the touch slop dragging; a finger's press is the inner modifier's (both want it unconsumed): the source first, a
+  finger clicks, double clicks and long clicks; the source last, its long press drags and its taps click nothing.
+
 ### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
 
 - `Hyphens.Auto` hyphenates, as Android's Minikin does: its Knuth–Liang `Hyphenator` (`PatternHyphenator`, minimum

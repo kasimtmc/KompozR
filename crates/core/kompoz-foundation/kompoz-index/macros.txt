@@ -256,6 +256,7 @@ kompoz-foundation/layout kompozable Child r crates/core/kompoz-foundation/tests/
 * super FieldEditorState - TextEditorState
 * super FieldTextManager - TextManager
 * super FieldTextToolbarHandler - TextToolbarHandler
+kompoz-foundation/drag_and_drop kompozable FileRow rrrr crates/core/kompoz-foundation/tests/drag_and_drop.rs
 * super FillCrossAxisSizeElement - ModifierNodeElement
 * super FillCrossAxisSizeNode - ModifierNode
 * super FillCrossAxisSizeNode - ParentDataModifierNode

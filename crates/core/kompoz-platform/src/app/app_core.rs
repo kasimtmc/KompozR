@@ -2451,6 +2451,18 @@ impl<P: Platform> AppCore<P> {
                 Command::Move(p) => {
                     host.pointer_move(dp(p), clock, 0);
                 }
+                // (stage 20) The mouse's primary button, as a platform's mouse gives it (moved there, then pressed);
+                // a mouse's drag a command at a time, frames and shots between.
+                Command::MouseDown(p) => {
+                    host.pointer_move(dp(p), clock, 0);
+                    host.pointer_down(dp(p), clock, 0, PointerType::Mouse);
+                }
+                Command::MouseMove(p) => {
+                    host.pointer_move(dp(p), clock, 0);
+                }
+                Command::MouseUp(p) => {
+                    host.pointer_up(dp(p), clock, 0);
+                }
                 // Several fingers.
                 Command::FingerDown(id, p) => {
                     host.pointer_down(dp(p), clock, id, PointerType::Touch);

@@ -246,6 +246,7 @@ item	runInBackground	run_in_background	Function	background			None	()
 param	work	work	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
 item	runQueuedBackgroundWork	run_queued_background_work	Function	background			None	bool	
 item	runReady	run_ready	Method	executor	Dispatcher		Ref	()	
+item	runReadyBetweenEvents	run_ready_between_events	Method	executor	Dispatcher		Ref	()	
 item	runTimers	run_timers	Method	executor	Dispatcher		Ref	()	
 param	now	now	i64	none		0
 item	runWokenBy	run_woken_by	Method	executor	Dispatcher		Ref	R	
@@ -530,6 +531,7 @@ package	runFrameEnd
 package	runInBackground
 package	runQueuedBackgroundWork
 package	runReady
+package	runReadyBetweenEvents
 package	runTimers
 package	runWokenBy
 package	send

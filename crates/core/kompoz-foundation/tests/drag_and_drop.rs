@@ -16,6 +16,7 @@ use kompoz_test::*;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::draw::DrawScope;
+use kompoz_ui::focus::FocusRequester;
 use kompoz_ui::input::*;
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::*;
@@ -461,7 +462,319 @@ fn a_drag_leaving_the_window_goes_to_the_platform() {
     assert_eq!(*completed.borrow(), [Some(DragAndDropTransferAction::Move)]);
 }
 
+/// A file manager's row (Raf's): its presses told, clicks, double clicks and long clicks, and a drag source on the
+/// same node, the source `first` in the chain (the clickable inside it) or last (inside the clickable); a target
+/// below it (40..240 down).
+fn row_with_a_source(log: &Log, first: bool) -> KompozTestRule {
+    let l = log.clone();
+    KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let l = l.clone();
+            Column(move || {
+                let (lp, lc, ld, ll) = (l.clone(), l.clone(), l.clone(), l.clone());
+                let source = |m: Modifier| m.drag_and_drop_source(|_| Some(fruit_data("satır")));
+                let mut row = Modifier.size_wh(200.dp(), 40.dp());
+                if first {
+                    row = source(row);
+                }
+                row = row
+                    .on_pointer_event(PointerEventType::Press, move |_, _| push(&lp, "press"))
+                    .combined_clickable_with(
+                        true,
+                        None,
+                        None,
+                        None,
+                        Some(Rc::new(move || push(&ll, "long click"))),
+                        Some(Rc::new(move || push(&ld, "double click"))),
+                        true,
+                        None,
+                        move || push(&lc, "click"),
+                    );
+                if !first {
+                    row = source(row);
+                }
+                Box(modifier = row);
+                let target: Rc<dyn DragAndDropTarget> = remember(|| {
+                    let ld = l.clone();
+                    Rc::new(Logging {
+                        log: l.clone(),
+                        on_drop: Box::new(move |e: &DragAndDropEvent| {
+                            push(&ld, format!("drop {}", e.text()));
+                            true
+                        }),
+                    }) as Rc<dyn DragAndDropTarget>
+                });
+                Box(modifier = Modifier.fill_max_width().height(200.dp()).drag_and_drop_target(|_| true, target));
+            });
+        }),
+        IntSize::new(400, 400),
+    )
+}
+
+/// A press of the pointer `r#type` on the row held `ms`, then let go; what follows settled (a click waits for the
+/// double tap timeout).
+fn press_for(rule: &KompozTestRule, r#type: PointerType, ms: i64) {
+    rule.host().pointer_down(at(40.0, 20.0), -1, 0, r#type);
+    rule.advance_time_by(ms);
+    rule.host().pointer_up(at(40.0, 20.0), -1, 0);
+}
+
+fn settle(rule: &KompozTestRule) {
+    rule.advance_time_by(1000);
+    rule.wait_for_idle();
+}
+
+fn clicks_and_drags_of_a_drag_source_with_a_clickable() {
+    // As Compose's: a drag source and a clickable share a node. The mouse's drag detector
+    // (`detectDragGestures(matcher = PointerMatcher.mouse(Primary))`) consumes nothing before the touch slop, so
+    // the mouse's clicks, double clicks and long clicks are the clickable's whatever the order, and only a drag
+    // past the slop starts a drag (the clickable then cancelled). A finger's press goes to whichever takes it
+    // first in the main pass — the inner one — and is consumed there (Compose's clickable and the source's
+    // long-press detector both want it unconsumed): with the clickable inside the source a finger clicks, double
+    // clicks and long clicks; with the source inside the clickable a finger's long press drags, and its taps are
+    // the source's (no click), as Compose for desktop's and Android's DragAndDropSource do.
+    for first in [true, false] {
+        let log = new_log();
+        let rule = row_with_a_source(&log, first);
+        let h = rule.host();
+        let order = if first { "source first" } else { "source last" };
+        // The mouse, either order.
+        press_for(&rule, PointerType::Mouse, 50);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "click"], "mouse click, {order}");
+        press_for(&rule, PointerType::Mouse, 50);
+        rule.advance_time_by(100);
+        press_for(&rule, PointerType::Mouse, 50);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "press", "double click"], "mouse double click, {order}");
+        press_for(&rule, PointerType::Mouse, 1000);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "long click"], "mouse long click, {order}");
+        // (a Ctrl+click as the headless script's `click ctrl x y`: moved there, pressed and let go at once)
+        h.set_keyboard_modifiers(KeyModifiers::Ctrl);
+        h.pointer_move(at(40.0, 20.0), -1, 0);
+        h.mouse_button(at(40.0, 20.0), -1, PointerButton::Primary, true);
+        h.mouse_button(at(40.0, 20.0), -1, PointerButton::Primary, false);
+        h.set_keyboard_modifiers(KeyModifiers::None);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "click"], "mouse Ctrl+click, {order}");
+        h.pointer_down(at(40.0, 20.0), -1, 0, PointerType::Mouse);
+        move_to(&rule, at(40.0, 20.0), at(100.0, 150.0), 0);
+        h.pointer_up(at(100.0, 150.0), -1, 0);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "started", "entered", "drop satır", "ended taken"], "mouse drag, {order}");
+        assert!(!h.is_dragging_and_dropping());
+        // A finger.
+        press_for(&rule, PointerType::Touch, 50);
+        settle(&rule);
+        let tap: &[&str] = if first { &["press", "click"] } else { &["press"] };
+        assert_eq!(taken(&log), tap, "touch click, {order}");
+        press_for(&rule, PointerType::Touch, 50);
+        rule.advance_time_by(100);
+        press_for(&rule, PointerType::Touch, 50);
+        settle(&rule);
+        let double: &[&str] = if first { &["press", "press", "double click"] } else { &["press", "press"] };
+        assert_eq!(taken(&log), double, "touch double click, {order}");
+        h.pointer_down(at(40.0, 20.0), -1, 0, PointerType::Touch);
+        rule.advance_time_by(1000);
+        if first {
+            assert_eq!(taken(&log), ["press", "long click"], "touch long click, {order}");
+            assert!(!h.is_dragging_and_dropping());
+            h.pointer_up(at(40.0, 20.0), -1, 0);
+        } else {
+            assert_eq!(taken(&log), ["press", "started"], "touch long press, {order}");
+            assert!(h.is_dragging_and_dropping());
+            move_to(&rule, at(40.0, 20.0), at(100.0, 150.0), 0);
+            h.pointer_up(at(100.0, 150.0), -1, 0);
+        }
+        settle(&rule);
+        let after: &[&str] = if first { &[] } else { &["entered", "drop satır", "ended taken"] };
+        assert_eq!(taken(&log), after, "after the long press, {order}");
+    }
+}
+
+/// A target logging `<name> entered|exited|ended|drop <text>`, `over` while a drag is over it.
+struct Named {
+    name: &'static str,
+    log: Log,
+    over: MutableState<bool>,
+}
+
+impl DragAndDropTarget for Named {
+    fn on_drop(&self, event: &DragAndDropEvent) -> bool {
+        push(&self.log, format!("{} drop {}", self.name, event.text()));
+        true
+    }
+    fn on_entered(&self, _: &DragAndDropEvent) {
+        push(&self.log, format!("{} entered", self.name));
+        self.over.set(true);
+    }
+    fn on_exited(&self, _: &DragAndDropEvent) {
+        push(&self.log, format!("{} exited", self.name));
+        self.over.set(false);
+    }
+    fn on_ended(&self, _: &DragAndDropEvent) {
+        push(&self.log, format!("{} ended", self.name));
+        self.over.set(false);
+    }
+}
+
+/// A file manager's list (Raf's, its modifiers as they are): a focusable lazy list taking drops into its folder, its
+/// rows a folder (taking drops too, shown green while a drag is over it; a right click, a long click and a double
+/// click) and two files; each row's press told, clicked (selected — blue —, the list focused), a drag source after
+/// its clickable, its background after the source. Rows 36 tall from the top: the folder, a.txt, b.txt.
+fn file_list(log: &Log, selected: &MutableState<Vec<String>>) -> KompozTestRule {
+    let (l, s) = (log.clone(), selected.clone());
+    KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (l, s) = (l.clone(), s.clone());
+            let focus = remember(FocusRequester::new);
+            let list_target: Rc<dyn DragAndDropTarget> = remember(|| {
+                Rc::new(Named { name: "list", log: l.clone(), over: mutable_state_of(false) })
+                    as Rc<dyn DragAndDropTarget>
+            });
+            let entries = vec!["klasor".to_string(), "a.txt".to_string(), "b.txt".to_string()];
+            let f = focus.clone();
+            LazyColumn(
+                modifier = Modifier
+                    .fill_max_size()
+                    .drag_and_drop_target(|e: &DragAndDropEvent| e.has_mime_type("text/plain"), list_target)
+                    .focus_requester(&focus)
+                    .focusable()
+                    .on_key_event(|_| false),
+                content = move |this: &mut LazyListScope| {
+                    let (l, s, f) = (l.clone(), s.clone(), f.clone());
+                    this.items_list(
+                        entries.clone(),
+                        key = Some(Rc::new(|e: &String| LazyKey::new(e.clone()))),
+                        item_content = move |name: &String| {
+                            FileRow(name.clone(), l.clone(), s.clone(), f.clone());
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    )
+}
+
+#[kompozable]
+fn FileRow(name: String, log: Log, selected: MutableState<Vec<String>>, focus: FocusRequester) {
+    let folder = !name.contains('.');
+    let is_selected = selected.get().contains(&name);
+    let over = remember(|| mutable_state_of(false));
+    let mut row = Modifier.fill_max_width();
+    if folder {
+        let (l, o) = (log.clone(), over.clone());
+        let target: Rc<dyn DragAndDropTarget> = remember(|| {
+            Rc::new(Named { name: "folder", log: l.clone(), over: o.clone() }) as Rc<dyn DragAndDropTarget>
+        });
+        row = row.drag_and_drop_target(|e: &DragAndDropEvent| e.has_mime_type("text/plain"), target);
+    }
+    let lp = log.clone();
+    row = row.on_pointer_event(PointerEventType::Press, move |_, _| push(&lp, "press"));
+    if folder {
+        let lr = log.clone();
+        row = row.on_click_with(
+            true,
+            None,
+            PointerMatcher::mouse(PointerButton::Secondary),
+            None,
+            None,
+            None,
+            move || push(&lr, "menu"),
+        );
+    }
+    let (ll, ld) = (log.clone(), log.clone());
+    let long: Option<Callback> = folder.then(|| Rc::new(move || push(&ll, "long click")) as Callback);
+    let double: Option<Callback> = folder.then(|| Rc::new(move || push(&ld, "enter")) as Callback);
+    let (lc, n, s) = (log.clone(), name.clone(), selected.clone());
+    row = row.combined_clickable_with(true, None, None, None, long, double, true, None, move || {
+        push(&lc, format!("click {n}"));
+        s.set(vec![n.clone()]);
+        focus.request_focus();
+    });
+    let carried = name.clone();
+    row = row.drag_and_drop_source(move |_| Some(fruit_data(&carried)));
+    let color = if over.get() {
+        Color::Green
+    } else if is_selected {
+        Color::Blue
+    } else {
+        Color::Transparent
+    };
+    Box(modifier = row.background(color).padding_hv(16.dp(), 0.dp()).height(36.dp()));
+}
+
+/// The mouse's drag from b.txt onto the folder a frame at a time, as a script's `mdown`, `mmove`, `mup` give it:
+/// moved there and pressed at once, then moves frames apart.
+fn drag_b_onto_the_folder(rule: &KompozTestRule) -> (bool, bool) {
+    let h = rule.host();
+    h.pointer_move(at(200.0, 90.0), -1, 0);
+    h.pointer_down(at(200.0, 90.0), -1, 0, PointerType::Mouse);
+    for p in [at(210.0, 80.0), at(200.0, 40.0), at(200.0, 18.0)] {
+        rule.advance_frame();
+        rule.advance_frame();
+        h.pointer_move(p, -1, 0);
+    }
+    rule.advance_frame();
+    let green_mid_drag = rule.draw().rect_colors.contains(&Color::Green);
+    h.pointer_up(at(200.0, 18.0), -1, 0);
+    settle(rule);
+    (green_mid_drag, rule.draw().rect_colors.contains(&Color::Green))
+}
+
+fn a_file_managers_rows_click_and_drag() {
+    // Raf's rows. A first gesture that is a mouse's drag (no click before it): the source's detectors, launched
+    // by the block as the first event came, wait for the press after the move (the dispatched work runs between
+    // two events, as Compose for desktop's EDT runs it) — the drag starts. The folder under it shows it and takes
+    // it; the list's target, the folder's parent, is left as the drag goes into the folder.
+    let log = new_log();
+    let selected = mutable_state_of(Vec::<String>::new());
+    let rule = file_list(&log, &selected);
+    let h = rule.host();
+    let (green_mid_drag, green_after) = drag_b_onto_the_folder(&rule);
+    assert_eq!(
+        taken(&log),
+        ["press", "list entered", "folder entered", "list exited", "folder drop b.txt", "list ended", "folder ended"]
+    );
+    assert!(green_mid_drag && !green_after, "the folder shows the drag over it, then no longer");
+    assert!(!h.is_dragging_and_dropping());
+    // A mouse's Ctrl+click selects a.txt, and the row shows it: the source records what is drawn inside it (its
+    // background after it) each time it draws, not once.
+    h.set_keyboard_modifiers(KeyModifiers::Ctrl);
+    h.pointer_move(at(200.0, 54.0), -1, 0);
+    h.mouse_button(at(200.0, 54.0), -1, PointerButton::Primary, true);
+    h.mouse_button(at(200.0, 54.0), -1, PointerButton::Primary, false);
+    h.set_keyboard_modifiers(KeyModifiers::None);
+    settle(&rule);
+    assert_eq!(taken(&log), ["press", "click a.txt"], "a mouse's Ctrl+click");
+    assert!(rule.draw().rect_colors.contains(&Color::Blue), "{:?}", rule.draw().rect_colors);
+    // A plain click on b.txt moves the selection.
+    h.pointer_move(at(200.0, 90.0), -1, 0);
+    h.mouse_button(at(200.0, 90.0), -1, PointerButton::Primary, true);
+    h.mouse_button(at(200.0, 90.0), -1, PointerButton::Primary, false);
+    settle(&rule);
+    assert_eq!(taken(&log), ["press", "click b.txt"]);
+    assert_eq!(selected.peek(), ["b.txt"]);
+    // The drag again, after the clicks: the same.
+    let (green_mid_drag, green_after) = drag_b_onto_the_folder(&rule);
+    assert_eq!(
+        taken(&log),
+        ["press", "list entered", "folder entered", "list exited", "folder drop b.txt", "list ended", "folder ended"]
+    );
+    assert!(green_mid_drag && !green_after);
+    // A finger's tap: the source after the clickable takes it (Compose's: its long-press detector consumes the
+    // press the clickable wants unconsumed), so no click.
+    h.pointer_down(at(200.0, 54.0), -1, 0, PointerType::Touch);
+    h.pointer_up(at(200.0, 54.0), -1, 0);
+    settle(&rule);
+    assert_eq!(taken(&log), ["press"]);
+}
+
 tests!(
+    a_file_managers_rows_click_and_drag,
+    clicks_and_drags_of_a_drag_source_with_a_clickable,
     drag_and_drop_carries_data_from_a_source_to_a_target,
     drops_from_outside_the_app_reach_the_targets,
     a_dragged_item_of_a_scrolled_list_is_drawn_from_where_it_is,
