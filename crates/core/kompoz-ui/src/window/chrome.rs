@@ -8,7 +8,7 @@
 //! own title bar and frame the same way. And the shape of an undecorated window (KompozR's): its rounded corners and
 //! the shadow around it, outside its bounds ([`window_shadow_insets`]).
 
-use kompoz_graphics::{Dp, ShapeShadow};
+use kompoz_graphics::{Dp, IntRect, ShapeShadow};
 
 /// The edge or corner a window is resized from (a frame's, a [`Modifier.window_resize_handle`]'s: the window
 /// manager's own resizing from there).
@@ -148,41 +148,51 @@ pub fn window_shadow_insets(shadow: &ShapeShadow) -> (Dp, Dp, Dp, Dp) {
     (side(-shadow.offset.x.0), side(-shadow.offset.y.0), side(shadow.offset.x.0), side(shadow.offset.y.0))
 }
 
-/// (stage 20) The shape that takes the pointer in an undecorated window's drawable of `width` by `height` (px or
-/// points, as the platform counts): the window inside the room for its shadow (`margin`: left, top, right, bottom)
-/// grown by the resizing band's reach into that room (`band`, no further than the room goes), its corners rounded by
-/// `radius` (grown as far as the band reaches out); the rest — the shadow, what lies outside the rounded corners —
-/// lets the pointer through to what is behind the window. All of the drawable without a room or rounded corners.
+/// (stage 20) The shape of a window in its drawable of `width` by `height` (px or points, as the platform counts): a
+/// rectangle, its corners rounded — the one shape a window's corner radius (`Window(cornerRadius)`) gives its
+/// platform's every part: what the pointer takes ([`WindowShape::input`]: Wayland's input region, X11's input shape,
+/// Windows' hit test) and what the system blurs behind it ([`WindowShape::window`]: Wayland's blur region, KWin's X11
+/// blur property), both inside the room an undecorated window keeps around itself for its shadow.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct WindowInputShape {
+pub struct WindowShape {
     /// The rectangle: left, top, right, bottom.
     pub rect: [i32; 4],
     /// Its corners' radius (0: square).
     pub radius: f32,
 }
 
-impl WindowInputShape {
-    pub fn new(width: i32, height: i32, margin: [i32; 4], band: i32, radius: f32) -> WindowInputShape {
+impl WindowShape {
+    /// The window itself: the drawable without the room for its shadow (`margin`: left, top, right, bottom), its
+    /// corners rounded by `radius` (what the system blurs behind it, the window's geometry).
+    pub fn window(width: i32, height: i32, margin: [i32; 4], radius: f32) -> WindowShape {
+        WindowShape::input(width, height, margin, 0, radius)
+    }
+
+    /// What takes the pointer: the window grown by the resizing band's reach into the room for its shadow (`band`,
+    /// no further than the room goes), its corners rounded by `radius` grown as far as the band reaches out; the rest
+    /// — the shadow, what lies outside the rounded corners — lets the pointer through to what is behind the window.
+    pub fn input(width: i32, height: i32, margin: [i32; 4], band: i32, radius: f32) -> WindowShape {
         let [l, t, r, b] = margin;
         let (ol, ot, or, ob) = (l.min(band), t.min(band), r.min(band), b.min(band));
         let rect = [l - ol, t - ot, width - r + or, height - b + ob];
         let reach = ol.max(ot).max(or).max(ob) as f32;
-        WindowInputShape { rect, radius: if radius > 0.0 { radius + reach } else { 0.0 } }
+        WindowShape { rect, radius: if radius > 0.0 { radius + reach } else { 0.0 } }
     }
 
-    /// Whether it is all of a `width` by `height` drawable (nothing let through).
+    /// Whether it is all of a `width` by `height` drawable (nothing left out).
     pub fn is_whole(&self, width: i32, height: i32) -> bool {
         self.rect == [0, 0, width, height] && self.radius <= 0.0
     }
 
     /// How far in from the rectangle's side its row `y` (a pixel's row, its middle) starts: 0 between the corners,
-    /// more within a rounded corner's reach; none outside the rectangle.
+    /// more within a rounded corner's reach (the arc's x where the row's middle is; the radius at most half the
+    /// shorter side); none outside the rectangle.
     fn inset(&self, y: i32) -> Option<i32> {
         let [_, top, _, bottom] = self.rect;
         if y < top || y >= bottom {
             return None;
         }
-        let r = self.radius.min((self.rect[2] - self.rect[0]) as f32 / 2.0).min((bottom - top) as f32 / 2.0);
+        let r = self.radius.max(0.0).min((self.rect[2] - self.rect[0]) as f32 / 2.0).min((bottom - top) as f32 / 2.0);
         let mid = y as f32 + 0.5;
         let dy = if mid < top as f32 + r {
             top as f32 + r - mid
@@ -194,17 +204,18 @@ impl WindowInputShape {
         Some((r - (r * r - dy * dy).max(0.0).sqrt()).round() as i32)
     }
 
-    /// Whether (x, y) (a pixel) takes the pointer.
+    /// Whether (x, y) (a pixel) is in it.
     pub fn contains(&self, x: i32, y: i32) -> bool {
         let [left, _, right, _] = self.rect;
         self.inset(y).is_some_and(|i| x >= left + i && x < right - i)
     }
 
-    /// The shape as rectangles `[x, y, width, height]`, top to bottom (rows of the rounded corners as alike as they
-    /// go merged): what a Wayland input region and an X11 input shape are made of.
-    pub fn rects(&self) -> Vec<[i32; 4]> {
+    /// The shape as rectangles, top to bottom, a row of them at a time (rows inset alike merged into one: the middle
+    /// one rectangle), not overlapping: what Wayland's regions and X11's shapes and properties are made of. None for
+    /// an empty one.
+    pub fn rects(&self) -> Vec<IntRect> {
         let [left, top, right, bottom] = self.rect;
-        let mut out: Vec<[i32; 4]> = Vec::new();
+        let mut out: Vec<IntRect> = Vec::new();
         let mut y = top;
         while y < bottom {
             let Some(i) = self.inset(y) else { break };
@@ -212,9 +223,8 @@ impl WindowInputShape {
             while end < bottom && self.inset(end) == Some(i) {
                 end += 1;
             }
-            let width = right - left - 2 * i;
-            if width > 0 {
-                out.push([left + i, y, width, end - y]);
+            if right - left - 2 * i > 0 {
+                out.push(IntRect::new(left + i, y, right - i, end));
             }
             y = end;
         }
@@ -263,7 +273,7 @@ mod tests {
     #[test]
     fn the_input_is_the_rounded_window_and_the_band_reaching_into_the_shadow() {
         // (A 400 by 300 window in a room of 24, 16, 24, 32; the band reaching 8 out; corners of 14.)
-        let shape = WindowInputShape::new(448, 348, [24, 16, 24, 32], 8, 14.0);
+        let shape = WindowShape::input(448, 348, [24, 16, 24, 32], 8, 14.0);
         assert_eq!(shape.rect, [16, 8, 432, 324]);
         assert_eq!(shape.radius, 22.0);
         assert!(shape.contains(224, 8) && shape.contains(16, 160) && shape.contains(431, 323 - 22));
@@ -272,16 +282,83 @@ mod tests {
         assert!(!shape.contains(16, 8) && !shape.contains(18, 10));
         assert!(shape.contains(16 + 22, 8) && shape.contains(16 + 8, 8 + 8));
         let rects = shape.rects();
-        let area: i32 = rects.iter().map(|r| r[2] * r[3]).sum();
+        let area: i32 = rects.iter().map(|r| r.width() * r.height()).sum();
         let counted =
             (0..348).flat_map(|y| (0..448).map(move |x| (x, y))).filter(|&(x, y)| shape.contains(x, y)).count();
         assert_eq!(area as usize, counted, "the rectangles are the shape");
-        assert!(rects.iter().any(|r| r[0] == 16 && r[2] == 416 && r[1] <= 30 && r[1] + r[3] >= 302), "{rects:?}");
+        assert!(rects.iter().any(|r| r.left == 16 && r.right == 432 && r.top <= 30 && r.bottom >= 302), "{rects:?}");
         // (no room, no corners: all of it)
-        let whole = WindowInputShape::new(400, 300, [0; 4], 8, 0.0);
-        assert!(whole.is_whole(400, 300) && whole.rects() == vec![[0, 0, 400, 300]]);
+        let whole = WindowShape::input(400, 300, [0; 4], 8, 0.0);
+        assert!(whole.is_whole(400, 300) && whole.rects() == vec![IntRect::new(0, 0, 400, 300)]);
         // (no room, rounded corners: the window's own)
-        let rounded = WindowInputShape::new(400, 300, [0; 4], 8, 14.0);
+        let rounded = WindowShape::input(400, 300, [0; 4], 8, 14.0);
         assert!(!rounded.is_whole(400, 300) && !rounded.contains(0, 0) && rounded.contains(14, 0));
+    }
+
+    /// The area a set of rectangles covers, each pixel once (they don't overlap: checked by counting).
+    fn area(rects: &[IntRect], width: i32, height: i32) -> i32 {
+        let mut covered = vec![0u8; (width * height) as usize];
+        for r in rects {
+            for y in r.top..r.bottom {
+                for x in r.left..r.right {
+                    covered[(y * width + x) as usize] += 1;
+                }
+            }
+        }
+        assert!(covered.iter().all(|&c| c <= 1), "rectangles overlap: {rects:?}");
+        covered.iter().map(|&c| c as i32).sum()
+    }
+
+    #[test]
+    fn a_square_window_is_one_rectangle() {
+        assert_eq!(WindowShape::window(200, 150, [0; 4], 0.0).rects(), [IntRect::new(0, 0, 200, 150)]);
+        assert!(WindowShape::window(0, 150, [0; 4], 8.0).rects().is_empty());
+        assert!(WindowShape::window(200, -1, [0; 4], 8.0).rects().is_empty());
+        // (inside the room for its shadow: the window alone)
+        assert_eq!(WindowShape::window(224, 170, [12, 8, 12, 12], 0.0).rects(), [IntRect::new(12, 8, 212, 158)]);
+    }
+
+    #[test]
+    fn rounded_corners_are_stepped_rows_merged_where_alike() {
+        let (w, h) = (200, 150);
+        let rects = WindowShape::window(w, h, [0; 4], 12.0).rects();
+        // Top down, symmetric: the first row inset most, the middle one rectangle the full width.
+        assert!(rects.windows(2).all(|p| p[0].bottom == p[1].top), "{rects:?}");
+        assert_eq!(rects.first().unwrap().top, 0);
+        assert_eq!(rects.last().unwrap().bottom, h);
+        assert!(rects.iter().all(|r| r.left == w - r.right), "{rects:?}");
+        // (the arc's last rows inset by less than half a pixel: whole rows from there)
+        let middle = rects.iter().find(|r| r.left == 0).expect("the middle");
+        assert_eq!((middle.top, middle.bottom), (9, h - 9), "{rects:?}");
+        assert_eq!(rects[0], IntRect::new(9, 0, w - 9, 1), "the corner's first row inset by the arc");
+        assert_eq!(rects[1].left, 6);
+        for (a, b) in rects.iter().zip(rects.iter().rev()) {
+            assert_eq!((a.left, a.height()), (b.left, b.height()), "top and bottom mirrored");
+        }
+        // Few rectangles (rows merged), the area a rounded rectangle's: w·h − (4 − π)·r².
+        assert!(rects.len() <= 2 * 12 + 1, "{} rectangles", rects.len());
+        let expected = (w * h) as f32 - (4.0 - std::f32::consts::PI) * 144.0;
+        let got = area(&rects, w, h) as f32;
+        assert!((got - expected).abs() < 40.0, "area {got}, a rounded rectangle's {expected}");
+        // The same window in a room for its shadow: the same rows, moved by the room.
+        let roomy = WindowShape::window(w + 24, h + 20, [12, 8, 12, 12], 12.0).rects();
+        let moved: Vec<IntRect> =
+            rects.iter().map(|r| IntRect::new(r.left + 12, r.top + 8, r.right + 12, r.bottom + 8)).collect();
+        assert_eq!(roomy, moved, "the shadow's room left out");
+    }
+
+    #[test]
+    fn the_radius_is_at_most_half_the_shorter_side() {
+        // A pill: rounded across its whole height (a radius of 10), only its middle rows the full width.
+        let rects = WindowShape::window(100, 20, [0; 4], 50.0).rects();
+        assert_eq!(rects[0], IntRect::new(7, 0, 93, 1), "{rects:?}");
+        let full = rects.iter().find(|r| r.left == 0).expect("its middle");
+        assert_eq!((full.top, full.bottom), (7, 13), "{rects:?}");
+        assert_eq!(rects.first().unwrap().top, 0);
+        assert_eq!(rects.last().unwrap().bottom, 20);
+        // A tiny window: nothing inset past its middle.
+        let tiny = WindowShape::window(3, 3, [0; 4], 8.0).rects();
+        assert!(tiny.iter().all(|r| r.width() > 0));
+        assert_eq!(area(&tiny, 3, 3), area(&WindowShape::window(3, 3, [0; 4], 1.5).rects(), 3, 3));
     }
 }

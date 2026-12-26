@@ -5823,13 +5823,13 @@ catalog	WindowContent	kompoz_ui
 catalog	WindowControlNode	kompoz_ui
 catalog	WindowDraggableArea	kompoz_foundation
 catalog	WindowFacts	kompoz_ui
+catalog	WindowFrameStyle	kompoz_ui
 catalog	WindowFullscreen	kompoz_ui
 catalog	WindowHeightSizeClass	kompoz_material3
 catalog	WindowHeightSizeClass	kompoz_material3_adaptive
 catalog	WindowHitArea	kompoz_ui
 catalog	WindowId	kompoz_ui
 catalog	WindowInfo	kompoz_ui
-catalog	WindowInputShape	kompoz_ui
 catalog	WindowInsets	kompoz_foundation
 catalog	WindowInsetsAnimation	kompoz_ui
 catalog	WindowInsetsRulers	kompoz_ui
@@ -5845,6 +5845,7 @@ catalog	WindowProperties	kompoz_ui
 catalog	WindowRegistry	kompoz_ui
 catalog	WindowRequest	kompoz_ui
 catalog	WindowScope	kompoz_ui
+catalog	WindowShape	kompoz_ui
 catalog	WindowSizeClass	kompoz_material3
 catalog	WindowSizeClass	kompoz_material3_adaptive
 catalog	WindowSizeClassSelectors	kompoz_material3_adaptive
@@ -6197,6 +6198,7 @@ catalog	appendTextContextMenuComponents	kompoz_foundation
 catalog	appendTo	kompoz_text
 catalog	application	kompoz_platform
 catalog	applicationScope	kompoz_ui
+catalog	appliedTo	kompoz_ui
 catalog	appliesTo	kompoz_resources
 catalog	apply	kompoz_foundation
 catalog	apply	kompoz_graphics
@@ -7766,6 +7768,7 @@ catalog	drawnOnRenderer	kompoz_graphics
 catalog	drawnTexts	kompoz_test
 catalog	dropShadow	kompoz_foundation
 catalog	dropShadow	kompoz_ui
+catalog	dropShadowOutside	kompoz_ui
 catalog	dropUnlessResumed	kompoz_lifecycle
 catalog	dropUnlessStarted	kompoz_lifecycle
 catalog	dst	kompoz_graphics

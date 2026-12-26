@@ -95,6 +95,7 @@ pub fn pointer_icon_type(icon: PointerIcon) -> i32 {
         PointerIcon::ResizeHorizontal => 1014, // TYPE_HORIZONTAL_DOUBLE_ARROW
         PointerIcon::ResizeVertical => 1015,   // TYPE_VERTICAL_DOUBLE_ARROW
         PointerIcon::Handwriting => 1022,      // TYPE_HANDWRITING (Android 14)
+        PointerIcon::Hidden => 0,              // TYPE_NULL (stage 20)
         PointerIcon::Resize(edge) => {
             use kompoz_ui::window::ResizeEdge as E;
             match edge {

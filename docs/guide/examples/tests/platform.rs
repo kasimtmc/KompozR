@@ -26,6 +26,7 @@ mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kr/platform/windows.kr");
     kompoz_file!("kr/platform/backdrop.kr");
+    kompoz_file!("kr/platform/glass_window.kr");
     kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
@@ -77,6 +78,8 @@ mod dragdrop;
 mod file_types;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/glass_window.rs"]
+mod glass_window;
 #[path = "../rs/platform/gpu_backend.rs"]
 mod gpu_backend;
 #[path = "../rs/platform/haptics.rs"]
@@ -222,10 +225,10 @@ fn windows_rust() {
     messenger(false);
 }
 
-/// (stage 20) The glass panel's window: transparent, undecorated, its backdrop a blur with 12 dp corners; closing it
-/// ends the app.
-fn glass_panel(kotlin: bool) {
-    use kotlin::ApplicationScopeGlassPanelExt;
+/// (stage 20) The glass notes' window: decorated (the system's title bar kept), transparent, its backdrop Mica, no
+/// shape of its own; closing it ends the app.
+fn glass_notes(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassNotesExt;
     let exited = Rc::new(Cell::new(false));
     let app = {
         let exited = exited.clone();
@@ -234,28 +237,67 @@ fn glass_panel(kotlin: bool) {
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
             if kotlin {
-                app.GlassPanel();
+                app.GlassNotes();
             } else {
-                backdrop::GlassPanel(app.clone());
+                backdrop::GlassNotes(app.clone());
             }
         }),
-        IntSize::new(400, 400),
+        IntSize::new(500, 400),
+    );
+    let registry = rule.host().window_registry().clone();
+    let window = registry.windows()[0].clone();
+    assert_eq!(window.title(), "Notes");
+    let properties = window.properties();
+    assert!(properties.transparent && !properties.undecorated, "transparent, the system's frame kept");
+    assert_eq!(properties.backdrop, WindowBackdrop::Mica);
+    assert_eq!((properties.corner_radius, properties.shadow.is_none()), (0.dp(), true));
+    window.close_requested();
+    assert!(exited.get());
+}
+
+/// (stage 20) The glass window: undecorated, transparent, its frame style giving its 14 dp corners, the default soft
+/// shadow, a blur behind it and KompozR's resize band; its own title bar (a draggable area); closing it ends the app.
+fn glass_window(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassWindowExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassWindow();
+            } else {
+                glass_window::GlassWindow(app.clone());
+            }
+        }),
+        IntSize::new(500, 400),
     );
     let registry = rule.host().window_registry().clone();
     let window = registry.windows()[0].clone();
     assert_eq!(window.title(), "Glass");
     let properties = window.properties();
     assert!(properties.transparent && properties.undecorated);
-    assert_eq!(properties.backdrop, WindowBackdrop { corner_radius: 12.dp(), ..WindowBackdrop::Blur });
+    assert_eq!(properties.corner_radius, 14.dp());
+    assert_eq!(properties.backdrop, WindowBackdrop::Blur);
+    assert_eq!(properties.shadow, Some(WindowFrameStyle::default_shadow()));
+    assert!(properties.resize_band);
     window.close_requested();
     assert!(exited.get());
 }
 
 fn backdrop_kotlin() {
-    glass_panel(true);
+    glass_notes(true);
 }
 fn backdrop_rust() {
-    glass_panel(false);
+    glass_notes(false);
+}
+fn glass_window_kotlin() {
+    glass_window(true);
+}
+fn glass_window_rust() {
+    glass_window(false);
 }
 
 // ---- haptics --------------------------------------------------------------------------------------------------------
@@ -1350,6 +1392,8 @@ guide_examples::checks!(
     windows_rust,
     backdrop_kotlin,
     backdrop_rust,
+    glass_window_kotlin,
+    glass_window_rust,
     title_bar_kotlin,
     title_bar_rust,
     clipboard_kotlin,

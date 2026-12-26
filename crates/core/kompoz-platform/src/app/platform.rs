@@ -48,6 +48,10 @@ pub struct WindowSpec {
     /// outside its geometry and input (the clicks there going to what is behind it), KompozR drawing it there; macOS
     /// the system's own shadow instead. None: no shadow. Read as it opens.
     pub shadow: Option<kompoz_graphics::ShapeShadow>,
+    /// (stage 20, KompozR's own) Whether KompozR's band inside an undecorated resizable window's edges resizes it
+    /// (`WindowFrameStyle::resize_band`): the input reaching as far into the room for its shadow as the band does. Read as
+    /// it opens.
+    pub resize_band: bool,
     pub focusable: bool,
     pub always_on_top: bool,
     /// A tray icon's panel (`Window`'s `popup`): no title bar, above the others, out of the taskbar, placed at its
@@ -111,6 +115,7 @@ impl WindowSpec {
             transparent: false,
             resizable: true,
             corner_radius: Dp(0.0),
+            resize_band: true,
             shadow: None,
             focusable: true,
             always_on_top: false,

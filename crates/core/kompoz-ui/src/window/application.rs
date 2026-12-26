@@ -25,6 +25,7 @@
 //! On Android and the web, which give an app one window, a `Window` isn't shown (the platforms report one window).
 
 use super::backdrop::WindowBackdrop;
+use super::frame_style::WindowFrameStyle;
 use super::menu::{MenuBarScope, MenuItem, MenuItemKind, item_at, same_items, shortcut_item};
 use crate::alignment::Alignment;
 use crate::draw::Painter;
@@ -344,6 +345,9 @@ pub struct WindowProperties {
     pub corner_radius: Dp,
     /// (stage 20, KompozR's own) The shadow around an undecorated transparent window, outside its bounds.
     pub shadow: Option<ShapeShadow>,
+    /// (stage 20, KompozR's own) Whether KompozR's band inside an undecorated resizable window's edges resizes it
+    /// (`WindowFrameStyle::resize_band`).
+    pub resize_band: bool,
     pub enabled: bool,
     pub focusable: bool,
     pub always_on_top: bool,
@@ -368,6 +372,7 @@ impl PartialEq for WindowProperties {
             && self.resizable == o.resizable
             && self.corner_radius == o.corner_radius
             && self.shadow == o.shadow
+            && self.resize_band == o.resize_band
             && self.enabled == o.enabled
             && self.focusable == o.focusable
             && self.always_on_top == o.always_on_top
@@ -387,6 +392,7 @@ impl fmt::Debug for WindowProperties {
             .field("resizable", &self.resizable)
             .field("corner_radius", &self.corner_radius)
             .field("shadow", &self.shadow)
+            .field("resize_band", &self.resize_band)
             .field("enabled", &self.enabled)
             .field("focusable", &self.focusable)
             .field("always_on_top", &self.always_on_top)
@@ -407,6 +413,7 @@ impl Default for WindowProperties {
             resizable: true,
             corner_radius: Dp(0.0),
             shadow: None,
+            resize_band: true,
             enabled: true,
             focusable: true,
             always_on_top: false,
@@ -830,8 +837,12 @@ impl KompozWindow {
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
 /// (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content
-/// leaves it translucent ([`WindowBackdrop`]: a material, a corner radius; what the system did, followed live:
-/// [`LocalWindowBackdrop`](super::LocalWindowBackdrop)); nothing where the platform can't.
+/// leaves it translucent ([`WindowBackdrop`]: a material behind all of the content — a decorated window's client
+/// area, the system's frame and title bar kept —, an undecorated one's corners its `corner_radius`; what the system
+/// did, followed live: [`LocalWindowBackdrop`](super::LocalWindowBackdrop)); nothing where the platform can't.
+/// (stage 20) `frame_style` (KompozR's) gives an undecorated transparent window's own frame as one value
+/// ([`WindowFrameStyle`]: `WindowFrameStyle(corner_radius, shadow, backdrop, resize_band)`), each part it gives over
+/// the parameter of its own (`corner_radius`, `shadow`, `backdrop`); [`WindowFrameStyle::None`], the default, gives none.
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -851,11 +862,13 @@ pub fn Window(
     #[default(false)] always_on_top: bool,
     #[default(None)] popup: Option<WindowPopup>,
     #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
+    #[default(WindowFrameStyle::None)] frame_style: WindowFrameStyle,
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     content: impl Fn(&FrameWindowScope) + 'static,
 ) {
     let Some(registry) = LocalWindowRegistry.current() else { return };
+    let (corner_radius, shadow, backdrop, resize_band) = frame_style.applied_to(corner_radius, shadow, backdrop);
     let properties = WindowProperties {
         title,
         visible,
@@ -865,6 +878,7 @@ pub fn Window(
         resizable,
         corner_radius,
         shadow,
+        resize_band,
         enabled,
         focusable,
         always_on_top,

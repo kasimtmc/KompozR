@@ -4,7 +4,7 @@
 
 Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the crates have. Türkçesi: [components.tr.md](components.tr.md).
 
-In all: 347 composables, 261 modifiers, 186 state and effects.
+In all: 347 composables, 262 modifiers, 186 state and effects.
 
 ## runtime
 
@@ -42,7 +42,7 @@ In all: 347 composables, 261 modifiers, 186 state and effects.
 
 - *(root)*: `approachLayout`, `clearAndSetSemantics`, `focusProperties`, `focusRequester`, `focusRestorer`, `focusRestorerWith`, `focusTarget`, `layout`, `layoutBounds`, `layoutId`, `nestedScroll`, `onDrawnOverChanged`, `onFirstVisible`, `onFirstVisibleWith`, `onFocusChanged`, `onFocusEvent`, `onGloballyPositioned`, `onInterceptKeyBeforeSoftKeyboard`, `onKeyEvent`, `onLayoutRectChanged`, `onLayoutRectChangedWith`, `onOcclusionsChanged`, `onPlaced`, `onPointerEvent`, `onPreInterceptKeyBeforeSoftKeyboard`, `onPreRotaryScrollEvent`, `onPreviewKeyEvent`, `onRotaryScrollEvent`, `onSizeChanged`, `onVisibilityChanged`, `onVisibilityChangedWith`, `pointerHoverIcon`, `pointerInput`, `recomposeHighlighter`, `semantics`, `semanticsWith`, `stylusHoverIcon`, `testTag`, `zIndex`
 - *activity_window*: `hideSystemBars`, `pictureInPictureSourceRectHint`, `screenBrightness`, `screenOrientation`, `windowColorMode`
-- *draw*: `alpha`, `blur`, `blurSpecWith`, `blurXy`, `blurXyWith`, `clip`, `clipToBounds`, `drawBehind`, `drawWithCache`, `drawWithContent`, `dropShadow`, `graphicsLayer`, `graphicsLayerWith`, `innerShadow`, `paint`, `paintWith`, `rotate`, `scale`, `scaleXy`, `shadow`, `shadowWith`
+- *draw*: `alpha`, `blur`, `blurSpecWith`, `blurXy`, `blurXyWith`, `clip`, `clipToBounds`, `drawBehind`, `drawWithCache`, `drawWithContent`, `dropShadow`, `dropShadowOutside`, `graphicsLayer`, `graphicsLayerWith`, `innerShadow`, `paint`, `paintWith`, `rotate`, `scale`, `scaleXy`, `shadow`, `shadowWith`
 - *modifier*: `all`, `any`, `elements`, `foldIn`, `foldOut`, `isEmpty`, `then`, `thenElement`
 - *platform*: `keepScreenOn`, `preferredFrameRate`, `secureWindow`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
 

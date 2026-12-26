@@ -306,6 +306,8 @@ impl Shared {
     /// The system's cursor for `icon` (loaded once).
     fn cursor(&self, icon: PointerIcon) -> Option<Cursor> {
         let (i, id) = match icon {
+            // (stage 20) None at all over the window (WM_SETCURSOR's `SetCursor(NULL)`).
+            PointerIcon::Hidden => return Some(Cursor::hidden()),
             PointerIcon::Default => (0, wm::IDC_ARROW),
             PointerIcon::Hand => (1, wm::IDC_HAND),
             PointerIcon::Text | PointerIcon::Handwriting => (2, wm::IDC_IBEAM),
@@ -837,14 +839,8 @@ impl WindowState {
         let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
         let radius = if floating && !self.in_pip() { self.corner_radius.get() } else { 0.0 };
         if radius > 0.0
-            && !kompoz_ui::window::WindowInputShape::new(
-                width,
-                height,
-                margin,
-                0,
-                (radius as f64 * self.scale()) as f32,
-            )
-            .contains(x, y)
+            && !kompoz_ui::window::WindowShape::window(width, height, margin, (radius as f64 * self.scale()) as f32)
+                .contains(x, y)
         {
             return Some(false);
         }
@@ -961,8 +957,20 @@ impl WindowState {
         dark_mode(hwnd, desktop.dark());
         hwnd.set_dwm_attribute(DWMWA_NCRENDERING_POLICY, DWMNCRP_ENABLED);
         hwnd.extend_frame(true);
-        let corners = crate::app::backdrop::dwm_corner_preference(backdrop.corner_radius);
-        hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, corners);
+        // (A decorated window's corners DWM's own; an undecorated one's the nearest to its corner radius, KompozR's
+        // own title bar's DWM's round ones.)
+        match self.frame.get() {
+            Frame::System => {}
+            Frame::Own => {
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+            }
+            Frame::None => {
+                let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
+                let radius = if floating && !self.in_pip() { self.corner_radius.get() } else { 0.0 };
+                let corners = crate::app::backdrop::dwm_corner_preference(kompoz_graphics::Dp(radius));
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, corners);
+            }
+        }
         let kind = crate::app::backdrop::dwm_system_backdrop(backdrop.material);
         let taken = hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, kind);
         self.backdrop_shown.set(taken && desktop.transparency_effects());
@@ -1936,10 +1944,16 @@ impl Platform for Win32Window {
         state.through.set(false);
         state.panel.set(spec.popup);
         state.resizable.set(spec.resizable);
-        state.shadow_dp.set(spec.shadow.as_ref().filter(|_| spec.undecorated && spec.transparent).map(|s| {
-            let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
-            [l.0, t.0, r.0, b.0]
-        }));
+        // (stage 20) KompozR's shadow in room round the window; a window opened with a backdrop has DWM's instead
+        // (DWM's backdrop fills all of the window: none in the room)
+        let composed = state.transparency.get() == Transparency::Composed;
+        let dwm_shadow = composed && !spec.backdrop.is_none();
+        state.shadow_dp.set(spec.shadow.as_ref().filter(|_| spec.undecorated && spec.transparent && !dwm_shadow).map(
+            |s| {
+                let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
+                [l.0, t.0, r.0, b.0]
+            },
+        ));
         state.hit_areas.borrow_mut().clear();
         state.corner_radius.set(if spec.undecorated { spec.corner_radius.0.max(0.0) } else { 0.0 });
         state
@@ -2808,15 +2822,15 @@ mod tests {
         shared.close();
     }
 
-    /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`): where DWM takes the system
-    /// backdrop (Windows 11 22H2 on), Mica asked for and read back, DWM's frame rendered, its corners round; shown
-    /// as the transparency effects are on; the pointer not let through the glass where its frame paints nothing;
-    /// changed live (Acrylic, small corners), then taken back: the window plain again, the pointer let through.
-    /// Where DWM refuses it (Windows 10, wine): just transparent, not shown. A layered window has none.
+    /// (stage 20) An undecorated transparent window's backdrop (KompozR's `Window(backdrop = …)`, its corners the
+    /// window's `cornerRadius`, 12 dp): where DWM takes the system backdrop (Windows 11 22H2 on), Mica asked for and
+    /// read back, DWM's frame rendered, its corners round; shown as the transparency effects are on; no room kept for
+    /// KompozR's shadow (DWM's shadow instead: its backdrop fills all of the window); the pointer not let through the
+    /// glass where its frame paints nothing; changed live (Acrylic), then taken back: the window plain again, the
+    /// pointer let through. Where DWM refuses it (Windows 10, wine): just transparent, not shown.
     #[test]
     fn a_transparent_window_s_backdrop() {
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
-        let mica = WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Mica };
         let mut w = open_as(
             &shared,
             WindowId::MAIN,
@@ -2824,7 +2838,17 @@ mod tests {
             |s| {
                 s.transparent = true;
                 s.undecorated = true;
-                s.backdrop = mica;
+                s.corner_radius = Dp(12.0);
+                s.shadow = Some(kompoz_graphics::ShapeShadow::new(
+                    Dp(12.0),
+                    Dp(0.0),
+                    kompoz_graphics::DpOffset::Zero,
+                    Color::Black,
+                    None,
+                    0.5,
+                    kompoz_graphics::BlendMode::SrcOver,
+                ));
+                s.backdrop = WindowBackdrop::Mica;
             },
             &[],
         );
@@ -2841,6 +2865,7 @@ mod tests {
         assert_eq!(taken, Some(2), "Mica (DWMSBT_MAINWINDOW)");
         assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_POLICY), Some(DWMNCRP_ENABLED), "DWM's frame rendered");
         assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
+        assert_eq!(w.state.shadow_margin(), [0; 4], "DWM's shadow: no room for KompozR's");
         assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects(), "shown as the effects are on");
         let (cw, ch) = hwnd.client_size();
         if w.backdrop_shown() {
@@ -2848,10 +2873,10 @@ mod tests {
             w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
             assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTCLIENT);
         }
-        // Changed live: Acrylic, small corners.
-        w.set_backdrop(&WindowBackdrop { corner_radius: Dp(4.0), ..WindowBackdrop::Acrylic });
+        // Changed live: Acrylic, the corners still the window's.
+        w.set_backdrop(&WindowBackdrop::Acrylic);
         assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(3), "Acrylic (DWMSBT_TRANSIENTWINDOW)");
-        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(3), "DWMWCP_ROUNDSMALL");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
         // Taken back: plain, the pointer let through where it paints nothing.
         w.set_backdrop(&WindowBackdrop::None);
         assert!(!w.backdrop_shown());
@@ -2859,6 +2884,63 @@ mod tests {
         assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_DONOTROUND));
         w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
         assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTTRANSPARENT);
+        drop(w);
+        shared.close();
+    }
+
+    /// (stage 20) A decorated transparent window's backdrop (the system's title bar kept, `Window(transparent = true,
+    /// backdrop = WindowBackdrop.Mica)`): the system's frame and caption as any window's — its title bar dragging
+    /// (HTCAPTION), its own close button (HTCLOSE) — and, where DWM takes the system backdrop, Mica under the title
+    /// bar and the client area alike (DWM's frame extended over it, rendered), DWM's own corners (no preference of
+    /// KompozR's), its edges resizing (HTLEFT, HTBOTTOMRIGHT) and the glass not let through where nothing is painted;
+    /// taken back, the window plain transparent, its caption still the system's.
+    #[test]
+    fn a_decorated_transparent_window_s_backdrop() {
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open_as(
+            &shared,
+            WindowId::MAIN,
+            "Buzlu çerçeveli",
+            |s| {
+                s.transparent = true;
+                s.backdrop = WindowBackdrop::Mica;
+            },
+            &[],
+        );
+        let hwnd = w.hwnd();
+        let (cw, ch) = hwnd.client_size();
+        assert_eq!(w.state.frame.get(), Frame::System, "the system's frame");
+        assert_eq!(w.state.shadow_margin(), [0; 4]);
+        // (the system's caption: its middle drags, its close button closes)
+        assert_eq!(hit_at(hwnd, cw / 2, -8), frame::HTCAPTION, "its title bar");
+        assert_eq!(hit_at(hwnd, cw - 12, -8), frame::HTCLOSE, "its close button");
+        let composed = super::super::native_layer::available();
+        let taken = hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE);
+        if !composed || taken.is_none_or(|t| t <= DWMSBT_NONE) {
+            println!("  (no system backdrop here: composed {composed}, DWM's answer {taken:?})");
+            assert!(!w.backdrop_shown(), "not shown where DWM refuses it");
+            drop(w);
+            shared.close();
+            return;
+        }
+        assert_eq!(taken, Some(2), "Mica (DWMSBT_MAINWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_POLICY), Some(DWMNCRP_ENABLED), "DWM's frame rendered");
+        assert_eq!(
+            hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE),
+            Some(0),
+            "DWM's own corners (DWMWCP_DEFAULT): none of KompozR's"
+        );
+        assert_eq!(hit_at(hwnd, -2, ch / 2), frame::HTLEFT, "its left edge resizes");
+        assert_eq!(hit_at(hwnd, cw + 2, ch + 2), frame::HTBOTTOMRIGHT, "its corner resizes");
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects(), "shown as the effects are on");
+        if w.backdrop_shown() {
+            w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
+            assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTCLIENT, "the glass is the window's");
+        }
+        w.set_backdrop(&WindowBackdrop::None);
+        assert!(!w.backdrop_shown());
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
+        assert_eq!(hit_at(hwnd, cw / 2, -8), frame::HTCAPTION, "its title bar still the system's");
         drop(w);
         shared.close();
     }

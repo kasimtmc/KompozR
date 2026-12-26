@@ -1,16 +1,15 @@
 //! (stage 20) A transparent window's backdrop on Wayland (`Window(backdrop = …)`, KompozR's): the compositor asked to
-//! blur what is behind the window's surface, in a region of it — the whole surface, its corners rounded as rectangles
-//! a pixel row each ([`crate::app::backdrop::rounded_region`]), square while the window is maximized, full screen or
-//! tiled. ext-background-effect-v1 where the compositor offers it with its blur capability (KWin 6.5 on), else KDE's
+//! blur what is behind the window's surface, in a region of it — the window ([`WindowShape::window`]): all of a
+//! decorated window's surface (the compositor's frame around it its own), an undecorated one's without the room it
+//! keeps around itself for its shadow, its corners the window's own radius as rectangles a pixel row each (square
+//! while it is maximized, full screen or tiled). ext-background-effect-v1 where the compositor offers it with its blur capability (KWin 6.5 on), else KDE's
 //! own `org_kde_kwin_blur` (older KWin), else nothing (GNOME's Mutter, Weston: the window stays transparent). Each
 //! window's region is given again as its size or state changes, and every window's as the compositor's support comes
 //! or goes (the capability's event, the global's removal or arrival: KWin's blur effect turned off or on).
 
 use super::WaylandPlatform;
 use super::generated::*;
-use crate::app::Platform;
-use crate::app::backdrop::{corner_radius_points, rounded_region};
-use kompoz_ui::window::WindowPlacement;
+use kompoz_ui::window::WindowShape;
 
 /// A window's blur, as the compositor's protocol has it.
 pub(super) enum Blur {
@@ -56,8 +55,8 @@ impl BlurManagers {
     }
 }
 
-/// What a window's blur was last given: its protocol, the surface's size and the corners' radius (in 1/64 points).
-pub(super) type BlurApplied = (BlurKind, i32, i32, i32);
+/// What a window's blur was last given: its protocol and its region's shape.
+pub(super) type BlurApplied = (BlurKind, WindowShape);
 
 impl WaylandPlatform {
     /// The window's backdrop given to the compositor as it is now (its blur made, its region given, or taken away),
@@ -68,11 +67,10 @@ impl WaylandPlatform {
             return; // (none asked, none given)
         }
         let kind = self.blur.kind().filter(|_| wanted);
-        let placement = if self.win.state.floating() { WindowPlacement::Floating } else { WindowPlacement::Maximized };
-        let radius = corner_radius_points(&self.win.backdrop, &self.metrics(), placement);
-        let (width, height) = (self.win.width, self.win.height);
+        let (width, height) = self.surface_size();
+        let shape = WindowShape::window(width, height, self.shadow_margin(), self.corner_radius());
         let Some(w) = &mut self.win.window else { return };
-        let applied = kind.map(|k| (k, width, height, (radius * 64.0).round() as i32));
+        let applied = kind.map(|k| (k, shape));
         if w.blur_applied == applied && w.blur.as_ref().map(Blur::kind) == kind {
             return;
         }
@@ -104,7 +102,7 @@ impl WaylandPlatform {
         if let Some(blur) = &w.blur {
             let region = self.globals.compositor.as_ref().and_then(|c| c.create_region());
             if let Some(region) = &region {
-                for r in rounded_region(width, height, radius) {
+                for r in shape.rects() {
                     region.add(r.left, r.top, r.width(), r.height());
                 }
             }

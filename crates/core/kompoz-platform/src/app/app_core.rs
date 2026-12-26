@@ -612,7 +612,7 @@ impl<P: Platform> AppCore<P> {
         let margin = self.platform.metrics().shadow_margin.map(|v| (v as f32 * self.point_to_px).round() as i32);
         let shaped = p.transparent && floating;
         WindowChrome {
-            resizer: p.resizable && floating,
+            resizer: p.resizable && p.resize_band && floating,
             margin,
             corner_radius: if shaped { p.corner_radius } else { Dp(0.0) },
             // (drawn only in the room the platform keeps for it: none on macOS — its own shadow —, nor maximized)
@@ -1058,6 +1058,7 @@ impl<P: Platform> AppCore<P> {
                 spec.corner_radius = p.corner_radius;
                 spec.shadow = p.shadow;
             }
+            spec.resize_band = p.resize_band;
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;

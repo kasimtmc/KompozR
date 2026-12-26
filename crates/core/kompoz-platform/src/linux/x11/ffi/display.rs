@@ -748,6 +748,24 @@ impl Display {
         unsafe { (self.x.x.create_font_cursor)(self.raw, shape) }
     }
 
+    /// (stage 20) A cursor showing nothing (a 1 by 1 bitmap with nothing set in its mask): a window's own, so that
+    /// the pointer is hidden over that window alone (not XFixes' hiding of it everywhere).
+    pub fn empty_cursor(&self, window: Window) -> Cursor {
+        let bits = [0u8; 1];
+        // SAFETY: the display is open, `window` its; the bitmap's data lives through the call; the pixmap freed
+        // once the cursor holds it.
+        unsafe {
+            let bitmap = (self.x.x.create_bitmap_from_data)(self.raw, window, bits.as_ptr().cast(), 1, 1);
+            if bitmap == NONE {
+                return NONE;
+            }
+            let (mut fg, mut bg) = (XColor::default(), XColor::default());
+            let cursor = (self.x.x.create_pixmap_cursor)(self.raw, bitmap, bitmap, &mut fg, &mut bg, 0, 0);
+            (self.x.x.free_pixmap)(self.raw, bitmap);
+            cursor
+        }
+    }
+
     /// The desktop theme's cursor named `name` (libXcursor's); none without it.
     pub fn theme_cursor(&self, name: &CStr) -> Option<Cursor> {
         let load = self.x.xcursor_load?;

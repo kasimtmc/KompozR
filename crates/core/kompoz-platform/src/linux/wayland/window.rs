@@ -170,6 +170,7 @@ impl WaylandPlatform {
             [l, t, r, b].map(|d| d.0.round() as i32) // (a point a dp)
         });
         self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
+        self.win.resize_band = app.resizable && app.resize_band;
         self.win.configured = false;
         self.win.state = WindowState::default();
         self.win.pending_state = WindowState::default();

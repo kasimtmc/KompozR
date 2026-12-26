@@ -1447,29 +1447,42 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 
 `Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque
 one's backdrop is left out (logged once). `LocalWindowBackdrop.current.isBlurred` says whether the system blurs now.
+(stage 20) A decorated window's blur covers its content (the client area), the system's frame round it; an undecorated
+window's is the window's own shape, its `cornerRadius` (`WindowFrameStyle`'s or the parameter), never the room kept
+for its shadow, and square while it is maximized or full screen.
 
 - Wayland: ext-background-effect-v1 (`set_blur_region`) where the compositor offers it with its blur capability (KWin
-  6.5 on), else KDE's `org_kde_kwin_blur` (older KWin); the region is the surface's rounded rectangle as rectangles a
-  row at a time (the corners stepped by whole logical pixels). The material is not the compositor's to choose: every
+  6.5 on), else KDE's `org_kde_kwin_blur` (older KWin); the region is the window's rounded rectangle as rectangles a
+  row at a time (the corners stepped by whole logical pixels), inside the shadow's room (the window geometry); a
+  decorated window's (KWin's server-side decorations through xdg-decoration) is its whole surface, KWin's frame
+  outside it. Both are checked by the real display tests on a nested KWin (the regions' rows in the protocol's
+  traffic, the decorated window's translucent content and the compositor's frame in screenshots). The material is not the compositor's to choose: every
   material is the compositor's one blur, its strength the user's (KWin's blur effect settings). GNOME's Mutter, Weston
   and wlroots compositors offer neither protocol (as of this writing): the window stays just transparent. Tried by
   hand on KWin 6.8 (ext-background-effect); KDE's own protocol only with KWin's virtual session, which no longer
   offers it.
-- X11: KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` on the window (its rounded region in rectangles), read while KWin's
+- X11: KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` on the client window (its rounded region in rectangles, inside the
+  shadow's room; a decorated window's whole client area, the window manager's frame being its own), read while KWin's
   blur effect is loaded (it announces the property on the root window; KompozR follows it coming and going). Other
-  window managers and compositors (picom's own rules aside) ignore it. Tried by hand on KWin's Xwayland.
+  window managers and compositors (picom's own rules aside) ignore it. Tried by hand on KWin's Xwayland; the region
+  of an undecorated and a decorated window (`_NET_FRAME_EXTENTS` round the latter) checked by the X11 display tests.
 - Windows 11 22H2 on: DWM's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` and macOS's
   materials map to the nearest), behind the DirectComposition content of a transparent window, DWM's frame extended
-  over the client area (a thin border and DWM's shadow come with it). The corners are DWM's (round, small or square by
-  `cornerRadius`: under 2 dp square, under 6 dp small), not the exact radius. Acrylic shows only while the window is
+  over the client area (a thin border and DWM's shadow come with it). A decorated window keeps the standard caption,
+  its buttons and its resizing borders (the material under the caption as well, DWM's corners its default); an
+  undecorated window's corners are DWM's (round, small or square by `cornerRadius`: under 2 dp square, under 6 dp
+  small), not the exact radius, and a window opened with a backdrop has DWM's shadow, no room of KompozR's for
+  `shadow`. Acrylic shows only while the window is
   active (DWM fills an inactive one plainly); with the transparency effects off or in high contrast DWM fills it
   plainly too (`isBlurred` false). The glass is the window's: the pointer isn't let through it as through a
   transparent window's empty parts. Windows 10, wine and a layered window (where DirectComposition can't be had): just
   transparent. Tried only on CI's Windows (and wine, which refuses the attribute).
 - macOS: an NSVisualEffectView under the app's view (behind-window blending, kept active), its material the
   backdrop's (`Blur` is `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`, `MicaAlt`
-  `underPageBackground`), its corners rounded by its layer. With Reduce transparency on AppKit draws a plain color
-  (`isBlurred` false). Tried only on CI's macOS.
+  `underPageBackground`), an undecorated window's corners rounded by its layer (its `cornerRadius`); a titled window's
+  view fills its content under AppKit's title bar. With Reduce transparency on AppKit draws a plain color
+  (`isBlurred` false). Tried only on CI's macOS (an undecorated and a titled window). `WindowFrameStyle(resizeBand =
+  false)` keeps KompozR's band away, but AppKit still resizes a resizable window from its edges.
 - The web and Android: nothing (the window, the page or the activity stays as it is).
 
 ## Tools and editors

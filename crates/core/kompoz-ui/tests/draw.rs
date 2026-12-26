@@ -2322,6 +2322,34 @@ fn a_changed_shadow_is_a_changed_modifier() {
     assert_eq!(drawn().spread, 3.0);
 }
 
+/// (stage 20) A drop shadow drawn only outside its shape (KompozR's `drop_shadow_outside`: an undecorated glass
+/// window's): the same shadow, under a clip that leaves the shape out (its rounded rectangle, `Difference`), so that
+/// translucent content over it shows none of it; Compose's own drop shadow has no such clip.
+fn a_drop_shadow_outside_its_shape_leaves_the_shape_out() {
+    let shadow = Shadow::new(Color::Black, at(0.0, 4.0), 16.0, 0.0);
+    let boxed = |outside: bool| {
+        let shadow = shadow.clone();
+        kompozable_lambda!(move || {
+            let m = moved(Modifier, 20, 20).size(40.dp());
+            let shape = RoundedCornerShape(12.dp());
+            let m = if outside {
+                m.drop_shadow_outside(shape, common::dp_shadow(&shadow))
+            } else {
+                m.drop_shadow(shape, common::dp_shadow(&shadow))
+            };
+            Box(modifier = m);
+        })
+    };
+    let outside = look(boxed(true), None);
+    let under = look(boxed(false), None);
+    assert!(outside.shadows.len() == 1 && under.shadows.len() == 1);
+    assert_eq!(outside.shadows[0].shadow, under.shadows[0].shadow, "the same shadow");
+    let left_out: Vec<_> = outside.clip_shapes.iter().filter(|c| c.op == ClipOp::Difference).collect();
+    assert_eq!(left_out.len(), 1, "the shape left out of the shadow");
+    assert!(same_rect(left_out[0].bounds, 20.0, 20.0, 40.0, 40.0) && left_out[0].radii.max() == 12.0);
+    assert!(!under.clip_shapes.iter().any(|c| c.op == ClipOp::Difference), "Compose's drawn under the shape too");
+}
+
 fn drop_shadows_take_brushes_alphas_and_blend_modes() {
     // (The display list half is in tests/display_list.rs.)
     let boxed = |inner: bool, shadow: Shadow| {
@@ -3691,6 +3719,7 @@ tests!(
     shadows_take_colors_and_clip_and_borders_take_brushes,
     drop_and_inner_shadows_of_shapes,
     a_changed_shadow_is_a_changed_modifier,
+    a_drop_shadow_outside_its_shape_leaves_the_shape_out,
     drop_shadows_take_brushes_alphas_and_blend_modes,
     painters_fill_bounded_space_mirror_and_fade,
     a_painter_draws_itself_into_a_draw_scope,

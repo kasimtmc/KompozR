@@ -591,6 +591,7 @@ item	Heading	Heading	Constant	semantics::properties	SemanticsProperties		None	Se
 item	HeadsetHook	HeadsetHook	Constant	input::key	Key		None	Key	
 item	Help	Help	Constant	input::key	Key		None	Key	
 item	Henkan	Henkan	Constant	input::key	Key		None	Key	
+item	Hidden	Hidden	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	Hidden	Hidden	Variant	platform	TextToolbarStatus		None	TextToolbarStatus	REACHABLE
 item	HideFromAccessibility	HideFromAccessibility	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	High	High	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
@@ -928,6 +929,7 @@ item	None	None	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	None	None	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
 item	None	None	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	None	None	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
+item	None	None	Constant	window::frame_style	WindowFrameStyle		None	WindowFrameStyle	REACHABLE
 item	None	None	Variant	window_layout	FoldingFeatureOcclusionType		None	FoldingFeatureOcclusionType	REACHABLE
 item	Normal	Normal	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	NotAllowed	NotAllowed	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
@@ -1538,19 +1540,18 @@ param	focusable	focusable	bool	rust	true	0
 param	always_on_top	alwaysOnTop	bool	rust	false	0
 param	popup	popup	Option<WindowPopup>	rust	None	0
 param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
+param	frame_style	frameStyle	WindowFrameStyle	rust	WindowFrameStyle::None	0
 param	on_preview_key_event	onPreviewKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	on_key_event	onKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	content	content	impl Fn(&FrameWindowScope) + 'static	none		0	Fn	1	&FrameWindowScope	()	FrameWindowScope	0	0
 item	WindowBackdrop	WindowBackdrop	Function	window::backdrop			None	WindowBackdrop	NAMED|REACHABLE
 param	material	material	Option<WindowBackdropMaterial>	none		0
-param	corner_radius	cornerRadius	Dp	rust	Dp(0.0)	0
 item	WindowBackground	WindowBackground	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
-item	WindowInputShape	new	Function	window::chrome	WindowInputShape		None	WindowInputShape	REACHABLE
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	margin	margin	[i32; 4]	none		0
-param	band	band	i32	none		0
-param	radius	radius	f32	none		0
+item	WindowFrameStyle	WindowFrameStyle	Function	window::frame_style			None	WindowFrameStyle	NAMED|REACHABLE
+param	corner_radius	cornerRadius	Dp	rust	Dp(12.0)	0
+param	shadow	shadow	Option<ShapeShadow>	rust	Some(WindowFrameStyle::default_shadow())	0
+param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
+param	resize_band	resizeBand	bool	rust	true	0
 item	WindowPopup	WindowPopup	Function	window::application			None	WindowPopup	NAMED|REACHABLE
 param	anchor	anchor	Option<IntOffset>	rust	None	0
 param	dismiss_on_focus_loss	dismissOnFocusLoss	bool	rust	true	0
@@ -1719,6 +1720,10 @@ item	appIconPainter	app_icon_painter	Function	window::app_icon			None	Option<Rc<
 param	source	source	AppIconSource	none		0
 item	appResumed	app_resumed	Function	permissions			None	()	REACHABLE
 item	applicationScope	application_scope	Method	window::application	SingleWindowApplicationScope		Ref	ApplicationScope	REACHABLE
+item	appliedTo	applied_to	Method	window::frame_style	WindowFrameStyle		Ref	(Dp, Option<ShapeShadow>, WindowBackdrop, bool)	REACHABLE
+param	corner_radius	cornerRadius	Dp	none		0
+param	shadow	shadow	Option<ShapeShadow>	none		0
+param	backdrop	backdrop	WindowBackdrop	none		0
 item	apply	apply	Method	layout::subcompose	PausedPrecomposition		Ref	PrecomposedSlotHandle	
 item	apply	apply	Method	text_input	TextEditState		RefMut	()	REACHABLE
 param	command	command	&EditCommand	none		0
@@ -1835,6 +1840,7 @@ item	backStarted	back_started	Method	host	KompozHost		Ref	()	REACHABLE
 param	event	event	BackEventCompat	none		0
 field	backdrop	backdrop	window::application	WindowProperties	WindowBackdrop
 item	backdrop	backdrop	Method	window::backdrop	WindowBackdropInfo		Ref	WindowBackdrop	REACHABLE
+field	backdrop	backdrop	window::frame_style	WindowFrameStyle	WindowBackdrop
 field	baseline	baseline	platform_text_layout	LineBounds	f32
 item	begin	begin	Method	display_list	DisplayList		RefMut	()	REACHABLE
 param	viewport	viewport	Size	none		0
@@ -2154,7 +2160,7 @@ item	contains	contains	Method	modifier::local	ModifierLocalMap		Ref	bool
 param	local	local	&'static ModifierLocal<T>	none		0
 item	contains	contains	Method	semantics::configuration	SemanticsConfiguration		Ref	bool	
 param	key	key	SemanticsPropertyKey<T>	none		0
-item	contains	contains	Method	window::chrome	WindowInputShape		Ref	bool	REACHABLE
+item	contains	contains	Method	window::chrome	WindowShape		Ref	bool	REACHABLE
 param	x	x	i32	none		0
 param	y	y	i32	none		0
 item	containsAll	contains_all	Method	layout::subcompose	SlotIdsSet		Ref	bool	
@@ -2184,12 +2190,16 @@ param	x	x	Option<f32>	none		0
 param	y	y	Option<f32>	none		0
 item	copy	copy	Method	window::backdrop	WindowBackdrop		Ref	WindowBackdrop	NAMED|REACHABLE
 param	material	material	Option<WindowBackdropMaterial>	rust	self.material	0
+item	copy	copy	Method	window::frame_style	WindowFrameStyle		Ref	WindowFrameStyle	NAMED|REACHABLE
 param	corner_radius	cornerRadius	Dp	rust	self.corner_radius	0
+param	shadow	shadow	Option<ShapeShadow>	rust	self.shadow.clone()	0
+param	backdrop	backdrop	WindowBackdrop	rust	self.backdrop	0
+param	resize_band	resizeBand	bool	rust	self.resize_band	0
 item	copyText	copy_text	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
 field	cornerRadius	corner_radius	window::application	WindowProperties	Dp
-field	cornerRadius	corner_radius	window::backdrop	WindowBackdrop	Dp
+field	cornerRadius	corner_radius	window::frame_style	WindowFrameStyle	Dp
 item	coroutineScope	coroutine_scope	Method	input::nested_scroll	NestedScrollDispatcher		Ref	CoroutineScope	
 item	coroutineScope	coroutine_scope	Method	modifier::node	NodeCx		Ref	CoroutineScope	
 item	coroutineScope	coroutine_scope	Method	modifier::node	NodeHandle		Ref	Option<CoroutineScope>	
@@ -2300,6 +2310,7 @@ param	layout_direction	layoutDirection	LayoutDirection	none		0
 param	density	density	&Density	none		0
 param	shadow	shadow	&Shadow	none		0
 param	inner	inner	bool	none		0
+item	defaultShadow	default_shadow	Function	window::frame_style	WindowFrameStyle		None	ShapeShadow	REACHABLE
 item	defaultValue	default_value	Method	modifier::local	ModifierLocal		Ref	T	
 item	defaults	defaults	Function	configuration	ConfigurationValues		None	ConfigurationValues	REACHABLE
 item	delegate	delegate	Method	modifier::node	NodeCx		Ref	DelegatedNode<T>	
@@ -2878,6 +2889,9 @@ param	shadow	shadow	ShapeShadow	none		0
 item	dropShadow	drop_shadow_block	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 param	block	block	impl Fn(&mut ShadowScope) + 'static	none		0	Fn	1	&mut ShadowScope	()	ShadowScope	0	0
+item	dropShadowOutside	drop_shadow_outside	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
+param	shape	shape	impl Shape + 'static	none		0
+param	shadow	shadow	ShapeShadow	none		0
 field	durationMillis	duration_millis	layout::window_insets_rulers	WindowInsetsAnimation	i64
 field	durationMillis	duration_millis	platform	InsetsAnimation	i64
 item	edgeTreatment	edge_treatment	Property	draw::modifiers	BlurScope		Ref	BlurredEdgeTreatment	REACHABLE|SETTER
@@ -3341,6 +3355,12 @@ param	rulers	rulers	&[RectRulers]	none		0
 item	innermostOf	innermost_of	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 param	rulers	rulers	&[WindowInsetsRulers]	none		0
 field	input	input	host	KompozHost	RefCell<InputState>
+item	input	input	Function	window::chrome	WindowShape		None	WindowShape	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	margin	margin	[i32; 4]	none		0
+param	band	band	i32	none		0
+param	radius	radius	f32	none		0
 field	inputDeviceId	input_device_id	input::key_input	RotaryScrollEvent	i32
 item	inputMode	input_mode	Method	platform	InputModeManager		Ref	InputMode	REACHABLE
 item	insertTextAtCursor	insert_text_at_cursor	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
@@ -3509,6 +3529,7 @@ item	isMinimized	is_minimized	Method	window::application	WindowState		Ref	bool	R
 item	isModalPopupRoot	is_modal_popup_root	Method	window	LayoutNode		Ref	bool	REACHABLE
 item	isNightModeActive	is_night_mode_active	Method	configuration	Configuration		Ref	bool	REACHABLE
 item	isNone	is_none	Method	window::backdrop	WindowBackdrop		Ref	bool	REACHABLE
+item	isNone	is_none	Method	window::frame_style	WindowFrameStyle		Ref	bool	REACHABLE
 item	isNumLockOn	is_num_lock_on	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isOnHitPath	is_on_hit_path	Method	input	InputState		Ref	bool	REACHABLE
 param	node	node	&LayoutNode	none		0
@@ -3562,7 +3583,7 @@ item	isVisible	is_visible	Method	platform	SystemInsets		Ref	bool	REACHABLE
 param	kind	kind	InsetsKind	none		0
 item	isVisible	is_visible	Method	platform	SystemInsetsHolder		Ref	bool	REACHABLE
 param	kind	kind	InsetsKind	none		0
-item	isWhole	is_whole	Method	window::chrome	WindowInputShape		Ref	bool	REACHABLE
+item	isWhole	is_whole	Method	window::chrome	WindowShape		Ref	bool	REACHABLE
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	isWindowFocused	is_window_focused	Method	platform	WindowInfo		Ref	bool	REACHABLE
@@ -4658,7 +4679,7 @@ item	quickReject	quick_reject	Method	graphics_context		GraphicsContext	Ref	bool	
 param	rect	rect	Rect	none		0
 item	radius	radius	Property	draw::modifiers	ShadowScope		Ref	f32	REACHABLE|SETTER
 field	radius	radius	graphics_context	ShadowLight	f32
-field	radius	radius	window::chrome	WindowInputShape	f32
+field	radius	radius	window::chrome	WindowShape	f32
 field	range	range	semantics::accessibility	AccessibilityNode	Option<ProgressBarRangeInfo>
 field	range	range	semantics::properties	ProgressBarRangeInfo	RangeInclusive<f32>
 item	rangeBounds	range_bounds	Method	platform_text_layout	PlatformTextLayout		Ref	Rect	REACHABLE
@@ -4721,8 +4742,8 @@ param	size	size	IntSize	none		0
 param	block	block	impl FnOnce(&mut DrawScope<'_>)	none		0	FnOnce	1	&mut DrawScope<'_>	()	DrawScope	0	0
 field	rect	rect	platform_text_layout	CharacterBounds	Rect
 field	rect	rect	platform_text_layout	LineBounds	Rect
-field	rect	rect	window::chrome	WindowInputShape	[i32; 4]
-item	rects	rects	Method	window::chrome	WindowInputShape		Ref	Vec<[i32; 4]>	REACHABLE
+field	rect	rect	window::chrome	WindowShape	[i32; 4]
+item	rects	rects	Method	window::chrome	WindowShape		Ref	Vec<IntRect>	REACHABLE
 field	refreshing	refreshing	strings	Strings	String
 item	registerOnLayoutRectChanged	register_on_layout_rect_changed	Method	spatial	NodeCx		Ref	RegistrationHandle	REACHABLE
 param	throttle_millis	throttleMillis	i64	none		0
@@ -4904,6 +4925,8 @@ item	resetPointerInputHandler	reset_pointer_input_handler	Method	input::suspendi
 item	resetTracking	reset_tracking	Method	input::velocity	VelocityTracker		RefMut	()	
 item	resetTracking	reset_tracking	Method	input::velocity	VelocityTracker1D		RefMut	()	
 field	resizable	resizable	window::application	WindowProperties	bool
+field	resizeBand	resize_band	window::application	WindowProperties	bool
+field	resizeBand	resize_band	window::frame_style	WindowFrameStyle	bool
 item	resolvePosture	resolve_posture	Function	window_layout			None	Posture	REACHABLE
 param	features	features	&[FoldingFeature]	none		0
 item	resources	resources	Method	configuration	Context		Ref	Resources	REACHABLE
@@ -5554,6 +5577,7 @@ param	clip	clip	Option<bool>	rust	None	0
 param	ambient_color	ambientColor	Color	rust	DefaultShadowColor	0
 param	spot_color	spotColor	Color	rust	DefaultShadowColor	0
 field	shadow	shadow	window::application	WindowProperties	Option<ShapeShadow>
+field	shadow	shadow	window::frame_style	WindowFrameStyle	Option<ShapeShadow>
 item	shadowElevation	shadow_elevation	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
 field	shadowElevation	shadow_elevation	draw::graphics_layer	GraphicsLayerProperties	f32
 item	shadowElevation	shadow_elevation	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
@@ -6126,6 +6150,11 @@ item	widthPixels	width_pixels	Method	configuration	DisplayMetrics		Ref	i32	REACH
 field	widthPx	width_px	configuration	WindowFacts	i32
 item	window	window	Method	window::application	FrameWindowScope		Ref	KompozWindow	REACHABLE
 item	window	window	Method	window::application	SingleWindowApplicationScope		Ref	KompozWindow	REACHABLE
+item	window	window	Function	window::chrome	WindowShape		None	WindowShape	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	margin	margin	[i32; 4]	none		0
+param	radius	radius	f32	none		0
 item	windowAction	window_action	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	action	action	crate::window::WindowAction	none		0
 param	at	at	Offset	none		0
@@ -6524,6 +6553,7 @@ type	UiMediaScope.ViewingDistance	ViewingDistance
 type	UserDirectory	UserDirectory
 type	WindowBackdrop	WindowBackdrop
 type	WindowBackdropInfo	WindowBackdropInfo
+type	WindowFrameStyle	WindowFrameStyle
 type	WindowFullscreen	WindowFullscreen
 type	WindowManager.LayoutParams	WindowManagerLayoutParams
 type	android.content.Context	Context
@@ -6741,10 +6771,10 @@ copy	WindowButton
 copy	WindowFacts
 copy	WindowHitArea
 copy	WindowId
-copy	WindowInputShape
 copy	WindowManagerLayoutParams
 copy	WindowPlacement
 copy	WindowPopup
+copy	WindowShape
 supertraits-only	PlatformTextInputModifierNode
 package	AbsoluteAlignment
 package	AccessibilityAction
@@ -7225,11 +7255,11 @@ package	WindowButton
 package	WindowContent
 package	WindowControlNode
 package	WindowFacts
+package	WindowFrameStyle
 package	WindowFullscreen
 package	WindowHitArea
 package	WindowId
 package	WindowInfo
-package	WindowInputShape
 package	WindowInsetsAnimation
 package	WindowInsetsRulers
 package	WindowKeyHandlers
@@ -7242,6 +7272,7 @@ package	WindowProperties
 package	WindowRegistry
 package	WindowRequest
 package	WindowScope
+package	WindowShape
 package	WindowState
 package	XdgUserDirs
 package	ZIndexNode
@@ -7279,6 +7310,7 @@ package	any
 package	appIconPainter
 package	appResumed
 package	applicationScope
+package	appliedTo
 package	apply
 package	applyAlpha
 package	applyColorFilter
@@ -7552,6 +7584,7 @@ package	drawWithCache
 package	drawWithContent
 package	drawnNodes
 package	dropShadow
+package	dropShadowOutside
 package	dynamicTonalPalette
 package	editableText
 package	effectCoroutineContext
@@ -9022,7 +9055,6 @@ outside	WindowFacts	configuration
 outside	WindowHitArea	window::chrome
 outside	WindowId	window::application
 outside	WindowInfo	platform
-outside	WindowInputShape	window::chrome
 outside	WindowInsetsAnimation	layout
 outside	WindowInsetsRulers	layout
 outside	WindowKeyHandlers	host
@@ -9030,6 +9062,7 @@ outside	WindowPositionArgs	window::application
 outside	WindowProperties	window::application
 outside	WindowRegistry	window::application
 outside	WindowRequest	window::application
+outside	WindowShape	window::chrome
 outside	XdgUserDirs	user_dirs
 outside	ZIndexNode	layout
 outside	accessibility_services	platform
@@ -9292,6 +9325,7 @@ module	WindowBackdrop	window::backdrop
 module	WindowBackdropInfo	window::backdrop
 module	WindowBackdropMaterial	window::backdrop
 module	WindowButton	window::chrome
+module	WindowFrameStyle	window::frame_style
 module	WindowFullscreen	window::fullscreen
 module	WindowManagerLayoutParams	activity_window
 module	WindowPlacement	window::application

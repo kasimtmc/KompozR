@@ -18,6 +18,7 @@ kompoz-platform/app_core kompozable Content r crates/core/kompoz-platform/tests/
 kompoz-platform/app_core kompozable Counter r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/macos_display kompozable Counter - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/wayland_display kompozable Counter - crates/core/kompoz-platform/tests/wayland_display.rs
+kompoz-platform/wayland_display kompozable DecoratedGlass - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/desktop_windows kompozable Desktop - crates/core/kompoz-platform/tests/desktop_windows.rs
 kompoz-platform/app_core kompozable DoubleClickable r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/windows kompozable DoubleClickable r crates/core/kompoz-platform/tests/windows.rs
@@ -31,6 +32,7 @@ kompoz-platform/macos_display kompozable Focus rr crates/core/kompoz-platform/te
 kompoz-platform/win32_windows kompozable Focus rr crates/core/kompoz-platform/tests/win32_windows.rs
 * kompozable FramedContent rrrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/app_core kompozable Framer r crates/core/kompoz-platform/tests/app_core.rs
+kompoz-platform/wayland_display kompozable HiddenPointer - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/windows kompozable LastWindow r crates/core/kompoz-platform/tests/windows.rs
 kompoz-platform/windows kompozable Listed - crates/core/kompoz-platform/tests/windows.rs
 * kompozable MenuBarView r crates/core/kompoz-platform/src/app/menu_bar.rs
@@ -57,6 +59,7 @@ kompoz-platform/x11_windows kompozable Shaped - crates/core/kompoz-platform/test
 * kompozable ShapedWindowFrame rrrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/macos_display kompozable States - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable States - crates/core/kompoz-platform/tests/win32_windows.rs
+kompoz-platform/macos_display kompozable TitledBackdrop - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/macos_display kompozable TrayIcons - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable TrayIcons - crates/core/kompoz-platform/tests/win32_windows.rs
 kompoz-platform/macos_display kompozable TrayPanel - crates/core/kompoz-platform/tests/macos_display.rs
@@ -74,5 +77,5 @@ kompoz-platform/x11_windows kompozable TwoWindows - crates/core/kompoz-platform/
 * super X11Callbacks - Rc
 * fn application dddddr crates/core/kompoz-platform/src/app/entry.rs
 * lambdas application 6/5:content:F1 crates/core/kompoz-platform/src/app/entry.rs
-* fn single_window_application dddddddddddddddddr crates/core/kompoz-platform/src/app/entry.rs
-* lambdas single_window_application 18/10:on_preview_key_event:V1,11:on_key_event:V1,17:content:F1 crates/core/kompoz-platform/src/app/entry.rs
+* fn single_window_application ddddddddddddddddddr crates/core/kompoz-platform/src/app/entry.rs
+* lambdas single_window_application 19/10:on_preview_key_event:V1,11:on_key_event:V1,18:content:F1 crates/core/kompoz-platform/src/app/entry.rs

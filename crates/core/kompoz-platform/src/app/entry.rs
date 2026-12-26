@@ -13,7 +13,9 @@
 use super::{App, GpuBackend, GpuFallback, single_window_content};
 use kompoz_ui::draw::Painter;
 use kompoz_ui::input::KeyEvent;
-use kompoz_ui::window::{ApplicationScope, SingleWindowApplicationScope, WindowBackdrop, WindowState};
+use kompoz_ui::window::{
+    ApplicationScope, SingleWindowApplicationScope, WindowBackdrop, WindowFrameStyle, WindowState,
+};
 use std::process::ExitCode;
 use std::rc::Rc;
 
@@ -78,8 +80,9 @@ pub fn application(
 /// its `window`, its `MenuBar`, `exit_application`). The window's parameters are [`Window`]'s; `state` isn't
 /// remembered (made once by the caller: Compose's `WindowState()`). With `exit_process_on_exit` the process ends as
 /// the app does; with `single_instance` (KompozR's) it runs once ([`App::single_instance`]); `gpu_backend` and
-/// `gpu_fallback` (KompozR's) as [`App::gpu_backend`]'s; (stage 20) `backdrop` (KompozR's) the window's, as
-/// `Window`'s ([`WindowBackdrop`]: what the system blurs behind the transparent window).
+/// `gpu_fallback` (KompozR's) as [`App::gpu_backend`]'s; (stage 20) `backdrop` and `frame_style` (KompozR's) the window's,
+/// as `Window`'s ([`WindowBackdrop`]: what the system blurs behind the transparent window; [`WindowFrameStyle`]: an
+/// undecorated window's own rounded frame).
 #[allow(clippy::too_many_arguments)]
 #[kompoz_runtime::named]
 pub fn single_window_application(
@@ -100,6 +103,7 @@ pub fn single_window_application(
     #[default(GpuBackend::Auto)] gpu_backend: GpuBackend,
     #[default(GpuFallback::Auto)] gpu_fallback: GpuFallback,
     #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
+    #[default(WindowFrameStyle::None)] frame_style: WindowFrameStyle,
     content: impl Fn(&SingleWindowApplicationScope) + 'static,
 ) -> ExitCode {
     let app = App::new(program_name()).single_instance(single_instance).gpu_backend(gpu_backend, gpu_fallback);
@@ -115,6 +119,7 @@ pub fn single_window_application(
         focusable,
         always_on_top,
         backdrop,
+        frame_style,
         Rc::new(on_preview_key_event),
         Rc::new(on_key_event),
         Rc::new(content),

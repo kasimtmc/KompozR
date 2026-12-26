@@ -9,6 +9,7 @@
 //! - a transparent, borderless window with an icon (the Dock's) and a menu bar (the menu bar's: macOS's own, not
 //!   drawn in the window): see-through where it draws nothing, its content as drawn;
 //! - (stage 20) a transparent window's backdrop: an NSVisualEffectView behind it, its content told it is blurred;
+//!   and a titled (decorated) one's: the system's title bar kept, the effect view all of its content;
 //! - the windows' states followed both ways, from inside the app (a thread of its own acting on the main thread
 //!   through its dispatch queue): two `Window`s opened where their states say (one at its place and size, one
 //!   centered in the screen's visible part); moved, resized, zoomed and back, minimized and back by AppKit — their
@@ -171,7 +172,7 @@ mod on_macos {
     }
 
     /// (stage 20) A transparent, undecorated window with a backdrop (KompozR's `Window(backdrop = …)`: a blur, its
-    /// corners 12 dp), its content a translucent card; what its content reads of it (`LocalWindowBackdrop`) logged.
+    /// corners 12 dp: `cornerRadius`), its content a translucent card; what its content reads of it (`LocalWindowBackdrop`) logged.
     #[kompozable]
     pub fn Backdrop() {
         Box(modifier = Modifier.fill_max_size().background(Color::White));
@@ -180,7 +181,8 @@ mod on_macos {
             title = "Glass".to_string(),
             transparent = true,
             undecorated = true,
-            backdrop = kompoz_ui::window::WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
+            corner_radius = 12.dp(),
+            backdrop = kompoz_ui::window::WindowBackdrop::Blur,
             state = remember_window_state(size = DpSize(200.dp(), 150.dp())),
             content = |_: &FrameWindowScope| {
                 let info = kompoz_ui::window::LocalWindowBackdrop.current();
@@ -189,6 +191,79 @@ mod on_macos {
                 Box(modifier = Modifier.padding(20.dp()).fill_max_size().background(Color::White.copy(alpha = 0.5)));
             },
         );
+    }
+
+    /// (stage 20) A titled (decorated) transparent window with a backdrop (`Window(transparent = true, backdrop =
+    /// WindowBackdrop.Blur)`: the system's title bar kept), its content a translucent card.
+    #[kompozable]
+    pub fn TitledBackdrop() {
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        Window(
+            on_close_request = || {},
+            title = "Glass titled".to_string(),
+            transparent = true,
+            backdrop = kompoz_ui::window::WindowBackdrop::Blur,
+            state = remember_window_state(size = DpSize(200.dp(), 150.dp())),
+            content = |_: &FrameWindowScope| {
+                let info = kompoz_ui::window::LocalWindowBackdrop.current();
+                let line = format!("kompoz-test: blurred {}", info.is_blurred());
+                SideEffect(move || eprintln!("{line}"));
+                Box(modifier = Modifier.padding(20.dp()).fill_max_size().background(Color::White.copy(alpha = 0.5)));
+            },
+        );
+    }
+
+    /// (stage 20) The titled glass window read on the main thread once it is shown: whether it has the system's
+    /// title bar, and the visual effect view in its content (its size), logged (`kompoz-test: titled <titled>
+    /// <width>x<height>`; none: 0x0).
+    pub fn read_the_titled_glass() {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let seen = ax::on_main(|mtm| {
+            use objc2::ClassType;
+            use objc2_foundation::NSObjectProtocol;
+            fn effect_in(view: &objc2_app_kit::NSView) -> Option<objc2_foundation::NSSize> {
+                if view.isKindOfClass(objc2_app_kit::NSVisualEffectView::class()) {
+                    return Some(view.frame().size);
+                }
+                view.subviews().iter().find_map(|v| effect_in(&v))
+            }
+            let windows = objc2_app_kit::NSApplication::sharedApplication(mtm).windows();
+            windows
+                .iter()
+                .filter(|w| w.title().to_string() == "Glass titled")
+                .map(|w| {
+                    let titled = w.styleMask().contains(objc2_app_kit::NSWindowStyleMask::Titled);
+                    let size = w.contentView().and_then(|v| effect_in(&v)).unwrap_or_default();
+                    format!("kompoz-test: titled {titled} {}x{}", size.width, size.height)
+                })
+                .collect::<Vec<_>>()
+        });
+        for line in seen {
+            eprintln!("{line}");
+        }
+    }
+
+    /// (stage 20) A titled transparent window's backdrop: the system's title bar kept, an NSVisualEffectView behind
+    /// all of its content (200 by 150 points), the content see-through around its card and told it is blurred
+    /// (unless Reduce transparency is on).
+    pub fn a_titled_window_s_backdrop() {
+        let dir = dir("titled-backdrop");
+        let log = run_app("titled-backdrop", &dir, "wait 40;@Glass titled: shot glass.png;sleep 4000;quit");
+        println!("{log}");
+        check_log(&log, 2);
+        assert!(
+            log.contains("kompoz-test: titled true 200x150"),
+            "the title bar the system's, the effect view all of its content:\n{log}"
+        );
+        let glass = shot(&dir, "glass.png");
+        assert_eq!((glass.width, glass.height), (200, 150), "its content alone");
+        assert_eq!(pixel(&glass, 5, 5)[3], 0, "see-through around its card");
+        let reduced = Command::new("defaults")
+            .args(["read", "com.apple.universalaccess", "reduceTransparency"])
+            .output()
+            .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "1");
+        let blurred = log.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default();
+        assert_eq!(blurred, format!("kompoz-test: blurred {}", !reduced), "Reduce transparency {reduced}:\n{log}");
     }
 
     /// (stage 20) Two undecorated transparent windows rounded by 14 dp (blue): "Gölgeli" with a shadow, "Gölgesiz"
@@ -1823,6 +1898,10 @@ fn main() -> std::process::ExitCode {
             }
             Some("bundled") => App::new("KompozBildirim").size(360.dp(), 480.dp()).run(on_macos::TrayIcons),
             Some("backdrop") => app.run(on_macos::Backdrop),
+            Some("titled-backdrop") => {
+                std::thread::spawn(on_macos::read_the_titled_glass);
+                app.run(on_macos::TitledBackdrop)
+            }
             Some("shaped") => {
                 std::thread::spawn(on_macos::read_the_shapes);
                 app.run(on_macos::Shaped)
@@ -1834,7 +1913,7 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let tests: [(&str, fn()); 10] = [
+    let tests: [(&str, fn()); 11] = [
         ("the_counter_in_a_window", on_macos::the_counter_in_a_window),
         ("several_windows", on_macos::several_windows),
         (
@@ -1847,6 +1926,7 @@ fn main() -> std::process::ExitCode {
         ("a_tray_panel_at_its_status_item", on_macos::a_tray_panel_at_its_status_item),
         ("notifications_from_a_bundle", on_macos::notifications_from_a_bundle),
         ("a_transparent_window_s_backdrop", on_macos::a_transparent_window_s_backdrop),
+        ("a_titled_window_s_backdrop", on_macos::a_titled_window_s_backdrop),
         ("undecorated_windows_with_rounded_corners", on_macos::undecorated_windows_with_rounded_corners),
     ];
     let outcome = kompoz_test_runner::Runner::new().run(&tests);

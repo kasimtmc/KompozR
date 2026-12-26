@@ -773,6 +773,7 @@ fn a_single_window_application_ends_with_its_window() {
         true,
         false,
         kompoz_ui::window::WindowBackdrop::None,
+        kompoz_ui::window::WindowFrameStyle::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |scope: &SingleWindowApplicationScope| {
@@ -827,6 +828,7 @@ fn a_realtime_scripts_click_in_a_window_is_a_click() {
             true,
             false,
             kompoz_ui::window::WindowBackdrop::None,
+            kompoz_ui::window::WindowFrameStyle::None,
             Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
             Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
             Rc::new(move |_: &SingleWindowApplicationScope| {
@@ -867,6 +869,7 @@ fn an_app_of_windows_quits_after_its_windows_shots() {
         true,
         false,
         kompoz_ui::window::WindowBackdrop::None,
+        kompoz_ui::window::WindowFrameStyle::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |_: &SingleWindowApplicationScope| {
@@ -993,11 +996,11 @@ fn f11_takes_the_main_window_full_screen_and_back() {
 }
 
 /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`): given to the platform as the window
-/// opens and as it changes; what the content reads of it (`LocalWindowBackdrop`) follows the platform — blurred while
+/// opens and as it changes, its corners the window's own (`corner_radius`: one radius for all of its shape); what the content reads of it (`LocalWindowBackdrop`) follows the platform — blurred while
 /// its compositor blurs, not once its blur is turned off —; an opaque window's backdrop is left out (nothing given,
 /// nothing blurred).
 fn a_windows_backdrop_follows_the_compositor() {
-    let backdrop = mutable_state_of(WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Blur });
+    let backdrop = mutable_state_of(WindowBackdrop::Blur);
     let seen: Seen = Rc::default();
     let (b, s) = (backdrop.clone(), seen.clone());
     let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
@@ -1008,6 +1011,7 @@ fn a_windows_backdrop_follows_the_compositor() {
                 title = title.to_string(),
                 undecorated = true,
                 transparent = transparent,
+                corner_radius = Dp(12.0),
                 backdrop = b.get(),
                 state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
                 content = move |_: &FrameWindowScope| {
@@ -1041,10 +1045,8 @@ fn a_windows_backdrop_follows_the_compositor() {
     };
     // No compositor blur yet: asked for, not blurred; the opaque window's left out.
     assert_eq!(step(), ("Glass: false Some(Blur)".to_string(), "Plain: false None".to_string()));
-    assert_eq!(
-        shared.window_titled("Glass").unwrap().backdrop,
-        WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Blur }
-    );
+    let glass = shared.window_titled("Glass").unwrap();
+    assert_eq!((glass.backdrop, glass.corner_radius), (WindowBackdrop::Blur, Dp(12.0)));
     assert_eq!(shared.window_titled("Plain").unwrap().backdrop, WindowBackdrop::None);
     // The compositor blurs, then no longer (its blur effect turned off), then again.
     shared.set_blurs(true);
@@ -1060,6 +1062,59 @@ fn a_windows_backdrop_follows_the_compositor() {
     backdrop.set(WindowBackdrop::None);
     assert_eq!(step().0, "Glass: false None");
     assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::None);
+    windows.quit();
+}
+
+/// (stage 20) A window's frame style (KompozR's `Window(frameStyle = WindowFrameStyle(…))`): its rounded corners, its
+/// shadow, its backdrop and its resize band given to the platform as one, each part over the window's own parameter
+/// (`shadow` none in the style: the window's own); no style: the parameters as they are.
+fn a_windows_frame_style_shapes_it() {
+    let own = ShapeShadow::new(Dp(6.0), Dp(0.0), DpOffset::Zero, Color::Black, None, 0.5, BlendMode::SrcOver);
+    let o = own.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        Window(
+            on_close_request = || {},
+            title = "Styled".to_string(),
+            undecorated = true,
+            transparent = true,
+            shadow = Some(o.clone()),
+            frame_style = WindowFrameStyle(
+                corner_radius = Dp(14.0),
+                shadow = None,
+                backdrop = WindowBackdrop::Blur,
+                resize_band = false,
+            ),
+            state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+            content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size()),
+        );
+        Window(
+            on_close_request = || {},
+            title = "Own".to_string(),
+            undecorated = true,
+            transparent = true,
+            corner_radius = Dp(6.0),
+            state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+            content = |_: &FrameWindowScope| Box(modifier = Modifier.fill_max_size()),
+        );
+    })));
+    let platform = HeadlessPlatform::new();
+    let shared = platform.shared();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    for _ in 0..3 {
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+    }
+    let styled = shared.window_titled("Styled").expect("the styled window");
+    assert_eq!(styled.corner_radius, Dp(14.0), "the style's radius");
+    assert_eq!(styled.backdrop, WindowBackdrop::Blur, "the style's backdrop");
+    assert_eq!(styled.shadow, Some(own), "the window's own shadow where the style gives none");
+    assert!(!styled.resize_band, "no band of KompozR's");
+    let plain = shared.window_titled("Own").expect("the other window");
+    assert_eq!((plain.corner_radius, plain.backdrop, plain.shadow.is_none()), (Dp(6.0), WindowBackdrop::None, true));
+    assert!(plain.resize_band, "the band by default");
     windows.quit();
 }
 
@@ -1091,6 +1146,7 @@ fn main() {
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
         ("a_windows_backdrop_follows_the_compositor", a_windows_backdrop_follows_the_compositor),
+        ("a_windows_frame_style_shapes_it", a_windows_frame_style_shapes_it),
         ("a_single_window_application_ends_with_its_window", a_single_window_application_ends_with_its_window),
         ("an_app_of_windows_quits_after_its_windows_shots", an_app_of_windows_quits_after_its_windows_shots),
         ("f11_takes_the_main_window_full_screen_and_back", f11_takes_the_main_window_full_screen_and_back),

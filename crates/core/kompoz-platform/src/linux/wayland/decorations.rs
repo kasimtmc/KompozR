@@ -13,7 +13,7 @@ use super::ffi::{Object, ObjectId};
 use super::generated::*;
 use super::window::WindowState;
 use crate::linux::sys::{self, Mmap};
-use kompoz_ui::window::WindowInputShape;
+use kompoz_ui::window::WindowShape;
 use std::fs::File;
 use std::os::fd::AsFd;
 
@@ -216,8 +216,9 @@ impl WaylandPlatform {
         let places = edge_places(self.win.width, self.win.height, shown);
         let (width, height, activated) = (self.win.width, self.win.height, self.win.state.activated);
         let margin = self.shadow_margin();
-        // (the resizing band's reach, points: a point a dp; the window's rounded corners, points)
-        let band = kompoz_ui::window::RESIZER_THICKNESS.0.round() as i32;
+        // (the resizing band's reach, points: a point a dp, none without KompozR's band; the window's rounded
+        // corners, points)
+        let band = if self.win.resize_band { kompoz_ui::window::RESIZER_THICKNESS.0.round() as i32 } else { 0 };
         let radius = self.corner_radius();
         let g = &self.globals;
         let Some(w) = &mut self.win.window else { return };
@@ -281,14 +282,14 @@ impl WaylandPlatform {
             xdg_surface.set_window_geometry(l, t, width, height);
         }
         let (sw, sh) = (width + l + r, height + t + b);
-        let shape = WindowInputShape::new(sw, sh, margin, band, radius);
+        let shape = WindowShape::input(sw, sh, margin, band, radius);
         let shape = (!shape.is_whole(sw, sh)).then_some(shape);
         if shape != w.input_shape {
             w.input_shape = shape;
             match g.compositor.as_ref().and_then(|c| c.create_region()).zip(shape) {
                 Some((region, shape)) => {
-                    for [x, y, rw, rh] in shape.rects() {
-                        region.add(x, y, rw, rh);
+                    for r in shape.rects() {
+                        region.add(r.left, r.top, r.width(), r.height());
                     }
                     w.surface.set_input_region(Some(&region));
                     region.destroy();
@@ -342,9 +343,9 @@ mod tests {
 
     #[test]
     fn the_input_is_the_window_and_the_band_reaching_into_the_shadow() {
-        let rect = |w, h, m, band| WindowInputShape::new(w, h, m, band, 0.0).rects();
-        assert_eq!(rect(448, 348, [24, 16, 24, 32], 8), vec![[16, 8, 416, 316]]);
-        assert_eq!(rect(428, 300, [4, 0, 24, 0], 8), vec![[0, 0, 412, 300]]);
+        let rect = |w, h, m, band| WindowShape::input(w, h, m, band, 0.0).rects();
+        assert_eq!(rect(448, 348, [24, 16, 24, 32], 8), vec![kompoz_graphics::IntRect::new(16, 8, 432, 324)]);
+        assert_eq!(rect(428, 300, [4, 0, 24, 0], 8), vec![kompoz_graphics::IntRect::new(0, 0, 412, 300)]);
     }
 
     #[test]

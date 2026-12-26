@@ -13,7 +13,8 @@ use std::rc::Rc;
 pub(super) fn shape_of(icon: PointerIcon) -> WpCursorShapeDeviceV1Shape {
     type Shape = WpCursorShapeDeviceV1Shape;
     match icon {
-        PointerIcon::Default => Shape::DEFAULT,
+        // (Hidden: no shape — no cursor at all, `show`'s)
+        PointerIcon::Default | PointerIcon::Hidden => Shape::DEFAULT,
         PointerIcon::Hand => Shape::POINTER,
         PointerIcon::Text | PointerIcon::Handwriting => Shape::TEXT,
         PointerIcon::Crosshair => Shape::CROSSHAIR,
@@ -30,7 +31,7 @@ pub(super) fn shape_of(icon: PointerIcon) -> WpCursorShapeDeviceV1Shape {
 /// ones), the first a theme has is shown.
 pub(super) fn theme_names(icon: PointerIcon) -> &'static [&'static str] {
     match icon {
-        PointerIcon::Default => &["default", "left_ptr"],
+        PointerIcon::Default | PointerIcon::Hidden => &["default", "left_ptr"],
         PointerIcon::Hand => &["pointer", "hand2", "hand1"],
         PointerIcon::Text | PointerIcon::Handwriting => &["text", "xterm", "ibeam"],
         PointerIcon::Crosshair => &["crosshair", "cross", "tcross"],
@@ -168,9 +169,19 @@ impl Cursors {
         }
     }
 
-    /// The cursor shown, while the pointer is over the window.
+    /// The cursor shown, while the pointer is over the window (none at all for the host's `Hidden`: the pointer's
+    /// cursor surface taken away, with cursor-shape-v1 too).
     fn show(&mut self) {
         if self.serial == 0 {
+            return;
+        }
+        if self.resize.is_none() && self.icon == PointerIcon::Hidden {
+            if let Some(pointer) = &self.pointer {
+                pointer.set_cursor(self.serial, None, 0, 0);
+            }
+            if let Some(t) = &mut self.themed {
+                t.animation = None;
+            }
             return;
         }
         if let Some(device) = &self.device {

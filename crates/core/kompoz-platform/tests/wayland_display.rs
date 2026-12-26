@@ -27,7 +27,11 @@
 //! a shadow of KompozR's own over the main window, read back from what kwin shows (spectacle through the test kwin's
 //! own session bus: its ScreenShot2): the shadow following the rounded corners (no rectangular corner of it outside
 //! them), nothing of the window outside them, its input region the rounded window (more than one rectangle) and its
-//! geometry the window without the room for its shadow; with its shadow off, none at all.
+//! geometry the window without the room for its shadow; with its shadow off, none at all. (stage 20) The backdrop's window
+//! framed by a `WindowFrameStyle` (its shadow's room outside the blur region, none of the shadow under the glass); a
+//! decorated transparent window's blur (xdg-decoration's server mode, the region its whole surface, its content
+//! translucent, kwin's frame round it); the pointer hidden over a window (`PointerIcon::Hidden`: kwin's fake input
+//! moving its pointer there, `wl_pointer.set_cursor` without a surface).
 
 #![allow(non_snake_case)]
 
@@ -395,7 +399,7 @@ fn Extras() {
 }
 
 /// (stage 20) A transparent, undecorated window with a backdrop (KompozR's `Window(backdrop = …)`: a blur, its
-/// corners 12 dp), over the main window (white): what its content reads of it (`LocalWindowBackdrop`) logged as it
+/// corners 12 dp: `cornerRadius`), over the main window (white): what its content reads of it (`LocalWindowBackdrop`) logged as it
 /// changes; a translucent white card, inset 20 dp, its content.
 #[kompozable]
 fn Backdrop() {
@@ -405,7 +409,11 @@ fn Backdrop() {
         title = "Buzlu".to_string(),
         transparent = true,
         undecorated = true,
-        backdrop = kompoz_ui::window::WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
+        // (stage 20) its frame as one style: 12 dp corners, the default shadow round it, the blur behind it
+        frame_style = kompoz_ui::window::WindowFrameStyle(
+            corner_radius = 12.dp(),
+            backdrop = kompoz_ui::window::WindowBackdrop::Blur,
+        ),
         state = kompoz_ui::window::remember_window_state(size = DpSize(200.dp(), 150.dp())),
         content = |_: &kompoz_ui::window::FrameWindowScope| {
             let info = kompoz_ui::window::LocalWindowBackdrop.current();
@@ -426,7 +434,8 @@ fn backdrop_script(work: &Path) -> String {
 
 /// The backdrop's run checked from the protocol's traffic (`WAYLAND_DEBUG`): with ext-background-effect (KWin 6.5
 /// on), its surface's effect asked for and its blur region given — a region of rectangles: its rounded corners'
-/// rows inset, the middle the whole width (the window's points at scale 1) —; else, with
+/// rows inset, the middle the whole width (the window's points at scale 1), all of it inside the window's geometry
+/// (stage 20: the window's frame style puts a shadow round it, its room outside the geometry, never blurred) —; else, with
 /// KDE's own blur (`ext` false: the staging global ignored), KDE's blur made, its region given and committed; where
 /// the compositor has neither, nothing asked. What the content read: blurred where the compositor says it blurs (its
 /// capability's event, or KDE's manager there); the window's pixels see-through around the card; nothing wrong
@@ -442,8 +451,18 @@ fn check_backdrop(work: &Path, out: &str, ext: bool) {
     );
     let blurred = out.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default().to_string();
     // (12 points' corners: the first row inset 9, whole rows from the 9th — the arc's last rows inset by less than
-    // half a point)
-    let (first, middle) = ("add(9, 0, 182, 1)", "add(0, 9, 200, 132)");
+    // half a point; the window's geometry inside the room for its shadow)
+    let geometry: Vec<i32> = requests
+        .iter()
+        .rev()
+        .find_map(|l| l.split_once(".set_window_geometry(").map(|(_, r)| r))
+        .map(|r| r.trim_end_matches(')').split(',').filter_map(|n| n.trim().parse().ok()).collect())
+        .unwrap_or_default();
+    let [gx, gy, gw, gh] = geometry[..] else { panic!("the window's geometry told:\n{out}") };
+    println!("  (the window's geometry {gx}, {gy}, {gw} × {gh}: the shadow's room round it)");
+    assert!(gx > 0 && gy > 0 && (gw, gh) == (200, 150), "the geometry the window without its shadow's room");
+    let (first, middle) = (format!("add({}, {gy}, 182, 1)", gx + 9), format!("add({gx}, {}, 200, 132)", gy + 9));
+    let (first, middle) = (first.as_str(), middle.as_str());
     if ext {
         let offered = out.contains("\"ext_background_effect_manager_v1\"");
         let blurs =
@@ -471,11 +490,83 @@ fn check_backdrop(work: &Path, out: &str, ext: bool) {
         assert!(sent(middle), "the region's middle the whole width");
         assert!(blurred.contains("blurred true"), "the content told it is blurred: {blurred}");
     }
+    // Every rectangle of every blur region given inside the geometry (the input region reaches into the shadow's
+    // room for the resize band): none of the shadow's room blurred.
+    let blur_regions: Vec<(usize, String)> = requests
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| {
+            l.contains(".set_blur_region(wl_region#")
+                || (l.contains("org_kde_kwin_blur#") && l.contains(".set_region(wl_region#"))
+        })
+        .filter_map(|(i, l)| {
+            let id = l.split_once("(wl_region#")?.1.split(|c: char| !c.is_ascii_digit()).next()?;
+            Some((i, format!("wl_region#{id}")))
+        })
+        .collect();
+    assert!(!blur_regions.is_empty(), "a blur region given");
+    for (at, region) in &blur_regions {
+        let made = requests[..*at].iter().rposition(|l| l.contains(&format!("new id {region}"))).unwrap_or(0);
+        for l in requests[made..*at].iter().filter(|l| l.contains(&format!("{region}.add("))) {
+            let r: Vec<i32> = l
+                .split_once(".add(")
+                .map(|(_, r)| r.trim_end_matches(')').split(',').filter_map(|n| n.trim().parse().ok()).collect())
+                .unwrap_or_default();
+            if let [x, y, w, h] = r[..] {
+                assert!(x >= gx && y >= gy && x + w <= gx + gw && y + h <= gy + gh, "a blur rectangle outside: {l}");
+            }
+        }
+    }
+    // The shot: the window inside the room for its shadow, see-through around the card (the shadow drawn only
+    // outside the window: none of it under the glass).
     let glass = work.join("glass.png");
-    assert_eq!(png_size(&glass), (200, 150));
-    assert_eq!(pixel(&glass, 5, 5)[3], 0, "see-through around the card (the compositor blurs behind it)");
-    let card = pixel(&glass, 100, 75)[3];
+    let (w, h) = png_size(&glass);
+    assert!(w as i32 > gx + gw && h as i32 > gy + gh, "the shot the window and its room: {w} × {h}");
+    assert_eq!(
+        pixel(&glass, gx as usize + 5, gy as usize + 5)[3],
+        0,
+        "see-through around the card (blurred behind it)"
+    );
+    assert_eq!(pixel(&glass, (gx + gw / 2) as usize, gy as usize + 3)[3], 0, "no shadow under the glass");
+    let card = pixel(&glass, (gx + 100) as usize, (gy + 75) as usize)[3];
     assert!((100..=160).contains(&card), "the card translucent: alpha {card}");
+}
+
+/// (stage 20) A window hiding the pointer all over it (KompozR's `PointerIcon.Hidden`: a full-screen video's idle
+/// controls).
+#[kompozable]
+fn HiddenPointer() {
+    Box(modifier = Modifier.fill_max_size().background(Color::White).pointer_hover_icon(PointerIcon::Hidden));
+}
+
+/// (stage 20) A decorated transparent window with a backdrop (the system's title bar kept: `Window(transparent = true,
+/// backdrop = WindowBackdrop.Blur)`), 200 by 150 dp, its content a translucent blue (35%), over the main window's
+/// sharp black and white stripes (8 dp each): blurred behind it, the stripes melt into one grey; not blurred, they
+/// show through. What its content reads of the backdrop logged.
+#[kompozable]
+fn DecoratedGlass() {
+    Row(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            for i in 0..120 {
+                let color = if i % 2 == 0 { Color::Black } else { Color::White };
+                Box(modifier = Modifier.width(8.dp()).fill_max_height().background(color));
+            }
+        },
+    );
+    kompoz_ui::window::Window(
+        on_close_request = || {},
+        title = "Buzlu çerçeveli".to_string(),
+        transparent = true,
+        backdrop = kompoz_ui::window::WindowBackdrop::Blur,
+        state = kompoz_ui::window::remember_window_state(size = DpSize(200.dp(), 150.dp())),
+        content = |_: &kompoz_ui::window::FrameWindowScope| {
+            let info = kompoz_ui::window::LocalWindowBackdrop.current();
+            let line = format!("kompoz-test: blurred {}", info.is_blurred());
+            SideEffect(move || eprintln!("{line}"));
+            Box(modifier = Modifier.fill_max_size().background(Color::Blue.copy(alpha = 0.35)));
+        },
+    );
 }
 
 /// (stage 20) An undecorated, transparent, resizable window (160 by 100 dp, blue, its corners rounded by 14 dp; a
@@ -982,6 +1073,11 @@ enum Drive {
     Backdrop(bool),
     /// (stage 20) An undecorated transparent window with rounded corners, its shadow KompozR's (`true`) or none.
     Rounded(bool),
+    /// (stage 20) A decorated transparent window's backdrop (the compositor's frame round it): ext-background-effect
+    /// (`true`), or KDE's own blur.
+    DecoratedBackdrop(bool),
+    /// (stage 20) The pointer hidden over a window: by the theme's surface (`false`), or with cursor-shape-v1.
+    HiddenPointer(bool),
 }
 
 /// The Counter's script: shots before and after a click on its button (70, 70 dp: in it with a title bar above it
@@ -1132,6 +1228,225 @@ fn check_rounded(work: &Path, out: &str, shot: bool, shadow: bool) {
         }
     } else {
         assert!(side < 8 && corners.iter().all(|&c| c < 8), "a shadow where it has none: {side}, {corners:?}");
+    }
+}
+
+/// (stage 20) A client of kwin's fake input (`org_kde_kwin_fake_input`, which kwin offers any client) moving the
+/// compositor's pointer to and fro over the middle of its output for `seconds`: over the window the hidden pointer's
+/// run opens there (the virtual output has no pointer of its own to enter it).
+#[cfg(target_os = "linux")]
+mod pointer_mover {
+    use kompoz_platform::linux::wayland::ffi::{Arg, Connection, Interface, Message, Object, Proxy};
+    use kompoz_platform::linux::wayland::generated::{self as g, WlRegistryEvent};
+    use std::process::ExitCode;
+    use std::time::{Duration, Instant};
+
+    // fake-input.xml's requests up to `pointer_motion_absolute` (version 3).
+    static NONE_1: [Option<&Interface>; 1] = [None];
+    static NONE_2: [Option<&Interface>; 2] = [None, None];
+    static NONE_3: [Option<&Interface>; 3] = [None, None, None];
+    static REQUESTS: [Message; 10] = [
+        Message::new(c"authenticate", c"ss", &NONE_2),
+        Message::new(c"pointer_motion", c"ff", &NONE_2),
+        Message::new(c"button", c"uu", &NONE_2),
+        Message::new(c"axis", c"uf", &NONE_2),
+        Message::new(c"touch_down", c"2uff", &NONE_3),
+        Message::new(c"touch_motion", c"2uff", &NONE_3),
+        Message::new(c"touch_up", c"2u", &NONE_1),
+        Message::new(c"touch_cancel", c"2", &[]),
+        Message::new(c"touch_frame", c"2", &[]),
+        Message::new(c"pointer_motion_absolute", c"3ff", &NONE_2),
+    ];
+    static EVENTS: [Message; 0] = [];
+    static FAKE_INPUT: Interface = Interface::new(c"org_kde_kwin_fake_input", 3, &REQUESTS, &EVENTS, None);
+
+    struct FakeInput(Proxy);
+
+    impl Object for FakeInput {
+        const INTERFACE: &'static Interface = &FAKE_INPUT;
+        fn from_proxy(proxy: Proxy) -> Self {
+            FakeInput(proxy)
+        }
+        fn proxy(&self) -> &Proxy {
+            &self.0
+        }
+    }
+
+    /// The pointer moved over (400, 300) of the output, 4 px to and fro every 100 ms, for `seconds`.
+    pub fn run(seconds: u64) -> ExitCode {
+        let Ok(connection) = Connection::connect() else { return ExitCode::from(2) };
+        let registry = connection.display().get_registry();
+        let mut fake: Option<FakeInput> = None;
+        let _ = connection.roundtrip();
+        while let Some(raw) = connection.take_event() {
+            if let Some((_, g::Event::WlRegistry(WlRegistryEvent::Global { name, interface, version }))) =
+                g::Event::decode(raw)
+                && interface == "org_kde_kwin_fake_input"
+                && let Some(registry) = &registry
+            {
+                fake = registry.bind(name, version.min(3));
+            }
+        }
+        let Some(fake) = fake else { return ExitCode::from(3) };
+        fake.0.send(0, &[Arg::Str(Some(c"KompozR display test")), Arg::Str(Some(c"moves the pointer"))]);
+        let end = Instant::now() + Duration::from_secs(seconds);
+        let mut step = 0;
+        while Instant::now() < end {
+            let x = 400.0 + if step % 2 == 0 { 0.0 } else { 4.0 };
+            fake.0.send(9, &[Arg::Fixed(x), Arg::Fixed(300.0)]);
+            let _ = connection.flush();
+            step += 1;
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let _ = connection.roundtrip();
+        ExitCode::SUCCESS
+    }
+}
+
+/// (stage 20) The hidden pointer checked from the protocol's traffic: where the pointer enters the window (the
+/// pointer moved over where it opens by kwin's fake input), its cursor taken away last — `wl_pointer.set_cursor` with
+/// no surface, after the default shape (cursor-shape-v1's) or the theme's surface set as it entered; where it never
+/// enters (a compositor without fake input), nothing.
+fn check_hidden_pointer(out: &str, shapes: bool) {
+    for line in ["the connection broke", "GPU validation:", "no window", "protocol error"] {
+        assert!(!out.lines().any(|l| l.contains(line)), "logged '{line}':\n{out}");
+    }
+    let entered = out.lines().any(|l| !l.contains(" -> ") && l.contains("wl_pointer#") && l.contains(".enter("));
+    if !entered {
+        println!("  (the pointer never entered the window on this compositor: its cursor unchecked)");
+        return;
+    }
+    // The cursor's requests in order (the default shape or the theme's surface set as the pointer enters, before
+    // the content says what it wants over the node) up to the pointer's last move over the window: the last of them
+    // takes it away, and the moves after it (the pointer still over the node) bring none back. (As the app quits its
+    // content goes, the default cursor with it.)
+    let lines: Vec<&str> = out.lines().collect();
+    let moved = lines.iter().rposition(|l| !l.contains(" -> ") && l.contains("wl_pointer#") && l.contains(".motion("));
+    let moved = moved.unwrap_or_else(|| panic!("the pointer never moved over the window:\n{out}"));
+    let is_cursor = |l: &&str| {
+        l.contains(" -> ")
+            && ((l.contains("wl_pointer#") && l.contains(".set_cursor("))
+                || (l.contains("wp_cursor_shape_device_v1#") && l.contains(".set_shape(")))
+    };
+    let requests: Vec<(usize, &str)> =
+        lines[..moved].iter().enumerate().filter(|(_, l)| is_cursor(l)).map(|(i, l)| (i, *l)).collect();
+    let &(at, last) = requests.last().unwrap_or_else(|| panic!("no cursor set at all:\n{out}"));
+    assert!(
+        last.contains(".set_cursor(") && last.contains("nil"),
+        "the cursor taken away last (set_cursor with no surface), not {last}:\n{}",
+        requests.iter().map(|r| r.1).collect::<Vec<_>>().join("\n")
+    );
+    let moves_after = lines[at..moved].iter().filter(|l| l.contains("wl_pointer#") && l.contains(".motion(")).count();
+    assert!(moves_after >= 5, "the pointer moved over the hidden node ({moves_after} moves after it was hidden)");
+    if shapes {
+        assert!(requests.iter().any(|r| r.1.contains(".set_shape(")), "cursor-shape-v1 used as the pointer entered");
+    }
+    println!("  (hidden as the pointer entered; {moves_after} moves over it after, the cursor kept away)");
+}
+
+/// (stage 20) The decorated glass window on `compositor` with `env`: a shot of its content (`glass.png`), what kwin
+/// shows read back 5 s after it starts (`shown.png`): what it logged; none for the latter where it can't be had.
+fn run_glass(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -> (String, bool) {
+    let shot = work.join("shown.png");
+    let script = format!("wait 40;@Buzlu çerçeveli: shot {}/glass.png;wait 600;quit", work.display());
+    std::thread::scope(|threads| {
+        let taken = threads.spawn(|| {
+            std::thread::sleep(Duration::from_secs(5)); // (both windows shown, the blur's region given)
+            compositor.screenshot(&shot)
+        });
+        let out = run_app(compositor, work, "glass", &script, env);
+        (out, taken.join().unwrap())
+    })
+}
+
+/// (stage 20) The decorated glass window checked: the compositor's own decorations asked for and given
+/// (xdg-decoration's server-side mode, 2), so KompozR draws no title bar of its own; its blur region all of its
+/// surface — one rectangle, the window's 200 by 150 points, no room for a shadow, no rounded corners —, by
+/// ext-background-effect or KDE's own blur as the compositor offers; its content presented with its alpha (the
+/// shot's middle 35%); in what kwin shows, its content found by its blue: 200 by 150, the compositor's frame
+/// above it (its title bar: not the window's blue), and the stripes behind it blurred into one grey where the
+/// compositor says it blurs (the content told so), sharp where it doesn't.
+fn check_decorated_backdrop(work: &Path, out: &str, shot: bool, ext: bool) {
+    for line in ["the connection broke", "GPU validation:", "no window", "couldn't be opened", "protocol error"] {
+        assert!(
+            !out.lines().any(|l| l.contains(line)),
+            "logged '{line}':
+{out}"
+        );
+    }
+    let requests: Vec<&str> = out.lines().filter(|l| l.contains(" -> ")).collect();
+    let sent = |what: &str| requests.iter().any(|l| l.contains(what));
+    // (the compositor's decorations: asked for, and its configure's mode server-side)
+    if !out.contains("\"zxdg_decoration_manager_v1\"") {
+        println!("  (no xdg-decoration on this compositor: its frame unchecked)");
+    } else {
+        assert!(sent("zxdg_toplevel_decoration_v1#") && sent(".set_mode(2)"), "server-side decorations asked for");
+        let configured = out
+            .lines()
+            .any(|l| !l.contains(" -> ") && l.contains("zxdg_toplevel_decoration_v1#") && l.contains(".configure(2)"));
+        assert!(configured, "the compositor's own decorations given:\n{out}");
+    }
+    let blurred = out.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default().to_string();
+    let offered = if ext {
+        out.contains("\"ext_background_effect_manager_v1\"")
+            && out.lines().any(|l| l.contains("ext_background_effect_manager_v1#") && l.contains("capabilities(1)"))
+    } else {
+        out.contains("\"org_kde_kwin_blur_manager\"")
+    };
+    if offered {
+        if ext {
+            assert!(sent("get_background_effect(") && sent(".set_blur_region(wl_region#"), "its blur region given");
+        } else {
+            assert!(sent(".create(new id org_kde_kwin_blur#") && sent(".set_region(wl_region#"), "KDE's blur made");
+        }
+        // (its region all of the surface: one rectangle, the window's, nothing else added to a region)
+        let adds: Vec<&&str> = requests.iter().filter(|l| l.contains("wl_region#") && l.contains(".add(")).collect();
+        assert!(!adds.is_empty(), "a region's rectangles");
+        assert!(adds.iter().all(|l| l.contains(".add(0, 0, 200, 150)")), "all of the surface, square: {adds:?}");
+        assert!(blurred.contains("blurred true"), "the content told it is blurred: {blurred}");
+    } else {
+        println!("  (no blur of this kind on this compositor: nothing asked)");
+        assert!(blurred.contains("blurred false"), "{blurred}");
+    }
+    let glass = work.join("glass.png");
+    assert_eq!(png_size(&glass), (200, 150), "its content alone, the frame the compositor's");
+    let alpha = pixel(&glass, 100, 75)[3];
+    assert!((70..=110).contains(&alpha), "presented with its alpha (35%): {alpha}");
+    if !shot {
+        println!("  (no shot of what the compositor shows: kwin and spectacle only; the pixels unchecked)");
+        return;
+    }
+    let shown = Shown::read(&work.join("shown.png"));
+    // (its content: bluer than it is red, over black or white)
+    let bluish = |x: usize, y: usize| {
+        let [r, g, b, _] = shown.rgba(x, y);
+        b as i32 - r as i32 > 60 && (r as i32 - g as i32).abs() < 20
+    };
+    let blue: Vec<(usize, usize)> =
+        (0..shown.height).flat_map(|y| (0..shown.width).map(move |x| (x, y))).filter(|&(x, y)| bluish(x, y)).collect();
+    assert!(!blue.is_empty(), "the glass window not shown");
+    let x0 = blue.iter().map(|p| p.0).min().unwrap();
+    let x1 = blue.iter().map(|p| p.0).max().unwrap();
+    let y0 = blue.iter().map(|p| p.1).min().unwrap();
+    let y1 = blue.iter().map(|p| p.1).max().unwrap();
+    assert_eq!((x1 - x0 + 1, y1 - y0 + 1), (200, 150), "its content's size as shown");
+    // (the compositor's frame above it: its title bar there, not the window's blue)
+    assert!(y0 >= 10, "room above it for the compositor's title bar");
+    for x in [x0 + 10, (x0 + x1) / 2, x1 - 10] {
+        assert!(!bluish(x, y0 - 4), "the title bar above it the compositor's at {x}: {:?}", shown.rgba(x, y0 - 4));
+    }
+    // (the stripes behind it: across its middle row, how far its red goes from darkest to lightest)
+    let reds: Vec<i32> = (x0 + 20..x1 - 20).map(|x| shown.rgba(x, (y0 + y1) / 2)[0] as i32).collect();
+    let spread = reds.iter().max().unwrap() - reds.iter().min().unwrap();
+    println!(
+        "  (the stripes behind it: its red from {} to {}; {blurred})",
+        reds.iter().min().unwrap(),
+        reds.iter().max().unwrap()
+    );
+    if blurred.contains("blurred true") {
+        assert!(spread < 80, "blurred behind it: the stripes one grey ({spread})");
+    } else {
+        assert!(spread > 100, "not blurred: the stripes sharp behind it ({spread})");
     }
 }
 
@@ -1358,6 +1673,16 @@ fn main() -> ExitCode {
         if child == "backdrop" {
             return App::new("Arka plan").size(360.dp(), 480.dp()).run(Backdrop);
         }
+        #[cfg(target_os = "linux")]
+        if child == "mover" {
+            return pointer_mover::run(10);
+        }
+        if child == "hidden" {
+            return App::new("Gizli imleç").size(780.dp(), 560.dp()).run(HiddenPointer);
+        }
+        if child == "glass" {
+            return App::new("Çizgili").size(780.dp(), 560.dp()).run(DecoratedGlass);
+        }
         return App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter);
     }
     if std::env::var("KOMPOZ_DISPLAY_TESTS").as_deref() != Ok("1") {
@@ -1478,6 +1803,37 @@ fn main() -> ExitCode {
             ("KOMPOZ_WAYLAND_IGNORE", "ext_background_effect_manager_v1"),
         ],
     ));
+    // (stage 20) A decorated transparent window's backdrop: the compositor's frame round it, its whole surface
+    // blurred (ext-background-effect, and KDE's own blur).
+    runs.push((
+        "decorated backdrop: lavapipe, ext-background-effect",
+        Drive::DecoratedBackdrop(true),
+        vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")],
+    ));
+    runs.push((
+        "decorated backdrop: lavapipe, KDE's blur",
+        Drive::DecoratedBackdrop(false),
+        vec![
+            ("VK_DRIVER_FILES", lavapipe),
+            ("WAYLAND_DEBUG", "1"),
+            ("KOMPOZ_WAYLAND_IGNORE", "ext_background_effect_manager_v1"),
+        ],
+    ));
+    // (stage 20) The pointer hidden over a window: with cursor-shape-v1, and by the theme's surface.
+    runs.push((
+        "hidden pointer: lavapipe, cursor-shape",
+        Drive::HiddenPointer(true),
+        vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")],
+    ));
+    runs.push((
+        "hidden pointer: lavapipe, the theme's cursor",
+        Drive::HiddenPointer(false),
+        vec![
+            ("VK_DRIVER_FILES", lavapipe),
+            ("WAYLAND_DEBUG", "1"),
+            ("KOMPOZ_WAYLAND_IGNORE", "wp_cursor_shape_manager_v1"),
+        ],
+    ));
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,
@@ -1543,6 +1899,24 @@ fn main() -> ExitCode {
                 Drive::Backdrop(ext) => {
                     let out = run_app(&compositor, &work, "backdrop", &backdrop_script(&work), &env);
                     check_backdrop(&work, &out, ext);
+                }
+                Drive::HiddenPointer(shapes) => {
+                    // (kwin's fake input moving its pointer over the window as it opens)
+                    let mut mover = Command::new(std::env::current_exe().unwrap())
+                        .env(CHILD, "mover")
+                        .env("WAYLAND_DISPLAY", &compositor.socket)
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn()
+                        .unwrap();
+                    let out = run_app(&compositor, &work, "hidden", "wait 20;sleep 3000;wait 5;quit", &env);
+                    let _ = mover.kill();
+                    let _ = mover.wait();
+                    check_hidden_pointer(&out, shapes);
+                }
+                Drive::DecoratedBackdrop(ext) => {
+                    let (out, shot) = run_glass(&compositor, &work, &env);
+                    check_decorated_backdrop(&work, &out, shot, ext);
                 }
                 Drive::Panel(stays) => {
                     let mut env = env.clone();

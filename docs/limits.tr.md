@@ -1521,31 +1521,44 @@ Android telefon).
 
 `Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;
 opak bir pencerenin arka planı bırakılır (bir kez günlüğe yazılır). `LocalWindowBackdrop.current.isBlurred` sistemin
-şu an bulanıklaştırıp bulanıklaştırmadığını söyler.
+şu an bulanıklaştırıp bulanıklaştırmadığını söyler. (stage 20) Çerçeveli bir pencerenin bulanıklığı içeriğini (istemci
+alanını) kaplar, çevresindeki çerçeve sistemindir; çerçevesiz bir pencereninki pencerenin kendi şekli, `cornerRadius`'u
+(`WindowFrameStyle`'ınki ya da parametre), gölgesi için ayrılan yer hiçbir zaman değil; büyütülmüş ya da tam ekranken
+köşeleri düzdür.
 
 - Wayland: bileşikleyici bulanıklık yeteneğiyle sunuyorsa ext-background-effect-v1 (`set_blur_region`; KWin 6.5 ve
-  sonrası), yoksa KDE'nin `org_kde_kwin_blur`'ı (eski KWin); bölge, yüzeyin yuvarlak dikdörtgeninin satır satır
-  dikdörtgenleridir (köşeler tam mantıksal piksellerle basamaklanır). Malzemeyi bileşikleyici seçmez: her malzeme
+  sonrası), yoksa KDE'nin `org_kde_kwin_blur`'ı (eski KWin); bölge, gölgenin yerinin içinde (pencere geometrisi)
+  pencerenin yuvarlak dikdörtgeninin satır satır dikdörtgenleridir (köşeler tam mantıksal piksellerle basamaklanır);
+  çerçeveli bir pencereninki (xdg-decoration üzerinden KWin'in sunucu taraflı süslemeleri) bütün yüzeyidir, KWin'in
+  çerçevesi onun dışındadır. İkisi de iç içe bir KWin'de gerçek ekran testleriyle denetlenir (protokol trafiğinde
+  bölgelerin satırları, ekran görüntülerinde çerçeveli pencerenin yarı saydam içeriği ve bileşikleyicinin çerçevesi). Malzemeyi bileşikleyici seçmez: her malzeme
   bileşikleyicinin tek bulanıklığıdır, gücü kullanıcınındır (KWin'in bulanıklık efektinin ayarları). GNOME'un
   Mutter'ı, Weston ve wlroots bileşikleyicileri (bu yazıldığında) iki protokolü de sunmaz: pencere yalnızca saydam
   kalır. KWin 6.8'de elle denendi (ext-background-effect); KDE'nin kendi protokolü yalnızca onu artık sunmayan
   KWin'in sanal oturumuyla.
-- X11: pencerede KWin'in `_KDE_NET_WM_BLUR_BEHIND_REGION`'ı (yuvarlak bölgesi dikdörtgenlerle); KWin'in bulanıklık
+- X11: istemci penceresinde KWin'in `_KDE_NET_WM_BLUR_BEHIND_REGION`'ı (gölgenin yerinin içinde yuvarlak bölgesi
+  dikdörtgenlerle; çerçeveli bir pencerenin bütün istemci alanı, çerçeve pencere yöneticisinindir); KWin'in bulanıklık
   efekti yüklüyken okunur (efekt özelliği kök pencerede duyurur; KompozR onun gelip gidişini izler). Öteki pencere
   yöneticileri ve bileşikleyiciler (picom'un kendi kuralları dışında) onu yok sayar. KWin'in Xwayland'inde elle
-  denendi.
+  denendi; çerçevesiz ve çerçeveli bir pencerenin bölgesi (ikincisinin çevresinde `_NET_FRAME_EXTENTS`) X11 ekran
+  testleriyle denetlenir.
 - Windows 11 22H2 ve sonrası: saydam bir pencerenin DirectComposition içeriğinin arkasında DWM'nin sistem arka planı
   (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` ve macOS'un malzemeleri en yakınına eşlenir), DWM'nin
-  çerçevesi istemci alanına genişletilmiş olarak (onunla ince bir kenarlık ve DWM'nin gölgesi gelir). Köşeler
-  DWM'nindir (`cornerRadius`'a göre yuvarlak, küçük ya da kare: 2 dp'nin altı kare, 6 dp'nin altı küçük), tam yarıçap
-  değil. Acrylic yalnızca pencere etkinken görünür (DWM etkin olmayanı düz doldurur); saydamlık efektleri kapalıyken ya
+  çerçevesi istemci alanına genişletilmiş olarak (onunla ince bir kenarlık ve DWM'nin gölgesi gelir). Çerçeveli bir
+  pencere standart başlık çubuğunu, düğmelerini ve boyutlandırma kenarlıklarını korur (malzeme başlık çubuğunun altında
+  da sürer, köşeler DWM'nin varsayılanıdır); çerçevesiz bir pencerenin köşeleri DWM'nindir (`cornerRadius`'a göre
+  yuvarlak, küçük ya da kare: 2 dp'nin altı kare, 6 dp'nin altı küçük), tam yarıçap değil; arka planla açılan bir
+  pencerenin DWM'nin gölgesi olur, KompozR `shadow` için yer ayırmaz. Acrylic yalnızca pencere etkinken görünür (DWM etkin olmayanı düz doldurur); saydamlık efektleri kapalıyken ya
   da yüksek karşıtlıkta DWM onu yine düz doldurur (`isBlurred` yanlış). Cam pencerenindir: işaretçi, saydam bir
   pencerenin boş yerlerinden geçtiği gibi ondan geçmez. Windows 10, wine ve katmanlı bir pencere (DirectComposition'ın
   olmadığı yerde): yalnızca saydam. Yalnızca CI'nın Windows'unda (ve özniteliği reddeden wine'da) denendi.
 - macOS: uygulamanın görünümünün altında bir NSVisualEffectView (pencerenin arkasıyla karışan, hep etkin tutulan);
   malzemesi arka planınkidir (`Blur` `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`,
-  `MicaAlt` `underPageBackground`), köşeleri katmanıyla yuvarlanır. Saydamlığı azalt açıkken AppKit düz bir renk çizer
-  (`isBlurred` yanlış). Yalnızca CI'nın macOS'unda denendi.
+  `MicaAlt` `underPageBackground`), çerçevesiz bir pencerenin köşeleri katmanıyla (`cornerRadius`'uyla) yuvarlanır;
+  başlıklı bir pencerenin görünümü içeriğini AppKit'in başlık çubuğunun altında doldurur. Saydamlığı azalt açıkken
+  AppKit düz bir renk çizer (`isBlurred` yanlış). Yalnızca CI'nın macOS'unda denendi (çerçevesiz ve başlıklı bir
+  pencere). `WindowFrameStyle(resizeBand = false)` KompozR'ın şeridini kaldırır, ama AppKit boyutlandırılabilir bir
+  pencereyi kenarlarından yine boyutlandırır.
 - Web ve Android: hiçbir şey (pencere, sayfa ya da etkinlik olduğu gibi kalır).
 
 ## Araçlar ve düzenleyiciler

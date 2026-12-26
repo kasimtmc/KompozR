@@ -62,7 +62,8 @@ use kompoz_runtime::kompozable_block;
 use kompoz_ui::draw::Painter;
 use kompoz_ui::input::KeyEvent;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, SingleWindowApplicationScope, Window, WindowBackdrop, WindowState,
+    ApplicationScope, FrameWindowScope, SingleWindowApplicationScope, Window, WindowBackdrop, WindowFrameStyle,
+    WindowState,
 };
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -401,12 +402,13 @@ pub fn single_window_content(
     focusable: bool,
     always_on_top: bool,
     backdrop: WindowBackdrop,
+    frame_style: WindowFrameStyle,
     on_preview_key_event: Rc<dyn Fn(&KeyEvent) -> bool>,
     on_key_event: Rc<dyn Fn(&KeyEvent) -> bool>,
     content: Rc<dyn Fn(&SingleWindowApplicationScope)>,
 ) -> impl Fn(&ApplicationScope) + 'static {
     move |app: &ApplicationScope| {
-        let (state, title, icon) = (state.clone(), title.clone(), icon.clone());
+        let (state, title, icon, style) = (state.clone(), title.clone(), icon.clone(), frame_style.clone());
         let (preview, after, content) = (on_preview_key_event.clone(), on_key_event.clone(), content.clone());
         let (closer, scope) = (app.clone(), app.clone());
         kompozable_block!({
@@ -423,6 +425,7 @@ pub fn single_window_content(
                 focusable = focusable,
                 always_on_top = always_on_top,
                 backdrop = backdrop,
+                frame_style = style,
                 on_preview_key_event = move |e: &KeyEvent| preview(e),
                 on_key_event = move |e: &KeyEvent| after(e),
                 content = move |frame: &FrameWindowScope| {

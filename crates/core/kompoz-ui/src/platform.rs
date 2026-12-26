@@ -181,6 +181,12 @@ pub enum PointerIcon {
     /// undecorated windows' resizer shows; CSS's `n-resize`…): the desktop's own cursor for it — Windows' and older
     /// macOS's have one for both ends of a side or a diagonal.
     Resize(crate::window::ResizeEdge),
+    /// (stage 20, KompozR's own: Compose has none) No cursor at all while the pointer is over the node (a full-screen
+    /// video's controls hidden after a while: the cursor with them), shown again as the node asks for another
+    /// (`Default` on the next move): Wayland's `wl_pointer.set_cursor` without a surface, X11's empty cursor on the
+    /// window, Windows' `SetCursor(NULL)`, an empty `NSCursor` on macOS, CSS's `cursor: none`, Android's
+    /// `PointerIcon.TYPE_NULL`.
+    Hidden,
 }
 
 /// Whether the platform's input method takes handwriting from a stylus over a text field (Compose's

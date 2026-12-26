@@ -90,24 +90,13 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. A tray icon's `onAction` runs on Windows' double click, as Compose Desktop's does; `Tray(actionOnSingleClick = true)` makes it a single click there (a double click is then still one action, Enter on the icon too; the menu stays the right click's). On Linux a single click already is the action (the StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click, as KompozR's item doesn't say it is only a menu; the menu is the right click's) and on macOS clicks are single too, as Compose Desktop has them there (the left click opens the menu, the right click is the action; without a menu the left click is the action as well): the parameter changes nothing on either. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
 
-### A window's backdrop: frosted glass
+### Frosted glass behind a normal window
 
-`Window(backdrop = …)` (and `singleWindowApplication(backdrop = …)`, `single_window_application(backdrop = …)` in
-Rust) asks the system to blur what is behind a transparent window: KompozR's own — Compose for Desktop has no such
-parameter. `WindowBackdrop.Blur` is the plain blur every platform that can blur has; `WindowBackdrop.Mica`,
-`Acrylic` and `MicaAlt` are Windows 11's materials (`Mica` the app's main window's, `Acrylic` a popup's or a
-panel's, `MicaAlt` a tabbed window's), and `WindowBackdrop(material, cornerRadius)` names any of
-`WindowBackdropMaterial`'s, macOS's NSVisualEffectView materials among them (`Sidebar`, `HudWindow`, `Popover`,
-`Menu`, `Titlebar`, …). Each platform maps the others to its nearest one. `cornerRadius` rounds the blurred region's
-corners (`WindowBackdrop.Blur.copy(cornerRadius = 12.dp)`), square while the window is maximized or full screen. The
-window must be `transparent`: an opaque one's backdrop is left out (and logged once), as its own background would
-cover it.
+`Window(transparent = true, backdrop = …)` (and `singleWindowApplication(backdrop = …)`, `single_window_application(backdrop = …)` in Rust) asks the system to blur what is behind the window, wherever its content draws nothing or draws translucently: KompozR's own — Compose for Desktop has no such parameter. The window keeps the system's title bar and frame: the blur covers its whole content (its client area), the frame round it is the system's own — KWin's decorations on KDE Plasma (Wayland's xdg-decoration, X11's frame), Windows' caption with its buttons, snapping and resizing, macOS's title bar. On Windows 11 the material runs under the title bar too (DWM's frame extended over the client area), as in the system's own apps.
 
-`LocalWindowBackdrop.current` tells the content what it got: `isBlurred` is true while the system blurs behind the
-window, a state followed live (the compositor's blur turned off or on, Windows' transparency effects, macOS's Reduce
-transparency), so the content can draw a stronger tint of its own where nothing is blurred. Where the platform can't
-blur, the window simply stays transparent: GNOME (Mutter), Weston and other compositors without the protocols, Windows
-10, the web and Android. How each platform does it: [the limits](../../limits.md#window-backdrops).
+`WindowBackdrop.Blur` is the plain blur every platform that can blur has; `WindowBackdrop.Mica`, `Acrylic` and `MicaAlt` are Windows 11's materials (`Mica` the app's main window's, `Acrylic` a popup's or a panel's, `MicaAlt` a tabbed window's), and `WindowBackdrop(material)` names any of `WindowBackdropMaterial`'s, macOS's NSVisualEffectView materials among them (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Each platform maps the others to its nearest one. The window must be `transparent`: an opaque one's backdrop is left out (and logged once), as its own background would cover it.
+
+`LocalWindowBackdrop.current` tells the content what it got: `isBlurred` is true while the system blurs behind the window, a state followed live (the compositor's blur turned off or on, Windows' transparency effects, macOS's Reduce transparency), so the content can draw a stronger tint of its own where nothing is blurred. Where the platform can't blur, the window simply stays transparent: GNOME (Mutter), Weston and other compositors without the protocols, Windows 10, the web and Android. How each platform does it: [the limits](../../limits.md#window-backdrops).
 
 <!-- example: kr/platform/backdrop.kr -->
 ```kotlin
@@ -121,22 +110,23 @@ import dev.kompozr.material3.*
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 
-// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
-// platform can't blur, a stronger tint of its own keeps its text readable.
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
 @Kompozable
-fun ApplicationScope.GlassPanel() {
+fun ApplicationScope.GlassNotes() {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Glass",
+        title = "Notes",
         transparent = true,
-        undecorated = true,
-        backdrop = WindowBackdrop.Blur.copy(cornerRadius = 12.dp),
-        state = rememberWindowState(size = DpSize(320.dp, 200.dp)),
+        backdrop = WindowBackdrop.Mica,
+        state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
     ) {
         val blurred = LocalWindowBackdrop.current.isBlurred
-        val tint = Color.White.copy(alpha = if (blurred) 0.2f else 0.85f)
-        Box(Modifier.fillMaxSize().background(tint, RoundedCornerShape(12.dp)).padding(16.dp)) {
-            Text(if (blurred) "Blurred behind" else "Just transparent")
+        val tint = Color.White.copy(alpha = if (blurred) 0.25f else 0.9f)
+        Column(Modifier.fillMaxSize().background(tint).padding(16.dp)) {
+            Text("Notes")
+            Text(if (blurred) "The desktop shows through, blurred" else "Just transparent here")
         }
     }
 }
@@ -145,38 +135,34 @@ fun ApplicationScope.GlassPanel() {
 <!-- example: rs/platform/backdrop.rs -->
 ```rust
 use kompoz::prelude::*;
-use std::sync::Arc;
 
-// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
-// platform can't blur, a stronger tint of its own keeps its text readable.
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
 #[kompozable]
-pub fn GlassPanel(app: ApplicationScope) {
+pub fn GlassNotes(app: ApplicationScope) {
     Window(
         on_close_request = { app.exit_application() },
-        title = "Glass".to_string(),
+        title = "Notes".to_string(),
         transparent = true,
-        undecorated = true,
-        backdrop = WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
-        state = remember_window_state(size = DpSize(320.dp(), 200.dp())),
+        backdrop = WindowBackdrop::Mica,
+        state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
         content = {
             let blurred = LocalWindowBackdrop.current().is_blurred();
-            let tint = Color::White.copy(alpha = if blurred { 0.2 } else { 0.85 });
-            Box(
-                modifier = Modifier
-                    .fill_max_size()
-                    .background(tint, shape = Arc::new(RoundedCornerShape(12.dp())))
-                    .padding(16.dp()),
-                content = { Text(if blurred { "Blurred behind" } else { "Just transparent" }) },
+            let tint = Color::White.copy(alpha = if blurred { 0.25 } else { 0.9 });
+            Column(
+                modifier = Modifier.fill_max_size().background(tint).padding(16.dp()),
+                content = {
+                    Text("Notes");
+                    Text(if blurred { "The desktop shows through, blurred" } else { "Just transparent here" });
+                },
             );
         },
     );
 }
 ```
 
-Rust's names: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material
-= …, corner_radius = …)`; `.copy(corner_radius = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (a
-`WindowBackdropInfo`: `is_blurred()`, `backdrop()`). A platform of your own blurs through `Platform::set_backdrop` and
-says whether it does with `Platform::backdrop_shown`.
+Rust's names: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (a `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). A platform of your own blurs through `Platform::set_backdrop` and says whether it does with `Platform::backdrop_shown`. An undecorated window's backdrop follows its shape: its rounded corners, and never the room round it for its shadow (next section).
 
 ### A window of its own look
 
@@ -185,6 +171,80 @@ says whether it does with `Platform::backdrop_shown`.
 `Modifier.windowCaptionButton(button)` (KompozR's own) marks a button of the app's own title bar: on Windows its place is told to the system as the title bar's minimize, maximize or close button, so that Windows 11 shows its snap layouts as the pointer rests on the app's Maximize; the button's hover, press and click stay the app's. Elsewhere it changes nothing.
 
 On a transparent undecorated window `cornerRadius` rounds its corners and `shadow` (Compose's `Shadow` of `Modifier.dropShadow`) puts a shadow round it, both KompozR's own and read as the window opens. The shadow lies outside the window: on Wayland and X11 KompozR keeps room for it around the window and tells the compositor the window's geometry without it (`xdg_surface.set_window_geometry`, `_GTK_FRAME_EXTENTS`), so that the desktop places, snaps and tiles the window itself; on Windows the room is the window's own and lets the pointer through. The input follows the rounded corners: a click on the shadow or outside a corner goes to the window behind (Wayland's input region, X11's input shape, the pointer let through on Windows), while the resize band reaches 8 dp out into the shadow, as native windows are resized from just outside their edge. macOS draws the window's shadow itself, of what it paints (its rounded corners too): `shadow` there only turns it on or off. Maximized or full screen, the window has no room, no shadow and square corners. Without `shadow` there is none; on an opaque undecorated window `cornerRadius` asks Windows 11 for its rounded corners (and its shadow), the system's radius.
+
+One radius shapes all of it: the content's clip, the shadow, the input and the backdrop's blurred region (and DWM's corners on Windows) all follow the window's `cornerRadius`, square while it is maximized or full screen. The shadow is drawn only outside the window (`Modifier.dropShadowOutside`, KompozR's own, as CSS's `box-shadow` is), so it never darkens translucent content or the glass. With a backdrop the blurred region is the window itself, inside the room for its shadow; on Windows 11, whose backdrop fills the whole window, a window opened with one has DWM's own shadow and rounded corners instead of KompozR's room.
+
+`frameStyle` (KompozR's own) gives all of it as one value: `WindowFrameStyle(cornerRadius = 12.dp, shadow = WindowFrameStyle.defaultShadow(), backdrop = WindowBackdrop.None, resizeBand = true)` rounds the corners, puts a soft shadow round the window (16 dp, a little below it), sets its backdrop and keeps KompozR's resize band (without it, only the app's own `Modifier.windowResizeHandle`s resize the window). Each part it gives goes over the parameter of its own (`cornerRadius`, `shadow`, `backdrop`); a part it leaves out (a `shadow` of `null`, a radius of 0, no backdrop) is the parameter's, and `WindowFrameStyle.None`, the default, gives nothing, so a normal window is unchanged. A glass window of the app's own look:
+
+<!-- example: kr/platform/glass_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+@Kompozable
+fun ApplicationScope.GlassWindow() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        undecorated = true,
+        transparent = true,
+        frameStyle = WindowFrameStyle(cornerRadius = 14.dp, backdrop = WindowBackdrop.Blur),
+        state = rememberWindowState(size = DpSize(420.dp, 280.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        Column(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.3f else 0.9f))) {
+            WindowDraggableArea(Modifier.fillMaxWidth().height(36.dp)) {
+                Text("Glass", Modifier.padding(start = 12.dp, top = 8.dp))
+            }
+            Text("Content", Modifier.padding(12.dp))
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/glass_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+#[kompozable]
+pub fn GlassWindow(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        undecorated = true,
+        transparent = true,
+        frame_style = WindowFrameStyle(corner_radius = 14.dp(), backdrop = WindowBackdrop::Blur),
+        state = remember_window_state(size = DpSize(420.dp(), 280.dp())),
+        content = |scope: &FrameWindowScope| {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            Column(
+                modifier =
+                    Modifier.fill_max_size().background(Color::White.copy(alpha = if blurred { 0.3 } else { 0.9 })),
+                content = || {
+                    scope.WindowDraggableArea(
+                        modifier = Modifier.fill_max_width().height(36.dp()),
+                        content = || Text("Glass", modifier = Modifier.padding_sides(start = 12.dp(), top = 8.dp())),
+                    );
+                    Text("Content", modifier = Modifier.padding(12.dp()));
+                },
+            );
+        },
+    );
+}
+```
+
+The window with its own title bar and rounded corners, its parts as single parameters:
 
 <!-- example: kr/platform/title_bar.kr -->
 ```kotlin
@@ -331,6 +391,8 @@ pub fn main() -> ExitCode {
 A double click, a drag's start and the text cursor's blink follow the system's settings, as its own apps do: the double tap's timeout (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, what `combinedClickable`'s `onDoubleClick` and `detectTapGestures`' `onDoubleTap` wait for) is the system's double click time, the touch slop its drag threshold. Windows reads `GetDoubleClickTime`, the drag rectangle and the caret's blink; macOS `NSEvent.doubleClickInterval`; Android its ViewConfiguration. On Linux each desktop's own place is read and followed as it changes: on KDE Plasma kdeglobals' `[KDE]` group (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, as Qt's KDE theme reads them, its defaults for a key not set), on GNOME and the GTK desktops GSettings' `org.gnome.desktop.peripherals.mouse` (`double-click`, `drag-threshold`) and `org.gnome.desktop.interface` (`cursor-blink`, `cursor-blink-time`) through the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` first, as GTK reads them. Where none says, the double click time is 400 ms, GTK's, GNOME's, Qt's and KDE's default (Compose for Desktop keeps Android's 300 ms whatever the system says). The web has no system value: Compose's 300 ms.
 
 Input events carry the window system's own time, as Compose's take an event's own (AWT's `MouseEvent.when`, Android's `eventTime`): on Linux the compositor's or the X server's. A touchpad's tap-to-click is held back by libinput (a tap's release is sent only once its tap-and-drag time is over, with the next tap's press right behind it); at the times the taps were made, a double tap is a double click.
+
+A node can hide the pointer while it is over it: `Modifier.pointerHoverIcon(PointerIcon.Hidden)` (KompozR's own; Compose has no such icon), a full-screen video's controls hiding after a few idle seconds and the pointer with them, the default icon again on the next move. Only that node's area hides it, on that window: Wayland's `wl_pointer.set_cursor` without a surface (cursor-shape-v1 or not), an empty cursor of the window's own on X11 (not XFixes' hiding everywhere), `SetCursor(NULL)` on Windows, an empty `NSCursor` on macOS (not the counted `NSCursor.hide`), CSS's `cursor: none` on the web and `PointerIcon.TYPE_NULL` on Android.
 
 ## The app's identity
 

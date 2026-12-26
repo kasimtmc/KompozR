@@ -869,6 +869,8 @@ pub mod prelude {
     // (stage 20) KompozR's own: a transparent window's backdrop (frosted glass, the platforms' materials) and what the
     // content reads of it
     pub use kompoz_ui::window::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
+    // (stage 20) KompozR's own: an undecorated window's own frame (rounded corners, shadow, backdrop, resize band)
+    pub use kompoz_ui::window::WindowFrameStyle;
     // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
     // kompoz-haptics)
     #[cfg(feature = "haptics")]

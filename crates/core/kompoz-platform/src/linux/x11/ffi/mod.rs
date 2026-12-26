@@ -521,6 +521,18 @@ struct XImage {
     f: [*mut c_void; 6],
 }
 
+/// (stage 20) `XColor`: a cursor's colors (an empty cursor's: unused).
+#[repr(C)]
+#[derive(Default)]
+struct XColor {
+    pixel: c_ulong,
+    red: c_ushort,
+    green: c_ushort,
+    blue: c_ushort,
+    flags: c_char,
+    pad: c_char,
+}
+
 /// `XRectangle`.
 #[repr(C)]
 struct XRectangle {
@@ -852,6 +864,7 @@ struct X11Functions {
         unsafe extern "C" fn(D, Window, Window, c_int, c_int, *mut c_int, *mut c_int, *mut Window) -> Bool,
     define_cursor: unsafe extern "C" fn(D, Window, Cursor) -> c_int,
     create_font_cursor: unsafe extern "C" fn(D, c_uint) -> Cursor,
+    create_pixmap_cursor: unsafe extern "C" fn(D, Pixmap, Pixmap, *mut XColor, *mut XColor, c_uint, c_uint) -> Cursor,
     free_cursor: unsafe extern "C" fn(D, Cursor) -> c_int,
     set_selection_owner: unsafe extern "C" fn(D, Atom, Window, Time) -> c_int,
     get_selection_owner: unsafe extern "C" fn(D, Atom) -> Window,
@@ -1027,6 +1040,7 @@ impl Xlib {
                 translate_coordinates: function(l, c"XTranslateCoordinates")?,
                 define_cursor: function(l, c"XDefineCursor")?,
                 create_font_cursor: function(l, c"XCreateFontCursor")?,
+                create_pixmap_cursor: function(l, c"XCreatePixmapCursor")?,
                 free_cursor: function(l, c"XFreeCursor")?,
                 set_selection_owner: function(l, c"XSetSelectionOwner")?,
                 get_selection_owner: function(l, c"XGetSelectionOwner")?,

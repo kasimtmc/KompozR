@@ -85,7 +85,15 @@ pub fn cursor(icon: PointerIcon) -> Retained<NSCursor> {
         PointerIcon::ResizeVertical => NSCursor::resizeUpDownCursor(),
         PointerIcon::NotAllowed => NSCursor::operationNotAllowedCursor(),
         PointerIcon::Resize(edge) => resize_cursor(edge),
+        PointerIcon::Hidden => empty_cursor(),
     }
+}
+
+/// (stage 20) A cursor showing nothing (an empty 1 by 1 point image), set as the view's while the pointer is over
+/// what asks for none: the pointer hidden over the window alone (not `NSCursor.hide`'s counted hiding everywhere).
+fn empty_cursor() -> Retained<NSCursor> {
+    let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(1.0, 1.0));
+    NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, objc2_foundation::NSPoint::new(0.0, 0.0))
 }
 
 /// (stage 20) The cursor for resizing a window's frame from `edge`: macOS 15's frame resize cursor for that position

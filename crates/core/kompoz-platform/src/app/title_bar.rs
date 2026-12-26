@@ -543,7 +543,7 @@ pub fn ShapedWindowFrame(
     let shape = RoundedCornerShape(chrome.corner_radius);
     let mut framed = Modifier;
     if let Some(shadow) = chrome.shadow.clone().filter(|_| margin != [0; 4]) {
-        framed = framed.drop_shadow(shape.clone(), shadow);
+        framed = framed.drop_shadow_outside(shape.clone(), shadow);
     }
     if chrome.corner_radius.0 > 0.0 {
         framed = framed.clip(shape);

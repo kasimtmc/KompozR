@@ -255,7 +255,7 @@ struct Window {
     appmenu: Option<OrgKdeKwinAppmenu>,
     edges: decorations::Edges,
     /// (stage 20) The shape its input region was last set to (none: the whole surface).
-    input_shape: Option<kompoz_ui::window::WindowInputShape>,
+    input_shape: Option<kompoz_ui::window::WindowShape>,
     frame_callback: Option<WlCallback>,
     inhibitor: Option<ZwpIdleInhibitorV1>,
     /// It exported (xdg-foreign): its handle the portal's dialogs' parent ([`Shared::exported`]).
@@ -583,6 +583,9 @@ pub(crate) struct WindowData {
     shadow_insets: Option<[i32; 4]>,
     /// (stage 20) An undecorated transparent window's rounded corners' radius, points (`WindowSpec::corner_radius`).
     corner_radius: f32,
+    /// (stage 20) Whether KompozR's band resizes the undecorated window (resizable, `WindowSpec::resize_band`): its
+    /// input reaching into the room for its shadow as far as the band.
+    resize_band: bool,
     /// A tray icon's panel (`WindowSpec::popup`): a layer surface where the compositor has layer-shell.
     popup: Option<WindowPopup>,
     /// The output its layer surface is on (its global's name; none: the compositor's choice).
@@ -697,6 +700,7 @@ impl WindowData {
             undecorated: false,
             shadow_insets: None,
             corner_radius: 0.0,
+            resize_band: true,
             popup: None,
             layer_output: None,
             icon: None,
