@@ -4,8 +4,9 @@ kompoz-docs-index 1.1
 crate	kompoz_wallpaper_colors
 doc			current_palette	The palettes as the platform's source has them now (none: no watch, no wallpaper).
 doc	linux		find_wallpaper	Where the wallpaper is, as the desktop says, for the dark theme or the light one; none if it doesn't say.
-doc	linux		kde_wallpaper_from_config	Where KDE Plasma's wallpaper is, as `config` (the text of plasma-org.kde.plasma.desktop-appletsrc) says, for the dark theme or the light one: the desktop (not a panel) of the first screen, in `activity` (the current one's id, or empty), showing a picture; a package's best picture; none if it says none. `readDir` lists a directory's files.
+doc	linux		kde_wallpaper_from_config	Where KDE Plasma's wallpaper is, as `config` (the text of plasma-org.kde.plasma.desktop-appletsrc) says, for the dark theme or the light one: the desktop (not a panel) of the first screen, in `activity` (the current one's id, or empty), showing a picture; a package's best picture. A desktop whose picture isn't there (a file moved or deleted, a package without pictures) is passed over for the next best one; none if no desktop shows a picture that is there. Panels never count: Plasma shows the desktop's picture, not a panel's (whose wallpaper settings are kept but never shown). `readDir` lists a directory's files; `isFile` says whether a path is a file.
 param	readDir	lists a directory's files
+param	isFile	says whether a path is a file
 doc	linux	WallpaperColors	listening	Whether it was started: it notifies when the palette is learned or changes.
 doc	linux	WallpaperColors	new	Starts looking (nothing comes where none is found), for the dark theme or the light one; `notify` is called on its thread as each palette comes.
 param	notify	is called on its thread as each palette comes

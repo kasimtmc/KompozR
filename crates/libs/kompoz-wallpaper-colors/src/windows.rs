@@ -11,7 +11,7 @@
 
 #![allow(unsafe_code)]
 
-use crate::palette::PaletteWork;
+use crate::palette::{PaletteWork, report_unusable};
 use crate::{Notify, WallpaperSource};
 use ::windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS, HANDLE, HWND, LPARAM, MAX_PATH, RECT};
 use ::windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromWindow};
@@ -225,6 +225,11 @@ fn run(shared: &Arc<Shared>) {
         let ready = working.as_ref().filter(|(k, _)| *k == key).and_then(|(_, work)| work.take());
         if let Some(palette) = ready {
             working = None;
+            if palette.is_none()
+                && let Some(path) = &key.0
+            {
+                report_unusable(path);
+            }
             told = Some(key);
             shared.tell(palette);
         } else if told.as_ref() == Some(&key) {
@@ -255,7 +260,14 @@ fn run(shared: &Arc<Shared>) {
 /// Where the wallpaper is: the one of the monitor at `monitor` (IDesktopWallpaper, where COM is there and has it),
 /// else the desktop's, else the copy Windows keeps; none if no picture is (a solid color).
 fn find_wallpaper(monitor: Option<Rect>, com: bool) -> Option<String> {
-    let usable = |p: &str| !p.is_empty() && std::path::Path::new(p).is_file();
+    // (A picture Windows names that isn't there is told once, then the next place looked at.)
+    let usable = |p: &str| {
+        let file = !p.is_empty() && std::path::Path::new(p).is_file();
+        if !file && !p.is_empty() {
+            report_unusable(p);
+        }
+        file
+    };
     if com && let Some(p) = monitor_wallpaper(monitor).filter(|p| usable(p)) {
         return Some(p);
     }

@@ -7,7 +7,7 @@
 //! palette is worked out on a thread of its own again, which stopping (the app quitting) never waits for. (Stage 20
 //! U2: the core's desktop services' until then.)
 
-use crate::palette::PaletteWork;
+use crate::palette::{PaletteWork, report_unusable};
 use crate::{Notify, WallpaperSource};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_platform_sys::unix::sys::{self, PollFd};
@@ -148,13 +148,16 @@ fn package_image(dir: &str, dark: bool, read_dir: &dyn Fn(&str) -> Vec<String>) 
 
 /// Where KDE Plasma's wallpaper is, as `config` (the text of plasma-org.kde.plasma.desktop-appletsrc) says, for
 /// the dark theme or the light one: the desktop (not a panel) of the first screen, in `activity` (the current one's
-/// id, or empty), showing a picture; a package's best picture; none if it says none. `read_dir` lists a directory's
-/// files.
+/// id, or empty), showing a picture; a package's best picture. A desktop whose picture isn't there (a file moved or
+/// deleted, a package without pictures) is passed over for the next best one; none if no desktop shows a picture
+/// that is there. Panels never count: Plasma shows the desktop's picture, not a panel's (whose wallpaper settings
+/// are kept but never shown). `read_dir` lists a directory's files; `is_file` says whether a path is a file.
 pub fn kde_wallpaper_from_config(
     config: &str,
     activity: &str,
     dark: bool,
     read_dir: &dyn Fn(&str) -> Vec<String>,
+    is_file: &dyn Fn(&str) -> bool,
 ) -> Option<String> {
     // [Containments][N] has the desktop's activity, screen, location and wallpaper plugin;
     // [Containments][N][Wallpaper][org.kde.image][General] its Image.
@@ -193,7 +196,7 @@ pub fn kde_wallpaper_from_config(
         }
     }
     let key = |c: &Containment, k: &str| c.keys.get(k).cloned().unwrap_or_default();
-    let mut best: Option<(i32, &str)> = None;
+    let mut ranked: Vec<(i32, &str)> = Vec::new();
     for c in containments.values() {
         if c.image.is_empty() || key(c, "wallpaperplugin") != "org.kde.image" {
             continue;
@@ -204,15 +207,17 @@ pub fn kde_wallpaper_from_config(
         }
         let score = if key(c, "lastScreen") == "0" { 2 } else { 0 }
             + if !activity.is_empty() && key(c, "activityId") == activity { 1 } else { 0 };
-        if best.is_none_or(|(b, _)| score > b) {
-            best = Some((score, &c.image));
+        ranked.push((score, &c.image));
+    }
+    // The best first; among equals the config's order (a stable sort).
+    ranked.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
+    ranked.into_iter().find_map(|(_, image)| {
+        let mut path = path_from_uri(image);
+        if path.ends_with('/') {
+            path.pop();
         }
-    }
-    let mut path = path_from_uri(best?.1);
-    if path.ends_with('/') {
-        path.pop();
-    }
-    Some(package_image(&path, dark, read_dir).unwrap_or(path))
+        package_image(&path, dark, read_dir).or_else(|| is_file(&path).then_some(path))
+    })
 }
 
 /// Where the wallpaper is, as the desktop says, for the dark theme or the light one; none if it doesn't say.
@@ -231,9 +236,17 @@ pub fn find_wallpaper(dark: bool, options: &WallpaperOptions) -> Option<String> 
             .next_back()
             .map(|a| a.trim().to_string())
             .unwrap_or_default();
-        kde_wallpaper_from_config(&config, &activity, dark, &list_dir)
+        // (A desktop's picture that isn't there is told once: why the wallpaper's colors are another picture's.)
+        let is_file = |path: &str| {
+            let file = Path::new(path).is_file();
+            if !file {
+                report_unusable(path);
+            }
+            file
+        };
+        kde_wallpaper_from_config(&config, &activity, dark, &list_dir, &is_file)
             .or_else(|| {
-                // Plasma's default, never changed.
+                // Plasma's default, never changed (or no desktop's picture is there).
                 let next = "/usr/share/wallpapers/Next";
                 Path::new(next).is_dir().then(|| package_image(next, dark, &list_dir)).flatten()
             })
@@ -402,6 +415,11 @@ fn run(shared: &Shared, wake: &Arc<OwnedFd>, mut inotify: Option<File>, options:
         let ready = working.as_ref().filter(|(k, _)| *k == key).and_then(|(_, work)| work.take());
         if let Some(palette) = ready {
             working = None;
+            if palette.is_none()
+                && let Some(path) = &key.0
+            {
+                report_unusable(path);
+            }
             told = Some(key);
             shared.tell(palette);
         } else if told.as_ref() == Some(&key) {
