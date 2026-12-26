@@ -1041,7 +1041,7 @@ mod tests {
         for (i, e) in events.iter().enumerate() {
             match e {
                 SessionEvent::Tracks(t) => {
-                    assert_eq!(t, &[track.clone()]);
+                    assert_eq!(t, std::slice::from_ref(&track));
                     assert!(matches!(events.get(i + 1), Some(SessionEvent::Ready(_))), "ready right after its tracks");
                     pairs += 1;
                 }
