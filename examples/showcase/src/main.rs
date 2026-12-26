@@ -60,6 +60,7 @@ fn main() -> ExitCode {
         true,
         true,
         false,
+        WindowBackdrop::None,
         Rc::new(|_: &KeyEvent| false),
         Rc::new(|_: &KeyEvent| false),
         Rc::new(|window: &SingleWindowApplicationScope| {
