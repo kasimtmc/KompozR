@@ -348,6 +348,8 @@ impl Gen<'_, '_> {
             "mapOf" | "emptyMap" => quote_spanned!(span=> #kt::KtMap<#a0, #a1>),
             // ((stage 14 LISTS) the shared mutable ones)
             "mutableListOf" | "arrayListOf" => quote_spanned!(span=> #kt::MutableList<#a0>),
+            // ((stage 20) Java's `ArrayList<String>()`, `ArrayList<String>(16)`, `ArrayList<String>(names)`)
+            "ArrayList" if !self.user_class_hides_api(name) => quote_spanned!(span=> #kt::MutableList<#a0>),
             "mutableSetOf" | "hashSetOf" | "linkedSetOf" => quote_spanned!(span=> #kt::MutableSet<#a0>),
             "mutableMapOf" | "hashMapOf" | "linkedMapOf" => quote_spanned!(span=> #kt::MutableMap<#a0, #a1>),
 
@@ -760,14 +762,18 @@ impl Gen<'_, '_> {
         // prelude's)
         let mut items: Vec<&'static crate::index::Item> = self.in_scope(&n.name, free_functions(&n.name).collect());
         // ((stage 16) a nested class's constructor by its own name only where Kotlin sees that name: `Stroke(…)`
-        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s)
+        // outside `RatingStyle` is the API's, not `RatingStyle.Stroke`'s; ((stage 20) and where Kotlin's name means the
+        // user's class, the API's of that name hidden: `Slot(2.5)` in the class nesting `Slot`, not kompoz-runtime's
+        // `linked::Slot`)
+        let own_class = self.user_class_hides_api(&n.name);
         items.retain(|i| {
-            !i.krate.is_empty()
-                || self
-                    .classes
-                    .classes
-                    .get(i.rust)
-                    .is_none_or(|c| !c.kotlin.contains('.') || c.kotlin == n.name || self.nested_seen(c))
+            if !i.krate.is_empty() {
+                return !own_class;
+            }
+            self.classes
+                .classes
+                .get(i.rust)
+                .is_none_or(|c| !c.kotlin.contains('.') || c.kotlin == n.name || self.nested_seen(c))
         });
         if !items.is_empty() && !sam && items.iter().any(|i| i.has(crate::index::flags::OVERLOADED)) {
             return self.overloaded(&n.name, items[0], args, loc);
@@ -778,7 +784,7 @@ impl Gen<'_, '_> {
         // one, else as written)
         let functions = !items.is_empty();
         if !sam {
-            items.extend(constructor_overloads(&n.name));
+            items.extend(constructor_overloads(&n.name).filter(|i| !own_class || i.krate.is_empty()));
         }
         let chosen = if functions { None } else { self.choose_quiet(&items, args) };
         if !items.is_empty() && !sam && (functions || chosen.is_some()) {
@@ -1068,7 +1074,14 @@ impl Gen<'_, '_> {
         }
         let vals: Vec<TokenStream> =
             vals.into_iter().map(|v| v.unwrap_or_else(|| quote_spanned!(span=> ::core::unreachable!()))).collect();
-        let name = self.item_path(f, span);
+        // ((stage 20) a kt shim's by its path, as its other functions are: Java's `ArrayList(…)`, `kt::ArrayList`)
+        let name = if f.krate == "kompoz_runtime" && f.module.starts_with("kt") {
+            let kt = self.kt(span);
+            let i = ident(f.rust, span);
+            quote_spanned!(span=> #kt::#i)
+        } else {
+            self.item_path(f, span)
+        };
         let arg = if vals.len() == 1 { vals[0].clone() } else { quote_spanned!(span=> (#(#vals),*)) };
         Out::plain(quote_spanned!(span=> #name(#arg)), ret)
     }

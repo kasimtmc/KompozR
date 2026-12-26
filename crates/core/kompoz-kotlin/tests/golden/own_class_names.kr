@@ -1,0 +1,18 @@
+// The user's class of a name an API type has too (kompoz-runtime's `linked::Slot`, `serialization::Encoder`) is
+// what Kotlin's name means where its scope is: a nested class in its outer class (before every import), a top-level
+// class in the file, a local class in its function.
+
+class Holder {
+    data class Slot<T>(val value: T)
+    fun slot() = Slot(2.5)
+    fun named() = Slot(value = "k")
+}
+
+data class Encoder(val count: Int)
+
+fun topLevel() = Encoder(3)
+
+fun local(): Int {
+    class Slot(val n: Int)
+    return Slot(4).n
+}

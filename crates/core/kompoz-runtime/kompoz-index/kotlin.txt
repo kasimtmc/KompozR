@@ -17,7 +17,13 @@ item	AndroidLocaleList.getEmptyLocaleList	get_empty_locale_list	Function	kt::and
 item	Array	Array	Function	kt::collections			None	Vec<T>	ASYNC_TWIN|REACHABLE
 param	size	size	i32	none		0
 param	init	init	impl FnMut(i32) -> T	none		0	FnMut	1	i32	T		0	0
-item	ArrayList	ArrayList	Function	kt::collections			None	MutableList<T>	REACHABLE|TURBOFISH
+item	ArrayList	ArrayList	Function	kt::collections			None	MutableList<T>	OVERLOADED|REACHABLE
+param	args	args	impl ArrayListArgs<T>	none		0
+item	ArrayList	ArrayList	Overload	kt::collections		ArrayListArgs	None	MutableList<T>	REACHABLE
+item	ArrayList	ArrayList	Overload	kt::collections		ArrayListArgs	None	MutableList<T>	REACHABLE
+param	0	elements	&C	none		0
+item	ArrayList	ArrayList	Overload	kt::collections		ArrayListArgs	None	MutableList<T>	REACHABLE
+param	0	initialCapacity	i32	none		0
 item	AutoCloseable	AutoCloseable	Function	kt::closeable			None	Rc<dyn AutoCloseable>	REACHABLE
 param	close_action	closeAction	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	BAKLAVA	BAKLAVA	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
@@ -559,6 +565,7 @@ param	block	block	impl FnOnce(&mut Self)	none		0	FnOnce	1	&mut Self	()		0	0
 item	apply	apply	Method	snapshot	MutableSnapshot		Ref	SnapshotApplyResult	
 item	applyPattern	apply_pattern	Method	kt::java_text	SimpleDateFormat		Ref	()	REACHABLE
 param	pattern	pattern	&str	none		0
+item	arrayList	array_list	Method	kt::collections		ArrayListArgs	Value	MutableList<T>	REACHABLE
 item	arrayListOf	array_list_of	Function	kt::collections			None	MutableList<I::Item>	REACHABLE
 param	elements	elements	I	none		1
 item	arrayOf	array_of	Function	kt::collections			None	Vec<I::Item>	REACHABLE
@@ -2569,6 +2576,7 @@ type	java.util.Locale	JavaLocale
 type	java.util.UUID	UUID
 type	kotlin.time.Duration	Duration
 generics	ArgOr	1	T
+generics	ArrayListArgs	1	T
 generics	ByInstance	1	T
 generics	ByValue	1	T
 generics	Captured	1	E
