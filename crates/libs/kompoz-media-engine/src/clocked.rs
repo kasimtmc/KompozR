@@ -110,9 +110,13 @@ impl ClockedEngine {
         if let Some(media) = self.media.borrow().get(uri) {
             return Ok(media.probe());
         }
-        if crate::http::local_path(uri).is_none() {
+        let Some(path) = crate::http::local_path(uri) else {
             let why = format!("{uri}: the clocked engine plays local files and the media it was given");
             return Err((SessionErrorKind::Source, why));
+        };
+        // (missing, a folder, refused: ExoPlayer's kinds of a file that doesn't open)
+        if let Some(error) = crate::http::local_file_error(&path) {
+            return Err(error);
         }
         match probe_uri(uri, headers) {
             ProbeOutcome::Known(probe) => Ok(probe),

@@ -1,0 +1,19 @@
+[package]
+name = "kompoz-media-codec-mp3"
+description = "KompozR's MPEG audio Layers I, II and III (kompoz-mp3) as a codec library of the media engine (stage 20, the media-codecs unit): linked into a program, its players decode MPEG audio themselves where the platform doesn't"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-media-codec = { path = "../kompoz-media-codec", version = "0.4.0" }
+kompoz-mp3 = { path = "../kompoz-mp3", version = "0.4.0" }

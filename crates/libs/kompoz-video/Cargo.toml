@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-video"
-description = "KompozR's video library: decoded video frames (a decoder's own buffer or a software decoder's planes, their colours, HDR metadata, colour transforms and LUTs, containers' colour tags, HDR10+ and Dolby Vision metadata) drawn by KompozR's GPU renderer through its plug-in (YCbCr made RGB, HDR tone mapped), into native video layers' buffers, or made RGBA on the CPU; KompozR's own decoders' frames behind their features"
+description = "KompozR's video library: decoded video frames (a decoder's own buffer or a software decoder's planes, their colours, HDR metadata, colour transforms and LUTs, containers' colour tags, HDR10+ and Dolby Vision metadata) drawn by KompozR's GPU renderer through its plug-in (YCbCr made RGB, HDR tone mapped), into native video layers' buffers, or made RGBA on the CPU"
 version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -14,27 +14,18 @@ core = "0.4.0"
 [lints]
 workspace = true
 
-# KompozR's own software video decoders' frames as GPU video frames (`software`), each decoder behind the feature of
-# its name: what a player engine that decodes with them turns on. None by default.
-[features]
-default = []
-# (AV1 with its assembly — nasm — and both bit depths, kompoz-av1's defaults, named: no crate takes another's defaults)
-av1 = ["dep:kompoz-av1", "kompoz-av1/asm", "kompoz-av1/bitdepth_8", "kompoz-av1/bitdepth_16"]
-vpx = ["dep:kompoz-vpx"]
-theora = ["dep:kompoz-theora"]
-
 [dependencies]
 kompoz-gpu = { path = "../../core/kompoz-gpu", version = "0.4.0" }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
-kompoz-av1 = { path = "../kompoz-av1", version = "0.4.0", default-features = false, optional = true }
-kompoz-vpx = { path = "../kompoz-vpx", version = "0.4.0", optional = true }
-kompoz-theora = { path = "../kompoz-theora", version = "0.4.0", optional = true }
 
-# (the GPU tests draw KompozR's own software decoders' frames: tests/gpu/software_video.rs)
+# (the GPU tests draw KompozR's own software decoders' frames, as their codec libraries describe them:
+# tests/gpu/software_video.rs)
 [dev-dependencies]
-kompoz-video = { path = ".", features = ["av1", "vpx", "theora"] }
+kompoz-media-codec-av1 = { path = "../kompoz-media-codec-av1" }
+kompoz-media-codec-vpx = { path = "../kompoz-media-codec-vpx" }
+kompoz-media-codec-theora = { path = "../kompoz-media-codec-theora" }
 kompoz-av1 = { path = "../kompoz-av1" }
 kompoz-vpx = { path = "../kompoz-vpx" }
 kompoz-theora = { path = "../kompoz-theora" }

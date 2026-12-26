@@ -117,6 +117,43 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   table, behind the pass); static locals of both policies; hexadecimal floats' rounding, range ends and refusals;
   alignments' text; the reading order's rows on bounds given once.
 
+### Media gaps (stage 20)
+
+- kompoz-audio's AAudio output tested on an Android emulator with sound: `cargo xtask android audio-check` (CI's
+  android-emulator job, the emulator cold, without `-noaudio`, its sound card written to a WAV file by QEMU's wav
+  driver) runs the real-output test on AAudio, loud (`KOMPOZ_AUDIO_AUDIBLE=1`), with the music stream at its most,
+  then finds its 440 Hz tone in what the run added to the file. The test keeps what is heard (the timestamp) to real
+  time, the head running ahead of it by the device's buffer.
+- KompozR's own decoders are codec libraries, one crate per codec family, which an app adds only where it plays that
+  codec itself (the media-codecs unit; nobody builds or carries a decoder they didn't add): `kompoz-media-codec-av1`
+  (AV1; its assembly needs nasm), `-vpx` (VP8, VP9), `-theora`, `-opus`, `-vorbis`, `-flac` and `-mp3` (MPEG audio
+  Layers I to III), each the umbrella's `media-codecs-<family>` (`media-codecs` all of them). They meet the engine
+  through `kompoz-media-codec`, the codecs' contract (part of `media`): `VideoCodec`, `SoundCodec`, `PcmFormat`,
+  `StreamLayout`, `DecodedFrame` and the Xiph lacing moved there (the engine names them where it did), the
+  `VideoDecoder`, `SoundDecoder` and `PacketLengths` a codec library gives, and its registry: a library adds itself
+  by being linked (`codec_library!` puts it into a linked section of the program, which the engine reads: no hook,
+  nothing run at start, so the web's decoding worker finds them too); the umbrella anchors those its features add,
+  an app on the crates directly with `link_codecs!`, and `add`/each crate's `register()` registers one where a
+  program has no such section. kompoz-media-engine's features `av1`, `vpx`, `theora`, `opus`, `vorbis`, `flac` and
+  `mp3` are gone, and kompoz-video's `av1`, `vpx` and `theora` with its `SoftwareFrame` trait: a codec library's
+  `planar(frame)` describes its decoder's frame as kompoz-video's `PlanarFrame`. The engine reads Ogg's Theora pages
+  and Theora's identification header itself (an Ogg Theora file is demuxed without the Theora library, its track
+  then not KompozR's to play), and the threaded decoding module (`decoder-threads.wasm`) is built with the codec
+  libraries the app links.
+- `media` no longer turns on FileKit (breaking): an app of media alone carries no file dialogs (on Android no
+  `:kompoz-filekit` module). The player's `open_file(PlatformFile)` is the media crates' integration with FileKit,
+  there where the app adds it (`kompoz-media-engine`'s and `kompoz-media-player`'s `filekit` features, which the
+  umbrella's `filekit` turns on); `VideoPlayerState::open_file_full` is a provided method. `#[named]` carries a
+  method's `#[cfg]` to its builder and declarations; `cargo xtask features --check` knows optional integrations.
+- A local file that doesn't open fails as ExoPlayer's FileDataSource does (Nucleus's mapping): missing, a folder or
+  unreadable is `SourceError`, on the headless, clocked and software engines; a headless file that is no media is the
+  source's too (it was `UnknownError`).
+- kompoz-mpv: every instance starts with the app's name as its `audio-client-name` (the system's mixers list it by the
+  app's name, not "mpv"); the app's own option wins.
+- docs/limits: the GStreamer packages' hardware decoders per architecture (VA-API; NVDEC `nvcodec` on x86_64 and
+  aarch64; V4L2 stateless `v4l2codecs` on aarch64 and ARMv7) and gst-libav's FFmpeg linked in, as the packages'
+  next build makes them.
+
 ### Kotlin gaps the samples found, closed (stage 20)
 
 - A public type's `new` is Kotlin's constructor of it where no other function of its crate is named as the type

@@ -1,0 +1,181 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_media_codec's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_media_codec
+item	ALL	ALL	Constant	video	VideoCodec		None	[VideoCodec; 4]	
+item	ALaw	ALaw	Variant	sound	PcmFormat		None	PcmFormat	
+item	Av1	Av1	Variant	video	VideoCodec		None	VideoCodec	
+item	Flac	Flac	Variant	sound	SoundCodec		None	SoundCodec	
+item	Float	Float	Variant	sound	PcmFormat		None	PcmFormat	
+param	bits	bits	u8	none		0
+param	big_endian	bigEndian	bool	none		0
+item	Int	Int	Variant	sound	PcmFormat		None	PcmFormat	
+param	bits	bits	u8	none		0
+param	bytes	bytes	u8	none		0
+param	big_endian	bigEndian	bool	none		0
+param	signed	signed	bool	none		0
+item	Mpeg	Mpeg	Variant	sound	SoundCodec		None	SoundCodec	
+param	layer	layer	u8	none		0
+item	MuLaw	MuLaw	Variant	sound	PcmFormat		None	PcmFormat	
+item	NONE	NONE	Constant	registry	CodecLibrary		None	CodecLibrary	
+item	Opus	Opus	Variant	sound	SoundCodec		None	SoundCodec	
+item	Pcm	Pcm	Variant	sound	SoundCodec		None	SoundCodec	
+param	0	0	PcmFormat	none		0
+item	Theora	Theora	Variant	video	VideoCodec		None	VideoCodec	
+item	Vorbis	Vorbis	Variant	sound	SoundCodec		None	SoundCodec	
+item	Vp8	Vp8	Variant	video	VideoCodec		None	VideoCodec	
+item	Vp9	Vp9	Variant	video	VideoCodec		None	VideoCodec	
+item	add	add	Function	registry			None	()	
+param	library	library	&'static CodecLibrary	none		0
+field	bitDepth	bit_depth	video	StreamLayout	u8
+item	bytes	bytes	Method	sound	PcmFormat		Value	usize	
+field	chromaShift	chroma_shift	video	StreamLayout	(u8, u8)
+item	conceal	conceal	Method	sound		SoundDecoder	RefMut	Option<usize>	
+param	frames	frames	usize	none		0
+param	out	out	&mut Vec<f32>	none		0
+item	decode	decode	Method	sound		SoundDecoder	RefMut	Result<usize, String>	
+param	packet	packet	&[u8]	none		0
+param	out	out	&mut Vec<f32>	none		0
+item	decode	decode	Method	video		VideoDecoder	RefMut	Result<(), String>	
+param	data	data	&[u8]	none		0
+param	pts_us	ptsUs	i64	none		0
+param	out	out	&mut Vec<DecodedFrame>	none		0
+item	decoderThreads	decoder_threads	Function				None	usize	REACHABLE
+param	threads	threads	usize	none		0
+item	decodes	decodes	Method	sound	SoundCodec		Value	bool	
+item	decodes	decodes	Method	video	VideoCodec		Value	bool	
+item	decodesSound	decodes_sound	Function	registry			None	bool	
+param	codec	codec	SoundCodec	none		0
+item	decodesVideo	decodes_video	Function	registry			None	bool	
+param	codec	codec	VideoCodec	none		0
+item	drain	drain	Method	video		VideoDecoder	RefMut	()	
+param	out	out	&mut Vec<DecodedFrame>	none		0
+item	format	format	Method	sound		SoundDecoder	Ref	(u32, usize)	
+field	frame	frame	video	DecodedFrame	GpuVideoFrame
+item	fresh	fresh	Method	sound		PacketLengths	Ref	Box<dyn PacketLengths>	
+item	isKeyFrame	is_key_frame	Method	video	VideoCodec		Value	bool	
+param	data	data	&[u8]	none		0
+item	length	length	Method	sound		PacketLengths	RefMut	Option<i64>	
+param	packet	packet	&[u8]	none		0
+item	libraries	libraries	Function	registry			None	Vec<&'static CodecLibrary>	
+item	mime	mime	Method	sound	SoundCodec		Value	&'static str	
+item	mime	mime	Method	video	VideoCodec		Value	&'static str	
+field	monochrome	monochrome	video	StreamLayout	bool
+field	name	name	registry	CodecLibrary	&'static str
+item	ofFourcc	of_fourcc	Function	video	VideoCodec		None	Option<VideoCodec>	
+param	fourcc	fourcc	&[u8; 4]	none		0
+item	ofMatroska	of_matroska	Function	sound	SoundCodec		None	Option<SoundCodec>	
+param	id	id	&str	none		0
+param	bits	bits	u8	none		0
+item	ofMatroska	of_matroska	Function	video	VideoCodec		None	Option<VideoCodec>	
+param	id	id	&str	none		0
+item	ofMime	of_mime	Function	sound	SoundCodec		None	Option<SoundCodec>	
+param	mime	mime	&str	none		0
+item	ofMime	of_mime	Function	video	VideoCodec		None	Option<VideoCodec>	
+param	mime	mime	&str	none		0
+item	packetLengths	packet_lengths	Function	registry			None	Option<Box<dyn PacketLengths>>	
+param	codec	codec	SoundCodec	none		0
+param	config	config	&[u8]	none		0
+field	packetLengths	packet_lengths	registry	CodecLibrary	fn(SoundCodec, &[u8]) -> Option<Box<dyn PacketLengths>>
+item	prerollUs	preroll_us	Method	sound	SoundCodec		Value	i64	
+field	ptsUs	pts_us	video	DecodedFrame	i64
+item	reset	reset	Method	sound		PacketLengths	RefMut	()	
+item	reset	reset	Method	sound		SoundDecoder	RefMut	()	
+item	reset	reset	Method	video		VideoDecoder	RefMut	()	
+field	rgb	rgb	video	StreamLayout	bool
+field	sound	sound	registry	CodecLibrary	fn(SoundCodec) -> bool
+item	soundDecoder	sound_decoder	Function	registry			None	Result<Box<dyn SoundDecoder>, String>	
+param	codec	codec	SoundCodec	none		0
+param	config	config	&[u8]	none		0
+param	rate	rate	u32	none		0
+param	channels	channels	usize	none		0
+field	soundDecoder	sound_decoder	registry	CodecLibrary	fn(SoundCodec, &[u8], u32, usize) -> Result<Box<dyn SoundDecoder>, String>
+item	soundStream	sound_stream	Function	registry			None	Option<Result<Box<dyn SoundDecoder>, String>>	
+param	codec	codec	SoundCodec	none		0
+param	config	config	&[u8]	none		0
+param	rate	rate	u32	none		0
+param	channels	channels	usize	none		0
+field	soundStream	sound_stream	registry	CodecLibrary	fn(SoundCodec, &[u8], u32, usize) -> Option<Result<Box<dyn SoundDecoder>, String>>
+item	streamHeaders	stream_headers	Function	registry			None	Option<(StreamLayout, BitstreamColor)>	
+param	codec	codec	VideoCodec	none		0
+param	config	config	&[u8]	none		0
+param	key_frame	keyFrame	&[u8]	none		0
+item	takesBytes	takes_bytes	Method	sound		SoundDecoder	Ref	bool	
+item	valid	valid	Method	sound	PcmFormat		Value	bool	
+field	video	video	registry	CodecLibrary	&'static [VideoCodec]
+item	videoDecoder	video_decoder	Function	registry			None	Result<Box<dyn VideoDecoder>, String>	
+param	codec	codec	VideoCodec	none		0
+param	config	config	&[u8]	none		0
+param	hints	hints	&StreamHints	none		0
+param	threads	threads	usize	none		0
+field	videoDecoder	video_decoder	registry	CodecLibrary	fn(VideoCodec, &[u8], &StreamHints, usize) -> Result<Box<dyn VideoDecoder>, String>
+field	videoHeaders	video_headers	registry	CodecLibrary	fn(VideoCodec, &[u8], &[u8]) -> Option<(StreamLayout, BitstreamColor)>
+item	xiphLace	xiph_lace	Function	xiph			None	Vec<u8>	
+param	packets	packets	&[&[u8]]	none		0
+item	xiphUnlace	xiph_unlace	Function	xiph			None	Option<Vec<&[u8]>>	
+param	data	data	&[u8]	none		0
+deref	Nothing	VideoDecoder
+thread-safe	PacketLengths
+thread-safe	SoundDecoder
+thread-safe	VideoDecoder
+copy	CodecLibrary
+copy	PcmFormat
+copy	SoundCodec
+copy	StreamLayout
+copy	VideoCodec
+package	CodecLibrary
+package	DecodedFrame
+package	PacketLengths
+package	PcmFormat
+package	SoundCodec
+package	SoundDecoder
+package	StreamLayout
+package	VideoCodec
+package	VideoDecoder
+package	add
+package	bytes
+package	conceal
+package	decode
+package	decoderThreads
+package	decodes
+package	decodesSound
+package	decodesVideo
+package	drain
+package	format
+package	fresh
+package	isKeyFrame
+package	length
+package	libraries
+package	mime
+package	packetLengths
+package	prerollUs
+package	reset
+package	soundDecoder
+package	soundStream
+package	streamHeaders
+package	takesBytes
+package	valid
+package	videoDecoder
+package	xiphLace
+package	xiphUnlace
+outside	CodecLibrary	
+outside	DecodedFrame	
+outside	PacketLengths	
+outside	PcmFormat	
+outside	SoundCodec	
+outside	SoundDecoder	
+outside	StreamLayout	
+outside	VideoCodec	
+outside	VideoDecoder	
+outside	add	
+outside	decoder_threads	
+outside	decodes_sound	
+outside	decodes_video	
+outside	libraries	
+outside	packet_lengths	
+outside	sound_decoder	
+outside	sound_stream	
+outside	stream_headers	
+outside	video_decoder	
+outside	xiph_lace	
+outside	xiph_unlace	

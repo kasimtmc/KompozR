@@ -648,6 +648,14 @@ dependencies = [
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-material3-ripple",
  "kompoz-media",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-control",
  "kompoz-media-dash",
  "kompoz-media-effect",
@@ -1236,6 +1244,14 @@ dependencies = [
  "kompoz-coroutines",
  "kompoz-gpu",
  "kompoz-graphics",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-dash",
  "kompoz-media-engine",
  "kompoz-media-hls",
@@ -1257,6 +1273,76 @@ dependencies = [
  "windows",
  "windows-core",
  "windows-numerics",
+]
+
+[[package]]
+name = "kompoz-media-codec"
+version = "0.4.0"
+dependencies = [
+ "kompoz-cpus",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-thread",
+ "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-av1"
+version = "0.4.0"
+dependencies = [
+ "kompoz-av1",
+ "kompoz-media-codec",
+ "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-flac"
+version = "0.4.0"
+dependencies = [
+ "kompoz-flac",
+ "kompoz-media-codec",
+]
+
+[[package]]
+name = "kompoz-media-codec-mp3"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-mp3",
+]
+
+[[package]]
+name = "kompoz-media-codec-opus"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-opus",
+]
+
+[[package]]
+name = "kompoz-media-codec-theora"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-theora",
+ "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-vorbis"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-vorbis",
+]
+
+[[package]]
+name = "kompoz-media-codec-vpx"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-video",
+ "kompoz-vpx",
 ]
 
 [[package]]
@@ -1300,22 +1386,22 @@ dependencies = [
 name = "kompoz-media-engine"
 version = "0.4.0"
 dependencies = [
- "kompoz-av1",
  "kompoz-coroutines",
- "kompoz-cpus",
  "kompoz-filekit",
  "kompoz-flac",
  "kompoz-graphics",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-engine",
- "kompoz-mp3",
- "kompoz-opus",
  "kompoz-runtime",
  "kompoz-test-runner",
- "kompoz-theora",
- "kompoz-thread",
  "kompoz-video",
- "kompoz-vorbis",
- "kompoz-vpx",
  "parking_lot",
 ]
 
@@ -1938,11 +2024,13 @@ dependencies = [
  "kompoz-av1",
  "kompoz-gpu",
  "kompoz-graphics",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vpx",
  "kompoz-runtime",
  "kompoz-test-runner",
  "kompoz-theora",
  "kompoz-ui",
- "kompoz-video",
  "kompoz-vpx",
  "kompoz-web",
 ]
@@ -1986,6 +2074,14 @@ name = "kompoz-web-decoder"
 version = "0.4.0"
 dependencies = [
  "kompoz-media",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-engine",
  "kompoz-thread",
 ]

@@ -10,6 +10,17 @@
 //! without Media Foundation) unless `KOMPOZ_EXPORT_REQUIRED` is set; other platforms skip it. The transformer's probe
 //! (`Transformer::is_supported` and its kin) is checked against the same encoders.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 use kompoz_media_engine::export::{ExportPlatform, YuvLayout};
 use kompoz_media_transformer::pipeline::{FrameRenderer, RendererFactory};
 use kompoz_media_transformer::{

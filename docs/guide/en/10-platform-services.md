@@ -1201,7 +1201,11 @@ own sound plays through the same outputs. `MODE_STATIC`, `ByteBuffer` writes, ma
 there (see the limits).
 
 The output is the KompozR library `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on
-it). It needs no Android permission.
+it). It needs no Android permission. Its output on each platform is tested on a real stream
+(`crates/libs/kompoz-audio/tests/audio_device.rs`, skipped without an output unless `KOMPOZ_AUDIO_REQUIRED=1`); on an
+Android emulator `cargo xtask android audio-check --wav <file>` runs that test on AAudio and finds its tone in the
+emulator's sound, written to the file by QEMU's wav driver (`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<file>` set as the
+emulator starts, without `-noaudio`).
 
 ## QR codes and the camera
 
@@ -2333,7 +2337,8 @@ How the picture is shown is `surfaceType`, as `VideoPlayerSurface`'s:
 
 One `MpvPlayer` shows a state's video at a time (mpv has one video output); while none shows it, mpv plays on
 without a picture (`vo=null`). Hardware decoding is mpv's (`hwdec=auto-safe` by default); mpv's own keyboard and mouse
-bindings and on-screen controller are off: the app's UI drives it. mpv is a desktop player: on Android and the web
+bindings and on-screen controller are off: the app's UI drives it. Its sound is listed in the system's mixer under
+the app's name (`audio-client-name`, mpv's "mpv" otherwise; an `audio-client-name` option of the app's wins). mpv is a desktop player: on Android and the web
 `load` fails, `isMpvAvailable()` is `false` and `mpvUnavailableReason()` says why (KompozR's own engine plays there).
 
 ## Folders watched, the user's folders, files shown, full screen

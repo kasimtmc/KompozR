@@ -189,6 +189,8 @@ kompoz-runtime/macros kompozable WithContent rr crates/core/kompoz-runtime/tests
 kompoz-runtime/macros lambdas WithContent 2/1:content:f0 crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/runtime kompozable WritingReader rr crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/macros method add rd crates/core/kompoz-runtime/tests/macros.rs Steps
+kompoz-runtime/macros method add_missing rd crates/core/kompoz-runtime/tests/macros.rs Steps
+kompoz-runtime/macros method add_twice rd crates/core/kompoz-runtime/tests/macros.rs Steps
 kompoz-runtime/macros method background rd crates/core/kompoz-runtime/tests/macros.rs Modifier
 * super bool - Saveable
 kompoz-runtime/macros method cell rd crates/core/kompoz-runtime/tests/macros.rs Grid
@@ -217,6 +219,7 @@ kompoz-runtime/no_lambda fn lazily dr crates/core/kompoz-runtime/tests/no_lambda
 kompoz-runtime/no_lambda lambdas lazily 2/1:make:v0 crates/core/kompoz-runtime/tests/no_lambda.rs
 * lambdas list_saver 2/0:save:V1,1:restore:V1 crates/core/kompoz-runtime/src/saveable.rs
 * lambdas map_saver 2/0:save:V1,1:restore:V1 crates/core/kompoz-runtime/src/saveable.rs
+kompoz-runtime/macros method missing rd crates/core/kompoz-runtime/tests/macros.rs Modifier as LayoutModifiers
 * lambdas movable_content_of 1/0:content:F0 crates/core/kompoz-runtime/src/movable.rs
 * lambdas movable_content_with_param_of 1/0:content:F1 crates/core/kompoz-runtime/src/movable.rs
 * method-lambdas new 1/0:content:F0 crates/core/kompoz-runtime/src/movable.rs MovableContent

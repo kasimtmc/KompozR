@@ -470,7 +470,10 @@ fn open_session(o: Opening) {
         }
     };
     let Some(source) = opener(&uri, &headers) else {
-        return fail(SessionErrorKind::Source, format!("{uri}: can't be read"));
+        // (a local file that doesn't open: ExoPlayer's kinds of why)
+        let local = crate::http::local_path(&uri).and_then(|path| crate::http::local_file_error(&path));
+        let (kind, why) = local.unwrap_or_else(|| (SessionErrorKind::Source, format!("{uri}: can't be read")));
+        return fail(kind, why);
     };
     let Some(demuxer) = VideoDemuxer::open(source) else {
         return fail(SessionErrorKind::Source, "format not supported: not a container KompozR reads".into());

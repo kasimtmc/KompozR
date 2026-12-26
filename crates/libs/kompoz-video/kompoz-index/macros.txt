@@ -4,7 +4,6 @@
 # <scope> <kind> <name> <parameters> <owner>
 * super Bytes - ByteSource
 * super File - ByteSource
-* super Frame - SoftwareFrame
 * super HeadAndTail - ByteSource
 * super ImageBitmap - VideoBitmap
 * super Seekable - ByteSource

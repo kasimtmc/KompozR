@@ -12,6 +12,17 @@
 //! Skipped (saying why) without GStreamer, an NVIDIA GPU with its Vulkan driver exporting to CUDA, CUDA, or
 //! GStreamer's NVIDIA decoders; `KOMPOZ_CUDA_REQUIRED=1` makes that a failure. One thread, in sequence.
 
+// (stage 20) KompozR's own decoders, as an app that added them links them.
+kompoz_media_codec::link_codecs!(
+    kompoz_media_codec_av1,
+    kompoz_media_codec_vpx,
+    kompoz_media_codec_theora,
+    kompoz_media_codec_opus,
+    kompoz_media_codec_vorbis,
+    kompoz_media_codec_flac,
+    kompoz_media_codec_mp3,
+);
+
 #[cfg(target_os = "linux")]
 #[path = "media_common/mod.rs"]
 mod common;

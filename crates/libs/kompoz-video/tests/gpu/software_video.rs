@@ -10,7 +10,7 @@
 
 use crate::harness::Gpu;
 use crate::video::{SDR, byte, draw, eetf, hlg_to_scene, pq_to_nits, srgb_encode};
-use kompoz_video::software::{SoftwareFrame, StreamHints};
+use kompoz_video::software::StreamHints;
 use kompoz_video::{GpuVideoFrame, VideoPixelFormat as P, cpu};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -123,7 +123,7 @@ fn first_frame(s: &Stream, hints: &StreamHints) -> Result<GpuVideoFrame, String>
                 decoder.drain();
                 first = decoder.get_picture().map_err(|e| e.to_string())?;
             }
-            first.ok_or("no frame")?.into_video_frame(hints)
+            kompoz_media_codec_av1::planar(first.ok_or("no frame")?).into_video_frame(hints)
         }
         Codec::Vp9 => {
             let mut decoder = kompoz_vpx::Vp9Decoder::with_threads(1);
@@ -134,7 +134,7 @@ fn first_frame(s: &Stream, hints: &StreamHints) -> Result<GpuVideoFrame, String>
                     break;
                 }
             }
-            first.ok_or("no frame")?.into_video_frame(hints)
+            kompoz_media_codec_vpx::planar(first.ok_or("no frame")?).into_video_frame(hints)
         }
         Codec::Theora => {
             let mut ogg = kompoz_theora::ogg::OggReader::new();
@@ -144,7 +144,8 @@ fn first_frame(s: &Stream, hints: &StreamHints) -> Result<GpuVideoFrame, String>
                 kompoz_theora::TheoraDecoder::new(headers.iter().map(|h| &h[..])).map_err(|e| e.to_string())?;
             let packet =
                 std::iter::from_fn(|| ogg.next_packet()).find(|p| p.serial == serial).ok_or("no frame packet")?;
-            decoder.decode(&packet.data).map_err(|e| e.to_string())?.into_video_frame(hints)
+            let frame = decoder.decode(&packet.data).map_err(|e| e.to_string())?;
+            kompoz_media_codec_theora::planar(frame).into_video_frame(hints)
         }
     };
     frame.ok_or_else(|| "not a GPU video frame".to_string())

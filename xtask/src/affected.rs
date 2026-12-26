@@ -203,8 +203,11 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-lsp", &[Linux, Windows, Macos, Android]),
     ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-media-control", &[Linux, Windows, Macos]),
+    // (the web counts a decoder's threads by the worker pool: kompoz-thread)
+    ("kompoz-media-codec", &[Web]),
     ("kompoz-media-dash", &[Android]),
-    ("kompoz-media-engine", &[Macos, Web]),
+    // (its unit test of a file without permission: unix's modes)
+    ("kompoz-media-engine", &[Linux, Macos, Android, Web]),
     ("kompoz-media-exoplayer", &[Android]),
     ("kompoz-media-hls", &[Android]),
     // (its video_surface test through OpenGL ES: kompoz-gpu-gles, a dev-dependency on Linux and Android)
@@ -440,6 +443,8 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Carries(Android),
             Covers::Packages(Android, ANDROID_APPS),
             Covers::Packages(Linux, &["xtask"]),
+            // (stage 20: kompoz-audio's device test run on the emulator's AAudio, `android audio-check`)
+            Covers::Packages(Android, &["kompoz-audio"]),
         ],
     },
     // Windows in four jobs side by side: clippy; the workspace's tests in three shards (the showcase's headless

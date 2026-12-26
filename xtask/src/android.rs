@@ -48,6 +48,10 @@
 //!     behind the app's controls and an embedded one on the screen's pixels, the brightness, opaque again without
 //!     them, landscape and immersive, picture-in-picture entered by itself as HOME is pressed, its action pressed in
 //!     its menu, left and entered again —, its log followed to its verdict
+//! cargo xtask android audio-check [--serial <emulator>] [--out <dir>] [--wav <file>]
+//!     kompoz-audio's output on AAudio (audio.rs): its real-output test built for the emulator's ABI and run there
+//!     (an AAudio stream opened, its callback pulling the track's frames at the device's pace); with --wav, the
+//!     emulator's sound card captured to that file (QEMU_AUDIO_DRV=wav), the test's tone looked for in it
 //! cargo xtask android bridges [--out <dir>] [--online]
 //!     KompozR's prebuilt Android bridges (bridges.rs): each module's AAR and the libraries they use, dexed, laid out
 //!     for the kompoz tool's build without Gradle (target/android-bridges)
@@ -75,6 +79,7 @@
 //! Gradle runs offline without a daemon (`--offline --no-daemon`: everything it needs is in ~/.gradle). The SDK is
 //! `ANDROID_HOME`'s (else ~/Android/Sdk), adb its platform-tools' one.
 
+mod audio;
 mod bridges;
 mod ci;
 mod datastore;
@@ -149,6 +154,7 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             phone::guard(&options)?;
             window::run(workspace, &options)
         }
+        "audio-check" => audio::run(workspace, &options, options.wav.as_deref()),
         "foreground" => phone::foreground(&options),
         "latency" => {
             phone::guard(&options)?;
@@ -176,6 +182,7 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android media-check [--serial <device>] [--apk <apk>] [--out <dir>] [--engine \
                      exoplayer|mediacodec] | \
                      cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android audio-check [--serial <emulator>] [--out <dir>] [--wav <file>] | \
                      cargo xtask android bridges [--out <dir>] [--online] | \
                      cargo xtask android unit-tests [--online] [--max-workers <n>] | \
                      cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] | \
@@ -206,6 +213,8 @@ struct Options {
     runs: usize,
     /// media-check: the engine the check runs (stage 17 V8: `exoplayer`, `mediacodec`; none: the app's default).
     engine: Option<String>,
+    /// audio-check: the emulator's sound card's capture (QEMU_AUDIO_DRV=wav's file), looked into for the test's tone.
+    wav: Option<PathBuf>,
     free: Vec<String>,
 }
 
@@ -231,6 +240,7 @@ impl Options {
                 "--headless" => o.headless = true,
                 "--apk" => o.apk = Some(PathBuf::from(value()?)),
                 "--bridges" => o.bridges = Some(PathBuf::from(value()?)),
+                "--wav" => o.wav = Some(PathBuf::from(value()?)),
                 "--engine" => {
                     let v = value()?;
                     if !matches!(v.as_str(), "exoplayer" | "mediacodec") {

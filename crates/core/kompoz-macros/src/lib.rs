@@ -821,6 +821,9 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             items.push(item);
             continue;
         };
+        // (stage 20) The method's `#[cfg(…)]`s, on everything made for it (its builder, its entry point, a trait's
+        // declarations): a method of an optional dependency's types (media's `open_file(PlatformFile)` with FileKit)
+        let cfgs: Vec<Attribute> = m.attrs.iter().filter(|a| a.path().is_ident("cfg")).cloned().collect();
         let mut params = take_params(&mut m.sig)?;
         // The parameters keeping the identity of a memoized closure given to them (its calls go through the builder,
         // which gives them that identity, even without a defaulted parameter).
@@ -842,7 +845,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
                 // (a trait's method is deprecated where it is declared: on the impl's it would be useless)
                 let deprecated = deprecations(&m.attrs);
                 let sig = declaration(&m.sig);
-                decls.push(quote!(#(#docs)* #(#allows)* #(#deprecated)* #sig;));
+                decls.push(quote!(#(#cfgs)* #(#docs)* #(#allows)* #(#deprecated)* #sig;));
                 m.attrs.retain(|a| !a.path().is_ident("deprecated"));
             }
             items.push(ImplItem::Fn(m));
@@ -919,7 +922,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         })?;
         gens.clear();
         let (b, new_type, new_generics) = (built.items, built.new_type, built.new_generics);
-        modules.push(b);
+        modules.push(with_cfgs(b, &cfgs)?);
         let receiver = &m.sig.inputs[0];
         // (stage 20) `#[deprecated]` on what callers name: the plain method and the builder a call by name takes
         // (a trait's: on its declarations), never on the hidden method, which only the crate's own code calls
@@ -928,15 +931,18 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         let decl_receiver = &decl_sig.inputs[0];
         if ext.is_some() {
             decls.push(quote! {
+                #(#cfgs)*
                 #[doc(hidden)]
                 #(#deprecated)*
                 fn #kz_name #new_generics (#decl_receiver) -> #new_type;
             });
             items.push(parse_quote! {
+                #(#cfgs)*
                 fn #kz_name #new_generics (#receiver) -> #new_type { #new_fn(self) }
             });
         } else {
             kz_fns.push(quote! {
+                #(#cfgs)*
                 #[doc(hidden)]
                 #(#deprecated)*
                 pub fn #kz_name #new_generics (#receiver) -> #new_type { #new_fn(self) }
@@ -992,9 +998,9 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         let allows: Vec<Attribute> = attrs.iter().filter(|a| a.path().is_ident("allow")).cloned().collect();
         if ext.is_some() {
             let docs = attrs.iter().filter(|a| a.path().is_ident("doc"));
-            decls.push(
-                quote!(#(#docs)* #(#allows)* #(#deprecated)* fn #name #mgi(#decl_receiver, #(#req),*) #output #mwc;),
-            );
+            decls.push(quote!(
+                #(#cfgs)* #(#docs)* #(#allows)* #(#deprecated)* fn #name #mgi(#decl_receiver, #(#req),*) #output #mwc;
+            ));
         }
         m.sig.ident = imp_name;
         if pass_ids {
@@ -1012,7 +1018,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         if ext.is_some() {
             m.vis = Visibility::Inherited;
             let sig = declaration(&m.sig);
-            decls.push(quote!(#[doc(hidden)] #(#allows)* #sig;));
+            decls.push(quote!(#(#cfgs)* #[doc(hidden)] #(#allows)* #sig;));
         } else {
             m.vis = parse_quote!(pub);
         }
@@ -1038,6 +1044,32 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             #(#modules)*
         }),
     }
+}
+
+/// `items` (a builder's) each under `cfgs` (its method's `#[cfg(…)]`s; none: as they are).
+fn with_cfgs(items: Ts, cfgs: &[Attribute]) -> Result<Ts> {
+    if cfgs.is_empty() {
+        return Ok(items);
+    }
+    let mut file: File = parse2(items)?;
+    for item in &mut file.items {
+        let attrs = match item {
+            Item::Struct(i) => &mut i.attrs,
+            Item::Fn(i) => &mut i.attrs,
+            Item::Impl(i) => &mut i.attrs,
+            Item::Enum(i) => &mut i.attrs,
+            Item::Type(i) => &mut i.attrs,
+            Item::Const(i) => &mut i.attrs,
+            Item::Static(i) => &mut i.attrs,
+            Item::Trait(i) => &mut i.attrs,
+            Item::Mod(i) => &mut i.attrs,
+            Item::Use(i) => &mut i.attrs,
+            Item::Macro(i) => &mut i.attrs,
+            other => return Err(Error::new(other.span(), "kompoz: a builder's item #[cfg] can't be put on")),
+        };
+        attrs.splice(0..0, cfgs.iter().cloned());
+    }
+    Ok(quote!(#file))
 }
 
 /// An item's `#[deprecated]` attributes, for the items callers name in its place.

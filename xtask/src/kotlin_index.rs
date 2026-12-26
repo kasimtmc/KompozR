@@ -110,6 +110,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-video",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
     "kompoz-media-engine",
+    // (stage 20, the media-codecs unit: the codecs the engine names, the codec libraries' contract)
+    "kompoz-media-codec",
     "kompoz-media-player",
     // (stage 18: Media3's Transformer and effects)
     "kompoz-media-effect",
