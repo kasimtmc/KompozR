@@ -1,0 +1,29 @@
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.datastore.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferencesDataStore("settings")`.
+val DarkTheme = booleanPreferencesKey("dark_theme")
+val GridColumns = intPreferencesKey("grid_columns")
+
+@Kompozable
+fun SettingsScreen(settings: DataStore<Preferences>) {
+    val prefs by settings.data.collectAsState(emptyPreferences())
+    val scope = rememberCoroutineScope()
+    val dark = prefs[DarkTheme] ?: false
+    val columns = prefs[GridColumns] ?: 3
+    Column {
+        Button(onClick = { scope.launch { settings.edit { it[DarkTheme] = !dark } } }) {
+            Text(if (dark) "Dark theme: on" else "Dark theme: off")
+        }
+        Button(onClick = {
+            scope.launch { settings.edit { it[GridColumns] = (it[GridColumns] ?: 3) + 1 } }
+        }) { Text("$columns columns") }
+        Button(onClick = { scope.launch { settings.edit { it -= GridColumns } } }) { Text("Reset the columns") }
+    }
+}

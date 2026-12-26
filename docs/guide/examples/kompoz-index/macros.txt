@@ -51,6 +51,7 @@ guide-examples/platform kompozable PhotoButton - docs/guide/examples/rs/platform
 guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/layout kompozable ProfileRow rr docs/guide/examples/rs/layout/profile.rs
 guide-examples/charts kompozable SalesChart d docs/guide/examples/rs/charts/sales.rs
+guide-examples/platform kompozable SettingsScreen r docs/guide/examples/rs/platform/datastore.rs
 guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/clipboard.rs
 guide-examples/getting_started kompozable Shelf - docs/guide/examples/rs/getting_started/names.rs
 guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs

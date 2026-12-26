@@ -902,6 +902,116 @@ pub fn TokenBox() {
 
 Web'in gizli bilgi deposu yoktur: bir sayfanın sakladığını kendi kökenindeki her betik okur; bu yüzden orada `isSupported()` yanlıştır ve her çağrı `Unavailable` yanıtını verir; bir web uygulamasının jetonları sunucunun oturumunda (bir `HttpOnly` çerezinde) tutulmalıdır. Bir Flatpak, Secret Service'e bildirimine yazılan `--talk-name=org.freedesktop.secrets` ile ulaşır. Bir test, sistemin deposu yerine bir `MemorySecretBackend` koyar (`setSecretBackend`).
 
+## Ayarlar ve veriler: DataStore
+
+`kompoz-datastore` (çatı paketin `datastore` özelliği) Jetpack DataStore'dur: uygulamanın küçük verileri (ayarları, durumu, birkaç yapısı) kendine ait bir dosyada tutulur, bir akış olarak okunur ve işlemlerle değiştirilir. Her değişiklik tek başına çalışan bir oku-değiştir-yaz işlemidir: işlemler kendinden öncekileri bekler, dönüştürücü veriyi bir önceki işlemin bıraktığı gibi alır ve verdiği atomik olarak yazılır (önce eşitlenen bir geçici dosya, sonra dosyanın üstüne yeniden adlandırma); bu iş arayüz iş parçacığında değil, eş yordamların işçilerinde (`Dispatchers.IO`) yapılır. Başarısız bir yazma veriyi olduğu gibi bırakır. Bir veritabanı değildir: bir depo tek bir değer tutar ve her seferinde onu bütün olarak yazar; sınırsız büyüyen ya da sorgu isteyen veriler başka yerde tutulmalıdır.
+
+**Preferences DataStore** türü belli anahtarları ve değerlerini şemasız tutar: anahtarları `booleanPreferencesKey`, `intPreferencesKey`, `longPreferencesKey`, `floatPreferencesKey`, `doublePreferencesKey`, `stringPreferencesKey`, `stringSetPreferencesKey` ve `byteArrayPreferencesKey` yapar; `preferencesDataStore("settings")` uygulamanın `settings.preferences_pb` deposudur ve her istendiğinde (hangi birleştirilebilir işlevde ya da iş parçacığında olursa olsun) aynı depodur. `data` bir `Flow<Preferences>`'dır: önce şimdiki veri, sonra yazılan her yeni değer; `prefs[KEY]` bir anahtarı okur (değeri yoksa ya da başka türdeyse null). `edit { it[KEY] = value }` onları değiştirir (`it -= KEY` birini, `it.clear()` hepsini siler) ve tercihleri diske yazıldıktan sonra verir; hiçbir şeyi değiştirmeyen bir dönüştürücü hiçbir şey yazmaz. `updateData { … }` genel biçimdir: bütün değer girer, yenisi çıkar ve dönüştürücü askıya alınabilir.
+
+Birleştirilebilir bir işlevde kalıp `data.collectAsState(initial)`'dır; DataStore'un kendine ait bir birleştirilebilir arayüzü yoktur, gerekmez de. `data` her okunduğunda aynı akıştır, bu yüzden onu işlevin gövdesinde toplamak doğrudur; orada ondan yapılan bir akış (`data.map { it[KEY] }`) her yeniden birleştirmede yeni bir akıştır: onu `remember` ile saklayın ya da anahtarı aşağıdaki gibi toplanan tercihlerden okuyun. Bir birleştirmenin dışında tek bir değer için `data.first()` şimdiki veriyi okur.
+
+<!-- example: kr/platform/datastore.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.datastore.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferencesDataStore("settings")`.
+val DarkTheme = booleanPreferencesKey("dark_theme")
+val GridColumns = intPreferencesKey("grid_columns")
+
+@Kompozable
+fun SettingsScreen(settings: DataStore<Preferences>) {
+    val prefs by settings.data.collectAsState(emptyPreferences())
+    val scope = rememberCoroutineScope()
+    val dark = prefs[DarkTheme] ?: false
+    val columns = prefs[GridColumns] ?: 3
+    Column {
+        Button(onClick = { scope.launch { settings.edit { it[DarkTheme] = !dark } } }) {
+            Text(if (dark) "Dark theme: on" else "Dark theme: off")
+        }
+        Button(onClick = {
+            scope.launch { settings.edit { it[GridColumns] = (it[GridColumns] ?: 3) + 1 } }
+        }) { Text("$columns columns") }
+        Button(onClick = { scope.launch { settings.edit { it -= GridColumns } } }) { Text("Reset the columns") }
+    }
+}
+```
+
+<!-- example: rs/platform/datastore.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferences_data_store("settings")`.
+fn dark_theme() -> PreferencesKey<bool> {
+    boolean_preferences_key("dark_theme")
+}
+fn grid_columns() -> PreferencesKey<i32> {
+    int_preferences_key("grid_columns")
+}
+
+#[kompozable]
+pub fn SettingsScreen(settings: DataStore<Preferences>) {
+    let prefs = settings.data().collect_as_state(empty_preferences());
+    let scope = remember_coroutine_scope();
+    let dark = prefs.value().get(&dark_theme()).unwrap_or(false);
+    let columns = prefs.value().get(&grid_columns()).unwrap_or(3);
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        if let Err(e) = settings.try_edit(|p| p.set(&dark_theme(), !dark)).await {
+                            eprintln!("The setting wasn't saved: {e}");
+                        }
+                    });
+                },
+                content = { Text(if dark { "Dark theme: on" } else { "Dark theme: off" }) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        // (`edit` throws what `try_edit` gives as an error, as Kotlin's)
+                        settings
+                            .edit(|p| {
+                                let n = p.get(&grid_columns()).unwrap_or(3);
+                                p.set(&grid_columns(), n + 1);
+                            })
+                            .await;
+                    });
+                },
+                content = { Text(format!("{columns} columns")) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        settings.edit(|p| *p -= &grid_columns()).await;
+                    });
+                },
+                content = { Text("Reset the columns") },
+            );
+        },
+    );
+}
+```
+
+**Türü belli bir DataStore** uygulamanın kendi türünden tek bir değer tutar: `DataStoreFactory.create(serializer, produceFile = { dataStoreFile("places.json") })`, ya da uygulamanın tekil deposu için `dataStore("places.json", serializer)`. `Serializer<T>` dosya yokken değeri verir (`defaultValue`), onu okur ve yazar (`readFrom`, `writeTo`). `datastore-serde` özelliğiyle `JsonSerializer` her serde türünü (`#[derive(Serialize, Deserialize)]`) JSON olarak yazar; sonradan `#[serde(default)]` ile eklenen bir alan eski dosyaları da okur.
+
+Bir serileştiricinin okuyamadığı baytlar bir `CorruptionException`'dır: deponun okumaları ve yazmaları onunla başarısız olur (akış onu fırlatır; akışın `catch { }`'i onu yakalar), meğer ki deponun verisi dosyanınkinin yerine geçen bir `ReplaceFileCorruptionHandler { emptyPreferences() }`'ı olsun. `DataMigration`'lar (`shouldMigrate`, `migrate`, `cleanUp`) ilk okuma verisini vermeden önce sırayla çalışır, sonuçları bir kez yazılır. Bir başarısızlık, Kotlin'deki gibi fırlatılır: `edit`, `updateData` ve akış, nesnesi `DataStoreError` (`Io`, `Corruption`, `IllegalState`) olan bir `IOException`, `CorruptionException` ya da `IllegalStateException` fırlatır; Rust'ta `try_edit` ve `try_update_data` onu bunun yerine bir `Result` olarak verir.
+
+**Her dosyaya tek depo.** Bir dosyada etkin ikinci bir depo okuma ve yazmalarında başarısız olur (DataStore'daki gibi `IllegalStateException`); bu yüzden depoyu tekil tutun: `preferencesDataStore` ve `dataStore` bunu verir. Bir depo son kopyası bırakılana dek etkindir. **Tek süreç:** bir depo başka bir sürecin kendi dosyasına yazdıklarını görmez (DataStore'un `MultiProcessDataStoreFactory`'si yoktur); iki kez başlatılabilecek bir masaüstü uygulaması kendini tek örnekli yapar (yukarıdaki `App::single_instance`).
+
+Dosyalar `dataStoreDirectory()` içindedir: Android'de uygulamanın `filesDir/datastore` klasörü, DataStore'un kendi klasörü; böylece androidx DataStore'un yazdığı bir dosya olduğu gibi okunur, tersi de geçerlidir (tercihler dosyası bayt bayt DataStore'un protokol arabelleğidir); Linux'ta `$XDG_CONFIG_HOME/<uygulama kimliği>/datastore` (`~/.config/…`), Windows'ta `%APPDATA%\<uygulama kimliği>\datastore`, macOS'ta `~/Library/Application Support/<uygulama kimliği>/datastore`; web'de sayfanın `localStorage`'ı (kökene göre tutulur, toplam birkaç megabayt). `dataStoreFile(name)` ve `preferencesDataStoreFile(name)` orada bir dosya verir.
+
 ## Titreşim
 
 `LocalHapticFeedback`, Compose'daki gibi, sistemin kendi geri bildirimini anlamıyla ister. `LocalHapticEngine`, Apple'ın Core Haptics'i gibi, daha ileri gider: `perform` hazır etkileri verir (hafiften serte çarpmalar, seçim, başarı, uyarı, hata); `HapticPattern` ise uygulamanın kendi desenidir: zamanı, gücü (0 ile 1 arası) ve keskinliği (boğuk bir vuruş olan 0'dan net bir tık olan 1'e) belli vuruşlar (`HapticTransient`) ve süren titreşimler (`HapticContinuous`), bir de ikisini zamanla değiştiren eğriler. Desen kurulurken denetlenir: `HapticPattern::checked` yanlışı hata olarak verir, `HapticPattern(…)` fırlatır.

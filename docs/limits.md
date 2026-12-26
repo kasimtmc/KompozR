@@ -1033,6 +1033,26 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - On Android 10 and 11 the window's surface is made again as it becomes secure and as it no longer is, which may show
   for a frame.
 
+## DataStore
+
+- Tested here on Linux (files in a temporary folder, the preferences codec against bytes androidx DataStore 1.2.1
+  wrote, a composition collecting the data); Windows', macOS' and the web's folders are compiled for and clippy-checked
+  here, run on CI; Android's folder and a file androidx DataStore wrote are checked on CI's emulator
+  (`cargo xtask android datastore-check`).
+- One process: DataStore's `MultiProcessDataStoreFactory` (a lock file and a version shared between processes) isn't
+  ported; a store doesn't see another process's writes to its file, and two processes writing one file lose each
+  other's changes. A desktop app makes itself a single instance (`App::single_instance`).
+- No `scope` parameter: a store lives as long as its handles (Rust's ownership); the last one dropped, its file is
+  free for another store. `preferencesDataStore` and `dataStore` keep theirs for the program's life.
+- `Preferences.get` of a key whose value is of another type gives null (Kotlin's unchecked cast throws as the value is
+  used).
+- Migrations are blocking calls on the worker (`shouldMigrate`, `migrate`, `cleanUp` don't suspend);
+  `SharedPreferencesMigration` isn't there (KompozR apps have no SharedPreferences).
+- The web: a store is the page's `localStorage` value (base64), its writes synchronous on the UI thread (the web has no
+  workers for it); a few megabytes for the whole origin; a sandboxed frame without storage fails with `IOException`.
+- A crash during a write leaves the old file (the rename is atomic); the directory's sync after the rename is done on
+  Linux, macOS and Android (Windows has no directory sync: `MoveFileEx`'s rename is what it gives).
+
 ## The secret store
 
 - Tested here against a Secret Service of the test's own (prompts completed, dismissed, cancelled) and the desktop's

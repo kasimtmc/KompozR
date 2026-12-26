@@ -5,6 +5,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The app's settings and data: Jetpack DataStore, a KompozR library (stage 20)
+
+- `kompoz-datastore` (the umbrella's features `datastore`, and `datastore-serde` for its JSON serializer; both in
+  `full`) is Jetpack DataStore 1.1+'s counterpart. Preferences DataStore: `preferencesDataStore(name)` (the app's
+  store of a name, a singleton), `PreferenceDataStoreFactory.create(corruptionHandler, migrations, produceFile)`,
+  `Preferences`, `MutablePreferences`, `Preferences.Key<T>` (Rust `PreferencesKey<T>`) made by
+  `booleanPreferencesKey` … `byteArrayPreferencesKey`, `preferencesOf`, `mutablePreferencesOf`, `emptyPreferences`;
+  `data: Flow<T>`, `edit { }` and `updateData { }`, atomic and serialized, throwing as Kotlin's (Rust's `try_edit`
+  and `try_update_data` give a `Result<_, DataStoreError>`). Typed DataStore: `DataStore<T>` with its
+  `Serializer<T>` (`defaultValue`, `readFrom`, `writeTo`), `DataStoreFactory.create(serializer, …, produceFile)`,
+  `dataStore(fileName, serializer)`; `JsonSerializer` of serde's types behind the `serde` feature.
+  `ReplaceFileCorruptionHandler`, `CorruptionException`, `DataMigration`; `dataStoreFile`,
+  `preferencesDataStoreFile`, `dataStoreDirectory`.
+- Written in Rust, with no androidx DataStore and no Gradle module: the preferences file is DataStore's own protocol
+  buffer, byte for byte (a file androidx DataStore wrote is read and written back as it was), in DataStore's folder
+  on Android (`filesDir/datastore`), the app's configuration folder by its id on Linux, Windows and macOS, the page's
+  `localStorage` on the web. Each write goes to a scratch file, synced, renamed over the file, on the coroutines'
+  workers; one store per file (a second is DataStore's `IllegalStateException`); one process.
+- kompoz-coroutines: `Flow`'s `first()`, `firstOrNull()` and `catch { }` (kotlinx's; a downstream exception isn't
+  caught).
+- The Kotlin syntax: `a += b` / `a -= b` (and `*=` …) of an API type with the operator as a method (`plusAssign`,
+  `minusAssign`, `timesAssign`) is its call, on a `val` or a lambda's `it` too, as Kotlin's (`settings.edit { it -=
+  KEY }`; `ColorMatrix`'s `timesAssign`); before, only the user's own types' were.
+- The showcase's DataStore check (`KOMPOZ_DATASTORE_CHECK=1`, on Android `cargo xtask android datastore-check`, a step
+  of CI's emulator job): a file androidx DataStore wrote read from DataStore's folder, ten edits from as many
+  coroutines, the file read back from the device in DataStore's bytes.
+- Tests: the preferences codec against bytes androidx DataStore 1.2.1 wrote, protobuf's tolerances and corruptions;
+  keys, equality and text of preferences; stores on the disk (kept and read back, one store per file, 100 increments
+  from coroutines and threads, nothing written for an unchanged transform, nested updates, corruption with and without
+  a handler, migrations, failed writes, the data flow, `collectAsState` in a composition, typed and JSON stores); the
+  guide's settings screen in Kotlin and Rust.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told
