@@ -1149,7 +1149,11 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   line.
 - On X11 the later launch's startup id is set on the window and its `_TIME` is the request's; window managers that
   ignore `_NET_ACTIVE_WINDOW` from applications won't raise it.
-- Not on the web (each tab is its own app) nor headless (each run its own).
+- Not on the web (each tab is its own app). Headless each run is its own unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE`
+  names a group: the headless runs of that group then find each other (their claim is `<app id>.headless.<group>`,
+  on each system's own way), never the app running on the display nor another group's runs. The app's renderer
+  starts even with no window, so the handover's test needs a GPU device: CI runs it on Windows and macOS; Linux's
+  test job has none (skipped there), and it ran on a Linux desktop.
 
 ## Notifications and long jobs
 
@@ -1311,7 +1315,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   local file through KompozR's `KompozFileProvider` (a `content://` URI granted to the app that opens it).
 - Full screen from content: a desktop window and the web (the Fullscreen API: from a press, as the browser asks;
   a page leaves it by Esc itself); on Android the system bars hidden (swiped back in for a moment). The phone and
-  Windows were not tried by hand.
+  Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
+  (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
+  key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
 
 ## Tools and editors
 
