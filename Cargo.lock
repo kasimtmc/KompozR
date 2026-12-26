@@ -1716,7 +1716,6 @@ dependencies = [
  "kompoz-platform-sys-fixture",
  "kompoz-runtime",
  "kompoz-test-runner",
- "kompoz-web",
  "libc",
  "objc2",
  "objc2-foundation",

@@ -66,8 +66,8 @@ pub static DEREFS: Table<(&str, &str)> = Table(|i| &i.derefs);
 /// Kotlin's names of types Rust names otherwise (`Arrangement.Absolute` → `AbsoluteArrangement`): (Kotlin, Rust).
 pub static TYPES: Table<(&str, &str)> = Table(|i| &i.types);
 /// (stage 20) The crate of each of [`TYPES`]: (Kotlin, crate, Rust) — `UiMediaScope.Posture` of `kompoz_ui`, whose
-/// Rust name is `Posture`; each library's own, its fragment's (what a value's class is named at run time:
-/// `kt_api_renamed`).
+/// Rust name is `Posture`; each library's own, its fragment's (what a value's class is named at run time the
+/// runtime has from each library itself: `kt::KtRenamed`).
 pub static TYPE_CRATES: Table<(&str, &str, &str)> = Table(|i| &i.type_crates);
 /// The generic types' type parameters, in order (`Animatable` → `T`, `V`).
 pub static GENERICS: Table<(&str, &[&str])> = Table(|i| &i.generics);

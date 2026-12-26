@@ -5,7 +5,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
-### Clicks through a transparent window by the shapes drawn (stage 20)
+### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 
 - Windows: a transparent window's clicks go through where it draws nothing by the drawings' shapes, no longer by
   their boxes: `DisplayList::paints_at` and `DisplayFrame::paints_at` take the point back through the transforms
@@ -18,6 +18,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   backdrops, elevation and brushed shape shadows and what is in a layer with an effect or a stretch still count as
   their boxes. Tests: a rounded card's corners, a circle, rounded and path clips (a hole too), a triangle, a
   stroke's inside, an arc, a turned square, a blurred layer's box; the hit test's decision at a card's corner.
+- Kotlin syntax: a value's `::class` (of an `Any`, an interface's object) no longer carries the table of every
+  library's types Kotlin names otherwise than Rust (some 290 rows at each such call before, which changed whenever
+  a library was added). Each KompozR crate registers its own once, by linking: `cargo xtask kotlin-index` writes
+  `kompoz_runtime::kt_renamed!(Rust's name => Kotlin's, …)` into the crate's `kotlin_names.rs` from its doc lines
+  (`mod kotlin_names;` declared in the crates that had no enum's text before), which puts a `kt::KtRenamed` into a
+  linked section the runtime reads once; the runtime's own table is there too (its `kt/class_names.rs` gone).
+  `kt::kt_api_renamed` is gone. The linked registries (`linked`: `Slot`, `linked_slot!`, `linked_section!`) moved
+  into kompoz-runtime, which every crate is built on, so that a crate without kompoz-platform-sys registers too;
+  kompoz-platform-sys re-exports them as they were, and on the web kompoz-web's `start` hands the runtime what
+  reads a module's exports (`linked::set_export_reader`; kompoz-platform-sys no longer depends on kompoz-web).
+  Tests: the runtime's own table in its section and its classes' names, a library's (`Lifecycle.State`) through
+  the umbrella's tests; the goldens without the tables.
 
 ### The language server's shutdown; the tools' gaps (stage 20)
 

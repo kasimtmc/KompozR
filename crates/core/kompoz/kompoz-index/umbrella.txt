@@ -4740,6 +4740,7 @@ catalog	SliderOrientation	kompoz_colorpicker
 catalog	SliderPositions	kompoz_material3
 catalog	SliderState	kompoz_material3
 catalog	Slideshow	kompoz_material_icons_extended
+catalog	Slot	kompoz_runtime
 catalog	SlotId	kompoz_ui
 catalog	SlotIdsSet	kompoz_ui
 catalog	SlotKey	kompoz_ui
@@ -12407,6 +12408,7 @@ catalog	setExpandPolicy	kompoz_foundation
 catalog	setExpandedAspectRatio	kompoz_lifecycle
 catalog	setExportPlatform	kompoz_media_engine
 catalog	setExportPlatform	kompoz_media_transformer
+catalog	setExportReader	kompoz_runtime
 catalog	setExternalImports	kompoz_graphics
 catalog	setExternalSurfaceFactory	kompoz_foundation
 catalog	setFallbackFamilies	kompoz_text
