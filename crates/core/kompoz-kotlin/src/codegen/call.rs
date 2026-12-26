@@ -356,6 +356,10 @@ impl Gen<'_, '_> {
             // (WP8) An API function of one type parameter its result names (`rememberListDetailPaneScaffoldNavigator<Int>()`:
             // `Rc<dyn ThreePaneScaffoldNavigator<T>>`): the result typed with the argument — a named builder call
             // takes no turbofish.
+            // (not a class or function of the file's own, which its generics type)
+            _ if self.user_class(name).is_some() || self.file.function(name).is_some() || self.is_local(name) => {
+                return out;
+            }
             _ => match generic_result_of(name, args.len()) {
                 Some(ret) => {
                     let typed = substitute_type_param(&ret, &a0.to_string());
