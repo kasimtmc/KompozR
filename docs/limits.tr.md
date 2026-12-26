@@ -846,7 +846,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Başsız çalışmada (`KOMPOZ_HEADLESS=1`, kompoz-test) orada hiçbir platform motorunun oynatmadığı medyalar dağıtıcının
   saatiyle oynar (`kompoz_media_engine::clocked`): süreleri, resim boyutları ve izleri KompozR'ın başlık okuyucusundan,
   konum testin saatiyle ilerler, kareleri KompozR'ın çözdüğü yerde (VP8, VP9, AV1, Theora) kendileridir, yoksa
-  resmin biçiminde koyu bir karedir. Orada ses duyulmaz; H.264, HEVC ve AAC çözülmez.
+  resmin biçiminde koyu bir karedir. Orada ses duyulmaz; H.264, HEVC ve AAC çözülmez. Orada ağ da yoktur: bir http(s)
+  adresi, `ClockedEngine::with_media` onu tanımlamadıkça, çevrimdışı bir cihazdaki gibi açılamaz (ExoPlayer'ın
+  `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`'ı: `NetworkError`).
 
 ## Video düzenleme ve dışa aktarma
 

@@ -129,7 +129,11 @@ Webde çözücüler, sayfa çapraz köken yalıtımlıysa (`crossOriginIsolated`
 zaman iş parçacıklı çözme modülünü, `decoder-threads.wasm`'ı yükler: paylaşılan bellekle (`+atomics,+bulk-memory`,
 kendi std'siyle) wasm32 için derlenmiş kompoz-web-decoder (web platformunun işçi tarafı ve çözücüler).
 `kompoz web build --threads` onu uygulamanın modülünün yanına koyar; `web serve --threads` ya da
-`dev web --threads` sayfayı yalıtımlı sunar. Çözücülerin iş parçacıkları (`kompoz-thread`; yerelde std'nin iş
+`dev web --threads` sayfayı yalıtımlı sunar; `kompoz package web --threads` onu, sayfayı yalıtımlı sunan bir
+barındırma için durağan sayfanın arşivine koyar. Uygulamanın bağladıklarından derlenir: uygulamanın kompoz-media'yı
+aldığı KompozR'dan kompoz-web-decoder, uygulamanın bağladığı kodek kütüphaneleriyle (kompoz-media'sız bir uygulama
+hiç almaz: çözecek bir şeyi yoktur). `--threads` olmadan hiçbir sayfada yoktur; onsuz yalıtımlı sunulan bir sayfa
+işçinin tek iş parçacığında çözer. Çözücülerin iş parçacıkları (`kompoz-thread`; yerelde std'nin iş
 parçacıkları), aynı belleğin üzerinde aynı modülü çalıştıran Worker'lardır; her birinin kendi yığını ve iş
 parçacığına özgü değişkenleri vardır. Onları kullanan çözücülerden önce başlatılırlar, çünkü bir Worker ancak onu
 yapan iş parçacığı olay döngüsüne dönünce başlar. Bir çözücü, makinenin çekirdeklerinin ve boştaki iş parçacıklarının

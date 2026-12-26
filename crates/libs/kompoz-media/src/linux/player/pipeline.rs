@@ -405,12 +405,19 @@ impl Shared {
 
     /// Reports the tracks when they changed. Bus thread.
     fn report_tracks(&self) {
-        let tracks = {
+        let tracks = self.changed_tracks();
+        self.flush_outbox();
+        if let Some(tracks) = tracks {
+            self.report(|l| l.on_tracks(tracks));
+        }
+    }
+
+    /// The tracks, when they changed since last reported (none before the session is ready or once it failed).
+    fn changed_tracks(&self) -> Option<Vec<MediaTrack>> {
+        {
             let mut s = lock(&self.state);
             if !s.ready || s.errored {
-                drop(s);
-                self.flush_outbox();
-                return;
+                return None;
             }
             let mut tracks = Vec::new();
             let (w, h) = (self.display_width.load(Ordering::Relaxed), self.display_height.load(Ordering::Relaxed));
@@ -480,10 +487,6 @@ impl Shared {
                 s.reported_tracks = Some(tracks.clone());
             }
             changed.then_some(tracks)
-        };
-        self.flush_outbox();
-        if let Some(tracks) = tracks {
-            self.report(|l| l.on_tracks(tracks));
         }
     }
 
@@ -630,8 +633,13 @@ impl Shared {
             audio_channels: channels,
             audio_sample_rate: rate,
         };
+        // The tracks first, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows them (the
+        // UI thread could take the two apart, ready with no tracks yet).
+        if let Some(tracks) = self.changed_tracks() {
+            self.report(|l| l.on_tracks(tracks));
+        }
         self.report(|l| l.on_ready(info));
-        self.report_tracks();
+        self.flush_outbox();
     }
 
     // ---- Errors ----

@@ -99,6 +99,49 @@ pub fn fetch(
     Ok((r.body, r.final_url.unwrap_or_else(|| url.to_string())))
 }
 
+/// Whether `uri` is an http(s) URL (what the platform's client fetches).
+pub fn is_http(uri: &str) -> bool {
+    let scheme = uri.get(..8).unwrap_or(uri).to_ascii_lowercase();
+    scheme.starts_with("http://") || scheme.starts_with("https://")
+}
+
+/// GETs `range` of the http(s) URL `url` for a media engine through the platform's client, `headers` on the
+/// request: the answer, or why there is none as ExoPlayer's `HttpDataSource` says it (its `PlaybackException` codes,
+/// which Nucleus's Android engine classifies). No answer — no connection, a timeout (`ERROR_CODE_IO_NETWORK_
+/// CONNECTION_FAILED`, `_TIMEOUT`), or no client at all: an engine with no network, as a device offline — is the
+/// network's ([`SessionErrorKind::Network`](crate::engine::SessionErrorKind)); an answer that isn't 2xx
+/// (`ERROR_CODE_IO_BAD_HTTP_STATUS`) is the source's.
+pub fn get_media(
+    url: &str,
+    headers: &[(String, String)],
+    range: Option<(u64, Option<u64>)>,
+) -> Result<HttpResponse, (crate::engine::SessionErrorKind, String)> {
+    get_media_by(media_http(), url, headers, range)
+}
+
+/// [`get_media`] through `client`.
+fn get_media_by(
+    client: Option<Arc<dyn MediaHttp>>,
+    url: &str,
+    headers: &[(String, String)],
+    range: Option<(u64, Option<u64>)>,
+) -> Result<HttpResponse, (crate::engine::SessionErrorKind, String)> {
+    use crate::engine::SessionErrorKind;
+    let client = client.ok_or_else(|| no_network(url))?;
+    let r = client.get(url, headers, range).map_err(|e| (SessionErrorKind::Network, format!("{url}: {e}")))?;
+    if !r.ok() {
+        return Err((SessionErrorKind::Source, format!("{url}: HTTP {}", r.status)));
+    }
+    Ok(r)
+}
+
+/// Why an http(s) URL can't be fetched where the engine has no network (no HTTP client: the headless platform's
+/// engines, KompozR's clocked one): ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED` on a device offline, the
+/// network's error.
+pub fn no_network(url: &str) -> (crate::engine::SessionErrorKind, String) {
+    (crate::engine::SessionErrorKind::Network, format!("{url}: no network connection (this engine fetches nothing)"))
+}
+
 /// The file a `file:` URI or a plain path names (none for a URL of another scheme).
 pub fn local_path(uri: &str) -> Option<std::path::PathBuf> {
     if let Some(rest) = uri.strip_prefix("file://") {
@@ -190,5 +233,41 @@ mod tests {
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A client answering each URL as its table says (an error: no connection).
+    struct Answers;
+
+    impl MediaHttp for Answers {
+        fn get(
+            &self,
+            url: &str,
+            _: &[(String, String)],
+            _: Option<(u64, Option<u64>)>,
+        ) -> Result<HttpResponse, String> {
+            match url {
+                "http://a.test/ok" => Ok(HttpResponse { status: 206, body: b"abc".to_vec(), ..Default::default() }),
+                "http://a.test/gone" => Ok(HttpResponse { status: 404, ..Default::default() }),
+                _ => Err("connection refused".into()),
+            }
+        }
+    }
+
+    /// An http(s) URL that can't be fetched is classified as ExoPlayer's HttpDataSource's codes are: no answer (no
+    /// connection; no client at all, an engine with no network) the network's, a status that isn't 2xx
+    /// (IO_BAD_HTTP_STATUS) the source's.
+    #[test]
+    fn an_http_url_that_cant_be_fetched_is_the_networks_or_the_sources_error() {
+        assert!(is_http("http://a.test/x") && is_http("HTTPS://a.test/x"));
+        assert!(!is_http("/tmp/x.mkv") && !is_http("file:///tmp/x.mkv") && !is_http("data:video/mp4;base64,"));
+        let (kind, why) = get_media_by(None, "http://127.0.0.1:9/clip.mkv", &[], None).unwrap_err();
+        assert_eq!(kind, SessionErrorKind::Network, "{why}");
+        assert!(why.contains("127.0.0.1:9") && why.contains("no network"), "{why}");
+        let get = |url| get_media_by(Some(Arc::new(Answers)), url, &[], Some((0, None)));
+        assert_eq!(get("http://a.test/ok").unwrap().body, b"abc");
+        let (kind, why) = get("http://a.test/refused").unwrap_err();
+        assert_eq!((kind, why.contains("connection refused")), (SessionErrorKind::Network, true), "{why}");
+        let (kind, why) = get("http://a.test/gone").unwrap_err();
+        assert_eq!((kind, why.contains("HTTP 404")), (SessionErrorKind::Source, true), "{why}");
     }
 }

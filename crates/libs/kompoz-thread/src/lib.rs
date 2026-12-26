@@ -2,7 +2,7 @@
 //! [`available_parallelism`], as std's.
 //!
 //! Natively they are std's own. On the web, the decoding worker's threaded module (wasm32 built with shared memory,
-//! the `atomics` target feature: `cargo xtask web build --threads`, loaded where the page is cross-origin isolated)
+//! the `atomics` target feature: `kompoz web build --threads`, loaded where the page is cross-origin isolated)
 //! has no `std::thread::spawn` — wasm32-unknown-unknown has no threads of its own. Its threads are Web Workers the
 //! decoding worker started, each an instance of the same module over the same memory with a stack and thread-locals
 //! of its own, waiting in `kompoz_thread_main` for a job: a spawn hands one of them its closure, and when the

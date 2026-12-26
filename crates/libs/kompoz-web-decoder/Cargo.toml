@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-web-decoder"
-description = "KompozR's threaded decoding module on the web: the decoding worker's exports (kompoz-media's) and the decoders, built with shared memory for a cross-origin isolated page (cargo xtask web build --threads)"
+description = "KompozR's threaded decoding module on the web: the decoding worker's exports (kompoz-media's) and the decoders, built with shared memory for a cross-origin isolated page (kompoz web build --threads)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,8 +20,8 @@ kompoz-media = { path = "../kompoz-media" }
 kompoz-media-engine = { path = "../kompoz-media-engine" }
 kompoz-media-codec = { path = "../kompoz-media-codec" }
 # (stage 20) The decoders the worker runs on several threads — AV1's and VP9's above all —: the codec libraries the
-# app links, each its optional dependency's feature (`cargo xtask` builds the module with the app's: the worker has
-# the codecs the app's own module has, no others)
+# app links, each its optional dependency's feature (`kompoz web build --threads` builds the module with the app's:
+# the worker has the codecs the app's own module has, no others)
 kompoz-media-codec-av1 = { path = "../kompoz-media-codec-av1", optional = true }
 kompoz-media-codec-vpx = { path = "../kompoz-media-codec-vpx", optional = true }
 kompoz-media-codec-theora = { path = "../kompoz-media-codec-theora", optional = true }

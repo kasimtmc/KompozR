@@ -8,7 +8,8 @@
 //! plain dark frame of the picture's shape — what a surface lays out the same way.
 //!
 //! What a media is can also be given for a URI no file is behind ([`ClockedEngine::with_media`]: a remote URL in a
-//! test). It is the engine of a thread with no platform engine (`make_playback_engine` without a maker set: a
+//! test). It fetches nothing: an http(s) URL it wasn't given fails as on a device offline, with the network's error
+//! (ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`). It is the engine of a thread with no platform engine (`make_playback_engine` without a maker set: a
 //! kompoz-test rule's), and the headless platform's for the media KompozR doesn't decode.
 //!
 //! ```ignore
@@ -111,6 +112,10 @@ impl ClockedEngine {
             return Ok(media.probe());
         }
         let Some(path) = crate::http::local_path(uri) else {
+            // (it fetches nothing: an http(s) URL fails as on a device offline, ExoPlayer's connection failure)
+            if crate::http::is_http(uri) {
+                return Err(crate::http::no_network(uri));
+            }
             let why = format!("{uri}: the clocked engine plays local files and the media it was given");
             return Err((SessionErrorKind::Source, why));
         };
@@ -266,11 +271,12 @@ impl ClockedSession {
             audio_channels: audio.and_then(|a| a.channels),
             audio_sample_rate: audio.and_then(|a| a.sample_rate),
         };
-        self.listener.on_ready(info);
+        // The tracks before ready, as ExoPlayer's onTracksChanged before STATE_READY.
         if !tracks.is_empty() {
             *self.tracks.borrow_mut() = tracks.clone();
             self.listener.on_tracks(tracks);
         }
+        self.listener.on_ready(info);
         self.show_frame(0);
     }
 

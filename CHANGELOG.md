@@ -420,6 +420,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - A local file that doesn't open fails as ExoPlayer's FileDataSource does (Nucleus's mapping): missing, a folder or
   unreadable is `SourceError`, on the headless, clocked and software engines; a headless file that is no media is the
   source's too (it was `UnknownError`).
+- An http(s) URL an engine can't fetch fails as ExoPlayer's HttpDataSource does: no answer (no connection, a timeout)
+  is `NetworkError` (`ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`), an answer that isn't 2xx `SourceError`
+  (`ERROR_CODE_IO_BAD_HTTP_STATUS`), on KompozR's own engine (`kompoz_media_engine::http::get_media`; it said
+  `SourceError` for both). The engines with no network — the headless platform's and the clocked engine of tests —
+  fail such a URL as on a device offline, with `NetworkError` (the headless one said `UnknownError`, the clocked one
+  `SourceError`), as the showcase's media check expects of every engine. The software engine's `SourceOpener` says
+  why a source can't be read (breaking: `Result<…, (SessionErrorKind, String)>`, was an `Option`).
+- The web's threaded decoding module as the kompoz tool builds it (`kompoz web build|serve --threads`, `dev web
+  --threads`, now `kompoz package web --threads` too, which puts `decoder-threads.wasm` in the page's archive): of
+  the codec libraries the app links, kompoz-web-decoder taken from the KompozR the app has kompoz-media from; an app
+  without kompoz-media gets none. Documented in docs/reference's software video decoders.
+- Linux: an open that stalled at times with neither media nor an error, a short file more often and a busy machine
+  most (the gstreamer_player test `kompoz_sound_decoders_play_and_seek` one run in eight under load): uridecodebin3
+  starts its source before its decodebin3 is in PAUSED, whose input, added then, stayed in READY and lost the
+  stream's start, caps and segment. The engine brings decodebin3 to its parent's state as the source is added.
+- A session reports its tracks before it is ready, as ExoPlayer's onTracksChanged comes before STATE_READY: the
+  state ready knows them (GStreamer's and the clocked engine reported them after, and the UI thread could take the
+  two apart, a player with media and no tracks; KompozR's own engine already did).
 - kompoz-mpv: every instance starts with the app's name as its `audio-client-name` (the system's mixers list it by the
   app's name, not "mpv"); the app's own option wins.
 - docs/limits: the GStreamer packages' hardware decoders per architecture (VA-API; NVDEC `nvcodec` on x86_64 and
