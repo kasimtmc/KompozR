@@ -4848,6 +4848,7 @@ catalog	SoundNext	kompoz_media_engine
 catalog	SoundOutput	kompoz_media_engine
 catalog	SoundReader	kompoz_media_engine
 catalog	SoundSample	kompoz_media_engine
+catalog	SoundSettings	kompoz_media_engine
 catalog	SoundStream	kompoz_media_engine
 catalog	SoundTiming	kompoz_media_engine
 catalog	SoundTrack	kompoz_media_engine

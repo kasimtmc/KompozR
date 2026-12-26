@@ -873,6 +873,7 @@ field	iv	iv	streaming	SegmentKey	Option<[u8; 16]>
 field	joins	joins	sound::frames	Header	bool
 item	jumpFrom	jump_from	Method	audio	SilenceSkipper		Ref	Option<i64>	REACHABLE
 param	position_ms	positionMs	i64	none		0
+field	keepPitch	keep_pitch	software_video::sound::player	SoundSettings	bool
 item	keepVariant	keep_variant	Method	streaming		StreamingFormat	Ref	Option<String>	REACHABLE
 param	text	text	&str	none		0
 param	url	url	&str	none		0
@@ -1574,6 +1575,7 @@ field	sound	sound	software_video::demux	Demuxed	Vec<SoundStream>
 item	soundDeviceOpener	sound_device_opener	Function	software_video::sound::output			None	Option<Arc<dyn Fn(SoundFormat, Arc<SoundFeed>) -> Result<Box<dyn SoundDevice>, String> + Send + Sync>>	REACHABLE
 item	soundMime	sound_mime	Method	software_video::demux	Container		Value	&'static str	REACHABLE
 param	webm	webm	bool	none		0
+field	speed	speed	software_video::sound::player	SoundSettings	f32
 item	speed	speed	Method	time_stretch	TimeStretch		Ref	f64	REACHABLE
 item	spent	spent	Method	probe::input	Input		Ref	bool	
 item	start	start	Method	audio	EffectsProcessor		RefMut	bool	REACHABLE
@@ -1594,6 +1596,7 @@ param	clock	clock	Arc<MediaClock>	none		0
 param	effects	effects	Arc<AudioEffects>	none		0
 param	skipper	skipper	Arc<SilenceSkipper>	none		0
 param	output	output	SoundOutput	none		0
+param	settings	settings	SoundSettings	none		0
 param	events	events	Box<dyn Fn(SoundEvent) + Send>	none		0	Fn	1	SoundEvent	()		0	0
 field	start	start	sound::frames	Unit	Vec<u8>
 field	startUs	start_us	streaming	Segment	i64
@@ -1738,6 +1741,7 @@ item	videoLayout	video_layout	Method	export		MediaSink	Ref	Option<YuvLayout>	REA
 item	videoOutput	video_output	Method	engine		PlaybackSession	Ref	Option<VideoOutput>	REACHABLE
 item	videoOutput	video_output	Method	state	MediaPlaybackState		Ref	Option<VideoOutput>	
 item	videoWidth	video_width	Method	state	MediaPlaybackState		Ref	i32	
+field	volume	volume	software_video::sound::player	SoundSettings	f32
 item	volume	volume	Method	state	MediaPlaybackState		Ref	f32	
 item	vp9Codecs	vp9_codecs	Function	probe::codec			None	Option<String>	
 param	profile	profile	u32	none		0
@@ -1912,6 +1916,7 @@ copy	SoftwareVideoStats
 copy	SoundContainer
 copy	SoundFormat
 copy	SoundNext
+copy	SoundSettings
 copy	SoundTiming
 copy	TrackType
 copy	YuvLayout
@@ -2055,6 +2060,7 @@ package	SoundNext
 package	SoundOutput
 package	SoundReader
 package	SoundSample
+package	SoundSettings
 package	SoundStream
 package	SoundTiming
 package	SoundTrack
@@ -2653,6 +2659,7 @@ outside	SoundNext	sound
 outside	SoundOutput	software_video::sound
 outside	SoundReader	sound
 outside	SoundSample	sound
+outside	SoundSettings	software_video::sound
 outside	SoundStream	software_video::demux
 outside	SoundTiming	software_video::sound
 outside	SoundTrack	sound
