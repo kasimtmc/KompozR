@@ -722,6 +722,51 @@ fn dynamic_locals_are_read_live_and_static_ones_compose_their_keepers_again() {
     assert_eq!(runs(&KEEPER_RUNS), 2);
 }
 
+// Locals made with the policy functions are statics, as Compose's top-level `compositionLocalOf(policy) { … }`.
+static LocalStructural: KompozitionLocal<i32> = kompozition_local_of_with_policy(structural_equality_policy(), || 0);
+static LocalNeverEqual: KompozitionLocal<i32> = kompozition_local_of_with_policy(never_equal_policy(), || 0);
+
+thread_local! {
+    static STRUCTURAL_RUNS: Cell<u32> = const { Cell::new(0) };
+    static NEVER_EQUAL_RUNS: Cell<u32> = const { Cell::new(0) };
+}
+
+#[kompozable]
+fn StructuralReader() {
+    bump(&STRUCTURAL_RUNS);
+    Text(format!("structural={}", LocalStructural.current()));
+}
+
+#[kompozable]
+fn NeverEqualReader() {
+    bump(&NEVER_EQUAL_RUNS);
+    Text(format!("never={}", LocalNeverEqual.current()));
+}
+
+fn static_locals_made_with_the_policy_functions_follow_their_policies() {
+    reset(&STRUCTURAL_RUNS);
+    reset(&NEVER_EQUAL_RUNS);
+    let (tick, value) = (mutable_state_of(0), mutable_state_of(7));
+    let (t, v) = (tick.clone(), value.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let _ = t.get();
+        KompozitionLocalProvider(&[LocalStructural.provides(v.get()), LocalNeverEqual.provides(v.get())], || {
+            StructuralReader();
+            NeverEqualReader();
+        });
+    }));
+    assert!(rule.has("structural=7") && rule.has("never=7"));
+    assert_eq!((runs(&STRUCTURAL_RUNS), runs(&NEVER_EQUAL_RUNS)), (1, 1));
+    // Provided again with the same value: the same by `==`, but never by never_equal_policy.
+    tick.set(1);
+    rule.wait_for_idle();
+    assert_eq!((runs(&STRUCTURAL_RUNS), runs(&NEVER_EQUAL_RUNS)), (1, 2));
+    value.set(8);
+    rule.wait_for_idle();
+    assert!(rule.has("structural=8") && rule.has("never=8"));
+    assert_eq!((runs(&STRUCTURAL_RUNS), runs(&NEVER_EQUAL_RUNS)), (2, 3));
+}
+
 // ---- Computed locals (Compose 1.7's providesComputed, compositionLocalWithComputedDefaultOf) ----------------------
 
 static LocalBase: KompozitionLocal<i32> = KompozitionLocal::new(|| 1);
@@ -1663,6 +1708,7 @@ tests!(
     changed_argument_reruns_child,
     local_change_reaches_reader_under_skipped_parent,
     dynamic_locals_are_read_live_and_static_ones_compose_their_keepers_again,
+    static_locals_made_with_the_policy_functions_follow_their_policies,
     computed_locals_are_computed_where_they_are_read,
     a_computed_local_is_followed_by_its_readers_alone,
     a_context_provided_again_follows_its_provider,
