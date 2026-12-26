@@ -22,7 +22,7 @@ use crate::ast::*;
 use crate::index;
 use crate::pos::Loc;
 use proc_macro2::{Span, TokenStream, TokenTree};
-use quote::{format_ident, quote, quote_spanned};
+use quote::{ToTokens, format_ident, quote, quote_spanned};
 use std::collections::HashMap;
 
 /// A Rust type's text of the index made tokens, its type parameters (`T`, `Self::Value`) the object's arguments.
@@ -82,6 +82,38 @@ pub(crate) fn substituted(text: &str, binds: &HashMap<String, TokenStream>, span
     out
 }
 
+/// (stage 20) Whether `b` is kt's (`LinkedHashMap`): its trait's methods kt's.
+pub(crate) fn kt_base(b: index::Base) -> bool {
+    Gen::callbacks_trait_items(b).iter().any(|i| i.krate == "kompoz_runtime" && i.module.starts_with("kt"))
+}
+
+/// (stage 20) A base of kt's (`LinkedHashMap`, a `MutableMap` made of a subclass's callbacks): its trait, its struct
+/// and the kt types its trait's methods name bound to their kt paths (the prelude brings none of them into scope).
+fn kt_binds(b: index::Base, trait_items: &[&index::Item], kt: &TokenStream, binds: &mut HashMap<String, TokenStream>) {
+    if !kt_base(b) {
+        return;
+    }
+    let mut names = vec![b.rust.to_string(), b.value.to_string()];
+    for i in trait_items {
+        for text in i.params.iter().map(|p| p.ty).chain([i.ret]) {
+            for w in text.split(|c: char| !c.is_alphanumeric() && c != '_') {
+                let std = matches!(
+                    w,
+                    "Self" | "Option" | "Result" | "String" | "Vec" | "Box" | "Rc" | "Arc" | "Fn" | "FnMut" | "FnOnce"
+                        | "Pin" | "Future"
+                );
+                if w.starts_with(char::is_uppercase) && !std && !binds.contains_key(w) {
+                    names.push(w.to_string());
+                }
+            }
+        }
+    }
+    for n in names {
+        let i = proc_macro2::Ident::new(&n, Span::call_site());
+        binds.entry(n).or_insert_with(|| quote!(#kt::#i));
+    }
+}
+
 impl Gen<'_, '_> {
     /// The type of an object expression extending a base of the second kind: its struct's, of the expression's type
     /// arguments where the struct is generic (`NavigationEventHandler<Info>`, `NavType`).
@@ -134,14 +166,15 @@ impl Gen<'_, '_> {
         for (a, t) in b.assoc.iter().zip(&targ_ts) {
             binds.insert(a.to_string(), t.clone());
         }
+        let trait_items = Self::callbacks_trait_items(b);
+        kt_binds(b, &trait_items, &kt, &mut binds);
         let trait_generic = index::generics(b.rust).is_some_and(|g| !g.is_empty());
         let tr = {
-            let i = ident(b.rust, span);
+            let i = binds.get(b.rust).cloned().unwrap_or_else(|| ident(b.rust, span).into_token_stream());
             if trait_generic { quote_spanned!(span=> #i<#(#targ_ts),*>) } else { quote_spanned!(span=> #i) }
         };
         let value_ty = self.callbacks_value_ty(b, &targs);
         let value_ts = self.rust_of_ty(&value_ty, span);
-        let trait_items = Self::callbacks_trait_items(b);
         let handler_first = |i: &index::Item| handler_param(b, i);
         // The constructor function: the struct's taking the trait last, of the arguments given.
         let args = s.constructor_args.clone().unwrap_or_default();
@@ -326,7 +359,7 @@ impl Gen<'_, '_> {
                 Member::Constructor(c) => self.error(c.loc, "an object has no constructors"),
             }
         }
-        let owner = ident(ctor.owner, span);
+        let owner = binds.get(ctor.owner).cloned().unwrap_or_else(|| ident(ctor.owner, span).into_token_stream());
         let f = ident(ctor.rust, span);
         quote_spanned! {span=>
             {
@@ -447,6 +480,7 @@ impl Gen<'_, '_> {
             binds.insert(a.to_string(), t.clone());
         }
         let trait_items = Self::callbacks_trait_items(b);
+        kt_binds(b, &trait_items, &kt, &mut binds);
         let mut items = Vec::new();
         for (a, t) in b.assoc.iter().zip(&targ_ts) {
             let n = ident(a, span);
@@ -600,7 +634,7 @@ impl Gen<'_, '_> {
         }
         let value_ty = self.callbacks_value_ty(b, args);
         let value_ts = self.rust_of_ty(&value_ty, span);
-        let owner = ident(ctor.owner, span);
+        let owner = binds.get(ctor.owner).cloned().unwrap_or_else(|| ident(ctor.owner, span).into_token_stream());
         let f = ident(ctor.rust, span);
         let allow = super::class::class_allow(span);
         // ((stage 14 FINAL-T) an object of a base whose callbacks are given the struct, `object X :
@@ -647,6 +681,12 @@ fn handler_param(b: index::Base, i: &index::Item) -> bool {
 /// reference its value's clone, an `Option<&T>` a `T?` (`nullable`) or a `T`.
 fn as_kotlin_arg(kt: &TokenStream, rust: &str, nullable: bool, v: TokenStream, span: Span) -> TokenStream {
     let t = rust.replace(' ', "");
+    // ((stage 20) a value the override declares nullable, Java's way — `removeEldestEntry(eldest: MutableEntry<K, V>?)`
+    // —, though the Rust method always has one: in `Some`)
+    if nullable && !t.starts_with("Option<") {
+        let v = as_kotlin_arg(kt, rust, false, v, span);
+        return quote_spanned!(span=> ::core::option::Option::Some(#v));
+    }
     if t == "&str" {
         quote_spanned!(span=> ::std::string::String::from(#v))
     } else if t.starts_with("Option<&") {

@@ -269,6 +269,10 @@ item	LinkedHashMap	LinkedHashMap	Overload	kt::collections		LinkedHashMapArgs	Non
 param	0	initialCapacity	i32	none		0
 param	1	loadFactor	f32	none		0
 item	LinkedHashMap	LinkedHashMap	Overload	kt::collections		LinkedHashMapArgs	None	MutableMap<K, V>	REACHABLE
+param	0	initialCapacity	i32	none		0
+param	1	loadFactor	f32	none		0
+param	2	accessOrder	bool	none		0
+item	LinkedHashMap	LinkedHashMap	Overload	kt::collections		LinkedHashMapArgs	None	MutableMap<K, V>	REACHABLE
 param	0	original	&M	none		0
 item	LinkedHashSet	LinkedHashSet	Function	kt::collections			None	MutableSet<T>	OVERLOADED|REACHABLE
 param	args	args	impl LinkedHashSetArgs<T>	none		0
@@ -535,6 +539,7 @@ item	absolutePath	absolute_path	Method	kt::java_io	JavaFile		Ref	String	REACHABL
 item	absoluteValue	absolute_value	Method	kt::duration	Duration		Ref	Duration	REACHABLE
 item	absoluteValue	absolute_value	Method	kt::math		KtFloat	Value	Self	REACHABLE
 item	absoluteValue	absolute_value	Method	kt::math		KtInteger	Value	Self	REACHABLE
+item	accessOrder	access_order	Method	kt::mutable	MutableMap		Ref	bool	REACHABLE
 item	acos	acos	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
 item	add	add	Method	collections	SnapshotStateList		Ref	()	
@@ -1445,12 +1450,26 @@ param	part	part	fn(&dyn Any) -> &T	none		0	Fn	1	&dyn Any	&T		0	0
 item	let	let	Method	kt::null		KtScope	Value	R	ASYNC_TWIN|REACHABLE
 param	block	block	impl FnOnce(Self) -> R	none		0	FnOnce	1	Self	R		0	0
 item	lines	lines	Method	kt::string		KtStr	Ref	Vec<String>	REACHABLE
+item	linked	linked	Function	kt::mutable	MutableMap		None	MutableMap<K, V>	REACHABLE
+param	initial_capacity	initialCapacity	i32	none		0
+param	load_factor	loadFactor	f32	none		0
+param	access_order	accessOrder	bool	none		0
+param	callbacks	callbacks	impl LinkedHashMapCallbacks<K, V> + 'static	none		0
+item	linkedEmpty	linked_empty	Function	kt::mutable	MutableMap		None	MutableMap<K, V>	REACHABLE
+param	callbacks	callbacks	impl LinkedHashMapCallbacks<K, V> + 'static	none		0
 item	linkedHashMap	linked_hash_map	Method	kt::collections		LinkedHashMapArgs	Value	MutableMap<K, V>	REACHABLE
 item	linkedHashSet	linked_hash_set	Method	kt::collections		LinkedHashSetArgs	Value	MutableSet<T>	REACHABLE
 item	linkedMapOf	linked_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
 param	pairs	pairs	I	none		1
 item	linkedSetOf	linked_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
 param	elements	elements	I	none		1
+item	linkedWithCapacity	linked_with_capacity	Function	kt::mutable	MutableMap		None	MutableMap<K, V>	REACHABLE
+param	initial_capacity	initialCapacity	i32	none		0
+param	callbacks	callbacks	impl LinkedHashMapCallbacks<K, V> + 'static	none		0
+item	linkedWithLoadFactor	linked_with_load_factor	Function	kt::mutable	MutableMap		None	MutableMap<K, V>	REACHABLE
+param	initial_capacity	initialCapacity	i32	none		0
+param	load_factor	loadFactor	f32	none		0
+param	callbacks	callbacks	impl LinkedHashMapCallbacks<K, V> + 'static	none		0
 item	list	list	Function	saved_value	SavedValue		None	SavedValue	
 param	items	items	impl IntoIterator<Item = SavedValue>	none		0
 item	listOf	list_of	Function	kt::collections			None	Vec<I::Item>	REACHABLE
@@ -1907,6 +1926,9 @@ item	removeAt	remove_at	Method	kt::collections		KtMutableList	RefMut	Self::Item	
 param	index	index	i32	none		0
 item	removeAt	remove_at	Method	kt::mutable	MutableList		Ref	T	REACHABLE
 param	index	index	i32	none		0
+item	removeEldestEntry	remove_eldest_entry	Method	kt::mutable		LinkedHashMapCallbacks	Ref	bool	REACHABLE
+param	map	map	&MutableMap<K, V>	none		0
+param	eldest	eldest	MutableEntry<K, V>	none		0
 item	removeFirst	remove_first	Method	kt::collections		KtMutableList	RefMut	Self::Item	REACHABLE
 item	removeFirst	remove_first	Method	kt::mutable	MutableList		Ref	T	REACHABLE
 item	removeFirstOrNull	remove_first_or_null	Method	kt::collections		KtMutableList	RefMut	Option<Self::Item>	REACHABLE
@@ -2664,6 +2686,7 @@ generics	KtVar	1	T
 generics	LambdaArg	1	T
 generics	Leave	1	R
 generics	LinkedHashMapArgs	2	K	V
+generics	LinkedHashMapCallbacks	2	K	V
 generics	LinkedHashSetArgs	1	T
 generics	ListView	1	T
 generics	LocalKey	1	T
@@ -2853,6 +2876,7 @@ alias	ReusableComposition	Composition
 alias	TimeZoneDatabase	Box<dyn Fn(&str) -> Option<Cow<'static, [u8]>> + Send + Sync>
 alias	WriteObserver	Arc<dyn Fn(StateKey) + Send + Sync>
 base	KSerializer	KSerializerImpl	0	KSerializer	3	descriptor	serialize	deserialize	0	1	Value
+base	LinkedHashMap	LinkedHashMapCallbacks	1	MutableMap	0	3	initialCapacity	loadFactor	accessOrder	0
 param-bounds	KtProgression	1	2	KtRangeBound	KtStep
 copy	AccessError
 copy	Build

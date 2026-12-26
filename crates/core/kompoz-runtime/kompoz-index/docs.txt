@@ -78,7 +78,7 @@ sample	KompozitionLocalProviderSample	Column {\n    Greeting()  // Hello, Guest!
 doc	local		KompozitionLocalProviderContext	Composes `content` with everything `context` holds provided: a dynamic local's holder is the context's, so what reads it here is told as its provider there gives another value.
 sample	KompozitionLocalProviderContextSample	CompositionLocalProvider(LocalUserName provides "Ada") {\n    // Everything provided here, captured: to provide the same values to content composed somewhere else.\n    val context = currentCompositionLocalContext\n    CompositionLocalProvider(LocalUserName provides "Grace") {\n        Greeting()  // Hello, Grace!\n        KompozitionLocalProviderContext(context) {\n            Greeting()  // Hello, Ada!\n        }\n    }\n}
 doc	kt::java_text	SimpleDateFormat	LONG	The long style: `December 26, 2026` and `5:21:00 AM UTC`.
-doc	kt::collections		LinkedHashMap	Kotlin's `LinkedHashMap()`, `LinkedHashMap(initialCapacity)`, `LinkedHashMap(initialCapacity, loadFactor)` and `LinkedHashMap(original)`: a new insertion-ordered `MutableMap` — empty, or of the map's entries (a copy, in their order).
+doc	kt::collections		LinkedHashMap	Kotlin's `LinkedHashMap()`, `LinkedHashMap(initialCapacity)`, `LinkedHashMap(initialCapacity, loadFactor)`, `LinkedHashMap(initialCapacity, loadFactor, accessOrder)` and `LinkedHashMap(original)`: a new insertion-ordered `MutableMap` (access-ordered when asked) — empty, or of the map's entries (a copy, in their order). A subclass (`removeEldestEntry`): `MutableMap.linked` of its `LinkedHashMapCallbacks`.
 doc	kt::collections		LinkedHashSet	Kotlin's `LinkedHashSet()`, `LinkedHashSet(initialCapacity)`, `LinkedHashSet(initialCapacity, loadFactor)` and `LinkedHashSet(elements)`: a new insertion-ordered `MutableSet` — empty, or of the collection's elements (a copy, each once, in their order).
 doc	kt::collections		List	Kotlin's `List(size) { i -> … }`: each element from its index.
 doc	saved_value	SerialKind	List	Its one element is its items'.
@@ -171,6 +171,7 @@ doc	kt::java_time	ZoneId	of	The zone of an ID (Java's `ZoneId.of`): `Z` or an of
 doc	kt::java_time	ZoneId	system_default	The system's zone (Java's `ZoneId.systemDefault()`: the default `TimeZone`'s).
 doc	kt::java_io	JavaFile	absolute_path	The path from the file system's root (Java's `absolutePath`).
 doc	kt::duration	Duration	absolute_value	Kotlin's `absoluteValue`.
+doc	kt::mutable	MutableMap	access_order	Whether it keeps its entries in the order they were last used (a `LinkedHashMap` made in access order).
 doc	kt::math		acos	Kotlin's `acos(x)`.
 doc	kt::collections	KtSet	add	Adds it unless it is there: whether it was added. ((stage 17 K10) "there" as Kotlin's sets ask it: the new element's `equals` of each — an `equals` of its own of another class's object isn't symmetric —)
 doc	kt::collections	SnapshotStateList	add_at_index	Inserts `element` at `index` (one change of the list).
@@ -475,6 +476,10 @@ doc	kt::delegate		lazy	Kotlin's `lazy { … }`.
 doc	kt::java_util	UUID	least_significant_bits	Its lower 64 bits (Java's `getLeastSignificantBits`).
 doc	kt::java_time	YearMonth	length_of_month	The month's number of days (Java's `lengthOfMonth`).
 doc	kt::object	KtVal	lent	(stage 16 K5) A cell lending another object's (`part` of `owner`, which it holds): a variance adapter's base part of the API's (a `ViewModel`'s `ViewModelImpl`, one state, not a copy — the object's own).
+doc	kt::mutable	MutableMap	linked	(stage 20) Java's `LinkedHashMap(initialCapacity, loadFactor, accessOrder)` of a subclass whose open member `callbacks` are: in access order, its entries in the order they were last used (`get`, `put`, `getOrPut`), else in the order they were put in; after each new entry it removes its eldest when the callbacks say.\n\n**Panics**\n\nJava's `IllegalArgumentException` for a negative capacity or a load factor that isn't above 0.
+doc	kt::mutable	MutableMap	linked_empty	`LinkedHashMap()`'s (see `linked`).
+doc	kt::mutable	MutableMap	linked_with_capacity	`LinkedHashMap(initialCapacity)`'s (see `linked`).
+doc	kt::mutable	MutableMap	linked_with_load_factor	`linked` of Java's other constructors: `LinkedHashMap(initialCapacity, loadFactor)`, kept in the order its entries are put in.
 doc	kt::collections		list_of	Kotlin's `listOf(a, b, c)` (its varargs as an array, or anything iterable): a `List` is a `Vec`.
 doc	kt::collections		list_of_not_null	Kotlin's `listOfNotNull(a, b)`: the elements that aren't null.
 doc	saveable		list_saver	A saver writing a list (Compose's listSaver): `save` gives the value's parts, each saveable (`SavedValue`s, or values of one saveable type: Kotlin's `List<Saveable>`), `restore` makes the value again from them.
@@ -646,6 +651,7 @@ doc	kt::collections	KtSet	remove	Whether it was there.
 doc	kt::mutable	MutableList	remove	Its first element equal to `element` removed: whether there was one.
 doc	kt::mutable	MutableMap	remove	The value the key had, removed.
 doc	kt::mutable	SetView	remove	Kotlin's `remove(element)` of a mutable one (a `MutableMap`'s `keys` too: the entry removed from the map): whether it was there; an UnsupportedOperationException on a read-only one.
+doc	kt::mutable		remove_eldest_entry	Whether the map removes its eldest entry (the one put, or in access order used, longest ago), asked each time a new entry was put into it (`map` the map, Kotlin's `this`: its `size` counts the new entry). Java's: never.
 doc	kt::collections		remove_first_or_null	Its first element removed, none if it is empty.
 doc	kt::collections	SnapshotStateList	remove_first_or_null	Its first element removed, none if it is empty.
 doc	kt::mutable	MutableList	remove_first_or_null	Its first element removed, none if it is empty.
@@ -957,6 +963,7 @@ type	kt::math	KtFloat	`kotlin.math` on a `Float` or a `Double` (the same type ba
 type	kt::math	KtInteger	`kotlin.math`'s properties of an `Int` or a `Long`: its sign (an `Int`, -1, 0 or 1, for both) and its absolute value (the same type; the smallest one stays itself, as Kotlin's).
 type	kt::math	KtNumber	Kotlin's conversions and bounds of a number.
 type	kt::math	KtSum	What a sum adds: an integer wraps on overflow, as Kotlin's.
+type	kt::mutable	LinkedHashMapCallbacks	(stage 20) Kotlin/JVM's `LinkedHashMap`'s open member, which a subclass overrides — Android's LRU cache idiom: `object : LinkedHashMap<K, V>(16, 0.75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?) = size > 100 }`, a `MutableMap` made by `MutableMap.linked` of an implementation of it.
 type	kt::mutable	ListView	Kotlin's read-only `List<T>` (`Collection<T>`, `Iterable<T>`) as Kotlin holds one — a reference to the caller's object, never a copy: a read-only one's elements, the mutable list itself (read as it is when read, changed through `asMutable`: `list is MutableList`), or a view of another object (a `MutableMap`'s `values`: what it is when read). The Kotlin syntax's `List<T>` parameters, results and properties holding one.
 type	kt::mutable	MapView	Kotlin's read-only `Map<K, V>` as Kotlin holds one — a reference to the caller's object: a read-only map's entries, or the mutable map itself (read as it is when read). The Kotlin syntax's `Map<K, V>` parameters, results and properties holding one.
 type	kt::mutable	MutableEntry	(stage 16 K4) Kotlin's `MutableMap.MutableEntry<K, V>`: an entry of a mutable map (its `entries`, its iteration), one object shared by its clones. Its `value` is the map's for its key (its last one once the key is removed); its `setValue(v)` sets the map's value for its key and gives the one it had. `==` and `hashCode()` are Kotlin's entries' (its key's and its value's), its text `key=value`. Where a read-only `Map.Entry` is taken it is the pair it holds.

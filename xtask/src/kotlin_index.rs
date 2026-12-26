@@ -2354,7 +2354,20 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
                         } else {
                             name
                         };
-                        let value = if name != via { name.clone() } else { String::new() };
+                        // ((stage 20) a class whose struct is one of its supertypes, its other name: `open class
+                        // LinkedHashMap<K, V>(…) : MutableMap<K, V>`, a `MutableMap` its constructor functions make)
+                        let (rest, supertype) = match rest.rsplit_once(") : ") {
+                            Some((head, sup)) => (
+                                format!("{head})"),
+                                Some(sup.split(['<', ' ']).next().unwrap_or(sup).to_string()),
+                            ),
+                            None => (rest.to_string(), None),
+                        };
+                        let value = match supertype {
+                            Some(s) => s,
+                            None if name != via => name.clone(),
+                            None => String::new(),
+                        };
                         let params = rest
                             .split_once('(')
                             .map(|(_, p)| {
