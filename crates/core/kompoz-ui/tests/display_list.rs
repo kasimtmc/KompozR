@@ -863,6 +863,32 @@ fn display_list_kept_nodes_recheck_quick_rejects_and_culls() {
     assert_eq!(frame(-20.0, 60.0).0, NodeRecording::Fresh);
 }
 
+fn display_list_tells_apart_nodes_a_few_hundred_ids_apart() {
+    // (stage 20) Nodes 8185 and 8420 once had the same key (the combine before SplitMix64's finalizer): node 8420
+    // kept was given node 8185's commands from the last frame (and 178 such pairs among the first 300000 ids). Each
+    // node kept keeps its own, as drawing it records.
+    for (a, b) in [(8420, 8185), (8185, 8420), (8424, 8181), (270566, 270331)] {
+        let mut kept = DisplayList::new();
+        kept.set_keep_nodes(true);
+        let mut fresh = DisplayList::new();
+        for (round, a_color) in [(0, RED), (1, GREEN), (2, GREEN)] {
+            for (list, keep) in [(&mut kept, true), (&mut fresh, false)] {
+                list.begin(Size::new(200.0, 100.0));
+                list.begin_node(1);
+                node(list, None, a, at(0.0, 0.0), keep && round == 2, &mut |g| {
+                    g.fill_round_rect(rect(0.0, 0.0, 50.0, 50.0), CornerRadii::Zero, a_color);
+                });
+                node(list, None, b, at(100.0, 0.0), keep && round > 0, &mut |g| {
+                    g.fill_round_rect(rect(0.0, 0.0, 80.0, 30.0), CornerRadii::Zero, BLUE);
+                });
+                list.end_node();
+                list.end();
+            }
+            assert_eq!(kept.same_frame(&fresh), Ok(()), "nodes {a} and {b}, round {round}");
+        }
+    }
+}
+
 fn display_list_keeps_a_node_moved_again_and_again() {
     // A node kept as it moves, frame after frame, to its parent's top left and away again, records what drawing it
     // records (its translation there, or none at none), its child kept with it.
@@ -2017,6 +2043,7 @@ tests!(
     display_list_lines_frames_up_by_node_and_replays_an_area,
     display_list_keeps_what_unchanged_nodes_drew,
     display_list_kept_nodes_recheck_quick_rejects_and_culls,
+    display_list_tells_apart_nodes_a_few_hundred_ids_apart,
     display_list_keeps_a_node_moved_again_and_again,
     display_list_keeps_unchanged_nodes_of_a_host,
     display_list_tells_where_a_frame_paints,

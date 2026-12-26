@@ -109,6 +109,11 @@
 //!                                the fuzz targets of fuzz/ (cargo-fuzz on nightly) run one at a time for a bounded
 //!                                time each, seeded from the test fixtures; `--check`: the list against
 //!                                fuzz/Cargo.toml (fuzz.rs)
+//! cargo xtask local-tests [tray | webview | gradle]… [--list]
+//!                                the tests CI runs on real displays, engines and build tools — the tray's, the
+//!                                WebView's engine, the Android build by Gradle — run here as CI runs them where
+//!                                the machine has what they need, each skipped otherwise, what is missing said
+//!                                (local_tests.rs)
 //! ```
 //!
 //! Std, and syn to read Rust sources (the workspace's own, already built for its macros): building the workspace
@@ -141,6 +146,7 @@ mod fuzz;
 mod hyphen_patterns;
 mod kotlin_index;
 mod libraries;
+mod local_tests;
 mod manifests;
 mod material3_strings;
 mod material3_tokens;
@@ -173,7 +179,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xta
                      build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
                      install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
                      [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>] | cargo xtask fuzz list | run … | --check (cargo \
-                     xtask fuzz for its usage)";
+                     xtask fuzz for its usage) | cargo xtask local-tests [tray | webview | gradle]… [--list]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -231,6 +237,7 @@ fn main() -> ExitCode {
         ["compat", rest @ ..] => compat::run(&workspace(), rest),
         ["publish", rest @ ..] => publish::run(&workspace(), rest),
         ["fuzz", rest @ ..] => fuzz::run(&workspace(), rest),
+        ["local-tests", rest @ ..] => local_tests::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())

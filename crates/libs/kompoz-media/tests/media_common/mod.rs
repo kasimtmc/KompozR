@@ -708,22 +708,38 @@ pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
     // engine takes to start (AVFoundation's 0.2–0.4 s on CI's runner were counted against an 8 s budget).
     let (into, out_of) = (Rc::new(Cell::new(None)), Rc::new(Cell::new(None)));
     let (i, o) = (into.clone(), out_of.clone());
+    // (the furthest position seen and when: what a playback that doesn't end got to)
+    let furthest = Rc::new(Cell::new((0.0f64, Duration::ZERO)));
+    let f = furthest.clone();
+    // (ended at least once: a second end between two looks is told as such below, not waited out as no end)
+    let did_end = t.until(Duration::from_secs(12), |p| {
+        let at = p.current_time();
+        if at > f.get().0 {
+            f.set((at, started.elapsed()));
+        }
+        if at >= 4.0 && i.get().is_none() {
+            i.set(Some(Instant::now()));
+        }
+        if at >= 7.0 && o.get().is_none() {
+            o.set(Some(Instant::now()));
+        }
+        if at > 7.1 && p.output_level_db().is_some_and(|l| l > -20.0) {
+            h.set(true);
+        }
+        ended.get() >= 1
+    });
+    let (at, when) = furthest.get();
     assert!(
-        t.until(Duration::from_secs(12), |p| {
-            let at = p.current_time();
-            if at >= 4.0 && i.get().is_none() {
-                i.set(Some(Instant::now()));
-            }
-            if at >= 7.0 && o.get().is_none() {
-                o.set(Some(Instant::now()));
-            }
-            if at > 7.1 && p.output_level_db().is_some_and(|l| l > -20.0) {
-                h.set(true);
-            }
-            ended.get() == 1
-        }),
-        "ends"
+        did_end,
+        "ends: not in 12 s; furthest at {at:.2} s ({when:?} in), now at {:.2} s, playing {}, into the silence {:?}, \
+         out of it {:?}, error {:?}",
+        p.current_time(),
+        p.is_playing(),
+        into.get().map(|i| i - started),
+        out_of.get().map(|o| o - started),
+        p.error(),
     );
+    assert_eq!(ended.get(), 1, "the end told once");
     let took = started.elapsed();
     let (Some(into), Some(out_of)) = (into.get(), out_of.get()) else { panic!("played through the silence") };
     let silence = out_of - into;

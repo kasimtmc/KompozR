@@ -282,6 +282,24 @@ mod arch {
 #[cfg(target_arch = "aarch64")]
 mod arch {
     use std::arch::aarch64::*;
+    // The saturating narrows (`sqxtun`, `sqxtn`): under Miri, which runs neither, as they are defined — clamped, then
+    // narrowed —, so that it runs everything else here as the processor does (the loads and stores through
+    // pointers among it); natively the instructions, compared with the plain code by the test below.
+    #[cfg(not(miri))]
+    use std::arch::aarch64::{vqmovn_s32 as narrow_to_i16, vqmovun_s16 as narrow_to_u8};
+
+    #[cfg(miri)]
+    #[inline(always)]
+    unsafe fn narrow_to_u8(x: int16x8_t) -> uint8x8_t {
+        unsafe { vmovn_u16(vreinterpretq_u16_s16(vminq_s16(vmaxq_s16(x, vdupq_n_s16(0)), vdupq_n_s16(255)))) }
+    }
+
+    #[cfg(miri)]
+    #[inline(always)]
+    unsafe fn narrow_to_i16(x: int32x4_t) -> int16x4_t {
+        let (low, high) = (vdupq_n_s32(i16::MIN.into()), vdupq_n_s32(i16::MAX.into()));
+        unsafe { vmovn_s32(vminq_s32(vmaxq_s32(x, low), high)) }
+    }
 
     #[derive(Clone, Copy)]
     pub(super) struct I16x8(int16x8_t);
@@ -339,7 +357,7 @@ mod arch {
         #[inline(always)]
         pub(super) fn to_bytes_transposed(x: [I16x8; 8]) -> [[u8; 8]; 8] {
             unsafe {
-                let pack = |i: usize| vcombine_u8(vqmovun_s16(x[i].0), vqmovun_s16(x[i + 4].0));
+                let pack = |i: usize| vcombine_u8(narrow_to_u8(x[i].0), narrow_to_u8(x[i + 4].0));
                 let (p0, p1, p2, p3) = (pack(0), pack(1), pack(2), pack(3));
                 // (Each vector two columns, 4 apart.)
                 let pair = |a, b| (vreinterpretq_u16_u8(vtrn1q_u8(a, b)), vreinterpretq_u16_u8(vtrn2q_u8(a, b)));
@@ -364,7 +382,7 @@ mod arch {
         pub(super) fn store_rgb(r: I16x8, g: I16x8, b: I16x8, out: &mut [u8; 32]) {
             // SAFETY: 32 writable bytes.
             unsafe {
-                let pixels = uint8x8x4_t(vqmovun_s16(r.0), vqmovun_s16(g.0), vqmovun_s16(b.0), vdup_n_u8(255));
+                let pixels = uint8x8x4_t(narrow_to_u8(r.0), narrow_to_u8(g.0), narrow_to_u8(b.0), vdup_n_u8(255));
                 vst4_u8(out.as_mut_ptr(), pixels);
             }
         }
@@ -401,9 +419,13 @@ mod arch {
         /// Shifted right, then clamped to 16 bits.
         #[inline(always)]
         pub(super) fn narrow<const SHIFT: i32>(self) -> I16x8 {
+            // (the immediate shift, SSE2's `srai` here: the same arithmetic shift as `vshlq_s32` by -SHIFT, and one
+            // Miri runs — `sshl` by a register it doesn't)
             unsafe {
-                let (low, high) = (vshlq_s32(self.0, vdupq_n_s32(-SHIFT)), vshlq_s32(self.1, vdupq_n_s32(-SHIFT)));
-                I16x8(vcombine_s16(vqmovn_s32(low), vqmovn_s32(high)))
+                I16x8(vcombine_s16(
+                    narrow_to_i16(vshrq_n_s32::<SHIFT>(self.0)),
+                    narrow_to_i16(vshrq_n_s32::<SHIFT>(self.1)),
+                ))
             }
         }
     }

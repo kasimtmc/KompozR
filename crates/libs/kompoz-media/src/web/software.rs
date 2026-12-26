@@ -280,7 +280,7 @@ mod page {
     use kompoz_media_engine::audio::{AudioEffects, SilenceSkipper};
     use kompoz_media_engine::software_video::demux::{Demuxed, VideoDemuxer};
     use kompoz_media_engine::software_video::sound::{
-        MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundTiming,
+        MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming,
     };
     use kompoz_media_engine::software_video::{
         CodedFrame, CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SoftwareVideoDecoder, SourceNext,
@@ -1039,11 +1039,14 @@ mod page {
                 AudioEffects::new(),
                 SilenceSkipper::new(),
                 SoundOutput::default(),
+                SoundSettings {
+                    volume: self.volume.get(),
+                    speed: f64::from_bits(self.clock.rate.load(Ordering::Acquire)) as f32,
+                    keep_pitch: true,
+                },
                 Box::new(move |ev| e.lock().unwrap_or_else(|e| e.into_inner()).push(ev)),
             );
             sound.seek(at);
-            sound.set_volume(self.volume.get());
-            sound.set_speed(f64::from_bits(self.clock.rate.load(Ordering::Acquire)) as f32, true);
             if self.playing.get() {
                 sound.play();
             }

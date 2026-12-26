@@ -7,7 +7,7 @@
 
 use super::super::demux::VideoDemuxer;
 use super::output::{SoundDevice, SoundDeviceOpener, SoundFeed, SoundFormat};
-use super::{MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundTiming};
+use super::{MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming};
 use crate::audio::{AudioEffects, SilenceSkipper};
 use crate::engine::{PlaybackEngine, PlaybackSession, SerialQueue, SessionEvent, SessionListener};
 use crate::types::TrackType;
@@ -151,8 +151,9 @@ fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
     }
 }
 
-/// A file's first sound track played on a test device from `from_us`; what was heard.
-fn play(path: &std::path::Path, realtime: bool, from_us: i64, setup: impl FnOnce(&SoftwareSound)) -> Arc<Heard> {
+/// A file's first sound track played on a test device from `from_us` with `settings` (from its first sample: the
+/// decoding starts as the sound does); what was heard.
+fn play(path: &std::path::Path, realtime: bool, from_us: i64, settings: SoundSettings) -> Arc<Heard> {
     let info = VideoDemuxer::open_file(path).unwrap_or_else(|| panic!("{}: not read", path.display())).info().clone();
     let stream = info.sound.first().unwrap_or_else(|| panic!("{}: no sound", path.display())).clone();
     let codec = stream.codec.unwrap_or_else(|| panic!("{}: a codec KompozR doesn't know", path.display()));
@@ -169,12 +170,12 @@ fn play(path: &std::path::Path, realtime: bool, from_us: i64, setup: impl FnOnce
         AudioEffects::new(),
         SilenceSkipper::new(),
         SoundOutput(Some(test_output(&heard, realtime))),
+        settings,
         Box::new(move |ev| e.lock().unwrap().push(ev)),
     );
     if from_us > 0 {
         sound.seek(from_us);
     }
-    setup(&sound);
     sound.play();
     wait_for("the end", || sound.ended());
     sound.release();
@@ -239,7 +240,7 @@ fn every_container_and_codec_decodes_as_ffmpeg_does() {
             eprintln!("  ({name}: {} isn't in this build; skipped)", codec.mime());
             continue;
         }
-        let ours = play(&path, false, 0, |_| {}).samples();
+        let ours = play(&path, false, 0, SoundSettings::default()).samples();
         let Some(theirs) = reference(&path) else { continue };
         let (n, m) = (ours.len() / 2, theirs.len() / 2);
         let diff = ours.iter().zip(&theirs).map(|(a, b)| (a - b).abs()).fold(0f32, f32::max);
@@ -278,7 +279,7 @@ fn seeks_land_on_the_sample_of_their_time() {
     ] {
         let Some(path) = made(name, &[RAMP], args) else { continue };
         for at_ms in [0i64, 750, 1333, 2500] {
-            let heard = play(&path, false, at_ms * 1000, |_| {}).samples();
+            let heard = play(&path, false, at_ms * 1000, SoundSettings::default()).samples();
             let first = heard.first().copied().unwrap_or(f32::NAN);
             let want = at_ms as f32 / 4000.0;
             // (one sample at 48 kHz is 1/192000 of the ramp (5.2e-6); 16 bits' step is 3e-5)
@@ -315,7 +316,7 @@ fn lossy_seeks_land_near_their_time() {
         }
         let channels = VideoDemuxer::open_file(&path).unwrap().info().sound[0].channels;
         for at_ms in [300i64, 1100] {
-            let heard = play(&path, false, at_ms * 1000, |_| {}).samples();
+            let heard = play(&path, false, at_ms * 1000, SoundSettings::default()).samples();
             let first = &heard[..(4800 * channels).min(heard.len())];
             let f = frequency(first, channels, 48000.0);
             let want = 300.0 + 100.0 * (at_ms / 200) as f64;
@@ -332,16 +333,18 @@ fn volume_and_speed_apply() {
     let Some(path) = made("tone.flac", &["aevalsrc=0.5*sin(2*PI*500*t):s=48000:d=2"], &["-c:a", "flac"]) else {
         return;
     };
-    let full = play(&path, false, 0, |_| {}).samples();
-    let half = play(&path, false, 0, |s| s.set_volume(0.5)).samples();
+    let full = play(&path, false, 0, SoundSettings::default()).samples();
+    let half = play(&path, false, 0, SoundSettings { volume: 0.5, ..SoundSettings::default() }).samples();
     let peak = |s: &[f32]| s.iter().fold(0f32, |m, x| m.max(x.abs()));
     assert!((peak(&half) * 2.0 - peak(&full)).abs() < 1e-3);
     // (twice as fast, the pitch kept: half as long, 500 Hz still; the pitch following: 1000 Hz)
-    let kept = play(&path, false, 0, |s| s.set_speed(2.0, true)).samples();
+    let kept =
+        play(&path, false, 0, SoundSettings { speed: 2.0, keep_pitch: true, ..SoundSettings::default() }).samples();
     assert!(kept.len().abs_diff(full.len() / 2) < 4800, "{} against {}", kept.len(), full.len());
     let f = frequency(&kept[..48000], 1, 48000.0);
     assert!((f - 500.0).abs() < 25.0, "{f}");
-    let tape = play(&path, false, 0, |s| s.set_speed(2.0, false)).samples();
+    let tape =
+        play(&path, false, 0, SoundSettings { speed: 2.0, keep_pitch: false, ..SoundSettings::default() }).samples();
     assert!(tape.len().abs_diff(full.len() / 2) < 4800);
     let f = frequency(&tape[..24000], 1, 48000.0);
     assert!((f - 1000.0).abs() < 25.0, "{f}");

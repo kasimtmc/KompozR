@@ -188,8 +188,20 @@ fn subtract(r: Rect, hole: Rect, out: &mut Vec<Rect>) {
     add(Rect::new(h.right, h.top, r.right, h.bottom));
 }
 
+/// `h` and `v` made one key. (stage 20) `v` is spread by SplitMix64's finalizer, a bijection whose every input bit
+/// reaches every output bit, so two pairs come out the same only by chance (one in 2^64). The boost-style combine
+/// before it (`h ^ (v + C + (h << 6) + (h >> 2))`) gave the same key to nodes a few hundred ids apart — node 8185's
+/// and node 8420's, both drawn first — once an app had made that many nodes: a node's last frame looked up by its key
+/// found the other's range, and the headless showcase's keep check tripped after enough tests had run before it.
 fn mix(h: u64, v: u64) -> u64 {
-    h ^ v.wrapping_add(0x9e3779b97f4a7c15).wrapping_add(h << 6).wrapping_add(h >> 2)
+    h.rotate_left(29) ^ spread(v.wrapping_add(0x9e3779b97f4a7c15) ^ h)
+}
+
+/// SplitMix64's finalizer: a bijection of `u64`s that spreads every bit over all of them.
+fn spread(mut x: u64) -> u64 {
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d049bb133111eb);
+    x ^ (x >> 31)
 }
 
 /// A node's key in a recording: it, and the how many-th time it is drawn in it.
@@ -1746,7 +1758,13 @@ impl DisplayList {
         }
         for (i, (a, b)) in self.frame_segments.iter().zip(&other.frame_segments).enumerate() {
             if a.key != b.key || a.first != b.first || a.count != b.count {
-                return Err(format!("segment {i} differs"));
+                // (each side's segment: its node's key, where its commands start, their kinds and where they draw)
+                let side = |list: &DisplayList, s: &Segment| {
+                    let commands = &list.frame[s.first as usize..(s.first + s.count) as usize];
+                    let kinds: Vec<String> = commands.iter().map(|c| format!("{:?} {:?}", c.kind, c.bounds)).collect();
+                    format!("key {:x} from {}: {}", s.key, s.first, kinds.join(", "))
+                };
+                return Err(format!("segment {i} differs: kept {}; drawn {}", side(self, a), side(other, b)));
             }
         }
         for (i, (a, b)) in self.frame.iter().zip(other.frame.iter()).enumerate() {

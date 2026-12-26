@@ -445,13 +445,19 @@ fn package(dir: &Path) -> Result<Package, String> {
         }
     }
     for (kind, n, path) in declared {
-        let default = match kind.as_str() {
-            "bin" => format!("src/bin/{n}.rs"),
-            "test" => format!("tests/{n}.rs"),
-            "example" => format!("examples/{n}.rs"),
-            _ => format!("benches/{n}.rs"),
+        let sub = match kind.as_str() {
+            "bin" => "src/bin",
+            "test" => "tests",
+            "example" => "examples",
+            _ => "benches",
         };
-        others.insert((kind, n), dir.join(path.unwrap_or(default)));
+        // (no `path`: Cargo's own inference, `<dir>/<name>.rs` or else `<dir>/<name>/main.rs`)
+        let root = match path {
+            Some(p) => dir.join(p),
+            None if dir.join(format!("{sub}/{n}.rs")).is_file() => dir.join(format!("{sub}/{n}.rs")),
+            None => dir.join(format!("{sub}/{n}/main.rs")),
+        };
+        others.insert((kind, n), root);
     }
     for ((_, n), root) in others {
         if root.is_file() {
@@ -3902,6 +3908,28 @@ fn unit_enums<'a>(items: &'a [Item], module: &[String], out: &mut Vec<(Vec<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A `[[test]]` declared without `path` is where Cargo looks for it: `tests/<name>.rs`, else
+    /// `tests/<name>/main.rs` (a test split into modules).
+    #[test]
+    fn a_declared_target_without_a_path_is_found_as_cargo_finds_it() {
+        let dir = std::env::temp_dir().join(format!("kompoz-index-targets-{}", std::process::id()));
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::create_dir_all(dir.join("tests/split")).unwrap();
+        fs::write(dir.join("src/lib.rs"), "").unwrap();
+        fs::write(dir.join("tests/whole.rs"), "").unwrap();
+        fs::write(dir.join("tests/split/main.rs"), "").unwrap();
+        fs::write(
+            dir.join("Cargo.toml"),
+            "[package]\nname = \"p\"\n\n[[test]]\nname = \"whole\"\nharness = false\n\n[[test]]\nname = \"split\"\n\
+             harness = false\n",
+        )
+        .unwrap();
+        let p = package(&dir).unwrap();
+        let roots: Vec<_> = p.targets.iter().map(|t| t.root.strip_prefix(&dir).unwrap().to_path_buf()).collect();
+        let _ = fs::remove_dir_all(&dir);
+        assert_eq!(roots, [PathBuf::from("src/lib.rs"), "tests/split/main.rs".into(), "tests/whole.rs".into()]);
+    }
 
     #[test]
     fn rust_written_as_text() {

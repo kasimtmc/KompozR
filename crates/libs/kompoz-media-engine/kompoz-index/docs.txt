@@ -737,7 +737,7 @@ doc	probe::input	Input	spent	Whether the budget ran out: what was read last may 
 doc	audio	EffectsProcessor	start	The buffer-by-buffer form of `processBuffers` (nothing allocated: what a real-time thread calls): whether to process this round (the parameters taken first).
 doc	loopback	LoopbackListener	start	Listens, its accepting thread (and each connection's) named `name`.
 doc	software_video::presenter	SoftwareVideo	start	Decodes `source` with `decoder` and shows its frames on `output` as `clock` reaches them, telling `events` (called on the decoding thread). On native platforms a thread of its own does it; on the web the platform calls `pump`.
-doc	software_video::sound::player	SoftwareSound	start	Starts playing `source`'s packets through `decoder` (paused until `play`) on `clock` (it follows this sound from now on), with the session's effects and silence skipper.
+doc	software_video::sound::player	SoftwareSound	start	Starts playing `source`'s packets through `decoder` (paused until `play`) on `clock` (it follows this sound from now on), with the session's effects and silence skipper, and the player's `settings` from its first sample (its decoding starts at once, filling the feed ahead: settings set after it started apply from what is decoded next).
 doc	sound::frames	Unit	start	Its first bytes as the stream has them (ADTS's header, which `data` hasn't).
 doc	streaming	Segment	start_us	When it starts, in µs of the presentation.
 doc	streaming	StreamTrack	start_us	Where its segments start, in µs.
@@ -933,6 +933,7 @@ type	software_video::sound::output	SoundFormat	The samples a device is opened fo
 type	software_video::sound::player	SoftwareSound	A sound stream played by KompozR (module docs).
 type	software_video::sound::player	SoundEvent	What the sound's thread tells its session.
 type	software_video::sound::player	SoundOutput	Where a stream is heard: the output a `SoundDeviceOpener` opens (none: the platform's).
+type	software_video::sound::player	SoundSettings	What the player's settings are as a sound starts and as they change: its volume (0 to 1), its speed (0.25 to 4) and whether the pitch stays as it is at another speed (else it follows the speed, as a tape played faster).
 type	software_video::sound::player	SoundTiming	What the stream needs besides its packets.
 type	sound	ContainerSound	A file's sound tracks, in its order.
 type	sound	SoundContainer	What kind of file a `ContainerSound` is of.

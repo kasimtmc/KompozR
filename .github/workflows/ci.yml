@@ -193,6 +193,12 @@ jobs:
       # bringing kompoz-pip in, so kompoz-platform's `picture-in-picture` off), the umbrella with no features.
       - name: The core without the libraries
         run: cargo clippy -p kompoz-platform -p kompoz-ui -p kompoz
+      # (stage 20) kompoz-media-engine's library without FileKit: its tests and the workspace's other builds have it
+      # (its dev-dependency on itself), so only this sees what code the `filekit` cfgs leave behind (a warning there
+      # fails, as RUSTFLAGS says).
+      - name: kompoz-media-engine without FileKit
+        if: contains(fromJSON(needs.changes.outputs.packages), 'kompoz-media-engine')
+        run: cargo clippy -p kompoz-media-engine
       # (stage 20) kompoz-audio's real stream: a PulseAudio of the job's own with a null sink (what is played goes
       # nowhere), which its device test plays silence and a quiet tone into (KOMPOZ_AUDIO_SINK names it,
       # KOMPOZ_AUDIO_REQUIRED makes a missing output a failure).
@@ -507,6 +513,16 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-platform --test app_core
+      # (stage 20) A single instance on the headless platform: two headless launches of one app in one group
+      # (KOMPOZ_HEADLESS_SINGLE_INSTANCE), the later one handing its command line and directory to the first; each
+      # starts the app's renderer, which the linux job has no device for (skipped there).
+      - name: kompoz-single-instance's headless handover (Vulkan on lavapipe, validated)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p kompoz-single-instance --test headless
       # (stage 17 V6d) The video player's surface drawn by the app core: an upright phone's picture in the page and
       # fullscreen, its shape kept (an anamorphic video's frames), Crop filling the screen.
       - name: The video surface's pictures (Vulkan on lavapipe, validated)
@@ -650,13 +666,16 @@ jobs:
           - name: runtime
             run: cargo miri test -p kompoz-runtime --lib --test runtime --test macros
           # The decoders' own tests: AV1's DisjointMut and aligned buffers, VP8/VP9's scoped workers, the JPEG
-          # decoder's SSE2 code against the plain code, the sound decoders' transforms; the core count (its tests
-          # write their /proc and /sys trees in a temporary directory: no isolation).
+          # decoder's SSE2 code against the plain code and (stage 20) its NEON code too, interpreted for 64-bit Arm
+          # (Miri builds that target's standard library from rust-src; the two saturating narrows it lacks are
+          # written as they are defined there), the sound decoders' transforms; the core count (its tests write their
+          # /proc and /sys trees in a temporary directory: no isolation).
           - name: decoders
             run: |
               cargo miri test -p kompoz-av1 --lib
               cargo miri test -p kompoz-vpx --lib
               cargo miri test -p kompoz-graphics --lib jpeg::simd
+              cargo miri test -p kompoz-graphics --lib --target aarch64-unknown-linux-gnu jpeg::simd
               cargo miri test -p kompoz-vorbis --lib
               cargo miri test -p kompoz-mp3 --lib
               cargo miri test -p kompoz-flac --lib

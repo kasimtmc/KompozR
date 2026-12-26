@@ -54,11 +54,27 @@ impl std::fmt::Debug for SoundOutput {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
-struct Settings {
-    volume: f32,
-    speed: f32,
-    keep_pitch: bool,
+/// What the player's settings are as a sound starts and as they change: its volume (0 to 1), its speed (0.25 to 4)
+/// and whether the pitch stays as it is at another speed (else it follows the speed, as a tape played faster).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SoundSettings {
+    pub volume: f32,
+    pub speed: f32,
+    pub keep_pitch: bool,
+}
+
+impl Default for SoundSettings {
+    /// The full volume, the normal speed, the pitch kept.
+    fn default() -> SoundSettings {
+        SoundSettings { volume: 1.0, speed: 1.0, keep_pitch: true }
+    }
+}
+
+impl SoundSettings {
+    /// Within their ranges.
+    fn clamped(self) -> SoundSettings {
+        SoundSettings { volume: self.volume.clamp(0.0, 1.0), speed: self.speed.clamp(0.25, 4.0), ..self }
+    }
 }
 
 struct Control {
@@ -71,7 +87,7 @@ struct Control {
 struct Shared {
     control: Mutex<Control>,
     wake: Condvar,
-    settings: Mutex<Settings>,
+    settings: Mutex<SoundSettings>,
     feed: Mutex<Arc<SoundFeed>>,
     device: Mutex<Option<Box<dyn SoundDevice>>>,
     clock: Arc<MediaClock>,
@@ -129,7 +145,9 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 
 impl SoftwareSound {
     /// Starts playing `source`'s packets through `decoder` (paused until [`play`](Self::play)) on `clock` (it
-    /// follows this sound from now on), with the session's effects and silence skipper.
+    /// follows this sound from now on), with the session's effects and silence skipper, and the player's
+    /// `settings` from its first sample (its decoding starts at once, filling the feed ahead: settings set after it
+    /// started apply from what is decoded next).
     #[allow(clippy::too_many_arguments)]
     pub fn start(
         source: Box<dyn CodedSource>,
@@ -139,6 +157,7 @@ impl SoftwareSound {
         effects: Arc<AudioEffects>,
         skipper: Arc<SilenceSkipper>,
         output: SoundOutput,
+        settings: SoundSettings,
         events: Box<dyn Fn(SoundEvent) + Send>,
     ) -> SoftwareSound {
         let format = SoundFormat { rate: decoder.sample_rate().max(8000), channels: decoder.channels() };
@@ -153,7 +172,7 @@ impl SoftwareSound {
         let shared = Arc::new(Shared {
             control: Mutex::new(Control { seek: None, seeks: 0, stop: false, playing: false }),
             wake: Condvar::new(),
-            settings: Mutex::new(Settings { volume: 1.0, speed: 1.0, keep_pitch: true }),
+            settings: Mutex::new(settings.clamped()),
             feed: Mutex::new(feed),
             device: Mutex::new(Some(device)),
             clock,
@@ -487,7 +506,7 @@ impl Pipeline {
     }
 
     /// The samples kept through the effects, the speed, the volume and the device's channels, into `pending`.
-    fn process(&mut self, shared: &Shared, settings: Settings, end: bool) {
+    fn process(&mut self, shared: &Shared, settings: SoundSettings, end: bool) {
         let c = self.format.channels.max(1);
         let rate = f64::from(self.format.rate.max(1));
         let start_us = self.pending_us;
