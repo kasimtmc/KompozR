@@ -358,7 +358,7 @@ doc	text_input		LocalTextInputService	The text input service (Compose's LocalTex
 doc	media_query		LocalUiMediaScope	The app's media (Compose's LocalUiMediaScope): the host's.
 doc	platform		LocalUriHandler	Opening links (Compose's LocalUriHandler).
 doc	platform		LocalViewConfiguration	The gesture thresholds (Compose's LocalViewConfiguration).
-doc	platform		LocalWallpaperTonalPalette	Palettes made from the wallpaper's own colors where they are read: what a wallpaper color scheme reads (Material 3's, its baseline without them); none where they aren't. (stage 20 U2) The core's hook: the KompozR library kompoz-wallpaper-colors reads the wallpaper and sets them (`setWallpaperTonalPalette`); without it, none.
+doc	platform		LocalWallpaperTonalPalette	Palettes made from the wallpaper's own colors where they are read: what a wallpaper color scheme reads (Material 3's, its baseline without them); none where they aren't. (stage 20 U2) The core's hook: the KompozR library kompoz-wallpaper-color-scheme reads the wallpaper and sets them (`setWallpaperTonalPalette`); without it, none.
 doc	window		LocalWindowBehavior	Whose Compose the popups and dialogs below follow (`WindowBehavior.current` unless provided: a test of the other platform's provides it).
 doc	window::fullscreen		LocalWindowFullscreen	The window the content is in, to take full screen and back (module docs). The app core provides each window's.
 doc	platform		LocalWindowInfo	The window (Compose's LocalWindowInfo).
@@ -1649,7 +1649,7 @@ doc	semantics::node		on_semantics_changed	`node`'s semantics changed; `previous`
 param	node	's semantics changed
 param	previous	is what they were (none if it had none)
 doc	layout::modifiers	Modifier	on_size_changed	Calls `onSizeChanged` when the layout is first measured and whenever its size changes after (Compose's `Modifier.onSizeChanged`).
-doc	platform		on_system_theme_changed	(stage 20 U2) `hook` hears the system's theme as a platform tells it a different one (on the UI thread; the same hook again: kept once): a KompozR library's (kompoz-wallpaper-colors reads a wallpaper's picture for the dark theme).
+doc	platform		on_system_theme_changed	(stage 20 U2) `hook` hears the system's theme as a platform tells it a different one (on the UI thread; the same hook again: kept once): a KompozR library's (kompoz-wallpaper-color-scheme reads a wallpaper's picture for the dark theme).
 doc	input		on_view_configuration_change	Its layout's view configuration changed (Compose's `onViewConfigurationChange`).
 doc	layout::visibility	Modifier	on_visibility_changed	Calls `callback` with true when more than `minFractionVisible` of the layout (or all of it) is in the window — or in `viewportBounds`' layout, when given — and with false when it no longer is, or leaves the layout or stops being placed (Compose's `onVisibilityChanged`). Becoming visible is told once it has lasted `minDurationMs`; becoming invisible at once.
 doc	layout::visibility		on_visibility_changed_node	Makes the node of `onVisibilityChanged`, to delegate to (Compose's `onVisibilityChangedNode`).
@@ -2127,7 +2127,7 @@ doc	semantics::properties	SemanticsConfiguration	set_vertical_scroll_axis_range	
 doc	host	KompozHost	set_view_configuration	The platform's gesture thresholds (LocalViewConfiguration).
 doc	host	KompozHost	set_viewport_size	The window's size in px: the root's constraints (Compose's root is measured within it, not stretched).
 doc	window::application	WindowRegistry	set_wake	What asks the platform for a frame (the host's waker).
-doc	platform		set_wallpaper_tonal_palette	(stage 20 U2) The wallpaper's palettes every host of this (UI) thread provides as `LocalWallpaperTonalPalette` from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-colors sets as the wallpaper is read and changes. What reads them is composed again.
+doc	platform		set_wallpaper_tonal_palette	(stage 20 U2) The wallpaper's palettes every host of this (UI) thread provides as `LocalWallpaperTonalPalette` from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-color-scheme sets as the wallpaper is read and changes. What reads them is composed again.
 doc	host	KompozHost	set_window_focused	Whether the window has the focus (LocalWindowInfo).
 doc	host	KompozHost	set_window_key_handlers	A window's key handlers (its `Window`'s `onPreviewKeyEvent` and `onKeyEvent`), or none.
 doc	host	KompozHost	set_window_offset	Where the window's content is on the screen's (what `positionInWindow` adds).

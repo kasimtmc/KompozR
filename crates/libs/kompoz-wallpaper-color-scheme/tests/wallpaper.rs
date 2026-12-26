@@ -8,7 +8,9 @@ mod linux {
     use kompoz_graphics::Color;
     use kompoz_graphics::material_color::hct::Hct;
     use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
-    use kompoz_wallpaper_colors::linux::{WallpaperColors, WallpaperOptions, kde_wallpaper_from_config, palette_of};
+    use kompoz_wallpaper_color_scheme::linux::{
+        WallpaperColorScheme, WallpaperOptions, kde_wallpaper_from_config, palette_of,
+    };
     use std::path::Path;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -183,7 +185,7 @@ PreviewImage=/ignored.png
         let notified = Arc::new(AtomicUsize::new(0));
         let n = notified.clone();
         let options = WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: true };
-        let colors = WallpaperColors::new(
+        let colors = WallpaperColorScheme::new(
             false,
             Arc::new(move || {
                 n.fetch_add(1, Ordering::SeqCst);
@@ -237,7 +239,7 @@ PreviewImage=/ignored.png
         assert!(wait_for(&|| colors.palette().is_none()));
         // Off: nothing.
         let off = WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: false };
-        let none = WallpaperColors::new(false, Arc::new(|| {}), off);
+        let none = WallpaperColorScheme::new(false, Arc::new(|| {}), off);
         assert!(!none.listening() && none.palette().is_none());
         drop(colors);
         let _ = std::fs::remove_dir_all(&home);
@@ -267,7 +269,7 @@ PreviewImage=/ignored.png
         let notified = Arc::new(AtomicUsize::new(0));
         let n = notified.clone();
         let options = WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: true };
-        let watch = WallpaperColors::new(
+        let watch = WallpaperColorScheme::new(
             false,
             Arc::new(move || {
                 n.fetch_add(1, Ordering::SeqCst);
@@ -289,7 +291,7 @@ PreviewImage=/ignored.png
         let red = home.join("red.bmp");
         write_bmp(&red, 0xD32F2F);
         let options = WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: true };
-        let colors = WallpaperColors::new(false, Arc::new(|| {}), options);
+        let colors = WallpaperColorScheme::new(false, Arc::new(|| {}), options);
         std::thread::sleep(Duration::from_millis(100));
         let start = Instant::now();
         write_kde_config(&home, red.to_str().unwrap());

@@ -5,5 +5,5 @@
 # <scope> <kind> <name> <parameters> <owner>
 * super AndroidWallpaper - WallpaperSource
 * super Wallpaper - WallpaperSource
-* super WallpaperColors - WallpaperSource
-* method-lambdas start 2/1:done:F0 crates/libs/kompoz-wallpaper-colors/src/palette.rs PaletteWork
+* super WallpaperColorScheme - WallpaperSource
+* method-lambdas start 2/1:done:F0 crates/libs/kompoz-wallpaper-color-scheme/src/palette.rs PaletteWork

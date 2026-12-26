@@ -70,7 +70,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`single-instance`](#single-instance) | `kompoz-single-instance` | `kompoz::single_instance` | `dev.kompozr.single.instance` |  |
 | [`notifications`](#notifications) | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
 | [`tray`](#tray) | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
-| [`wallpaper-colors`](#wallpaper-colors) | `kompoz-wallpaper-colors` | `kompoz::wallpaper_colors` | `dev.kompozr.wallpaper.colors` |  |
+| [`wallpaper-color-scheme`](#wallpaper-color-scheme) | `kompoz-wallpaper-color-scheme` | `kompoz::wallpaper_color_scheme` | `dev.kompozr.wallpaper.color.scheme` |  |
 | [`pip`](#pip) | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
 | [`gles`](#gles) | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
 
@@ -1096,17 +1096,17 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **In `kompoz::prelude`:** these names: `Tray`, `TrayAction`, `TrayState`, `is_tray_supported`, `remember_tray_state`
 - **Public submodules:** `linux` (`kompoz::tray::linux`, `dev.kompozr.tray.linux`; only where `target_os = "linux"`)
 
-### `wallpaper-colors`
+### `wallpaper-color-scheme`
 
-#### kompoz-wallpaper-colors
+#### kompoz-wallpaper-color-scheme
 
 *The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change*
 
-- Rust `kompoz::wallpaper_colors` · Kotlin `dev.kompozr.wallpaper.colors`
+- Rust `kompoz::wallpaper_color_scheme` · Kotlin `dev.kompozr.wallpaper.color.scheme`
 - **Counterpart:** none, KompozR's own
 - **In `kompoz::prelude`:** none of its names (named by their paths)
-- **Public submodules:** `linux` (`kompoz::wallpaper_colors::linux`, `dev.kompozr.wallpaper.colors.linux`; only where `target_os = "linux"`); `palette` (`kompoz::wallpaper_colors::palette`, `dev.kompozr.wallpaper.colors.palette`)
-- **Android:** Gradle module `:kompoz-wallpaper-colors` (`android/`); namespace `dev.kompozr.wallpaper.colors`; lowest SDK 29; compiled against SDK 36
+- **Public submodules:** `linux` (`kompoz::wallpaper_color_scheme::linux`, `dev.kompozr.wallpaper.color.scheme.linux`; only where `target_os = "linux"`); `palette` (`kompoz::wallpaper_color_scheme::palette`, `dev.kompozr.wallpaper.color.scheme.palette`)
+- **Android:** Gradle module `:kompoz-wallpaper-color-scheme` (`android/`); namespace `dev.kompozr.wallpaper.color.scheme`; lowest SDK 29; compiled against SDK 36
 
 ### `pip`
 

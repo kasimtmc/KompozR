@@ -28,7 +28,7 @@ full = [
     "filekit", "preview", "video", "mpv", "media", "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora",
     "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3", "media-codecs",
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
-    "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-colors", "pip",
+    "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
     "gles", "audio", "datastore", "datastore-serde", "mime",
     "file-icons", "textviewer", "pdf",
 ]
@@ -152,7 +152,7 @@ notifications = ["dep:kompoz-notifications"]
 # (the tray shows its notifications through kompoz-notifications)
 tray = ["dep:kompoz-tray", "notifications"]
 # (stage 20 U2) The wallpaper's colors (Material 3's wallpaper color schemes read them; its baseline without them)
-wallpaper-colors = ["dep:kompoz-wallpaper-colors"]
+wallpaper-color-scheme = ["dep:kompoz-wallpaper-color-scheme"]
 # (stage 20 U2) The activity's picture-in-picture (Android's system window, the desktops' small window with KompozR's
 # controls, the browser's Document Picture-in-Picture); without it `enter_picture_in_picture_mode` is refused
 pip = ["dep:kompoz-pip"]
@@ -279,7 +279,7 @@ kompoz-notifications = { path = "../../libs/kompoz-notifications", version = "0.
 # (stage 20 WP4c: the tray icons, their menus and the notifications they show)
 kompoz-tray = { path = "../../libs/kompoz-tray", version = "0.4.0", optional = true }
 # (stage 20 U2: the wallpaper's colors)
-kompoz-wallpaper-colors = { path = "../../libs/kompoz-wallpaper-colors", version = "0.4.0", optional = true }
+kompoz-wallpaper-color-scheme = { path = "../../libs/kompoz-wallpaper-color-scheme", version = "0.4.0", optional = true }
 # (stage 20 U2: the activity's picture-in-picture)
 kompoz-pip = { path = "../../libs/kompoz-pip", version = "0.4.0", optional = true }
 # (stage 20: the OpenGL ES 3 / WebGL 2 GPU backend)

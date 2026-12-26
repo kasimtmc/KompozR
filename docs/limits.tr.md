@@ -108,7 +108,7 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Bir aygıtta denenmeyenler: gerçek bir otomatik doldurma hizmeti, canlı çeviri, içerik yakalama, uzun ekran
   görüntüsü arayüzü, ADPF, kare hızı oylarının kategorileri, başka uygulamalardan ve başka uygulamalara
   sürüklemeler. (Aşama 20, 2026-12-25: gösteri uygulamasının telefonun gerçek duvar kâğıdından aldığı renkler
-  (`kompoz-wallpaper-colors`) ve videosunun resim içinde resim penceresi (`kompoz-pip`) telefonda denendi.)
+  (`kompoz-wallpaper-color-scheme`) ve videosunun resim içinde resim penceresi (`kompoz-pip`) telefonda denendi.)
 - Kalemle el yazısı ve kalem hareketleri (API 34 ve sonrası) hiçbir aygıtta denenmedi: telefonda kalem yok,
   öykünücü de kalem taklit edemiyor.
 - (aşama 20) Vulkan sürücüsü olmayan ya da sürücüsü bozuk sürücüler listesinde olan bir aygıt, uygulama `gles`
@@ -903,8 +903,8 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   kendisininki; masaüstlerinde pencere parlaklığı ya da yönü yoktur.
 - (aşama 20 U2) Resim içinde resim, her platformda, `pip` kütüphanesini (kompoz-pip) gerektirir; o yoksa
   `enterPictureInPictureMode` false döndürür ve `maxNumPictureInPictureActions` 0'dır. Duvar kâğıdının kendi renkleri
-  (`wallpaperLightColorScheme` …) `wallpaper-colors` kütüphanesini (kompoz-wallpaper-colors) gerektirir; o yoksa
-  vurgu renginin şemalarıdır (`dynamicLightColorScheme` …), vurgu rengi de yoksa Material'ın temel şemasıdır. (Sistemin kendi renkleri, Android 12'ninkiler ve vurgu rengi, çekirdeğindir.)
+  (`wallpaperLightColorScheme` …) `wallpaper-color-scheme` kütüphanesini (kompoz-wallpaper-color-scheme)
+  gerektirir; o yoksa vurgu renginin şemalarıdır (`dynamicLightColorScheme` …), vurgu rengi de yoksa Material'ın temel şemasıdır. (Sistemin kendi renkleri, Android 12'ninkiler ve vurgu rengi, çekirdeğindir.)
 - (aşama 19) Masaüstlerinde ve web'de resim içinde resim (etkinliğin penceresi, kılavuzun 10. bölümü):
   - Wayland bir pencereyi ötekilerin üstüne koyamaz, yerini de belirleyemez. wlr-layer-shell varsa (KDE Plasma, Sway,
     Hyprland) pencere bir kaplama katman yüzeyi olarak yeniden açılır (GPU yüzeyi yeniden yapılır: bir karelik

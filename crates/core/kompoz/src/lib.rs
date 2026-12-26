@@ -299,8 +299,8 @@ pub use kompoz_tray as tray;
 #[cfg(feature = "single-instance")]
 pub use kompoz_single_instance as single_instance;
 // (stage 20 U2: the wallpaper's colors, what Material 3's wallpaper color schemes read)
-#[cfg(feature = "wallpaper-colors")]
-pub use kompoz_wallpaper_colors as wallpaper_colors;
+#[cfg(feature = "wallpaper-color-scheme")]
+pub use kompoz_wallpaper_color_scheme as wallpaper_color_scheme;
 // (stage 20 U2: the activity's picture-in-picture, its controls on desktops)
 #[cfg(feature = "pip")]
 pub use kompoz_pip as pip;
@@ -370,8 +370,8 @@ kompoz_platform::link_libraries!(kompoz_single_instance);
 kompoz_platform::link_libraries!(kompoz_notifications);
 #[cfg(feature = "tray")]
 kompoz_platform::link_libraries!(kompoz_tray);
-#[cfg(feature = "wallpaper-colors")]
-kompoz_platform::link_libraries!(kompoz_wallpaper_colors);
+#[cfg(feature = "wallpaper-color-scheme")]
+kompoz_platform::link_libraries!(kompoz_wallpaper_color_scheme);
 #[cfg(feature = "pip")]
 kompoz_platform::link_libraries!(kompoz_pip);
 #[cfg(feature = "gles")]

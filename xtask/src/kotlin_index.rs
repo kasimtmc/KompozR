@@ -146,7 +146,7 @@ const API_CRATES: &[&str] = &[
     // (stage 20 WP4c: the tray icons)
     "kompoz-tray",
     // (stage 20 U2: the wallpaper's colors, the activity's picture-in-picture)
-    "kompoz-wallpaper-colors",
+    "kompoz-wallpaper-color-scheme",
     "kompoz-pip",
     // (stage 20: sound played as it is written, Android's AudioTrack)
     "kompoz-audio",

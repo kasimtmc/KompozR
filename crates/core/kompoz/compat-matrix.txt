@@ -214,7 +214,7 @@ tested	kompoz-vorbis	0.4.0	0.4.0
 tested	kompoz-vpx	0.3.0	0.3.0
 tested	kompoz-vpx	0.3.0	0.4.0
 tested	kompoz-vpx	0.4.0	0.4.0
-tested	kompoz-wallpaper-colors	0.4.0	0.4.0
+tested	kompoz-wallpaper-color-scheme	0.4.0	0.4.0
 tested	kompoz-webview	0.3.0	0.3.0
 tested	kompoz-webview	0.3.0	0.4.0
 tested	kompoz-webview	0.4.0	0.4.0

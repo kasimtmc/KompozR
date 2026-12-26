@@ -191,7 +191,7 @@ Since stage 20 the system services are KompozR libraries too, each carrying its 
 `kompoz-authentication` (the authentication prompt), `kompoz-haptics` (the haptics engine), `kompoz-camera` (the
 camera, which `kompoz-qr` uses), `kompoz-single-instance` (how a desktop app's launches find each other),
 `kompoz-notifications` (the app's notifications and long jobs, below), `kompoz-tray` (the desktops' tray icons,
-`Tray` and `rememberTrayState`, with their notifications), `kompoz-wallpaper-colors` (the wallpaper's own colours,
+`Tray` and `rememberTrayState`, with their notifications), `kompoz-wallpaper-color-scheme` (the wallpaper's own colours,
 which Material 3's wallpaper colour schemes read), `kompoz-pip` (the activity's picture-in-picture, below) and
 `kompoz-audio` (sound played as it is written, Android's `AudioTrack`). The umbrella links them all
 (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …; the old paths such as
@@ -224,12 +224,12 @@ of the system's appearance, as the dark theme is), and the activity's picture-in
 what the app calls; `kompoz-pip` does it).
 
 Since stage 20 U2 two parts of the system's appearance and windows left the core as well. The wallpaper's own colours
-are `kompoz-wallpaper-colors` (feature `wallpaper-colors`): Android's WallpaperManager (its Gradle module
-`:kompoz-wallpaper-colors`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
+are `kompoz-wallpaper-color-scheme` (feature `wallpaper-color-scheme`): Android's WallpaperManager (its Gradle module
+`:kompoz-wallpaper-color-scheme`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
 Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
-`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes (`dynamicLightColorScheme()`
-/ `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes
+(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
 wallpaper's picture is missing or unreadable (the library logs that once per picture). Picture-in-picture is `kompoz-pip`
 (feature `pip`): Android's system window (its Gradle module `:kompoz-pip`), the desktops' small window with KompozR's
 controls and the browser's Document Picture-in-Picture; it enables kompoz-platform's `picture-in-picture` feature, so

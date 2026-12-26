@@ -836,7 +836,7 @@ jobs:
             cargo clippy -p kompoz-runtime -p kompoz-text -p kompoz-gpu -p kompoz-platform -p kompoz-webview \
               -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \
-              -p kompoz-notifications -p kompoz-tray -p kompoz-wallpaper-colors -p kompoz-pip -p kompoz-audio \
+              -p kompoz-notifications -p kompoz-tray -p kompoz-wallpaper-color-scheme -p kompoz-pip -p kompoz-audio \
               -p kompoz-datastore --target "$target" \
               -p kompoz-pdf --target "$target" \
               -- -A clippy::missing_const_for_thread_local

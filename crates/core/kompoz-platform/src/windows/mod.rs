@@ -41,8 +41,8 @@
 //! they were).
 //!
 //! The desktop's services (`desktop`, `settings`): the apps' light or dark theme (the captions with it), the accent
-//! color as the dynamic palettes (stage 20 U2: the wallpaper's colors are the library kompoz-wallpaper-colors'), the
-//! system's text size, high contrast,
+//! color as the dynamic palettes (stage 20 U2: the wallpaper's colors are the library
+//! kompoz-wallpaper-color-scheme'), the system's text size, high contrast,
 //! the animations turned off, the mouse's and the caret's settings — from the registry and the system's
 //! parameters, followed as they change; the language and the time zone read again as they change.
 //!

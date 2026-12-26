@@ -25,7 +25,7 @@ import java.io.File
  * categories on the view; the surface's own vote is the native side's), where the system's edge swipes are kept off,
  * the system's palettes (Android 12's colours, made from the wallpaper: followed as its colours change) and the
  * animator duration scale, both followed as they change. (Stage 20 U2: the wallpaper's own colours are the library
- * kompoz-wallpaper-colors'.)
+ * kompoz-wallpaper-color-scheme'.)
  *
  * Its methods `haptic`, `openUri`, `setKeepScreenOn`, `setContentSensitive`, `setFrameRate`, `setGestureExclusion`,
  * `dynamicColors`, `animatorScale` and `userDirectories` are the app's to call (by name, from the native side, on

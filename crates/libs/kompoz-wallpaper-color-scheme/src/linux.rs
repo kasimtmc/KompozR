@@ -306,17 +306,18 @@ impl Shared {
     }
 }
 
-/// The wallpaper's colors, found and followed on a thread of its own.
-pub struct WallpaperColors {
+/// The wallpaper's color scheme: the wallpaper found and followed on a thread of its own, the palettes of its colors
+/// picked (what Material 3's wallpaper color schemes are made from).
+pub struct WallpaperColorScheme {
     shared: Arc<Shared>,
     /// What wakes the thread (an eventfd: the theme changed, stopping), and the thread.
     thread: Option<(Arc<OwnedFd>, JoinHandle<()>)>,
 }
 
-impl WallpaperColors {
+impl WallpaperColorScheme {
     /// Starts looking (nothing comes where none is found), for the dark theme or the light one; `notify` is called
     /// on its thread as each palette comes.
-    pub fn new(dark_theme: bool, notify: Notify, options: WallpaperOptions) -> WallpaperColors {
+    pub fn new(dark_theme: bool, notify: Notify, options: WallpaperOptions) -> WallpaperColorScheme {
         let shared = Arc::new(Shared {
             notify,
             running: AtomicBool::new(true),
@@ -344,7 +345,7 @@ impl WallpaperColors {
                 Some((wake, thread))
             })
             .flatten();
-        WallpaperColors { shared, thread }
+        WallpaperColorScheme { shared, thread }
     }
 
     /// Whether it was started: it notifies when the palette is learned or changes.
@@ -371,13 +372,13 @@ impl WallpaperColors {
     }
 }
 
-impl WallpaperSource for WallpaperColors {
+impl WallpaperSource for WallpaperColorScheme {
     fn palette(&self) -> Option<DynamicTonalPalette> {
-        WallpaperColors::palette(self)
+        WallpaperColorScheme::palette(self)
     }
 
     fn set_dark_theme(&self, dark: bool) {
-        WallpaperColors::set_dark_theme(self, dark);
+        WallpaperColorScheme::set_dark_theme(self, dark);
     }
 }
 
@@ -385,11 +386,11 @@ impl WallpaperSource for WallpaperColors {
 /// system's theme now.
 pub(crate) fn source(notify: Notify) -> Option<Box<dyn WallpaperSource>> {
     let dark = kompoz_ui::platform::current_system_theme() == kompoz_ui::platform::SystemTheme::Dark;
-    let colors = WallpaperColors::new(dark, notify, WallpaperOptions::from_env());
+    let colors = WallpaperColorScheme::new(dark, notify, WallpaperOptions::from_env());
     colors.listening().then(|| Box::new(colors) as Box<dyn WallpaperSource>)
 }
 
-impl Drop for WallpaperColors {
+impl Drop for WallpaperColorScheme {
     fn drop(&mut self) {
         self.shared.running.store(false, Ordering::SeqCst);
         self.wake();

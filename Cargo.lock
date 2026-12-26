@@ -701,7 +701,7 @@ dependencies = [
  "kompoz-unstyled",
  "kompoz-vico",
  "kompoz-video",
- "kompoz-wallpaper-colors",
+ "kompoz-wallpaper-color-scheme",
  "kompoz-webview",
  "kompoz-zoomable",
  "trybuild",
@@ -1682,7 +1682,7 @@ dependencies = [
  "kompoz-text",
  "kompoz-tray",
  "kompoz-ui",
- "kompoz-wallpaper-colors",
+ "kompoz-wallpaper-color-scheme",
  "kompoz-web",
  "libc",
  "objc2",
@@ -2099,7 +2099,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "kompoz-wallpaper-colors"
+name = "kompoz-wallpaper-color-scheme"
 version = "0.4.0"
 dependencies = [
  "kompoz-coroutines",

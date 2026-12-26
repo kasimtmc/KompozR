@@ -1,12 +1,12 @@
-//! The wallpaper's own colors, a KompozR library (stage 20 U2; the core's until then): the palettes Android 12 takes
-//! from the wallpaper, read where the platform has a wallpaper and followed as it changes, given to every host as
+//! The wallpaper's color scheme, a KompozR library (stage 20 U2; the core's until then): the palettes Android 12 takes
+//! from the wallpaper's own colors, read where the platform has a wallpaper and followed as it changes, given to every host as
 //! `LocalWallpaperTonalPalette` — what Material 3's wallpaper color schemes read (kompoz-material3's
 //! `wallpaper_light_color_scheme`, `wallpaper_dark_color_scheme`, `is_wallpaper_color_available`: without them the
 //! system's accent's schemes, else its baseline).
 //!
 //! This library's own backends, set by its installer as the platform starts:
-//! - Android (`android`, with the Kotlin half in this crate's `android/` Gradle module, :kompoz-wallpaper-colors):
-//!   `WallpaperManager`'s colors (primary, secondary, tertiary), the palettes seeded by the first colorful enough,
+//! - Android (`android`, with the Kotlin half in this crate's `android/` Gradle module,
+//!   :kompoz-wallpaper-color-scheme): `WallpaperManager`'s colors (primary, secondary, tertiary), the palettes seeded by the first colorful enough,
 //!   followed by its colors-changed listener.
 //! - Linux ([`linux`]): the wallpaper the desktop says (KDE Plasma's, GNOME's and the desktops' that keep its
 //!   settings, Cinnamon's, MATE's, Xfce's; a picture for the dark theme where it has one), decoded small and its
@@ -17,11 +17,17 @@
 //!   platform's helper window) and every 30 seconds.
 //! - None on macOS, the web and headless (there the palettes are none). See docs/limits.md.
 //!
-//! `KOMPOZ_NO_WALLPAPER_COLORS` leaves the wallpaper unread (screenshots the same on every machine).
+//! `KOMPOZ_NO_WALLPAPER_COLORS` leaves the wallpaper unread (screenshots the same on every machine; the variable's
+//! name is older than this library's, KompozR 0.4.0's core read it already).
 //!
-//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (feature `wallpaper-colors`, `kompoz::wallpaper_colors`);
-//! an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_wallpaper_colors);`. The
-//! line with the core: the core keeps `LocalWallpaperTonalPalette` and its setter
+//! (The name: Android's `android.app.WallpaperColors`, the colors a wallpaper picture gives, is kompoz-graphics'
+//! `material_color::wallpaper::WallpaperColors`, which a Kotlin file names bare as on Android; this library, what
+//! finds and follows the wallpaper and gives its scheme's palettes, is `wallpaper_color_scheme`, its Linux watch
+//! [`linux::WallpaperColorScheme`].)
+//!
+//! (stage 20 U2) A KompozR library: the umbrella `kompoz` links it (feature `wallpaper-color-scheme`,
+//! `kompoz::wallpaper_color_scheme`); an app on the crates directly names it once:
+//! `kompoz_platform::link_libraries!(kompoz_wallpaper_color_scheme);`. The line with the core: the core keeps `LocalWallpaperTonalPalette` and its setter
 //! (`kompoz_ui::platform::set_wallpaper_tonal_palette`), what Material 3 reads, and the system's own palettes
 //! (`LocalDynamicTonalPalette`: Android 12's system colors, a desktop's accent); the wallpaper, found, read and
 //! followed, is this library's. Its watch runs on a host's dispatcher (started through the core's hook on the hosts'
@@ -126,14 +132,14 @@ fn jni_load(load: &kompoz_platform_sys::library::JniLoad) {
 
 #[cfg(target_os = "android")]
 kompoz_platform_sys::library!(
-    kompoz_platform_sys::library::Library::new("kompoz-wallpaper-colors")
+    kompoz_platform_sys::library::Library::new("kompoz-wallpaper-color-scheme")
         .on_jni_load(jni_load)
         .on_start(start)
         .on_stop(stop)
 );
 #[cfg(not(target_os = "android"))]
 kompoz_platform_sys::library!(
-    kompoz_platform_sys::library::Library::new("kompoz-wallpaper-colors").on_start(start).on_stop(stop)
+    kompoz_platform_sys::library::Library::new("kompoz-wallpaper-color-scheme").on_start(start).on_stop(stop)
 );
 
 /// A host's lifecycle moved: the watch started on its dispatcher (the first host's that lives: the app's), or ended
