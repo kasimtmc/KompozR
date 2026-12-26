@@ -1100,6 +1100,11 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - An MP4's covers read as front covers and lose a picture's description (`covr` has neither); APEv2 keeps a
   picture's description where its file name goes. ID3v2.2's pictures are written as PNG or JPEG (its three-letter
   image formats; another type is said to be JPEG).
+- A track's or disc's total without its number can't be said in ID3v2's `TRCK`/`TPOS` or APEv2's `Track`/`Disc`
+  (`number[/total]`; `0/12` is a number 0 to most readers): it is written as a `TXXX` or an item `TRACKTOTAL` /
+  `DISCTOTAL` of its own, which players that read only `TRCK`/`TPOS` don't see. ID3v1 and a WAV INFO's `ITRK` hold
+  no total (the ID3 tag or chunk beside them has it; a WAV INFO's `IPRT` holds it beside a number only). A number 0
+  is read as none in every format and never written.
 - Saving over a descriptor (`saveFd`, `save_to`) can't be atomic: an interruption while a FLAC's, an MP3's or an Ogg
   file's audio is moved leaves a stretch of it twice until the save is made again (the guide says what each format
   does). An MP4 saved over a descriptor keeps its old `moov` as a `free` atom, its new one after the audio, so the

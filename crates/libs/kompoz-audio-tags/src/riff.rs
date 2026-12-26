@@ -10,7 +10,7 @@
 
 use crate::error::{Result, TagError};
 use crate::io::{Plan, Src};
-use crate::model::{AudioFormat, Edits, Fields, RawTag, TagFormat, TagKey, add, add_pair, pair_after};
+use crate::model::{AudioFormat, Edits, Fields, RawTag, TagFormat, TagKey, add, join_pair, pair_after, split_pair};
 use crate::{Mode, Parsed, id3v2, text};
 
 #[derive(Clone, Copy, Debug)]
@@ -99,6 +99,25 @@ fn info_id(key: TagKey) -> Option<&'static [u8; 4]> {
     })
 }
 
+/// The track's number and total an INFO list says: its `ITRK`'s (`3`, `3/12`), what it lacks from its `IPRT`'s
+/// (ffmpeg writes the track there, `3/12`).
+fn info_track(fields: &[([u8; 4], Vec<u8>)]) -> Fields {
+    let mut f = Fields::new();
+    for name in [b"ITRK", b"IPRT"] {
+        if let Some((_, v)) = fields.iter().find(|(id, _)| id == name) {
+            let (n, t) = split_pair(&info_text(v));
+            for (key, value) in [(TagKey::TrackNumber, n), (TagKey::TrackTotal, t)] {
+                if let Some(value) = value
+                    && !f.contains_key(&key)
+                {
+                    add(&mut f, key, value);
+                }
+            }
+        }
+    }
+    f
+}
+
 /// AIFF's text chunk of a key.
 fn aiff_id(key: TagKey) -> Option<&'static [u8; 4]> {
     Some(match key {
@@ -159,19 +178,16 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
             b"LIST" if l.format == AudioFormat::Wav && c.size >= 4 => {
                 let b = src.read(c.data_at(), c.size)?;
                 if &b[..4] == b"INFO" {
-                    for (id, v) in info_fields(&b) {
+                    let fields = info_fields(&b);
+                    for (k, v) in info_track(&fields) {
+                        legacy.entry(k).or_insert(v);
+                    }
+                    for (id, v) in fields {
                         let value = info_text(&v);
                         for key in TagKey::ALL {
-                            if info_id(key) == Some(&id) {
-                                if key == TagKey::TrackNumber {
-                                    add_pair(&mut legacy, TagKey::TrackNumber, TagKey::TrackTotal, &value);
-                                } else {
-                                    add(&mut legacy, key, value.clone());
-                                }
+                            if key != TagKey::TrackNumber && info_id(key) == Some(&id) {
+                                add(&mut legacy, key, value.clone());
                             }
-                        }
-                        if &id == b"IPRT" && !legacy.contains_key(&TagKey::TrackNumber) {
-                            add_pair(&mut legacy, TagKey::TrackNumber, TagKey::TrackTotal, &value);
                         }
                         p.raw.push(RawTag {
                             format: TagFormat::RiffInfo,
@@ -312,28 +328,26 @@ pub(crate) fn plan(src: &mut Src<'_>, edits: &Edits, mode: Mode) -> Result<Plan>
             }
             let old = info_fields(&b);
             let mut fields = old.clone();
-            let current: Fields = {
-                let mut f = Fields::new();
-                for (id, v) in &old {
-                    if id == b"ITRK" {
-                        add_pair(&mut f, TagKey::TrackNumber, TagKey::TrackTotal, &info_text(v));
-                    }
-                }
-                f
-            };
+            let current = info_track(&old);
+            // (the track: `ITRK` its number; `IPRT`, where it has one, `number[/total]` as ffmpeg writes it — a
+            // total without a number isn't written to it, the ID3 chunk holds that)
+            let track = (edits.field(TagKey::TrackNumber).is_some() || edits.field(TagKey::TrackTotal).is_some())
+                .then(|| pair_after(edits, &current, TagKey::TrackNumber, TagKey::TrackTotal));
+            let mut changes: Vec<(&[u8; 4], Option<String>)> = Vec::new();
             for key in TagKey::ALL {
                 let Some(id) = info_id(key) else { continue };
-                let value = if key == TagKey::TrackNumber {
-                    if edits.field(TagKey::TrackNumber).is_none() {
-                        continue;
+                if key == TagKey::TrackNumber {
+                    if let Some((n, t)) = &track {
+                        changes.push((id, n.clone()));
+                        if fields.iter().any(|(x, _)| x == b"IPRT") {
+                            changes.push((b"IPRT", join_pair(n.as_deref(), t.as_deref())));
+                        }
                     }
-                    pair_after(edits, &current, TagKey::TrackNumber, TagKey::TrackTotal).0
-                } else {
-                    match edits.field(key) {
-                        Some(v) => v.first().cloned(),
-                        None => continue,
-                    }
-                };
+                } else if let Some(v) = edits.field(key) {
+                    changes.push((id, v.first().cloned()));
+                }
+            }
+            for (id, value) in changes {
                 let pos = fields.iter().position(|(x, _)| x == id);
                 match (pos, value) {
                     (Some(p), Some(v)) => {

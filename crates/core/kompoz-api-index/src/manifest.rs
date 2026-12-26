@@ -30,6 +30,8 @@ pub enum Type {
     Table,
     /// An array of tables (`[[…]]`) of the keys under it.
     Tables,
+    /// `true`, `false`, or a table of the keys under it (`mpv = true`, `mpv = { codecs_left_out = ["hevc"] }`).
+    BoolOrTable,
 }
 
 impl Type {
@@ -41,6 +43,7 @@ impl Type {
             Type::Texts => "an array of texts",
             Type::Table => "a table",
             Type::Tables => "an array of tables",
+            Type::BoolOrTable => "true, false or a table",
         }
     }
 }
@@ -92,7 +95,20 @@ pub const APP: &[Key] = &[
         Type::Text,
         "why it asks for authentication (the authentication library's prompt: polkit's message on Linux)",
     ),
-    key("mpv", Type::Bool, "whether its packages ship libmpv (else: when it links the mpv library)"),
+    key(
+        "mpv",
+        Type::BoolOrTable,
+        "whether its packages ship libmpv (else: when it links the mpv library); a table: they ship it, built as the \
+         table says",
+    ),
+    key(
+        "mpv.codecs_left_out",
+        Type::Texts,
+        "the codecs the libmpv its packages ship has neither a decoder nor an encoder of (`[\"hevc\", \"vvc\"]`, \
+         patent licensing): each FFmpeg's name of a codec, its decoders and encoders (its own and the hardware ones) \
+         left out of the build; the kompoz tool \
+         ships the prebuilt package built so, and says which sets it offers",
+    ),
 ];
 
 /// A KompozR package's keys (the framework's, an add-on library's, a third party's library's).
@@ -201,6 +217,7 @@ fn fits(ty: Type, v: &Json) -> bool {
         Type::Texts => matches!(v, Json::Array(a) if a.iter().all(|i| matches!(i, Json::String(_)))),
         Type::Table => matches!(v, Json::Object(_)),
         Type::Tables => matches!(v, Json::Array(a) if a.iter().all(|i| matches!(i, Json::Object(_)))),
+        Type::BoolOrTable => matches!(v, Json::Bool(_) | Json::Object(_)),
     }
 }
 
@@ -235,7 +252,7 @@ fn walk(
             continue;
         }
         match (known.ty, v) {
-            (Type::Table, Json::Object(_)) => walk(name, &path, v, keys, other, package, problems),
+            (Type::Table | Type::BoolOrTable, Json::Object(_)) => walk(name, &path, v, keys, other, package, problems),
             (Type::Tables, Json::Array(a)) => {
                 for m in a {
                     if matches!(m, Json::Object(_)) {
@@ -312,6 +329,25 @@ fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
             problems.push(format!("{name}: `categories`: {c:?} isn't a category (freedesktop's: `Utility`)"));
         }
     }
+    if let Err(e) = codecs(&m.get("mpv").get("codecs_left_out").strings()) {
+        problems.push(format!("{name}: {e}"));
+    }
+}
+
+/// `mpv.codecs_left_out`'s names: FFmpeg's codec names (lowercase letters, digits and `_`: `hevc`, `vvc`), each
+/// once.
+fn codecs(names: &[String]) -> Result<(), String> {
+    for (i, d) in names.iter().enumerate() {
+        if d.is_empty() || !d.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+            return Err(format!(
+                "`mpv.codecs_left_out`: {d:?} isn't a codec's name as FFmpeg names codecs (`hevc`, `vvc`)"
+            ));
+        }
+        if names[..i].contains(d) {
+            return Err(format!("`mpv.codecs_left_out`: {d:?} is named twice"));
+        }
+    }
+    Ok(())
 }
 
 fn values_of_package(name: &str, m: &Json, problems: &mut Vec<String>) {
@@ -401,7 +437,10 @@ pub struct App {
     pub include: Vec<String>,
     pub licenses: Vec<String>,
     pub authentication: Option<String>,
+    /// Whether its packages ship libmpv: `mpv = true`/`false`, a table `true`; none where the table says nothing.
     pub mpv: Option<bool>,
+    /// `mpv.codecs_left_out`: the codecs the shipped libmpv has no FFmpeg decoder or encoder of (none: every codec).
+    pub mpv_codecs_left_out: Vec<String>,
 }
 
 impl App {
@@ -428,7 +467,12 @@ impl App {
             include: table.get("include").strings(),
             licenses: table.get("licenses").strings(),
             authentication: text("authentication"),
-            mpv: table.get("mpv").as_bool(),
+            mpv: match table.get("mpv") {
+                Json::Bool(b) => Some(*b),
+                Json::Object(_) => Some(true),
+                _ => None,
+            },
+            mpv_codecs_left_out: table.get("mpv").get("codecs_left_out").strings(),
         };
         if let Some(id) = &app.id {
             app_id(id).map_err(|e| format!("{name}: {e}"))?;
@@ -436,6 +480,7 @@ impl App {
         if let Some(mime) = app.mime_types.iter().find(|m| !is_mime_type(m)) {
             return Err(format!("{name}: `mime_types`: {mime:?} isn't a MIME type (`type/subtype`)"));
         }
+        codecs(&app.mpv_codecs_left_out).map_err(|e| format!("{name}: {e}"))?;
         Ok(app)
     }
 }
@@ -486,6 +531,7 @@ mod tests {
             "licenses",
             "authentication",
             "mpv",
+            "mpv.codecs_left_out",
         ];
         let mut read: Vec<&str> = READ.to_vec();
         let mut standard: Vec<&str> = APP.iter().map(|k| k.path).collect();
@@ -505,7 +551,19 @@ mod tests {
         // Nothing given: nothing read (the reader's defaults are its own).
         assert_eq!(App::read("notes", &Json::Null), Ok(App::default()));
         // A value a key doesn't take.
-        for bad in [r#"{"id":"notes"}"#, r#"{"opens":"all"}"#, r#"{"mime_types":["png"]}"#] {
+        // `mpv` as a table: libmpv shipped, built without the codecs it names.
+        let table = parse(r#"{"mpv":{"codecs_left_out":["hevc","vvc"]}}"#).unwrap();
+        let app = App::read("notes", &table).unwrap();
+        assert_eq!((app.mpv, app.mpv_codecs_left_out), (Some(true), vec!["hevc".to_string(), "vvc".into()]));
+        let app = App::read("notes", &parse(r#"{"mpv":true}"#).unwrap()).unwrap();
+        assert_eq!((app.mpv, app.mpv_codecs_left_out.len()), (Some(true), 0));
+        for bad in [
+            r#"{"id":"notes"}"#,
+            r#"{"opens":"all"}"#,
+            r#"{"mime_types":["png"]}"#,
+            r#"{"mpv":{"codecs_left_out":["HEVC"]}}"#,
+            r#"{"mpv":{"codecs_left_out":["hevc","hevc"]}}"#,
+        ] {
             assert!(App::read("notes", &parse(bad).unwrap()).unwrap_err().starts_with("notes: "), "{bad}");
         }
     }
@@ -518,6 +576,8 @@ mod tests {
         )
         .unwrap();
         assert!(check("notes", &ok).is_empty(), "{:?}", check("notes", &ok));
+        let table = parse(r#"{"id":"com.example.notes","mpv":{"codecs_left_out":["hevc","vvc"]}}"#).unwrap();
+        assert!(check("notes", &table).is_empty(), "{:?}", check("notes", &table));
         let bad = parse(
             r#"{"id":"notes","mime_type":["image/png"],"opens":"all","icons":"a.png","core":"0.3.0","maintainer":"me"}"#,
         )
@@ -533,6 +593,15 @@ mod tests {
         ] {
             assert!(p.contains(want), "{want} in:\n{p}");
         }
+        let bad = parse(r#"{"mpv":{"codecs_left_out":"hevc","codec":["vvc"]}}"#).unwrap();
+        let p = check("notes", &bad).join("\n");
+        for want in ["`mpv.codecs_left_out` is a text, not an array of texts", "`mpv.codec` isn't an app's key"] {
+            assert!(p.contains(want), "{want} in:\n{p}");
+        }
+        let p = check("notes", &parse(r#"{"mpv":"yes"}"#).unwrap()).join("\n");
+        assert!(p.contains("`mpv` is a text, not true, false or a table"), "{p}");
+        let p = check("notes", &parse(r#"{"mpv":{"codecs_left_out":["h.265"]}}"#).unwrap()).join("\n");
+        assert!(p.contains("\"h.265\" isn't a codec's name"), "{p}");
     }
 
     #[test]

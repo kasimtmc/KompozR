@@ -1538,6 +1538,9 @@ param	bytes	bytes	&[u8]	none		0
 item	decodeImage	decode_image	Function	image::codec			None	Option<ImageBitmap>	
 param	bytes	bytes	&[u8]	none		0
 param	size	size	ImageRequestSize	none		0
+item	decodeImageBounds	decode_image_bounds	Function	image::bounds			None	Option<ImageBounds>	
+param	reader	reader	R	none		0
+param	policy	policy	ExifOrientationPolicy	none		0
 item	decodeImageOriented	decode_image_oriented	Function	image::codec			None	Option<ImageBitmap>	
 param	bytes	bytes	&[u8]	none		0
 param	size	size	ImageRequestSize	none		0
@@ -2043,6 +2046,7 @@ item	height	height	Method	geometry	RoundRect		Ref	f32	REACHABLE
 item	height	height	Property	geometry	Size		Ref	f32	REACHABLE
 item	height	height	Method	image::bitmap	ImageBitmap		Ref	i32	
 field	height	height	image::bitmap	PixelMap	i32
+field	height	height	image::bounds	ImageBounds	i32
 field	height	height	image::codec	RgbaImage	i32
 field	height	height	image::heif	HeifThumbnail	i32
 field	height	height	image::sample	ImageRequestSize	i32
@@ -2125,6 +2129,12 @@ item	imageSampleSize	image_sample_size	Function	image::sample			None	i32
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 param	size	size	ImageRequestSize	none		0
+item	imageSize	image_size	Function	image::bounds			None	Option<IntSize>	
+param	path	path	impl AsRef<Path>	none		0
+item	imageSizeOfBytes	image_size_of_bytes	Function	image::bounds			None	Option<IntSize>	
+param	bytes	bytes	&[u8]	none		0
+item	imageSizeOfReader	image_size_of_reader	Function	image::bounds			None	Option<IntSize>	
+param	reader	reader	R	none		0
 item	importFailed	import_failed	Function	external			None	bool	REACHABLE
 item	inSrgb	in_srgb	Method	color	Color		Value	Color	REACHABLE
 item	inViewingConditions	in_viewing_conditions	Method	material_color::hct	Hct		Ref	Hct	REACHABLE
@@ -2431,6 +2441,7 @@ field	maxWidth	max_width	image::sample	ImageRequestSize	i32
 field	medium	medium	material_color::dynamiccolor	ContrastCurve	f64
 item	mergeWith	merge_with	Method	stretch	StretchEffect		RefMut	()	REACHABLE
 param	other	other	&StretchEffect	none		0
+field	mimeType	mime_type	image::bounds	ImageBounds	&'static str
 item	min	min	Function	unit			None	Dp	REACHABLE
 param	a	a	Dp	none		0
 param	b	b	Dp	none		0
@@ -2619,6 +2630,7 @@ item	op	op	Method	path::ops	Path		RefMut	bool
 param	a	a	&Path	none		0
 param	b	b	&Path	none		0
 param	operation	operation	PathOperation	none		0
+field	orientation	orientation	image::bounds	ImageBounds	ExifOrientation
 item	original	original	Function	image::sample	ImageRequestSize		None	ImageRequestSize	CONST
 item	outline	outline	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
 item	outlineVariant	outline_variant	Method	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors		Ref	DynamicColor	
@@ -3100,6 +3112,7 @@ param	num	num	f64	none		0
 field	size	size	external	CudaTarget	u64
 item	size	size	Method	geometry	IntRect		Value	IntSize	REACHABLE
 item	size	size	Method	geometry	Rect		Value	Size	REACHABLE
+item	size	size	Method	image::bounds	ImageBounds		Ref	IntSize	
 item	size	size	Method	unit	DpRect		Value	DpSize	REACHABLE
 item	size	size	Method	vector::image_vector	VectorGroup		Ref	usize	
 item	sizeOk	size_ok	Function	image::bitmap	ImageBitmap		None	bool	CONST
@@ -3508,6 +3521,7 @@ item	width	width	Method	geometry	RoundRect		Ref	f32	REACHABLE
 item	width	width	Property	geometry	Size		Ref	f32	REACHABLE
 item	width	width	Method	image::bitmap	ImageBitmap		Ref	i32	
 field	width	width	image::bitmap	PixelMap	i32
+field	width	width	image::bounds	ImageBounds	i32
 field	width	width	image::codec	RgbaImage	i32
 field	width	width	image::heif	HeifThumbnail	i32
 field	width	width	image::sample	ImageRequestSize	i32
@@ -3600,6 +3614,8 @@ deref	PointTransformer	KtClassOf
 deref	RectangleShape	Shape
 deref	Rgb	ColorSpace
 deref	RoundedPolygonShape	Shape
+deref	SeekRead	Read
+deref	SeekRead	Seek
 deref	Shape	KtClassOf
 deref	Shape	ShapeEq
 deref	Xyz	ColorSpace
@@ -3609,8 +3625,11 @@ type	PathIterator.ConicEvaluation	ConicEvaluation
 type	PathSegment.Type	PathSegmentType
 generics	Interval	1	T
 generics	IntervalTree	1	D
+fn-bounds	image::bounds		decode_image_bounds	1	R	Read + Seek
+fn-bounds	image::bounds		image_size_of_reader	1	R	Read + Seek
 alias	PlaneBytes	Box<dyn AsRef<[u8]> + Send + Sync>
 param-bounds	BitReader	1	1	BufRead
+param-bounds	Head	1	2	Read	Seek
 param-bounds	LosslessDecoder	1	1	BufRead
 param-bounds	Vp8Decoder	1	1	Read
 thread-safe	ColorSpace
@@ -3654,6 +3673,7 @@ copy	FilterQuality
 copy	Hct
 copy	HdrMetadata
 copy	ImageBitmapConfig
+copy	ImageBounds
 copy	ImageColors
 copy	ImageRequestSize
 copy	IntOffset
@@ -3701,6 +3721,7 @@ copy	Variant
 copy	VertexMode
 copy	ViewingConditions
 copy	WhitePoint
+supertraits-only	SeekRead
 package	A
 package	ABGR2101010
 package	ABGR8888
@@ -3831,6 +3852,7 @@ package	ImageAnimation
 package	ImageAnimationFrames
 package	ImageBitmap
 package	ImageBitmapConfig
+package	ImageBounds
 package	ImageColors
 package	ImageRequestSize
 package	ImageShader
@@ -4130,6 +4152,7 @@ package	decodeBmp
 package	decodeExactSize
 package	decodeGainmap
 package	decodeImage
+package	decodeImageBounds
 package	decodeImageOriented
 package	decodePng
 package	decodeToImageBitmap
@@ -4250,6 +4273,9 @@ package	id
 package	image
 package	imageCovers
 package	imageSampleSize
+package	imageSize
+package	imageSizeOfBytes
+package	imageSizeOfReader
 package	importFailed
 package	inSrgb
 package	inViewingConditions
@@ -4877,6 +4903,7 @@ module	ImageAnimation	image
 module	ImageAnimationFrames	image
 module	ImageBitmap	image
 module	ImageBitmapConfig	image
+module	ImageBounds	image
 module	ImageRequestSize	image
 module	ImageShader	brush
 module	ImageVector	vector
@@ -5005,6 +5032,7 @@ module	decode_bmp	image
 module	decode_exact_size	image
 module	decode_gainmap	image
 module	decode_image	image
+module	decode_image_bounds	image
 module	decode_image_oriented	image
 module	decode_png	image
 module	decode_to_image_bitmap	image
@@ -5025,6 +5053,9 @@ module	heif_thumbnail	image
 module	heif_transformation	image
 module	image_covers	image
 module	image_sample_size	image
+module	image_size	image
+module	image_size_of_bytes	image
+module	image_size_of_reader	image
 module	lerp	geometry
 module	lerp	material_color::utils::math_utils
 module	lerp_brush	brush

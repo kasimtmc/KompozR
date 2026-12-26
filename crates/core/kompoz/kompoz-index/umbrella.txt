@@ -484,6 +484,7 @@ catalog	Background	kompoz_coroutines
 catalog	BackgroundDispatcher	kompoz_coroutines
 catalog	BackgroundNotificationActionHandler	kompoz_notifications
 catalog	BackgroundScope	kompoz_foundation
+catalog	BackgroundWork	kompoz_coroutines
 catalog	Backpack	kompoz_material_icons_extended
 catalog	Backspace	kompoz_material_icons_extended
 catalog	Backup	kompoz_material_icons_extended
@@ -2396,6 +2397,7 @@ catalog	ImageAnimationFrames	kompoz_graphics
 catalog	ImageAspectRatio	kompoz_material_icons_extended
 catalog	ImageBitmap	kompoz_graphics
 catalog	ImageBitmapConfig	kompoz_graphics
+catalog	ImageBounds	kompoz_graphics
 catalog	ImageColorPicker	kompoz_colorpicker
 catalog	ImageColors	kompoz_graphics
 catalog	ImageData	kompoz_coil
@@ -7427,6 +7429,7 @@ catalog	decodeFromString	kompoz_webview
 catalog	decodeGainmap	kompoz_graphics
 catalog	decodeImage	kompoz_graphics
 catalog	decodeImageAsync	kompoz_ui
+catalog	decodeImageBounds	kompoz_graphics
 catalog	decodeImageOriented	kompoz_graphics
 catalog	decodeInt	kompoz_runtime
 catalog	decodeLong	kompoz_runtime
@@ -9027,6 +9030,9 @@ catalog	imageCacheSize	kompoz_coil
 catalog	imageCovers	kompoz_graphics
 catalog	imageResource	kompoz_resources
 catalog	imageSampleSize	kompoz_graphics
+catalog	imageSize	kompoz_graphics
+catalog	imageSizeOfBytes	kompoz_graphics
+catalog	imageSizeOfReader	kompoz_graphics
 catalog	imageStampAsync	kompoz_ui
 catalog	imageVector	kompoz_animation_graphics
 catalog	imeAction	kompoz_ui

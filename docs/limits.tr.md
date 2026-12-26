@@ -1157,6 +1157,11 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Bir MP4'ün kapakları ön kapak olarak okunur ve bir resmin açıklamasını yitirir (`covr`'da ikisi de yok); APEv2 bir
   resmin açıklamasını dosya adının yerinde tutar. ID3v2.2'nin resimleri PNG ya da JPEG olarak yazılır (üç harfli resim
   biçimleri; başka bir tür JPEG diye yazılır).
+- Bir parçanın ya da diskin numarasız toplamı ID3v2'nin `TRCK`/`TPOS`'unda ya da APEv2'nin `Track`/`Disc`'inde
+  söylenemez (`numara[/toplam]`; `0/12` çoğu okuyucu için 0 numarasıdır): kendi başına bir `TXXX` ya da `TRACKTOTAL` /
+  `DISCTOTAL` öğesi olarak yazılır; yalnızca `TRCK`/`TPOS`'u okuyan oynatıcılar onu görmez. ID3v1 ve bir WAV
+  INFO'sunun `ITRK`'si toplam tutmaz (onu yanlarındaki ID3 etiketi ya da parçası tutar; bir WAV INFO'sunun `IPRT`'si
+  onu yalnızca bir numaranın yanında tutar). 0 numarası her biçimde yok diye okunur ve hiç yazılmaz.
 - Bir tanımlayıcı üzerinden kaydetmek (`saveFd`, `save_to`) bölünmez olamaz: bir FLAC'ın, bir MP3'ün ya da bir Ogg
   dosyasının sesi taşınırken gelen bir kesinti, kaydetme yeniden yapılana dek sesin bir kesimini iki kez bırakır
   (kılavuz her biçimin ne yaptığını söyler). Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free`

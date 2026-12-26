@@ -125,6 +125,36 @@ pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 
 Daha küçük istenen bir PNG, WebP, JPEG, GIF ya da BMP çözülürken satır satır küçültülür, yani hiçbir zaman bütünüyle bellekte olmaz: 1/8'e çözülen 3000 x 2000'lik bir PNG, JPEG ya da BMP 24 MB yerine en çok 0,4 ile 0,8 MB tutar, pikselleri de bütün resmin ortalamasıyla bitine kadar aynıdır. HEIC ve AVIF fotoğraflarını sistemin çözücüsü küçük çözer (Android'in BitmapFactory'si, Windows'un WIC'i, macOS'un ImageIO'su); dosyada istenenden küçük olmayan bir küçük resim varsa (bir telefonun HEIC'inde vardır) onun yerine o çözülür: bir PC'de 250 px'te gösterilen 4000 x 3000'lik bir HEIC 254 ms yerine 65 ms sürdü. İkisi için de ayarlanacak bir şey yoktur.
 
+Elde yalnızca çözüldüğü bitmap (küçültülmüş bir bitmap) varken bir resmin kendi boyutu, hiçbir şey çözülmeden yalnızca dosyasının üstbilgisinden okunur — Android'in `BitmapFactory.Options(inJustDecodeBounds = true)`'su: `imageSize(path)` boyutu gösterildiği gibi, dosyanın EXIF yönü uygulanmış olarak verir (yan yatık saklanan bir fotoğrafın eni boyu yer değiştirir); JPEG, PNG, WebP, GIF, BMP, HEIC ve AVIF için; Android'de sistemin seçicisinden gelen bir `content://` URI'si için de. Dosyanın yalnızca baş kısmı okunur, aradakinin üstünden atlanır (ağ diskindeki 50 MB'lık bir fotoğraf birkaç küçük okumaya mal olur); resim olmayan bir dosya için sonuç yoktur. `imageSizeOfBytes(bytes)` aynısını baytlar için yapar; Rust'ta `image_size_of_reader` herhangi bir `Read + Seek`'ten okur, `decode_image_bounds(reader, policy)` de saklandığı haliyle boyutu, bir politikanın okuduğu yönü ve MIME türünü verir (BitmapFactory'nin `outWidth`, `outHeight`, `outMimeType`'ı). Yön, `decodeImageOriented`'ın bir resmi döndürdüğü kodla okunur; boyut, resmin tam çözüldüğündeki boyutudur.
+
+<!-- example: kr/graphics_animation/resolution.kr -->
+```kotlin
+package guide.graphics
+
+import dev.kompozr.graphics.*
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. Null for what isn't an
+// image.
+fun resolution(path: String): String? {
+    val size = imageSize(path) ?: return null
+    return "${size.width} × ${size.height}"
+}
+```
+
+<!-- example: rs/graphics_animation/resolution.rs -->
+```rust
+use kompoz::graphics::*;
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. None for what isn't an
+// image.
+pub fn resolution(path: &str) -> Option<String> {
+    let size = image_size(path)?;
+    Some(format!("{} × {}", size.width, size.height))
+}
+```
+
 Boyutun ne kadar tam tutturulacağı Coil'in `precision`'ıdır. Bir isteğin varsayılanı olan `Precision.EXACT` resmi tam çözülen boyuta getirir (`scale`'in dediği gibi içine sığdırarak ya da onu kaplayarak, büyüterek de): önce ikinin bir kuvvetiyle küçük çözer, kalanının ortalamasını alır; istek bir şey demediğinde `AsyncImage`'ın istediği `Precision.INEXACT` ikinin kuvvetinde kalır (resim en az o kadar büyüktür) ve çizerken ölçeklemeyi boyayıcıya bırakır. `ImageRequest.Builder(context).data(uri).size(300, 300).precision(Precision.EXACT)`, bir yükleyicinin istekleri için `ImageLoader.Builder(context).precision(…)` (Rust: `.precision(Precision::Exact)`). Coil olmadan `decodeImage(bytes, ImageRequestSize(300, 300, false).withExact(true))` 4000 x 3000'lik bir fotoğraf için 300 x 225 verir (Rust: `decode_image(&bytes, ImageRequestSize::new(300, 300, false).with_exact(true))`); `exactImageSize` bunun hangi boyut olduğunu söyler, `resizeExact` bir bitmap'i öyle yeniden örnekler.
 
 Bir Ultra HDR fotoğraf (Android kameralarının yazdığı gibi kazanç haritalı bir JPEG), istek fazlasına izin vermedikçe SDR resmiyle gösterilir: bir Coil isteğinde ya da yükleyicisinde `allowHdr(true)` ile (Rust: `allow_hdr`, `decode_image` için `ImageRequestSize::with_allow_hdr`) ekranın o an gösterebildiği kadar parlaktır; fotoğraf oradayken penceresi, HDR videoda olduğu gibi HDR çıkışındadır. Tek fotoğraf gösteren bir görüntüleyici bunu ister, bir fotoğraf ızgarası istemez. Kırpma, yakınlaştırma ve EXIF yönü iki yolda da aynıdır; ekranda ya da platformda HDR yoksa SDR resmi gösterilir. Bir `ImageBitmap`'in kazanç haritası, Android'in `Bitmap.getGainmap`'i gibi `gainmap()`'tir (`set_gainmap` ona bir tane verir); `decode_gainmap` bir dosyanınkini bütünüyle okur.

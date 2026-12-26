@@ -125,6 +125,36 @@ pub fn GalleryPhoto(uri: String, #[default(Modifier)] modifier: Modifier) {
 
 A PNG, WebP, JPEG, GIF or BMP asked for smaller is scaled down a row at a time as it is decoded, so it is never in memory whole: a 3000 x 2000 PNG, JPEG or BMP decoded to 1/8 holds 0.4 to 0.8 MB at most rather than 24 MB, and its pixels are those of the whole picture averaged, to the bit. HEIC and AVIF photos are decoded smaller by the system's decoder (Android's BitmapFactory, Windows' WIC, macOS' ImageIO), and where the file has a thumbnail at least as big as asked — a phone's HEIC has one — that is decoded in its place: on one PC a 4000 x 3000 HEIC shown at 250 px took 65 ms rather than 254 ms. Nothing is to be set for either.
 
+An image's own size, where only the bitmap it is decoded to is at hand (a scaled down one), is read from its file's header alone, nothing decoded — Android's `BitmapFactory.Options(inJustDecodeBounds = true)`: `imageSize(path)` gives the size as shown, the file's EXIF orientation applied (a photo stored on its side is the other way round), for JPEG, PNG, WebP, GIF, BMP, HEIC and AVIF; on Android a `content://` URI from the system's picker too. Only the head of the file is read, what lies between seeked past (a 50 MB photo on a network disk costs a few small reads); none for what isn't an image. `imageSizeOfBytes(bytes)` is the same for bytes; in Rust `image_size_of_reader` reads any `Read + Seek`, and `decode_image_bounds(reader, policy)` gives the size as stored, the orientation as a policy reads it and the MIME type (BitmapFactory's `outWidth`, `outHeight`, `outMimeType`). The orientation is read by the code `decodeImageOriented` turns a picture by, so the size is the one its full decode has.
+
+<!-- example: kr/graphics_animation/resolution.kr -->
+```kotlin
+package guide.graphics
+
+import dev.kompozr.graphics.*
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. Null for what isn't an
+// image.
+fun resolution(path: String): String? {
+    val size = imageSize(path) ?: return null
+    return "${size.width} × ${size.height}"
+}
+```
+
+<!-- example: rs/graphics_animation/resolution.rs -->
+```rust
+use kompoz::graphics::*;
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. None for what isn't an
+// image.
+pub fn resolution(path: &str) -> Option<String> {
+    let size = image_size(path)?;
+    Some(format!("{} × {}", size.width, size.height))
+}
+```
+
 How exactly the size is met is Coil's `precision`. `Precision.EXACT`, a request's default, makes the image exactly the size resolved — fitted in it or covering it as `scale` says, scaled up too — by decoding it smaller by a power of two first, then averaging the rest; `Precision.INEXACT`, what `AsyncImage` asks when the request says nothing, keeps the power of two (the image at least that big) and lets the painter scale it as it draws. `ImageRequest.Builder(context).data(uri).size(300, 300).precision(Precision.EXACT)`, or `ImageLoader.Builder(context).precision(…)` for a loader's requests (Rust: `.precision(Precision::Exact)`). Without Coil, `decodeImage(bytes, ImageRequestSize(300, 300, false).withExact(true))` gives 300 x 225 for a 4000 x 3000 photo (Rust: `decode_image(&bytes, ImageRequestSize::new(300, 300, false).with_exact(true))`); `exactImageSize` says what size that is, `resizeExact` resamples a bitmap so.
 
 An Ultra HDR photo (a JPEG with a gain map, as Android's cameras write) is shown as its SDR picture unless the request allows more: with `allowHdr(true)` on a Coil request or loader (Rust: `allow_hdr`, `ImageRequestSize::with_allow_hdr` for `decode_image`) it is as bright as the display shows now, its window in HDR output while the photo is there, as for an HDR video. A viewer of one photo wants that, a grid of them doesn't. Crop, zoom and the EXIF orientation are the same either way, and where the display or the platform has no HDR it is the SDR picture. An `ImageBitmap`'s gain map is `gainmap()` (`set_gainmap` gives it one), as Android's `Bitmap.getGainmap`; `decode_gainmap` reads a file's whole.

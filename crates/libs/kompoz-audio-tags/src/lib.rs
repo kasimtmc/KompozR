@@ -225,8 +225,10 @@ impl AudioTags {
 
     /// The field set to these values (each written as the format writes several: Vorbis comments of the same
     /// name, ID3v2's NUL-separated values, MP4's `data` atoms, APEv2's NUL-separated values), or removed (none).
+    /// A track or disc number (or total) of 0 is none.
     pub fn set_all(&mut self, key: TagKey, values: Vec<String>) {
-        let values: Vec<String> = values.into_iter().filter(|v| !v.is_empty()).collect();
+        let values: Vec<String> =
+            values.into_iter().filter(|v| !v.is_empty() && !(key.is_number() && model::no_number(v))).collect();
         if values.is_empty() {
             self.fields.remove(&key);
         } else {
@@ -235,7 +237,7 @@ impl AudioTags {
     }
 
     fn number(&self, key: TagKey) -> Option<u32> {
-        self.fields.get(&key).and_then(|v| v.first()).and_then(|v| model::number(v))
+        self.fields.get(&key).and_then(|v| v.first()).and_then(|v| model::number(v)).filter(|&n| n > 0)
     }
 
     fn set_number(&mut self, key: TagKey, n: Option<u32>) {
@@ -274,7 +276,16 @@ impl AudioTags {
         self.set(TagKey::AlbumArtist, album_artist)
     }
 
-    /// The track's number (its leading digits: `3` of `03` or `3/12`).
+    /// The track's number (its leading digits: `3` of `03` or `3/12`); none where the file has none or 0 (`0/12`:
+    /// a total without a number). The same for the disc's number and both totals; a setter's 0 is none too.
+    ///
+    /// Where a format's field is `number[/total]` (ID3v2's `TRCK` and `TPOS`, APEv2's `Track` and `Disc`) a total
+    /// without a number is written as a field of its own, `TRACKTOTAL` or `DISCTOTAL` (an ID3v2 `TXXX`, an APEv2
+    /// item, named as the Vorbis comment, as other taggers name that free-form field; `TOTALTRACKS` and
+    /// `TOTALDISCS` read too), never as `0/12`; MP4's `trkn` and `disk` hold it with the number 0 (iTunes' "no
+    /// number"); Vorbis comments as `TRACKTOTAL` without `TRACKNUMBER`. ID3v1's track byte and a WAV INFO's `ITRK`
+    /// have no total: there the number alone is written (and a WAV INFO's `IPRT`, where it has one, as
+    /// `number[/total]`, removed without a number).
     pub fn track_number(&self) -> Option<u32> {
         self.number(TagKey::TrackNumber)
     }

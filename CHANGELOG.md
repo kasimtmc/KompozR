@@ -5,6 +5,34 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Scripts wait for the background work: a video's picture at the same frame on a loaded machine (stage 20)
+
+- A script in virtual time holds its next frame, in real time, while background work is in flight
+  (`background_work_in_flight`: an image read, a font found, a media opened and its first picture decoded), its
+  virtual time unmoved meanwhile, as a test's `wait_for_idle` waits for it: what that work brings lands at the same
+  frame each run. Before, the showcase's headless video player (components-s74) was shot on a loaded machine still
+  loading (no picture, `00:00 / 00:00`, a loading bar one pixel taller) or ready without its first picture, as the
+  threads opening and decoding it ran late against the script's frames. At most ten seconds at a time
+  (`BACKGROUND_WAIT_NS`): past that the script goes on, says so in the log, and waits again once the work is all done;
+  in real time (`realtime`) nothing is held; not on the web, whose background work runs in the frames.
+- `kompoz_coroutines::BackgroundWork` (KompozR's own): work on a thread of its own counted as background work while
+  it lasts (`BackgroundWork::begin()`, done when dropped). KompozR's own engine counts its opening (until ready or
+  failed, its events queued) and each first frame (the start's, from a seek asked until its frame is shown or the
+  stream ends; natively): a test's idle waits for them too.
+- Tests: a thread's work waited for by idle and counted each, a script's frames held without time passing and going
+  on at the next virtual time once the work is done (none held in real time), the start's and a seek's first frame
+  waited for until shown and told (nothing once released).
+
+### An app's libmpv without chosen codecs: `mpv.codecs_left_out` (stage 20)
+
+- The manifest standard's `mpv` takes a table besides `true` and `false`: `mpv = { codecs_left_out = ["hevc",
+  "vvc"] }` ships libmpv built without FFmpeg's decoders and encoders of those codecs (patent licensing; an
+  Android build's `--disable-decoder=hevc,vvc`). The kompoz tool ships its prebuilt package built so
+  (`libmpv-no-hevc-vvc`) in the AppImage and the Flatpak, checks the shipped libavcodec neither decodes nor encodes
+  them, and refuses a set it offers no package of; the .deb, .rpm and AUR package still depend on the system's
+  libmpv. kompoz-api-index: `Type::BoolOrTable`, `manifest::App::mpv_codecs_left_out`, the names checked (FFmpeg's
+  codec names, each once) by `check` and `App::read`.
+
 ### An undecorated window's own frame: its resize band, its title bar as the system's, rounded corners and a shadow (stage 20)
 
 - An undecorated `resizable` window is resized from its edges on every desktop: KompozR's band 8 dp inside them
@@ -60,6 +88,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   pointer over its node and the default back (a platform of the test's), `set_cursor` without a surface in the
   protocol's traffic on a nested KWin (with and without cursor-shape-v1), the empty cursor made on an X display. The
   guide's glass window with `WindowFrameStyle` in Kotlin and Rust, the hidden pointer (en, tr).
+
+### An image file's size from its header alone, nothing decoded (stage 20)
+
+- `imageSize(path)`, `imageSizeOfBytes(bytes)` (Rust: `image_size`, `image_size_of_bytes`, `image_size_of_reader`
+  over any `Read + Seek`): Android's `BitmapFactory.Options(inJustDecodeBounds = true)` with the file's EXIF
+  orientation applied, the size a file manager's details show where the bitmap it decodes is scaled down. JPEG (its
+  first SOF marker, any kind, progressive too, past the APPn segments), PNG (IHDR), WebP (`VP8 `, `VP8L`, `VP8X`), GIF
+  (its logical screen grown by its first frame, as its decoder takes it), BMP (a top-down one's negative height, OS/2's
+  header), HEIC and AVIF (their primary item's `ispe`, `irot` and `imir`; where the boxes can't be read, the platform's
+  decoder's size: BitmapFactory, WIC, ImageIO). `decode_image_bounds(reader, policy)` gives an `ImageBounds`: the size
+  as stored, the orientation as the policy reads it, the MIME type (BitmapFactory's `outWidth`, `outHeight`,
+  `outMimeType`); `ImageBounds::size` the size as shown.
+- Only the head is read, a few kilobytes at a time; what lies between (a JPEG's big APPn segments, a WebP's picture
+  before its `EXIF` chunk, a PNG's chunks before its `eXIf`, a HEIF's `mdat` before its `meta`) is seeked past. On
+  Android a `content://` URI is opened by its file descriptor (KompozContent's `openContent`), read whole only where
+  the provider gives a pipe.
+- `exif_orientation`, what `decode_image_oriented` turns a picture by, is now read by the same code over the file's
+  head, so the size and a full decode can't disagree; a HEIF's boxes are read without indexing past their end (an
+  empty last box of a `meta` read alone).
+- Tests: each format's size against its full decode (every test picture, by every policy), orientations 5-8 swapping
+  the sides in JPEG, PNG, WebP and HEIF, a HEIF's `irot`/`imir` before its EXIF, a counting reader reading at most 32
+  KB of 24 MB files of each layout, every truncation and broken headers (none, no panic), the platform's decoder asked
+  only for a HEIF that can't be read, a `content://` opener; the `image_size` fuzz target. The guide's images section
+  (en, tr) with a details row in Kotlin and Rust.
 
 ### Window backdrops: frosted glass behind a transparent window (stage 20)
 
@@ -124,6 +176,15 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   in the file each time; the output checked with ffprobe, `flac -t`, `metaflac` and `opusinfo` here. A fuzz target
   (`audio_tags`, group `media`) reads, edits and writes any input; the guide's example (Kotlin and Rust) retitles a
   FLAC and sets its cover.
+- A track or disc number (or total) of 0 is none (Tını's report: an MP3 with a disc total, its disc number removed,
+  was written `TPOS` `0/2` and read back as disc 0). Read: `0/2`, `/2`, `TRACKNUMBER=0`, APEv2's `0/12`, MP4's
+  `trkn`/`disk` number 0, ID3v1.1's track byte 0, a WAV INFO's `0` give no number (a total 0 no total); a setter's 0
+  removes the field. Written, a total without its number: Vorbis comments' `TRACKTOTAL`/`DISCTOTAL` alone
+  (`TOTALTRACKS`/`TOTALDISCS` replaced by them, read too), MP4's number 0 (iTunes' "no number"), ID3v2's and
+  APEv2's own `TRACKTOTAL`/`DISCTOTAL` (`TXXX`, item: `TRCK`/`TPOS`/`Track`/`Disc` are `number[/total]`; read back,
+  removed once the number returns), ID3v1's track byte 0; neither: the field removed. A WAV's INFO `IPRT` (ffmpeg's
+  track, `3/12`) is read beside `ITRK` and updated with it. Tests: each format's four combinations round-tripped,
+  other taggers' `0/…` files read, Tını's steps.
 
 ### Linux media: a seek waits for the track switch in flight (stage 20)
 

@@ -74,7 +74,9 @@ pub fn decode_image(bytes: &[u8], size: ImageRequestSize) -> Option<ImageBitmap>
 }
 
 /// An image file's bytes decoded as [`decode_image`] does, then turned and mirrored upright as its EXIF orientation
-/// says where `policy` reads it (Coil's `ExifOrientationStrategy`), scaled down for `size` by its upright size.
+/// says where `policy` reads it (Coil's `ExifOrientationStrategy`), scaled down for `size` by its upright size. Its
+/// orientation read by the code [`decode_image_bounds`](super::decode_image_bounds) reads it with: decoded at its full
+/// size, it is the size that says, without decoding.
 pub fn decode_image_oriented(
     bytes: &[u8],
     size: ImageRequestSize,

@@ -66,21 +66,19 @@ fn kind(bytes: &[u8]) -> Option<Kind> {
     }
 }
 
-fn is_heif_brand(brand: &[u8]) -> bool {
+pub(super) fn is_heif_brand(brand: &[u8]) -> bool {
     matches!(brand, b"heic" | b"heix" | b"heim" | b"heis" | b"hevc" | b"hevx" | b"mif1" | b"msf1" | b"avif" | b"avis")
 }
 
 /// The orientation `policy` has a file of these bytes shown at (normal where it reads none, or the file has none).
+/// Read as [`decode_image_bounds`](super::decode_image_bounds) reads it (the same code), from the file's head: a
+/// picture decoded with [`decode_image_oriented`](super::decode_image_oriented) is the size
+/// [`ImageBounds::size`](super::ImageBounds::size) says.
 pub fn exif_orientation(bytes: &[u8], policy: ExifOrientationPolicy) -> ExifOrientation {
-    let found = match (policy, kind(bytes)) {
-        (ExifOrientationPolicy::Ignore, _) | (_, None) => None,
-        (ExifOrientationPolicy::RespectPerformant, Some(Kind::Png)) => None,
-        (_, Some(Kind::Jpeg)) => jpeg_orientation(bytes),
-        (_, Some(Kind::WebP)) => webp_orientation(bytes),
-        (_, Some(Kind::Png)) => png_orientation(bytes),
-        (_, Some(Kind::Heif)) => heif_orientation(bytes),
-    };
-    found.filter(|o| (1..=8).contains(&o.0)).unwrap_or(ExifOrientation::NORMAL)
+    let mut head = super::bounds::Head::new(std::io::Cursor::new(bytes));
+    super::bounds::read_header(&mut head, policy, false)
+        .and_then(|header| header.orientation)
+        .unwrap_or(ExifOrientation::NORMAL)
 }
 
 // ---- Reading it ----------------------------------------------------------------------------------------------------
@@ -133,7 +131,7 @@ fn tiff_orientation(tiff: &[u8]) -> Option<ExifOrientation> {
 
 /// An `Exif\0\0`-headed block's (JPEG's APP1, HEIF's item after its offset) TIFF orientation; one without the header
 /// (WebP's and PNG's chunks hold the TIFF structure itself, though some writers put the header in too).
-fn exif_block_orientation(block: &[u8]) -> Option<ExifOrientation> {
+pub(super) fn exif_block_orientation(block: &[u8]) -> Option<ExifOrientation> {
     tiff_orientation(tiff_of(block))
 }
 
@@ -230,10 +228,6 @@ pub fn exif_with_orientation(exif: &[u8], orientation: ExifOrientation) -> Optio
     Some(out)
 }
 
-fn jpeg_orientation(b: &[u8]) -> Option<ExifOrientation> {
-    jpeg_exif(b).and_then(exif_block_orientation)
-}
-
 /// A JPEG's APP1 `Exif` segment (with its header).
 fn jpeg_exif(b: &[u8]) -> Option<&[u8]> {
     let mut at = 2;
@@ -263,10 +257,6 @@ fn jpeg_exif(b: &[u8]) -> Option<&[u8]> {
     None
 }
 
-fn webp_orientation(b: &[u8]) -> Option<ExifOrientation> {
-    webp_exif(b).and_then(exif_block_orientation)
-}
-
 /// A WebP's `EXIF` chunk.
 fn webp_exif(b: &[u8]) -> Option<&[u8]> {
     let mut at = 12;
@@ -278,10 +268,6 @@ fn webp_exif(b: &[u8]) -> Option<&[u8]> {
         at += 8 + size + (size & 1);
     }
     None
-}
-
-fn png_orientation(b: &[u8]) -> Option<ExifOrientation> {
-    png_exif(b).and_then(exif_block_orientation)
 }
 
 /// A PNG's `eXIf` chunk (before its image data, as libpng reads it).
@@ -336,18 +322,10 @@ pub(super) fn child(boxes: &[([u8; 4], usize, usize)], kind: &[u8; 4]) -> Option
     boxes.iter().find(|(k, _, _)| k == kind).map(|&(_, s, e)| (s, e))
 }
 
-/// A HEIF's (or AVIF's) orientation as it is shown: its primary item's `irot` and `imir` properties if it has them
-/// (what HEIF decoders apply), else its `Exif` item's tag.
-fn heif_orientation(b: &[u8]) -> Option<ExifOrientation> {
-    let top = iso_children(b, 0, b.len());
-    let (meta_start, meta_end) = child(&top, b"meta")?;
-    let meta = iso_children(b, meta_start + 4, meta_end); // (a full box: version and flags first)
-    let primary = child(&meta, b"pitm")
-        .and_then(|(s, _)| if b[s] == 0 { be16(b, s + 4).map(u32::from) } else { be32(b, s + 4) })?;
-    if let Some(o) = heif_transform(b, &meta, primary) {
-        return Some(o);
-    }
-    exif_block_orientation(heif_exif_in(b, &meta)?)
+/// A HEIF's (or AVIF's) primary item (its `pitm` box's) of the boxes of its `meta` box, `meta`.
+pub(super) fn primary_item(b: &[u8], meta: &[([u8; 4], usize, usize)]) -> Option<u32> {
+    let (s, _) = child(meta, b"pitm")?;
+    if *b.get(s)? == 0 { be16(b, s + 4).map(u32::from) } else { be32(b, s + 4) }
 }
 
 /// A HEIF's (or AVIF's) primary item's `irot` and `imir` as the EXIF orientation that shows its stored picture
@@ -360,9 +338,7 @@ pub fn heif_transformation(b: &[u8]) -> Option<ExifOrientation> {
     let top = iso_children(b, 0, b.len());
     let (meta_start, meta_end) = child(&top, b"meta")?;
     let meta = iso_children(b, meta_start + 4, meta_end);
-    let primary = child(&meta, b"pitm")
-        .and_then(|(s, _)| if b[s] == 0 { be16(b, s + 4).map(u32::from) } else { be32(b, s + 4) })?;
-    heif_transform(b, &meta, primary)
+    heif_transform(b, &meta, primary_item(b, &meta)?)
 }
 
 /// A HEIF's (or AVIF's) `Exif` item's block.
@@ -374,8 +350,9 @@ fn heif_exif(b: &[u8]) -> Option<&[u8]> {
 }
 
 fn heif_exif_in<'b>(b: &'b [u8], meta: &[([u8; 4], usize, usize)]) -> Option<&'b [u8]> {
-    let exif_item = heif_exif_item(b, meta)?;
-    let (data_start, data_end) = heif_item_extent(b, meta, exif_item)?;
+    let (offset, length) = heif_exif_location(b, meta)?;
+    let data_start = usize::try_from(offset).ok()?;
+    let data_end = if length == 0 { b.len() } else { data_start.checked_add(usize::try_from(length).ok()?)? };
     let data = b.get(data_start..data_end)?;
     // (the item: a 4-byte offset to the TIFF header past it, then the block)
     let skip = be32(data, 0)? as usize;
@@ -384,13 +361,13 @@ fn heif_exif_in<'b>(b: &'b [u8], meta: &[([u8; 4], usize, usize)]) -> Option<&'b
 
 /// The primary item's `irot` (counter-clockwise quarter turns) and `imir` (axis) as an EXIF orientation; none if
 /// it has neither.
-fn heif_transform(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Option<ExifOrientation> {
+pub(super) fn heif_transform(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Option<ExifOrientation> {
     let (iprp_start, iprp_end) = child(meta, b"iprp")?;
     let iprp = iso_children(b, iprp_start, iprp_end);
     let (ipco_start, ipco_end) = child(&iprp, b"ipco")?;
     let properties = iso_children(b, ipco_start, ipco_end);
     let (ipma_start, _) = child(&iprp, b"ipma")?;
-    let version = b[ipma_start];
+    let version = *b.get(ipma_start)?;
     let flags = be32(b, ipma_start)? & 0xFF_FFFF;
     let count = be32(b, ipma_start + 4)?;
     let mut at = ipma_start + 8;
@@ -450,13 +427,13 @@ fn heif_transform(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Opti
 /// The number of the `iinf` item of type `Exif`.
 fn heif_exif_item(b: &[u8], meta: &[([u8; 4], usize, usize)]) -> Option<u32> {
     let (iinf_start, iinf_end) = child(meta, b"iinf")?;
-    let version = b[iinf_start];
+    let version = *b.get(iinf_start)?;
     let first = iinf_start + 4 + if version == 0 { 2 } else { 4 };
     for (kind, start, _) in iso_children(b, first, iinf_end) {
         if &kind != b"infe" {
             continue;
         }
-        let v = b[start];
+        let v = *b.get(start)?;
         if v < 2 {
             continue;
         }
@@ -470,10 +447,17 @@ fn heif_exif_item(b: &[u8], meta: &[([u8; 4], usize, usize)]) -> Option<u32> {
     None
 }
 
-/// Where item `item`'s bytes are in the file (its first extent; `iloc` construction method 0, the file itself).
-fn heif_item_extent(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Option<(usize, usize)> {
+/// Where the `Exif` item's bytes are in the file, from its start, and how many there are (0: to the file's end), by
+/// the boxes of its `meta` box (`b`'s: the file, or the `meta` box alone, read by itself).
+pub(super) fn heif_exif_location(b: &[u8], meta: &[([u8; 4], usize, usize)]) -> Option<(u64, u64)> {
+    heif_item_location(b, meta, heif_exif_item(b, meta)?)
+}
+
+/// Where item `item`'s bytes are in the file, from its start, and how many there are (0: to the file's end): its
+/// first extent; `iloc` construction method 0, the file itself.
+fn heif_item_location(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Option<(u64, u64)> {
     let (start, _) = child(meta, b"iloc")?;
-    let version = b[start];
+    let version = *b.get(start)?;
     let sizes = be16(b, start + 4)?;
     let (offset_size, length_size, base_size) =
         ((sizes >> 12) as usize, ((sizes >> 8) & 15) as usize, ((sizes >> 4) & 15) as usize);
@@ -529,12 +513,7 @@ fn heif_item_extent(b: &[u8], meta: &[([u8; 4], usize, usize)], item: u32) -> Op
         }
         if id == item {
             let (offset, length) = first?;
-            if method != 0 {
-                return None;
-            }
-            let s = usize::try_from(base + offset).ok()?;
-            let e = if length == 0 { b.len() } else { s.checked_add(usize::try_from(length).ok()?)? };
-            return (e <= b.len()).then_some((s, e));
+            return (method == 0).then_some((base.checked_add(offset)?, length));
         }
     }
     None
