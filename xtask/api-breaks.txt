@@ -88,3 +88,4 @@ changed **::Modifier::inner_shadow the same: `innerShadow` takes a `ShapeShadow`
 changed **::ShadowScope::* the same: a style's `dropShadow`/`innerShadow` take ShapeShadows
 changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20): a private identity field, compared by pointer as Kotlin compares the one object
 changed kompoz_media_engine::software_video::SourceOpener a source that cannot be read says why (stage 20): `Result<…, (SessionErrorKind, String)>`, not an `Option`, so an http(s) URL with no answer fails as ExoPlayer's HttpDataSource does (NetworkError), a bad status or a missing file as the source's
+changed kompoz_platform::app::single_window_content a window's backdrop (stage 20, KompozR's `Window(backdrop = …)`): `singleWindowApplication`'s content takes the backdrop its window asks for (`WindowBackdrop`, after `always_on_top`)
