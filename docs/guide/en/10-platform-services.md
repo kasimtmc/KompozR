@@ -1083,7 +1083,11 @@ own sound plays through the same outputs. `MODE_STATIC`, `ByteBuffer` writes, ma
 there (see the limits).
 
 The output is the KompozR library `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on
-it). It needs no Android permission.
+it). It needs no Android permission. Its output on each platform is tested on a real stream
+(`crates/libs/kompoz-audio/tests/audio_device.rs`, skipped without an output unless `KOMPOZ_AUDIO_REQUIRED=1`); on an
+Android emulator `cargo xtask android audio-check --wav <file>` runs that test on AAudio and finds its tone in the
+emulator's sound, written to the file by QEMU's wav driver (`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<file>` set as the
+emulator starts, without `-noaudio`).
 
 ## QR codes and the camera
 

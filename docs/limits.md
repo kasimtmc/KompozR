@@ -1084,7 +1084,10 @@ patterns' translation to each platform's form is tested, how they feel is not.
 Heard through PulseAudio's null sink and each CI runner's output (the Windows and macOS runners may have none: the test
 says so and skips), and on real devices on 2026-12-25: a phone (the device test, and a tone heard clean through
 AAudio), a Linux laptop's speaker (a tone heard clean through PipeWire's pulse server) and a Windows 11 PC (the same
-tone through WASAPI); never on an Android emulator's sound.
+tone through WASAPI). (stage 20) On an Android emulator, by CI's emulator job (`cargo xtask android audio-check`):
+the device test on AAudio (its callback pulling the frames at the device's pace), the emulator's sound card
+captured to a WAV file on the host and the test's 440 Hz tone found in it — checked locally on an API 36 emulator;
+CI's (API 34) runs it with the emulator job.
 
 - Only `MODE_STREAM`: `MODE_STATIC` (a whole sound loaded once), `ByteBuffer` writes, markers, periodic positions,
   loop points and `setPlaybackRate` are not there. Encodings other than linear PCM (AC-3, Opus, …) are refused.

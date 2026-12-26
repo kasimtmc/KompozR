@@ -5,6 +5,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Media gaps (stage 20)
+
+- kompoz-audio's AAudio output tested on an Android emulator with sound: `cargo xtask android audio-check` (CI's
+  android-emulator job, the emulator cold, without `-noaudio`, its sound card written to a WAV file by QEMU's wav
+  driver) runs the real-output test on AAudio, loud (`KOMPOZ_AUDIO_AUDIBLE=1`), with the music stream at its most,
+  then finds its 440 Hz tone in what the run added to the file. The test keeps what is heard (the timestamp) to real
+  time, the head running ahead of it by the device's buffer.
+
 ### Kotlin gaps the samples found, closed (stage 20)
 
 - A public type's `new` is Kotlin's constructor of it where no other function of its crate is named as the type

@@ -1091,7 +1091,11 @@ başarısız olur. Medya motorunun kendi sesi de aynı çıkışlardan çalar. `
 işaretler ve döngü noktaları yoktur (sınırlara bakın).
 
 Çıkış, KompozR kütüphanesi `kompoz-audio`'dur (şemsiyenin `audio` özelliği, `kompoz::audio`; `media` onun üstüne
-kurulur). Android'de izin istemez.
+kurulur). Android'de izin istemez. Her platformdaki çıkışı gerçek bir akışta sınanır
+(`crates/libs/kompoz-audio/tests/audio_device.rs`; çıkış yoksa geçilir, `KOMPOZ_AUDIO_REQUIRED=1` ise başarısız olur);
+bir Android öykünücüsünde `cargo xtask android audio-check --wav <dosya>` o sınamayı AAudio'da çalıştırır ve tonunu
+öykünücünün sesinde bulur; ses, QEMU'nun wav sürücüsüyle dosyaya yazılır (öykünücü başlarken
+`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<dosya>` verilir, `-noaudio` verilmez).
 
 ## QR kodları ve kamera
 
