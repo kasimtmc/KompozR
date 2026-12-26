@@ -205,7 +205,8 @@ impl SessionListener {
         self.queue.push(Job::Event { listener: self.id, generation: self.generation, event });
     }
 
-    /// The source is open and playable; reported once, before any other event but an error.
+    /// The source is open and playable; reported once, before any other event but an error and its tracks, which
+    /// come first (as ExoPlayer's onTracksChanged before STATE_READY: the state ready knows them).
     pub fn on_ready(&self, info: MediaInfo) {
         self.send(SessionEvent::Ready(info));
     }
