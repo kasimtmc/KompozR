@@ -10,7 +10,7 @@
 use crate::error::{Result, TagError};
 use crate::io::Src;
 use crate::model::{
-    Edits, Fields, Picture, PictureType, RawTag, TagFormat, TagKey, add, add_pair, join_pair, pair_after,
+    Edits, Fields, Picture, PictureType, RawTag, TagFormat, TagKey, add, add_pair, join_pair, pair_after, total_names,
 };
 use crate::text;
 
@@ -247,11 +247,20 @@ impl Tag {
         for v in self.text_values(self.id("TCON")) {
             add(&mut f, TagKey::Genre, text::id3_genre(&v));
         }
-        if let Some(v) = self.text_values(self.id("TRCK")).first() {
-            add_pair(&mut f, TagKey::TrackNumber, TagKey::TrackTotal, v);
-        }
-        if let Some(v) = self.text_values(self.id("TPOS")).first() {
-            add_pair(&mut f, TagKey::DiscNumber, TagKey::DiscTotal, v);
+        // (`number[/total]`; a total without a number in a TXXX of its own: see `apply`)
+        for (number, total, id) in
+            [(TagKey::TrackNumber, TagKey::TrackTotal, "TRCK"), (TagKey::DiscNumber, TagKey::DiscTotal, "TPOS")]
+        {
+            if let Some(v) = self.text_values(self.id(id)).first() {
+                add_pair(&mut f, number, total, v);
+            }
+            for name in total_names(total) {
+                if !f.contains_key(&total)
+                    && let Some(v) = self.user_text(name).first()
+                {
+                    add(&mut f, total, v.clone());
+                }
+            }
         }
         if let Some(d) = self.date() {
             add(&mut f, TagKey::Date, d);
@@ -508,9 +517,16 @@ impl Tag {
             if edits.field(number).is_none() && edits.field(total).is_none() {
                 continue;
             }
+            // (TRCK and TPOS are `number[/total]`: a total without a number can't be said in them — `0/12` is
+            // a number 0 to most readers —, so it is kept in a TXXX `TRACKTOTAL`/`DISCTOTAL`, as other taggers
+            // keep it and read it; with a number the total is in the frame and no such TXXX is left)
             let (n, t) = pair_after(edits, &current, number, total);
             let v: Vec<String> = join_pair(n.as_deref(), t.as_deref()).into_iter().collect();
             self.set_text(&[id], id, &v);
+            let names = total_names(total);
+            let alone: Vec<String> = t.filter(|_| n.is_none()).into_iter().collect();
+            self.set_user_text(names[0], &alone);
+            self.set_user_text(names[1], &[]);
         }
         for (key, values) in edits.raw_last() {
             self.set_raw(&key, &values)?;
@@ -879,6 +895,55 @@ mod tests {
         assert_eq!(f[&TagKey::TrackNumber], vec!["4"]);
         assert_eq!(f[&TagKey::Date], vec!["1987-06-15"]);
         assert!(back.frames.iter().any(|f| f.id == "TDAT"));
+    }
+
+    /// A text frame's body: ISO-8859-1, the values NUL-separated.
+    fn text_body(values: &[&str]) -> Vec<u8> {
+        let mut b = vec![0u8];
+        b.extend_from_slice(values.join("\0").as_bytes());
+        b
+    }
+
+    #[test]
+    fn a_number_0_reads_as_none_and_a_total_alone_is_kept_in_a_txxx() {
+        let t = Tag::parse(&tag_bytes(
+            3,
+            0,
+            &[("TRCK", [0, 0], text_body(&["0/12"])), ("TPOS", [0, 0], text_body(&["/2"]))],
+        ))
+        .unwrap();
+        let f = t.fields();
+        assert_eq!(f.get(&TagKey::TrackNumber), None);
+        assert_eq!(f[&TagKey::TrackTotal], vec!["12"]);
+        assert_eq!(f.get(&TagKey::DiscNumber), None);
+        assert_eq!(f[&TagKey::DiscTotal], vec!["2"]);
+        // (another tagger's TXXX, either name)
+        let t = Tag::parse(&tag_bytes(4, 0, &[("TXXX", [0, 0], text_body(&["TOTALDISCS", "3"]))])).unwrap();
+        assert_eq!(t.fields()[&TagKey::DiscTotal], vec!["3"]);
+
+        let frames = |t: &Tag| -> Vec<(String, Vec<String>)> {
+            t.frames.iter().map(|f| (f.id.clone(), text_frame(&content(t.version, f).unwrap()))).collect()
+        };
+        let frame = |id: &str, values: &[&str]| (id.to_string(), values.iter().map(|v| v.to_string()).collect());
+        let set = |t: &Tag, n: Option<&str>, total: Option<&str>| {
+            let mut t = t.clone();
+            let mut e = Edits::default();
+            e.fields.insert(TagKey::DiscNumber, n.into_iter().map(str::to_string).collect());
+            e.fields.insert(TagKey::DiscTotal, total.into_iter().map(str::to_string).collect());
+            t.apply(&e).unwrap();
+            Tag::parse(&t.to_bytes(None).unwrap()).unwrap()
+        };
+        let t = Tag::parse(&tag_bytes(3, 0, &[("TPOS", [0, 0], text_body(&["1/2"]))])).unwrap();
+        let t = set(&t, None, Some("2"));
+        assert_eq!(frames(&t), [frame("TXXX", &["DISCTOTAL", "2"])], "never `0/2`");
+        assert_eq!(t.fields().get(&TagKey::DiscNumber), None);
+        assert_eq!(t.fields()[&TagKey::DiscTotal], vec!["2"]);
+        let t = set(&t, Some("1"), Some("2"));
+        assert_eq!(frames(&t), [frame("TPOS", &["1/2"])], "the total in TPOS, no TXXX left");
+        let t = set(&t, Some("1"), None);
+        assert_eq!(frames(&t), [frame("TPOS", &["1"])]);
+        let t = set(&t, None, None);
+        assert!(t.frames.is_empty());
     }
 
     #[test]

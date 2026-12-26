@@ -673,3 +673,142 @@ fn broken_files_the_fuzzer_found_are_read_without_a_panic() {
     assert_eq!(t.title().as_deref(), Some("Şarkı Türkçe"));
     assert!(t.duration_ms().is_some_and(|d| d > 0));
 }
+
+/// Tını's report: an MP3 with a disc total, its disc number removed, was written `TPOS` `0/2` and read back as disc
+/// 0. Each combination of a number and a total, track and disc, in each format: never a number 0 written, a total
+/// kept without its number.
+#[test]
+fn numbers_and_totals_are_written_in_each_combination_never_as_0() {
+    for (n, total) in [(Some(5), Some(9)), (Some(5), None), (None, Some(9)), (None, None)] {
+        round_trip(
+            |t| {
+                t.set_track_number(n);
+                t.set_track_total(total);
+                t.set_disc_number(n.map(|_| 2));
+                t.set_disc_total(total.map(|_| 3));
+            },
+            |name, _, after| {
+                let case = format!("{name}: {n:?}/{total:?}");
+                assert_eq!(after.track_number(), n, "{case}");
+                assert_eq!(after.track_total(), total, "{case}");
+                assert_eq!(after.disc_number(), n.map(|_| 2), "{case}");
+                assert_eq!(after.disc_total(), total.map(|_| 3), "{case}");
+                for k in [TagKey::TrackNumber, TagKey::TrackTotal, TagKey::DiscNumber, TagKey::DiscTotal] {
+                    assert!(after.get_all(k).iter().all(|v| !v.trim_start_matches('0').is_empty()), "{case}: {k:?}");
+                }
+                for r in after.raw_tags() {
+                    let number_field = ["TRCK", "TPOS", "Track", "Disc", "TRACKNUMBER", "DISCNUMBER", "ITRK", "IPRT"]
+                        .iter()
+                        .any(|k| r.key.eq_ignore_ascii_case(k));
+                    if number_field {
+                        assert!(r.values.iter().all(|v| !v.starts_with('0') && !v.starts_with('/')), "{case}: {r:?}");
+                    }
+                }
+                // (ID3v1's track byte: 0 for none)
+                let v1 = after.raw_tags().into_iter().find(|r| r.format == TagFormat::Id3v1 && r.key == "track");
+                if name.ends_with("v23.mp3") {
+                    assert_eq!(v1.map(|r| r.values), n.map(|n| vec![n.to_string()]), "{case}");
+                }
+                // (the WAV's INFO: `IPRT` as ffmpeg wrote it, `number[/total]`, gone without a number)
+                if name.ends_with(".wav") {
+                    let iprt = after.raw_tags().into_iter().find(|r| r.key == "IPRT").map(|r| r.values);
+                    let want = n.map(|n| vec![total.map_or(n.to_string(), |t| format!("{n}/{t}"))]);
+                    assert_eq!(iprt, want, "{case}");
+                }
+            },
+        );
+    }
+}
+
+#[test]
+fn a_setter_s_0_is_none() {
+    let mut t = AudioTags::read_bytes(&sample("tone-v24.mp3")).unwrap();
+    t.set_disc_number(Some(0));
+    t.set_track_total(Some(0));
+    t.set(TagKey::TrackNumber, Some("00".into()));
+    assert_eq!((t.disc_number(), t.track_total(), t.track_number()), (None, None, None));
+    assert_eq!(t.get(TagKey::DiscNumber), None);
+    assert_eq!(t.get(TagKey::TrackNumber), None);
+    assert_eq!(t.disc_total(), Some(2));
+}
+
+/// Files another tagger wrote with a number 0 beside a total (`0/12`, `/2`, `TRACKNUMBER=0`, MP4's binary 0): the
+/// number read as none, the total kept, through later saves.
+#[test]
+fn a_number_0_another_tagger_wrote_reads_as_none() {
+    for (name, format) in SAMPLES {
+        let bytes = if *format == AudioFormat::Mp4 {
+            // (trkn's and disk's number 0 in their `data` atoms: size, `data`, version and flags, locale, then
+            // 0, number, total)
+            let mut b = sample(name);
+            for kind in [b"trkn", b"disk"] {
+                let at = find(&b, kind).unwrap();
+                assert_eq!(&b[at + 8..at + 12], b"data", "{name}");
+                b[at + 22] = 0;
+                b[at + 23] = 0;
+            }
+            b
+        } else {
+            let mut t = AudioTags::read_bytes(&sample(name)).unwrap();
+            match format {
+                AudioFormat::Flac | AudioFormat::OggVorbis | AudioFormat::OggOpus => {
+                    t.set_raw("TRACKNUMBER", vec!["0".into()]);
+                    t.set_raw("TRACKTOTAL", vec!["12".into()]);
+                    t.set_raw("DISCNUMBER", vec!["0/2".into()]);
+                    t.set_raw("DISCTOTAL", Vec::new());
+                }
+                _ => {
+                    t.set_raw("TRCK", vec!["0/12".into()]);
+                    t.set_raw("TPOS", vec!["/2".into()]);
+                }
+            }
+            let mut c = Cursor::new(sample(name));
+            t.save_to(&mut c).unwrap();
+            c.into_inner()
+        };
+        let t = AudioTags::read_bytes(&bytes).unwrap();
+        // (where an ID3v1 or a WAV's INFO says the track's number, that is read: it isn't 0)
+        let other_track = *name == "tone-v23.mp3" || *format == AudioFormat::Wav;
+        assert_eq!(t.track_number(), other_track.then_some(3), "{name}");
+        assert_eq!(t.get(TagKey::TrackNumber), other_track.then(|| "3".to_string()), "{name}");
+        assert_eq!(t.track_total(), Some(12), "{name}");
+        assert_eq!(t.disc_number(), None, "{name}");
+        assert_eq!(t.get(TagKey::DiscNumber), None, "{name}");
+        assert_eq!(t.disc_total(), Some(2), "{name}");
+        // (a change elsewhere leaves them as they are)
+        let mut changed = t.clone();
+        changed.set_title(Some("Başka".into()));
+        let mut c = Cursor::new(bytes.clone());
+        changed.save_to(&mut c).unwrap();
+        let again = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert_eq!((again.disc_number(), again.disc_total()), (None, Some(2)), "{name}");
+        // (the disc's total changed, its number still none: no number 0 written)
+        let mut t = t;
+        t.set_disc_total(Some(4));
+        let mut c = Cursor::new(bytes);
+        t.save_to(&mut c).unwrap();
+        let again = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert_eq!((again.disc_number(), again.disc_total()), (None, Some(4)), "{name}");
+        assert!(
+            !again.raw_tags().iter().any(|r| r.key == "TPOS" || r.key.eq_ignore_ascii_case("DISCNUMBER")),
+            "{name}"
+        );
+    }
+}
+
+/// Tını's steps: an MP3 with a disc number and total, the number removed.
+#[test]
+fn an_mp3_s_disc_number_removed_keeps_its_total() {
+    for name in ["tone-v23.mp3", "tone-v24.mp3"] {
+        let mut t = AudioTags::read_bytes(&sample(name)).unwrap();
+        assert_eq!((t.disc_number(), t.disc_total()), (Some(1), Some(2)), "{name}");
+        t.set_disc_number(None);
+        let mut c = Cursor::new(sample(name));
+        t.save_to(&mut c).unwrap();
+        let after = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert_eq!((after.disc_number(), after.disc_total()), (None, Some(2)), "{name}");
+        assert!(!after.raw_tags().iter().any(|r| r.key == "TPOS"), "{name}: no `0/2`");
+        let txxx = after.raw_tags().into_iter().find(|r| r.key == "TXXX:DISCTOTAL").unwrap();
+        assert_eq!(txxx.values, vec!["2"], "{name}");
+    }
+}

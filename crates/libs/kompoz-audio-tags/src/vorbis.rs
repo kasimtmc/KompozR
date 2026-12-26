@@ -73,26 +73,27 @@ impl Comments {
         let mut f = Fields::new();
         let first = |names: &[&str]| names.iter().map(|n| self.values(n)).find(|v| !v.is_empty()).unwrap_or_default();
         for key in TagKey::ALL {
-            match key {
-                TagKey::TrackNumber | TagKey::TrackTotal | TagKey::DiscNumber | TagKey::DiscTotal => {}
-                _ => {
-                    for v in first(&names(key)) {
-                        add(&mut f, key, v);
-                    }
+            if !key.is_number() {
+                for v in first(&names(key)) {
+                    add(&mut f, key, v);
                 }
             }
         }
-        for v in first(&names(TagKey::TrackTotal)) {
-            add(&mut f, TagKey::TrackTotal, v);
-        }
-        for v in first(&names(TagKey::DiscTotal)) {
-            add(&mut f, TagKey::DiscTotal, v);
-        }
-        if let Some(v) = self.values("TRACKNUMBER").first() {
-            add_pair(&mut f, TagKey::TrackNumber, TagKey::TrackTotal, v);
-        }
-        if let Some(v) = self.values("DISCNUMBER").first() {
-            add_pair(&mut f, TagKey::DiscNumber, TagKey::DiscTotal, v);
+        // (a total from the first of its names that has one, 0 being none; else a `TRACKNUMBER` of `3/12`'s)
+        for (number, total, nname) in [
+            (TagKey::TrackNumber, TagKey::TrackTotal, "TRACKNUMBER"),
+            (TagKey::DiscNumber, TagKey::DiscTotal, "DISCNUMBER"),
+        ] {
+            for name in names(total) {
+                if !f.contains_key(&total) {
+                    for v in self.values(name) {
+                        add(&mut f, total, v);
+                    }
+                }
+            }
+            if let Some(v) = self.values(nname).first() {
+                add_pair(&mut f, number, total, v);
+            }
         }
         if opus {
             for (key, name) in
@@ -147,7 +148,7 @@ impl Comments {
         let current = self.fields(opus);
         for (key, values) in &edits.fields {
             match key {
-                TagKey::TrackNumber | TagKey::TrackTotal | TagKey::DiscNumber | TagKey::DiscTotal => continue,
+                k if k.is_number() => continue,
                 TagKey::ReplayGainTrackGain | TagKey::ReplayGainAlbumGain if opus => {
                     let (r128, rg) = if *key == TagKey::ReplayGainTrackGain {
                         ("R128_TRACK_GAIN", "REPLAYGAIN_TRACK_GAIN")
@@ -312,6 +313,36 @@ mod tests {
 
     fn comments(entries: &[&str]) -> Comments {
         Comments { vendor: b"test".to_vec(), entries: entries.iter().map(|e| e.as_bytes().to_vec()).collect() }
+    }
+
+    #[test]
+    fn a_number_0_reads_as_none_and_a_total_alone_keeps_its_own_field() {
+        let f = comments(&["TRACKNUMBER=0", "TRACKTOTAL=12", "DISCNUMBER=0/2"]).fields(false);
+        assert_eq!(f.get(&TagKey::TrackNumber), None);
+        assert_eq!(f[&TagKey::TrackTotal], vec!["12"]);
+        assert_eq!(f.get(&TagKey::DiscNumber), None);
+        assert_eq!(f[&TagKey::DiscTotal], vec!["2"]);
+        // (a total 0 under the usual name: the other name's)
+        let f = comments(&["TRACKTOTAL=0", "TOTALTRACKS=9"]).fields(false);
+        assert_eq!(f[&TagKey::TrackTotal], vec!["9"]);
+
+        let strings =
+            |c: &Comments| c.entries.iter().map(|e| String::from_utf8(e.clone()).unwrap()).collect::<Vec<_>>();
+        let set = |c: &mut Comments, n: Option<&str>, total: Option<&str>| {
+            let mut e = Edits::default();
+            e.fields.insert(TagKey::DiscNumber, n.into_iter().map(str::to_string).collect());
+            e.fields.insert(TagKey::DiscTotal, total.into_iter().map(str::to_string).collect());
+            c.apply(&e, false);
+        };
+        let mut c = comments(&["A=1", "DISCNUMBER=1/2", "TOTALDISCS=2"]);
+        set(&mut c, None, Some("2"));
+        assert_eq!(strings(&c), ["A=1", "DISCTOTAL=2"], "no DISCNUMBER, the total under its usual name");
+        set(&mut c, Some("1"), Some("2"));
+        assert_eq!(strings(&c), ["A=1", "DISCTOTAL=2", "DISCNUMBER=1"]);
+        set(&mut c, Some("1"), None);
+        assert_eq!(strings(&c), ["A=1", "DISCNUMBER=1"]);
+        set(&mut c, None, None);
+        assert_eq!(strings(&c), ["A=1"]);
     }
 
     #[test]
