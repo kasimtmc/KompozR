@@ -28,6 +28,7 @@ tested	kompoz-coil	0.4.0	0.4.0
 tested	kompoz-colorpicker	0.3.0	0.3.0
 tested	kompoz-colorpicker	0.3.0	0.4.0
 tested	kompoz-colorpicker	0.4.0	0.4.0
+tested	kompoz-datastore	0.4.0	0.4.0
 tested	kompoz-datatable	0.3.0	0.3.0
 tested	kompoz-datatable	0.3.0	0.4.0
 tested	kompoz-datatable	0.4.0	0.4.0

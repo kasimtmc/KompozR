@@ -624,6 +624,7 @@ dependencies = [
  "kompoz-coil",
  "kompoz-colorpicker",
  "kompoz-coroutines",
+ "kompoz-datastore",
  "kompoz-datatable",
  "kompoz-filekit",
  "kompoz-fluent",

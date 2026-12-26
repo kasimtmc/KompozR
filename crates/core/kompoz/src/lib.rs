@@ -236,6 +236,9 @@ pub use kompoz_media_exoplayer as media_exoplayer;
 // (stage 20 WP4: the system services, each a KompozR library carrying its platforms' backends: the secret store)
 #[cfg(feature = "secrets")]
 pub use kompoz_secrets as secrets;
+// (the app's settings and data kept in files: Jetpack DataStore)
+#[cfg(feature = "datastore")]
+pub use kompoz_datastore as datastore;
 // (folders watched)
 #[cfg(feature = "folder-watch")]
 pub use kompoz_folder_watch as folder_watch;
@@ -301,6 +304,8 @@ kompoz_platform::link_libraries!(kompoz_filekit);
 kompoz_platform::link_libraries!(kompoz_preview);
 #[cfg(feature = "secrets")]
 kompoz_platform::link_libraries!(kompoz_secrets);
+#[cfg(feature = "datastore")]
+kompoz_platform::link_libraries!(kompoz_datastore);
 #[cfg(feature = "folder-watch")]
 kompoz_platform::link_libraries!(kompoz_folder_watch);
 #[cfg(feature = "storage-volumes")]
@@ -728,6 +733,14 @@ pub mod prelude {
     // (stage 19 E: the system's secret store; stage 20 WP4: the KompozR library kompoz-secrets)
     #[cfg(feature = "secrets")]
     pub use kompoz_secrets::{SecretStore, SecretStoreError};
+    // (stage 20: the app's settings and data kept in files, Jetpack DataStore's; the KompozR library kompoz-datastore)
+    #[cfg(feature = "datastore")]
+    pub use kompoz_datastore::{
+        DataStore, DataStoreFactory, MutablePreferences, PreferenceDataStoreFactory, Preferences, PreferencesKey,
+        boolean_preferences_key, byte_array_preferences_key, double_preferences_key, empty_preferences,
+        float_preferences_key, int_preferences_key, long_preferences_key, mutable_preferences_of,
+        preferences_data_store, preferences_of, string_preferences_key, string_set_preferences_key,
+    };
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)
     #[cfg(feature = "notifications")]

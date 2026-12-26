@@ -13,6 +13,7 @@ library	kompoz_chiptextfield	chiptextfield	chiptextfield	1
 library	kompoz_coil	coil	coil	1
 library	kompoz_colorpicker	colorpicker	colorpicker	1
 library	kompoz_coroutines	core	-	0
+library	kompoz_datastore	datastore	datastore	1
 library	kompoz_datatable	datatable	datatable	1
 library	kompoz_filekit	filekit	filekit	1
 library	kompoz_fluent	fluent	fluent	1
@@ -1054,6 +1055,8 @@ catalog	CoroutineContext	kompoz_coroutines
 catalog	CoroutineScope	kompoz_coroutines
 catalog	CoroutineStart	kompoz_coroutines
 catalog	CorporateFare	kompoz_material_icons_extended
+catalog	CorruptionException	kompoz_datastore
+catalog	CorruptionHandler	kompoz_datastore
 catalog	Cottage	kompoz_material_icons_extended
 catalog	Countertops	kompoz_material_icons_extended
 catalog	CovariantBackStack	kompoz_navigation3
@@ -1142,10 +1145,14 @@ catalog	DashedShape	kompoz_vico
 catalog	DataArray	kompoz_material_icons_extended
 catalog	DataColumn	kompoz_datatable
 catalog	DataExploration	kompoz_material_icons_extended
+catalog	DataMigration	kompoz_datastore
 catalog	DataObject	kompoz_material_icons_extended
 catalog	DataSaverOff	kompoz_material_icons_extended
 catalog	DataSaverOn	kompoz_material_icons_extended
 catalog	DataSource	kompoz_coil
+catalog	DataStore	kompoz_datastore
+catalog	DataStoreError	kompoz_datastore
+catalog	DataStoreFactory	kompoz_datastore
 catalog	DataTable	kompoz_datatable
 catalog	DataTableDefaults	kompoz_datatable
 catalog	DataTableRows	kompoz_datatable
@@ -2480,6 +2487,7 @@ catalog	JpegOptions	kompoz_graphics
 catalog	JsCallback	kompoz_webview
 catalog	JsMessage	kompoz_webview
 catalog	JsonError	kompoz_webview
+catalog	JsonSerializer	kompoz_datastore
 catalog	JsonValue	kompoz_webview
 catalog	KClass	kompoz_lifecycle
 catalog	KLogSeverity	kompoz_webview
@@ -3215,6 +3223,7 @@ catalog	MutableEntry	kompoz_runtime
 catalog	MutableInteractionSource	kompoz_foundation
 catalog	MutableIntervalList	kompoz_foundation
 catalog	MutablePoint	kompoz_graphics
+catalog	MutablePreferences	kompoz_datastore
 catalog	MutableSharedFlow	kompoz_coroutines
 catalog	MutableSnapshot	kompoz_runtime
 catalog	MutableState	kompoz_runtime
@@ -3546,6 +3555,7 @@ catalog	P012	kompoz_graphics
 catalog	P016	kompoz_graphics
 catalog	PASSWORD_MANAGER_HINT	kompoz_ui
 catalog	POSITION_TICK_MS	kompoz_media_engine
+catalog	PREFERENCES_FILE_EXTENSION	kompoz_datastore
 catalog	PRELOAD_MS	kompoz_media_engine
 catalog	PREVIOUS_RESTARTS_AFTER_MS	kompoz_media_engine
 catalog	PRIMARY	kompoz_storage_volumes
@@ -3896,6 +3906,11 @@ catalog	Precision	kompoz_coil
 catalog	PrecisionManufacturing	kompoz_material_icons_extended
 catalog	PrecomposedSlotHandle	kompoz_ui
 catalog	PredictiveBackHandler	kompoz_ui
+catalog	PreferenceDataStoreFactory	kompoz_datastore
+catalog	PreferenceValue	kompoz_datastore
+catalog	Preferences	kompoz_datastore
+catalog	PreferencesSerializer	kompoz_datastore
+catalog	PreferencesValue	kompoz_datastore
 catalog	PrefetchRequestScope	kompoz_foundation
 catalog	PrefetchResultScope	kompoz_foundation
 catalog	PregnantWoman	kompoz_material_icons_extended
@@ -4120,6 +4135,7 @@ catalog	RepeatOn	kompoz_material_icons_extended
 catalog	RepeatOne	kompoz_material_icons_extended
 catalog	RepeatOneOn	kompoz_material_icons_extended
 catalog	RepeatableSpec	kompoz_animation
+catalog	ReplaceFileCorruptionHandler	kompoz_datastore
 catalog	Replay	kompoz_material_icons_extended
 catalog	Replay10	kompoz_material_icons_extended
 catalog	Replay30	kompoz_material_icons_extended
@@ -4381,6 +4397,7 @@ catalog	SdrCurve	kompoz_graphics
 catalog	SdrTarget	kompoz_video
 catalog	Sealed	kompoz_animation
 catalog	Sealed	kompoz_audio
+catalog	Sealed	kompoz_datastore
 catalog	Sealed	kompoz_foundation
 catalog	Sealed	kompoz_material3
 catalog	Search	kompoz_material_icons_core
@@ -4494,6 +4511,7 @@ catalog	SerialClass	kompoz_lifecycle
 catalog	SerialDescriptor	kompoz_runtime
 catalog	SerialElement	kompoz_runtime
 catalog	SerialKind	kompoz_runtime
+catalog	Serializer	kompoz_datastore
 catalog	SerializersModule	kompoz_lifecycle
 catalog	SerializersModuleBuilder	kompoz_lifecycle
 catalog	SeriesKey	kompoz_vico
@@ -6156,6 +6174,7 @@ catalog	asLifecycleOwner	kompoz_navigation
 catalog	asList	kompoz_mpv
 catalog	asList	kompoz_runtime
 catalog	asLong	kompoz_mpv
+catalog	asMap	kompoz_datastore
 catalog	asMap	kompoz_runtime
 catalog	asMillis	kompoz_runtime
 catalog	asModifierLocal	kompoz_ui
@@ -6383,6 +6402,7 @@ catalog	blurSpecWith	kompoz_ui
 catalog	blurXy	kompoz_ui
 catalog	blurXyWith	kompoz_ui
 catalog	bookmarkData	kompoz_filekit
+catalog	booleanPreferencesKey	kompoz_datastore
 catalog	booleanValue	kompoz_ui
 catalog	border	kompoz_foundation
 catalog	border	kompoz_material3
@@ -6467,6 +6487,7 @@ catalog	busName	kompoz_single_instance
 catalog	buttonColors	kompoz_material3
 catalog	buttonElevation	kompoz_material3
 catalog	byValue	kompoz_foundation
+catalog	byteArrayPreferencesKey	kompoz_datastore
 catalog	byteCount	kompoz_graphics
 catalog	bytes	kompoz_media_engine
 catalog	bytes	kompoz_text
@@ -6593,8 +6614,10 @@ catalog	cardElevation	kompoz_material3
 catalog	caretArea	kompoz_ui
 catalog	carouselItemDrawInfo	kompoz_material3
 catalog	carouselParallaxScrollEffect	kompoz_material3
+catalog	catch	kompoz_coroutines
 catalog	catchCancellation	kompoz_coroutines
 catalog	categoryIdentifier	kompoz_notifications
+catalog	cause	kompoz_datastore
 catalog	cause	kompoz_filekit
 catalog	cell	kompoz_datatable
 catalog	center	kompoz_graphics
@@ -6658,6 +6681,8 @@ catalog	claimOn	kompoz_single_instance
 catalog	clampDouble	kompoz_graphics
 catalog	clampInt	kompoz_graphics
 catalog	className	kompoz_navigation3
+catalog	cleanUp	kompoz_datastore
+catalog	clear	kompoz_datastore
 catalog	clear	kompoz_foundation
 catalog	clear	kompoz_graphics
 catalog	clear	kompoz_lifecycle
@@ -6926,6 +6951,7 @@ catalog	containerSize	kompoz_ui
 catalog	containerSizeLarge	kompoz_material3
 catalog	containerSizeMedium	kompoz_material3
 catalog	containerSound	kompoz_media_engine
+catalog	contains	kompoz_datastore
 catalog	contains	kompoz_graphics
 catalog	contains	kompoz_lifecycle
 catalog	contains	kompoz_navigation3
@@ -7196,8 +7222,12 @@ catalog	darkColorScheme	kompoz_material3
 catalog	darkPixel	kompoz_qr
 catalog	darkTheme	kompoz_wallpaper_colors
 catalog	data	kompoz_coil
+catalog	data	kompoz_datastore
 catalog	data	kompoz_jewel
 catalog	data	kompoz_qr
+catalog	dataStore	kompoz_datastore
+catalog	dataStoreDirectory	kompoz_datastore
+catalog	dataStoreFile	kompoz_datastore
 catalog	dataToJsonString	kompoz_webview
 catalog	dataUrl	kompoz_notifications
 catalog	dateFormatter	kompoz_material3
@@ -7303,6 +7333,7 @@ catalog	defaultSpringSpec	kompoz_animation
 catalog	defaultStatus	kompoz_ui
 catalog	defaultTransform	kompoz_coil
 catalog	defaultTransitionSpec	kompoz_navigation3
+catalog	defaultValue	kompoz_datastore
 catalog	defaultValue	kompoz_foundation
 catalog	defaultValue	kompoz_navigation
 catalog	defaultValue	kompoz_runtime
@@ -7466,6 +7497,7 @@ catalog	dolbyVisionRpuBytes	kompoz_video
 catalog	dolbyVisionT35	kompoz_video
 catalog	doubleClick	kompoz_test
 catalog	doubleClickWith	kompoz_test
+catalog	doublePreferencesKey	kompoz_datastore
 catalog	doubleTapMinTimeMillis	kompoz_ui
 catalog	doubleTapTimeoutMillis	kompoz_ui
 catalog	doubleValue	kompoz_lifecycle
@@ -7605,6 +7637,7 @@ catalog	dynamicOfT35	kompoz_media_engine
 catalog	dynamicTonalPalette	kompoz_ui
 catalog	e	kompoz_media_engine
 catalog	eac3	kompoz_media_engine
+catalog	edit	kompoz_datastore
 catalog	edit	kompoz_foundation
 catalog	editAsUser	kompoz_foundation
 catalog	editUntransformedTextAsUser	kompoz_foundation
@@ -7645,6 +7678,7 @@ catalog	emojiFamilies	kompoz_text
 catalog	empty	kompoz_graphics
 catalog	emptyCollection	kompoz_navigation
 catalog	emptyFlow	kompoz_coroutines
+catalog	emptyPreferences	kompoz_datastore
 catalog	emptyRequestExtras	kompoz_navigation3
 catalog	emsg	kompoz_media_engine
 catalog	emsgs	kompoz_media_engine
@@ -7926,10 +7960,12 @@ catalog	finishFragment	kompoz_media_smoothstreaming
 catalog	finishSegment	kompoz_media_engine
 catalog	finishVersion	kompoz_graphics
 catalog	finishedTimeNanos	kompoz_animation
+catalog	first	kompoz_coroutines
 catalog	first	kompoz_splitpane
 catalog	firstBaseline	kompoz_text
 catalog	firstInfo	kompoz_foundation
 catalog	firstOrCurrent	kompoz_text
+catalog	firstOrNull	kompoz_coroutines
 catalog	firstPaneProportion	kompoz_material3_adaptive
 catalog	firstPaneWidth	kompoz_material3_adaptive
 catalog	firstRect	kompoz_ui
@@ -7970,6 +8006,7 @@ catalog	flingDistance	kompoz_animation
 catalog	flingDuration	kompoz_animation
 catalog	flingInfo	kompoz_animation
 catalog	floatDecaySpec	kompoz_animation
+catalog	floatPreferencesKey	kompoz_datastore
 catalog	floatToHalf	kompoz_graphics
 catalog	floatValue	kompoz_lifecycle
 catalog	floatingScrollBehavior	kompoz_material3
@@ -8130,6 +8167,7 @@ catalog	geometry	kompoz_media_effect
 catalog	gestureState	kompoz_foundation
 catalog	get	kompoz_animation
 catalog	get	kompoz_coroutines
+catalog	get	kompoz_datastore
 catalog	get	kompoz_foundation
 catalog	get	kompoz_graphics
 catalog	get	kompoz_lifecycle
@@ -8504,6 +8542,7 @@ catalog	handle	kompoz_splitpane
 catalog	handle	kompoz_tray
 catalog	handle	kompoz_ui
 catalog	handle	kompoz_webview
+catalog	handleCorruption	kompoz_datastore
 catalog	handleDeepLink	kompoz_navigation
 catalog	handleDeepLinkUri	kompoz_navigation
 catalog	handleDragObserver	kompoz_foundation
@@ -8868,6 +8907,7 @@ catalog	install	kompoz_storage_volumes
 catalog	installMediaControl	kompoz_media_control
 catalog	installedIcon	kompoz_notifications
 catalog	instantiate	kompoz_navigation
+catalog	intPreferencesKey	kompoz_datastore
 catalog	intRect	kompoz_graphics
 catalog	intensity	kompoz_haptics
 catalog	intensityAt	kompoz_haptics
@@ -9013,6 +9053,7 @@ catalog	isConvex	kompoz_graphics
 catalog	isConvexCorner	kompoz_graphics
 catalog	isCopyAllowed	kompoz_foundation
 catalog	isCopyKeyEvent	kompoz_foundation
+catalog	isCorruption	kompoz_datastore
 catalog	isCtrlDown	kompoz_test
 catalog	isCtrlPressed	kompoz_ui
 catalog	isCursorInBounds	kompoz_ui
@@ -9052,6 +9093,7 @@ catalog	isEmojiModifierBase	kompoz_text
 catalog	isEmojiPresentation	kompoz_text
 catalog	isEmojiSequence	kompoz_text
 catalog	isEmpty	kompoz_coroutines
+catalog	isEmpty	kompoz_datastore
 catalog	isEmpty	kompoz_foundation
 catalog	isEmpty	kompoz_graphics
 catalog	isEmpty	kompoz_jewel
@@ -9153,6 +9195,7 @@ catalog	isInside	kompoz_material3
 catalog	isInstance	kompoz_lifecycle
 catalog	isInteractable	kompoz_material3_adaptive
 catalog	isIntrinsic	kompoz_ui
+catalog	isIoException	kompoz_datastore
 catalog	isKeyDown	kompoz_test
 catalog	isKeyFrame	kompoz_media_engine
 catalog	isKompozRootInScrollableContainer	kompoz_foundation
@@ -9480,6 +9523,7 @@ catalog	kompozable	kompoz_navigation
 catalog	kompozitionLocalOf	kompoz_runtime
 catalog	kompozitionLocalOfWithPolicy	kompoz_runtime
 catalog	kompozitionLocalWithComputedDefaultOf	kompoz_runtime
+catalog	kotlinClass	kompoz_datastore
 catalog	kotlinSimpleName	kompoz_lifecycle
 catalog	krKb	kompoz_video
 catalog	labF	kompoz_graphics
@@ -9571,6 +9615,7 @@ catalog	left	kompoz_test
 catalog	legacyTextFieldState	kompoz_foundation
 catalog	legacyTextInputAdapter	kompoz_foundation
 catalog	legend	kompoz_vico
+catalog	len	kompoz_datastore
 catalog	len	kompoz_foundation
 catalog	len	kompoz_media_engine
 catalog	len	kompoz_navigation
@@ -9700,6 +9745,7 @@ catalog	logicalRuns	kompoz_text
 catalog	logo	kompoz_qr
 catalog	longClick	kompoz_test
 catalog	longClickWith	kompoz_test
+catalog	longPreferencesKey	kompoz_datastore
 catalog	longPressDraggableHandle	kompoz_reorderable
 catalog	longPressTimeoutMillis	kompoz_ui
 catalog	look	kompoz_media_effect
@@ -9898,6 +9944,7 @@ catalog	mergedHistory	kompoz_navigationevent
 catalog	mergingEnabled	kompoz_ui
 catalog	message	kompoz_authentication
 catalog	message	kompoz_coroutines
+catalog	message	kompoz_datastore
 catalog	message	kompoz_filekit
 catalog	message	kompoz_material3
 catalog	message	kompoz_media_engine
@@ -9915,6 +9962,7 @@ catalog	metadataOf	kompoz_navigation3
 catalog	methodName	kompoz_webview
 catalog	metrics	kompoz_text
 catalog	micros	kompoz_media_engine
+catalog	migrate	kompoz_datastore
 catalog	mime	kompoz_media_engine
 catalog	mimeOf	kompoz_media_hls
 catalog	mimeType	kompoz_filekit
@@ -9950,6 +9998,7 @@ catalog	minimumSize	kompoz_scaling
 catalog	minimumTargetSize	kompoz_scaling
 catalog	minmax	kompoz_foundation
 catalog	minus	kompoz_navigation3
+catalog	minusAssign	kompoz_datastore
 catalog	minusKey	kompoz_coroutines
 catalog	minute	kompoz_material3
 catalog	minuteInput	kompoz_material3
@@ -10037,12 +10086,14 @@ catalog	mutableDoubleStateOf	kompoz_runtime
 catalog	mutableFloatStateOf	kompoz_runtime
 catalog	mutableIntStateOf	kompoz_runtime
 catalog	mutableLongStateOf	kompoz_runtime
+catalog	mutablePreferencesOf	kompoz_datastore
 catalog	mutableStateListOf	kompoz_runtime
 catalog	mutableStateMapOf	kompoz_runtime
 catalog	mutableStateOf	kompoz_runtime
 catalog	mutate	kompoz_animation
 catalog	mutateWith	kompoz_animation
 catalog	n	kompoz_graphics
+catalog	name	kompoz_datastore
 catalog	name	kompoz_filekit
 catalog	name	kompoz_gpu
 catalog	name	kompoz_graphics
@@ -10833,6 +10884,7 @@ catalog	plus	kompoz_animation
 catalog	plus	kompoz_coroutines
 catalog	plus	kompoz_foundation
 catalog	plus	kompoz_navigation3
+catalog	plusAssign	kompoz_datastore
 catalog	plusElement	kompoz_coroutines
 catalog	png	kompoz_notifications
 catalog	point	kompoz_vico
@@ -10920,6 +10972,9 @@ catalog	precomposeShared	kompoz_ui
 catalog	predefined	kompoz_haptics
 catalog	predictiveBackTransform	kompoz_material3
 catalog	preferEndFirstIntrinsicSize	kompoz_coil
+catalog	preferencesDataStore	kompoz_datastore
+catalog	preferencesDataStoreFile	kompoz_datastore
+catalog	preferencesOf	kompoz_datastore
 catalog	preferredFrameRate	kompoz_ui
 catalog	preferredFrameRateCategory	kompoz_ui
 catalog	preferredHeight	kompoz_material3_adaptive
@@ -11079,6 +11134,7 @@ catalog	put	kompoz_navigation
 catalog	put	kompoz_navigation3
 catalog	put	kompoz_runtime
 catalog	put	kompoz_text
+catalog	putAll	kompoz_datastore
 catalog	putAll	kompoz_lifecycle
 catalog	putAll	kompoz_runtime
 catalog	putBoolean	kompoz_lifecycle
@@ -11156,6 +11212,7 @@ catalog	readBack	kompoz_ui
 catalog	readBytes	kompoz_filekit
 catalog	readExif	kompoz_graphics
 catalog	readFiles	kompoz_ui
+catalog	readFrom	kompoz_datastore
 catalog	readIccProfile	kompoz_graphics
 catalog	readImage	kompoz_ui
 catalog	readOnly	kompoz_foundation
@@ -11391,6 +11448,7 @@ catalog	rememberWebViewStateWithHTMLFile	kompoz_webview
 catalog	rememberWideNavigationRailState	kompoz_material3
 catalog	rememberWindowState	kompoz_ui
 catalog	rememberZoomableState	kompoz_zoomable
+catalog	remove	kompoz_datastore
 catalog	remove	kompoz_foundation
 catalog	remove	kompoz_lifecycle
 catalog	remove	kompoz_media_engine
@@ -11970,6 +12028,7 @@ catalog	sessionState	kompoz_ui
 catalog	sessionTextLayout	kompoz_ui
 catalog	sessions	kompoz_media_engine
 catalog	set	kompoz_animation
+catalog	set	kompoz_datastore
 catalog	set	kompoz_foundation
 catalog	set	kompoz_graphics
 catalog	set	kompoz_lifecycle
@@ -12643,6 +12702,7 @@ catalog	shouldClip	kompoz_foundation
 catalog	shouldKeepEnabledForOngoingAnimation	kompoz_animation
 catalog	shouldLaunchSingleTop	kompoz_navigation
 catalog	shouldMergeDescendantSemantics	kompoz_ui
+catalog	shouldMigrate	kompoz_datastore
 catalog	shouldPause	kompoz_runtime
 catalog	shouldPerformHaptics	kompoz_foundation
 catalog	shouldPopUpToSaveState	kompoz_navigation
@@ -12921,8 +12981,10 @@ catalog	stretchableSpaces	kompoz_text
 catalog	string	kompoz_secrets
 catalog	stringArrayResource	kompoz_resources
 catalog	stringArrayResourceById	kompoz_resources
+catalog	stringPreferencesKey	kompoz_datastore
 catalog	stringResource	kompoz_resources
 catalog	stringResourceById	kompoz_resources
+catalog	stringSetPreferencesKey	kompoz_datastore
 catalog	strings	kompoz_ui
 catalog	stripeColor	kompoz_motion
 catalog	strokeColor	kompoz_ratingbar
@@ -12970,6 +13032,7 @@ catalog	supported	kompoz_tray
 catalog	supportingContentColor	kompoz_material3
 catalog	supportingTextColor	kompoz_material3
 catalog	supports	kompoz_haptics
+catalog	suppressed	kompoz_datastore
 catalog	surface	kompoz_graphics
 catalog	surfaceBright	kompoz_graphics
 catalog	surfaceColorAtElevation	kompoz_material3
@@ -13136,6 +13199,7 @@ catalog	then	kompoz_video
 catalog	thenAligned	kompoz_foundation
 catalog	thenAlignedBy	kompoz_foundation
 catalog	thenElement	kompoz_ui
+catalog	throw	kompoz_datastore
 catalog	throwIfNotValidTransform	kompoz_foundation
 catalog	thumbColor	kompoz_material3
 catalog	tickFractions	kompoz_material3
@@ -13156,6 +13220,7 @@ catalog	title	kompoz_ui
 catalog	titleChanged	kompoz_webview
 catalog	titleContentColor	kompoz_material3
 catalog	titleOr	kompoz_filekit
+catalog	to	kompoz_datastore
 catalog	to	kompoz_folder_watch
 catalog	to	kompoz_ui
 catalog	toAnimationState	kompoz_animation
@@ -13199,6 +13264,7 @@ catalog	toMarkdown	kompoz_richtext
 catalog	toMatrix	kompoz_media_effect
 catalog	toMediaItem	kompoz_media_session
 catalog	toMpvString	kompoz_mpv
+catalog	toMutablePreferences	kompoz_datastore
 catalog	toNavValue	kompoz_navigation
 catalog	toNavigationEvent	kompoz_ui
 catalog	toNfc	kompoz_text
@@ -13209,6 +13275,7 @@ catalog	toPath	kompoz_graphics
 catalog	toPathInto	kompoz_graphics
 catalog	toPathWith	kompoz_material3
 catalog	toPixelMap	kompoz_graphics
+catalog	toPreferences	kompoz_datastore
 catalog	toPx	kompoz_graphics
 catalog	toRadians	kompoz_graphics
 catalog	toRect	kompoz_graphics
@@ -13393,6 +13460,7 @@ catalog	tripleClickWith	kompoz_test
 catalog	tryAwaitRelease	kompoz_foundation
 catalog	tryBuild	kompoz_audio
 catalog	tryCommandAsync	kompoz_mpv
+catalog	tryEdit	kompoz_datastore
 catalog	tryEmit	kompoz_coroutines
 catalog	tryEmit	kompoz_foundation
 catalog	tryLock	kompoz_coroutines
@@ -13403,6 +13471,7 @@ catalog	tryReceive	kompoz_coroutines
 catalog	trySend	kompoz_coroutines
 catalog	tryTake	kompoz_ui
 catalog	tryUpdate	kompoz_vico
+catalog	tryUpdateData	kompoz_datastore
 catalog	tryWith	kompoz_runtime
 catalog	tween	kompoz_animation
 catalog	type	kompoz_material3_adaptive
@@ -13472,6 +13541,7 @@ catalog	updateBounds	kompoz_shimmer
 catalog	updateChartRanges	kompoz_vico
 catalog	updateClipboardEntry	kompoz_foundation
 catalog	updateCurrentPage	kompoz_foundation
+catalog	updateData	kompoz_datastore
 catalog	updateDimensions	kompoz_vico
 catalog	updateFrom	kompoz_ui
 catalog	updateHandleDragging	kompoz_foundation
@@ -13532,6 +13602,7 @@ catalog	v	kompoz_media_engine
 catalog	validatingEmptyOffsetMappingIdentity	kompoz_foundation
 catalog	value	kompoz_animation
 catalog	value	kompoz_coroutines
+catalog	value	kompoz_datastore
 catalog	value	kompoz_foundation
 catalog	value	kompoz_graphics
 catalog	value	kompoz_lifecycle
@@ -13833,6 +13904,7 @@ catalog	write	kompoz_webview
 catalog	writeAudio	kompoz_media_engine
 catalog	writeMpd	kompoz_media_dash
 catalog	writeString	kompoz_filekit
+catalog	writeTo	kompoz_datastore
 catalog	writeToState	kompoz_navigation
 catalog	writeVideo	kompoz_media_engine
 catalog	written	kompoz_runtime

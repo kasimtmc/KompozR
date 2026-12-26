@@ -65,6 +65,7 @@ const CHAPTERS: &[(&str, &str, &str, &str)] = &[
     ("media-streaming", "10-platform-services.md", "Android's media engines", "Android'in medya motorları"),
     ("media-control", "10-platform-services.md", "Android's media engines", "Android'in medya motorları"),
     ("secrets", "10-platform-services.md", "The secret store", "Gizli bilgi deposu"),
+    ("datastore", "10-platform-services.md", "Settings and data: DataStore", "Ayarlar ve veriler: DataStore"),
     (
         "folder-watch",
         "10-platform-services.md",

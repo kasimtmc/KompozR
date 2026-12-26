@@ -49,6 +49,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`media-streaming`](#media-streaming) | `kompoz-media-hls`, `kompoz-media-dash`, `kompoz-media-smoothstreaming` | `kompoz::media_hls`, `kompoz::media_dash`, `kompoz::media_smoothstreaming` | `dev.kompozr.media.hls`, `dev.kompozr.media.dash`, `dev.kompozr.media.smoothstreaming` | `media`, `media-exoplayer` |
 | [`media-control`](#media-control) | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
 | [`secrets`](#secrets) | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
+| [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`authentication`](#authentication) | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
@@ -184,7 +185,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 
 ## `full`
 
-`full` is a group, not a library: it turns on every library but `test`, and these extra features: `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `media-codecs`.
+`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `media-codecs`.
 
 ## The libraries
 
@@ -813,6 +814,21 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **In `kompoz::prelude`:** these names: `SecretStore`, `SecretStoreError`
 - **Public submodules:** `linux` (`kompoz::secrets::linux`, `dev.kompozr.secrets.linux`; only where `target_os = "linux"`)
 - **Android:** Gradle module `:kompoz-secrets` (`android/`); namespace `dev.kompozr.secrets`; lowest SDK 29; compiled against SDK 36
+
+### `datastore`
+
+- **Its extra features:**
+  - `datastore-serde`: turns on `kompoz-datastore`'s feature `serde`; turns on `datastore`
+- **Guide:** [10. Platform services: Settings and data: DataStore](guide/en/10-platform-services.md#settings-and-data-datastore)
+
+#### kompoz-datastore
+
+*KompozR's app settings and data store (Jetpack DataStore's counterpart: Preferences DataStore, a typed DataStore<T> with its Serializer), a KompozR library: atomic writes off the UI thread, DataStore's own preferences file format, the app's files by its id on every platform*
+
+- Rust `kompoz::datastore` · Kotlin `dev.kompozr.datastore`
+- **Counterpart:** Jetpack DataStore
+- **In `kompoz::prelude`:** these names: `DataStore`, `DataStoreFactory`, `MutablePreferences`, `PreferenceDataStoreFactory`, `Preferences`, `PreferencesKey`, `boolean_preferences_key`, `byte_array_preferences_key`, `double_preferences_key`, `empty_preferences`, `float_preferences_key`, `int_preferences_key`, `long_preferences_key`, `mutable_preferences_of`, `preferences_data_store`, `preferences_of`, `string_preferences_key`, `string_set_preferences_key`
+- **Web:** its JavaScript module `src/web/datastore.js`
 
 ### `folder-watch`
 
