@@ -514,6 +514,16 @@ jobs:
         run: |
           export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
           cargo test -p kompoz-platform --test app_core
+      # (stage 20) A single instance on the headless platform: two headless launches of one app in one group
+      # (KOMPOZ_HEADLESS_SINGLE_INSTANCE), the later one handing its command line and directory to the first; each
+      # starts the app's renderer, which the linux job has no device for (skipped there).
+      - name: kompoz-single-instance's headless handover (Vulkan on lavapipe, validated)
+        env:
+          KOMPOZ_GPU_REQUIRED: "1"
+          KOMPOZ_GPU_VALIDATION: "1"
+        run: |
+          export VK_DRIVER_FILES="$(ls /usr/share/vulkan/icd.d/lvp_icd*.json | head -n 1)"
+          cargo test -p kompoz-single-instance --test headless
       # (stage 17 V6d) The video player's surface drawn by the app core: an upright phone's picture in the page and
       # fullscreen, its shape kept (an anamorphic video's frames), Crop filling the screen.
       - name: The video surface's pictures (Vulkan on lavapipe, validated)

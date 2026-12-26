@@ -293,13 +293,15 @@ const WINDOWS_CLEAR_DESKTOP: &str = "scripts/windows-clear-desktop.ps1";
 /// The crates with shaders of their own (`shaders/*.slang`, compiled by `cargo xtask shaders`): the renderer's and
 /// the video plug-in's.
 pub(crate) const SHADER_CRATES: &[&str] = &["kompoz-gpu", "kompoz-video"];
-/// The gpu job's: the renderer's and the video plug-in's goldens, the app core and the video surface, the Counters'
-/// and the showcase's headless runs (the showcase shows every library: its pages against their approved pictures).
+/// The gpu job's: the renderer's and the video plug-in's goldens, the app core, the single instance's headless
+/// handover and the video surface, the Counters' and the showcase's headless runs (the showcase shows every library:
+/// its pages against their approved pictures).
 const GPU: &[&str] = &[
     "kompoz-gpu",
     "kompoz-gpu-gles",
     "kompoz-video",
     "kompoz-platform",
+    "kompoz-single-instance",
     "kompoz-media-player",
     "counter",
     "counter-kotlin",
