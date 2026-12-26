@@ -6,7 +6,9 @@
 
 use super::demux::{Demuxed, VideoDemuxer};
 use super::presenter::{PresentationClock, PresenterEvent, SoftwareVideo};
-use super::sound::{MediaClock, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundOutput, SoundTiming};
+use super::sound::{
+    MediaClock, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming,
+};
 use super::{SoftwareVideoDecoder, VideoCodec};
 use crate::audio::{AudioEffects, SilenceSkipper};
 use crate::engine::{
@@ -345,9 +347,11 @@ fn start_sound(
         let s = lock(shared);
         let (opener, uri, headers) = s.reopen.clone()?;
         let stream = s.info.as_ref()?.sound.iter().find(|t| t.id == id)?.clone();
-        (opener, uri, headers, (stream, s.output.clone()))
+        // (the player's settings from the sound's first sample: its decoding starts at once)
+        let settings = SoundSettings { volume: s.volume, speed: s.rate, keep_pitch: s.keep_pitch };
+        (opener, uri, headers, (stream, s.output.clone(), settings))
     };
-    let (stream, output) = stream;
+    let (stream, output, settings) = stream;
     let codec = stream.codec.filter(|c| c.decodes())?;
     let source = opener(&uri, &headers)?;
     let demuxer = VideoDemuxer::open_sound(source, id)?;
@@ -401,6 +405,7 @@ fn start_sound(
         Arc::clone(effects),
         Arc::clone(skipper),
         output,
+        settings,
         Box::new(events),
     ));
     if at_us > 0 {

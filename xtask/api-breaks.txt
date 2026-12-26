@@ -52,3 +52,4 @@ changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same
 changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
 changed kompoz_runtime::structural_equality_policy not a break: made a `const fn` (stage 20), callable as before and now in a `static` too (a local made with a policy)
 changed kompoz_runtime::never_equal_policy the same: a `const fn` (stage 20)
+changed **::software_video::sound::SoftwareSound::start a sound starts with the player's settings (stage 20): a `SoundSettings` argument (volume, speed, pitch kept), so that what its decoding fills the feed with before the first set_volume/set_speed already has them
