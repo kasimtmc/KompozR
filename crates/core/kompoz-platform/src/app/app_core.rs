@@ -2327,7 +2327,10 @@ impl<P: Platform> AppCore<P> {
     fn step_script(&mut self) -> Option<String> {
         let px = self.scale; // (a script's positions are dp)
         let dp = |p: Offset| Offset::new(p.x * px, p.y * px);
-        let clock = self.script.clock;
+        // (Its input at the time its frames are on: the virtual clock's, or in real time now — never the last
+        // frame's, which in real time may be long past: a double click's two clicks a sleep apart would come at
+        // once.)
+        let clock = self.event_time(-1);
         if self.script.swipe_step < self.script.swipe_frames {
             let s = &mut self.script;
             s.swipe_step += 1;
@@ -2391,6 +2394,8 @@ impl<P: Platform> AppCore<P> {
                 self.script_out.push((String::new(), line));
                 continue;
             }
+            // (each command's at the time it runs: after a `realtime` in the same step, the real one)
+            let clock = self.event_time(-1);
             let host = self.host.as_ref()?;
             // (stage 19) A mouse's command with modifier keys held: held for it alone, a click the mouse's.
             let (command, held) = match command {
@@ -2402,9 +2407,9 @@ impl<P: Platform> AppCore<P> {
             }
             match command {
                 Command::Click(p) if held.is_some() => {
-                    host.pointer_move(dp(p), -1, 0);
-                    host.mouse_button(dp(p), -1, PointerButton::Primary, true);
-                    host.mouse_button(dp(p), -1, PointerButton::Primary, false);
+                    host.pointer_move(dp(p), clock, 0);
+                    host.mouse_button(dp(p), clock, PointerButton::Primary, true);
+                    host.mouse_button(dp(p), clock, PointerButton::Primary, false);
                 }
                 Command::Wait(frames) => {
                     self.script.wait_frames = frames;
@@ -2421,17 +2426,17 @@ impl<P: Platform> AppCore<P> {
                     return None;
                 }
                 Command::Click(p) => {
-                    host.pointer_move(dp(p), -1, 0);
-                    host.pointer_down(dp(p), -1, 0, PointerType::Touch);
-                    host.pointer_up(dp(p), -1, 0);
+                    host.pointer_move(dp(p), clock, 0);
+                    host.pointer_down(dp(p), clock, 0, PointerType::Touch);
+                    host.pointer_up(dp(p), clock, 0);
                 }
                 Command::RightClick(p) => {
-                    host.mouse_button(dp(p), -1, PointerButton::Secondary, true);
-                    host.mouse_button(dp(p), -1, PointerButton::Secondary, false);
+                    host.mouse_button(dp(p), clock, PointerButton::Secondary, true);
+                    host.mouse_button(dp(p), clock, PointerButton::Secondary, false);
                 }
                 Command::MiddleClick(p) => {
-                    host.mouse_button(dp(p), -1, PointerButton::Tertiary, true);
-                    host.mouse_button(dp(p), -1, PointerButton::Tertiary, false);
+                    host.mouse_button(dp(p), clock, PointerButton::Tertiary, true);
+                    host.mouse_button(dp(p), clock, PointerButton::Tertiary, false);
                 }
                 // A press held across waits (a long press).
                 Command::Down(p) => {
@@ -2441,7 +2446,7 @@ impl<P: Platform> AppCore<P> {
                     host.pointer_up(dp(p), clock, 0);
                 }
                 Command::Move(p) => {
-                    host.pointer_move(dp(p), -1, 0);
+                    host.pointer_move(dp(p), clock, 0);
                 }
                 // Several fingers.
                 Command::FingerDown(id, p) => {
@@ -2455,11 +2460,11 @@ impl<P: Platform> AppCore<P> {
                 }
                 Command::Drag { from, to, mouse } => {
                     let r#type = if mouse { PointerType::Mouse } else { PointerType::Touch };
-                    host.pointer_down(dp(from), -1, 0, r#type);
+                    host.pointer_down(dp(from), clock, 0, r#type);
                     for i in 1..=10 {
-                        host.pointer_move(dp(from + (to - from) * (i as f32 / 10.0)), -1, 0);
+                        host.pointer_move(dp(from + (to - from) * (i as f32 / 10.0)), clock, 0);
                     }
-                    host.pointer_up(dp(to), -1, 0);
+                    host.pointer_up(dp(to), clock, 0);
                 }
                 Command::Swipe { from, to, frames } => {
                     let s = &mut self.script;
@@ -2631,6 +2636,21 @@ impl<P: Platform> AppCore<P> {
     /// app's windows' frames follow ([`set_virtual_clock`](AppCore::set_virtual_clock)).
     pub fn virtual_time(&self) -> Option<i64> {
         (self.script.running() && !self.script.realtime).then_some(self.script.clock)
+    }
+
+    /// Whether its script goes on in real time (its `realtime`).
+    pub fn script_real_time(&self) -> bool {
+        self.script.realtime
+    }
+
+    /// (stage 20) The app's script went on in real time (its `realtime`): what it hands this window from there runs
+    /// in real time too — its input at the time it runs, its frames paced as without a script —, never back on the
+    /// window's script's own virtual clock.
+    pub fn set_script_real_time(&mut self) {
+        if !self.script.realtime {
+            self.script.realtime = true;
+            self.clock_offset = self.clock_offset.max(self.script.clock - self.platform.now()); // (never back)
+        }
     }
 
     /// A window's frames at the app's script's virtual times (none: its own clock again).

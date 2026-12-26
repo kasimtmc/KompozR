@@ -787,6 +787,66 @@ fn a_single_window_application_ends_with_its_window() {
     assert!(shared.window_titled("Solo").is_none());
 }
 
+#[kompozable]
+fn DoubleClickable(seen: Seen) {
+    let (single, double, long) = (seen.clone(), seen.clone(), seen.clone());
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White).combined_clickable(
+            on_long_click = Some(Rc::new(move || long.borrow_mut().push("long".into()))),
+            on_double_click = Some(Rc::new(move || double.borrow_mut().push("double".into()))),
+            on_click = move || single.borrow_mut().push("click".into()),
+        ),
+        content = || {},
+    );
+}
+
+/// (stage 20) An app of windows' script in real time (`realtime`, the app's command) clicking a double-clickable in
+/// its window (a file manager's item, with a long click too): a click once the double tap's timeout passed; two
+/// clicks 100 ms apart a double click, 500 ms apart two clicks — the window's commands in real time too (before,
+/// it took what the app handed it on its own script's virtual clock, its clicks at its last frame's time).
+fn a_realtime_scripts_click_in_a_window_is_a_click() {
+    let clicks = |script: &str| -> Vec<String> {
+        let seen: Seen = Rc::default();
+        let s = seen.clone();
+        let content = kompoz_platform::app::single_window_content(
+            WindowState::new(
+                WindowPlacement::Floating,
+                false,
+                WindowPosition::PlatformDefault,
+                DpSize(Dp(200.0), Dp(200.0)),
+            ),
+            true,
+            "Files".to_string(),
+            None,
+            false,
+            false,
+            true,
+            true,
+            true,
+            false,
+            Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+            Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
+            Rc::new(move |_: &SingleWindowApplicationScope| {
+                let s = s.clone();
+                kompozable_block!({
+                    DoubleClickable(s.clone());
+                });
+            }),
+        );
+        run(AppContent::Application(Rc::new(content)), script, &[]);
+        let seen = seen.borrow().clone();
+        seen
+    };
+    assert_eq!(clicks("wait 3; click 70 70; wait 30; quit"), ["click"], "virtual time");
+    assert_eq!(clicks("wait 3; realtime; click 70 70; wait 40; quit"), ["click"], "real time");
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 600; quit"), ["click"], "real time, idle");
+    assert_eq!(clicks("wait 3; realtime; sleep 500; click 70 70; wait 40; quit"), ["click"], "after a while");
+    // (each click at the time it runs: before, the window's were at the last frame's time — its virtual clock's
+    // from before `realtime` —, the two of them seconds apart on the double tap's clock)
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 100; click 70 70; sleep 600; quit"), ["double"]);
+    assert_eq!(clicks("wait 3; realtime; click 70 70; sleep 500; click 70 70; sleep 600; quit"), ["click", "click"]);
+}
+
 /// On a display a window frames at its own pace (at the compositor's beat), the app's root as often as it likes:
 /// a script's shot handed on to the window with the app's `quit` after it — `shot x.png; quit`, in one step of the
 /// root's — is taken all the same; the app ends after it (the root's `quit` waits for its windows' scripts).
@@ -940,6 +1000,7 @@ fn main() {
         }
     }
     let tests: &[(&str, fn())] = &[
+        ("a_realtime_scripts_click_in_a_window_is_a_click", a_realtime_scripts_click_in_a_window_is_a_click),
         (
             "a_window_opens_draws_with_the_callers_locals_and_closes",
             a_window_opens_draws_with_the_callers_locals_and_closes,
