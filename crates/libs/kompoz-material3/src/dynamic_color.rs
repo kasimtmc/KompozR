@@ -5,7 +5,8 @@
 //! 1.6's `Cam.toColor`), in a scheme of Compose's mapping (`dynamicLightColorScheme31`). Where the system gives no
 //! palette the scheme is Material's baseline. The wallpaper's own palettes ([`LocalWallpaperTonalPalette`], where
 //! the app has the kompoz-wallpaper-colors library — the umbrella's `wallpaper-colors` feature — and it reads the
-//! wallpaper) make schemes of their own the same way; without the library they are the baseline's.
+//! wallpaper) make schemes of their own the same way; without them (no library, no wallpaper read) the wallpaper
+//! schemes fall back to the system's colors' schemes, and to the baseline where the system gives none either.
 //!
 //! On Android the host's palettes are the system's `system_accent1_*` … `system_neutral2_*` colors (Android 12's), so
 //! every Android version gets the Android 12 mapping: Android 14's own scheme colors (`system_primary_light`, …:
@@ -55,23 +56,27 @@ pub fn dynamic_dark_color_scheme_of(palette: &DynamicTonalPalette) -> ColorSchem
 }
 
 /// Material's light scheme of the wallpaper's colors: from the host's wallpaper palette
-/// ([`LocalWallpaperTonalPalette`]), the baseline where it has none ([`is_wallpaper_color_available`]).
+/// ([`LocalWallpaperTonalPalette`]); where it has none ([`is_wallpaper_color_available`]: no library, no wallpaper
+/// read, its picture missing or unreadable), the system's colors' scheme ([`dynamic_light_color_scheme`]: the
+/// accent's), and Material's baseline where the system has none either.
 pub fn wallpaper_light_color_scheme() -> ColorScheme {
     match LocalWallpaperTonalPalette.current() {
         Some(p) => dynamic_light_color_scheme_of(&p),
-        None => light_color_scheme(),
+        None => dynamic_light_color_scheme(),
     }
 }
 
-/// Material's dark scheme of the wallpaper's colors, the baseline's where the host has none.
+/// Material's dark scheme of the wallpaper's colors; where the host has none, the system's colors'
+/// ([`dynamic_dark_color_scheme`]), and the baseline's where it has none either.
 pub fn wallpaper_dark_color_scheme() -> ColorScheme {
     match LocalWallpaperTonalPalette.current() {
         Some(p) => dynamic_dark_color_scheme_of(&p),
-        None => dark_color_scheme(),
+        None => dynamic_dark_color_scheme(),
     }
 }
 
-/// Whether the host has the wallpaper's palette (never without the kompoz-wallpaper-colors library).
+/// Whether the host has the wallpaper's palette itself (never without the kompoz-wallpaper-colors library): the
+/// wallpaper schemes are the wallpaper's, not the system's colors' or the baseline they fall back to.
 pub fn is_wallpaper_color_available() -> bool {
     LocalWallpaperTonalPalette.current().is_some()
 }

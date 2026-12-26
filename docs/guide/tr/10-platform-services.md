@@ -225,7 +225,9 @@ kâğıdının kendi renkleri `kompoz-wallpaper-colors`'tır (`wallpaper-colors`
 (Gradle modülü `:kompoz-wallpaper-colors`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
 ailesinin ayarları) ve Windows'unki (her ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
 `LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
-kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı temel şemasıdır. Resim içinde
+kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına
+(`dynamicLightColorScheme()` / `dynamicDarkColorScheme()`), sistemin vurgu rengi de yoksa temel şemasına döner —
+duvar kâğıdının resmi kayıp ya da okunamıyorken de öyle (kütüphane bunu her resim için bir kez günlüğe yazar). Resim içinde
 resim `kompoz-pip`'tir (`pip` özelliği): Android'in sistem penceresi (Gradle modülü `:kompoz-pip`), masaüstlerinin
 KompozR denetimli küçük penceresi ve tarayıcının Document Picture-in-Picture'ı; kompoz-platform'un `picture-in-picture`
 özelliğini açar, bu yüzden onsuz bir uygulama masaüstlerinin resim içinde resminden hiçbir şey derlemez, orada da
