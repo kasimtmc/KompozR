@@ -7,6 +7,7 @@
 
 pub mod builder;
 pub mod modifier;
+pub(crate) mod process_text;
 pub mod provider;
 
 pub use builder::TextContextMenuBuilderScope;
@@ -30,6 +31,10 @@ pub enum TextContextMenuKey {
     Autofill,
     /// A separator's.
     Separator,
+    /// (stage 20) Another app's text action the platform offers, the `n`th it lists (Compose's Android
+    /// ProcessTextKey: Android's `ACTION_PROCESS_TEXT` activities — Translate, a dictionary's, …), to filter them
+    /// by.
+    ProcessText(u32),
     /// An app's own item's.
     Other(Rc<str>),
 }

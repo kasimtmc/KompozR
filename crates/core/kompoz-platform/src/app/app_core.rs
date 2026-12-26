@@ -1619,6 +1619,7 @@ impl<P: Platform> AppCore<P> {
             }
             Event::MenuBarHostChanged => self.applied.menu_bar = None, // (shown again at the next sync)
             Event::ContextMenuClosed { id, picked } => host.platform_context_menu_closed(*id, picked.as_deref()),
+            Event::ProcessTextResult { id, text } => host.process_text_result(*id, text.clone()),
             Event::CloseRequest => match &self.kind {
                 Kind::Main => self.quit = true,
                 Kind::Window(r) => r.clone().close_requested(),
@@ -3458,6 +3459,22 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn dismiss_context_menu(&self, id: u64) {
         self.context_menus.borrow_mut().asked.push(ContextMenuAsk::Dismiss(id));
+    }
+    // (the platform's own, as asked: its result an `Event::ProcessTextResult`)
+    fn context_menu_content_color(&self, style: PlatformContextMenuStyle) -> Option<kompoz_graphics::Color> {
+        self.platform.context_menu_content_color(style)
+    }
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        self.platform.process_text_actions()
+    }
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        self.platform.process_text(id, action, text, editable)
     }
     /// The platform's own drag of a drag within the app that left the window; while it runs, the window is told
     /// the app's own MIME types as it comes back over it.

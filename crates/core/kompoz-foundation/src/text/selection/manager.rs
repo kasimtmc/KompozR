@@ -19,6 +19,7 @@ use crate::text::context_menu::modifier::{
     add_text_context_menu_components_with_localization, show_text_context_menu_on_secondary_click,
     text_context_menu_toolbar_handler, translate_root_to_destination,
 };
+use crate::text::context_menu::process_text::{ProcessTextTarget, add_process_text_components};
 use crate::text::context_menu::{
     TextContextMenuComponent, TextContextMenuData, TextContextMenuItems, TextContextMenuKey, TextContextMenuSession,
 };
@@ -1258,6 +1259,12 @@ impl SelectionManager {
     /// The new text context menu's items of a selection container (Compose's desktop
     /// `addSelectionContainerTextContextMenuComponents`): copy and select all, between separators.
     fn add_context_menu_components(&self, modifier: Modifier) -> Modifier {
+        // (other apps' text actions after these, on the selected text: read-only)
+        let selected = self.this.clone();
+        let modifier = add_process_text_components(modifier, move || {
+            let selected_text = selected.upgrade()?.get_selected_text()?.text().to_string();
+            Some(ProcessTextTarget { selected_text, editable: false, replace: Rc::new(|_| {}) })
+        });
         let this = self.this.clone();
         add_text_context_menu_components_with_localization(modifier, move |scope, strings| {
             let Some(m) = this.upgrade() else { return };

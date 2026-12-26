@@ -350,8 +350,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   her öğesini, uygulamanın kendi öğelerini de gösteren yüzen araç çubuğudur ("Platformun kendi bağlam menüleri"ne
   bakın); web'de yalnızca standart öğeleri (kes, kopyala, yapıştır, tümünü seç, otomatik doldur) gösteren sayfanın
   metin araç çubuğudur: uygulamanın kendi öğeleri orada açılır menüde ya da `LocalTextContextMenuToolbarProvider`
-  olarak verdiği kendi araç çubuğunda görünür. Öğelerin baştaki simgeleri Android'in araç çubuğunda gösterilmez
-  (sırasında yazıları gösterir).
+  olarak verdiği kendi araç çubuğunda görünür. Bir öğenin baştaki simgesi (bir kompozable) Android'in araç çubuğu için
+  onun yazı renginde çizilir ve Android'in simge gösterdiği yerde görünür: taşma panelinde öğenin yazısının yanında,
+  sırasında değil (Android orada yalnızca kendi akıllı eyleminin simgesini gösterir). Android'de başka uygulamaların
+  metin eylemleri (`ACTION_PROCESS_TEXT`: Çevir, bir sözlüğünki) Compose 1.8'den beri olduğu gibi, akıllı seçim
+  açıkken metnin kendi öğelerinin ardından menülerinde yer alır; öteki platformlarda yoktur.
 - Akıllı seçim her platformda KompozR'ın kendisinindir: URL'leri, e-posta adreslerini ve telefon numaralarını bulur,
   Android'in TextClassifier varlıklarını (adresler, tarihler, uçuş numaraları) bulmaz ve menüde bir varlığın
   eylemlerini (ara, haritada aç) sunmaz.
@@ -1605,6 +1608,13 @@ köşeleri düzdür.
   (bir masaüstü portalı ya da bir araç takımının menüsü masaüstününkini değil kendi görünüşünü çizerdi; orada dürüst
   olan uygulamanın kendi menüsüdür). Başsız platform onları yalnızca `KOMPOZ_HEADLESS_CONTEXT_MENUS` öyle derse
   gösterir.
+- İç içe menüler: en içteki açılır. Bir basışın uzun basışında hangi işleyicinin davranacağı KompozR'ın kendi
+  kuralıdır (`PointerInputChange.claimLongPress`/`claimLongPressForMenu`, Compose'da yok); basış inerken, basış
+  tüketilmeden alınır (tüketmek bir üst öğenin tıklamasını da alırdı): bir menü onda yalnızca içindeki hiçbir menü ya
+  da uzun basış işleyicisi onu almadıysa açılır (bir uzun tıklama, `detectTapGestures`'ın `onLongPress`'i, uzun
+  basıştan sonraki bir sürükleme, bir metnin seçimi); bu işleyiciler onu yalnızca içlerindeki bir menüye bırakır,
+  yoksa Compose'daki gibi birlikte davranırlar. Bir ipucunun uzun basışı (Material'ın) yalnızca ipucunu gösterir,
+  hiçbirini almaz: bir ipucunun çapasının çevresindeki menü onunla birlikte açılır.
 - Windows: pencerenin bir açılır menüsü (`TrackPopupMenuEx`), Windows'un menüleri gibi kipli (gösterilirken uygulama
   bir zamanlayıcıyla adım atmayı sürdürür); koyu teması sistemin temasını uxtheme'in belgelenmemiş
   `SetPreferredAppMode`/`FlushMenuThemes` işlevleriyle izler (Windows 10 1903'ten itibaren; öncekiler açık). Radyo
@@ -1615,11 +1625,22 @@ köşeleri düzdür.
   kapatır); bir öğenin seçilmesi yalnızca elle.
 - Android: yüzen araç çubuğu (yüzen bir `ActionMode`, Android 6'dan itibaren). Alt menüsü yoktur: araç çubuğu bir alt
   menünün öğelerini onun yerinde, ötekilerin arasında listeler; işaret göstermez (bir onay kutusu ya da radyo öğesi
-  orada düz bir öğedir) ve devre dışı öğeleri dışarıda bırakır; simgeler araç çubuğunun gösterdiği gibi görünür. Yeri, Android'in yerleştirdiği
-  gibi çapanın üstüdür (yer yoksa altı). Menü olarak ekranın başka bir yerine dokunulduğunda (o dokunuş dışarıda
-  bırakılır) ya da geri tuşuna basıldığında kapanır; metin seçiminin araç çubuğu kalır. Android'in kendi metin işleme
-  eylemleri (`ACTION_PROCESS_TEXT`: Çevir, başka uygulamaların öğeleri) bir metnin araç çubuğuna eklenmez. Yalnızca
-  derleme denetimleriyle denendi; liderin cihaz adımları bir telefonda denetler.
+  orada düz bir öğedir) ve devre dışı öğeleri dışarıda bırakır. Simgeler yalnızca taşma panelindeki yazıların yanında
+  görünür, araç çubuğunun sırası yazıları gösterir (Android simgeleri yalnızca metin yardımı grubu için gösterir,
+  simgesi olan öğeler o gruba konur; sıra yalnızca kendi akıllı eyleminin simgesini gösterir). Yeri, Android'in
+  yerleştirdiği gibi çapanın üstüdür (yer yoksa altı). Menü olarak ekranın başka bir yerine dokunulduğunda (o dokunuş
+  dışarıda bırakılır) ya da geri tuşuna basıldığında kapanır; metin seçiminin araç çubuğu kalır. Yalnızca derleme
+  denetimleriyle denendi; liderin cihaz adımları bir telefonda denetler.
+- Başka uygulamaların metin eylemleri (`PlatformContextMenu.processTextActions`, Android 6'dan itibaren: uygulamanın
+  başlatabildiği `ACTION_PROCESS_TEXT` etkinlikleri, Compose'un listelediği gibi), `KompozFoundationFlags.isSmartSelectionEnabled`
+  açıkken (Compose'un bayrağı, menü kurulurken okunur) bir seçim kabının ve bir metin alanının öğelerinin ardından
+  gelir; parola alanında gelmez (Android'in metin görünümlerindeki gibi). Salt okunur bir metnin eylemi Compose'un
+  başlattığı gibi başlatılır; düzenlenebilir bir metninki KompozR'ın saydam bir etkinliğinden sonucu için başlatılır,
+  geri verdiği metin Android'in metin görünümlerinin yaptığı gibi seçimin yerine konur (Compose onu bırakır), geri
+  alma geçmişinde tek bir adım olarak. Compose `EXTRA_PROCESS_TEXT_READONLY`'yi metnin düzenlenebilir oluşu olarak
+  gönderir; KompozR onu Android'in metin görünümleri gibi gönderir (salt okunur metin için doğru). Öteki platformlar
+  hiçbirini sunmaz (macOS'un Hizmetler menüsü eklenmez). Yalnızca derleme denetimleriyle ve sahte bir platformla
+  denendi; liderin cihaz adımları bir telefonda denetler.
 - Kısayolların yazıları Windows'un ve macOS'un menülerinde görünür (orada tuş eşdeğerleri olarak), Android'in araç
   çubuğunda görünmez; anımsatıcı harfler yalnızca Windows'un menüsünde.
 

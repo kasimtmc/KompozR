@@ -2006,6 +2006,8 @@ field	checked	checked	semantics::accessibility	AccessibilityNode	Option<bool>
 field	checked	checked	strings	Strings	String
 item	children	children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNode>>	
 item	children	children	Method	semantics::node	SemanticsNode		Ref	Vec<SemanticsNode>	
+item	claimLongPress	claim_long_press	Method	input::pointer	PointerInputChange		Ref	bool	
+item	claimLongPressForMenu	claim_long_press_for_menu	Method	input::pointer	PointerInputChange		Ref	bool	
 item	classification	classification	Property	input::pointer	PointerEvent		Ref	PointerEventClassification	
 item	clear	clear	Method	draw::picture	Picture		RefMut	()	
 item	clear	clear	Method	layout::subcompose	SlotIdsSet		RefMut	()	
@@ -2154,6 +2156,7 @@ param	new_cursor_position	newCursorPosition	i32	none		0
 item	compareMimeTypes	compare_mime_types	Function	clipboard			None	bool	REACHABLE
 param	concrete	concrete	&str	none		0
 param	desired	desired	&str	none		0
+field	component	component	context_menu	ProcessTextAction	String
 item	compositeKey	composite_key	Method	node::layout_node	LayoutNode		Ref	u64	
 item	compositingStrategy	compositing_strategy	Method	draw::graphics_layer	GraphicsLayer		Ref	CompositingStrategy	
 field	compositingStrategy	compositing_strategy	draw::graphics_layer	GraphicsLayerProperties	CompositingStrategy
@@ -2192,10 +2195,14 @@ item	containsImportantForAccessibility	contains_important_for_accessibility	Meth
 item	containsName	contains_name	Method	semantics::configuration	SemanticsConfiguration		Ref	bool	
 param	name	name	&str	none		0
 item	content	content	Method	window::application	WindowRequest		Ref	Rc<dyn Fn(&FrameWindowScope)>	REACHABLE
+item	contentColor	content_color	Method	context_menu	PlatformContextMenu		Ref	Option<Color>	REACHABLE
+param	style	style	PlatformContextMenuStyle	none		0
 field	contentMimeTypes	content_mime_types	platform_text_input	PlatformTextInputMethodRequest	Vec<String>
 field	contentType	content_type	semantics::accessibility	AccessibilityNode	Vec<&'static str>
 item	context	context	Method	draw	DrawScope		RefMut	&mut dyn GraphicsContext	REACHABLE
 item	context	context	Method	draw::canvas	Canvas		RefMut	&mut dyn GraphicsContext	
+item	contextMenuContentColor	context_menu_content_color	Method	platform		PlatformCallbacks	Ref	Option<Color>	REACHABLE
+param	style	style	crate::context_menu::PlatformContextMenuStyle	none		0
 item	controlBy	control_by	Method	platform	ImeController		Ref	f32	REACHABLE
 param	px	px	f32	none		0
 item	controlEnd	control_end	Method	platform	ImeController		Ref	()	REACHABLE
@@ -3543,6 +3550,7 @@ field	isLayoutDirectionAware	is_layout_direction_aware	input::hit_test	TouchBoun
 item	isLayoutPending	is_layout_pending	Method	node::owner	LayoutNode		Ref	bool	
 item	isLayoutSizeAtLeast	is_layout_size_at_least	Method	configuration	Configuration		Ref	bool	REACHABLE
 param	size	size	i32	none		0
+item	isLongPressClaimed	is_long_press_claimed	Method	input::pointer	PointerInputChange		Ref	bool	
 item	isLookahead	is_lookahead	Method	layout::coordinates	LayoutCoordinates		Ref	bool	
 item	isLookingAhead	is_looking_ahead	Method	layout::measure	MeasureScope		Ref	bool	
 item	isLookingAhead	is_looking_ahead	Method	layout::measure	PlacementScope		Ref	bool	
@@ -3663,6 +3671,7 @@ item	keyboardModifiers	keyboard_modifiers	Method	platform	WindowInfo		Ref	u32	RE
 field	keyboardType	keyboard_type	platform	ImeOptions	KeyboardType
 field	kind	kind	platform	InsetsAnimation	InsetsKind
 field	kind	kind	window::menu	MenuItem	MenuItemKind
+field	label	label	context_menu	ProcessTextAction	String
 field	label	label	semantics::accessibility	AccessibilityNode	String
 field	label	label	semantics::properties	AccessibilityAction	Option<String>
 field	label	label	semantics::properties	CustomAccessibilityAction	String
@@ -4648,6 +4657,24 @@ item	primaryClipChanged	primary_clip_changed	Function	clipboard_watch			None	()	
 field	primaryDirectionalMotionAxis	primary_directional_motion_axis	input::indirect	IndirectPointerEvent	IndirectPointerEventPrimaryDirectionalMotionAxis
 field	privateImeOptions	private_ime_options	platform	PlatformImeOptions	Option<String>
 item	processInvalidations	process_invalidations	Method	focus::owner	FocusOwner		Ref	()	
+item	processText	process_text	Method	context_menu	PlatformContextMenu		Ref	bool	REACHABLE
+param	action	action	&ProcessTextAction	none		0
+param	text	text	&str	none		0
+param	editable	editable	bool	none		0
+param	on_result	onResult	impl FnOnce(String) + 'static	none		0	FnOnce	1	String	()		0	0
+item	processText	process_text	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
+param	id	id	u64	none		0
+param	action	action	&crate::context_menu::ProcessTextAction	none		0
+param	text	text	&str	none		0
+param	editable	editable	bool	none		0
+item	processTextActions	process_text_actions	Method	context_menu	PlatformContextMenu		Ref	Vec<ProcessTextAction>	REACHABLE
+item	processTextActions	process_text_actions	Method	platform		PlatformCallbacks	Ref	Vec<crate::context_menu::ProcessTextAction>	REACHABLE
+item	processTextResult	process_text_result	Method	context_menu	PlatformContextMenu		Ref	()	REACHABLE
+param	id	id	u64	none		0
+param	text	text	String	none		0
+item	processTextResult	process_text_result	Method	host	KompozHost		Ref	()	REACHABLE
+param	id	id	u64	none		0
+param	text	text	String	none		0
 item	progress	progress	Property	back	BackEventCompat		Ref	f32	REACHABLE
 item	properties	properties	Method	draw::graphics_layer	GraphicsLayer		Ref	GraphicsLayerProperties	
 item	properties	properties	Method	window::application	WindowRequest		Ref	WindowProperties	REACHABLE
@@ -7213,6 +7240,7 @@ package	PrecomposedSlotHandle
 package	PredictiveBackHandler
 package	PreviewParameterProvider
 package	ProcessResult
+package	ProcessTextAction
 package	ProgressBarRangeInfo
 package	RESIZER_THICKNESS
 package	RadioButtonItem
@@ -7480,6 +7508,8 @@ package	changedToUpIgnoreConsumed
 package	characterAt
 package	characterIndex
 package	children
+package	claimLongPress
+package	claimLongPressForMenu
 package	clear
 package	clearAndSetSemantics
 package	clearFocus
@@ -7530,11 +7560,13 @@ package	containsAll
 package	containsImportantForAccessibility
 package	containsName
 package	content
+package	contentColor
 package	contentDataType
 package	contentDescription
 package	contentMinSize
 package	contentType
 package	context
+package	contextMenuContentColor
 package	controlBy
 package	controlEnd
 package	coordinates
@@ -7891,6 +7923,7 @@ package	isInLookaheadScope
 package	isIntrinsic
 package	isLayoutPending
 package	isLayoutSizeAtLeast
+package	isLongPressClaimed
 package	isLookahead
 package	isLookingAhead
 package	isMeasurementApproachInProgress
@@ -8254,6 +8287,9 @@ package	preferredFrameRateCategory
 package	premeasure
 package	primaryClipChanged
 package	processInvalidations
+package	processText
+package	processTextActions
+package	processTextResult
 package	progress
 package	progressBarRangeInfo
 package	properties
@@ -9051,6 +9087,7 @@ outside	Popup	window
 outside	PopupPositionProviderAtPosition	window
 outside	PopupProperties	window
 outside	ProcessResult	input
+outside	ProcessTextAction	context_menu
 outside	ProgressBarRangeInfo	semantics
 outside	RESIZER_THICKNESS	window::chrome
 outside	RecordedFrame	display_list

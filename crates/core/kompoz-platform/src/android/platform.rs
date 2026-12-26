@@ -244,6 +244,22 @@ impl PlatformCallbacks for AndroidCallbacks {
             t.hide_text_toolbar();
         }
     }
+    // (stage 20) The floating toolbar's text color, other apps' text actions (KompozContextMenu's, KompozView's).
+    fn context_menu_content_color(&self, _style: PlatformContextMenuStyle) -> Option<kompoz_graphics::Color> {
+        self.text_input.as_ref()?.context_menu_content_color()
+    }
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        self.text_input.as_ref().map(|t| t.process_text_actions()).unwrap_or_default()
+    }
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        self.text_input.as_ref().is_some_and(|t| t.process_text(id, action, text, editable))
+    }
     // Autofill (Compose's AndroidAutofillManager over the AutofillManager): told after the frame (`delegate`).
     fn autofill_focus(&self, id: u64, bounds: Rect, entered: bool) {
         let Some(id) = autofill_id(id) else { return };

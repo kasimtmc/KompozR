@@ -66,11 +66,31 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `PlatformContextMenuRepresentation(fallback)` shows `ContextMenuArea`s' menus as the platform's own.
 - A text's touch selection toolbar on Android now shows every enabled item of its context menu, the app's own
   (`appendTextContextMenuComponents`) too, in the floating toolbar, as Compose's Android provider does; the web's
-  page toolbar keeps the five standard items.
+  page toolbar keeps the five standard items. An item's leading icon (a composable) is composed out of sight at 24 dp
+  in the toolbar's text color (`PlatformContextMenu.contentColor`, `PlatformCallbacks::context_menu_content_color`),
+  recorded into a layer and handed to the toolbar as its icon; Android shows it beside the item's text in the
+  overflow panel (items with an icon go in its text assist group, the one whose icons it shows).
+- Nested `platformContextMenu`s: the innermost opens (a file's menu inside its folder's; it was the folder's). The
+  menu handles a press in the main pass after what is inside it: a secondary press only while nothing inside took
+  it, as Compose's `ContextMenuArea`; a long press only while nothing inside claimed it as the press went down
+  (`PointerInputChange.claimLongPressForMenu`, KompozR's own): another menu, or a long-press handler —
+  `combinedClickable(onLongClick)`, `detectTapGestures(onLongPress)`, the drag after a long press, a text's touch
+  selection (`claimLongPress`; they leave it only to a menu inside them, as among themselves in Compose). So a click
+  inside still doesn't stop the menu, while a long click inside wins its long press.
+- Other apps' text actions (Compose 1.8's Android ProcessText items): `PlatformContextMenu.processTextActions()` and
+  `processText(action, text, editable, onResult)` (`ProcessTextAction`; `PlatformCallbacks::process_text_actions`/
+  `process_text`, `KompozHost::process_text_result`, `Event::ProcessTextResult`); a selection container's and a text
+  field's menus list them after their own items (`TextContextMenuKey::ProcessText(n)` to filter them) while smart
+  selection is on, not for a password. Android: `KompozProcessText` lists the `ACTION_PROCESS_TEXT` activities the app
+  may start (the manifest's `<queries>` merged from KompozR's) and runs one on the selection; an editable text's from a
+  transparent activity for its result, which replaces the selection (as Android's text views do). The headless
+  platform lists those `KOMPOZ_HEADLESS_PROCESS_TEXT` gives.
 - Tests: kompoz-ui's menu with a fake platform (items handed over, a submenu's pick routed, dismiss and replace told
   once, a toolbar shown again kept, no menus: no); foundation's modifier (each way of opening, the anchor in the
   window, the fallback's offset, F10 alone not), the representation (shown, picked, shown again; the drawn fallback)
-  and the toolbar with the app's items; the app core on the headless platform; Android's flattened items; a Windows
+  and the toolbar with the app's items, their icons and the text actions (a container's read-only, a field's result
+  put in place, the dropdown's, the flag off); the text actions' results routed once; the app core on the headless
+  platform, the text actions' too; Android's flattened items and text actions; a Windows
   test of the popup menu's items, shown and cancelled by `WM_CANCELMODE` (CI); a macOS display test (CI).
 
 ### Scripts wait for the background work: a video's picture at the same frame on a loaded machine (stage 20)

@@ -20,6 +20,7 @@ use crate::text::context_menu::modifier::{
     ComputeContentBounds, OnPreShowContextMenu, ToolbarCallback, add_text_context_menu_components_with_localization,
     show_text_context_menu_on_secondary_click, text_context_menu_toolbar_handler, translate_root_to_destination,
 };
+use crate::text::context_menu::process_text::{ProcessTextTarget, add_process_text_components};
 use crate::text::context_menu::provider::provide_default_platform_text_context_menu_providers;
 use crate::text::context_menu::{TextContextMenuKey, TextContextMenuSession};
 use kompoz_graphics::{Offset, Rect};
@@ -357,6 +358,19 @@ pub(crate) fn add_basic_text_field_text_context_menu_components(
     if !KompozFoundationFlags::is_new_context_menu_enabled() {
         return modifier;
     }
+    let selected = Rc::downgrade(state);
+    let modifier = add_process_text_components(modifier, move || {
+        let s = selected.upgrade()?;
+        // (a selection, not a password's: what copy takes)
+        let selected_text = s.copy_with_result(false)?.text().to_string();
+        let replacing = Rc::downgrade(&s);
+        let replace = Rc::new(move |text: String| {
+            if let Some(s) = replacing.upgrade() {
+                s.on_paste_event(&AnnotatedString::new(text), false);
+            }
+        });
+        Some(ProcessTextTarget { selected_text, editable: s.is_paste_allowed(), replace })
+    });
     let (can, run) = (Rc::downgrade(state), Rc::downgrade(state));
     add_text_field_items(
         modifier,
@@ -391,6 +405,19 @@ pub(crate) fn add_legacy_text_field_text_context_menu_components(
     if !KompozFoundationFlags::is_new_context_menu_enabled() {
         return modifier;
     }
+    let selected = Rc::downgrade(manager);
+    let modifier = add_process_text_components(modifier, move || {
+        let m = selected.upgrade()?;
+        // (a selection, not a password's: what copy takes)
+        let selected_text = m.copy_with_result(false)?.text().to_string();
+        let replacing = Rc::downgrade(&m);
+        let replace = Rc::new(move |text: String| {
+            if let Some(m) = replacing.upgrade() {
+                m.paste_text(&AnnotatedString::new(text));
+            }
+        });
+        Some(ProcessTextTarget { selected_text, editable: m.is_paste_allowed(), replace })
+    });
     let (can, run) = (manager.clone(), manager.clone());
     add_text_field_items(
         modifier,

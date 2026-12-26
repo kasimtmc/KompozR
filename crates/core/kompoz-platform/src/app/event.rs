@@ -353,6 +353,12 @@ pub enum Event {
         id: u64,
         picked: Option<Vec<usize>>,
     },
+    /// (stage 20) Text action `id` (another app's, run on an editable text's selection:
+    /// `PlatformCallbacks::process_text`) gave back `text`.
+    ProcessTextResult {
+        id: u64,
+        text: String,
+    },
 }
 
 impl Event {
