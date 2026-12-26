@@ -180,14 +180,17 @@ fn draw(svg: &str, w: f32, h: f32) -> Recorder {
     draw_dom(&dom, w, h)
 }
 
+thread_local! {
+    /// The tests' fonts (one resolver, so filtered pictures stay kept from one drawing to the next).
+    static FONTS: std::rc::Rc<dyn kompoz_text::FontFamilyResolver> = kompoz_ui::platform::fake_resolver();
+}
+
 fn draw_dom(dom: &SvgDom, w: f32, h: f32) -> Recorder {
-    if dom.fonts.borrow().is_none() {
-        dom.set_fonts(kompoz_ui::platform::fake_resolver());
-    }
+    let fonts = FONTS.with(std::rc::Rc::clone);
     let mut rec = Recorder::default();
     {
         let mut scope = DrawScope::new(&mut rec, Size::new(w, h), LayoutDirection::Ltr, Density::new(1.0, 1.0));
-        dom.render(&mut scope, w, h);
+        dom.render(&mut scope, w, h, &fonts);
     }
     rec
 }
@@ -1294,4 +1297,11 @@ fn a_filter_under_a_turn_is_done_in_a_scaled_space() {
     // (the region's 24 at half scale: 12 px, drawn back turned)
     assert_eq!(w, 12);
     assert!(at.right - at.left > 16.0);
+}
+
+/// The painter stays sendable as it was (its document holds no resolver, its images' SVGs are its own).
+#[test]
+fn the_painter_stays_sendable() {
+    fn sendable<T: Send>() {}
+    sendable::<crate::svg::SvgPainter>();
 }

@@ -13,10 +13,12 @@ use kompoz_graphics::{
     ImageShader, LayoutDirection, LinearGradientShader, Offset, Path, PathCommand, PathDirection, PathEffect,
     PathFillType, PathOperation, RadialGradientShader, Rect, RoundRect, Size, StrokeCap, StrokeJoin, TileMode,
 };
+use kompoz_text::FontFamilyResolver;
 use kompoz_text::{TextMeasurer, TextOverflow, TextStyle};
 use kompoz_ui::draw::{Canvas, DrawScope, Paint, PaintingStyle, pending_draws};
 use kompoz_ui::graphics_context::ClipOp;
 use std::collections::HashMap;
+use std::rc::Rc;
 
 /// How deep `use` references (and gradient, pattern, mask, marker and clip references) go before they are taken as
 /// a cycle.
@@ -309,13 +311,20 @@ pub(super) fn tight_bounds(path: &Path) -> Option<Rect> {
 }
 
 /// The document drawn into `scope` at `width` by `height` (see [`SvgDom::render`]).
-pub(super) fn render(dom: &SvgDom, scope: &mut DrawScope<'_>, width: f32, height: f32) {
+pub(super) fn render(
+    dom: &SvgDom,
+    scope: &mut DrawScope<'_>,
+    width: f32,
+    height: f32,
+    fonts: &Rc<dyn FontFamilyResolver>,
+) {
     if !(width > 0.0 && height > 0.0) {
         return;
     }
     let mut canvas = scope.canvas();
     let mut r = Renderer {
         dom,
+        fonts: fonts.clone(),
         canvas: &mut canvas,
         ctm: Affine::IDENTITY,
         device: Rect::new(0.0, 0.0, width, height),
@@ -335,6 +344,8 @@ pub(super) enum Via<'a> {
 
 pub(super) struct Renderer<'d, 'c, 'x> {
     pub(super) dom: &'d SvgDom,
+    /// The fonts text is drawn in (see [`text`](super::text)).
+    pub(super) fonts: Rc<dyn FontFamilyResolver>,
     pub(super) canvas: &'c mut Canvas<'x>,
     /// The transform from the user space drawn in now to where drawing started.
     pub(super) ctm: Affine,
@@ -943,6 +954,7 @@ impl<'d> Renderer<'d, '_, '_> {
             canvas.concat(&to_px.to_matrix());
             let mut r = Renderer {
                 dom: self.dom,
+                fonts: self.fonts.clone(),
                 canvas: &mut canvas,
                 ctm: to_px,
                 device: Rect::new(0.0, 0.0, w as f32, h as f32),
@@ -1254,7 +1266,7 @@ impl<'d> Renderer<'d, '_, '_> {
     /// picture's), its picture fitted in as its preserveAspectRatio says, clipped to its rect.
     fn place_image(&self, id: usize, lctx: Lctx) -> Option<Placed<'d>> {
         let Kind::Image { x, y, width, height, par, .. } = &self.node(id).kind else { return None };
-        let content = self.dom.images.get(&id)?;
+        let content = &self.dom.pictures[*self.dom.images.get(&id)?];
         let (iw, ih) = match content {
             ImageContent::Bitmap(b) => (b.width() as f32, b.height() as f32),
             ImageContent::Svg(d) => {
@@ -1310,6 +1322,7 @@ impl<'d> Renderer<'d, '_, '_> {
                 let (w, h) = placed.size;
                 let mut r = Renderer {
                     dom: d,
+                    fonts: self.fonts.clone(),
                     canvas: &mut *self.canvas,
                     ctm: self.ctm,
                     device: self.device,
@@ -1435,6 +1448,10 @@ impl<'d> Renderer<'d, '_, '_> {
         let to_px = Affine::translate(-l, -t).pre(space);
         let Some(back) = to_px.invert() else { return };
         let key = (id, self.active.clone(), [m.a, m.b, m.c, m.d, m.e, m.f].map(f32::to_bits));
+        let fonts = Rc::as_ptr(&self.fonts) as *const () as usize;
+        if dom.filtered_fonts.replace(fonts) != fonts {
+            dom.filtered.borrow_mut().clear();
+        }
         let cached = dom.filtered.borrow().get(&key).cloned();
         let result = match cached {
             Some(r) => r,
@@ -1473,13 +1490,8 @@ impl<'d> Renderer<'d, '_, '_> {
     }
 
     /// The fonts text is drawn in (see [`text`](super::text)).
-    pub(super) fn text_fonts(&self) -> std::rc::Rc<dyn kompoz_text::FontFamilyResolver> {
-        if let Some(f) = self.dom.fonts.borrow().as_ref() {
-            return f.clone();
-        }
-        let f = kompoz_ui::platform::system_resolver();
-        self.dom.set_fonts(f.clone());
-        f
+    pub(super) fn text_fonts(&self) -> Rc<dyn FontFamilyResolver> {
+        self.fonts.clone()
     }
 }
 

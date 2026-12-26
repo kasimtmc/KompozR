@@ -155,8 +155,9 @@ impl Painter for SvgPainter {
         let density = scope.density();
         let direction = scope.layout_direction();
         let dom = &self.dom;
+        let fonts = kompoz_ui::platform::system_resolver();
         self.cache.borrow_mut().draw_cached_image(ImageBitmapConfig::Argb8888, int_size, density, direction, |s| {
-            dom.render(s, size.width, size.height);
+            dom.render(s, size.width, size.height, &fonts);
         });
         self.cache.borrow().draw_into(scope, alpha, color_filter);
     }

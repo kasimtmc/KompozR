@@ -26,7 +26,7 @@ use kompoz_graphics::{
 };
 use kompoz_text::FontFamilyResolver;
 use kompoz_ui::draw::DrawScope;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use values::{
@@ -428,10 +428,9 @@ pub(crate) struct TextPos {
 }
 
 /// What an `image` shows: a picture decoded, or an SVG document of its own.
-#[derive(Clone)]
 pub(crate) enum ImageContent {
     Bitmap(ImageBitmap),
-    Svg(Rc<SvgDom>),
+    Svg(Box<SvgDom>),
 }
 
 /// What an element is.
@@ -561,14 +560,19 @@ pub(crate) struct Node {
 /// the pixels): its picture and the transform from its pixels to the element's user space.
 pub(crate) type FilterCache = RefCell<HashMap<(usize, Vec<usize>, [u32; 6]), Option<(ImageBitmap, Affine)>>>;
 
-/// A parsed SVG document: its elements (the root `svg` first) and their ids, its images' pictures, the fonts its
-/// text is drawn in, and its filters' outputs kept.
+/// A parsed SVG document: its elements (the root `svg` first) and their ids, its images' pictures, and its filters'
+/// outputs kept (with the fonts they were drawn in).
 pub(crate) struct SvgDom {
     pub(crate) nodes: Vec<Node>,
     pub(crate) ids: HashMap<String, usize>,
-    pub(crate) images: HashMap<usize, ImageContent>,
-    pub(crate) fonts: RefCell<Option<Rc<dyn FontFamilyResolver>>>,
+    /// Its `image` elements' pictures: where each is in `pictures` (elements of one file share it).
+    pub(crate) images: HashMap<usize, usize>,
+    pub(crate) pictures: Vec<ImageContent>,
     pub(crate) filtered: FilterCache,
+    /// The fonts `filtered` was drawn in (their resolver's address): other fonts draw the filters again. (An address,
+    /// not the resolver, keeps the document, and the painter, sendable as it was; the fonts are the thread's
+    /// system resolver, which lives as long as the thread.)
+    pub(crate) filtered_fonts: Cell<usize>,
 }
 
 /// How deep an SVG document's images may hold SVG documents of their own.
@@ -590,8 +594,9 @@ impl SvgDom {
             nodes: Vec::new(),
             ids: HashMap::new(),
             images: HashMap::new(),
-            fonts: RefCell::new(None),
+            pictures: Vec::new(),
             filtered: RefCell::new(HashMap::new()),
+            filtered_fonts: Cell::new(0),
         };
         dom.build(&root, false);
         let data: Vec<(usize, String)> = dom
@@ -607,7 +612,8 @@ impl SvgDom {
             if let Some(bytes) = decode_data_url(&href)
                 && let Some(content) = image_content(&bytes, depth)
             {
-                dom.images.insert(i, content);
+                dom.images.insert(i, dom.pictures.len());
+                dom.pictures.push(content);
             }
         }
         Ok(dom)
@@ -640,9 +646,13 @@ impl SvgDom {
             .filter(|(_, n)| matches!(&n.kind, Kind::Image { href: h, .. } if h == href))
             .map(|(i, _)| i)
             .collect();
-        for i in ids {
-            self.images.insert(i, content.clone());
+        if ids.is_empty() {
+            return;
         }
+        for i in ids {
+            self.images.insert(i, self.pictures.len());
+        }
+        self.pictures.push(content);
         self.filtered.borrow_mut().clear();
     }
 
@@ -675,18 +685,18 @@ impl SvgDom {
         }
     }
 
-    /// The fonts its text is drawn in (Skia's font manager, the system's: kompoz-ui's `system_resolver` unless
-    /// set).
-    pub(crate) fn set_fonts(&self, fonts: Rc<dyn FontFamilyResolver>) {
-        *self.fonts.borrow_mut() = Some(fonts);
-        self.filtered.borrow_mut().clear();
-    }
-
     /// Draws the document into `scope` as Skia's SVGDOM renders it after CMP set the root's width and height to
     /// `width` and `height` px and its preserveAspectRatio to `none`: its viewBox stretched onto (0, 0, width,
-    /// height); without one, a user unit a px from the origin.
-    pub(crate) fn render(&self, scope: &mut DrawScope<'_>, width: f32, height: f32) {
-        render::render(self, scope, width, height);
+    /// height); without one, a user unit a px from the origin. Its text in `fonts` (Skia's font manager: the
+    /// system's, kompoz-ui's `system_resolver`).
+    pub(crate) fn render(
+        &self,
+        scope: &mut DrawScope<'_>,
+        width: f32,
+        height: f32,
+        fonts: &Rc<dyn FontFamilyResolver>,
+    ) {
+        render::render(self, scope, width, height, fonts);
     }
 
     /// Element `e` (and what is in it) added; none if it isn't one Skia's SVG module knows (left out with what is in
@@ -1065,7 +1075,7 @@ fn image_content(bytes: &[u8], depth: usize) -> Option<ImageContent> {
         return (depth < MAX_NESTED)
             .then(|| SvgDom::parse_nested(bytes, depth + 1).ok())
             .flatten()
-            .map(|d| ImageContent::Svg(Rc::new(d)));
+            .map(|d| ImageContent::Svg(Box::new(d)));
     }
     decode_image(bytes, ImageRequestSize::default()).map(ImageContent::Bitmap)
 }
