@@ -2211,7 +2211,8 @@ How the picture is shown is `surfaceType`, as `VideoPlayerSurface`'s:
 
 One `MpvPlayer` shows a state's video at a time (mpv has one video output); while none shows it, mpv plays on
 without a picture (`vo=null`). Hardware decoding is mpv's (`hwdec=auto-safe` by default); mpv's own keyboard and mouse
-bindings and on-screen controller are off: the app's UI drives it. mpv is a desktop player: on Android and the web
+bindings and on-screen controller are off: the app's UI drives it. Its sound is listed in the system's mixer under
+the app's name (`audio-client-name`, mpv's "mpv" otherwise; an `audio-client-name` option of the app's wins). mpv is a desktop player: on Android and the web
 `load` fails, `isMpvAvailable()` is `false` and `mpvUnavailableReason()` says why (KompozR's own engine plays there).
 
 ## Folders watched, the user's folders, files shown, full screen

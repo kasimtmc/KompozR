@@ -2229,7 +2229,9 @@ Resmin nasıl gösterildiğini `VideoPlayerSurface`'inki gibi `surfaceType` söy
 
 Bir durumun videosunu bir anda bir `MpvPlayer` gösterir (mpv'nin bir video çıkışı vardır); hiçbiri göstermezken mpv
 resimsiz oynamayı sürdürür (`vo=null`). Donanımla çözme mpv'nindir (varsayılan `hwdec=auto-safe`); mpv'nin kendi klavye
-ve fare bağları ile ekran denetimcisi kapalıdır: onu uygulamanın arayüzü sürer. mpv bir masaüstü oynatıcısıdır:
+ve fare bağları ile ekran denetimcisi kapalıdır: onu uygulamanın arayüzü sürer. Sesi sistemin ses karıştırıcısında
+uygulamanın adıyla görünür (`audio-client-name`; yoksa mpv'nin "mpv"si; uygulamanın bir `audio-client-name`
+seçeneği önce gelir). mpv bir masaüstü oynatıcısıdır:
 Android'de ve web'de `load` başarısız olur, `isMpvAvailable()` `false`'tur, `mpvUnavailableReason()` nedenini söyler
 (orada KompozR'ın kendi motoru oynatır).
 
