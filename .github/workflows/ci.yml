@@ -837,7 +837,7 @@ jobs:
               -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \
               -p kompoz-notifications -p kompoz-tray -p kompoz-wallpaper-colors -p kompoz-pip -p kompoz-audio \
-              --target "$target" \
+              -p kompoz-datastore --target "$target" \
               -- -A clippy::missing_const_for_thread_local
           done
 
@@ -1126,6 +1126,22 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android filekit-check --serial emulator-5554 --apk filekit-apk/filekit-debug.apk --out android-ci
+      # (stage 20: kompoz-datastore in DataStore's own folder of the app — a file androidx DataStore wrote read, edits
+      # from many coroutines, the file read back in DataStore's bytes —: the showcase's check, its log's verdict)
+      - name: cargo xtask android datastore-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android datastore-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
       # (a video's window: examples/videowindow's check — an external surface's picture behind the app's controls and an
       # embedded one on the screen's pixels, the brightness, picture-in-picture entered as HOME is pressed and by the
       # app, its action pressed in its menu, landscape and immersive —, its log's verdict)

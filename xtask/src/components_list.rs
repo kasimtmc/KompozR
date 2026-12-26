@@ -122,6 +122,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
         "services",
         &[
             ("kompoz_secrets", ""),
+            ("kompoz_datastore", "Jetpack DataStore"),
             ("kompoz_folder_watch", ""),
             ("kompoz_storage_volumes", ""),
             ("kompoz_authentication", ""),

@@ -126,6 +126,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-mpv",
     // (stage 20 WP4: the system services, each a KompozR library of its own)
     "kompoz-secrets",
+    // (stage 20: the app's settings and data, Jetpack DataStore's)
+    "kompoz-datastore",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
     "kompoz-authentication",

@@ -27,7 +27,8 @@ full = [
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
     "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-exoplayer", "media-streaming",
     "media-control", "secrets", "folder-watch", "storage-volumes", "authentication", "haptics", "camera",
-    "single-instance", "notifications", "tray", "wallpaper-colors", "pip", "gles", "audio",
+    "single-instance", "notifications", "tray", "wallpaper-colors", "pip", "gles", "audio", "datastore",
+    "datastore-serde",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -129,6 +130,10 @@ folder-watch = ["dep:kompoz-folder-watch"]
 storage-volumes = ["dep:kompoz-storage-volumes"]
 authentication = ["dep:kompoz-authentication"]
 haptics = ["dep:kompoz-haptics"]
+# (stage 20) The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed DataStore<T>);
+# `datastore-serde` its JSON serializer of serde's types (serde, serde_json)
+datastore = ["dep:kompoz-datastore"]
+datastore-serde = ["datastore", "kompoz-datastore/serde"]
 # (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
 audio = ["dep:kompoz-audio"]
 camera = ["dep:kompoz-camera"]
@@ -237,6 +242,7 @@ kompoz-media-transformer = { path = "../../libs/kompoz-media-transformer", versi
 kompoz-mpv = { path = "../../libs/kompoz-mpv", version = "0.4.0", optional = true }
 # (stage 20 WP4: the system services, each a KompozR library)
 kompoz-secrets = { path = "../../libs/kompoz-secrets", version = "0.4.0", optional = true }
+kompoz-datastore = { path = "../../libs/kompoz-datastore", version = "0.4.0", optional = true }
 kompoz-folder-watch = { path = "../../libs/kompoz-folder-watch", version = "0.4.0", optional = true }
 kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version = "0.4.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.4.0", optional = true }

@@ -32,6 +32,7 @@ mod kotlin {
     kompoz_file!("kr/platform/files.kr");
     kompoz_file!("kr/platform/authentication.kr");
     kompoz_file!("kr/platform/secrets.kr");
+    kompoz_file!("kr/platform/datastore.kr");
     kompoz_file!("kr/platform/haptics.kr");
     kompoz_file!("kr/platform/audio_track.kr");
     kompoz_file!("kr/platform/qr.kr");
@@ -55,6 +56,8 @@ mod authentication;
 mod clipboard;
 #[path = "../rs/platform/clipboard_watch.rs"]
 mod clipboard_watch;
+#[path = "../rs/platform/datastore.rs"]
+mod datastore;
 #[path = "../rs/platform/desktop_services.rs"]
 mod desktop_services;
 #[path = "../rs/platform/dragdrop.rs"]
@@ -891,6 +894,48 @@ fn secrets_rust() {
     token_box(kompozable_lambda!(|| secrets::TokenBox()));
 }
 
+// ---- the app's settings: DataStore ----------------------------------------------------------------------------------
+
+/// The settings shown from a file written before (a store of the test's in a folder of its own), changed by the
+/// buttons (a key set, one incremented, one removed), each change in the file.
+fn settings_screen<C: Content + 'static>(name: &str, content: impl FnOnce(DataStore<Preferences>) -> C) {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("guide-datastore").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("settings.preferences_pb");
+    let store = |file: &std::path::Path| {
+        let file = file.to_path_buf();
+        PreferenceDataStoreFactory::create(None, Vec::new(), move || file.clone())
+    };
+    {
+        let first = store(&file);
+        kompoz::resources::run_blocking(first.edit(|p| p.set(&int_preferences_key("grid_columns"), 4)));
+    }
+    let settings = store(&file);
+    let rule = KompozTestRule::new(content(settings.clone()));
+    let shown = |text: &str| rule.wait_until(|| rule.drawn_texts().iter().any(|t| t == text));
+    shown("4 columns");
+    shown("Dark theme: off");
+    rule.on_node_with_text("Dark theme: off").perform_click();
+    shown("Dark theme: on");
+    rule.on_node_with_text("4 columns").perform_click();
+    shown("5 columns");
+    rule.on_node_with_text("Reset the columns").perform_click();
+    shown("3 columns");
+    let prefs = kompoz::resources::run_blocking(settings.data().first());
+    assert_eq!(prefs.get(&boolean_preferences_key("dark_theme")), Some(true));
+    assert_eq!(prefs.get(&int_preferences_key("grid_columns")), None);
+    // (in the file, in DataStore's format: the one preference left)
+    assert_eq!(std::fs::read(&file).unwrap(), b"\x0a\x10\x0a\x0adark_theme\x12\x02\x08\x01");
+}
+
+fn datastore_kotlin() {
+    settings_screen("kotlin", |s| kompozable_lambda!(move || kotlin::SettingsScreen(s.clone())));
+}
+fn datastore_rust() {
+    settings_screen("rust", |s| kompozable_lambda!(move || datastore::SettingsScreen(s.clone())));
+}
+
 /// (stage 19) mpv's player: its controls there; where libmpv loads, a test source played (no sound: lavfi's
 /// pattern), its length shown as mpv tells it; where it doesn't, the player saying why in its place.
 fn mpv_plays(content: impl kompoz::runtime::Content + 'static) {
@@ -1066,6 +1111,8 @@ guide_examples::checks!(
     authentication_rust,
     secrets_kotlin,
     secrets_rust,
+    datastore_kotlin,
+    datastore_rust,
     webview_kotlin,
     webview_rust,
     video_kotlin,

@@ -1096,6 +1096,28 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Android 10 ve 11'de pencerenin yüzeyi, güvenli olurken ve güvenliliği biterken yeniden yapılır; bu bir kare
   boyunca görülebilir.
 
+## DataStore
+
+- Burada Linux'ta sınandı (geçici bir klasördeki dosyalar, tercihler kodlayıcısı androidx DataStore 1.2.1'in yazdığı
+  baytlara karşı, veriyi toplayan bir birleştirme); Windows, macOS ve web klasörleri için burada derlenir ve clippy ile
+  denetlenir, sürekli tümleştirmede çalışır; Android'in klasörü ve androidx DataStore'un yazdığı bir dosya sürekli
+  tümleştirmenin öykünücüsünde denetlenir (`cargo xtask android datastore-check`).
+- Tek süreç: DataStore'un `MultiProcessDataStoreFactory`'si (süreçler arasında paylaşılan bir kilit dosyası ve sürüm)
+  aktarılmadı; bir depo başka bir sürecin kendi dosyasına yazdıklarını görmez, tek dosyaya yazan iki süreç birbirinin
+  değişikliklerini kaybeder. Bir masaüstü uygulaması kendini tek örnekli yapar (`App::single_instance`).
+- `scope` parametresi yoktur: bir depo tutamaçları yaşadıkça yaşar (Rust'ın sahipliği); sonuncusu bırakılınca dosyası
+  başka bir depoya açılır. `preferencesDataStore` ve `dataStore` kendilerininkini program boyunca tutar.
+- Değeri başka türden olan bir anahtarın `Preferences.get`'i null verir (Kotlin'in denetimsiz dönüşümü değer
+  kullanılırken fırlatır).
+- Göçler işçideki engelleyen çağrılardır (`shouldMigrate`, `migrate`, `cleanUp` askıya alınmaz);
+  `SharedPreferencesMigration` yoktur (KompozR uygulamalarının SharedPreferences'ı yoktur).
+- Web: bir depo sayfanın `localStorage` değeridir (base64), yazmaları arayüz iş parçacığında eşzamanlıdır (web'de bunun
+  için işçi yoktur); bütün köken için birkaç megabayt; depolaması olmayan korumalı bir çerçeve `IOException` ile
+  başarısız olur.
+- Bir yazma sırasında çökme eski dosyayı bırakır (yeniden adlandırma atomiktir); yeniden adlandırmadan sonra klasörün
+  eşitlenmesi Linux, macOS ve Android'de yapılır (Windows'ta klasör eşitleme yoktur: `MoveFileEx`'in yeniden
+  adlandırması verdiğidir).
+
 ## Gizli bilgi deposu
 
 - Burada sınamanın kendi Secret Service'ine (tamamlanan, kapatılan, iptal edilen istemlerle) ve masaüstünün GNOME

@@ -68,6 +68,8 @@ item	cancel	cancel	Method	channel	Channel		Ref	()
 item	cancel	cancel	Method	executor	CoroutineScope		Ref	()	
 item	cancel	cancel	Method	executor	Job		Ref	()	
 item	cancelCurrent	cancel_current	Function	executor			None	T	SUSPEND|TURBOFISH
+item	catch	catch	Method	flow	Flow		Ref	Flow<T>	
+param	action	action	impl Fn(FlowCollector<T>, kompoz_runtime::kt::Throwable) -> Fut + 'static	none		0	Fn	2	FlowCollector<T>	kompoz_runtime::kt::Throwable	()	FlowCollector	1	0
 item	catchCancellation	catch_cancellation	Function	scope			None	Result<T, crate::Cancelled>	SUSPEND
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	channel	channel	Method	channel	ProducerScope		Ref	Channel<T>	
@@ -128,6 +130,8 @@ item	filter	filter	Method	flow	Flow		Ref	Flow<T>
 param	keep	keep	impl Fn(&T) -> bool + 'static	none		0	Fn	1	&T	bool		0	0
 item	filter	filter	Method	hot		AsFlow	Ref	Flow<T>	
 param	keep	keep	impl Fn(&T) -> bool + 'static	none		0	Fn	1	&T	bool		0	0
+item	first	first	Method	flow	Flow		Ref	T	SUSPEND
+item	firstOrNull	first_or_null	Method	flow	Flow		Ref	Option<T>	SUSPEND
 item	flatMapLatest	flat_map_latest	Method	flow	Flow		Ref	Flow<R>	
 param	transform	transform	impl Fn(T) -> Flow<R> + 'static	none		0	Fn	1	T	Flow<R>		0	0
 item	flatMapLatest	flat_map_latest	Method	hot		AsFlow	Ref	Flow<R>	
@@ -355,6 +359,7 @@ generics	SharedFlow	1	T
 generics	StateFlow	1	T
 generics	WithContextBackground	1	T
 fn-bounds	compose		LaunchedEffect	1	K	PartialEq
+fn-bounds	flow	Flow	catch	1	Fut	Future<Output = ()>
 fn-bounds	scope		catch_cancellation	2	T		Fut	Future<Output = T>
 fn-bounds	flow	Flow	collect_async	1	Fut	Future<Output = ()>
 fn-bounds	hot		collect_async	1	Fut	Future<Output = ()>
@@ -442,6 +447,7 @@ package	awaitFrameEnd
 package	backgroundWorkInFlight
 package	cancel
 package	cancelCurrent
+package	catch
 package	catchCancellation
 package	channel
 package	close
@@ -466,6 +472,8 @@ package	distinctUntilChanged
 package	emit
 package	emptyFlow
 package	filter
+package	first
+package	firstOrNull
 package	flatMapLatest
 package	flow
 package	flowOf

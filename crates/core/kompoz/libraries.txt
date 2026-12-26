@@ -66,6 +66,7 @@ library media-exoplayer media-exoplayer kompoz_media_exoplayer
 library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompoz_media_smoothstreaming
 library media-control media-control kompoz_media_control kompoz_media_session
 library secrets secrets kompoz_secrets
+library datastore datastore kompoz_datastore
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library authentication authentication kompoz_authentication

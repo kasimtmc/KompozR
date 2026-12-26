@@ -18,6 +18,7 @@
 use kompoz::foundation::interaction::{
     DragInteraction, FocusInteraction, HoverInteraction, InteractionSource, PressInteraction,
 };
+pub mod datastore_check;
 pub mod media_check;
 pub mod shots;
 
@@ -541,9 +542,12 @@ pub const WINDOW_HEIGHT: f32 = 900.0;
 /// The showcase in a desktop window (`singleWindowApplication`'s content): its menu bar the window's.
 #[kompoz::kompozable]
 pub fn ShowcaseWindow(window: kompoz::ui::window::FrameWindowScope) {
-    // (`KOMPOZ_MEDIA_CHECK=1`: the media engine's check instead, media_check.rs)
+    // (`KOMPOZ_MEDIA_CHECK=1`: the media engine's check instead, media_check.rs; `KOMPOZ_DATASTORE_CHECK=1`
+    // kompoz-datastore's, datastore_check.rs)
     if media_check::asked() {
         media_check::MediaCheck();
+    } else if datastore_check::asked() {
+        datastore_check::DataStoreCheck();
     } else {
         ShowcaseApp(window = Some(window));
     }
@@ -552,9 +556,12 @@ pub fn ShowcaseWindow(window: kompoz::ui::window::FrameWindowScope) {
 /// The showcase where the app is the screen's (a phone: no window of its own, no menu bar).
 #[kompoz::kompozable]
 pub fn ShowcaseOnPhone() {
-    // (a file `kompoz-media-check` in the app's files: the media engine's check instead, media_check.rs)
+    // (a file `kompoz-media-check` in the app's files: the media engine's check instead, media_check.rs; a file
+    // `kompoz-datastore-check` kompoz-datastore's, datastore_check.rs)
     if media_check::asked() {
         media_check::MediaCheck();
+    } else if datastore_check::asked() {
+        datastore_check::DataStoreCheck();
     } else {
         ShowcaseApp();
     }

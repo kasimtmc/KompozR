@@ -23,6 +23,8 @@ pub(crate) static RENAMED: &[(&str, &str, &str)] = &[
     ("kompoz_audio_player", "ErrorListener", "ErrorListener"),
     ("kompoz_authentication", "AuthenticationResultFailed", "AuthenticationResult.Failed"),
     ("kompoz_coil", "AsyncImagePainterState", "AsyncImagePainter.State"),
+    ("kompoz_datastore", "PreferencesKey", "Preferences.Key"),
+    ("kompoz_datastore", "PreferencesPair", "Preferences.Pair"),
     ("kompoz_filekit", "FileKit", "FileKit"),
     ("kompoz_filekit", "FileKitDialogException", "FileKitDialogException"),
     ("kompoz_filekit", "FileKitMacOSSettings", "FileKitMacOSSettings"),

@@ -898,6 +898,116 @@ pub fn TokenBox() {
 
 The web has no secret store: whatever a page keeps, any script of its origin reads, so `isSupported()` is false there and every call answers `Unavailable`; keep a web app's tokens in the server's session (an `HttpOnly` cookie). A Flatpak reaches the Secret Service with `--talk-name=org.freedesktop.secrets` in its manifest. A test sets a `MemorySecretBackend` (`setSecretBackend`) in place of the system's.
 
+## Settings and data: DataStore
+
+`kompoz-datastore` (the umbrella's feature `datastore`) is Jetpack DataStore: an app's small data kept in a file of its own (its settings, its state, a few structures), read as a flow and changed by transactions. Each change is a read-modify-write that runs alone: transactions wait for the ones before them, a transform gets the data as the last one left it, and what it gives is written atomically (a scratch file synced, then renamed over the file), off the UI thread on the coroutines' workers (`Dispatchers.IO`). A failed write leaves the data as it was. It is not a database: a store keeps one value, written whole each time; data that grows without bound or needs queries belongs elsewhere.
+
+**Preferences DataStore** keeps typed keys and their values, with no schema: `booleanPreferencesKey`, `intPreferencesKey`, `longPreferencesKey`, `floatPreferencesKey`, `doublePreferencesKey`, `stringPreferencesKey`, `stringSetPreferencesKey` and `byteArrayPreferencesKey` make the keys; `preferencesDataStore("settings")` is the app's store of `settings.preferences_pb`, the same store every time it is asked for (in any composable or thread). `data` is a `Flow<Preferences>`: the data now, then each new value written; `prefs[KEY]` reads a key (null when it has no value, or one of another type). `edit { it[KEY] = value }` changes them (`it -= KEY` removes one, `it.clear()` all) and gives the preferences once they are on the disk; a transform that changes nothing writes nothing. `updateData { … }` is the general form: the whole value in, the new one out, and the transform may suspend.
+
+In a composable, `data.collectAsState(initial)` is the pattern; DataStore has no composable API of its own, and needs none. The flow is the same each time `data` is read, so collecting it in the composable's body is right; a flow made from it there (`data.map { it[KEY] }`) is a new one at each recomposition, so `remember` it or read the key from the collected preferences, as below. For one value outside a composition, `data.first()` reads the data now.
+
+<!-- example: kr/platform/datastore.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.datastore.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferencesDataStore("settings")`.
+val DarkTheme = booleanPreferencesKey("dark_theme")
+val GridColumns = intPreferencesKey("grid_columns")
+
+@Kompozable
+fun SettingsScreen(settings: DataStore<Preferences>) {
+    val prefs by settings.data.collectAsState(emptyPreferences())
+    val scope = rememberCoroutineScope()
+    val dark = prefs[DarkTheme] ?: false
+    val columns = prefs[GridColumns] ?: 3
+    Column {
+        Button(onClick = { scope.launch { settings.edit { it[DarkTheme] = !dark } } }) {
+            Text(if (dark) "Dark theme: on" else "Dark theme: off")
+        }
+        Button(onClick = {
+            scope.launch { settings.edit { it[GridColumns] = (it[GridColumns] ?: 3) + 1 } }
+        }) { Text("$columns columns") }
+        Button(onClick = { scope.launch { settings.edit { it -= GridColumns } } }) { Text("Reset the columns") }
+    }
+}
+```
+
+<!-- example: rs/platform/datastore.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferences_data_store("settings")`.
+fn dark_theme() -> PreferencesKey<bool> {
+    boolean_preferences_key("dark_theme")
+}
+fn grid_columns() -> PreferencesKey<i32> {
+    int_preferences_key("grid_columns")
+}
+
+#[kompozable]
+pub fn SettingsScreen(settings: DataStore<Preferences>) {
+    let prefs = settings.data().collect_as_state(empty_preferences());
+    let scope = remember_coroutine_scope();
+    let dark = prefs.value().get(&dark_theme()).unwrap_or(false);
+    let columns = prefs.value().get(&grid_columns()).unwrap_or(3);
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        if let Err(e) = settings.try_edit(|p| p.set(&dark_theme(), !dark)).await {
+                            eprintln!("The setting wasn't saved: {e}");
+                        }
+                    });
+                },
+                content = { Text(if dark { "Dark theme: on" } else { "Dark theme: off" }) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        // (`edit` throws what `try_edit` gives as an error, as Kotlin's)
+                        settings
+                            .edit(|p| {
+                                let n = p.get(&grid_columns()).unwrap_or(3);
+                                p.set(&grid_columns(), n + 1);
+                            })
+                            .await;
+                    });
+                },
+                content = { Text(format!("{columns} columns")) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        settings.edit(|p| *p -= &grid_columns()).await;
+                    });
+                },
+                content = { Text("Reset the columns") },
+            );
+        },
+    );
+}
+```
+
+**A typed DataStore** keeps one value of the app's own type: `DataStoreFactory.create(serializer, produceFile = { dataStoreFile("places.json") })`, or `dataStore("places.json", serializer)` for the app's singleton. Its `Serializer<T>` gives the value without a file (`defaultValue`) and reads and writes it (`readFrom`, `writeTo`). With the feature `datastore-serde`, `JsonSerializer` writes any serde type (`#[derive(Serialize, Deserialize)]`) as JSON; a field added later with `#[serde(default)]` reads the older files.
+
+Bytes a serializer can't read are a `CorruptionException`: the store's reads and writes fail with it (the flow throws it; a `catch { }` on the flow takes it), unless the store has a `ReplaceFileCorruptionHandler { emptyPreferences() }`, whose data replaces the file's. `DataMigration`s (`shouldMigrate`, `migrate`, `cleanUp`) run before the first read gives its data, in order, their result written once. A failure throws, as Kotlin's: `edit`, `updateData` and the flow throw `IOException`, `CorruptionException` or `IllegalStateException`, their object the `DataStoreError` (`Io`, `Corruption`, `IllegalState`); in Rust `try_edit` and `try_update_data` give it as a `Result` instead.
+
+**One store per file.** A second store active on a file makes its reads and writes fail (`IllegalStateException`, as DataStore's), so keep a store as a singleton: what `preferencesDataStore` and `dataStore` give. A store stays active until its last copy is dropped. **One process:** a store doesn't see another process's writes to its file (DataStore's `MultiProcessDataStoreFactory` isn't there); a desktop app that may be launched twice makes itself a single instance (`App::single_instance`, above).
+
+The files are in `dataStoreDirectory()`: on Android the app's `filesDir/datastore`, DataStore's own folder, so a file androidx DataStore wrote is read as it is and the other way round (the preferences file is DataStore's protocol buffer, byte for byte); on Linux `$XDG_CONFIG_HOME/<app id>/datastore` (`~/.config/…`), on Windows `%APPDATA%\<app id>\datastore`, on macOS `~/Library/Application Support/<app id>/datastore`; on the web the page's `localStorage` (kept per origin, a few megabytes in all). `dataStoreFile(name)` and `preferencesDataStoreFile(name)` give a file there.
+
 ## Haptics
 
 `LocalHapticFeedback` asks for the system's own feedback by its meaning, as in Compose. `LocalHapticEngine` goes further, as Apple's Core Haptics: `perform` gives ready-made effects (impacts from light to rigid, a selection, success, warning, error), and a `HapticPattern` is the app's own: taps (`HapticTransient`) and vibrations (`HapticContinuous`) with a time, an intensity (0 to 1) and a sharpness (from a dull thump, 0, to a crisp click, 1), and curves that move both over time. A pattern is checked as it is made; `HapticPattern::checked` gives what is wrong as an error, `HapticPattern(…)` throws it.

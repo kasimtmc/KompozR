@@ -94,6 +94,21 @@ macro_rules! __kompoz_feature_colorpicker {
     };
 }
 
+#[cfg(feature = "datastore")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_datastore {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "datastore"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_datastore {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `datastore` library (feature `datastore` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "datatable")]
 #[doc(hidden)]
 #[macro_export]
