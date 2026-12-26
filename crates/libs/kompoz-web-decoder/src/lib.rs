@@ -1,6 +1,6 @@
 //! (stage 18) KompozR's threaded decoding module on the web: the decoding worker's side of kompoz-media's web
 //! engines (its `kompoz_dw_*` exports, the decoders) and kompoz-thread's threads (`kompoz_thread_*`), built for
-//! wasm32 with shared memory (`+atomics,+bulk-memory`: `cargo xtask web build <app> --threads` puts it beside the
+//! wasm32 with shared memory (`+atomics,+bulk-memory`: `kompoz web build --threads` puts it beside the
 //! app's module as `decoder-threads.wasm`).
 //!
 //! The page's decoding worker loads it where the page is cross-origin isolated (`crossOriginIsolated`: served with

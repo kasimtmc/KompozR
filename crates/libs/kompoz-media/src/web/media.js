@@ -1168,7 +1168,7 @@ class WebMedia {
             w.onmessage = (e) => this.remoteMessage(dw, e.data);
             w.onerror = (e) => this.remoteBroken(dw, (e && e.message) || "the worker failed");
             // (a cross-origin isolated page's worker decodes on threads: the threaded module beside this script —
-            // `cargo xtask web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
+            // `kompoz web build --threads`' decoder-threads.wasm —, where it is; else the app's module, on one)
             const threads = self.crossOriginIsolated ? new URL("decoder-threads.wasm", import.meta.url).href : null;
             w.postMessage({ init: true, module: this.glue.module, threads, cores: navigator.hardwareConcurrency || 1 });
             this.dw = dw;

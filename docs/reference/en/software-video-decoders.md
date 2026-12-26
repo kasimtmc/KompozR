@@ -126,7 +126,11 @@ On the web the decoders run on threads where the page is cross-origin isolated (
 then loads the threaded decoding module, `decoder-threads.wasm`: kompoz-web-decoder (the worker's side of the web
 platform and the decoders) built for wasm32 with shared memory (`+atomics,+bulk-memory`, its own std).
 `kompoz web build --threads` puts it beside the app's module, and `web serve --threads` or
-`dev web --threads` serve the page isolated. The decoders' threads (`kompoz-thread`, std's threads natively) are
+`dev web --threads` serve the page isolated; `kompoz package web --threads` puts it in the static page's archive,
+for a hosting that serves the page isolated. It is built of what the app links: kompoz-web-decoder from the KompozR
+the app takes kompoz-media from, with the codec libraries the app links (an app without kompoz-media gets none: it
+has nothing to decode). Without `--threads` no page has it, and a page served isolated without it decodes on the
+worker's one thread. The decoders' threads (`kompoz-thread`, std's threads natively) are
 Workers running the same module over the same memory, each with its own stack and thread-locals. They are started
 before the decoders that use them, because a Worker starts only once its maker is back in its event loop. A decoder
 takes as many threads as the machine's cores and the free threads allow, at most 8. The app's own module is not
