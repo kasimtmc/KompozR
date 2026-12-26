@@ -767,6 +767,10 @@ item	get	get	Method	http		MediaHttp	Ref	Result<HttpResponse, String>	REACHABLE
 param	url	url	&str	none		0
 param	headers	headers	&[(String, String)]	none		0
 param	range	range	Option<(u64, Option<u64>)>	none		0
+item	getMedia	get_media	Function	http			None	Result<HttpResponse, (crate::engine::SessionErrorKind, String)>	REACHABLE
+param	url	url	&str	none		0
+param	headers	headers	&[(String, String)]	none		0
+param	range	range	Option<(u64, Option<u64>)>	none		0
 item	getPart	get_part	Method	http		MediaHttp	Ref	Result<HttpResponse, String>	REACHABLE
 param	url	url	&str	none		0
 param	headers	headers	&[(String, String)]	none		0
@@ -853,6 +857,8 @@ item	isEmpty	is_empty	Method	export	YuvLayout		Ref	bool	REACHABLE
 item	isEnabled	is_enabled	Method	audio	SilenceSkipper		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	engine	VideoOutput		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	probe	DynamicRange		Ref	bool	REACHABLE
+item	isHttp	is_http	Function	http			None	bool	REACHABLE
+param	uri	uri	&str	none		0
 item	isInPictureInPicture	is_in_picture_in_picture	Method	state	MediaPlaybackState		Ref	bool	
 item	isLive	is_live	Method	state	MediaPlaybackState		Ref	bool	
 item	isLoading	is_loading	Method	state	MediaPlaybackState		Ref	bool	
@@ -1004,6 +1010,8 @@ param	end	end	bool	none		0
 item	next	next	Method	state	MediaPlaybackState		Ref	()	
 item	nextFrame	next_frame	Method	export		VideoDecoder	RefMut	Result<Option<(i64, GpuVideoFrame)>, String>	REACHABLE
 item	nextSamples	next_samples	Method	export		AudioDecoder	RefMut	Result<Option<(i64, Vec<f32>)>, String>	REACHABLE
+item	noNetwork	no_network	Function	http			None	(crate::engine::SessionErrorKind, String)	REACHABLE
+param	url	url	&str	none		0
 item	nowUs	now_us	Method	software_video::presenter		PresentationClock	Ref	Option<i64>	
 item	nowUs	now_us	Method	software_video::sound::output	SoundFeed		Ref	Option<i64>	REACHABLE
 field	number	number	streaming	Segment	u64
@@ -1779,7 +1787,7 @@ param	uri	uri	impl Into<String>	none		0
 param	media	media	ClockedMedia	none		0
 item	withOpener	with_opener	Function	software_video::session	SoftwareEngine		None	SoftwareEngine	
 param	config	config	&EngineConfig	none		0
-param	opener	opener	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Option<Box<dyn ByteSource + Send>> + Send + Sync>	none		0	Fn	2	&str	&BTreeMap<String, String>	Option<Box<dyn ByteSource + Send>>		0	0
+param	opener	opener	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)> + Send + Sync>	none		0	Fn	2	&str	&BTreeMap<String, String>	Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)>		0	0
 item	withSoundOutput	with_sound_output	Method	software_video::session	SoftwareEngine		Value	SoftwareEngine	
 param	opener	opener	Arc<dyn Fn(SoundFormat, Arc<SoundFeed>) -> Result<Box<dyn SoundDevice>, String> + Send + Sync>	none		0	Fn	2	SoundFormat	Arc<SoundFeed>	Result<Box<dyn SoundDevice>, String>		0	0
 item	withVideo	with_video	Function	test_engine	TestEngine		None	Rc<TestEngine>	REACHABLE
@@ -1801,6 +1809,7 @@ param	(time_us, sample)	(timeUs, sample)	(i64, &[u8])	none		0
 param	limit	limit	u64	none		0
 item	zeros	zeros	Method	mp4	BoxWriter		RefMut	()	REACHABLE
 param	n	n	usize	none		0
+deref	Answers	MediaHttp
 deref	ClockedEngine	PlaybackEngine
 deref	ClockedSession	PlaybackSession
 deref	FailedSession	PlaybackSession
@@ -1852,7 +1861,7 @@ alias	MediaProber	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> ProbeOutcome + 
 alias	PlaybackEngineFactory	Rc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine>>
 alias	SoundDeviceOpener	Arc<dyn Fn(SoundFormat, Arc<SoundFeed>) -> Result<Box<dyn SoundDevice>, String> + Send + Sync>
 alias	SoundError	String
-alias	SourceOpener	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Option<Box<dyn ByteSource + Send>> + Send + Sync>
+alias	SourceOpener	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)> + Send + Sync>
 alias	VideoSink	Arc<dyn Fn(&Arc<GpuVideoFrame>) + Send + Sync>
 param-bounds	SoundReader	1	1	ByteSource
 thread-safe	AudioDecoder
@@ -2205,6 +2214,7 @@ package	frameDecoder
 package	frameLoader
 package	generation
 package	get
+package	getMedia
 package	getPart
 package	getUri
 package	handles
@@ -2231,6 +2241,7 @@ package	isAllNull
 package	isEmpty
 package	isEnabled
 package	isHdr
+package	isHttp
 package	isInPictureInPicture
 package	isLive
 package	isLoading
@@ -2287,6 +2298,7 @@ package	nativeVideoSurface
 package	next
 package	nextFrame
 package	nextSamples
+package	noNetwork
 package	nowUs
 package	numberTracks
 package	ofCodec
@@ -2703,12 +2715,14 @@ outside	fetch_text	http
 outside	find	mp4
 outside	flac_config	software_video::sound
 outside	fragment	mp4
+outside	get_media	http
 outside	has_playback_engine	engine
 outside	has_playback_engine_factory	engine
 outside	id3_text_frames	mp4
 outside	id_of	downloads
 outside	init_segment	mp4
 outside	init_tracks	mp4
+outside	is_http	http
 outside	local_file_error	http
 outside	local_path	http
 outside	loopback_url	loopback
@@ -2720,6 +2734,7 @@ outside	media_http_client	engine
 outside	media_player_logging_level	
 outside	media_playlist	bridge
 outside	mix_to_stereo	software_video::sound::output
+outside	no_network	http
 outside	of_codec	codec_mime
 outside	of_codecs	codec_mime
 outside	of_gstreamer_caps	codec_mime

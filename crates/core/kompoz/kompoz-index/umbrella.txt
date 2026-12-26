@@ -4740,6 +4740,7 @@ catalog	SliderOrientation	kompoz_colorpicker
 catalog	SliderPositions	kompoz_material3
 catalog	SliderState	kompoz_material3
 catalog	Slideshow	kompoz_material_icons_extended
+catalog	Slot	kompoz_runtime
 catalog	SlotId	kompoz_ui
 catalog	SlotIdsSet	kompoz_ui
 catalog	SlotKey	kompoz_ui
@@ -8468,6 +8469,7 @@ catalog	getMaxScrollDistance	kompoz_vico
 catalog	getMaxValue	kompoz_graphics
 catalog	getMaxX	kompoz_vico
 catalog	getMaxY	kompoz_vico
+catalog	getMedia	kompoz_media_engine
 catalog	getMimeType	kompoz_ui
 catalog	getMimeTypeFromExtension	kompoz_mime
 catalog	getMimeTypeMatchRating	kompoz_navigation
@@ -9308,6 +9310,7 @@ catalog	isHlsUri	kompoz_media_hls
 catalog	isHorizontal	kompoz_ui
 catalog	isHourInputValid	kompoz_material3
 catalog	isHovered	kompoz_foundation
+catalog	isHttp	kompoz_media_engine
 catalog	isIdentity	kompoz_graphics
 catalog	isIdentity	kompoz_media_transformer
 catalog	isIdentity	kompoz_text
@@ -10367,6 +10370,7 @@ catalog	nextTab	kompoz_text
 catalog	nextTransition	kompoz_foundation
 catalog	nextWordEndOnTwoWordBoundary	kompoz_text
 catalog	nitsToPq	kompoz_graphics
+catalog	noNetwork	kompoz_media_engine
 catalog	noSnapFlingBehavior	kompoz_material3
 catalog	noSystemInsets	kompoz_ui
 catalog	node	kompoz_foundation
@@ -12407,6 +12411,7 @@ catalog	setExpandPolicy	kompoz_foundation
 catalog	setExpandedAspectRatio	kompoz_lifecycle
 catalog	setExportPlatform	kompoz_media_engine
 catalog	setExportPlatform	kompoz_media_transformer
+catalog	setExportReader	kompoz_runtime
 catalog	setExternalImports	kompoz_graphics
 catalog	setExternalSurfaceFactory	kompoz_foundation
 catalog	setFallbackFamilies	kompoz_text

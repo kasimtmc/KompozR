@@ -1,7 +1,7 @@
 //! (stage 16 K4) `x::class` of a value held as an API interface (Shape, Painter, a Modifier.Node's node interface,
 //! Indication, NavKey, Easing), run as Kotlin runs it: the object's own class — the API's class's name, a user's
 //! class's Kotlin names —, two classes equal by the object's class, `is` as before; (stage 20) an API class Kotlin
-//! names otherwise than Rust by the name its library's index fragment says.
+//! names otherwise than Rust by the name its library registered by linking (`kt_renamed!`), whichever library.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -35,12 +35,13 @@ kompoz! {
         return "${rounded::class.qualifiedName}"
     }
 
-    // (stage 20) API classes Kotlin names otherwise than Rust: the names each library's index fragment carries
+    // (stage 20) API classes Kotlin names otherwise than Rust: the names each library registered by linking
     fun renamedClasses(): String {
         val builder: Any = ImageVector.Builder("x", 1.dp, 1.dp, 1f, 1f)
         val trim = LineHeightStyle.Trim.Both
+        val state: Any = Lifecycle.State.RESUMED
         return "${builder::class.simpleName} ${builder::class.qualifiedName} ${trim::class.simpleName} " +
-            "${trim::class.qualifiedName}"
+            "${trim::class.qualifiedName} ${state::class.simpleName} ${state::class.qualifiedName}"
     }
 
     fun painters(): String {
@@ -116,7 +117,8 @@ fn shapes_tell_their_class() {
 fn renamed_classes_have_kotlins_names() {
     assert_eq!(
         renamed_classes(),
-        "Builder dev.kompozr.graphics.ImageVector.Builder Trim dev.kompozr.text.LineHeightStyle.Trim"
+        "Builder dev.kompozr.graphics.ImageVector.Builder Trim dev.kompozr.text.LineHeightStyle.Trim State \
+         dev.kompozr.lifecycle.Lifecycle.State"
     );
 }
 

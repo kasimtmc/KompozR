@@ -646,51 +646,83 @@ const KOTLIN_OWN: &[(&str, &str)] = &[
 /// already be in: those names are whole.
 const WHOLE_ROOTS: &[&str] = &["kotlin.", "kotlinx.", "java.", "javax.", "android.", "androidx.", "plyg."];
 
-/// (stage 20) The names of the API's types Kotlin names otherwise than Rust, of the libraries that said them
-/// ([`kt_api_renamed`]): (crate, Rust's name) → Kotlin's, with the tables said (by address: each said once).
-#[derive(Default)]
-struct Renamed {
-    names: std::collections::HashMap<(&'static str, &'static str), &'static str>,
-    tables: Vec<usize>,
+/// (stage 20) A crate's types Kotlin names otherwise than Rust does — (Rust's name, Kotlin's:
+/// `("AsyncImagePainterState", "AsyncImagePainter.State")`) —, what [`kt_api_class_names`] gives for a value of one
+/// (`x::class`): each KompozR crate's, written into its `kotlin_names.rs` by `cargo xtask kotlin-index` from its
+/// doc lines (``Kotlin: `AsyncImagePainter.State` ``) and registered once, by linking ([`kt_renamed!`]): the
+/// program's crates' tables are there whichever crate asks a value's class, and no generated code carries them.
+#[derive(Debug)]
+pub struct KtRenamed {
+    /// The crate's name, as Rust's names of its types start (`kompoz_coil`).
+    pub krate: &'static str,
+    /// (Rust's name, Kotlin's).
+    pub names: &'static [(&'static str, &'static str)],
 }
 
-/// The names [`kt_api_class_names`] made, by Rust's name (made once each: a class's names live as long as it; made
-/// again after a library says more of its names).
+impl KtRenamed {
+    /// Kotlin's name of the crate's type named `rust` in Rust, where Kotlin names it otherwise.
+    pub fn kotlin_name(&self, rust: &str) -> Option<&'static str> {
+        self.names.iter().find(|(r, _)| *r == rust).map(|(_, k)| *k)
+    }
+}
+
+/// (stage 20) Registers the calling crate's types Kotlin names otherwise than Rust ([`KtRenamed`]: Rust's name =>
+/// Kotlin's) by linking (`kompoz_runtime::linked`): what a value's `::class` names a value of one, in any crate of
+/// the program. `cargo xtask kotlin-index` writes it into each KompozR crate's `kotlin_names.rs`, once; it defines
+/// the crate's `KOTLIN_RENAMED` there.
+///
+/// ```ignore
+/// kompoz_runtime::kt_renamed!("AsyncImagePainterState" => "AsyncImagePainter.State");
+/// ```
+#[macro_export]
+macro_rules! kt_renamed {
+    ($($rust:literal => $kotlin:literal),* $(,)?) => {
+        /// The crate's types Kotlin names otherwise than Rust (what a value's `::class` names).
+        pub static KOTLIN_RENAMED: $crate::kt::KtRenamed = $crate::kt::KtRenamed {
+            krate: ::core::env!("CARGO_CRATE_NAME"),
+            names: &[$(($rust, $kotlin)),*],
+        };
+
+        $crate::linked_slot!(
+            elf = "kompoz_kt_renamed",
+            macho = "__kompozktnames",
+            pe = ".kpzktn",
+            export = ::core::concat!("kompoz_kt_renamed$", ::core::env!("CARGO_CRATE_NAME")),
+            $crate::kt::KtRenamed = &KOTLIN_RENAMED
+        );
+    };
+}
+
+crate::linked_section!(
+    /// The crates' renamed types' section ([`kt_renamed!`]).
+    mod renamed_section: KtRenamed;
+    elf = "kompoz_kt_renamed", macho = "__kompozktnames", pe = ".kpzktn", wasm = "kompoz_kt_renamed$"
+);
+
+/// The names [`kt_api_class_names`] made, by Rust's name (made once each: a class's names live as long as it).
 static API_NAMES: std::sync::Mutex<Option<std::collections::HashMap<&'static str, KtClassNames>>> =
     std::sync::Mutex::new(None);
 
-static RENAMED: std::sync::Mutex<Option<Renamed>> = std::sync::Mutex::new(None);
-
-/// (stage 20) Says Kotlin's names of a library's types that Kotlin names otherwise than Rust — (crate, Rust's name,
-/// Kotlin's: `("kompoz_coil", "AsyncImagePainterState", "AsyncImagePainter.State")`) —, what
-/// [`kt_api_class_names`] gives for them from then on. The libraries' index fragments carry them (each its own: no
-/// table names every library); the Kotlin syntax says those of the libraries a crate depends on where it asks a
-/// value's class (`x::class`). Saying a table again costs a lookup of its address.
-pub fn kt_api_renamed(table: &'static [(&'static str, &'static str, &'static str)]) {
-    let address = table.as_ptr() as usize;
-    let mut renamed = RENAMED.lock().unwrap_or_else(|e| e.into_inner());
-    let renamed = renamed.get_or_insert_with(Renamed::default);
-    if renamed.tables.contains(&address) {
-        return;
-    }
-    renamed.tables.push(address);
-    let mut changed = false;
-    for (krate, rust, kotlin) in table {
-        changed |= renamed.names.insert((krate, rust), kotlin) != Some(kotlin);
-    }
-    if changed {
-        *API_NAMES.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    }
-}
-
-/// Kotlin's name of the type `rust` of `krate` where Kotlin names it otherwise: the runtime's own (its kt shims'),
-/// or what a library said ([`kt_api_renamed`]).
+/// Kotlin's name of the type `rust` of `krate` where Kotlin names it otherwise ([`KtRenamed`]): the runtime's own
+/// (its kt shims') from its table, any other crate's from the linked tables (read once: on the web, once the page's
+/// glue reads them).
 fn renamed(krate: &str, rust: &str) -> Option<&'static str> {
     if krate == "kompoz_runtime" {
-        return super::class_names::RENAMED.iter().find(|(r, _)| *r == rust).map(|(_, k)| *k);
+        return crate::kotlin_names::KOTLIN_RENAMED.kotlin_name(rust);
     }
-    let renamed = RENAMED.lock().unwrap_or_else(|e| e.into_inner());
-    renamed.as_ref()?.names.get(&(krate, rust)).copied()
+    type Linked = std::collections::HashMap<&'static str, &'static KtRenamed>;
+    static LINKED: std::sync::OnceLock<Linked> = std::sync::OnceLock::new();
+    let linked = match LINKED.get() {
+        Some(linked) => linked,
+        None => {
+            let tables = renamed_section::entries();
+            if tables.is_empty() {
+                return None; // (the web's, before its glue: not kept)
+            }
+            LINKED.get_or_init(|| tables.into_iter().map(|t| (t.krate, t)).collect())
+        }
+    };
+    linked.get(krate)?.kotlin_name(rust)
 }
 
 /// (stage 18) Kotlin's names of a type of the API's or of Kotlin's own, from Rust's name of it (`rust_name`,
@@ -1161,6 +1193,24 @@ mod tests {
         assert_eq!(kt_dyn_as::<String>(&a, || None), None);
         let b = A(1);
         assert!(kt_same_object(&a, &a) && !kt_same_object(&a, &b));
+    }
+
+    /// (stage 20) The crates' renamed types, registered by linking: the runtime's own table is in the program's
+    /// section (as a library's is), and a value's class has its Kotlin names — whole where they are the JVM's, in
+    /// `kotlin` for a kt shim.
+    #[test]
+    fn renamed_types_are_linked() {
+        let tables = renamed_section::entries();
+        let own = tables.iter().find(|t| t.krate == "kompoz_runtime").expect("the runtime's own table, linked");
+        assert!(std::ptr::eq(*own, &crate::kotlin_names::KOTLIN_RENAMED));
+        assert_eq!(own.kotlin_name("JavaLocale"), Some("java.util.Locale"));
+        assert_eq!(own.kotlin_name("KtVar"), None);
+        let locale = kt_api_class_names(std::any::type_name::<crate::kt::JavaLocale>());
+        assert_eq!((locale.simple, locale.qualified), (Some("Locale"), Some("java.util.Locale")));
+        let nested = kt_api_class_names("kompoz_runtime::kt::android_os::ParcelableCreator<i32>");
+        assert_eq!((nested.simple, nested.qualified), (Some("Creator"), Some("kotlin.Parcelable.Creator")));
+        // (a crate no table names keeps Rust's names in its package)
+        assert_eq!(renamed("kompoz_nothing", "Thing"), None);
     }
 }
 

@@ -128,6 +128,7 @@ item	E	E	Value	kt::math			None	f64	REACHABLE
 item	ECLAIR	ECLAIR	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	ECLAIR_0_1	ECLAIR_0_1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	ECLAIR_MR1	ECLAIR_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	EMPTY	EMPTY	Constant	linked	Slot		None	Slot<T>	REACHABLE
 item	ENGLISH	ENGLISH	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	ERA	ERA	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	Encoder	new	Function	serialization	Encoder		None	Encoder	
@@ -415,6 +416,8 @@ param	pattern	pattern	&str	none		0
 item	SimpleDateFormat	with_locale	Function	kt::java_text	SimpleDateFormat		None	SimpleDateFormat	REACHABLE
 param	pattern	pattern	&str	none		0
 param	locale	locale	JavaLocale	none		0
+item	Slot	new	Function	linked	Slot		None	Slot<T>	CONST|REACHABLE
+param	entry	entry	&'static T	none		0
 item	SnapshotMutationPolicy	new	Function	state	SnapshotMutationPolicy		None	Self	CONST
 param	equivalent	equivalent	fn(&T, &T) -> bool	none		0	Fn	2	&T	&T	bool		0	0
 item	SnapshotStateList	new	Function	collections	SnapshotStateList		None	Self	
@@ -1075,6 +1078,7 @@ item	get	get_named	Method	kt::regex	MatchGroupCollection		Ref	Option<MatchGroup>
 param	name	name	&str	none		0
 item	get	get	Method	kt::string		KtStr	Ref	char	REACHABLE
 param	index	index	i32	none		0
+item	get	get	Method	linked	Slot		Ref	Option<&'static T>	CONST|REACHABLE
 item	get	get	Method	local	KompozitionLocalContext		Ref	T	
 param	local	local	&KompozitionLocal<T>	none		0
 item	get	get	Method	local_key	LocalKey		Ref	T	
@@ -1303,8 +1307,11 @@ param	policy	policy	SnapshotMutationPolicy<T>	none		0
 param	default	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
 item	kompozitionLocalWithComputedDefaultOf	kompozition_local_with_computed_default_of	Function	local			None	KompozitionLocal<T>	CONST
 param	compute	compute	fn(&KompozitionLocalAccessorScope) -> T	none		0	Fn	1	&KompozitionLocalAccessorScope	T	KompozitionLocalAccessorScope	0	0
+item	kotlinName	kotlin_name	Method	kt::object	KtRenamed		Ref	Option<&'static str>	REACHABLE
+param	rust	rust	&str	none		0
 item	kotlinNames	kotlin_names	Method	kt::object	KtRuntimeClass		Ref	Option<KtClassNames>	REACHABLE
 item	kotlinNamesOfAny	kotlin_names_of_any	Method	kt::object	KtRuntimeClass		Ref	KtClassNames	REACHABLE
+field	krate	krate	kt::object	KtRenamed	&'static str
 item	ktAbs	kt_abs	Method	kt::math		KtAbs	Value	Self	REACHABLE
 item	ktAdd	kt_add	Method	kt::math		KtSum	Value	Self	REACHABLE
 param	other	other	Self	none		0
@@ -1313,8 +1320,6 @@ param	id	id	std::any::TypeId	none		0
 item	ktAnyClassOf	kt_any_class_of	Function	kt::object			None	()	REACHABLE|TURBOFISH
 item	ktApiClassNames	kt_api_class_names	Function	kt::object			None	KtClassNames	REACHABLE
 param	rust_name	rustName	&'static str	none		0
-item	ktApiRenamed	kt_api_renamed	Function	kt::object			None	()	REACHABLE
-param	table	table	&'static [(&'static str, &'static str, &'static str)]	none		0
 item	ktAs	kt_as	Method	kt::cast		KtAs	Ref	T	REACHABLE
 item	ktAs	kt_as	Method	kt::object	dyn KtObject		Ref	Option<T>	REACHABLE|TURBOFISH
 item	ktAsObject	kt_as_object	Function	kt::object			None	Option<T>	REACHABLE|TURBOFISH
@@ -1558,6 +1563,7 @@ field	name	name	saved_value	SerialElement	String
 item	name	name	Method	timing	Part		Value	&'static str	REACHABLE
 item	named	named	Function	private			None	C::Builder	
 param	call	call	C	none		0
+field	names	names	kt::object	KtRenamed	&'static [(&'static str, &'static str)]
 item	nano	nano	Method	kt::java_time	Instant		Ref	i32	REACHABLE
 item	nano	nano	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
 item	nanoTime	nano_time	Function	kt::java_util	JavaSystem		None	i64	REACHABLE
@@ -2072,6 +2078,8 @@ item	setDataPosition	set_data_position	Method	kt::android_os	Parcel		Ref	()	REAC
 param	pos	pos	i32	none		0
 item	setEnabled	set_enabled	Function	timing			None	()	REACHABLE
 param	enabled	enabled	bool	none		0
+item	setExportReader	set_export_reader	Function	linked			None	()	REACHABLE
+param	reader	reader	fn(&str) -> Vec<u32>	none		0	Fn	1	&str	Vec<u32>		0	0
 item	setFirstDayOfWeek	set_first_day_of_week	Method	kt::java_util	Calendar		Ref	()	REACHABLE
 param	value	value	i32	none		0
 item	setGlobalWriteObserver	set_global_write_observer	Function	snapshot			None	()	
@@ -2625,6 +2633,7 @@ generics	Saver	1	T
 generics	Set	1	T
 generics	SetView	1	T
 generics	SharedState	1	T
+generics	Slot	1	T
 generics	SnapshotMutationPolicy	1	T
 generics	SnapshotStateList	1	T
 generics	SnapshotStateMap	2	K	V
@@ -2929,6 +2938,7 @@ package	Set
 package	SharedState
 package	ShouldPauseCallback
 package	SideEffect
+package	Slot
 package	Snapshot
 package	SnapshotApplyConflict
 package	SnapshotApplyResult
@@ -3168,6 +3178,7 @@ package	setChildren
 package	setContent
 package	setContentWithReuse
 package	setEnabled
+package	setExportReader
 package	setGlobalWriteObserver
 package	setPausableContent
 package	setPausableContentWithReuse
@@ -3240,6 +3251,7 @@ outside	Positional	__private
 outside	Probe	__private
 outside	Required	__private
 outside	Set	__private
+outside	Slot	linked
 outside	TimeZoneDatabase	environment
 outside	Timer	timing
 outside	Unequal	__private
@@ -3264,6 +3276,7 @@ outside	monotonic_nanos	clock
 outside	observe_system_formats	environment
 outside	same_id	__private
 outside	set_enabled	timing
+outside	set_export_reader	linked
 outside	set_source	clock
 outside	set_system_24_hour_format	environment
 outside	set_system_languages	environment

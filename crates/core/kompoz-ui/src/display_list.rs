@@ -42,7 +42,7 @@ use crate::graphics_context::{
 use kompoz_graphics::{
     BlendMode, Brush, BrushKind, Color, ColorFilter, DefaultFilterQuality, Density, FilterQuality, ImageBitmap,
     LayoutDirection, Matrix, Offset, Outline, Path, PathStroke, Projective, Rect, RenderEffect, Shader, ShaderKind,
-    Shape, Size, StretchEffect, StrokeCap, StrokeJoin, Vertices,
+    Shape, Size, StretchEffect, StrokeCap, StrokeJoin, Vertices, flatten_path,
 };
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -1470,11 +1470,17 @@ impl DisplayList {
     }
 
     /// (stage 20) Whether the last recorded frame paints at (`x`, `y`), px: a command that draws (not a layer's,
-    /// clip's or transform's push) can touch that point — its area, its bounds through the transforms around it cut
-    /// by their clips and padded for anti-aliasing, holds it —, unless it is in a layer drawn fully transparent
-    /// (alpha 0). Nothing drawn there: what is behind the window shows (a transparent window's undrawn places,
-    /// which pass the pointer's clicks to the window behind as a layered window's do). A shape's area is its box: a
-    /// round corner's outside counts as painted.
+    /// clip's or transform's push) touches that point, unless it is in a layer drawn fully transparent (alpha 0).
+    /// Nothing drawn there: what is behind the window shows (a transparent window's undrawn places, which pass the
+    /// pointer's clicks to the window behind as a layered window's do). Told without drawing: the point taken back
+    /// through the transforms into each command's own space and tested against its shape there — a rounded rect's
+    /// (filled, a gradient's, stroked: outside a round corner is not painted), an arc's, a line's, a path's (filled
+    /// by its fill type, a stroke by the outline it covers), a mesh's triangles, a shadow's as far as it reaches —,
+    /// and against the clips around it (rects, rounded rects and paths, inside or outside them) and rounded or
+    /// outlined layers; an anti-aliased edge's pixel (a pixel from the shape) counts. Text (its glyphs' ink
+    /// boxes), images and image masks (their pixels' alpha isn't read), backdrops, elevation shadows and brushed
+    /// shape shadows count as their boxes, and so does what is in a layer with an effect or a stretch (which takes
+    /// it elsewhere); a gradient's or a color's transparent parts count as painted.
     pub fn paints_at(&self, x: f32, y: f32) -> bool {
         paints_at(&self.frame, x, y)
     }
@@ -1923,22 +1929,226 @@ fn cover_before(commands: &[Command], limit: usize, area: Rect, screen: Size) ->
     cover
 }
 
-/// Whether any of `commands` (a frame's) paints at (`x`, `y`), px (see [`DisplayList::paints_at`]): a fully
-/// transparent layer's commands are passed over whole.
+/// Whether any of `commands` (a frame's) paints at (`x`, `y`), px (see [`DisplayList::paints_at`]).
 fn paints_at(commands: &[Command], x: f32, y: f32) -> bool {
+    let holds = |b: Rect| b.left <= x && x < b.right && b.top <= y && y < b.bottom;
+    // Commands before this one are in an effect's or a stretch's layer, which takes what they draw elsewhere (a
+    // blur spreads it): their boxes (made the layer's) tell where they show.
+    let mut boxed_until = 0;
     let mut i = 0;
     while let Some(c) = commands.get(i) {
-        if c.kind == Kind::PushLayer && c.f2 <= 0.0 {
-            i = (c.end as usize).max(i + 1);
-            continue;
-        }
-        let b = c.bounds;
-        if c.paints() && b.left <= x && x < b.right && b.top <= y && y < b.bottom {
+        let boxed = i < boxed_until;
+        if c.kind.is_push() {
+            // (Nothing in it reaches past its bounds.)
+            if (c.kind == Kind::PushLayer && c.f2 <= 0.0) || !holds(c.bounds) || (!boxed && !lets_in(c, x, y)) {
+                i = (c.end as usize).max(i + 1);
+                continue;
+            }
+            if c.kind == Kind::PushLayer && (c.effect.is_some() || c.stretch.is_some()) {
+                boxed_until = boxed_until.max(c.end as usize);
+            }
+        } else if c.paints() && holds(c.bounds) && (boxed || covers(c, x, y)) {
             return true;
         }
         i += 1;
     }
     false
+}
+
+/// How far from a shape's edge a pixel's center is still touched by it (anti-aliasing), px.
+const EDGE_REACH: f32 = 1.0;
+
+/// (`x`, `y`) on the screen taken back through `m` into the space drawn in, and how far `EDGE_REACH` is there; none
+/// where that can't be told (a transform that flattens things, the point behind the eye).
+fn local_point(m: &Projective, x: f32, y: f32) -> Option<(Offset, f32)> {
+    let p = m.inverse().apply(x, y);
+    if !p.x.is_finite() || !p.y.is_finite() || (!m.affine() && m.apply_w(p.x, p.y).1 <= 0.0) {
+        return None;
+    }
+    let scale = m.min_scale(p.x, p.y);
+    (scale > 1e-6).then_some((p, EDGE_REACH / scale))
+}
+
+/// Whether a push (a clip, a layer's clip) lets what is drawn in it show at (`x`, `y`) on the screen, its bounds
+/// aside: a rounded rect's, a path's or an outline's shape counted (outside it with ClipOp::Difference), a rect
+/// turned off the screen's axes too.
+fn lets_in(c: &Command, x: f32, y: f32) -> bool {
+    let shaped = match c.kind {
+        Kind::PushClip => c.clip != ClipKind::Rect || !square_to_screen(&c.m),
+        Kind::PushLayer => c.effect.is_none() && c.stretch.is_none() && (c.path.is_some() || c.radii.max() > 0.0),
+        _ => false,
+    };
+    if !shaped {
+        return true;
+    }
+    let m = if c.kind == Kind::PushLayer { c.m * layer_projective(c.rect, &c.transform) } else { c.m };
+    let Some((p, reach)) = local_point(&m, x, y) else { return true };
+    match (c.kind, c.clip) {
+        (Kind::PushLayer, _) => match &c.path {
+            // (an outline from the bounds' top left)
+            Some(outline) => in_path(outline, p - c.rect.top_left(), reach, true),
+            None => in_round_rect(c.rect, c.radii, reach, p),
+        },
+        (_, ClipKind::Rect) => in_round_rect(c.rect, CornerRadii::Zero, reach, p),
+        (_, ClipKind::RoundRect) if c.flag => !in_round_rect(c.rect, c.radii, -reach, p),
+        (_, ClipKind::RoundRect) => in_round_rect(c.rect, c.radii, reach, p),
+        (_, ClipKind::Path) => in_path(c.path.as_ref().expect("a path"), p - c.p1, reach, !c.flag),
+    }
+}
+
+/// Whether a command that draws touches (`x`, `y`) on the screen, within its bounds: its shape counted — a rounded
+/// rect's (filled, a gradient's, stroked), a line's, an arc's, a path's (filled by its fill type, or its stroke's
+/// outline with its joins, caps and path effect), a mesh's triangles, a rounded rect's or a path's shadow (as far
+/// as its spread and blur reach) —, an anti-aliased edge's pixel too. Text (its glyphs' ink box), images and image
+/// masks (their pixels' alpha unknown), backdrops, elevation shadows and brushed shape shadows: their boxes.
+fn covers(c: &Command, x: f32, y: f32) -> bool {
+    let Some((p, reach)) = local_point(&c.m, x, y) else { return true };
+    match c.kind {
+        Kind::FillRoundRect | Kind::Gradient => in_round_rect(c.rect, c.radii, reach, p),
+        // (backends stroke it centered on its edge or inside it: either counts)
+        Kind::StrokeRoundRect => {
+            in_round_rect(c.rect, c.radii, c.f2 / 2.0 + reach, p) && !in_round_rect(c.rect, c.radii, -c.f2 - reach, p)
+        }
+        Kind::Line => on_line(c.p1, c.p2, c.f2 / 2.0 + reach, p),
+        Kind::Arc => on_arc(c.rect, c.f1, c.f2, c.f3, c.flag, reach, p),
+        Kind::Path => {
+            let (path, stroke) = (c.path.as_ref().expect("a path"), c.stroke.as_ref().expect("a stroke"));
+            if stroke.strokes() || stroke.path_effect.is_some() {
+                // What it covers, as a fill, in the pixels it is drawn at.
+                let filled = stroke.fill_path(path, c.m.max_scale(p.x, p.y).max(1e-3));
+                in_path(&filled, p - c.p1, reach, true)
+            } else {
+                in_path(path, p - c.p1, reach, true)
+            }
+        }
+        Kind::Vertices => {
+            let v = c.vertices.as_ref().expect("vertices");
+            let q = p - c.p1;
+            let at = |i: usize| (i < v.vertex_count()).then(|| v.position(i));
+            v.triangles().iter().any(|t| match (at(t[0]), at(t[1]), at(t[2])) {
+                (Some(a), Some(b), Some(d)) => in_triangle(a, b, d, reach, q),
+                _ => false,
+            })
+        }
+        Kind::Shadow => {
+            let s = c.shadow.as_ref().expect("a shadow");
+            if c.flag {
+                in_round_rect(c.rect, c.radii, reach, p) // (inside it)
+            } else {
+                let out = s.spread.max(0.0) + 3.0 * s.blur_radius.max(0.0);
+                in_round_rect(c.rect.translate(s.offset), c.radii, out + reach, p)
+            }
+        }
+        Kind::ShadowPath => {
+            let (path, s) = (c.path.as_ref().expect("a path"), c.shadow.as_ref().expect("a shadow"));
+            if c.flag {
+                in_path(path, p - c.p1, reach, true)
+            } else {
+                // (as far as shadow_path_reach has it: the spread to the miter limit, the blur)
+                let out = shadow_path_reach(Rect::Zero, s, false).right - s.offset.x;
+                in_path(path, p - c.p1 - s.offset, out + reach, true)
+            }
+        }
+        _ => true,
+    }
+}
+
+/// Whether `p` is in the rounded rect `r` (each corner a circle of its radius, at most half its shorter side, as
+/// backends draw it) grown by `grow` all round, its corners' radii with it (shrunk where `grow` is negative).
+fn in_round_rect(r: Rect, radii: CornerRadii, grow: f32, p: Offset) -> bool {
+    let g = r.inflate(grow);
+    if g.width() < 0.0 || g.height() < 0.0 || p.x < g.left || p.x > g.right || p.y < g.top || p.y > g.bottom {
+        return false;
+    }
+    let half = (r.width().min(r.height()) / 2.0).max(0.0);
+    let fit = (g.width().min(g.height()) / 2.0).max(0.0);
+    // Whether `p` is outside a corner's circle, the corner at (`x`, `y`), the rect going (`sx`, `sy`) from it.
+    let outside = |radius: f32, x: f32, y: f32, sx: f32, sy: f32| {
+        let rad = (radius.clamp(0.0, half) + grow).clamp(0.0, fit);
+        let (ox, oy) = (x + sx * rad, y + sy * rad);
+        (p.x - ox) * sx < 0.0 && (p.y - oy) * sy < 0.0 && (p.x - ox).hypot(p.y - oy) > rad
+    };
+    !(outside(radii.top_left, g.left, g.top, 1.0, 1.0)
+        || outside(radii.top_right, g.right, g.top, -1.0, 1.0)
+        || outside(radii.bottom_right, g.right, g.bottom, -1.0, -1.0)
+        || outside(radii.bottom_left, g.left, g.bottom, 1.0, -1.0))
+}
+
+/// The distance from `p` to the segment from `a` to `b`.
+fn segment_distance(p: Offset, a: Offset, b: Offset) -> f32 {
+    let (d, q) = (b - a, p - a);
+    let length2 = d.x * d.x + d.y * d.y;
+    let t = if length2 > 0.0 { ((q.x * d.x + q.y * d.y) / length2).clamp(0.0, 1.0) } else { 0.0 };
+    (q.x - d.x * t).hypot(q.y - d.y * t)
+}
+
+/// Whether `p` is in `path` (by its fill type, its curves exact) or, `inside` false, outside it — or within `reach`
+/// of its outline either way.
+fn in_path(path: &Path, p: Offset, reach: f32, inside: bool) -> bool {
+    if path.contains(p) == inside {
+        return true;
+    }
+    let b = path.get_bounds().inflate(reach);
+    if p.x < b.left || p.x > b.right || p.y < b.top || p.y > b.bottom {
+        return false;
+    }
+    flatten_path(path, reach / 4.0, |q| q).iter().any(|c| {
+        let n = c.points.len();
+        // (a closed one's last point back to its first)
+        let edges = if c.closed { n } else { n.saturating_sub(1) };
+        (n == 1 && segment_distance(p, c.points[0], c.points[0]) <= reach)
+            || (0..edges).any(|i| segment_distance(p, c.points[i], c.points[(i + 1) % n]) <= reach)
+    })
+}
+
+/// Whether `p` is on a line from `a` to `b`, `half` to each side of it and past its ends (its square caps).
+fn on_line(a: Offset, b: Offset, half: f32, p: Offset) -> bool {
+    let d = b - a;
+    let length = d.x.hypot(d.y);
+    if length <= 1e-6 {
+        return (p.x - a.x).abs() <= half && (p.y - a.y).abs() <= half;
+    }
+    let (ux, uy) = (d.x / length, d.y / length);
+    let q = p - a;
+    let along = q.x * ux + q.y * uy;
+    let across = (q.y * ux - q.x * uy).abs();
+    across <= half && along >= -half && along <= length + half
+}
+
+/// Whether `p` is on an arc of the circle inscribed in `oval` (draw_arc's): from `start` through `sweep` degrees
+/// (clockwise), `width` wide, its ends round (`round_cap`) or cut; `reach` farther all round.
+fn on_arc(oval: Rect, start: f32, sweep: f32, width: f32, round_cap: bool, reach: f32, p: Offset) -> bool {
+    if width <= 0.0 || sweep == 0.0 {
+        return false; // (draws nothing)
+    }
+    let c = oval.center();
+    let radius = oval.width().min(oval.height()) / 2.0;
+    let half = width / 2.0;
+    let (dx, dy) = (p.x - c.x, p.y - c.y);
+    let d = dx.hypot(dy);
+    if (d - radius).abs() > half + reach {
+        return false;
+    }
+    if sweep.abs() >= 360.0 {
+        return true;
+    }
+    let (from, span) = if sweep > 0.0 { (start, sweep) } else { (start + sweep, -sweep) };
+    let at = (dy.atan2(dx).to_degrees() - from).rem_euclid(360.0);
+    // Past its ends, as an angle where `p` is: a round cap's half width, and the reach.
+    let cap = if round_cap { half } else { 0.0 };
+    let past = if d > 0.0 { ((cap + reach) / d).to_degrees() } else { 360.0 };
+    at <= span + past || at >= 360.0 - past
+}
+
+/// Whether `p` is in the triangle `a`, `b`, `c` or within `reach` of its edges.
+fn in_triangle(a: Offset, b: Offset, c: Offset, reach: f32, p: Offset) -> bool {
+    let side = |u: Offset, v: Offset| (v.x - u.x) * (p.y - u.y) - (v.y - u.y) * (p.x - u.x);
+    let (s1, s2, s3) = (side(a, b), side(b, c), side(c, a));
+    let inside = (s1 >= 0.0 && s2 >= 0.0 && s3 >= 0.0) || (s1 <= 0.0 && s2 <= 0.0 && s3 <= 0.0);
+    inside
+        || segment_distance(p, a, b) <= reach
+        || segment_distance(p, b, c) <= reach
+        || segment_distance(p, c, a) <= reach
 }
 
 /// `commands` (a frame's) drawn into `canvas`: what touches `area`, or everything; what comes before command `hidden`

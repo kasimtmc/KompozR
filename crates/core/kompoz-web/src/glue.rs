@@ -204,14 +204,17 @@ pub fn read_time_zone() {
     }
 }
 
-/// Starts the glue's part of the runtime (once; later calls do nothing): the page's clocks, its query string as
-/// the environment, the browser's languages and time zone, the embedded time zone database, and a panic hook
-/// writing panics to the console (the web's std writes nowhere). The web platform calls it first thing; so do the tests run in a browser.
+/// Starts the glue's part of the runtime (once; later calls do nothing): the page's clocks, what reads the
+/// registries gathered by name (`kompoz_runtime::linked`), its query string as the environment, the browser's
+/// languages and time zone, the embedded time zone database, and a panic hook writing panics to the console (the
+/// web's std writes nowhere). The web platform calls it first thing; so do the tests run in a browser.
 pub fn start() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         kompoz_runtime::clock::set_source(kompoz_runtime::clock::ClockSource { monotonic_millis, unix_millis });
         kompoz_runtime::environment::set_vars(query_variables());
+        // (the registries gathered by name: kompoz_runtime::linked)
+        kompoz_runtime::linked::set_export_reader(exported_addresses);
         read_languages();
         read_time_zone();
         // The zones' rules: the bundle embedded (the web has no zoneinfo files).

@@ -230,14 +230,7 @@ pub fn names() -> ::std::string::String {
             ::kompoz::runtime::kt::template!(
                 ::core::option::Option::map({ KClass::of_value(&*n) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(
-                    {
-                        ::kompoz::runtime::kt::kt_api_renamed(&[("kompoz_ui", "ModifierNodeBase", "Modifier.Node")]);
-                        KClass::of_value(&*m)
-                    }
-                    .simple_name(),
-                    ::std::string::String::from
-                ),
+                ::core::option::Option::map({ KClass::of_value(&*m) }.simple_name(), ::std::string::String::from),
                 " ",
                 ::core::option::Option::map({ KClass::of_value(&*e) }.simple_name(), ::std::string::String::from),
                 " ",

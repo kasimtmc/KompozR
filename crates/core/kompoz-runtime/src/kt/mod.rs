@@ -40,7 +40,6 @@
 pub mod android_os;
 pub mod cast;
 // (stage 13 WP1: what a ViewModel closes)
-mod class_names;
 pub mod closeable;
 pub mod collections;
 pub mod delegate;
@@ -129,9 +128,9 @@ pub use null::{KtElvis, KtScope, elvis, not_null, run, safe, with};
 #[doc(hidden)]
 pub use null::{elvis_async, run_async, safe_async, with_async};
 pub use object::{
-    KtBits, KtClassNames, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtShared, KtSingleton, KtVal, KtVar,
-    default_to_string, default_to_string_of, eq_any, eq_object, hash_code_of, identity_hash_code, kt_api_class_names,
-    kt_api_renamed, kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as,
+    KtBits, KtClassNames, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtRenamed, KtShared, KtSingleton, KtVal,
+    KtVar, default_to_string, default_to_string_of, eq_any, eq_object, hash_code_of, identity_hash_code,
+    kt_api_class_names, kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as,
     kt_same_object,
 };
 // (stage 16 K4) The class of an object held as one of the API's traits.

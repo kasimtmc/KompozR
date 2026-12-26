@@ -86,7 +86,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::runtime` · Kotlin `dev.kompozr.runtime`
 - **Karşılığı:** androidx.compose.runtime (+ runtime-saveable, runtime-retain)
 - **`kompoz::prelude` içinde:** kökündeki bütün adlar
-- **Herkese açık alt modülleri:** `clock` (`kompoz::runtime::clock`, `dev.kompozr.runtime.clock`); `environment` (`kompoz::runtime::environment`, `dev.kompozr.runtime.environment`); `kt` (`kompoz::runtime::kt`, `dev.kompozr.runtime.kt`); `timing` (`kompoz::runtime::timing`, `dev.kompozr.runtime.timing`); `tls` (`kompoz::runtime::tls`, `dev.kompozr.runtime.tls`)
+- **Herkese açık alt modülleri:** `clock` (`kompoz::runtime::clock`, `dev.kompozr.runtime.clock`); `environment` (`kompoz::runtime::environment`, `dev.kompozr.runtime.environment`); `kt` (`kompoz::runtime::kt`, `dev.kompozr.runtime.kt`); `linked` (`kompoz::runtime::linked`, `dev.kompozr.runtime.linked`); `timing` (`kompoz::runtime::timing`, `dev.kompozr.runtime.timing`); `tls` (`kompoz::runtime::tls`, `dev.kompozr.runtime.tls`)
 
 ### kompoz-coroutines
 

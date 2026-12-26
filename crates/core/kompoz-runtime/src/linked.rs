@@ -2,8 +2,10 @@
 //! section of the program ([`linked_slot!`](crate::linked_slot)), and the registry reads that section back as an
 //! array between its bounds ([`linked_section!`](crate::linked_section)). No constructor runs before `main` and
 //! nothing is registered at run time: what the linker laid out is the list, whichever crates of the program its
-//! entries are in. What the KompozR libraries' installers ([`library`](mod@crate::library)) and the previews
-//! (kompoz-preview's `#[preview]`) are gathered with.
+//! entries are in. What the KompozR libraries' installers (kompoz-platform-sys's `library`), the previews
+//! (kompoz-preview's `#[preview]`), the media codecs, the line breaker's patterns and the Kotlin names of the
+//! libraries' types (`kt`'s, what a value's `::class` names: `kt_renamed!`) are gathered with. In the runtime, which
+//! every KompozR crate is built on, so that a registry can be any crate's (kompoz-platform-sys re-exports it).
 //!
 //! A crate is in the program when the program uses it: any path into it (`use`, a call, a type), or one of the
 //! crates the program uses does (the umbrella `kompoz` uses every library it re-exports). A crate only named in a
@@ -31,7 +33,8 @@
 //! - **wasm** has no sections a module can read itself (`#[link_section]` makes a custom section, outside the
 //!   memory). Instead each slot is exported by a name with the registry's prefix (a wasm global holding the slot's
 //!   address); the page's glue lists the module's exports of that prefix and hands the addresses back
-//!   (`kompoz_web::exported_addresses`). The page reads them as data: no Rust runs inside its call.
+//!   (`kompoz_web::exported_addresses`, which kompoz-web's `start` hands the runtime: [`set_export_reader`]; none
+//!   before that). The page reads them as data: no Rust runs inside its call.
 //! - A **static library** (`staticlib`) handed to another linker, and targets with none of those formats (WASI, …),
 //!   gather nothing: what the explicit registration of a registry is for (the libraries': `App::library`).
 //!
@@ -83,7 +86,20 @@ pub unsafe fn entries_between<T: 'static>(start: *const Slot<T>, stop: *const Sl
     slots.iter().filter_map(Slot::get).collect()
 }
 
-/// The entries exported by name with `prefix` on the web, their addresses from the page's glue.
+/// What lists the addresses the module's exports of a prefix hold on the web (the page's glue's).
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+static EXPORT_READER: std::sync::OnceLock<fn(&str) -> Vec<u32>> = std::sync::OnceLock::new();
+
+/// Says what lists the addresses the module's exports whose names start with a prefix hold, in the module's order
+/// (the page's glue: kompoz-web's `start` says `kompoz_web::exported_addresses`): what the registries read on the web.
+/// Said once; later calls change nothing.
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub fn set_export_reader(reader: fn(&str) -> Vec<u32>) {
+    let _ = EXPORT_READER.set(reader);
+}
+
+/// The entries exported by name with `prefix` on the web, their addresses from the page's glue (none before it was
+/// said: [`set_export_reader`]).
 ///
 /// # Safety
 /// Every export of the module whose name starts with `prefix` must be a `Slot<T>` static placed by
@@ -92,7 +108,8 @@ pub unsafe fn entries_between<T: 'static>(start: *const Slot<T>, stop: *const Sl
 #[allow(unsafe_code)]
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub unsafe fn exported_entries<T: 'static>(prefix: &str) -> Vec<&'static T> {
-    kompoz_web::exported_addresses(prefix)
+    let Some(read) = EXPORT_READER.get() else { return Vec::new() };
+    read(prefix)
         .into_iter()
         .filter(|&address| address != 0)
         // SAFETY: (the caller's) each export of that prefix is a `Slot<T>` static (its global holds the static's
@@ -108,14 +125,17 @@ pub unsafe fn exported_entries<T: 'static>(prefix: &str) -> Vec<&'static T> {
 /// registry's prefix followed by what makes it unique in the program.
 ///
 /// ```ignore
-/// kompoz_platform_sys::linked_slot!(
+/// kompoz_runtime::linked_slot!(
 ///     elf = "kompoz_previews", macho = "__kompozprev", pe = ".kpzprev",
 ///     export = "kompoz_preview$my_crate$card$0",
 ///     PreviewEntry = ENTRY
 /// );
 /// ```
-// (rustfmt indents the attributes' arguments in a macro's body further on each run)
-#[rustfmt::skip]
+// (rustfmt indents the attributes' arguments in a macro's body further on each run: skipped, through cfg_attr — a
+// tool attribute on it would make it a macro-expanded `macro_export` macro, which the runtime itself couldn't name by
+// path, as its `kt_renamed!` does)
+#[allow(clippy::deprecated_cfg_attr)]
+#[cfg_attr(rustfmt, rustfmt::skip)]
 #[macro_export]
 macro_rules! linked_slot {
     (elf = $elf:literal, macho = $macho:literal, pe = $pe:literal, export = $export:expr, $T:ty = $value:expr $(,)?) => {
@@ -144,7 +164,7 @@ macro_rules! linked_slot {
             #[cfg_attr(target_family = "wasm", unsafe(export_name = $export))]
             static SLOT: $crate::linked::Slot<$T> = $crate::linked::Slot::new($value);
 
-            // (GNU ld's `--gc-sections` on Windows: kept through `.CRT$XCU`, see `kompoz_platform_sys::linked`.)
+            // (GNU ld's `--gc-sections` on Windows: kept through `.CRT$XCU`, see `kompoz_runtime::linked`.)
             #[cfg(all(windows, target_env = "gnu"))]
             #[used]
             #[unsafe(link_section = ".CRT$XCU")]
@@ -166,7 +186,7 @@ macro_rules! linked_slot {
 /// the module's parent names it. On a target with none of those formats, no entries.
 ///
 /// ```ignore
-/// kompoz_platform_sys::linked_section!(
+/// kompoz_runtime::linked_section!(
 ///     pub mod section: PreviewEntry;
 ///     elf = "kompoz_previews", macho = "__kompozprev", pe = ".kpzprev", wasm = "kompoz_preview$"
 /// );

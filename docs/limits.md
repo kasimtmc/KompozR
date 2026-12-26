@@ -71,9 +71,11 @@ Narrator and NVDA. The rest below has not been tried by hand.
 - A transparent window is shown through DirectComposition (no frame read back where the renderer's adapter shares
   its textures; read back and uploaded where it doesn't, as on CI's lavapipe); where DirectComposition can't be had
   (wine) it is a layered window, its whole frame read back at every changed frame. Its clicks over what it doesn't
-  draw go to the window behind it, as a layered window's do; what counts as drawn is each drawing's box (a rounded
-  card's corners take the clicks, a layered window's transparent pixels there don't). The real mouse's click through
-  it to another program's window is checked by CI's real Windows only.
+  draw go to the window behind it, as a layered window's do. What counts as drawn is told from the frame's drawings
+  without reading pixels back: shapes, strokes and clips by their geometry (outside a rounded card's corner the
+  click goes through), but text, images and what is in a layer with an effect or a stretch by their boxes, so a
+  transparent pixel of an image or between a text's glyphs takes the click where a layered window's wouldn't. The
+  real mouse's click through it to another program's window is checked by CI's real Windows only.
 - Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
