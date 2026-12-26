@@ -5,6 +5,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The language server's shutdown; the tools' gaps (stage 20)
+
+- kompoz-lsp answers `shutdown` at once (it no longer waits for the shadow project's worker or for rust-analyzer's
+  answer), refuses every request after it with `InvalidRequest` (-32600), drops the notifications and never starts
+  rust-analyzer after it. At `exit`, when the editor's connection ends, and when the server is dropped, both
+  rust-analyzers (the one behind it and the shadow project's) are told `exit`, waited for together until one
+  deadline (1.5 s) and killed if still running; the shadow's worker stops at its next step (a `cargo metadata` it
+  waits for is killed) and is waited for until the same deadline. Tests (`tests/shutdown.rs`) with a rust-analyzer
+  that never answers nor exits: `shutdown` answered within a second, the server gone within three seconds of
+  `exit` with no child left, a busy shadow alike, a request after `shutdown` refused, none started after it, the
+  editor's stream ending.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

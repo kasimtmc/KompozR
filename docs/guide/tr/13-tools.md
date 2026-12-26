@@ -137,6 +137,8 @@ VS Code ve JetBrains eklentisi açılan dosya için `kompoz-lsp`'yi tek bir kura
 
 Sunucuyu KompozR'ın kopyasında `cargo install --path editors/kompoz-lsp` ile derleyin. `kompoz check`, `cargo check`'i çalıştırır ve hatalarıyla uyarılarını, düzenleyicilerin gösterdiği gibi Kotlin yazımının kendi satırlarında verir (`kompoz-lsp --check` aracılığıyla); hata varsa 1 ile çıkar.
 
+Sunucu düzenleyicinin ardında çalışan bir şey bırakmaz: `shutdown`'a hemen yanıt verir, ondan sonraki her isteği geri çevirir; `exit`'te (ya da düzenleyiciyle bağlantısı koptuğunda) başlattığı iki rust-analyzer'a da — arkasındakine ve gölge projeninkine — çıkmalarını söyler, ikisini birlikte bir buçuk saniye bekler, hâlâ çalışanı sonlandırır; böylece düzenleyici onu beklemekten vazgeçmeden kapanmış olur.
+
 ## Paketleme
 
 `kompoz package <platform>`, uygulamanın `[package.metadata.kompoz]` bilgisinden (adı, kimliği, simgeleri, menü kategorileri) dağıtacağınız paketleri yapar; `--check` her paketi bir kullanıcının alacağı biçimde çalıştırır:

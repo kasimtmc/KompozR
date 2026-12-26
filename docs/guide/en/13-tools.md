@@ -137,6 +137,8 @@ VS Code and the JetBrains plugin find `kompoz-lsp` for the file opened by one ru
 
 Build the server with `cargo install --path editors/kompoz-lsp` in KompozR's checkout. `kompoz check` runs `cargo check` with its errors and warnings on the Kotlin syntax's own lines, as the editors show them (through `kompoz-lsp --check`); it exits with 1 when there were errors.
 
+The server leaves nothing running behind the editor: it answers `shutdown` at once, refuses every request after it, and at `exit` (or when the editor's connection ends) tells both rust-analyzers it started — the one behind it and the shadow project's — to exit, waits for them together for a second and a half, and kills those still running, so it is gone before an editor gives up on it.
+
 ## Packaging
 
 `kompoz package <platform>` makes what you ship, from the app's `[package.metadata.kompoz]` (its name, id, icons, menu categories), and `--check` runs each package as a user would get it:
