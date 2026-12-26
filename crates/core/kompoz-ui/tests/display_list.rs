@@ -969,7 +969,8 @@ fn display_list_tells_where_a_frame_paints() {
     let frame = list.frame();
     for (x, y, paints) in [
         (140.5, 70.5, true),
-        (100.5, 50.5, true), // a round corner's box
+        (100.5, 50.5, false), // outside a round corner
+        (102.5, 56.5, true),  // inside it
         (60.5, 70.5, false),
         (120.5, 160.5, true),
         (220.5, 160.5, false), // clipped away
@@ -981,6 +982,87 @@ fn display_list_tells_where_a_frame_paints() {
     ] {
         assert_eq!(list.paints_at(x, y), paints, "({x}, {y})");
         assert_eq!(frame.paints_at(x, y), paints, "({x}, {y}): the frame");
+    }
+}
+
+fn display_list_tells_where_shapes_paint() {
+    // (stage 20) Where a frame paints goes by each drawing's shape, not its box: outside a rounded card's corners, a
+    // circle, a rounded or a path clip (or inside one cutting a hole), a triangle, a stroke's inside, an arc's
+    // missing part and a turned square's box's corners, nothing is painted (a pixel's reach past an anti-aliased
+    // edge is); what is in a layer with an effect (a blur spreads it) is its box.
+    let mut list = DisplayList::new();
+    list.begin(Size::new(400.0, 320.0));
+    list.begin_node(1);
+    list.fill_round_rect(rect(0.0, 0.0, 100.0, 60.0), CornerRadii::all(16.0), BLUE); // a card
+    list.fill_round_rect(rect(200.0, 0.0, 60.0, 60.0), CornerRadii::all(30.0), RED); // a circle
+    list.push_clip_round_rect(rect(0.0, 100.0, 100.0, 100.0), CornerRadii::all(40.0), ClipOp::Intersect);
+    list.fill_round_rect(rect(0.0, 100.0, 100.0, 100.0), CornerRadii::Zero, GREEN);
+    list.pop_clip();
+    list.push_clip_round_rect(rect(120.0, 100.0, 60.0, 60.0), CornerRadii::all(30.0), ClipOp::Difference);
+    list.fill_round_rect(rect(120.0, 100.0, 60.0, 60.0), CornerRadii::Zero, GREEN); // a round hole in it
+    list.pop_clip();
+    let mut triangle = Path::new();
+    triangle.move_to(0.0, 0.0);
+    triangle.line_to(60.0, 0.0);
+    triangle.line_to(0.0, 60.0);
+    triangle.close();
+    let black = Brush::from(Color::Black);
+    list.draw_path(&triangle, at(200.0, 100.0), &black, rect(200.0, 100.0, 60.0, 60.0), &PathStroke::default());
+    let mut corner = Path::new();
+    corner.move_to(0.0, 0.0);
+    corner.line_to(60.0, 0.0);
+    corner.line_to(60.0, 60.0);
+    list.draw_path(&corner, at(280.0, 100.0), &black, rect(280.0, 100.0, 60.0, 60.0), &PathStroke::new(4.0));
+    let mut oval = Path::new();
+    oval.add_oval(rect(0.0, 0.0, 60.0, 60.0), PathDirection::CounterClockwise);
+    list.push_clip_path(&oval, at(0.0, 220.0), ClipOp::Intersect);
+    list.fill_round_rect(rect(0.0, 220.0, 60.0, 60.0), CornerRadii::Zero, BLUE);
+    list.pop_clip();
+    list.draw_arc(rect(100.0, 220.0, 60.0, 60.0), 0.0, 90.0, 6.0, RED, false); // a quarter, from 3 o'clock to 6
+    list.push_translation(at(240.0, 240.0));
+    let mut turn = Matrix::new();
+    turn.rotate_z(45.0);
+    list.push_transform(&turn);
+    list.fill_round_rect(rect(0.0, 0.0, 40.0, 40.0), CornerRadii::Zero, BLUE); // a diamond from 240, 240 down
+    list.pop_transform();
+    list.pop_translation();
+    list.push_effect_layer(rect(320.0, 200.0, 60.0, 60.0), &BlurEffect(3.0, 3.0, TileMode::Decal), 1.0);
+    list.fill_round_rect(rect(320.0, 200.0, 60.0, 60.0), CornerRadii::all(30.0), RED); // blurred
+    list.pop_layer();
+    list.end_node();
+    list.end();
+    let frame = list.frame();
+    for (x, y, paints, what) in [
+        (1.5, 1.5, false, "outside the card's corner"),
+        (5.5, 16.5, true, "within its corner's curve"),
+        (50.5, 30.5, true, "the card"),
+        (100.5, 30.5, true, "its anti-aliased edge's pixel"),
+        (101.6, 30.5, false, "past that, in its padded box"),
+        (203.5, 3.5, false, "outside the circle"),
+        (205.5, 30.5, true, "the circle"),
+        (230.5, 30.5, true, "its middle"),
+        (2.5, 102.5, false, "outside the rounded clip"),
+        (50.5, 150.5, true, "inside it"),
+        (150.5, 130.5, false, "in the hole a clip cut"),
+        (121.5, 101.5, true, "around it"),
+        (210.5, 110.5, true, "the triangle"),
+        (250.5, 150.5, false, "past its long side"),
+        (310.5, 100.5, true, "the stroke"),
+        (300.5, 130.5, false, "inside the stroked corner"),
+        (340.5, 130.5, true, "its second side"),
+        (2.5, 222.5, false, "outside the oval path clip"),
+        (30.5, 250.5, true, "inside it"),
+        (159.5, 251.5, true, "the arc's start"),
+        (130.5, 279.5, true, "its end"),
+        (100.5, 250.5, false, "the part of the circle it doesn't draw"),
+        (130.5, 250.5, false, "its middle"),
+        (240.5, 268.5, true, "the diamond's middle"),
+        (260.5, 245.5, false, "its box's corner"),
+        (321.5, 201.5, true, "a blurred circle's box"),
+        (5.5, 305.5, false, "nothing"),
+    ] {
+        assert_eq!(list.paints_at(x, y), paints, "({x}, {y}): {what}");
+        assert_eq!(frame.paints_at(x, y), paints, "({x}, {y}): {what}, the frame");
     }
 }
 
@@ -1938,6 +2020,7 @@ tests!(
     display_list_keeps_a_node_moved_again_and_again,
     display_list_keeps_unchanged_nodes_of_a_host,
     display_list_tells_where_a_frame_paints,
+    display_list_tells_where_shapes_paint,
     display_list_leaves_out_what_an_opaque_rect_hides,
     display_list_replays_every_kind_as_drawn,
     display_list_translations_are_replayed,

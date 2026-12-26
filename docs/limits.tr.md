@@ -76,9 +76,11 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
   kare geri okunmaz; paylaşmıyorsa, sürekli tümleştirmenin lavapipe'ındaki gibi, geri okunup yüklenir);
   DirectComposition'ın olmadığı yerde (wine) katmanlı bir penceredir ve değişen her karede karenin tamamı geri okunur.
   Çizmediği yerlerdeki tıklamalar, katmanlı pencerede olduğu gibi arkasındaki pencereye gider; çizilmiş sayılan yer
-  her çizimin kutusudur (yuvarlak köşeli bir kartın köşeleri tıklamaları alır, katmanlı pencerenin oradaki saydam
-  pikselleri almaz). Gerçek farenin tıklamasının onun içinden başka bir programın penceresine geçişi yalnızca sürekli
-  tümleştirmenin gerçek Windows'unda sınanır.
+  piksel geri okunmadan karenin çizimlerinden anlaşılır: şekiller, çizgiler ve kırpmalar geometrileriyle (yuvarlak
+  köşeli bir kartın köşesinin dışındaki tıklama arkaya geçer), ama yazılar, resimler ve efektli ya da esnetilmiş bir
+  katmandaki çizimler kutularıyla; bu yüzden bir resmin ya da bir yazının harfleri arasındaki saydam bir piksel,
+  katmanlı pencerede almayacağı tıklamayı alır. Gerçek farenin tıklamasının onun içinden başka bir programın
+  penceresine geçişi yalnızca sürekli tümleştirmenin gerçek Windows'unda sınanır.
 - Gerçek bildirim alanındaki simgeler, bildirim balonları ve bildirim merkezi, Explorer'ın yeniden başlaması,
   odak yardımı, ekran başına DPI değişimleri ve çok ekranlı çalışma alanları elle denenmedi.
 - Yanında gönderilen lavapipe'ın yetkili bir süreçte doğrudan yüklenmesi yalnızca sürekli tümleştirmede çalıştı.

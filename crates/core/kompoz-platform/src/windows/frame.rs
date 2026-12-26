@@ -264,6 +264,9 @@ mod tests {
         let at = |x: i32, y: i32| Some(frame.paints_at(x as f32 + 0.5, y as f32 + 0.5));
         assert!(!lets_through(true, at(100, 80), false), "on the card");
         assert!(lets_through(true, at(10, 10), false), "beside it");
+        assert!(lets_through(true, at(50, 50), false), "outside its round corner, as a layered window's");
+        assert!(!lets_through(true, at(53, 53), false), "within the corner's curve");
+        assert!(!lets_through(true, at(149, 80), false), "its edge's anti-aliased pixel");
         assert!(lets_through(true, at(250, 150), false));
         assert!(!lets_through(true, at(10, 10), true), "a press of its own holds the mouse");
         assert!(!lets_through(false, at(10, 10), false), "the cursor elsewhere: nothing to let through");

@@ -5,6 +5,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Clicks through a transparent window by the shapes drawn (stage 20)
+
+- Windows: a transparent window's clicks go through where it draws nothing by the drawings' shapes, no longer by
+  their boxes: `DisplayList::paints_at` and `DisplayFrame::paints_at` take the point back through the transforms
+  into each drawing's own space and test its geometry there, without drawing or reading pixels back — rounded
+  rects filled, stroked and as gradients (circles too: outside a rounded card's corner is not painted), arcs, lines
+  with their square caps, paths by their fill type (a stroke by the outline it covers, its joins, caps and path
+  effect counted), meshes' triangles, rounded rects' and paths' shadows as far as their spread and blur reach —,
+  and the clips around it (rounded rects and paths, inside or outside them; rects turned off the screen's axes) and
+  rounded and outlined layers; a pixel within one of an anti-aliased edge counts. Text, images, image masks,
+  backdrops, elevation and brushed shape shadows and what is in a layer with an effect or a stretch still count as
+  their boxes. Tests: a rounded card's corners, a circle, rounded and path clips (a hole too), a triangle, a
+  stroke's inside, an arc, a turned square, a blurred layer's box; the hit test's decision at a card's corner.
+
 ### The language server's shutdown; the tools' gaps (stage 20)
 
 - kompoz-lsp answers `shutdown` at once (it no longer waits for the shadow project's worker or for rust-analyzer's
