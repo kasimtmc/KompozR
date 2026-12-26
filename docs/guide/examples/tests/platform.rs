@@ -15,6 +15,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::input::PointerType;
 use kompoz::ui::platform::PlatformCallbacks;
+use kompoz::ui::window::WindowAction;
 use kompoz::webview::engine::{EngineContext, EngineEvents, PointerKind, WebEngine, set_web_engine_factory};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -25,6 +26,8 @@ mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kr/platform/windows.kr");
     kompoz_file!("kr/platform/backdrop.kr");
+    kompoz_file!("kr/platform/glass_window.kr");
+    kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
     kompoz_file!("kr/platform/single_instance.kr");
@@ -78,6 +81,8 @@ mod dragdrop;
 mod file_types;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/glass_window.rs"]
+mod glass_window;
 #[path = "../rs/platform/gpu_backend.rs"]
 mod gpu_backend;
 #[path = "../rs/platform/haptics.rs"]
@@ -106,6 +111,8 @@ mod software_decoders;
 mod storage_volumes;
 #[path = "../rs/platform/text_viewer.rs"]
 mod text_viewer;
+#[path = "../rs/platform/title_bar.rs"]
+mod title_bar;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/webview.rs"]
@@ -153,17 +160,18 @@ fn messenger(kotlin: bool) {
     let _: fn() -> std::process::ExitCode = windows::main;
 }
 
-fn windows_kotlin() {
-    messenger(true);
-}
-fn windows_rust() {
-    messenger(false);
+/// A platform of the test's: the window actions asked of it.
+#[derive(Default)]
+struct WindowActions(RefCell<Vec<WindowAction>>);
+
+impl PlatformCallbacks for WindowActions {
+    fn window_action(&self, action: WindowAction, _: Offset) {
+        self.0.borrow_mut().push(action);
+    }
 }
 
-/// (stage 20) The glass panel's window: transparent, undecorated, its backdrop a blur with 12 dp corners; closing it
-/// ends the app.
-fn glass_panel(kotlin: bool) {
-    use kotlin::ApplicationScopeGlassPanelExt;
+fn studio(kotlin: bool) {
+    use kotlin::ApplicationScopeStudioExt;
     let exited = Rc::new(Cell::new(false));
     let app = {
         let exited = exited.clone();
@@ -172,28 +180,127 @@ fn glass_panel(kotlin: bool) {
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
             if kotlin {
-                app.GlassPanel();
+                app.Studio();
             } else {
-                backdrop::GlassPanel(app.clone());
+                title_bar::Studio(app.clone());
             }
         }),
-        IntSize::new(400, 400),
+        IntSize::new(640, 420),
+    );
+    let window = rule.host().window_registry().windows()[0].clone();
+    let p = window.properties();
+    assert!(p.undecorated && p.transparent && p.resizable);
+    assert_eq!(p.corner_radius, 12.dp());
+    assert_eq!(p.shadow.as_ref().map(|s| (s.radius, s.alpha)), Some((16.dp(), 0.35)));
+    // Its content in a host of its own, the window's platform the test's.
+    let content = window.content();
+    let scope = FrameWindowScope::new(KompozWindow::new(&window));
+    let inside = KompozTestRule::with_viewport(kompozable_lambda!(move || content(&scope)), IntSize::new(640, 420));
+    let actions = Rc::new(WindowActions::default());
+    inside.host().set_callbacks(actions.clone());
+    inside.wait_for_idle();
+    inside.on_node_with_text("Studio").assert_exists();
+    // The bar double-clicked: the title bar's double click; its Maximize: the window maximized; Close: the app ends.
+    inside.on_node_with_text("Studio").perform_mouse_input(|m| m.double_click());
+    inside.wait_for_idle();
+    assert_eq!(actions.0.take(), [WindowAction::CaptionDoubleClick]);
+    inside.main_clock().advance_time_by(500);
+    inside.on_node_with_text("□").perform_click();
+    inside.wait_for_idle();
+    assert_eq!(window.state().placement(), WindowPlacement::Maximized);
+    inside.on_node_with_text("×").perform_click();
+    inside.wait_for_idle();
+    assert!(exited.get());
+    let _: fn() -> std::process::ExitCode = title_bar::main;
+}
+
+fn title_bar_kotlin() {
+    studio(true);
+}
+fn title_bar_rust() {
+    studio(false);
+}
+
+fn windows_kotlin() {
+    messenger(true);
+}
+fn windows_rust() {
+    messenger(false);
+}
+
+/// (stage 20) The glass notes' window: decorated (the system's title bar kept), transparent, its backdrop Mica, no
+/// shape of its own; closing it ends the app.
+fn glass_notes(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassNotesExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassNotes();
+            } else {
+                backdrop::GlassNotes(app.clone());
+            }
+        }),
+        IntSize::new(500, 400),
+    );
+    let registry = rule.host().window_registry().clone();
+    let window = registry.windows()[0].clone();
+    assert_eq!(window.title(), "Notes");
+    let properties = window.properties();
+    assert!(properties.transparent && !properties.undecorated, "transparent, the system's frame kept");
+    assert_eq!(properties.backdrop, WindowBackdrop::Mica);
+    assert_eq!((properties.corner_radius, properties.shadow.is_none()), (0.dp(), true));
+    window.close_requested();
+    assert!(exited.get());
+}
+
+/// (stage 20) The glass window: undecorated, transparent, its frame style giving its 14 dp corners, the default soft
+/// shadow, a blur behind it and KompozR's resize band; its own title bar (a draggable area); closing it ends the app.
+fn glass_window(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassWindowExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassWindow();
+            } else {
+                glass_window::GlassWindow(app.clone());
+            }
+        }),
+        IntSize::new(500, 400),
     );
     let registry = rule.host().window_registry().clone();
     let window = registry.windows()[0].clone();
     assert_eq!(window.title(), "Glass");
     let properties = window.properties();
     assert!(properties.transparent && properties.undecorated);
-    assert_eq!(properties.backdrop, WindowBackdrop { corner_radius: 12.dp(), ..WindowBackdrop::Blur });
+    assert_eq!(properties.corner_radius, 14.dp());
+    assert_eq!(properties.backdrop, WindowBackdrop::Blur);
+    assert_eq!(properties.shadow, Some(WindowFrameStyle::default_shadow()));
+    assert!(properties.resize_band);
     window.close_requested();
     assert!(exited.get());
 }
 
 fn backdrop_kotlin() {
-    glass_panel(true);
+    glass_notes(true);
 }
 fn backdrop_rust() {
-    glass_panel(false);
+    glass_notes(false);
+}
+fn glass_window_kotlin() {
+    glass_window(true);
+}
+fn glass_window_rust() {
+    glass_window(false);
 }
 
 // ---- haptics --------------------------------------------------------------------------------------------------------
@@ -1327,6 +1434,10 @@ guide_examples::checks!(
     windows_rust,
     backdrop_kotlin,
     backdrop_rust,
+    glass_window_kotlin,
+    glass_window_rust,
+    title_bar_kotlin,
+    title_bar_rust,
     clipboard_kotlin,
     clipboard_rust,
     clipboard_watch_kotlin,

@@ -1,26 +1,25 @@
 use kompoz::prelude::*;
-use std::sync::Arc;
 
-// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
-// platform can't blur, a stronger tint of its own keeps its text readable.
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
 #[kompozable]
-pub fn GlassPanel(app: ApplicationScope) {
+pub fn GlassNotes(app: ApplicationScope) {
     Window(
         on_close_request = { app.exit_application() },
-        title = "Glass".to_string(),
+        title = "Notes".to_string(),
         transparent = true,
-        undecorated = true,
-        backdrop = WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
-        state = remember_window_state(size = DpSize(320.dp(), 200.dp())),
+        backdrop = WindowBackdrop::Mica,
+        state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
         content = {
             let blurred = LocalWindowBackdrop.current().is_blurred();
-            let tint = Color::White.copy(alpha = if blurred { 0.2 } else { 0.85 });
-            Box(
-                modifier = Modifier
-                    .fill_max_size()
-                    .background(tint, shape = Arc::new(RoundedCornerShape(12.dp())))
-                    .padding(16.dp()),
-                content = { Text(if blurred { "Blurred behind" } else { "Just transparent" }) },
+            let tint = Color::White.copy(alpha = if blurred { 0.25 } else { 0.9 });
+            Column(
+                modifier = Modifier.fill_max_size().background(tint).padding(16.dp()),
+                content = {
+                    Text("Notes");
+                    Text(if blurred { "The desktop shows through, blurred" } else { "Just transparent here" });
+                },
             );
         },
     );

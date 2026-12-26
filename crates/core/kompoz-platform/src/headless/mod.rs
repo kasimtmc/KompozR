@@ -146,6 +146,11 @@ pub struct HeadlessWindow {
     pub menu_bar: Option<Vec<TrayMenuItem>>,
     /// (stage 20) Its backdrop as the platform was last given it (`Window(backdrop = …)`, KompozR's).
     pub backdrop: WindowBackdrop,
+    /// (stage 20) An undecorated transparent window's shape as it opened (KompozR's `Window(cornerRadius, shadow)`,
+    /// `WindowFrameStyle`): its corners' radius, its shadow, whether KompozR's band resizes it.
+    pub corner_radius: kompoz_graphics::Dp,
+    pub shadow: Option<kompoz_graphics::ShapeShadow>,
+    pub resize_band: bool,
 }
 
 /// What the headless platform's windows share: the loop's queue, a clipboard of the app's own, the settings given
@@ -393,6 +398,9 @@ impl Platform for HeadlessPlatform {
                 icon: None,
                 menu_bar: None,
                 backdrop: window.backdrop,
+                corner_radius: window.corner_radius,
+                shadow: window.shadow.clone(),
+                resize_band: window.resize_band,
             },
         );
         let drawable = self.size.clone();

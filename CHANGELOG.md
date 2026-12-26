@@ -5,19 +5,76 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### An undecorated window's own frame: its resize band, its title bar as the system's, rounded corners and a shadow (stage 20)
+
+- An undecorated `resizable` window is resized from its edges on every desktop: KompozR's band 8 dp inside them
+  (`RESIZER_THICKNESS`, Compose Desktop's `UndecoratedWindowResizer`), there while the window floats, with the
+  system's resize cursor for each side and corner (`PointerIcon::Resize(ResizeEdge)`: cursor-shape-v1 and the
+  theme's names on Wayland, the cursor font on X11, `IDC_SIZE*` on Windows, AppKit's frame resize cursors on macOS)
+  and the window manager doing the resizing. Before, X11 had no band at all, Wayland showed KompozR's decoration
+  edges (a rectangular shadow round a transparent window too: "ears" outside rounded corners) and Windows' band let
+  the pointer through a transparent window where it drew nothing. `Modifier.windowResizeHandle(edge)` (KompozR's own)
+  makes any layout such a handle.
+- `WindowDraggableArea` is a whole title bar: a double click is the title bar's (`WindowAction::CaptionDoubleClick`,
+  resolved by `Platform::caption_double_click`: KDE's `kwinrc` `[Windows] TitlebarDoubleClickCommand`, GNOME's
+  `action-double-click-titlebar`, macOS's `AppleActionOnDoubleClick`; maximize or restore where nothing says), the
+  secondary button's press the window manager's menu there. KompozR's own title bar's double click follows the
+  desktop the same way.
+- `Modifier.windowCaptionButton(button)` (KompozR's own) tells Windows a button of the app's own title bar is its
+  minimize, maximize or close button (`HTMINBUTTON`, `HTMAXBUTTON`: Windows 11's snap layouts, `HTCLOSE`), its hover,
+  press and click still the app's; the window's own chrome is answered first in `WM_NCHITTEST`
+  (`Platform::set_window_hit_areas`, `PlatformCallbacks::set_window_hit_area`, `WindowHitArea`).
+- `Window(cornerRadius, shadow)` (KompozR's own) on a transparent undecorated window: its corners rounded, a shadow
+  (Compose's `Shadow`) drawn by KompozR in room kept round the window (`Metrics::shadow_margin`,
+  `window_shadow_insets`), the window's geometry told without it (Wayland's `set_window_geometry`, X11's
+  `_GTK_FRAME_EXTENTS`; on Windows the room lets the pointer through) and its input the rounded window and the band
+  reaching 8 dp into the shadow (`WindowShape::input`: Wayland's input region, X11's input shape, Windows' hit test);
+  none of it maximized or full screen. macOS's own shadow is turned on or off by `shadow`; an opaque undecorated
+  window on Windows 11 gets the system's rounded corners from `cornerRadius`. The frame is
+  `ShapedWindowFrame(WindowChrome, …)` (`resizer_handles` places the band).
+- One radius for all of it: the window's `cornerRadius` shapes the content's clip, the shadow, the input and the
+  backdrop's blurred region (`WindowShape::window`: the window geometry, inside the shadow's room, square maximized or
+  full screen) and DWM's corner preference; `WindowBackdrop` lost its own `cornerRadius` (unreleased). On Windows 11 a
+  window opened with a backdrop has DWM's shadow instead of KompozR's room. The window's shadow is drawn only outside
+  it (`Modifier.drop_shadow_outside`, KompozR's own: CSS's `box-shadow`), never under translucent content or the
+  glass (before, it showed through a transparent window's content).
+- `Window(frameStyle = …)`, `singleWindowApplication(frameStyle = …)` (Rust: `frame_style`; KompozR's own):
+  `WindowFrameStyle(cornerRadius = 12.dp, shadow = WindowFrameStyle.defaultShadow(), backdrop = WindowBackdrop.None,
+  resizeBand = true)` (`copy`, `WindowFrameStyle.None`, the default) bundles the radius, the shadow, the backdrop and
+  KompozR's resize band; each part it gives goes over its own parameter, the parameters still work alone.
+  `WindowProperties::resize_band`, `WindowSpec::resize_band` (a window resized only by the app's own handles);
+  `HeadlessWindow` records `corner_radius`, `shadow` and `resize_band`.
+- `PointerIcon::Hidden` (Kotlin `PointerIcon.Hidden`; KompozR's own): no pointer over the node that asks for it
+  (`Modifier.pointerHoverIcon`), on that window only: Wayland's `wl_pointer.set_cursor` without a surface (with
+  cursor-shape-v1 too), an empty cursor of the window's own on X11 (`XCreatePixmapCursor`, not XFixes' global hiding),
+  `SetCursor(NULL)` on Windows, an empty `NSCursor` on macOS (not the counted `NSCursor.hide`), `cursor: none` on the
+  web, `TYPE_NULL` on Android; a web view's page asking for `cursor: none` gets it.
+- `ResizeEdge`, `WindowButton` and `WindowAction` are kompoz-ui's (`kompoz_ui::window`), re-exported by
+  kompoz-platform as before; `PointerIcon` has no Kotlin `toString` table any more (a variant carries data).
+- Tests: the band's handles at two densities and in the shadow's room, a press resizing from its edge;
+  `WindowDraggableArea`'s double click, right click and drag and the caption buttons' areas with a platform of the
+  test's; Windows' hit test of the chrome's areas and the shadow's room; the input shape's rectangles; the desktop's
+  double click settings; on KDE Plasma's kwin the rounded window's shadow read back from what the compositor shows
+  (no rectangular corner of it, none without a shadow), its input region and geometry; the guide's custom title bar
+  in Kotlin and in Rust. The frame style's parts over the parameters and its window opened (headless); the hidden
+  pointer over its node and the default back (a platform of the test's), `set_cursor` without a surface in the
+  protocol's traffic on a nested KWin (with and without cursor-shape-v1), the empty cursor made on an X display. The
+  guide's glass window with `WindowFrameStyle` in Kotlin and Rust, the hidden pointer (en, tr).
+
 ### Window backdrops: frosted glass behind a transparent window (stage 20)
 
 - `Window(backdrop = …)`, `singleWindowApplication(backdrop = …)` (Rust: `Window(backdrop = …)`,
   `single_window_application(backdrop = …)`), KompozR's own (Compose for Desktop has none): `WindowBackdrop`
-  (`None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material, cornerRadius)`, `copy(material,
-  cornerRadius)`) of a `WindowBackdropMaterial` (the blur, Windows 11's materials and macOS's NSVisualEffectView
-  ones; each platform maps the others to its nearest) and a corner radius (the blurred region rounded while the window
-  floats). A transparent window's only: an opaque one's is left out, logged once. `LocalWindowBackdrop.current` (a
+  (`None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material)`, `copy(material)`) of a
+  `WindowBackdropMaterial` (the blur, Windows 11's materials and macOS's NSVisualEffectView ones; each platform maps
+  the others to its nearest). A decorated window keeps the system's title bar and frame, the blur over its whole
+  content (KWin's server-side decorations, the X11 window manager's frame, Windows' standard caption with the material
+  under it, macOS's title bar); an undecorated window's follows its `cornerRadius`. A transparent window's only: an opaque one's is left out, logged once. `LocalWindowBackdrop.current` (a
   `WindowBackdropInfo`: `isBlurred`, `backdrop`) tells the content whether the system blurs behind it now, followed
   live.
 - Wayland: ext-background-effect-v1's blur region where the compositor offers it with its blur capability, else KDE's
-  `org_kde_kwin_blur` (both generated from local protocol files); the region the surface's rounded rectangle as rows
-  of rectangles, given again as the window's size or state changes and for every window as the compositor's support
+  `org_kde_kwin_blur` (both generated from local protocol files); the region the window's rounded rectangle as rows
+  of rectangles (a decorated window's whole surface), given again as the window's size or state changes and for every window as the compositor's support
   comes or goes (the capability's event, the global's removal and return). X11: KWin's
   `_KDE_NET_WM_BLUR_BEHIND_REGION`, its blur effect followed on the root window. Windows 11: DWM's system backdrop
   behind the DirectComposition content, its frame extended, DWM's corners and dark mode, shown with the transparency
@@ -25,14 +82,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   behind the app's view (behind-window blending), its corners rounded, shown unless Reduce transparency is on.
   Elsewhere (GNOME, Weston, Windows 10, wine, the web, Android) the window stays just transparent.
 - `Platform::set_backdrop` and `Platform::backdrop_shown` (a platform of one's own), `WindowSpec::backdrop`,
-  `WindowProperties::backdrop`; `kompoz_platform::app::backdrop` works out the regions and the platforms' requests.
+  `WindowProperties::backdrop`; `kompoz_platform::app::backdrop` works out the platforms' requests (the regions are
+  kompoz-ui's `WindowShape`).
   The headless platform blurs on request (`HeadlessShared::set_blurs`). `single_window_content` takes the backdrop.
 - Tests: the regions (rows merged, the radius at most half the shorter side, square while maximized), each platform's
   request (DWM's values, the corners' preference, the NSVisualEffectView materials, KWin's words); a headless window's
   backdrop followed (an opaque one's left out, the compositor's blur turned on and off, changed live); on a real
   display ext-background-effect's requests (`WAYLAND_DEBUG`: the effect, its region's rows) with KWin's virtual
-  session, KDE's protocol where offered, and X11's property read by `xprop` on Xwayland; Windows' attributes read back,
-  changed live and taken back, the glass hit-tested (CI); macOS's view and its content's answer (CI). The guide's
+  session, KDE's protocol where offered, and X11's property read by `xprop` on Xwayland; a decorated window's on a
+  nested KWin (xdg-decoration's server mode, the region its whole surface, its content translucent and KWin's frame
+  round it in screenshots) and on X11 (the client area's region, the frame's extents); Windows' attributes read back,
+  changed live and taken back, the glass hit-tested, a decorated window's caption, buttons and borders hit-tested
+  with Mica (CI); macOS's view and its content's answer, a titled window's view (CI). The guide's
   window section (en, tr) with a glass panel in Kotlin and Rust; the limits per platform.
 
 ### A music file's tags read and written: a KompozR library (stage 20)

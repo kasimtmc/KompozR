@@ -432,8 +432,8 @@ pub fn web_cookie_store() -> Option<Rc<dyn WebCookieStore>> {
 }
 
 /// The pointer icon of a CSS `cursor` (what a page asks for, by name: WPE's, the scripts' of an engine that has no
-/// cursor event of its own): the nearest of KompozR's, the default where there is none (`help`, `context-menu`,
-/// the diagonal resizes, `none`, an image's).
+/// cursor event of its own): the nearest of KompozR's, `none` none at all (stage 20: [`PointerIcon::Hidden`]), the
+/// default where there is none (`help`, `context-menu`, the diagonal resizes, an image's).
 pub fn pointer_icon_of_css(cursor: &str) -> PointerIcon {
     match cursor.trim().to_ascii_lowercase().as_str() {
         "pointer" | "hand" | "grab" | "grabbing" | "-webkit-grab" | "-webkit-grabbing" => PointerIcon::Hand,
@@ -444,6 +444,7 @@ pub fn pointer_icon_of_css(cursor: &str) -> PointerIcon {
         "ns-resize" | "row-resize" | "n-resize" | "s-resize" => PointerIcon::ResizeVertical,
         "not-allowed" | "no-drop" => PointerIcon::NotAllowed,
         "wait" | "progress" => PointerIcon::Wait,
+        "none" => PointerIcon::Hidden,
         _ => PointerIcon::Default,
     }
 }
@@ -465,6 +466,7 @@ mod tests {
         assert_eq!(pointer_icon_of_css("col-resize"), PointerIcon::ResizeHorizontal);
         assert_eq!(pointer_icon_of_css("progress"), PointerIcon::Wait);
         assert_eq!(pointer_icon_of_css("not-allowed"), PointerIcon::NotAllowed);
+        assert_eq!(pointer_icon_of_css("none"), PointerIcon::Hidden);
         assert_eq!(pointer_icon_of_css("help"), PointerIcon::Default);
         assert_eq!(pointer_icon_of_css(""), PointerIcon::Default);
     }

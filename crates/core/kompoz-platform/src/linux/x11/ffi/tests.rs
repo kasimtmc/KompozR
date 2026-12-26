@@ -3,6 +3,21 @@
 use super::*;
 use std::mem::{offset_of, size_of};
 
+/// (stage 20) The empty cursor (`PointerIcon::Hidden`'s) made on the display `$DISPLAY` names, where one can be
+/// opened (a desktop's or CI's Xvfb; skipped elsewhere): a cursor X takes, defined on a window and freed.
+#[test]
+fn an_empty_cursor_is_made_on_the_display() {
+    let Ok(display) = Display::open() else {
+        println!("(no X display: skipped)");
+        return;
+    };
+    let root = display.root();
+    let cursor = display.empty_cursor(root);
+    assert_ne!(cursor, NONE, "XCreatePixmapCursor gave none");
+    display.free_cursor(cursor);
+    display.flush();
+}
+
 #[test]
 fn events_are_laid_out_as_xlib_has_them() {
     assert_eq!(size_of::<RawEvent>(), 192);

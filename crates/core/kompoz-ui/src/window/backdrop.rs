@@ -5,27 +5,31 @@
 //! ```text
 //! Window(
 //!     onCloseRequest = ::exitApplication,
-//!     undecorated = true,
 //!     transparent = true,
-//!     backdrop = WindowBackdrop(WindowBackdropMaterial.Blur, cornerRadius = 12.dp),
+//!     backdrop = WindowBackdrop.Blur,
 //! ) {
 //!     val blurred = LocalWindowBackdrop.current.isBlurred
-//!     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.6f else 0.95f), RoundedCornerShape(12.dp)))
+//!     Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.6f else 0.95f)))
 //! }
 //! ```
 //!
-//! [`WindowBackdrop`] is the `Window`'s (and `singleWindowApplication`'s) `backdrop`: a material and the corner radius
-//! of the region it covers (the whole window, its corners rounded as its content draws them: square while it is
-//! maximized or full screen). Each platform asks its compositor for it as it can:
+//! [`WindowBackdrop`] is the `Window`'s (and `singleWindowApplication`'s) `backdrop`: a material behind the window's
+//! content — all of it: with the system's title bar and frame (a decorated window) its client area, the frame the
+//! system's own; an undecorated window's the window itself, its corners the window's `cornerRadius` (square while it
+//! is maximized or full screen), never the room an undecorated window keeps around itself for its shadow. Each
+//! platform asks its compositor for it as it can:
 //!
 //! - Wayland: ext-background-effect-v1's blur region where the compositor offers it, else KDE's
-//!   `org_kde_kwin_blur` (the region a set of rectangles, its rounded corners stepped a pixel row at a time);
-//! - X11: KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` property, the same rectangles;
-//! - Windows 11 (22H2 on): DWM's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Mica Alt, Acrylic), its corners
-//!   DWM's round or small round ones (`DWMWA_WINDOW_CORNER_PREFERENCE`: the nearest to the radius), behind the
-//!   window's DirectComposition content;
-//! - macOS: an `NSVisualEffectView` behind the content (blending what is behind the window) of the material, its
-//!   corners the radius;
+//!   `org_kde_kwin_blur` (the region a set of rectangles, rounded corners stepped a pixel row at a time:
+//!   [`WindowShape::window`](super::WindowShape::window));
+//! - X11: KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` property on the app's own X window (inside the frame KWin
+//!   reparents it into), the same rectangles;
+//! - Windows 11 (22H2 on): DWM's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Mica Alt, Acrylic) behind the
+//!   window's DirectComposition content, DWM's frame extended over the client area (under the system's title bar
+//!   too); an undecorated window's corners DWM's round or small round ones (`DWMWA_WINDOW_CORNER_PREFERENCE`: the
+//!   nearest to its `cornerRadius`) and its shadow DWM's;
+//! - macOS: an `NSVisualEffectView` behind the content (blending what is behind the window) of the material, an
+//!   undecorated window's corners its `cornerRadius`;
 //! - elsewhere (GNOME's Mutter, Weston, Windows 10, wine, the web, Android) nothing: the window stays transparent.
 //!
 //! Every material blurs where the platform has only a plain blur (Linux); a portable material is the nearest of each
@@ -38,7 +42,6 @@
 //! effects, macOS's Reduce Transparency) changes it —, so the app can make its surfaces more opaque where nothing
 //! blurs behind them.
 
-use kompoz_graphics::Dp;
 use kompoz_runtime::{KompozitionLocal, MutableState, mutable_state_of};
 use std::fmt;
 use std::rc::Rc;
@@ -98,34 +101,28 @@ pub enum WindowBackdropMaterial {
 }
 
 /// A window's backdrop (KompozR's own: `Window`'s and `singleWindowApplication`'s `backdrop`): what the system draws
-/// behind the transparent window — `material` (none: nothing, [`WindowBackdrop::None`]) over the whole window, its
-/// corners rounded by `corner_radius` (square while the window is maximized or full screen; on Windows DWM's round
-/// corners, the nearest to it: none under 2 dp, its small ones under 6 dp, else its round ones). Module docs:
-/// [`super::backdrop`].
+/// behind the transparent window — `material` (none: nothing, [`WindowBackdrop::None`]) behind all of its content,
+/// shaped as the window is (an undecorated window's corners its `Window(cornerRadius)`: the one radius its shadow,
+/// its input and its backdrop follow). Module docs: [`super::backdrop`].
 ///
 /// Kotlin: `WindowBackdrop`
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub struct WindowBackdrop {
     pub material: Option<WindowBackdropMaterial>,
-    pub corner_radius: Dp,
 }
 
 #[allow(non_upper_case_globals)]
 impl WindowBackdrop {
     /// No backdrop: what is behind a transparent window shows as it is (the default).
-    pub const None: WindowBackdrop = WindowBackdrop { material: None, corner_radius: Dp(0.0) };
+    pub const None: WindowBackdrop = WindowBackdrop { material: None };
     /// A plain blur behind the whole window.
-    pub const Blur: WindowBackdrop =
-        WindowBackdrop { material: Some(WindowBackdropMaterial::Blur), corner_radius: Dp(0.0) };
+    pub const Blur: WindowBackdrop = WindowBackdrop { material: Some(WindowBackdropMaterial::Blur) };
     /// Acrylic behind the whole window.
-    pub const Acrylic: WindowBackdrop =
-        WindowBackdrop { material: Some(WindowBackdropMaterial::Acrylic), corner_radius: Dp(0.0) };
+    pub const Acrylic: WindowBackdrop = WindowBackdrop { material: Some(WindowBackdropMaterial::Acrylic) };
     /// Mica behind the whole window.
-    pub const Mica: WindowBackdrop =
-        WindowBackdrop { material: Some(WindowBackdropMaterial::Mica), corner_radius: Dp(0.0) };
+    pub const Mica: WindowBackdrop = WindowBackdrop { material: Some(WindowBackdropMaterial::Mica) };
     /// Mica Alt behind the whole window.
-    pub const MicaAlt: WindowBackdrop =
-        WindowBackdrop { material: Some(WindowBackdropMaterial::MicaAlt), corner_radius: Dp(0.0) };
+    pub const MicaAlt: WindowBackdrop = WindowBackdrop { material: Some(WindowBackdropMaterial::MicaAlt) };
 
     /// Whether it asks for nothing (no material).
     pub fn is_none(&self) -> bool {
@@ -135,14 +132,10 @@ impl WindowBackdrop {
 
 #[kompoz_runtime::named]
 impl WindowBackdrop {
-    /// Its material or corner radius changed, each its own unless given (Kotlin's data class `copy`:
-    /// `WindowBackdrop.Blur.copy(cornerRadius = 12.dp)`).
-    pub fn copy(
-        &self,
-        #[default(self.material)] material: Option<WindowBackdropMaterial>,
-        #[default(self.corner_radius)] corner_radius: Dp,
-    ) -> WindowBackdrop {
-        WindowBackdrop { material, corner_radius }
+    /// Its material changed, its own unless given (Kotlin's data class `copy`:
+    /// `WindowBackdrop.Blur.copy(material = WindowBackdropMaterial.Sidebar)`).
+    pub fn copy(&self, #[default(self.material)] material: Option<WindowBackdropMaterial>) -> WindowBackdrop {
+        WindowBackdrop { material }
     }
 }
 
@@ -152,13 +145,10 @@ impl Default for WindowBackdrop {
     }
 }
 
-/// A window's backdrop of `material` (none: none), its corners rounded by `corner_radius`.
+/// A window's backdrop of `material` (none: none).
 #[kompoz_runtime::named(type)]
-pub fn WindowBackdrop(
-    material: Option<WindowBackdropMaterial>,
-    #[default(Dp(0.0))] corner_radius: Dp,
-) -> WindowBackdrop {
-    WindowBackdrop { material, corner_radius }
+pub fn WindowBackdrop(material: Option<WindowBackdropMaterial>) -> WindowBackdrop {
+    WindowBackdrop { material }
 }
 
 struct Inner {
@@ -238,11 +228,11 @@ mod tests {
     #[test]
     fn backdrops_are_built_as_kotlin_writes_them() {
         assert!(WindowBackdrop::None.is_none() && WindowBackdrop::default().is_none());
-        let rounded =
-            kompoz_runtime::named_args!(WindowBackdrop(Some(WindowBackdropMaterial::Mica), corner_radius = Dp(12.0)));
-        assert_eq!(rounded, kompoz_runtime::named_args!(WindowBackdrop::Mica.copy(corner_radius = Dp(12.0))));
-        let blur = kompoz_runtime::named_args!(rounded.copy(material = Some(WindowBackdropMaterial::Blur)));
-        assert_eq!(blur, WindowBackdrop { material: Some(WindowBackdropMaterial::Blur), corner_radius: Dp(12.0) });
+        let mica = kompoz_runtime::named_args!(WindowBackdrop(Some(WindowBackdropMaterial::Mica)));
+        assert_eq!(mica, WindowBackdrop::Mica);
+        let blur = kompoz_runtime::named_args!(mica.copy(material = Some(WindowBackdropMaterial::Blur)));
+        assert_eq!(blur, WindowBackdrop::Blur);
+        assert_eq!(kompoz_runtime::named_args!(mica.copy()), mica);
         assert_eq!(
             kompoz_runtime::named_args!(WindowBackdrop(Some(WindowBackdropMaterial::Blur))),
             WindowBackdrop::Blur

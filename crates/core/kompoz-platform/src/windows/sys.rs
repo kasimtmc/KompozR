@@ -1110,10 +1110,17 @@ impl Cursor {
         unsafe { LoadCursorW(None, id) }.ok().map(Cursor)
     }
 
-    /// The cursor shown (until the mouse moves into another window's area that sets its own).
+    /// (stage 20) No cursor at all (`SetCursor(NULL)`: the pointer hidden over the window that sets it).
+    pub fn hidden() -> Cursor {
+        Cursor(HCURSOR::default())
+    }
+
+    /// The cursor shown (until the mouse moves into another window's area that sets its own); none for
+    /// [`Cursor::hidden`].
     pub fn show(self) {
-        // SAFETY: a cursor loaded from the system, never destroyed.
-        unsafe { SetCursor(Some(self.0)) };
+        let cursor = (!self.0.is_invalid()).then_some(self.0);
+        // SAFETY: a cursor loaded from the system, never destroyed, or none.
+        unsafe { SetCursor(cursor) };
     }
 }
 

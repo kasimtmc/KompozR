@@ -74,7 +74,7 @@ doc	json	JsonValue	parse	Parses `json` (the whole of it).
 doc	engine		place	Where the page is in the window, px (a platform view laid out there: its keyboard, selection handles and popups where the page is shown; an overlay's own place).
 doc	engine		pointer	The pointer on the page (px from its top left): `button` 1 primary, 2 secondary, 3 tertiary, 4 back, 5 forward; `clickCount` the press's (1, 2 for a double click…).
 param	clickCount	the press's (1, 2 for a double click…)
-doc	engine		pointer_icon_of_css	The pointer icon of a CSS `cursor` (what a page asks for, by name: WPE's, the scripts' of an engine that has no cursor event of its own): the nearest of KompozR's, the default where there is none (`help`, `context-menu`, the diagonal resizes, `none`, an image's).
+doc	engine		pointer_icon_of_css	The pointer icon of a CSS `cursor` (what a page asks for, by name: WPE's, the scripts' of an engine that has no cursor event of its own): the nearest of KompozR's, `none` none at all (stage 20: `PointerIcon.Hidden`), the default where there is none (`help`, `context-menu`, the diagonal resizes, an image's).
 doc	navigator	WebViewNavigator	post_url	Posts `postData` to `url` and shows the answer.
 doc	engine	WebFrame	premultiplied	A frame of premultiplied pixels.
 doc	engine	EngineEvents	pressed	The page pressed in the engine's own view (see `EngineEvent.Pressed`).

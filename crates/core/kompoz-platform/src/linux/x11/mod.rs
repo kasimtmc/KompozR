@@ -49,7 +49,7 @@ use super::desktop::{DesktopServices, open_uri};
 use super::event_loop::{EventLoop, Waker};
 use super::pointer_settings;
 use super::sys::{self, PollFd};
-use crate::app::backdrop::{corner_radius_points, kde_blur_region_words, rounded_region};
+use crate::app::backdrop::kde_blur_region_words;
 use crate::app::{
     AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, MouseButton, Platform, TrayImage,
     TrayMenuItem, WindowAction, WindowSpec,
@@ -248,6 +248,7 @@ atoms! {
     _NET_WM_DESKTOP = c"_NET_WM_DESKTOP",
     _NET_WM_MOVERESIZE = c"_NET_WM_MOVERESIZE",
     _GTK_SHOW_WINDOW_MENU = c"_GTK_SHOW_WINDOW_MENU",
+    _GTK_FRAME_EXTENTS = c"_GTK_FRAME_EXTENTS",
     _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
     _NET_STARTUP_ID = c"_NET_STARTUP_ID",
@@ -342,7 +343,7 @@ impl Ime {
 
 /// The cursors made, as X's, for each of KompozR's, and each window's (its host's).
 struct Cursors {
-    made: [Cursor; 9],
+    made: [Cursor; 18],
     icons: HashMap<Window, PointerIcon>,
 }
 
@@ -393,6 +394,28 @@ impl Shared {
             PointerIcon::ResizeVertical => (6, c"ns-resize", ffi::XC_SB_V_DOUBLE_ARROW),
             PointerIcon::NotAllowed => (7, c"not-allowed", ffi::XC_X_CURSOR),
             PointerIcon::Wait => (8, c"wait", ffi::XC_WATCH),
+            // (stage 20) No cursor over the window: an empty one of its own (made once)
+            PointerIcon::Hidden => {
+                if cursors.made[17] == NONE {
+                    cursors.made[17] = self.display.empty_cursor(window);
+                }
+                self.display.define_cursor(window, cursors.made[17]);
+                self.display.flush();
+                return;
+            }
+            PointerIcon::Resize(edge) => {
+                use kompoz_ui::window::ResizeEdge as E;
+                match edge {
+                    E::Top => (9, c"n-resize", ffi::XC_TOP_SIDE),
+                    E::Bottom => (10, c"s-resize", ffi::XC_BOTTOM_SIDE),
+                    E::Left => (11, c"w-resize", ffi::XC_LEFT_SIDE),
+                    E::Right => (12, c"e-resize", ffi::XC_RIGHT_SIDE),
+                    E::TopLeft => (13, c"nw-resize", ffi::XC_TOP_LEFT_CORNER),
+                    E::TopRight => (14, c"ne-resize", ffi::XC_TOP_RIGHT_CORNER),
+                    E::BottomLeft => (15, c"sw-resize", ffi::XC_BOTTOM_LEFT_CORNER),
+                    E::BottomRight => (16, c"se-resize", ffi::XC_BOTTOM_RIGHT_CORNER),
+                }
+            }
         };
         if cursors.made[i] == NONE {
             cursors.made[i] = self.display.theme_cursor(name).unwrap_or_else(|| self.display.font_cursor(shape));
@@ -894,6 +917,15 @@ struct XWindowData {
     /// As `_NET_WM_STATE` last said: maximized, full screen, hidden (minimized).
     placement: WindowPlacement,
     minimized: bool,
+    /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats, px:
+    /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow).
+    shadow_insets: Option<[i32; 4]>,
+    /// (stage 20) An undecorated transparent window's rounded corners' radius, dp (`WindowSpec::corner_radius`), and
+    /// the input shape last set (none: all of the window).
+    corner_radius: f32,
+    /// (stage 20) Whether KompozR's band resizes the undecorated window (resizable, `WindowSpec::resize_band`).
+    resize_band: bool,
+    input_shape: Option<kompoz_ui::window::WindowShape>,
     /// Its host's field (the input method told it while the window has the focus).
     field: Rc<Cell<(bool, XPoint)>>,
     /// A transparent window's colormap (its 32-bit visual's), freed after it; NONE: the root's visual.
@@ -954,6 +986,10 @@ impl XWindowData {
             refresh_rate: 60.0,
             placement: WindowPlacement::Floating,
             minimized: false,
+            shadow_insets: None,
+            corner_radius: 0.0,
+            resize_band: true,
+            input_shape: None,
             field: Rc::new(Cell::new((false, XPoint::default()))),
             colormap: NONE,
             popup: None,
@@ -1049,7 +1085,7 @@ impl X11Platform {
             clipboard: RefCell::new(Clipboard::default()),
             atom_names: RefCell::new(HashMap::new()),
             drop_generation: Cell::new(0),
-            cursors: RefCell::new(Cursors { made: [NONE; 9], icons: HashMap::new() }),
+            cursors: RefCell::new(Cursors { made: [NONE; 18], icons: HashMap::new() }),
             ime: RefCell::new(Ime {
                 method: InputMethod::new(display.clone()),
                 active: false,
@@ -1363,6 +1399,7 @@ impl X11Platform {
                 }
                 if (width, height) != self.win.size.get() {
                     self.win.size.set((width, height));
+                    self.apply_shadow_margin(); // (the input shape the window's new size)
                     self.win.events.push_back(Event::Resized);
                     self.apply_backdrop(); // (stage 20: its region at its size)
                 }
@@ -1571,9 +1608,11 @@ impl X11Platform {
         d.property(d.root(), self.shared.atoms._KDE_NET_WM_BLUR_BEHIND_REGION, false).is_some()
     }
 
-    /// (stage 20) The window's backdrop as KWin reads it: its blur region (`_KDE_NET_WM_BLUR_BEHIND_REGION`: the
-    /// window's rounded rectangle as rectangles, its corners square while maximized or full screen) set where it
-    /// changed, deleted once none is asked for. Only a window of a 32-bit visual (transparent) has one: an opaque
+    /// (stage 20) The window's backdrop as KWin reads it: its blur region (`_KDE_NET_WM_BLUR_BEHIND_REGION` on the
+    /// app's own X window, which KWin maps into the frame it reparents a decorated one into: the window's shape as
+    /// rectangles — all of a decorated window, an undecorated one without the room around it for its shadow, its
+    /// corners the window's own radius, square while maximized or full screen) set where it changed, deleted once none
+    /// is asked for. Only a window of a 32-bit visual (transparent) has one: an opaque
     /// one would show nothing of it. Set whether KWin blurs now or not: its blur effect reads it as it loads.
     fn apply_backdrop(&mut self) {
         let window = self.window();
@@ -1582,8 +1621,8 @@ impl X11Platform {
         }
         let words = (!self.win.backdrop.is_none() && self.win.colormap != NONE).then(|| {
             let (w, h) = self.win.size.get();
-            let radius = corner_radius_points(&self.win.backdrop, &self.metrics(), self.win.placement);
-            kde_blur_region_words(&rounded_region(w, h, radius))
+            let shape = kompoz_ui::window::WindowShape::window(w, h, self.shadow_margin(), self.corner_radius_px());
+            kde_blur_region_words(&shape.rects())
         });
         if words == self.win.blur_region {
             return;
@@ -1616,6 +1655,7 @@ impl X11Platform {
         let minimized = has(a._NET_WM_STATE_HIDDEN);
         if placement != self.win.placement {
             self.win.placement = placement;
+            self.apply_shadow_margin();
             self.win.events.push_back(Event::MetricsChanged);
             self.apply_backdrop(); // (stage 20: its corners square while maximized or full screen)
         }
@@ -1689,6 +1729,7 @@ impl X11Platform {
                 d.send_client_message(d.root(), window, a._GTK_SHOW_WINDOW_MENU, [device, rx, ry, 0, 0], mask);
                 d.flush();
             }
+            WindowAction::CaptionDoubleClick => {} // (the core's: what the desktop says it does)
         }
     }
 
@@ -1843,10 +1884,65 @@ impl X11Platform {
         self.to_front();
     }
 
+    /// (stage 20) The room the window keeps around itself now for its shadow, px (left, top, right, bottom): its
+    /// shadow's while it floats, none otherwise (maximized, full screen; picture-in-picture).
+    fn shadow_margin(&self) -> [i32; 4] {
+        match self.win.shadow_insets {
+            Some(m) if self.win.placement == WindowPlacement::Floating && !self.win.in_pip() => m,
+            _ => [0; 4],
+        }
+    }
+
+    /// (stage 20) The window's rounded corners' radius now, px: its own while it floats, none otherwise (maximized,
+    /// full screen, picture-in-picture: square).
+    fn corner_radius_px(&self) -> f32 {
+        let floating = self.win.placement == WindowPlacement::Floating && !self.win.in_pip();
+        if floating { (self.win.corner_radius as f64 * self.scale()) as f32 } else { 0.0 }
+    }
+
+    /// (stage 20) The room for the shadow as it is now told the window manager (GTK's `_GTK_FRAME_EXTENTS`: what it
+    /// places, snaps, maximizes and resizes is the window inside it) and the X server (the input shape: the window
+    /// and the resizing band reaching into the room, the pointer elsewhere going to what is behind it). (The window
+    /// isn't resized for it: restored from maximized, the window manager gives back the size it had, its room in it.)
+    fn apply_shadow_margin(&mut self) {
+        let window = self.window();
+        if window == NONE || (self.win.shadow_insets.is_none() && self.win.corner_radius <= 0.0) {
+            return;
+        }
+        let margin = self.shadow_margin();
+        let (d, a) = (self.shared.display.clone(), self.shared.atoms);
+        let [l, t, r, b] = margin;
+        if margin == [0; 4] {
+            d.delete_property(window, a._GTK_FRAME_EXTENTS);
+        } else {
+            let extents = [l, r, t, b].map(|v| v as c_long);
+            d.set_property_32(window, a._GTK_FRAME_EXTENTS, ffi::XA_CARDINAL, &extents);
+        }
+        // (the input: the window, its corners rounded (square unless it floats), and the band reaching into the room)
+        let scale = self.scale();
+        let band = if self.win.resize_band {
+            (kompoz_ui::window::RESIZER_THICKNESS.0 as f64 * scale).round() as i32
+        } else {
+            0
+        };
+        let (w, h) = self.win.size.get();
+        let shape = kompoz_ui::window::WindowShape::input(w, h, margin, band, self.corner_radius_px());
+        let shape = (!shape.is_whole(w, h)).then_some(shape);
+        if shape != self.win.input_shape {
+            self.win.input_shape = shape;
+            let rects: Option<Vec<(i32, i32, u32, u32)>> =
+                shape.map(|s| s.rects().iter().map(|r| (r.left, r.top, r.width() as u32, r.height() as u32)).collect());
+            d.set_input_shape(window, rects.as_deref());
+        }
+        d.flush();
+    }
+
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or (resizable) the least size its content
     /// needs where it told one (stage 19), else none.
     fn size_hints(&self, resizable: bool) {
         let (w, h) = self.win.size.get();
+        // (the window's own least size with the room for its shadow around it)
+        let [ml, mt, mr, mb] = self.shadow_margin();
         // (flags, x, y, width, height, min w/h, max w/h, increments, aspects, base w/h, gravity)
         let mut hints = [0 as c_long; 18];
         if !resizable {
@@ -1857,8 +1953,8 @@ impl X11Platform {
             hints[8] = h as c_long;
         } else if let Some((mw, mh)) = self.win.min_size {
             hints[0] = 16; // (PMinSize)
-            hints[5] = mw as c_long;
-            hints[6] = mh as c_long;
+            hints[5] = (mw + ml + mr) as c_long;
+            hints[6] = (mh + mt + mb) as c_long;
         }
         self.display().set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
         self.display().flush();
@@ -1893,8 +1989,17 @@ impl Platform for X11Platform {
         }
         self.win.title = app.title.clone();
         let scale = self.scale();
-        let width = ((app.width.0 as f64 * scale).round() as i32).max(1);
-        let height = ((app.height.0 as f64 * scale).round() as i32).max(1);
+        self.win.shadow_insets = app.shadow.as_ref().filter(|_| app.undecorated && app.transparent).map(|s| {
+            let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
+            [l, t, r, b].map(|d| (d.0 as f64 * scale).round() as i32)
+        });
+        self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
+        self.win.resize_band = app.resizable && app.resize_band;
+        self.win.input_shape = None;
+        self.win.placement = app.placement;
+        let [ml, mt, mr, mb] = self.shadow_margin();
+        let width = ((app.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
+        let height = ((app.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
         let events = ffi::STRUCTURE_NOTIFY_MASK
             | ffi::FOCUS_CHANGE_MASK
             | ffi::EXPOSURE_MASK
@@ -1973,6 +2078,8 @@ impl Platform for X11Platform {
         if !app.resizable || self.win.min_size.is_some() {
             self.size_hints(app.resizable);
         }
+        // (stage 20) The room for its shadow told the window manager and the X server, as it maps.
+        self.apply_shadow_margin();
         // (stage 20) Its backdrop: KWin's blur region, set before it maps.
         self.win.backdrop = app.backdrop;
         self.win.blur_region = None;
@@ -2082,6 +2189,7 @@ impl Platform for X11Platform {
             dark_theme: self.desktop.dark_theme(),
             language: preferred_language().unwrap_or_default(),
             title_bar: None, // (the window manager decorates the window)
+            shadow_margin: self.shadow_margin(),
         }
     }
 
@@ -2091,7 +2199,10 @@ impl Platform for X11Platform {
 
     fn set_window_size(&mut self, width: i32, height: i32) {
         if self.window() != NONE {
-            self.display().resize_window(self.window(), width.max(1) as u32, height.max(1) as u32);
+            // (the window itself: the room for its shadow around it)
+            let [l, t, r, b] = self.shadow_margin();
+            let (width, height) = (width.max(1) + l + r, height.max(1) + t + b);
+            self.display().resize_window(self.window(), width as u32, height as u32);
             self.display().flush();
         }
     }
@@ -2231,9 +2342,14 @@ impl Platform for X11Platform {
 
     fn set_position(&mut self, x: i32, y: i32) {
         if self.window() != NONE {
-            self.display().move_window(self.window(), x, y);
+            let [l, t, ..] = self.shadow_margin();
+            self.display().move_window(self.window(), x - l, y - t);
             self.display().flush();
         }
+    }
+
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.desktop.caption_double_click()
     }
 
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
@@ -2389,7 +2505,8 @@ impl Platform for X11Platform {
     }
 
     fn window_position(&self) -> Option<(i32, i32)> {
-        (self.window() != NONE).then_some(self.win.position)
+        let [l, t, ..] = self.shadow_margin();
+        (self.window() != NONE).then_some((self.win.position.0 + l, self.win.position.1 + t))
     }
 
     fn window_placement(&self) -> Option<WindowPlacement> {
