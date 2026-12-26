@@ -211,8 +211,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `cargo xtask shaders`, which needs KompozR's checkout and the shader tools (Slang, SPIRV-Cross, spirv-val,
   glslang); the `kompoz` tool has no command for it. The compiled files are committed, so building the library
   needs none of them.
-- On an NVIDIA RTX GPU a stroked path's end pixel was seen with alpha 18 in one renderer state and 17 in another
-  (within the reference pictures' tolerance); why has not been investigated.
 - A bitmap bigger than a tile (4096 px, less where the device's textures are smaller) is drawn into, kept and drawn
   in tiles. What it holds is what one texture of all of it holds, bit for bit (each pixel of a bitmap's drawing is
   worked out from where it is in the bitmap, images' texels fetched where they are in the source), but for meshes
@@ -255,8 +253,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   http(s) URLs aren't looked at.
 - SVG pictures (resources' `.svg`): `text`, `image` and `foreignObject` elements are not drawn, and `filter`, `mask`,
   `pattern` and `marker` are not read (what they would change is drawn without them).
-- An animated vector (`<animated-vector>`) is read by an older vector reader than the one `painterResource` uses,
-  which folds the vector's `alpha` into its paths' alphas; Compose keeps it apart.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
 - Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
   one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A

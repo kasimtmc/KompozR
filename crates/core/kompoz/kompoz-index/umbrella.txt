@@ -919,6 +919,7 @@ catalog	ColorPickerController	kompoz_colorpicker
 catalog	ColorPrimaries	kompoz_graphics
 catalog	ColorProducer	kompoz_graphics
 catalog	ColorRange	kompoz_video
+catalog	ColorReferences	kompoz_resources
 catalog	ColorScaleScope	kompoz_vico
 catalog	ColorScheme	kompoz_material3
 catalog	ColorSpace	kompoz_graphics
@@ -7332,6 +7333,7 @@ catalog	deliver	kompoz_ui
 catalog	deliverNotificationAction	kompoz_notifications
 catalog	denied	kompoz_notifications
 catalog	denominator	kompoz_lifecycle
+catalog	density	kompoz_animation_graphics
 catalog	density	kompoz_foundation
 catalog	density	kompoz_graphics
 catalog	density	kompoz_test
@@ -7613,6 +7615,7 @@ catalog	element	kompoz_media_engine
 catalog	elementDescriptor	kompoz_runtime
 catalog	elementIndex	kompoz_runtime
 catalog	elementName	kompoz_runtime
+catalog	elementToAndroidImageVector	kompoz_resources
 catalog	elementToImageVector	kompoz_resources
 catalog	elements	kompoz_ui
 catalog	elevatedAssistChipColors	kompoz_material3

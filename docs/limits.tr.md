@@ -229,8 +229,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   KompozR'ın `cargo xtask shaders` komutuyla derlenir; bu, KompozR'ın deposunun bir kopyasını ve gölgelendirici
   araçlarını (Slang, SPIRV-Cross, spirv-val, glslang) ister; `kompoz` aracının bunun için bir komutu yoktur.
   Derlenmiş dosyalar depoya işlenir; kütüphaneyi derlemek için bu araçların hiçbiri gerekmez.
-- Bir NVIDIA RTX GPU'da çizgiyle çizilmiş bir yolun son pikselinin saydamlığı çizicinin bir durumunda 18, ötekinde 17
-  görüldü (başvuru resimlerinin hoşgörüsü içinde); nedeni araştırılmadı.
 - Bir karodan (4096 px; aygıtın dokuları daha küçükse daha az) büyük bir bitmap'e karolar hâlinde çizilir, karolar
   hâlinde tutulur ve çizilir. Tuttuğu, hepsini tutan tek bir dokunun tuttuğuyla bit bit aynıdır (bir bitmap'in
   çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynakta bulundukları yerden
@@ -274,8 +272,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   varlıklarına ve http(s) adreslerine bakılmaz.
 - SVG resimleri (kaynakların `.svg`'leri): `text`, `image` ve `foreignObject` öğeleri çizilmez; `filter`, `mask`,
   `pattern` ve `marker` okunmaz (değiştirecekleri şey onlarsız çizilir).
-- Animasyonlu bir vektör (`<animated-vector>`), `painterResource`'un kullandığından daha eski bir vektör okuyucusuyla
-  okunur; bu okuyucu vektörün `alpha`'sını yollarının saydamlığına katar, Compose ise ayrı tutar.
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
   okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,

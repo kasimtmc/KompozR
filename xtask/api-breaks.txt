@@ -50,3 +50,6 @@ changed kompoz_foundation::**::Arrangement::SpaceBetween the same alias of the s
 changed kompoz_foundation::**::Arrangement::SpaceEvenly the same alias of the same type
 changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same type
 changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
+removed kompoz_graphics::**::ImageVector::from_vector_xml one reader of Android vector drawables (stage 20): kompoz-resources' `element_to_android_image_vector`, as Android's resources read them; this one folded the vector's alpha into its paths
+removed kompoz_graphics::**::ImageVector::from_vector_xml_with the same reader with color references: gone with it
+changed kompoz_animation_graphics::**::load_animated_vector_resource takes the density its drawable's px sizes are read at (stage 20: the one reader, Android's units)

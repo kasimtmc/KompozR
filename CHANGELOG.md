@@ -5,6 +5,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Graphics: one vector drawable reader, paths the same kept or not, images decoded smaller as they come (stage 20)
+
+- One reader of Android vector drawables: an animated vector's drawable (animation-graphics' `AnimatedImageVector`,
+  `animatedVectorResource`) is read by kompoz-resources' reader, the one `painterResource` and
+  `decodeToImageVector` read with, as Android's resources read it (`element_to_android_image_vector`: color
+  references resolved by the caller's resources, `tint` and `tintMode`, a miter limit of 4 where none is given,
+  `#ARGB` with its alpha, Android's units for its size, a viewport that isn't positive or a radial gradient without
+  a radius an error). The vector's `alpha` is no longer folded into its paths' alphas (Compose reads none).
+  kompoz-graphics' own reader, `ImageVector::from_vector_xml` and `from_vector_xml_with`, is gone;
+  `XmlResources` has a `density` (a px a dp unless it says otherwise) and `load_animated_vector_resource` takes
+  the density its drawable's px sizes are read at (`animatedVectorResource` gives `LocalDensity`'s).
+- GPU renderer: every path is placed where its origin goes to a 64th of a pixel, kept in the kept paths' mask or
+  drawn into the frame's: a path's coverage is the same either way (a stroke's end pixels were a step of 255 apart
+  between the two, as alpha 18 and 17 on an RTX). A bitmap's tile drawn over what it held copies it with the
+  renderer's blit (`blit_at`), not a copy of its own.
+- Images: a JPEG, a GIF and a BMP asked for smaller are now scaled down as their rows are decoded and never held
+  whole, as PNG and WebP already were: a JPEG without `allowJpegDctScaling` (decoded at full size, each thread's
+  band of rows averaged as it comes, the bands joined), whatever is left after a DCT-scaled JPEG's 1/8, a still
+  GIF or an animated GIF's first frame (interlaced too), and BMP. The pixels are those of the whole picture
+  averaged, to the bit. A 3000 x 2000 one decoded to 1/8 holds 0.4 to 1.9 MB at most instead of 24 MB.
+
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
 - Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:

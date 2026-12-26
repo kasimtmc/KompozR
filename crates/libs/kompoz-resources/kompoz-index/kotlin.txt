@@ -113,6 +113,10 @@ param	path	path	&str	none		0
 param	name	name	&str	none		0
 item	drawableResourceById	drawable_resource_by_id	Function	ids			None	DrawableResource	REACHABLE
 param	id	id	i32	none		0
+item	elementToAndroidImageVector	element_to_android_image_vector	Function	vector			None	Result<ImageVector>	REACHABLE
+param	element	element	&Element	none		0
+param	density	density	Density	none		0
+param	color_references	colorReferences	ColorReferences	none		0
 item	elementToImageVector	element_to_image_vector	Function	vector			None	Result<ImageVector>	REACHABLE
 param	element	element	&Element	none		0
 param	density	density	Density	none		0
@@ -302,6 +306,7 @@ copy	PluralCategory
 copy	ThemeQualifier
 package	Attribute
 package	ByteArrayImages
+package	ColorReferences
 package	DefaultResourceReader
 package	DensityQualifier
 package	DrawableRes
@@ -350,6 +355,7 @@ package	defaultResourceReader
 package	dpi
 package	drawableOfPackage
 package	drawableResourceById
+package	elementToAndroidImageVector
 package	elementToImageVector
 package	fontResourceById
 package	getAttribute
@@ -396,6 +402,7 @@ package	textContent
 package	vectorResource
 outside	Attribute	vector::xmldom
 outside	ByteArrayImages	image
+outside	ColorReferences	vector
 outside	DefaultResourceReader	reader
 outside	Element	vector::xmldom
 outside	FontResourceError	font
@@ -420,6 +427,7 @@ outside	default_remember_environment	environment
 outside	default_resource_reader	reader
 outside	drawable_of_package	reader
 outside	drawable_resource_by_id	ids
+outside	element_to_android_image_vector	vector
 outside	element_to_image_vector	vector
 outside	font_resource_by_id	ids
 outside	get_resource_uri	reader
