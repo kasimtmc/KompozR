@@ -46,6 +46,32 @@ pub enum MenuItemKind {
     Menu,
 }
 
+/// (stage 20, KompozR's own; Compose has none) Where an item of the platform's own context menu goes on Android,
+/// whose floating toolbar (a floating `ActionMode`) shows its items in a row and the rest behind its overflow
+/// button (⋮): in the row while there is room (`MenuItem.SHOW_AS_ACTION_IF_ROOM`), or always behind the overflow
+/// button (`SHOW_AS_ACTION_NEVER`). The desktops' menus list every item, whatever it says.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum MenuItemPlacement {
+    /// In the floating toolbar's row while there is room.
+    #[default]
+    Action,
+    /// Behind the floating toolbar's overflow button.
+    Overflow,
+}
+
+/// (stage 20, KompozR's own) What a menu item is to the platform when it is one of the text actions the platform
+/// has texts of its own for: Android's floating text toolbar labels it with the system's string
+/// (`android.R.string.copy`, in the system's language) instead of the item's text. Set by the text context menus;
+/// none for an app's own items.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum MenuItemRole {
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+    Autofill,
+}
+
 /// An item of a menu: what it shows, and what its click does.
 #[derive(Clone)]
 pub struct MenuItem {
@@ -58,6 +84,10 @@ pub struct MenuItem {
     pub shortcut: Option<KeyShortcut>,
     /// A submenu's items.
     pub items: Vec<MenuItem>,
+    /// (stage 20) Where it goes in Android's floating toolbar (the platform's own context menu there).
+    pub placement: MenuItemPlacement,
+    /// (stage 20) The text action it is, where the platform labels those itself.
+    pub role: Option<MenuItemRole>,
     on_click: Option<Rc<dyn Fn()>>,
     on_checked_change: Option<Rc<dyn Fn(bool)>>,
 }
@@ -72,9 +102,65 @@ impl MenuItem {
             mnemonic: None,
             shortcut: None,
             items: Vec::new(),
+            placement: MenuItemPlacement::Action,
+            role: None,
             on_click: None,
             on_checked_change: None,
         }
+    }
+
+    /// (stage 20) An item showing `text`, `on_click` as it is clicked: what [`MenuScope::Item`] adds, for plain code
+    /// (the items handed to the platform's own context menu, [`PlatformContextMenu::show`]).
+    ///
+    /// [`PlatformContextMenu::show`]: crate::context_menu::PlatformContextMenu::show
+    pub fn item(text: impl Into<String>, on_click: impl Fn() + 'static) -> MenuItem {
+        let mut item = MenuItem::new(MenuItemKind::Item, text.into());
+        item.on_click = Some(Rc::new(on_click));
+        item
+    }
+
+    /// (stage 20) An item checked or not, `on_checked_change` with what a click toggles it to: what
+    /// [`MenuScope::CheckboxItem`] adds, for plain code.
+    pub fn checkbox(text: impl Into<String>, checked: bool, on_checked_change: impl Fn(bool) + 'static) -> MenuItem {
+        let mut item = MenuItem::new(MenuItemKind::Checkbox { checked }, text.into());
+        item.on_checked_change = Some(Rc::new(on_checked_change));
+        item
+    }
+
+    /// (stage 20) A line between items: what [`MenuScope::Separator`] adds, for plain code.
+    pub fn separator() -> MenuItem {
+        MenuItem::new(MenuItemKind::Separator, String::new())
+    }
+
+    /// (stage 20) A submenu of `items`: what [`MenuScope::Menu`] adds, for plain code.
+    pub fn submenu(text: impl Into<String>, items: Vec<MenuItem>) -> MenuItem {
+        let mut item = MenuItem::new(MenuItemKind::Menu, text.into());
+        item.items = items;
+        item
+    }
+
+    /// (stage 20) The same, enabled or not.
+    pub fn with_enabled(mut self, enabled: bool) -> MenuItem {
+        self.enabled = enabled;
+        self
+    }
+
+    /// (stage 20) The same, `icon` beside its text.
+    pub fn with_icon(mut self, icon: Rc<dyn Painter>) -> MenuItem {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// (stage 20) The same, placed in Android's floating toolbar as `placement` says.
+    pub fn with_placement(mut self, placement: MenuItemPlacement) -> MenuItem {
+        self.placement = placement;
+        self
+    }
+
+    /// (stage 20) The same, the text action `role` to the platform.
+    pub fn with_role(mut self, role: MenuItemRole) -> MenuItem {
+        self.role = Some(role);
+        self
     }
 
     /// It was clicked: its `on_click`, or a checkbox's `on_checked_change` with what it toggles to.
@@ -109,6 +195,8 @@ impl MenuItem {
             && self.enabled == other.enabled
             && self.mnemonic == other.mnemonic
             && self.shortcut == other.shortcut
+            && self.placement == other.placement
+            && self.role == other.role
             && same_items(&self.items, &other.items)
     }
 }
@@ -121,6 +209,8 @@ impl fmt::Debug for MenuItem {
             .field("enabled", &self.enabled)
             .field("mnemonic", &self.mnemonic)
             .field("shortcut", &self.shortcut)
+            .field("placement", &self.placement)
+            .field("role", &self.role)
             .field("items", &self.items)
             .finish()
     }
@@ -190,6 +280,16 @@ impl MenuBarScope {
     }
 }
 
+/// (stage 20, KompozR's own) The items `content` makes in a menu's scope ([`MenuScope::Item`], `Separator`, `Menu`…):
+/// a list for the platform's own context menu ([`PlatformContextMenu::show`]).
+///
+/// [`PlatformContextMenu::show`]: crate::context_menu::PlatformContextMenu::show
+pub fn menu_items(content: impl FnOnce(&MenuScope)) -> Vec<MenuItem> {
+    let scope = MenuScope::new();
+    content(&scope);
+    scope.take_items()
+}
+
 /// The item at `path` in `items` (an index at each level: a submenu's items below it).
 pub fn item_at(items: &[MenuItem], path: &[usize]) -> Option<MenuItem> {
     let (&first, rest) = path.split_first()?;
@@ -253,7 +353,9 @@ impl MenuScope {
         self.push(MenuItem::new(MenuItemKind::Separator, String::new()));
     }
 
-    /// An item (Compose Desktop's `MenuScope.Item`): `on_click` as it is clicked.
+    /// An item (Compose Desktop's `MenuScope.Item`): `on_click` as it is clicked. `placement` (KompozR's own): where
+    /// it goes in Android's floating toolbar, the platform's own context menu there ([`MenuItemPlacement`]).
+    #[allow(clippy::too_many_arguments)]
     pub fn Item(
         &self,
         text: String,
@@ -261,16 +363,18 @@ impl MenuScope {
         #[default(true)] enabled: bool,
         #[default(None)] mnemonic: Option<char>,
         #[default(None)] shortcut: Option<KeyShortcut>,
+        #[default(MenuItemPlacement::Action)] placement: MenuItemPlacement,
         on_click: impl Fn() + 'static,
     ) {
         let mut item = MenuItem::new(MenuItemKind::Item, text);
         (item.icon, item.enabled, item.mnemonic, item.shortcut) = (icon, enabled, mnemonic, shortcut);
+        item.placement = placement;
         item.on_click = Some(Rc::new(on_click));
         self.push(item);
     }
 
     /// An item checked or not (Compose Desktop's `MenuScope.CheckboxItem`): `on_checked_change` with what a click
-    /// toggles it to.
+    /// toggles it to. `placement` (KompozR's own): see [`Item`](Self::Item).
     #[allow(clippy::too_many_arguments)]
     pub fn CheckboxItem(
         &self,
@@ -280,15 +384,18 @@ impl MenuScope {
         #[default(true)] enabled: bool,
         #[default(None)] mnemonic: Option<char>,
         #[default(None)] shortcut: Option<KeyShortcut>,
+        #[default(MenuItemPlacement::Action)] placement: MenuItemPlacement,
         on_checked_change: impl Fn(bool) + 'static,
     ) {
         let mut item = MenuItem::new(MenuItemKind::Checkbox { checked }, text);
         (item.icon, item.enabled, item.mnemonic, item.shortcut) = (icon, enabled, mnemonic, shortcut);
+        item.placement = placement;
         item.on_checked_change = Some(Rc::new(on_checked_change));
         self.push(item);
     }
 
-    /// An item of a group, selected or not (Compose Desktop's `MenuScope.RadioButtonItem`).
+    /// An item of a group, selected or not (Compose Desktop's `MenuScope.RadioButtonItem`). `placement` (KompozR's
+    /// own): see [`Item`](Self::Item).
     #[allow(clippy::too_many_arguments)]
     pub fn RadioButtonItem(
         &self,
@@ -298,10 +405,12 @@ impl MenuScope {
         #[default(true)] enabled: bool,
         #[default(None)] mnemonic: Option<char>,
         #[default(None)] shortcut: Option<KeyShortcut>,
+        #[default(MenuItemPlacement::Action)] placement: MenuItemPlacement,
         on_click: impl Fn() + 'static,
     ) {
         let mut item = MenuItem::new(MenuItemKind::RadioButton { selected }, text);
         (item.icon, item.enabled, item.mnemonic, item.shortcut) = (icon, enabled, mnemonic, shortcut);
+        item.placement = placement;
         item.on_click = Some(Rc::new(on_click));
         self.push(item);
     }

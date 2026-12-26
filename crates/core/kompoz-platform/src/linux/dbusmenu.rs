@@ -275,6 +275,8 @@ mod tests {
             shortcut: None,
             icon: None,
             items,
+            placement: Default::default(),
+            role: None,
         };
         let menu = vec![
             item("A", MenuItemKind::Item, vec![]),

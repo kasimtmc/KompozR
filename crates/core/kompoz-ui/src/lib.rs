@@ -28,6 +28,7 @@ pub mod clipboard;
 pub mod clipboard_watch;
 // (stage 15 closing) Android's Configuration and Context, LocalConfiguration and LocalContext, on every platform.
 pub mod configuration;
+pub mod context_menu;
 pub mod display_list;
 pub mod draganddrop;
 pub mod draw;

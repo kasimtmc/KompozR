@@ -51,7 +51,8 @@ pub use application::{
     remember_window_state, set_application_control,
 };
 pub use menu::{
-    KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuScope, item_at, same_items, shortcut_item, shortcut_matches,
+    KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuItemPlacement, MenuItemRole, MenuScope, item_at, menu_items,
+    same_items, shortcut_item, shortcut_matches,
 };
 
 pub use backdrop::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};

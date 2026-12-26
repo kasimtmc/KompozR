@@ -187,7 +187,17 @@ mod tests {
     use super::*;
 
     fn item(text: &str, kind: MenuItemKind, mnemonic: Option<char>, items: Vec<TrayMenuItem>) -> TrayMenuItem {
-        TrayMenuItem { kind, text: text.into(), enabled: true, mnemonic, shortcut: None, icon: None, items }
+        TrayMenuItem {
+            kind,
+            text: text.into(),
+            enabled: true,
+            mnemonic,
+            shortcut: None,
+            icon: None,
+            items,
+            placement: Default::default(),
+            role: None,
+        }
     }
 
     fn no_layout(_: char) -> Option<(u16, bool)> {

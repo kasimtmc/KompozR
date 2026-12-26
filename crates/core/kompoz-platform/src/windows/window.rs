@@ -2996,6 +2996,8 @@ mod tests {
             shortcut: None,
             icon: None,
             items,
+            placement: Default::default(),
+            role: None,
         };
         let mut open_item = item("Aç", MenuItemKind::Item, Some('a'), vec![]);
         open_item.shortcut = Some((KeyModifiers::Ctrl, "o".into()));
