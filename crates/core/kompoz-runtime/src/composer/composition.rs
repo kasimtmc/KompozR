@@ -209,6 +209,9 @@ impl Composition {
         if self.disposed.get() || !self.composer.recomposes() {
             return false;
         }
+        // (the root's first recomposition at a frame's time is the frame Compose's Recomposer runs: what waits for
+        // its end runs after it, not after the passes a layout asks for later in the same frame)
+        let frame = !self.is_child() && self.composer.recomposer.start_frame(frame_time_nanos);
         if !self.is_child() {
             self.composer.recomposer.frame_time.set(frame_time_nanos);
         }
@@ -230,6 +233,9 @@ impl Composition {
                 }
             }
         }
+        if frame {
+            self.composer.recomposer.complete_frame();
+        }
         any
     }
 
@@ -240,8 +246,12 @@ impl Composition {
             || self.composer.descendants().iter().any(|c| c.recomposes() && c.has_invalidations())
     }
 
-    /// Whether a scope in it or its child compositions asked to be composed again at a frame (an animation running).
+    /// Whether a scope in it or its child compositions asked to be composed again at a frame (an animation running),
+    /// or something waits for a frame's end (Compose's Recomposer counts both as awaiting a frame).
     pub fn has_frame_scopes(&self) -> bool {
+        if !self.is_child() && self.composer.recomposer.has_frame_end_callbacks() {
+            return true;
+        }
         std::iter::once(self.composer.clone()).chain(self.composer.descendants()).any(|c| {
             let st = c.state.borrow();
             c.recomposes() && (!st.frame_scopes.is_empty() || !st.timed_scopes.is_empty())
