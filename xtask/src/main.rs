@@ -116,6 +116,7 @@ mod android_packages;
 mod api;
 #[path = "../../crates/core/kompoz-macros/src/api_index.rs"]
 mod api_index;
+// ((stage 20) where a call's trailing closure goes, shared with kompoz-macros, whose builders send it there)
 mod bidi;
 mod budget_history;
 mod budgets;
@@ -144,6 +145,8 @@ mod publish;
 mod reachable;
 mod shaders;
 mod tool;
+#[path = "../../crates/core/kompoz-macros/src/trailing.rs"]
+mod trailing;
 mod tzdata;
 mod versions;
 mod wayland;

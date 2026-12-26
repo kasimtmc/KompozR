@@ -578,8 +578,6 @@ param	when	when	Date	none		0
 item	call	call	Method	movable	MovableContent		Ref	()	
 item	call	call	Method	movable	MovableContentOf		Ref	()	
 param	p	p	P	none		0
-item	callWith	call_with	Method	private		CallWith	Value	Self::Output	
-param	a	a	A	none		0
 item	canBeSaved	can_be_saved	Method	saveable	SaveableStateRegistry		Ref	bool	
 param	value	value	&SavedValue	none		0
 item	cancel	cancel	Method	context	PausedComposition		Ref	()	
@@ -1283,6 +1281,8 @@ param	id	id	std::any::TypeId	none		0
 item	ktAnyClassOf	kt_any_class_of	Function	kt::object			None	()	REACHABLE|TURBOFISH
 item	ktApiClassNames	kt_api_class_names	Function	kt::object			None	KtClassNames	REACHABLE
 param	rust_name	rustName	&'static str	none		0
+item	ktApiRenamed	kt_api_renamed	Function	kt::object			None	()	REACHABLE
+param	table	table	&'static [(&'static str, &'static str, &'static str)]	none		0
 item	ktAs	kt_as	Method	kt::cast		KtAs	Ref	T	REACHABLE
 item	ktAs	kt_as	Method	kt::object	dyn KtObject		Ref	Option<T>	REACHABLE|TURBOFISH
 item	ktAsObject	kt_as_object	Function	kt::object			None	Option<T>	REACHABLE|TURBOFISH
@@ -1444,6 +1444,9 @@ param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R
 item	maxOrNull	max_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
 item	memoId	memo_id	Function	private			None	Option<u64>	
 param	keys	keys	K	none		0
+item	memoValue	memo_value	Function	private			None	T	
+param	keys	keys	K	none		0
+param	value	value	T	none		0
 item	memoized	memoized	Function	private			None	Memoized<T>	
 param	value	value	T	none		0
 param	id	id	Option<u64>	none		0
@@ -1706,8 +1709,6 @@ item	providesDefault	provides_default	Method	local	KompozitionLocal		Ref	Provide
 param	value	value	T	none		0
 item	providesUnequal	provides_unequal	Method	local	KompozitionLocal		Ref	ProvidedValue	
 param	value	value	T	none		0
-item	push	push	Method	private		Push	Value	Self::Out	
-param	v	v	V	none		0
 item	put	put	Method	collections	SnapshotStateMap		Ref	Option<V>	
 param	key	key	K	none		0
 param	value	value	V	none		0
@@ -2475,6 +2476,7 @@ deref	ManagedRetainedValuesStore	RetainedValuesStore
 deref	MutableSnapshot	Snapshot
 deref	MutableState	Saveable
 deref	MutableState	StateSource
+deref	Option	Instance
 deref	Option	Saveable
 deref	Parcel	Saveable
 deref	Parcelable	KtClassOf
@@ -2522,7 +2524,6 @@ type	kotlin.time.Duration	Duration
 generics	ArgOr	1	T
 generics	ByInstance	1	T
 generics	ByValue	1	T
-generics	CallWith	1	A
 generics	Captured	1	E
 generics	DerivedState	1	T
 generics	EqFallback	1	T
@@ -2580,7 +2581,6 @@ generics	OnCancel	1	F
 generics	ParcelableCreator	1	T
 generics	Positional	2	F	A
 generics	Probe	1	T
-generics	Push	1	V
 generics	Ref	1	T
 generics	Saver	1	T
 generics	Set	1	T
@@ -2671,6 +2671,7 @@ fn-bounds	kt::collections		max_of	1	R	PartialOrd
 fn-bounds	kt::math		max_of	1	T	PartialOrd
 fn-bounds	kt::collections		max_of_or_null	1	R	PartialOrd
 fn-bounds	private		memo_id	1	K	Keys
+fn-bounds	private		memo_value	2	K	Keys	T	Clone
 fn-bounds	kt::math		min	1	T	PartialOrd
 fn-bounds	kt::collections		min_by	1	R	PartialOrd
 fn-bounds	kt::collections		min_by_or_null	1	R	PartialOrd
@@ -2788,7 +2789,6 @@ package	ApplyObserver
 package	ArgOr
 package	ByInstance
 package	ByValue
-package	CallWith
 package	Capture
 package	ClockSource
 package	Composition
@@ -2860,7 +2860,6 @@ package	PrimitiveSerialDescriptor
 package	Probe
 package	ProvideSaveableStateRegistry
 package	ProvidedValue
-package	Push
 package	ReadObserver
 package	ReadOnlyKompozable
 package	RecompositionStats
@@ -2926,7 +2925,6 @@ package	asSharedState
 package	asState
 package	asStr
 package	call
-package	callWith
 package	canBeSaved
 package	cancel
 package	capture
@@ -3035,6 +3033,7 @@ package	listSaver
 package	locals
 package	mapSaver
 package	memoId
+package	memoValue
 package	memoized
 package	monotonicNanos
 package	movableContentOf
@@ -3082,7 +3081,6 @@ package	provides
 package	providesComputed
 package	providesDefault
 package	providesUnequal
-package	push
 package	put
 package	putAll
 package	readOnly
@@ -3171,7 +3169,6 @@ outside	AccessError	tls
 outside	ArgOr	__private
 outside	ByInstance	__private
 outside	ByValue	__private
-outside	CallWith	__private
 outside	Capture	__private
 outside	ClockSource	clock
 outside	DEFAULT_CLOSURE_ID	__private
@@ -3196,7 +3193,6 @@ outside	NamedCall	__private
 outside	Part	timing
 outside	Positional	__private
 outside	Probe	__private
-outside	Push	__private
 outside	Required	__private
 outside	Set	__private
 outside	TimeZoneDatabase	environment
@@ -3216,6 +3212,7 @@ outside	end_to_marker	__private
 outside	eq_by	__private
 outside	flag	environment
 outside	memo_id	__private
+outside	memo_value	__private
 outside	memoized	__private
 outside	monotonic_nanos	clock
 outside	same_id	__private

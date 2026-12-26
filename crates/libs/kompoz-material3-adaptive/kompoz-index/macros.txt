@@ -1,6 +1,7 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 * super AnimateBoundsElement - ModifierNodeElement
 * super AnimateBoundsNode - ApproachLayoutModifierNode
@@ -19,7 +20,7 @@
 * super AnimatedPaneScope - AnimatedVisibilityScope
 kompoz-material3-adaptive/pane_scaffolds kompozable Article rr crates/libs/kompoz-material3-adaptive/tests/pane_scaffolds.rs
 * super AsVectorized - VectorizedAnimationSpec
-kompoz-material3-adaptive/samples kompozable BackButton rrd crates/libs/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable BackButton rrd:1 crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/samples lambdas BackButton 3/1:on_click:F0 crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/samples kompozable BasicScreen rrrdr crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/samples lambdas BasicScreen 5/1:back_button:F0,4:content:F0 crates/libs/kompoz-material3-adaptive/tests/samples.rs
@@ -39,9 +40,9 @@ kompoz-material3-adaptive/samples kompozable DetailPaneContent rrrdddr crates/li
 kompoz-material3-adaptive/samples kompozable ExtraPaneContent rrrddr crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/pane_scaffolds kompozable FocusingScaffold rrr crates/libs/kompoz-material3-adaptive/tests/pane_scaffolds.rs
 * kompozable LevitatedPaneScrim ddd crates/libs/kompoz-material3-adaptive/src/layout/levitated_pane_scrim.rs
-kompoz-material3-adaptive/samples kompozable ListCard rrrd crates/libs/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable ListCard rrrd:2 crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/samples lambdas ListCard 4/2:on_click:F0 crates/libs/kompoz-material3-adaptive/tests/samples.rs
-* kompozable ListDetailPaneScaffold rrrrdddd crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* kompozable ListDetailPaneScaffold rrrrdddd:3 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 * lambdas ListDetailPaneScaffold 8/2:list_pane:F1,3:detail_pane:F1 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 kompoz-material3-adaptive/samples kompozable ListDetailPaneScaffoldSample - crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/samples kompozable ListDetailPaneScaffoldSampleWithExtraPane - crates/libs/kompoz-material3-adaptive/tests/samples.rs
@@ -52,10 +53,10 @@ kompoz-material3-adaptive/samples kompozable MainPaneContent rddr crates/libs/ko
 * super MinTouchTargetSizeNode - ModifierNode
 * super MinTouchTargetSizeNode - ParentDataModifierNode
 * super MutableThreePaneScaffoldState - ThreePaneScaffoldState
-* kompozable NavigableListDetailPaneScaffold rrrddddd crates/libs/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
+* kompozable NavigableListDetailPaneScaffold rrrddddd:2 crates/libs/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
 * lambdas NavigableListDetailPaneScaffold 8/1:list_pane:F1,2:detail_pane:F1 crates/libs/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
 kompoz-material3-adaptive/samples kompozable NavigableListDetailPaneScaffoldSample - crates/libs/kompoz-material3-adaptive/tests/samples.rs
-* kompozable NavigableSupportingPaneScaffold rrrddddd crates/libs/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
+* kompozable NavigableSupportingPaneScaffold rrrddddd:2 crates/libs/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
 * lambdas NavigableSupportingPaneScaffold 8/1:main_pane:F1,2:supporting_pane:F1 crates/libs/kompoz-material3-adaptive/src/navigation/navigable_scaffolds.rs
 * super NavigatorContentKey - Saveable
 kompoz-material3-adaptive/samples kompozable PaneExpansionDragHandleSample rd crates/libs/kompoz-material3-adaptive/tests/samples.rs
@@ -86,16 +87,16 @@ kompoz-material3-adaptive/samples lambdas PreferredSizeModifierInProportionSampl
 * super PreferredWidthElement - ModifierNodeElement
 * super PreferredWidthNode - ModifierNode
 * super PreferredWidthNode - ParentDataModifierNode
-kompoz-material3-adaptive/samples kompozable RadioButtonRow rrrd crates/libs/kompoz-material3-adaptive/tests/samples.rs
+kompoz-material3-adaptive/samples kompozable RadioButtonRow rrrd:1 crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/samples lambdas RadioButtonRow 4/1:on_click:F0 crates/libs/kompoz-material3-adaptive/tests/samples.rs
 kompoz-material3-adaptive/pane_scaffolds kompozable ResizableExtra rrr crates/libs/kompoz-material3-adaptive/tests/pane_scaffolds.rs
 * super ResizeDragScope - DragScope
-* kompozable StateListDetailPaneScaffold rrrrdddd crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* kompozable StateListDetailPaneScaffold rrrrdddd:3 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 * lambdas StateListDetailPaneScaffold 8/2:list_pane:F1,3:detail_pane:F1 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
-* kompozable StateSupportingPaneScaffold rrrrdddd crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* kompozable StateSupportingPaneScaffold rrrrdddd:3 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 * lambdas StateSupportingPaneScaffold 8/2:main_pane:F1,3:supporting_pane:F1 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 kompoz-material3-adaptive/samples kompozable SupportingPaneContent d crates/libs/kompoz-material3-adaptive/tests/samples.rs
-* kompozable SupportingPaneScaffold rrrrdddd crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
+* kompozable SupportingPaneScaffold rrrrdddd:3 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 * lambdas SupportingPaneScaffold 8/2:main_pane:F1,3:supporting_pane:F1 crates/libs/kompoz-material3-adaptive/src/layout/list_detail_pane_scaffold.rs
 kompoz-material3-adaptive/samples kompozable SupportingPaneScaffoldSample - crates/libs/kompoz-material3-adaptive/tests/samples.rs
 * super ThreePaneContentMeasurePolicy - MultiContentMeasurePolicy

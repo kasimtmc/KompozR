@@ -354,8 +354,10 @@ pub use kompoz_runtime::{kompozable, kompozable_block, kompozable_lambda, named,
 /// with what to enable: `Icons::Outlined::Search()` warns "`Icons::Outlined` needs the `icons-outlined` library
 /// (feature `icons-outlined` of `kompoz`)" beside rustc's "not found" (the Kotlin syntax's `Icons.Outlined.Search`
 /// fails with "`Icons.Outlined.Search` needs the `icons-outlined` library …", and its `Icons.Filled.Alarm`, an
-/// extended icon, with "… needs the `icons-filled` library …"; in Rust an extended filled icon without `icons-filled`
-/// is only not found: `Filled` has the core set's, and a placeholder an icon would be thousands of items).
+/// extended icon, with "… needs the `icons-filled` library …"). (stage 20) So does Rust's extended filled icon without
+/// `icons-filled`: `Icons::Filled::Alarm()` fails, deprecated with "an extended icon of `Icons::Filled` needs the
+/// `icons-filled` library (feature `icons-filled` of `kompoz`)" — `Filled` has a unit type of each extended icon's
+/// name then (`libraries.rs`, generated from the extended set's data), which isn't an icon.
 #[cfg(feature = "icons")]
 #[allow(non_snake_case)]
 pub mod Icons {
@@ -365,6 +367,10 @@ pub mod Icons {
         pub use kompoz_material_icons_core::Icons::Filled::*;
         #[cfg(feature = "icons-filled")]
         pub use kompoz_material_icons_extended::Icons::Filled::*;
+        // ((stage 20) without it, the extended icons' names say what to enable)
+        #[cfg(not(feature = "icons-filled"))]
+        #[allow(deprecated)]
+        pub use crate::libraries::__unavailable_icons::Filled::*;
     }
     /// Compose's `Icons.Outlined`: its icons, with the `icons-outlined` feature of `kompoz`.
     #[cfg(feature = "icons-outlined")]
@@ -418,6 +424,9 @@ pub mod Icons {
         /// Compose's `Icons.AutoMirrored.Filled`: the core set's icons with the `icons` feature, every filled icon with
         /// `icons-filled`.
         pub mod Filled {
+            #[cfg(not(feature = "icons-filled"))]
+            #[allow(deprecated)]
+            pub use crate::libraries::__unavailable_icons::AutoMirrored::Filled::*;
             pub use kompoz_material_icons_core::Icons::AutoMirrored::Filled::*;
             #[cfg(feature = "icons-filled")]
             pub use kompoz_material_icons_extended::Icons::AutoMirrored::Filled::*;

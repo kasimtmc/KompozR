@@ -201,7 +201,7 @@ pub fn shape_name(shape: ::std::sync::Arc<dyn Shape>) -> ::core::option::Option<
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        ::core::option::Option::map(KClass::of_value(&*shape).simple_name(), ::std::string::String::from)
+        ::core::option::Option::map({ KClass::of_value(&*shape) }.simple_name(), ::std::string::String::from)
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -218,29 +218,36 @@ pub fn names() -> ::std::string::String {
         let e: ::std::sync::Arc<dyn Easing> = ::std::sync::Arc::new(LinearEasing);
         return ::kompoz::runtime::kt::template!(
             ::kompoz::runtime::kt::template!(
-                ::core::option::Option::map(KClass::of_value(&*a).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*a) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*c).qualified_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*c) }.qualified_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*p).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*p) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*k).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*k) }.simple_name(), ::std::string::String::from),
                 " "
             ),
             ::kompoz::runtime::kt::template!(
-                ::core::option::Option::map(KClass::of_value(&*n).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*n) }.simple_name(), ::std::string::String::from),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*m).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map(
+                    {
+                        ::kompoz::runtime::kt::kt_api_renamed(&[("kompoz_ui", "ModifierNodeBase", "Modifier.Node")]);
+                        KClass::of_value(&*m)
+                    }
+                    .simple_name(),
+                    ::std::string::String::from
+                ),
                 " ",
-                ::core::option::Option::map(KClass::of_value(&*e).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*e) }.simple_name(), ::std::string::String::from),
                 " ",
                 shape_name(::std::sync::Arc::new(CircleShape)),
                 " "
             ),
             ::kompoz::runtime::kt::template!(
-                KClass::of_value(&*a) == KClass::of_value(&rounded_corner_shape_of_size(1.dp())),
+                { KClass::of_value(&*a) } == { KClass::of_value(&rounded_corner_shape_of_size(1.dp())) },
                 " ",
-                KClass::of_value(&*a) == KClass::of_value(&*c),
+                { KClass::of_value(&*a) } == { KClass::of_value(&*c) },
                 " ",
                 ::kompoz::runtime::kt::kt_is::<Tri, _>(&::kompoz::runtime::kt::KtDyn::of(&*c))
             )

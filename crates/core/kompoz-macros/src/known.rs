@@ -69,6 +69,8 @@ struct Shape {
     /// A method's owner: the type of its impl (`None` for a blanket impl, any type) and the trait of a
     /// `#[named(trait …)]` one.
     owner: Option<(Option<String>, Option<String>)>,
+    /// (stage 20) The parameter a trailing closure goes to where it is one before the last (`trailing.rs`).
+    trailing: Option<usize>,
 }
 
 impl Shape {
@@ -80,8 +82,9 @@ impl Shape {
         (n > required || (self.memoized && n > 0)) && self.fills(n, last_closure)
     }
 
-    /// Whether `n` positional arguments (the last a closure, which goes to the last parameter, if `last_closure`)
-    /// fill every parameter without a default in its builder, and are no more than its parameters.
+    /// Whether `n` positional arguments (the last a closure, which goes to the trailing closure's parameter — the
+    /// last one taking a closure, else the last —, if `last_closure`) fill every parameter without a default in its
+    /// builder, each once, and are no more than its parameters.
     fn fills(&self, n: usize, last_closure: bool) -> bool {
         let total = self.defaults.len();
         if n > total {
@@ -91,7 +94,11 @@ impl Shape {
         let in_order = if last_closure { n - 1 } else { n };
         given[..in_order].iter_mut().for_each(|g| *g = true);
         if last_closure {
-            given[total - 1] = true;
+            let at = self.trailing.unwrap_or(total - 1);
+            if given[at] {
+                return false;
+            }
+            given[at] = true;
         }
         self.defaults.iter().zip(&given).all(|(d, g)| *d || *g)
     }
@@ -190,7 +197,7 @@ impl Known {
                 continue;
             }
             let owner = (e.kind == Kind::Method).then(|| owner_of(&e.owner));
-            known.add(e.kind, &e.name, e.defaults.clone(), e.has_memoized(), owner);
+            known.add(e.kind, &e.name, e.defaults.clone(), e.has_memoized(), owner, e.trailing);
             if let Some(args) = e.trait_object_args() {
                 known.of_trait_objects.insert(e.name.clone(), args);
             }
@@ -205,9 +212,10 @@ impl Known {
         defaults: Vec<bool>,
         memoized: bool,
         owner: Option<(Option<String>, Option<String>)>,
+        trailing: Option<usize>,
     ) {
         let map = if kind == Kind::Method { &mut self.methods } else { &mut self.functions };
-        map.entry(name.to_string()).or_default().push(Shape { kind, defaults, memoized, owner });
+        map.entry(name.to_string()).or_default().push(Shape { kind, defaults, memoized, owner, trailing });
     }
 
     /// The `#[named(type)]` functions a caller names (`types(Note(rrd), …)`: the Kotlin syntax's classes of another
@@ -217,7 +225,7 @@ impl Known {
     pub(crate) fn add_types(&mut self, types: &[TypeFn]) {
         for t in types {
             let name = t.name.to_string();
-            self.add(Kind::Fn, &name, t.defaults.clone(), false, None);
+            self.add(Kind::Fn, &name, t.defaults.clone(), false, None, None);
             if let Some(args) = t.trait_object_args {
                 self.of_trait_objects.insert(name, args);
             }
@@ -366,7 +374,7 @@ impl<'ast> Visit<'ast> for Items<'_> {
         };
         if let Some(kind) = kind {
             let name = f.sig.ident.to_string();
-            self.0.add(kind, &name, defaults(&f.sig), has_memoized(&f.sig), None);
+            self.0.add(kind, &name, defaults(&f.sig), has_memoized(&f.sig), None, trailing_of(&f.sig, None));
             // (the body's own function: it is the one its calls call)
             let lambdas = lambda_params(&f.sig, None);
             self.0.fn_lambdas.insert(name.trim_start_matches("r#").to_string(), vec![(f.sig.inputs.len(), lambdas)]);
@@ -394,13 +402,21 @@ impl<'ast> Visit<'ast> for Items<'_> {
                             .any(|p| matches!(&*i.self_ty, Type::Path(t) if t.path.is_ident(&p.ident)));
                         let ty = (!generic).then(|| self_type_name(&i.self_ty));
                         let tr = named_trait_name(&i.attrs);
-                        self.0.add(Kind::Method, &m.sig.ident.to_string(), defaults, memoized, Some((ty, tr)));
+                        let trailing = trailing_of(&m.sig, Some(&i.generics));
+                        let name = m.sig.ident.to_string();
+                        self.0.add(Kind::Method, &name, defaults, memoized, Some((ty, tr)), trailing);
                     }
                 }
             }
         }
         visit::visit_item_impl(self, i);
     }
+}
+
+/// (stage 20) The parameter a call's trailing closure goes to where it is one before the last (`trailing.rs`).
+pub(crate) fn trailing_of(sig: &Signature, outer: Option<&Generics>) -> Option<usize> {
+    let n = sig.inputs.iter().filter(|a| matches!(a, FnArg::Typed(_))).count();
+    crate::trailing::last_lambda(sig, outer).filter(|t| t + 1 < n)
 }
 
 /// The parameters of `sig` that take a lambda as written: `impl Fn…`/`FnMut`/`FnOnce`, `impl Future`, or a type
@@ -640,6 +656,7 @@ mod tests {
             defaults: p.chars().map(|c| c.eq_ignore_ascii_case(&'d')).collect(),
             memoized: p.contains(['R', 'D']),
             owner: None,
+            trailing: None,
         };
         // `copy(alpha = …, red = …)`: one or two given in order.
         assert!(shape("dd").rewritten(1, false) && shape("dd").rewritten(2, false));
@@ -654,5 +671,11 @@ mod tests {
         // `Layout(modifier, policy, content)`-like: a memoized parameter left to its default, or given.
         assert!(shape("dDr").rewritten(1, true) && shape("dDr").rewritten(3, true));
         assert!(!shape("dDr").rewritten(2, false));
+        // ((stage 20) `DropdownMenuItem(text, on_click, modifier = …)`: the trailing closure goes to `on_click`, the
+        // last parameter taking one; never to a parameter a positional argument fills)
+        let item = Shape { trailing: Some(1), ..shape("rrd") };
+        assert!(item.fills(2, true) && !item.fills(3, true) && !item.fills(1, true));
+        assert!(Shape { trailing: Some(0), ..shape("dd") }.rewritten(1, true));
+        assert!(!Shape { trailing: Some(0), ..shape("rd") }.fills(2, true));
     }
 }

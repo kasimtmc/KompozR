@@ -646,10 +646,51 @@ const KOTLIN_OWN: &[(&str, &str)] = &[
 /// already be in: those names are whole.
 const WHOLE_ROOTS: &[&str] = &["kotlin.", "kotlinx.", "java.", "javax.", "android.", "androidx.", "plyg."];
 
-crate::tls::thread_local! {
-    /// The names [`kt_api_class_names`] made, by Rust's name (made once each: a class's names live as long as it).
-    static API_NAMES: RefCell<std::collections::HashMap<&'static str, KtClassNames>> =
-        RefCell::new(std::collections::HashMap::new());
+/// (stage 20) The names of the API's types Kotlin names otherwise than Rust, of the libraries that said them
+/// ([`kt_api_renamed`]): (crate, Rust's name) → Kotlin's, with the tables said (by address: each said once).
+#[derive(Default)]
+struct Renamed {
+    names: std::collections::HashMap<(&'static str, &'static str), &'static str>,
+    tables: Vec<usize>,
+}
+
+/// The names [`kt_api_class_names`] made, by Rust's name (made once each: a class's names live as long as it; made
+/// again after a library says more of its names).
+static API_NAMES: std::sync::Mutex<Option<std::collections::HashMap<&'static str, KtClassNames>>> =
+    std::sync::Mutex::new(None);
+
+static RENAMED: std::sync::Mutex<Option<Renamed>> = std::sync::Mutex::new(None);
+
+/// (stage 20) Says Kotlin's names of a library's types that Kotlin names otherwise than Rust — (crate, Rust's name,
+/// Kotlin's: `("kompoz_coil", "AsyncImagePainterState", "AsyncImagePainter.State")`) —, what
+/// [`kt_api_class_names`] gives for them from then on. The libraries' index fragments carry them (each its own: no
+/// table names every library); the Kotlin syntax says those of the libraries a crate depends on where it asks a
+/// value's class (`x::class`). Saying a table again costs a lookup of its address.
+pub fn kt_api_renamed(table: &'static [(&'static str, &'static str, &'static str)]) {
+    let address = table.as_ptr() as usize;
+    let mut renamed = RENAMED.lock().unwrap_or_else(|e| e.into_inner());
+    let renamed = renamed.get_or_insert_with(Renamed::default);
+    if renamed.tables.contains(&address) {
+        return;
+    }
+    renamed.tables.push(address);
+    let mut changed = false;
+    for (krate, rust, kotlin) in table {
+        changed |= renamed.names.insert((krate, rust), kotlin) != Some(kotlin);
+    }
+    if changed {
+        *API_NAMES.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    }
+}
+
+/// Kotlin's name of the type `rust` of `krate` where Kotlin names it otherwise: the runtime's own (its kt shims'),
+/// or what a library said ([`kt_api_renamed`]).
+fn renamed(krate: &str, rust: &str) -> Option<&'static str> {
+    if krate == "kompoz_runtime" {
+        return super::class_names::RENAMED.iter().find(|(r, _)| *r == rust).map(|(_, k)| *k);
+    }
+    let renamed = RENAMED.lock().unwrap_or_else(|e| e.into_inner());
+    renamed.as_ref()?.names.get(&(krate, rust)).copied()
 }
 
 /// (stage 18) Kotlin's names of a type of the API's or of Kotlin's own, from Rust's name of it (`rust_name`,
@@ -666,11 +707,11 @@ crate::tls::thread_local! {
 ///
 /// A generic type's names are without its arguments, as Kotlin's are.
 pub fn kt_api_class_names(rust_name: &'static str) -> KtClassNames {
-    if let Some(n) = API_NAMES.with(|n| n.borrow().get(rust_name).copied()) {
-        return n;
+    if let Some(n) = API_NAMES.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|m| m.get(rust_name)) {
+        return *n;
     }
     let names = api_class_names(rust_name);
-    API_NAMES.with(|n| n.borrow_mut().insert(rust_name, names));
+    API_NAMES.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Default::default).insert(rust_name, names);
     names
 }
 
@@ -689,10 +730,7 @@ fn api_class_names(rust_name: &'static str) -> KtClassNames {
     let Some(rest) = krate.strip_prefix("kompoz_").filter(|_| path.contains("::")) else {
         return KtClassNames { simple: Some(simple_rust), qualified: Some(path) };
     };
-    let kotlin = super::class_names::RENAMED
-        .iter()
-        .find(|(c, r, _)| *c == krate && *r == simple_rust)
-        .map_or(simple_rust, |(_, _, k)| k);
+    let kotlin = renamed(krate, simple_rust).unwrap_or(simple_rust);
     let simple = kotlin.rsplit('.').next().unwrap_or(kotlin);
     let shim = krate == "kompoz_runtime" && path.starts_with("kompoz_runtime::kt::");
     let qualified = if WHOLE_ROOTS.iter().any(|r| kotlin.starts_with(r)) {
