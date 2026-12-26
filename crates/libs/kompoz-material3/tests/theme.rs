@@ -28,6 +28,7 @@ use std::sync::Arc;
 
 tests!(
     color_schemes_have_compose_1_4s_colors_and_content_colors,
+    precision_pointer_sizing_follows_a_keyboard_and_a_mouse,
     scrims_take_the_schemes_scrim_color,
     dynamic_color_schemes_map_the_system_tones,
     dynamic_color_comes_from_the_host,
@@ -515,4 +516,41 @@ fn the_theme_is_one_local() {
     let values = seen.borrow().clone().unwrap();
     assert_eq!(values, MaterialThemeValues::new(dark_color_scheme(), Typography(), Shapes(), MotionScheme::standard()));
     assert_eq!(MaterialTheme::LocalMaterialTheme().current(), MaterialThemeValues::default());
+}
+
+fn precision_pointer_sizing_follows_a_keyboard_and_a_mouse() {
+    // With the flag on, MaterialTheme follows the input devices as the platform tells them (Compose's Android
+    // EnsurePrecisionPointerListenersRegistered): a keyboard and a mouse both attached, a button's least height is
+    // 36 dp, else 40; with the flag off (Compose's default) the devices don't count.
+    use kompoz_ui::media_query::{LocalUiMediaScope, MediaInfo, UiMediaScope};
+    KompozMaterial3Flags::set_is_precision_pointer_component_sizing_enabled(true);
+    let media = UiMediaScope::new();
+    let attached = MediaInfo { keyboard_and_mouse: true, ..MediaInfo::default() };
+    media.update(Dp(400.0), Dp(800.0), false, attached);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let (m, s) = (media.clone(), seen.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let s = s.clone();
+        KompozitionLocalProvider(&[LocalUiMediaScope.provides(m.clone())], move || {
+            let s = s.clone();
+            MaterialTheme(
+                content = move || {
+                    s.borrow_mut().push(ButtonDefaults::MinHeight());
+                },
+            );
+        });
+    }));
+    assert_eq!(seen.borrow().last(), Some(&Dp(36.0)));
+    // The mouse taken away: the theme's content composed again at the touch sizes.
+    media.update(Dp(400.0), Dp(800.0), false, MediaInfo::default());
+    rule.wait_for_idle();
+    assert_eq!(seen.borrow().last(), Some(&Dp(40.0)));
+    media.update(Dp(400.0), Dp(800.0), false, attached);
+    rule.wait_for_idle();
+    assert_eq!(seen.borrow().last(), Some(&Dp(36.0)));
+    // (the touch sizes back for the other tests: with the flag off the sizing stays as it was last set, as Compose's)
+    media.update(Dp(400.0), Dp(800.0), false, MediaInfo::default());
+    rule.wait_for_idle();
+    KompozMaterial3Flags::set_is_precision_pointer_component_sizing_enabled(false);
+    assert_eq!(ButtonDefaults::MinHeight(), Dp(40.0));
 }

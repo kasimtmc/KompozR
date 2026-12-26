@@ -73,6 +73,12 @@ pub struct MediaInfo {
     /// The system asks for high contrast (Windows' high contrast themes): KompozR's, as Compose has no high contrast
     /// scheme — an app reads it with [`UiMediaScope::high_contrast`] and picks its colors.
     pub high_contrast: bool,
+    /// A keyboard and a mouse are attached, as Compose's Material counts them for its precision pointer sizing
+    /// (PrecisionPointer.android.kt: a non-virtual alphabetic keyboard, and a non-virtual mouse that isn't a drawing
+    /// tablet — a device both mouse and stylus): Android's input devices tell it; the desktops don't (Compose for
+    /// desktop's Material registers no listener: it stays off there). Read with
+    /// [`UiMediaScope::has_keyboard_and_mouse`].
+    pub keyboard_and_mouse: bool,
 }
 
 struct MediaStates {
@@ -131,6 +137,11 @@ impl UiMediaScope {
     /// Whether the system asks for high contrast (KompozR's query: Windows' high contrast themes).
     pub fn high_contrast(&self) -> bool {
         self.0.info.get().high_contrast
+    }
+    /// Whether a keyboard and a mouse are attached as Compose's Material counts them (KompozR's query, what
+    /// Material's precision pointer sizing follows: [`MediaInfo::keyboard_and_mouse`]).
+    pub fn has_keyboard_and_mouse(&self) -> bool {
+        self.0.info.get().keyboard_and_mouse
     }
 
     /// The device as the platform told it last (read by no one).

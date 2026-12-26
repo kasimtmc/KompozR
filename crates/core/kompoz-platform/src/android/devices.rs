@@ -10,8 +10,9 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision, ViewingDistance};
 use kompoz_ui::platform::ViewConfiguration;
 use std::time::Duration;
 
-/// KompozInputDevices' `mediaInfo()` (`[pointer, keyboard, microphone, camera, distance]`: the pointer 0 none, 1
-/// blunt, 2 coarse, 3 fine; the distance 0 near, 1 medium, 2 far) as the host's media info.
+/// KompozInputDevices' `mediaInfo()` (`[pointer, keyboard, microphone, camera, distance, keyboard and mouse]`: the
+/// pointer 0 none, 1 blunt, 2 coarse, 3 fine; the distance 0 near, 1 medium, 2 far; a keyboard and a mouse as
+/// Compose's Material counts them, 1) as the host's media info.
 pub fn media_info(values: &[i32]) -> MediaInfo {
     let at = |i: usize| values.get(i).copied().unwrap_or(0);
     MediaInfo {
@@ -29,6 +30,7 @@ pub fn media_info(values: &[i32]) -> MediaInfo {
             2 => ViewingDistance::Far,
             _ => ViewingDistance::Near,
         },
+        keyboard_and_mouse: at(5) != 0,
         ..MediaInfo::default()
     }
 }
@@ -64,9 +66,9 @@ mod tests {
         assert_eq!(tv.pointer_precision, PointerPrecision::Blunt);
         assert!(!tv.physical_keyboard && tv.has_microphone && !tv.has_camera);
         assert_eq!(tv.viewing_distance, ViewingDistance::Far);
-        let tablet = media_info(&[3, 1, 1, 1, 0]);
+        let tablet = media_info(&[3, 1, 1, 1, 0, 1]);
         assert_eq!(tablet.pointer_precision, PointerPrecision::Fine);
-        assert!(tablet.physical_keyboard && tablet.has_camera);
+        assert!(tablet.physical_keyboard && tablet.has_camera && tablet.keyboard_and_mouse && !tv.keyboard_and_mouse);
         assert_eq!(media_info(&[]), MediaInfo::default());
     }
 
