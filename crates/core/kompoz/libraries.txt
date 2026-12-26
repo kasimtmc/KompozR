@@ -81,6 +81,7 @@ library secrets secrets kompoz_secrets
 library datastore datastore kompoz_datastore
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
+library broadcast broadcast kompoz_broadcast
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics
 library audio audio kompoz_audio

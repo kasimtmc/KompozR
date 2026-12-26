@@ -12,6 +12,7 @@ crate	kompoz-audio	0.4.0	library	audio	0.4.0
 crate	kompoz-audio-player	0.4.0	library	media	0.4.0
 crate	kompoz-authentication	0.4.0	library	authentication	0.4.0
 crate	kompoz-av1	0.4.0	library	-	0.4.0
+crate	kompoz-broadcast	0.4.0	library	broadcast	0.4.0
 crate	kompoz-camera	0.4.0	library	camera	0.4.0
 crate	kompoz-chiptextfield	0.4.0	library	chiptextfield	0.4.0
 crate	kompoz-coil	0.4.0	library	coil	0.4.0
@@ -111,6 +112,7 @@ crate	kompoz-web	0.4.0	core	-	-
 crate	kompoz-webview	0.4.0	library	webview	0.4.0
 crate	kompoz-zoomable	0.4.0	library	zoomable	0.4.0
 android	kompoz-authentication	android	dev.kompozr.authentication	29	36	0
+android	kompoz-broadcast	android	dev.kompozr.broadcast	29	36	0
 android	kompoz-camera	android	dev.kompozr.camera	29	36	0
 android	kompoz-filekit	android	dev.kompozr.filekit	29	36	0
 android	kompoz-haptics	android	dev.kompozr.haptics	29	36	0

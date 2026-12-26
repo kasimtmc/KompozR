@@ -276,6 +276,9 @@ pub use kompoz_folder_watch as folder_watch;
 // (the storage volumes)
 #[cfg(feature = "storage-volumes")]
 pub use kompoz_storage_volumes as storage_volumes;
+// (Android's broadcast receivers)
+#[cfg(feature = "broadcast")]
+pub use kompoz_broadcast as broadcast;
 // (the authentication prompt)
 #[cfg(feature = "authentication")]
 pub use kompoz_authentication as authentication;
@@ -362,6 +365,8 @@ kompoz_platform::link_libraries!(kompoz_datastore);
 kompoz_platform::link_libraries!(kompoz_folder_watch);
 #[cfg(feature = "storage-volumes")]
 kompoz_platform::link_libraries!(kompoz_storage_volumes);
+#[cfg(feature = "broadcast")]
+kompoz_platform::link_libraries!(kompoz_broadcast);
 #[cfg(feature = "authentication")]
 kompoz_platform::link_libraries!(kompoz_authentication);
 #[cfg(feature = "haptics")]
@@ -839,6 +844,12 @@ pub mod prelude {
     pub use kompoz_storage_volumes::{
         LocalStorageManager, StorageManager, StorageVolume, StorageVolumeChange, StorageVolumeChangeHandler,
         StorageVolumeKind, StorageVolumeState, remember_storage_volumes,
+    };
+    // (stage 20: Android's broadcast receivers, an ordered broadcast answered while the screen is resumed)
+    #[cfg(feature = "broadcast")]
+    pub use kompoz_broadcast::{
+        BroadcastReceiver, BroadcastReceiverCallbacks, ContextCompat, ContextReceivers, Handler, Intent, IntentFilter,
+        Looper,
     };
     // (the clipboard's entries, Compose's androidx.compose.ui.platform.ClipEntry & co.)
     pub use kompoz_ui::clipboard::{ClipEntry, ClipItem, ClipMetadata};

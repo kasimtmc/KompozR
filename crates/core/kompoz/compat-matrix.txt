@@ -16,6 +16,7 @@ tested	kompoz-authentication	0.4.0	0.4.0
 tested	kompoz-av1	0.3.0	0.3.0
 tested	kompoz-av1	0.3.0	0.4.0
 tested	kompoz-av1	0.4.0	0.4.0
+tested	kompoz-broadcast	0.4.0	0.4.0
 tested	kompoz-camera	0.3.0	0.3.0
 tested	kompoz-camera	0.3.0	0.4.0
 tested	kompoz-camera	0.4.0	0.4.0
