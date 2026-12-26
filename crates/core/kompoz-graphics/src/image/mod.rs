@@ -8,6 +8,7 @@
 mod animation;
 mod bitmap;
 mod bmp_decoder;
+mod bounds;
 mod codec;
 mod colors;
 mod content_scale;
@@ -25,6 +26,10 @@ mod webp;
 pub use animation::{ImageAnimation, ImageAnimationFrames};
 pub use bitmap::{ImageBitmap, ImageBitmapConfig, PixelMap, PixelWriter, WeakImageBitmap, set_bitmap_read_back};
 pub use bmp_decoder::decode_bmp;
+pub use bounds::{
+    ImageBounds, decode_image_bounds, image_size, image_size_of_bytes, image_size_of_reader, set_image_bounds_fallback,
+    set_image_file_opener,
+};
 pub use codec::{
     CompressFormat, RgbaImage, decode_exact_size, decode_image, decode_image_oriented, decode_to_image_bitmap,
     encode_png, save_png,
