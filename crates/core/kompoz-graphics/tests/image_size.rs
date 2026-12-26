@@ -361,6 +361,10 @@ fn orientations_5_to_8_swap_the_sides_in_every_format_that_holds_one() {
     assert_eq!(image_size_of_bytes(&turned), size(30, 40));
     assert_eq!(image_size_of_bytes(&heif(b"avif", 40, 30, Some(2), Some(1), Some(6), 0)), size(40, 30));
     assert_eq!(image_size_of_bytes(&heif(b"heic", 40, 30, Some(3), Some(0), None, 0)), size(30, 40));
+    // A WebP's EXIF chunk whose VP8X doesn't say it has one (as some writers leave it) is still read.
+    let mut flagless = webp(10, 4, Some(6), &[]);
+    flagless[20] = 0;
+    assert_eq!(image_size_of_bytes(&flagless), size(4, 10));
     // The camera's photo of the tests.
     assert_eq!(image_size_of_bytes(&data("rotated.jpg")), size(8, 16));
 }
@@ -547,9 +551,15 @@ fn the_platform_answers_for_what_cant_be_read_here() {
     broken[at..at + 4].copy_from_slice(b"xxxx");
     set_image_bounds_fallback(Some(|bytes| {
         FALLBACK_CALLS.fetch_add(1, Ordering::SeqCst);
-        bytes.windows(4).any(|w| w == b"xxxx").then_some((4000, 3000))
+        let whole = bytes.get(4..8) == Some(b"ftyp");
+        (whole && bytes.windows(4).any(|w| w == b"xxxx")).then_some((4000, 3000))
     }));
     assert_eq!(image_size_of_bytes(&broken), size(3000, 4000), "turned by its irot");
+    // (a file with no `meta`, its walk ended by the file's end, read whole from where it starts in its reader)
+    let no_meta = [boxed(b"ftyp", b"heic\0\0\0\0mif1heic"), boxed(b"mdat", b"xxxx")].concat();
+    let mut embedded = Cursor::new([vec![7; 100], no_meta].concat());
+    embedded.set_position(100);
+    assert_eq!(image_size_of_reader(&mut embedded), size(4000, 3000));
     let calls = FALLBACK_CALLS.load(Ordering::SeqCst);
     assert_eq!(image_size_of_bytes(b"not an image at all, nothing to ask"), None);
     assert_eq!(image_size_of_bytes(&data("heif/plain.heic")), size(800, 600));

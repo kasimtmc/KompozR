@@ -14,7 +14,7 @@
 use super::exif::{ExifOrientation, ExifOrientationPolicy, exif_block_orientation, heif_transform, is_heif_brand};
 use crate::geometry::IntSize;
 use std::fs::File;
-use std::io::{BufReader, Cursor, Read, Seek};
+use std::io::{BufReader, Cursor, Read, Seek, SeekFrom};
 use std::path::Path;
 use std::sync::RwLock;
 
@@ -152,17 +152,26 @@ pub fn set_image_bounds_fallback(fallback: Option<fn(&[u8]) -> Option<(i32, i32)
 /// read cost nothing, others are seeks.
 pub(super) struct Head<R: Read + Seek> {
     reader: BufReader<R>,
+    /// Where it started in the reader (none where the reader can't tell).
+    start: Option<u64>,
     at: u64,
+    /// Whether a read that failed part way left `at` behind where the reader is.
+    lost: bool,
 }
 
 impl<R: Read + Seek> Head<R> {
     pub(super) fn new(reader: R) -> Head<R> {
-        Head { reader: BufReader::with_capacity(BUFFER, reader), at: 0 }
+        let mut reader = BufReader::with_capacity(BUFFER, reader);
+        let start = reader.stream_position().ok();
+        Head { reader, start, at: 0, lost: false }
     }
 
     fn bytes<const N: usize>(&mut self) -> Option<[u8; N]> {
         let mut out = [0; N];
-        self.reader.read_exact(&mut out).ok()?;
+        if self.reader.read_exact(&mut out).is_err() {
+            self.lost = true;
+            return None;
+        }
         self.at += N as u64;
         Some(out)
     }
@@ -186,8 +195,12 @@ impl<R: Read + Seek> Head<R> {
     /// Up to `n` bytes (fewer where the file ends first).
     fn read_up_to(&mut self, n: u64) -> Option<Vec<u8>> {
         let mut out = Vec::new();
-        let read = (&mut self.reader).take(n).read_to_end(&mut out).ok()?;
-        self.at += read as u64;
+        let read = (&mut self.reader).take(n).read_to_end(&mut out);
+        self.at += out.len() as u64;
+        if read.is_err() {
+            self.lost = true;
+            return None;
+        }
         Some(out)
     }
 
@@ -204,8 +217,14 @@ impl<R: Read + Seek> Head<R> {
 
     /// To `to` bytes from where it started.
     fn seek_to(&mut self, to: u64) -> Option<()> {
-        let by = i64::try_from(to as i128 - self.at as i128).ok()?;
-        self.reader.seek_relative(by).ok()?;
+        if self.lost {
+            let from = self.start?.checked_add(to)?;
+            self.reader.seek(SeekFrom::Start(from)).ok()?;
+            self.lost = false;
+        } else {
+            let by = i64::try_from(to as i128 - self.at as i128).ok()?;
+            self.reader.seek_relative(by).ok()?;
+        }
         self.at = to;
         Some(())
     }
@@ -260,11 +279,12 @@ impl Format {
 
     /// Whether `policy` reads this format's EXIF orientation.
     fn orientation_read(self, policy: ExifOrientationPolicy) -> bool {
-        match (policy, self) {
-            (ExifOrientationPolicy::Ignore, _) | (_, Format::Gif | Format::Bmp) => false,
-            (ExifOrientationPolicy::RespectPerformant, Format::Png) => false,
-            _ => true,
-        }
+        !matches!(
+            (policy, self),
+            (ExifOrientationPolicy::Ignore, _)
+                | (_, Format::Gif | Format::Bmp)
+                | (ExifOrientationPolicy::RespectPerformant, Format::Png)
+        )
     }
 }
 
@@ -354,11 +374,10 @@ fn jpeg<R: Read + Seek>(head: &mut Head<R>, found: &mut Found, want_size: bool, 
         }
         let length = head.be16()?.checked_sub(2)? as u64;
         match code {
-            0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF if found.size.is_none() => {
-                let rest = length.checked_sub(5)?;
+            0xC0..=0xC3 | 0xC5..=0xC7 | 0xC9..=0xCB | 0xCD..=0xCF if found.size.is_none() && length >= 5 => {
                 let [_precision, h1, h0, w1, w0] = head.bytes()?;
                 found.size = Some((u16::from_be_bytes([w1, w0]) as u32, u16::from_be_bytes([h1, h0]) as u32));
-                head.skip(rest)?;
+                head.skip(length - 5)?;
             }
             0xE1 if want_orientation && !exif_seen => {
                 let segment = head.read_exactly(length)?;
@@ -376,59 +395,51 @@ fn jpeg<R: Read + Seek>(head: &mut Head<R>, found: &mut Found, want_size: bool, 
 /// A PNG's IHDR's size, and its `eXIf` chunk's orientation (before its image data, as libpng reads it).
 fn png<R: Read + Seek>(head: &mut Head<R>, found: &mut Found, want_orientation: bool) -> Option<()> {
     head.skip(8)?;
-    let (length, kind) = (head.be32()?, head.bytes::<4>()?);
-    if &kind != b"IHDR" || length < 8 {
-        return None;
-    }
-    found.size = Some((head.be32()?, head.be32()?));
-    head.skip(length as u64 - 8 + 4)?; // (the rest, its CRC)
-    if !want_orientation {
-        return Some(());
-    }
-    for _ in 0..STEPS_MAX {
+    for first in std::iter::once(true).chain(std::iter::repeat_n(false, STEPS_MAX)) {
         let (length, kind) = (head.be32()? as u64, head.bytes::<4>()?);
+        let next = head.at.checked_add(length + 4)?; // (its CRC after it)
         match &kind {
-            b"eXIf" => {
+            // (the first chunk, as the PNG specification has it)
+            b"IHDR" if first && length >= 8 => found.size = Some((head.be32()?, head.be32()?)),
+            b"eXIf" if want_orientation => {
                 found.orientation = exif_block(head, length);
                 return Some(());
             }
             b"IDAT" | b"IEND" => return Some(()),
-            _ => head.skip(length + 4)?,
+            _ => {}
         }
+        if !want_orientation {
+            return Some(());
+        }
+        head.seek_to(next)?;
     }
     Some(())
 }
 
 /// A WebP's size (an extended one's canvas, `VP8X`; a simple one's picture, `VP8 ` or `VP8L`), and its `EXIF` chunk's
-/// orientation (an extended file's, which says it has one: a simple file has no other chunk).
+/// orientation, wherever it is (after an animation's frames, too: the chunks between are seeked past; looked for
+/// whatever `VP8X`'s flags say, as writers that put one in without its flag aren't rare).
 fn webp<R: Read + Seek>(head: &mut Head<R>, found: &mut Found, want_orientation: bool) -> Option<()> {
     head.skip(12)?;
-    let mut exif = false;
     for _ in 0..STEPS_MAX {
         let (kind, length) = (head.bytes::<4>()?, head.le32()? as u64);
         let next = head.at.checked_add(length + (length & 1))?;
         match &kind {
             b"VP8X" if found.size.is_none() => {
-                let [flags, _, _, _, w0, w1, w2, h0, h1, h2] = head.bytes()?;
+                let [_flags, _, _, _, w0, w1, w2, h0, h1, h2] = head.bytes()?;
                 let le24 = |a: u8, b: u8, c: u8| u32::from_le_bytes([a, b, c, 0]) + 1;
                 found.size = Some((le24(w0, w1, w2), le24(h0, h1, h2)));
-                exif = flags & 0x08 != 0;
             }
             b"VP8 " if found.size.is_none() => {
+                // (a picture that isn't one has no size: its EXIF chunk is still looked for)
                 let [_, _, _, s0, s1, s2, w0, w1, h0, h1] = head.bytes()?;
-                if [s0, s1, s2] != [0x9D, 0x01, 0x2A] {
-                    return None;
-                }
                 let side = |a: u8, b: u8| (u16::from_le_bytes([a, b]) & 0x3FFF) as u32;
-                found.size = Some((side(w0, w1), side(h0, h1)));
+                found.size = ([s0, s1, s2] == [0x9D, 0x01, 0x2A]).then_some((side(w0, w1), side(h0, h1)));
             }
             b"VP8L" if found.size.is_none() => {
                 let [signature, b0, b1, b2, b3] = head.bytes()?;
-                if signature != 0x2F {
-                    return None;
-                }
                 let bits = u32::from_le_bytes([b0, b1, b2, b3]);
-                found.size = Some(((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1));
+                found.size = (signature == 0x2F).then_some(((bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1));
             }
             b"EXIF" => {
                 found.orientation = exif_block(head, length);
@@ -436,7 +447,7 @@ fn webp<R: Read + Seek>(head: &mut Head<R>, found: &mut Found, want_orientation:
             }
             _ => {}
         }
-        if found.size.is_some() && !(want_orientation && exif) {
+        if found.size.is_some() && !want_orientation {
             return Some(());
         }
         head.seek_to(next)?;

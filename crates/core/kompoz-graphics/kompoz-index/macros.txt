@@ -22,6 +22,8 @@
 * super RectangleShape - Shape
 * super Rgb - ColorSpace
 * super RoundedPolygonShape - Shape
+* super SeekRead - Read
+* super SeekRead - Seek
 * fn Shadow ddd crates/core/kompoz-graphics/src/shadow.rs
 * super Shape - KtClassOf
 * super Shape - ShapeEq

@@ -395,7 +395,8 @@ doc	image::bmp_decoder		decode_bmp	A BMP file's pixels as straight RGBA; none if
 doc	image::codec		decode_exact_size	A bitmap decoded for `size` (by a power of two, as it is shown) resampled to the exact size it asks for, where it does (`ImageRequestSize.exact`): the size `exactImageSize` gives for the image's `original` size (as shown); for platform decoders' bitmaps as for KompozR's.
 doc	image::gainmap		decode_gainmap	The whole gain map of an image file (a JPEG's), as it is stored: not turned by the file's EXIF orientation, not scaled down. None where it has none that brightens its picture (or the picture itself is the HDR one).
 doc	image::codec		decode_image	An image file's bytes decoded (JPEG, PNG, WebP, GIF, BMP, by what the bytes are), scaled down for `size` as `imageSampleSize` says (by averaging, as `scaleDown` does; a JPEG as it is decoded, if `size` says so); none if they can't be. In the colors its file says: a JPEG's, PNG's or WebP's ICC profile (a matrix and curves: Display P3, Adobe RGB, ProPhoto RGB and the like, or gray's curve), a PNG's cICP, sRGB, gAMA and cHRM chunks by the PNG specification's order; sRGB where it says nothing, or nothing that can be read (a profile of tables alone, of CMYK, a broken one). Colors outside sRGB are kept, and drawn where a window shows them; `ImageBitmap.pixels` and what reads through it gives sRGB, and `ImageBitmap.colorSpace` the file's. An Ultra HDR JPEG's gain map comes with it (`ImageBitmap.gainmap`) where `size` allows HDR. A PNG's HDR (PQ, HLG) is tone mapped to sRGB. No EXIF orientation applied (as BitmapFactory and libjpeg-turbo don't). An animated picture's first frame; a GIF's and a WebP's others come with it (`ImageBitmap.animation`) where `size` allows animation.
-doc	image::codec		decode_image_oriented	An image file's bytes decoded as `decodeImage` does, then turned and mirrored upright as its EXIF orientation says where `policy` reads it (Coil's `ExifOrientationStrategy`), scaled down for `size` by its upright size.
+doc	image::bounds		decode_image_bounds	What an image file's header says (Android's `BitmapFactory.decodeStream` with `inJustDecodeBounds = true`): its size as stored, its format, and its EXIF orientation where `policy` reads it (as `decodeImageOriented` does: `ImageBounds.size` is the size of the bitmap that decodes at its full size). Read from where `reader` is (its position after: anywhere in the file), a few kilobytes at a time, what lies between seeked past; none for another file or a header that can't be read.
+doc	image::codec		decode_image_oriented	An image file's bytes decoded as `decodeImage` does, then turned and mirrored upright as its EXIF orientation says where `policy` reads it (Coil's `ExifOrientationStrategy`), scaled down for `size` by its upright size. Its orientation read by the code `decodeImageBounds` reads it with: decoded at its full size, it is the size that says, without decoding.
 doc	image::png_decoder		decode_png	A PNG file's pixels (any color type and bit depth, interlaced or not; an animated one's default image) as straight RGBA, 8 bits a channel; none if they can't be read (or the image is beyond 32768 pixels each way or 2^26 in all). In sRGB, what is outside it clipped.
 doc	image::codec		decode_to_image_bitmap	An image file's bytes decoded whole (Compose's ByteArray.decodeToImageBitmap; where it throws, none).
 doc	material_color::hct::viewing_conditions	ViewingConditions	default_conditions	sRGB's (Material Color Utilities' ViewingConditions.DEFAULT).
@@ -431,7 +432,7 @@ doc	material_color::dynamiccolor::material_dynamic_colors	MaterialDynamicColors	
 doc	path::bezier		evaluate_cubic	The cubic Bézier from 0 to 1 whose control points are `p1` and `p2`, at `t` (Compose's evaluateCubic).
 doc	path::bezier		evaluate_y	The y coordinate of `segment`'s curve at `t` (Compose's evaluateY): NaN for a conic, a close, a done.
 doc	image::sample		exact_image_size	The size a `width` x `height` image (as shown) comes out at for an `exact` `size` (Coil's `DecodeUtils.computeDstSize`): scaled by one factor so that it fits in the size asked for, or fills it (`fill`; a side of 0 or less left out), up too; then down again where that is past its `maxWidth` x `maxHeight` or what a bitmap holds. Each side rounded, at least 1. None where nothing is asked for (any size: the image's own, or a power of two below it for its maximum) or for an empty image.
-doc	image::exif		exif_orientation	The orientation `policy` has a file of these bytes shown at (normal where it reads none, or the file has none).
+doc	image::exif		exif_orientation	The orientation `policy` has a file of these bytes shown at (normal where it reads none, or the file has none). Read as `decodeImageBounds` reads it (the same code), from the file's head: a picture decoded with `decodeImageOriented` is the size `ImageBounds.size` says.
 doc	image::exif		exif_with_orientation	EXIF metadata (a TIFF structure, as `readExif` reads it) with its orientation tag set to `orientation` (added to its first IFD if it has none): normal once the pixels were turned upright as it said (decoded with `decodeImageOriented`, written again), as Android's `ExifInterface.setAttribute(TAG_ORIENTATION, …)` sets it. None for what isn't a TIFF structure.
 doc	material_color::dynamiccolor	DynamicColor	extend_spec_version	This color, but `extended`'s in schemes of `specVersion` (Material Color Utilities' extendSpecVersion): the same name and background-ness. Panics where they differ.
 doc	colorimetry	SdrCurve	extended	Whether values past 0..1 are colours (xvYCC's and BT.1361's extended gamut) rather than clipped.
@@ -564,6 +565,10 @@ doc	vector::image_vector	ImageVector	id	Its own, among all built (Compose's genI
 doc	brush	Shader	image	An image shader's image.
 doc	image::sample		image_covers	Whether a `width` x `height` image is big enough for `size` (never for any size: that one wants the whole image).
 doc	image::sample		image_sample_size	How much a `width` x `height` image can be scaled down for `size`: 1, 2, 4, ... And at least so far that it is at most the size's `maxWidth` x `maxHeight` (`MAX_IMAGE_DIMENSION` each way by default), and no bigger than a bitmap can be (`MAX_BITMAP_DIMENSION`, `MAX_BITMAP_PIXELS`).
+doc	image::bounds		image_size	An image file's size as shown, read from its header alone (Android's `BitmapFactory.Options(inJustDecodeBounds = true)`, then its EXIF orientation applied as a viewer shows it): JPEG, PNG, WebP, GIF, BMP, HEIF and AVIF. Its EXIF orientation read in every format that holds one, PNG's `eXIf` too (`ExifOrientationPolicy.RespectAll`; another policy: `decodeImageBounds`). Only the head of the file read, what lies between seeked past; none for another file, one that can't be opened, or a header that can't be read.\n\n`path` a file's; on Android a `content://` URI's too (a document the system's picker gave, opened through its provider, read the same way).
+param	path	a file's
+doc	image::bounds		image_size_of_bytes	The same of an image file's bytes.
+doc	image::bounds		image_size_of_reader	The same of an image file read from `reader`, from where it is (its position after: anywhere in the file).
 doc	external		import_failed	Whether a renderer couldn't import a decoder's buffer (see `reportImportFailure`).
 doc	color	Color	in_srgb	The color in sRGB, as it is drawn (to an sRGB surface, as Compose's to Android's), 8 bits a channel.
 doc	material_color::hct	Hct	in_viewing_conditions	The color that looks in sRGB's conditions as this one does in `vc` (Material Color Utilities' inViewingConditions): what a color seen against a dark background looks like, for example.
@@ -658,6 +663,7 @@ doc	stretch	StretchEffect	max_stretch_amount_y	The most it may stretch down, px 
 doc	stretch	StretchUniforms	max_stretch_intensity	uMaxStretchIntensity: declared, never set nor read.
 doc	stretch	StretchEffect	merge_with	`other` added to it (hwui's mergeWith, what RenderNode.stretch does): none changes nothing; onto none it is `other`; else the directions add up (none if they cancel out) and each most is the larger.
 param	other	added to it (hwui's mergeWith, what RenderNode.stretch does): none changes nothing
+doc	image::bounds	ImageBounds	mime_type	Its format's MIME type: `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/bmp`, `image/heif`, `image/avif` (BitmapFactory's `outMimeType`).
 doc	projective	Projective	min_scale	How much it enlarges lengths at (x, y), the least in any direction.
 doc	path::stroke	PathStroke	miter	How long a miter may be, over half the width, before it is beveled.
 doc	material_shapes::morph	Morph	morph_match	The matched cubics, the start's and the end's of each pair.
@@ -688,6 +694,7 @@ doc	projective	Projective	of	A Matrix's plane part (its z row and column left ou
 doc	constraints	Constraints	offset	Grown (or shrunk, for negative values) by `horizontal` and `vertical` pixels: the mins at least 0, an unbounded max left so (Compose's `Constraints.offset`; both given here, as plain Rust has no defaults).
 doc	brush	RenderEffect	offset_effect	`renderEffect` (none: the layer's pixels) moved by `offset` (Compose's OffsetEffect class).
 doc	path::ops	Path	op	This path becomes `a` combined with `b` (each by its fill type): closed contours with what is inside on their left, made of the pieces of a's and b's segments that bound the result (a curve's piece the same curve); false if nothing is left.\n\nDone on the segments cut into fine chords (within a hundredth of a unit of the curves) that remember where along their segment they lie: every chord split where another crosses it, the pieces kept whose two sides differ in the result (by where the segments themselves pass, exactly), turned to have the inside on their left, chained into contours; then each run of pieces of one segment becomes that segment's piece (a curve's the curve between those two places).
+doc	image::bounds	ImageBounds	orientation	What its EXIF orientation (a HEIF's `irot` and `imir`) does to show it upright, as the policy it was read with reads it.
 doc	image::sample	ImageRequestSize	original	The whole image at its full size, however big (BitmapFactory's `decodeFile` with `inSampleSize = 1`; Coil's `Size.ORIGINAL` with `maxBitmapSize(Size.ORIGINAL)`): for editing and saving a photo, not for showing it (a bitmap bigger than the GPU's textures is drawn in tiles).
 doc	brush	RenderEffect	output_bounds	Where what it makes of content within `bounds` may reach: a blur three sigmas past each edge, a progressive one its widest radius and a pixel, moved where it moves.
 doc	stretch	StretchUniforms	overscroll_x	uOverscrollX, Y: the stretch's direction.
@@ -808,6 +815,7 @@ doc	shape		shape_as_any	The shape itself (call it on a `&dyn Shape`, not on what
 doc	shape		shape_eq	Whether `other` is a shape of the same type, equal to this.
 doc	image::exif	ExifOrientation	shown_size	The size shown for a stored `width` x `height`.
 doc	material_color::utils::math_utils		signum	-1, 0 or 1.
+doc	image::bounds	ImageBounds	size	Its size as shown: its width and height swapped where its orientation turns it a quarter (5-8).
 doc	vector::image_vector	VectorGroup	size	How many it holds (Compose's size).
 doc	image::bitmap	ImageBitmap	size_ok	Whether a bitmap can be `width` x `height`: 1 to `MAX_BITMAP_DIMENSION` pixels each way, at most `MAX_BITMAP_PIXELS` in all.
 doc	image::animation	ImageAnimationFrames	skip_frame	Past the next frame, without its pixels given out; false where there is none.
@@ -914,6 +922,7 @@ doc	brush	Brush	vertical_gradient_of	`Brush.verticalGradient` of a list of color
 doc	material_color::hct::cam16	Cam16	viewed	The ARGB color it is in `viewingConditions`.
 doc	stretch	StretchUniforms	viewport_width	viewportWidth, viewportHeight: the layer's size.
 doc	material_color::temperature	TemperatureCache	warmest	The warmest of the input's chroma and tone.
+doc	image::bounds	ImageBounds	width	The picture's width and height as stored (its orientation not applied, as BitmapFactory's `outWidth` and `outHeight`).
 doc	image::heif	HeifThumbnail	width	The thumbnail's width and height, as stored (its `irot` and `imir` not applied).
 doc	path::stroke	PathStroke	width	0: fill (unless a hairline).
 doc	image::sample	ImageRequestSize	with_allow_animation	The same with an animated picture's other frames, or without.
@@ -1009,6 +1018,7 @@ type	image::bitmap	ImageBitmap	A bitmap (Compose's ImageBitmap): decoded pixels 
 type	image::bitmap	ImageBitmapConfig	How a bitmap keeps its pixels (Compose's ImageBitmapConfig, Android's Bitmap.Config): 8 bits a channel (Argb8888; Gpu: the same, kept by the GPU), alpha alone (Alpha8: drawn in a paint's color as a mask), 5, 6 and 5 bits of red, green and blue and no alpha (Rgb565), half floats (F16: more than 8 bits, and past 0..1).
 type	image::bitmap	PixelMap	Pixels read from a bitmap (Compose's PixelMap): `get(x, y)` the color at (x, y).
 type	image::bitmap	WeakImageBitmap	A bitmap held without being kept alive (`ImageBitmap.downgrade`). Equal when of the same bitmap.
+type	image::bounds	ImageBounds	What an image file's header says (BitmapFactory's `outWidth`, `outHeight` and `outMimeType` after `inJustDecodeBounds`), nothing decoded: `decodeImageBounds`.
 type	image::codec	CompressFormat	What an image is written as (Android's `Bitmap.CompressFormat`): a JPEG (lossy, no alpha) or a PNG (lossless).\n\nKotlin writes its entries `CompressFormat.JPEG` and `CompressFormat.PNG`.
 type	image::codec	RgbaImage	Pixels as straight RGBA bytes, the top row first.
 type	image::content_scale	ComputeScaleFactor	A content scale of one's own (Compose's ContentScale interface, implemented).
