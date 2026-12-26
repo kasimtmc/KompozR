@@ -3,6 +3,12 @@
 # The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
 # <scope> <kind> <name> <parameters> <owner>
 * super AdapterEditorState - TextEditorState
+* super AddComponentsElement - ModifierNodeElement
+* super AddComponentsNode - ModifierNode
+* super AddComponentsNode - TraversableNode
+* super AddLocalizedComponentsElement - ModifierNodeElement
+* super AddLocalizedComponentsNode - ModifierNode
+* super AddLocalizedComponentsNode - TraversableNode
 * super Alignment - ScopeAlignment
 * super AlignmentLineOffsetElement - ModifierNodeElement
 * super AlignmentLineOffsetNode - LayoutModifierNode
@@ -34,8 +40,10 @@
 * super BackgroundNode - ObserverModifierNode
 * super BackgroundNode - SemanticsModifierNode
 * kompozable BasicSecureTextField rdddddddddddddd crates/core/kompoz-foundation/src/text/basic_secure_text_field.rs
+* super BasicSession - TextContextMenuSession
 * kompozable BasicText rdddddddddd crates/core/kompoz-foundation/src/text/basic_text.rs
 * super BasicTextContextMenu - TextContextMenu
+* super BasicTextContextMenuProvider - TextContextMenuProvider
 * kompozable BasicTextField rdddddddddddddd crates/core/kompoz-foundation/src/text/basic_text_field.rs
 * kompozable BasicTextFieldString rrddddddddddddddd crates/core/kompoz-foundation/src/text/basic_text_field.rs
 * lambdas BasicTextFieldString 17/1:on_value_change:F1 crates/core/kompoz-foundation/src/text/basic_text_field.rs
@@ -117,6 +125,7 @@ kompoz-foundation/scroll kompozable Boxes rrr crates/core/kompoz-foundation/test
 * super ChangeList - KtClassOf
 * super ChangeTracker - ChangeList
 kompoz-foundation/layout kompozable Child r crates/core/kompoz-foundation/tests/layout.rs
+* super ClickDataProvider - TextContextMenuDataProvider
 * super ClickableCore - GestureConnection
 * super ClickableElement - ModifierNodeElement
 * super ClickableNode - KeyInputModifierNode
@@ -145,6 +154,7 @@ kompoz-foundation/layout kompozable Child r crates/core/kompoz-foundation/tests/
 * lambdas ContextMenuDataProvider 2/0:items:V0,1:content:F0 crates/core/kompoz-foundation/src/context_menu.rs
 * fn ContextMenuItem rdr crates/core/kompoz-foundation/src/context_menu.rs
 * lambdas ContextMenuItem 3/2:on_click:F0 crates/core/kompoz-foundation/src/context_menu.rs
+* super ContextMenuPopupPositionProvider - PopupPositionProvider
 * super ContextMenuRepresentation - KtClassOf
 * kompozable ContextualFlowColumn rdddddddr crates/core/kompoz-foundation/src/layout/contextual_flow_layout.rs
 * lambdas ContextualFlowColumn 9/8:content:F2 crates/core/kompoz-foundation/src/layout/contextual_flow_layout.rs
@@ -187,6 +197,7 @@ kompoz-foundation/layout kompozable Child r crates/core/kompoz-foundation/tests/
 * super DefaultScrollScope - ScrollScope
 * super DefaultScrollable2DState - Scrollable2DState
 * super DefaultScrollableState - ScrollableState
+* super DefaultTextContextMenuToolbarProvider - TextContextMenuProvider
 * super DefaultTransformScope - TransformScope
 * super DefaultTransformableState - TransformableState
 * super DelegatingAnimationSpec - AnimationSpec
@@ -250,6 +261,9 @@ kompoz-foundation/layout kompozable Child r crates/core/kompoz-foundation/tests/
 * super FillElement - ModifierNodeElement
 * super FillNode - LayoutModifierNode
 * super FillNode - ModifierNode
+* super FilterComponentsElement - ModifierNodeElement
+* super FilterComponentsNode - ModifierNode
+* super FilterComponentsNode - TraversableNode
 * kompozable FlexBox dDr crates/core/kompoz-foundation/src/layout/flex_box.rs
 * lambdas FlexBox 3/1:config:F1,2:content:f0 crates/core/kompoz-foundation/src/layout/flex_box.rs
 * super FlexBoxChildDataNode - ModifierNode
@@ -279,6 +293,8 @@ kompoz-foundation/layout kompozable Child r crates/core/kompoz-foundation/tests/
 * super FocusedBoundsObserverNode - ModifierNode
 * super FocusedBoundsObserverNode - TraversableNode
 * super FractionLazyLayoutCacheWindow - LazyLayoutCacheWindow
+* super GestureElement - ModifierNodeElement
+* super GestureNode - GlobalPositionAwareModifierNode
 * super GestureNode - ModifierNode
 * super GestureNode - TraversableNode
 * kompozable Grid Rdr crates/core/kompoz-foundation/src/layout/grid.rs
@@ -467,6 +483,7 @@ kompoz-foundation/scroll kompozable LogInteractions rr crates/core/kompoz-founda
 * super MagnifierNode - ModifierNode
 * super MagnifierNode - ObserverModifierNode
 * super MagnifierNode - SemanticsModifierNode
+* super MaintainWindowPositionPopupPositionProvider - PopupPositionProvider
 * super MarqueeModifierElement - ModifierNodeElement
 * super MarqueeModifierNode - DrawModifierNode
 * super MarqueeModifierNode - FocusEventModifierNode
@@ -714,6 +731,8 @@ kompoz-foundation/selection kompozable Text rdd crates/core/kompoz-foundation/te
 * super TextContextMenu - KtClassOf
 * kompozable TextContextMenuArea rrrr crates/core/kompoz-foundation/src/text/context_menu_area.rs
 * lambdas TextContextMenuArea 4/1:items:V0 crates/core/kompoz-foundation/src/text/context_menu_area.rs
+* super TextContextMenuDataProvider - KtClassOf
+* super TextContextMenuProvider - KtClassOf
 * super TextContextMenuSession - KtClassOf
 * kompozable TextCrossfade rrrr crates/core/kompoz-foundation/src/text/text_transition.rs
 * super TextFieldCoreModifier - ModifierNodeElement
@@ -780,6 +799,10 @@ kompoz-foundation/selection kompozable Text rdd crates/core/kompoz-foundation/te
 * super TextStyleStyleScope - TextStyleScope
 * fn TextTransition dd crates/core/kompoz-foundation/src/text/text_transition.rs
 * super ToggleableElement - ModifierNodeElement
+* super ToolbarHandlerElement - ModifierNodeElement
+* super ToolbarHandlerNode - ModifierNode
+* super ToolbarHandlerShared - TextContextMenuDataProvider
+* super ToolbarSession - TextContextMenuSession
 * kompozable TooltipArea rdddr crates/core/kompoz-foundation/src/tooltip_area.rs
 * lambdas TooltipArea 5/0:tooltip:F0,4:content:F0 crates/core/kompoz-foundation/src/tooltip_area.rs
 * kompozable TooltipPopup rrrrr crates/core/kompoz-foundation/src/basic_tooltip.rs
@@ -871,6 +894,7 @@ kompoz-foundation/selection lambdas WithToolbar 2/1:content:f0 crates/core/kompo
 * method animate_to_with_decay rrdd crates/core/kompoz-foundation/src/gestures/anchored_draggable.rs AnchoredDraggableState
 * method-lambdas animate_with 3/2:block:f0 crates/core/kompoz-foundation/src/style/scope.rs AnimateStyleScopeExt
 * method animate_zoom_by rdd crates/core/kompoz-foundation/src/gestures/transformable_state.rs {S} as TransformableStateExtensions
+* method-lambdas append_text_context_menu_components 1/0:builder:F1 crates/core/kompoz-foundation/src/text/context_menu/modifier.rs Modifier as TextContextMenuModifiers
 * method area rdddd crates/core/kompoz-foundation/src/layout/grid.rs GridConfigurationScope
 * method aspect_ratio rd crates/core/kompoz-foundation/src/layout/aspect_ratio.rs Modifier as AspectRatioModifiers
 * method-lambdas await_each_gesture 1/0:block:s1 crates/core/kompoz-foundation/src/gestures/mod.rs PointerInputScopeGestures
@@ -953,6 +977,7 @@ kompoz-foundation/selection lambdas WithToolbar 2/1:content:f0 crates/core/kompo
 * method fill_parent_max_height d crates/core/kompoz-foundation/src/lazy/list/item_scope.rs Modifier as LazyItemScopeModifiers
 * method fill_parent_max_size d crates/core/kompoz-foundation/src/lazy/list/item_scope.rs Modifier as LazyItemScopeModifiers
 * method fill_parent_max_width d crates/core/kompoz-foundation/src/lazy/list/item_scope.rs Modifier as LazyItemScopeModifiers
+* method-lambdas filter_text_context_menu_components 1/0:filter:V1 crates/core/kompoz-foundation/src/text/context_menu/modifier.rs Modifier as TextContextMenuModifiers
 * method-lambdas flex 1/0:flex_config:F1 crates/core/kompoz-foundation/src/layout/flex_box.rs Modifier as FlexBoxScopeModifiers
 * method fling_behavior rdddd crates/core/kompoz-foundation/src/pager/pager.rs PagerDefaults
 * method focusable dd crates/core/kompoz-foundation/src/focusable.rs Modifier as FocusableModifiers
@@ -979,10 +1004,12 @@ kompoz-foundation/selection lambdas WithToolbar 2/1:content:f0 crates/core/kompo
 * method item dddr crates/core/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
 * method item dddr crates/core/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
 * method item ddr crates/core/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
+* method item rrddr crates/core/kompoz-foundation/src/text/context_menu/builder.rs TextContextMenuBuilderScope
 * method-lambdas item 3/2:content:F0 crates/core/kompoz-foundation/src/lazy/list/dsl.rs LazyListScope
-* method-lambdas item 3/2:on_click:F0 crates/core/kompoz-foundation/src/text/context_menu.rs TextContextMenuComponent
+* method-lambdas item 3/2:on_click:F0 crates/core/kompoz-foundation/src/text/context_menu/mod.rs TextContextMenuComponent
 * method-lambdas item 4/3:content:F0 crates/core/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
 * method-lambdas item 4/3:content:F0 crates/core/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope
+* method-lambdas item 5/4:on_click:F1 crates/core/kompoz-foundation/src/text/context_menu/builder.rs TextContextMenuBuilderScope
 * lambdas item_key 1/0:key:V1 crates/core/kompoz-foundation/src/lazy/list/dsl.rs
 * method items rdddr crates/core/kompoz-foundation/src/lazy/grid/dsl.rs LazyGridScope
 * method items rdddr crates/core/kompoz-foundation/src/lazy/staggeredgrid/dsl.rs LazyStaggeredGridScope

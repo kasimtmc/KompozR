@@ -303,16 +303,20 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Metin ve metin girişi
 
-- Compose 1.12'nin yeni metin bağlam menüsü (`isNewContextMenuEnabled`, Compose'da Android'in varsayılanı)
-  aktarılmadı; her platform masaüstünün bağlam menüsünü ve metin araç çubuğunu kullanır.
-- Android'in akıllı seçimi (`PlatformSelectionBehaviors`) aktarılmadı.
+- Compose 1.12'nin yeni metin bağlam menüsü her platformda varsayılan olarak kapalıdır (Compose for desktop'ın
+  varsayılanı; Compose'un Android varsayılanı açıktır). Varsayılan araç çubuğu, yalnızca standart öğeleri (kes,
+  kopyala, yapıştır, tümünü seç, otomatik doldur) gösteren ana makinenin metin araç çubuğudur: uygulamanın kendi
+  öğeleri açılır menüde ya da `LocalTextContextMenuToolbarProvider` olarak verdiği kendi araç çubuğunda görünür.
+- Akıllı seçim her platformda KompozR'ın kendisinindir: URL'leri, e-posta adreslerini ve telefon numaralarını bulur,
+  Android'in TextClassifier varlıklarını (adresler, tarihler, uçuş numaraları) bulmaz ve menüde bir varlığın
+  eylemlerini (ara, haritada aç) sunmaz.
 - Unicode'un varsayılan olarak metin gösterdiği karakterler Android'de, Compose'daki gibi, sistemin kendi yazı tipi
   sırasını izler: ↕ ve ↔ metin, ☀, ☎, ♥ ve ❤ emoji olur (U+FE0E ve U+FE0F seçer). Windows, macOS ve Linux'ta bir metin
   yazı tipinde bulundukları sürece metindirler; Windows ve macOS'ta bu, Compose Multiplatform'la karşılaştırılmadı.
 - Kalemin eğimi ve dönüşü ile dokunuşun temas boyutu hiçbir platformda iletilmez (Compose yalnızca basıncı taşır).
-- `Hyphens.Auto` hiçbir sözcüğü hecelerinden bölmez: KompozR heceleme örüntüleriyle gelmez, platformlarınkiler de
-  kullanılmaz.
-- Metindeki madde imli listeler (`withBulletList`) aktarılmadı.
+- `Hyphens.Auto` platformun örüntüleriyle böler: Windows'ta ve webde hiç yoktur, Linux'ta yalnızca heceleme sözlükleri
+  (`hyphen-*` paketleri) kurulu dillerde vardır; uygulama örüntü vermedikçe böyledir. KompozR örüntü verisi
+  içermez.
 
 ## Çalışma zamanı
 

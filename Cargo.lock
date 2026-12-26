@@ -1837,6 +1837,7 @@ dependencies = [
  "kompoz-coroutines",
  "kompoz-graphics",
  "kompoz-runtime",
+ "objc2-core-foundation",
  "read-fonts 0.47.0",
  "skrifa",
  "unicode-bidi",

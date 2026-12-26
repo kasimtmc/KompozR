@@ -5,6 +5,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
+
+- `Hyphens.Auto` hyphenates, as Android's Minikin does: its Knuth–Liang `Hyphenator` (`PatternHyphenator`, minimum
+  prefix and suffix, hyphen edits for Polish, Catalan, Armenian, Hebrew and Arabic, words breaking after hard and soft
+  hyphens) and `HyphenatorMap` with Android's languages and aliases (a locale's language, script, region and their
+  fallbacks). The patterns are the platform's: Android's `.hyb` files, the libhyphen dictionaries Linux
+  distributions install (UTF-8 and ISO 8859 ones), CoreFoundation's hyphenation on macOS and iOS; an app can add
+  TeX patterns (`PatternHyphenator::from_tex`) or libhyphen ones for any language. KompozR bundles no pattern data:
+  Windows and the web hyphenate only with patterns an app gives.
+- Bulleted lists in an AnnotatedString (Compose's `Bullet`, `withBulletList`, `withBulletListItem`, `addBullet`,
+  `pushBullet`), nested lists indented by both indentations, drawn as Android's CustomBulletSpan (a shape, size,
+  padding, brush, alpha and draw style); `fromHtml`'s `<ul>`/`<li>` are bullets.
+- Compose 1.12's new text context menu, behind `KompozFoundationFlags::is_new_context_menu_enabled` (off, as Compose
+  for desktop's): `Modifier.appendTextContextMenuComponents` (a `TextContextMenuBuilderScope`'s `item`s and
+  `separator`s) and `filterTextContextMenuComponents` around text fields and selection containers;
+  `TextContextMenuProvider`s given as `LocalTextContextMenuDropdownProvider` and `LocalTextContextMenuToolbarProvider`
+  show it. The default dropdown opens by a right click in Compose for desktop's look; the default toolbar, shown by a
+  touch selection, is the host's text toolbar with the menu's standard items.
+- Smart selection (Compose's `PlatformSelectionBehaviors`, `KompozFoundationFlags::is_smart_selection_enabled`, on):
+  a long press's or a double click's selection in a text field or a selection container grows to the URL, email
+  address or phone number it is in.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

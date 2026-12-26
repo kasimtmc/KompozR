@@ -1,11 +1,14 @@
 //! Text with styles and annotations on its ranges (Compose's AnnotatedString), and what builds it (Compose's
 //! AnnotatedString.Builder and buildAnnotatedString).
 
+use crate::bullet::Bullet;
 use crate::intl::{LocaleList, capitalize, decapitalize, to_lower_case, to_upper_case};
 use crate::link::{LinkAnnotation, TtsAnnotation, UrlAnnotation};
 use crate::paragraph_style::ParagraphStyle;
 use crate::range::TextRange;
 use crate::span_style::SpanStyle;
+use crate::style::TextIndent;
+use kompoz_graphics::{TextUnit, TextUnitType};
 use kompoz_runtime::named;
 use std::collections::BTreeSet;
 use std::fmt;
@@ -17,7 +20,7 @@ pub const INLINE_CONTENT_TAG: &str = "androidx.compose.foundation.text.inlineCon
 
 /// What an annotated string's range carries (Compose's AnnotatedString.Annotation): a span style, a paragraph
 /// style, a string annotation (a tag's item: a URL, an id), a text-to-speech or URL annotation, a link (boxed: its
-/// four link styles would make every annotation as big).
+/// four link styles would make every annotation as big), a bullet drawn before the paragraph it starts (boxed too).
 #[derive(Clone, PartialEq, Debug)]
 // (Span styles are what most annotations are: kept inline.)
 #[allow(clippy::large_enum_variant)]
@@ -28,6 +31,7 @@ pub enum Annotation {
     Tts(TtsAnnotation),
     Url(UrlAnnotation),
     Link(Box<LinkAnnotation>),
+    Bullet(Box<Bullet>),
 }
 
 impl From<SpanStyle> for Annotation {
@@ -53,6 +57,11 @@ impl From<UrlAnnotation> for Annotation {
 impl From<LinkAnnotation> for Annotation {
     fn from(a: LinkAnnotation) -> Annotation {
         Annotation::Link(Box::new(a))
+    }
+}
+impl From<Bullet> for Annotation {
+    fn from(b: Bullet) -> Annotation {
+        Annotation::Bullet(Box::new(b))
     }
 }
 
@@ -581,6 +590,9 @@ pub struct AnnotatedStringBuilder {
     text: String,
     style_stack: Vec<usize>,
     annotations: Vec<MutableRange>,
+    /// The bullet lists open: each one's indentation (its outer lists' added) and bullet (Compose's
+    /// BulletScope.bulletListSettingStack).
+    bullet_lists: Vec<(TextUnit, Bullet)>,
 }
 
 /// What a builder appends ([`AnnotatedStringBuilder::append`]): text, a character, or an annotated string with
@@ -719,6 +731,23 @@ impl AnnotatedStringBuilder {
         self.add(Annotation::Link(Box::new(link)), start, end, "");
     }
 
+    /// A bullet drawn before the paragraph starting at `start` (Compose's addBullet(bullet, start, end)): no
+    /// paragraph style of its own, so the range must start a paragraph (after a line break, or a paragraph style's
+    /// start) and its paragraph leave room for it, for it to show (see [`with_bullet_list`](Self::with_bullet_list)).
+    /// Kotlin: `addBullet(bullet: Bullet, start: Int, end: Int)`
+    pub fn add_bullet(&mut self, bullet: Bullet, start: usize, end: usize) {
+        self.add(Annotation::Bullet(Box::new(bullet)), start, end, "");
+    }
+    /// A bullet on `start..end` with a paragraph style indenting it by `indentation` (its first and other lines),
+    /// which should fit the bullet and its padding (Compose's addBullet(bullet, indentation, start, end)).
+    /// Kotlin: `addBullet(bullet: Bullet, indentation: TextUnit, start: Int, end: Int)`
+    pub fn add_bullet_indented(&mut self, bullet: Bullet, indentation: TextUnit, start: usize, end: usize) {
+        let style =
+            ParagraphStyle { text_indent: Some(TextIndent::new(indentation, indentation)), ..ParagraphStyle::Default };
+        self.add(Annotation::ParagraphStyle(style), start, end, "");
+        self.add(Annotation::Bullet(Box::new(bullet)), start, end, "");
+    }
+
     fn add(&mut self, item: Annotation, start: usize, end: usize, tag: impl Into<String>) {
         self.annotations.push(MutableRange { item, start, end: Some(end), tag: tag.into() });
     }
@@ -740,6 +769,12 @@ impl AnnotatedStringBuilder {
     /// A link on what is appended until it is popped.
     pub fn push_link(&mut self, link: LinkAnnotation) -> usize {
         self.push(Annotation::Link(Box::new(link)), "")
+    }
+
+    /// A bullet on what is appended until it is popped (Compose's pushBullet): it shows where that starts a
+    /// paragraph leaving room for it (see [`with_bullet_list`](Self::with_bullet_list)).
+    pub fn push_bullet(&mut self, bullet: Bullet) -> usize {
+        self.push(Annotation::Bullet(Box::new(bullet)), "")
     }
 
     fn push(&mut self, item: Annotation, tag: impl Into<String>) -> usize {
@@ -883,6 +918,91 @@ impl AnnotatedStringBuilder {
     /// foundation's appendInlineContent(id, alternateText = REPLACEMENT_CHAR)).
     pub fn append_inline_content(&mut self, id: String, #[default("\u{FFFD}".to_string())] alternate_text: String) {
         self.append_inline_content_with(id, &alternate_text);
+    }
+}
+
+#[named]
+impl AnnotatedStringBuilder {
+    /// A bullet list (Compose's withBulletList): what `block` appends in a paragraph indented by `indentation`,
+    /// its items ([`BulletScope::with_bullet_list_item`]) drawn with `bullet` unless they give their own. A list
+    /// inside another is indented by both lists' indentations (their units must be the same, or it panics as
+    /// Compose's does).
+    pub fn with_bullet_list<R>(
+        &mut self,
+        #[default(Bullet::DefaultIndentation)] indentation: TextUnit,
+        #[default(Bullet::Default())] bullet: Bullet,
+        block: impl FnOnce(&mut BulletScope) -> R,
+    ) -> R {
+        let adjusted = match self.bullet_lists.last() {
+            Some((outer, _)) => {
+                assert!(
+                    outer.unit_type() == indentation.unit_type(),
+                    "kompoz: Indentation unit types of nested bullet lists must match. Current {outer:?} and previous \
+                     is {indentation:?}"
+                );
+                match indentation.unit_type() {
+                    TextUnitType::Sp | TextUnitType::Em => {
+                        TextUnit::new(indentation.value() + outer.value(), indentation.unit_type())
+                    }
+                    TextUnitType::Unspecified => indentation,
+                }
+            }
+            None => indentation,
+        };
+        let style =
+            ParagraphStyle { text_indent: Some(TextIndent::new(adjusted, adjusted)), ..ParagraphStyle::Default };
+        let index = self.push_style(style);
+        self.bullet_lists.push((adjusted, bullet));
+        let mut scope = BulletScope { builder: self };
+        let r = block(&mut scope);
+        self.bullet_lists.pop();
+        self.pop_to(index);
+        r
+    }
+}
+
+/// Where a bullet list's items are made (Compose's AnnotatedString.Builder.BulletScope): the builder, items
+/// appended through [`with_bullet_list_item`](BulletScope::with_bullet_list_item) (and lists nested, text appended,
+/// through the builder it derefs to).
+pub struct BulletScope<'a> {
+    builder: &'a mut AnnotatedStringBuilder,
+}
+
+impl std::ops::Deref for BulletScope<'_> {
+    type Target = AnnotatedStringBuilder;
+    fn deref(&self) -> &AnnotatedStringBuilder {
+        self.builder
+    }
+}
+
+impl std::ops::DerefMut for BulletScope<'_> {
+    fn deref_mut(&mut self) -> &mut AnnotatedStringBuilder {
+        self.builder
+    }
+}
+
+#[named]
+impl<'a> BulletScope<'a> {
+    /// A bullet list's item (Compose's withBulletListItem): what `block` appends, a paragraph of its own indented
+    /// as its list says, drawn with `bullet` (None: its list's).
+    pub fn with_bullet_list_item<R>(
+        &mut self,
+        #[default(None)] bullet: Option<Bullet>,
+        block: impl FnOnce(&mut AnnotatedStringBuilder) -> R,
+    ) -> R {
+        let (indentation, list_bullet) = match self.builder.bullet_lists.last() {
+            Some((indentation, bullet)) => (*indentation, Some(bullet)),
+            None => (Bullet::DefaultIndentation, None),
+        };
+        let bullet = bullet.or_else(|| list_bullet.cloned()).unwrap_or_else(Bullet::Default);
+        let style =
+            ParagraphStyle { text_indent: Some(TextIndent::new(indentation, indentation)), ..ParagraphStyle::Default };
+        let paragraph = self.builder.push_style(style);
+        let bullet_index = self.builder.push_bullet(bullet);
+        let r = block(self.builder);
+        self.builder.pop_to(bullet_index);
+        self.builder.pop_to(paragraph);
+        r
     }
 }
 

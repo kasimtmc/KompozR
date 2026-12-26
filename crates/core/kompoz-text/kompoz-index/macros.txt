@@ -4,6 +4,9 @@
 # <scope> <kind> <name> <parameters> <owner>
 * super AnnotatedString - BuilderAppend
 * super AnnotatedString - Saveable
+* super AppleHyphenator - Hyphenator
+* fn Bullet rrrrddd crates/core/kompoz-text/src/bullet.rs
+* super BulletScope - AnnotatedStringBuilder
 * super FakeBackend - FontBackend
 * super FakeFontFamilyResolver - FontFamilyResolver
 * super FilterText - KtClassOf
@@ -12,6 +15,7 @@
 * super FontFamilyResolver - KtClassOf
 * super FontFamilyResolverImpl - FontFamilyResolver
 * super HarfrustBackend - FontBackend
+* super HyphenatorMap - Hyphenator
 * fn LineHeightStyle rrd crates/core/kompoz-text/src/style/line_height_style.rs
 * super Locale - Saveable
 * super LocaleList - Saveable
@@ -25,11 +29,13 @@
 * super ParagraphStyle - BuilderStyle
 * super ParagraphStyle - Saveable
 * fn PasswordVisualTransformation d crates/core/kompoz-text/src/visual_transformation.rs
+* super PatternHyphenator - Hyphenator
 * fn SpanStyle dddddddddddddddddd crates/core/kompoz-text/src/span_style.rs
 * super SpanStyle - BuilderStyle
 * super SpanStyle - Saveable
 * super String - BuilderAppend
 * super SuspendingBuilderStyle - BuilderStyle
+* super SystemHyphenator - Hyphenator
 * fn TextFieldValue ddd crates/core/kompoz-text/src/input.rs
 * super TextFieldValue - Saveable
 * fn TextGeometricTransform dd crates/core/kompoz-text/src/style/mod.rs
@@ -44,6 +50,7 @@
 * method-lambdas clickable 2/1:link_interaction_listener:F1 crates/core/kompoz-text/src/link.rs LinkAnnotation
 * method-lambdas clickable_styled 3/2:link_interaction_listener:F1 crates/core/kompoz-text/src/link.rs LinkAnnotation
 * method copy ddd crates/core/kompoz-text/src/input.rs TextFieldValue
+* method copy ddddddd crates/core/kompoz-text/src/bullet.rs Bullet
 * method copy ddddddddd crates/core/kompoz-text/src/paragraph_style.rs ParagraphStyle
 * method copy dddddddddddddddddd crates/core/kompoz-text/src/span_style.rs SpanStyle
 * method copy dddddddddddddddddddddddddd crates/core/kompoz-text/src/text_style.rs TextStyle
@@ -66,6 +73,10 @@
 * method-lambdas take_or_else 1/0:block:v0 crates/core/kompoz-text/src/style/mod.rs TextAlign
 * method-lambdas take_or_else 1/0:block:v0 crates/core/kompoz-text/src/style/mod.rs TextDirection
 * method-lambdas with_annotation 3/2:block:v1 crates/core/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
+* method with_bullet_list ddr crates/core/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
+* method-lambdas with_bullet_list 3/2:block:v1 crates/core/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
+* method with_bullet_list_item dr crates/core/kompoz-text/src/annotated_string.rs BulletScope
+* method-lambdas with_bullet_list_item 2/1:block:v1 crates/core/kompoz-text/src/annotated_string.rs BulletScope
 * method-lambdas with_link 2/1:block:v1 crates/core/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
 * method-lambdas with_style 2/1:block:v1 crates/core/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
 * method-lambdas with_tts_annotation 2/1:block:v1 crates/core/kompoz-text/src/annotated_string.rs AnnotatedStringBuilder
