@@ -44,6 +44,8 @@
 * super ReferenceToken - AutoCloseable
 * super Registry - LifecycleImpl
 * lambdas RemoteAction 4/3:on_click:F0 crates/core/kompoz-lifecycle/src/picture_in_picture.rs
+* super SavedState - BundleGetters
+* super SavedState - BundleSetters
 * super SavedState - Saveable
 * fn SavedStateConfiguration dr crates/core/kompoz-lifecycle/src/saved_state/configuration.rs
 * lambdas SavedStateConfiguration 2/1:builder_action:f1 crates/core/kompoz-lifecycle/src/saved_state/configuration.rs

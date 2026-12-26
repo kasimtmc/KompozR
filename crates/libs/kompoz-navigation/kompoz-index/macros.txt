@@ -53,8 +53,6 @@ kompoz-navigation/nav_host kompozable CounterView r crates/libs/kompoz-navigatio
 * kompozable PopulateVisibleList rr crates/libs/kompoz-navigation/src/compose/dialog.rs
 * super RouteClass - IntoStartDestination
 kompoz-navigation/nav_host kompozable SaveableScreen r crates/libs/kompoz-navigation/tests/nav_host.rs
-* super SavedState - BundleGetters
-* super SavedState - BundleSetters
 * super SavedStateHandle - SavedStateHandleRoutes
 * super SavedStateViewModel - ViewModel
 * super String - IntoDestinationTarget

@@ -134,6 +134,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-datastore",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    // (stage 20: Android's broadcast receivers)
+    "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",

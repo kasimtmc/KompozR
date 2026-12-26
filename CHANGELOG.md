@@ -31,6 +31,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   Tests: the runtime's own table in its section and its classes' names, a library's (`Lifecycle.State`) through
   the umbrella's tests; the goldens without the tables.
 
+### Answering a broadcast while on screen: Android's broadcast receivers, a KompozR library (stage 20)
+
+- New KompozR library kompoz-broadcast (umbrella feature `broadcast`, in `full`): Android's receivers registered at
+  run time as Compose code registers them, so that an app answers another app's ordered broadcast synchronously
+  from its state while it is on screen (Raf answering Konrul's `com.plyg.airlink.action.FLUNG` with the selected
+  files' URIs). `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) }` (Rust
+  `BroadcastReceiver::new` with `BroadcastReceiverCallbacks`, or `BroadcastReceiver::from_fn`), its result as
+  Android's (`resultCode`, `resultData`, `getResultExtras`, `setResultExtras`, `setResult`, `abortBroadcast`,
+  `isOrderedBroadcast` …, `IllegalStateException` outside `onReceive`); `IntentFilter` (actions, categories, data
+  schemes, `priority`, `matches`); `Intent` (its action, data, package, categories, flags and extras with Android's
+  getters); `context.registerReceiver` / `unregisterReceiver` (the `ContextReceivers` trait on `Context`) and
+  `ContextCompat.registerReceiver` with the senders' permission and `RECEIVER_EXPORTED` / `RECEIVER_NOT_EXPORTED`
+  (androidx's checks); `Handler(Looper.getMainLooper())`. Used inside `LifecycleResumeEffect` with
+  `LocalContext.current` and `onPauseOrDispose { context.unregisterReceiver(receiver) }`.
+- On Android each receiver is a `BroadcastReceiver` of the library's Gradle module (`dev.kompozr.broadcast`)
+  registered with the application's context on the main thread, KompozR's UI thread, where `onReceive` runs too: the
+  Rust receiver is called there and then, and what it sets is the broadcast's result as it returns (no handoff, no
+  wait). Before Android 13 a receiver not exported gets androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. The
+  broadcast and its result cross JNI in a small binary format of the library's (its Rust and Kotlin halves tested
+  against the same bytes: `cargo test -p kompoz-broadcast`, the module's JVM unit test). Desktops and the web: a
+  documented no-op that compiles everywhere. `FakeBroadcasts` (`set_broadcast_receivers_backend`) sends broadcasts
+  in tests: priorities, permissions, exported flags, abort and result chaining as Android's.
+- kompoz-lifecycle has Android's `Bundle` now (the saved state; its `BundleGetters` / `BundleSetters` moved from
+  kompoz-navigation, which re-exports them), with string and int array lists, arrays, nested bundles, `putAll`,
+  `remove` and `bundleOf(vararg pairs)`; and `Activity`'s result codes (`Activity.RESULT_OK`, `RESULT_CANCELED`,
+  `RESULT_FIRST_USER`).
+- Tests: the registration's lifecycle (resumed registers, paused and leaving the composition unregister) and the
+  result's plumbing over the fake (`tests/broadcast.rs`); the guide's example in Kotlin and Rust; on CI the
+  emulator's `cargo xtask android broadcast-check` (the showcase answering `am broadcast` while resumed, its
+  priorities, permissions and extras, nothing once paused).
+
 ### The language server's shutdown; the tools' gaps (stage 20)
 
 - kompoz-lsp answers `shutdown` at once (it no longer waits for the shadow project's worker or for rust-analyzer's

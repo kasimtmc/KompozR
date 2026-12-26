@@ -69,7 +69,7 @@ doc	destination	NavDestination	add_nav_deep_link	Adds `deepLink` (Kotlin's `addD
 doc	navigator	NavigatorProvider	add_navigator	Adds `navigator` under its name (Kotlin's `addNavigator(navigator)`): the one it replaces, if any.
 doc	navigator	NavigatorProvider	add_navigator_named	Adds `navigator` under `name` (Kotlin's `addNavigator(name, navigator)`).\n\n**Panics**\n\nAn empty name; a navigator attached to another controller, or replacing an attached one.
 doc	controller	NavController	add_on_destination_changed_listener	Adds `listener`, told now of the current destination if there is one (Kotlin's `addOnDestinationChangedListener`).
-doc	app_link		android_intent_uri	The Android intent that opens `link` in the app `applicationId` (an `ACTION_VIEW` of it, the app's own: its activity's intent filter for the link's scheme takes it, and `KompozActivity` gives the link to the app's navigation), written as Android's `Intent.toUri(Intent.URI_INTENT_SCHEME)` writes it — `intent://item/42#Intent;scheme=kompoz;action=android.intent.action.VIEW;package=dev.kompozr.showcase;end` —: `Intent.parseUri(uri, Intent.URI_INTENT_SCHEME)` makes it again, for a notification's or a shortcut's `PendingIntent`. A link without a scheme (a route's path) is the intent's data as it is.
+doc	app_link		android_intent_uri	The Android intent that opens `link` in the app `applicationId` (an `ACTION_VIEW` of it, the app's own: its activity's intent filter for the link's scheme takes it, and `KompozActivity` gives the link to the app's navigation), written as Android's `android.content.Intent.toUri(android.content.Intent.URI_INTENT_SCHEME)` writes it — `intent://item/42#Intent;scheme=kompoz;action=android.intent.action.VIEW;package=dev.kompozr.showcase;end` —: `android.content.Intent.parseUri(uri, android.content.Intent.URI_INTENT_SCHEME)` makes it again, for a notification's or a shortcut's `PendingIntent`. A link without a scheme (a route's path) is the intent's data as it is.
 doc	controller	NavController	answers_deep_link	Whether `link` would be handled (a deep link's URI or a route's path of its graph).
 doc	builder	NavDestinationBuilder	argument	Adds the argument `name` as `argumentBuilder` sets it (Kotlin's `argument(name) { … }`).
 doc	builder	NavDestinationBuilder	argument_value	Adds the argument `name` (Kotlin's `argument(name, argument)`).
@@ -110,7 +110,6 @@ doc	controller	NavController	clear_back_stack_of	Clears the stack saved for `T` 
 doc	controller	NavController	clear_back_stack_class	Kotlin's `clearBackStack(route: KClass<T>)`.
 doc	argument	NamedNavArgument	component1	Kotlin's `component1()`.
 doc	argument	NamedNavArgument	component2	Kotlin's `component2()`.
-doc	saved_state		contains_key	Whether it has `key` (Android's `containsKey`).
 doc	entry	NavBackStackEntry	create	An entry of `destination` (Kotlin's `NavBackStackEntry.create(context, destination, arguments, hostLifecycleState, viewModelStoreProvider, id, savedState)`): `id` a new UUID when none.
 doc	navigator		create_back_stack_entry	A new entry of `destination` (Kotlin's abstract `createBackStackEntry`).
 doc	navigator	NavigatorState	create_back_stack_entry	A new entry of `destination` (Kotlin's `createBackStackEntry`).
@@ -254,7 +253,6 @@ doc	options	NavOptions	is_pop_up_to_inclusive	Whether the destination popped up 
 doc	entry	NavBackStackEntry	is_saved_state_registry_attached	Whether its saved state registry is attached (it has been on a back stack: Kotlin checks it before giving its ViewModels and SavedStateHandle).
 doc	destination	NavDestination	is_supporting_pane	Whether it is a `SupportingPane`.
 doc	destination	NavGraph	iter	Kotlin's `NavGraph.iterator()` (its nodes).
-doc	saved_state		key_set	Its keys (Android's `keySet`).
 doc	compose::builder	NavGraphBuilder	kompozable	Adds a composable destination of `route` showing `content` (Compose's `composable(route, …) { entry -> … }`; KompozR's name): its arguments, deep links and transitions (none: its graph's, then the NavHost's).
 default	popEnterTransition	enterTransition
 default	popExitTransition	exitTransition
@@ -382,7 +380,6 @@ doc	navigator	NavigatorState	push_with_transition	Pushes `entry`, it and the one
 doc	nav_type		put	Puts `value` under `key` (Kotlin's `put(bundle, key, value)`).
 doc	nav_type	NavType	put	Puts `value` (a value of its `Value` type, or `null`: null) under `key`.\n\n**Panics**\n\nIf `T` isn't its value type.
 doc	argument	NavArgument	put_default_value	Puts its default value under `name` in `bundle`, if it has one known (Kotlin's `putDefaultValue`).
-doc	saved_state		put_string	A null `value` is kept as a null (Android's `putString(key, null)`).
 doc	compose::host		remember_nav_controller	A NavHostController for a NavHost, saved with the composition (Compose's `rememberNavController(vararg navigators)`): its navigators the NavHost's — graphs, composables, dialogs — and `navigators`; the host's deep links (Android's activity intents: the link the app was opened with, those sent since) go to it.
 sample	NavHostSample	val navController = rememberNavController()\nNavHost(navController = navController, startDestination = Home) {\n    kompozable<Home> {\n        Column(Modifier.padding(16.dp)) {\n            Text("Home")\n            Button(onClick = { navController.navigate(Profile(userId = "ada")) }) { Text("Open Ada's profile") }\n        }\n    }\n    kompozable<Profile> { backStackEntry ->\n        val profile = backStackEntry.toRoute<Profile>()\n        Column(Modifier.padding(16.dp)) {\n            Text("Profile of ${profile.userId}")\n            Button(onClick = { navController.popBackStack() }) { Text("Back") }\n        }\n    }\n}
 doc	destination	NavGraph	remove	Removes `node` (Kotlin's `remove`).
@@ -546,9 +543,6 @@ type	options	NavOptions	Options of a navigation (Compose's `NavOptions`).
 type	options	NavOptionsBuilder	What `navOptions`' block sets (Compose's `NavOptionsBuilder`): `launchSingleTop`, `restoreState`, `popUpTo(…)`.
 type	options	NavOptionsBuilderBase	Kotlin's `NavOptions.Builder`.
 type	options	PopUpToBuilder	What `popUpTo`'s block sets (Compose's `PopUpToBuilder`): `inclusive`, `saveState`.
-type	saved_state	Bundle	Android's `android.os.Bundle`: the `SavedState` (savedstate's `typealias SavedState = Bundle` on Android), what Android code names it (NavigationSamples' `NavType.put(bundle: Bundle, …)`).
-type	saved_state	BundleGetters	Android's `Bundle` getters on a `SavedState` (Kotlin's `entry.arguments.getInt("n")`): a number or bool not there (or not of the type) is 0 / `false`, as Android's; a string, an array, none.
-type	saved_state	BundleSetters	Android's `Bundle` setters on a `SavedState` (NavigationSamples' WrappedUUIDNavType: `bundle.putString(key, …)`).
 type	serialization	AnyRoute	A typed route's value of any type (Kotlin's `Any` route object): what `navigate(Detail(7))`, `popUpTo(Detail(7))` take.
 type	serialization	Route	A typed route (Compose's `@Serializable` class or object used as a route): `#[derive(Route)]` writes it (see the module).
 type	serialization	RouteClass	A typed route's type (Kotlin's `KClass<T>` of a route: `popUpTo < T > Unit`, `navigation<T>(startDestination = Start.class)`): `RouteClass.of<T>()`.

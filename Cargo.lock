@@ -619,6 +619,7 @@ dependencies = [
  "kompoz-audio",
  "kompoz-audio-player",
  "kompoz-authentication",
+ "kompoz-broadcast",
  "kompoz-camera",
  "kompoz-chiptextfield",
  "kompoz-coil",
@@ -795,6 +796,18 @@ dependencies = [
  "static_assertions",
  "strum",
  "zerocopy",
+]
+
+[[package]]
+name = "kompoz-broadcast"
+version = "0.4.0"
+dependencies = [
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-ui",
 ]
 
 [[package]]

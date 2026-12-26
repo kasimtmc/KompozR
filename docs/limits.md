@@ -1334,6 +1334,22 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Desktop popups and dialogs are layers of their window (not windows of their own): their `LocalWindowInfo` is the
   window's.
 
+## Broadcast receivers
+
+- Only receivers registered at run time (`registerReceiver`, `ContextCompat.registerReceiver`) while the app runs:
+  no receiver declared in the manifest, no broadcast that starts the app, and no `goAsync()` (an answer is the one
+  `onReceive` leaves as it returns). Sending broadcasts (`sendBroadcast`, `sendOrderedBroadcast`) isn't there.
+- `onReceive` runs on the UI thread: a `Handler` given to `registerReceiver` must be the main looper's
+  (`Handler(Looper.getMainLooper())`, the only `Looper` there is); a receiver registered off the UI thread isn't.
+- A result's and an intent's extras are KompozR's `Bundle` (the saved state's values): a whole number crosses as an
+  `Int` when it fits and a `Long` when not, a float as a `Double` (a `Float` Android gives comes as its decimal
+  value), a `Char` as a `String`; a list of mixed types and a `Parcelable` other than a `Bundle` (a `Uri` comes as
+  its text) aren't carried. An intent's `data` is its text (`dataString`); its component, type, clip data and
+  selector aren't read.
+- Desktops and the web have no broadcasts: registering does nothing and no receiver is called. Tried on Android only
+  in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
+  result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
+
 ## Smooth scaling
 
 - Live resizing has been measured only on Linux: in a nested KWin (Wayland and its Xwayland, 230 resizes 16 ms apart)

@@ -1,0 +1,110 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_broadcast's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_broadcast
+doc	receiver	BroadcastReceiver	new	A receiver doing what `callbacks` says (the Kotlin syntax's `object : BroadcastReceiver() { … }`).
+doc	receiver	Handler	new	A handler of `looper`'s thread (Android's `Handler(Looper)`).
+doc	intent	Intent	new	An empty intent (Android's `android.content.Intent()`).
+doc	intent	Intent	with_action	An intent of `action` (Android's `android.content.Intent(String action)`).
+doc	intent	IntentFilter	new	A filter taking nothing yet (Android's `android.content.IntentFilter()`).
+doc	intent	IntentFilter	with_action	A filter of `action` (Android's `android.content.IntentFilter(String action)`).
+doc	receiver	ContextCompat	RECEIVER_EXPORTED	The receiver is reached by other apps' broadcasts (Android's `RECEIVER_EXPORTED`: what a broadcast from another app, as Konrul's `FLUNG`, needs).
+doc	receiver	ContextCompat	RECEIVER_NOT_EXPORTED	The receiver is reached by the system's and the app's own broadcasts only (Android's `RECEIVER_NOT_EXPORTED`).
+doc	receiver	ContextCompat	RECEIVER_VISIBLE_TO_INSTANT_APPS	The receiver is reached by instant apps too (Android's `RECEIVER_VISIBLE_TO_INSTANT_APPS`).
+doc	receiver	BroadcastReceiver	abort_broadcast	Ends the ordered broadcast here (Android's `abortBroadcast()`): no receiver after this one gets it, the sender gets this one's result.\n\n**Panics**\n\nOutside `onReceive`.
+doc	receiver	BroadcastResult	aborted	It was aborted (`abortBroadcast()`): no receiver after this one gets it.
+doc	intent	Intent	action	Its action (Android's `getAction()`).
+doc	intent	IntentFilter	add_action	Adds `action` (Android's `addAction`).
+doc	intent	Intent	add_category	Adds `category` (Android's `addCategory`).
+doc	intent	IntentFilter	add_category	Adds `category` (Android's `addCategory`).
+doc	intent	IntentFilter	add_data_scheme	Adds the data scheme `scheme` (Android's `addDataScheme`: `file`, `content`, `package`).
+doc	receiver		broadcast_receivers_backend	The platform's broadcasts, if it has them.
+doc	intent	Intent	categories	Its categories (Android's `getCategories()`: none when it has none).
+doc	receiver	BroadcastReceiver	clear_abort_broadcast	Lets the broadcast go on after all (Android's `clearAbortBroadcast()`).
+doc	intent	IntentFilter	count_actions	How many actions it has (Android's `countActions`).
+doc	intent	IntentFilter	count_categories	How many categories it has (Android's `countCategories`).
+doc	intent	IntentFilter	count_data_schemes	How many data schemes it has (Android's `countDataSchemes`).
+doc	intent	IntentData	data	Its data's URI as text (Android's `getDataString()`).
+doc	intent	Intent	data_string	Its data's URI as text (Android's `getDataString()`).
+doc	receiver		deliver_broadcast	Delivers `intent` to the receiver `id` registered on this thread — the UI thread, where a backend calls this —, its `onReceive` run with `initial` as the broadcast's result so far (an ordered broadcast's: `ordered`); the result it leaves, as `onReceive` returns. None where no receiver of that id is registered on this thread (unregistered before the broadcast came, or called on another thread: a backend delivers on the UI thread only).
+doc	intent	Intent	extras	Its extras (Android's `getExtras()`: a copy; none when it has none).
+doc	intent	Intent	flags	Its flags (Android's `getFlags()`).
+doc	intent	Intent	from_data	An intent of what `data` holds (a backend's).
+doc	receiver	BroadcastReceiver	from_fn	A receiver whose `onReceive` is `onReceive` (Rust's way to write the Kotlin's `object : BroadcastReceiver()`).
+doc	receiver	BroadcastReceiver	get_abort_broadcast	Whether it ended the broadcast (Android's `getAbortBroadcast()`).
+doc	intent	IntentFilter	get_action	Its action `index` (Android's `getAction`).\n\n**Panics**\n\n`index` not one of its actions' (Java's IndexOutOfBoundsException).
+param	index	not one of its actions' (Java's IndexOutOfBoundsException)
+doc	intent	Intent	get_boolean_extra	The boolean `name`, else `defaultValue` (Android's `getBooleanExtra`).
+doc	intent	Intent	get_bundle_extra	The bundle `name` (Android's `getBundleExtra`: a copy).
+doc	intent	Intent	get_double_extra	The number `name`, else `defaultValue` (Android's `getDoubleExtra`).
+doc	intent	Intent	get_float_extra	The number `name`, else `defaultValue` (Android's `getFloatExtra`).
+doc	intent	Intent	get_int_extra	The number `name`, else `defaultValue` (Android's `getIntExtra`).
+doc	intent	Intent	get_long_extra	The number `name`, else `defaultValue` (Android's `getLongExtra`).
+doc	receiver	Looper	get_main_looper	The main thread's looper (Android's `Looper.getMainLooper()`): KompozR's UI thread's.
+doc	intent	Intent	get_package	The package it is limited to (Android's `getPackage()`).
+doc	receiver	BroadcastReceiver	get_result_extras	The result extras (Android's `getResultExtras(makeMap)`): the bundle itself — what is put in it is the result's —, a new empty one set as the result's where there is none and `makeMap` asks for it; none outside `onReceive`.
+doc	intent	Intent	get_string_array_extra	The array of strings `name` (Android's `getStringArrayExtra`).
+doc	intent	Intent	get_string_array_list_extra	The list of strings `name` (Android's `getStringArrayListExtra`).
+doc	intent	Intent	get_string_extra	The string extra `name` (Android's `getStringExtra`).
+doc	intent	IntentFilter	has_action	Whether it has `action` (Android's `hasAction`).
+doc	intent	Intent	has_category	Whether it has `category` (Android's `hasCategory`).
+doc	intent	IntentFilter	has_category	Whether it has `category` (Android's `hasCategory`).
+doc	intent	IntentFilter	has_data_scheme	Whether it has the data scheme `scheme` (Android's `hasDataScheme`).
+doc	intent	Intent	has_extra	Whether it has the extra `name` (Android's `hasExtra`).
+doc	fake	FakeRegistration	id	The receiver's id (`BroadcastReceiver.id`).
+doc	receiver	BroadcastReceiver	id	Its id among the process's receivers (what a backend registers it by).
+doc	receiver	BroadcastReceiver	is_initial_sticky_broadcast	Whether the broadcast is the sticky one its registration gave (Android's `isInitialStickyBroadcast()`).
+doc	receiver	BroadcastReceiver	is_ordered_broadcast	Whether the broadcast it is in is an ordered one (Android's `isOrderedBroadcast()`: its result goes on).
+doc	receiver		is_receiver_registered	Whether `receiver` is registered now (on this thread: the UI thread).
+doc	receiver	Handler	looper	Its looper (Android's `getLooper()`).
+doc	intent	IntentFilter	match_action	Whether an intent of `action` passes its actions (Android's `matchAction`).
+doc	intent	IntentFilter	matches	Whether `intent` passes it (see `IntentFilterData.matches`).
+doc	intent	IntentFilterData	matches	Whether `intent` passes it, as Android matches a broadcast to a receiver's filter: its action one of the filter's, each of its categories one of the filter's, and its data's scheme one of the filter's (an intent without data only where the filter names no scheme).
+doc	receiver		on_receive	A broadcast came (on the UI thread; answer before returning: Android gives a receiver on screen 10 s).
+doc	intent	IntentFilter	priority	Its priority among an ordered broadcast's receivers (Android's `getPriority`: the higher first; 0 unless set).
+doc	intent	Intent	put_extras	Adds `extras`' values to its own (Android's `putExtras(Bundle)`).
+doc	intent	Intent	put_string_array_list_extra	Puts a list of strings (Android's `putStringArrayListExtra`).
+doc	intent	Intent	put_string_extra	Puts a string extra (Android's `putExtra(String, String)`).
+doc	receiver		register	Registers the receiver `id` for `filter` (a second filter for the same receiver adds to the first), only senders holding `broadcastPermission` reaching it, `flags` Android's `RECEIVER_*`; the sticky intent the filter matches, if the system holds one.
+doc	receiver		register_receiver	Registers `receiver` for the broadcasts `filter` takes (Android's `registerReceiver(receiver, filter, flags)`: `flags` Android's `android.content.Context.RECEIVER_EXPORTED`, `RECEIVER_NOT_EXPORTED`, …); the sticky intent the filter matches, if the system holds one. A receiver registered again keeps the filters it has and takes this one too.\n\n**Panics**\n\nBoth `RECEIVER_EXPORTED` and `RECEIVER_NOT_EXPORTED` (Android's IllegalArgumentException).
+doc	receiver		register_receiver_with_permission	Registers `receiver` for the broadcasts `filter` takes from senders holding `broadcastPermission` (Android's `registerReceiver(receiver, filter, broadcastPermission, scheduler, flags)`); `scheduler` none, or the main looper's handler: `onReceive` runs on the UI thread (KompozR's, Android's main thread).\n\n**Panics**\n\nBoth `RECEIVER_EXPORTED` and `RECEIVER_NOT_EXPORTED` (Android's IllegalArgumentException).
+param	scheduler	none, or the main looper's handler: `onReceive` runs on the UI thread (KompozR's, Android's main thread)
+doc	receiver	ContextCompat	register_receiver	Registers `receiver` for the broadcasts `filter` takes (androidx's `ContextCompat.registerReceiver(context, receiver, filter, flags)`); the sticky intent the filter matches, if the system holds one.\n\n**Panics**\n\nNeither `RECEIVER_EXPORTED` nor `RECEIVER_NOT_EXPORTED`, or both (androidx's IllegalArgumentException).
+doc	receiver	ContextCompat	register_receiver_with_permission	Registers `receiver` for the broadcasts `filter` takes from senders holding `broadcastPermission` (androidx's `ContextCompat.registerReceiver(context, receiver, filter, broadcastPermission, scheduler, flags)`: Konrul's `FLUNG` with its signature permission and `RECEIVER_EXPORTED`); `scheduler` none, or the main looper's handler: `onReceive` runs on the UI thread.\n\n**Panics**\n\nNeither `RECEIVER_EXPORTED` nor `RECEIVER_NOT_EXPORTED`, or both (androidx's IllegalArgumentException).
+param	scheduler	none, or the main looper's handler: `onReceive` runs on the UI thread
+doc	fake	FakeBroadcasts	registered	The registrations now, in their order (a receiver registered for two filters twice).
+doc	intent	Intent	remove_extra	Takes the extra `name` away (Android's `removeExtra`).
+doc	receiver	BroadcastReceiver	result_code	The result code of the broadcast it is in now (Android's `getResultCode()`: the sender's, or the receiver's before; 0 outside `onReceive`).
+doc	receiver	BroadcastReceiver	result_data	The result data (Android's `getResultData()`: a string; none outside `onReceive`).
+doc	intent	Intent	scheme	The scheme of its data's URI (Android's `getScheme()`: what is before the first `:`).
+doc	fake	FakeBroadcasts	send_broadcast	Sends `intent` as a plain broadcast from another app holding `senderPermissions`: how many receivers got it.
+doc	fake	FakeBroadcasts	send_ordered_broadcast	Sends `intent` as an ordered broadcast from another app holding `senderPermissions` (Android's `sendOrderedBroadcast` with a result receiver), its result `initialCode`, `initialData` and `initialExtras` to start with: the result after the last receiver (or the one that aborted it).
+doc	intent	Intent	set_action	Sets its action (Android's `setAction`).
+doc	receiver		set_broadcast_receivers_backend	The platform's broadcasts (set as it starts: Android's as the app's library loads; a test's).
+doc	intent	Intent	set_data_string	Sets its data's URI (Android's `setData(Uri.parse(uri))`).
+doc	intent	Intent	set_flags	Sets its flags (Android's `setFlags`).
+doc	intent	Intent	set_package	Limits it to the app `package` (Android's `setPackage`).
+doc	intent	IntentFilter	set_priority	Sets its priority (Android's `setPriority`).
+doc	receiver	BroadcastReceiver	set_result	Sets the result's code, data and extras at once (Android's `setResult`).\n\n**Panics**\n\nOutside `onReceive`.
+doc	receiver	BroadcastReceiver	set_result_code	Sets the result code (Android's `setResultCode`: `Activity.RESULT_OK`, …).\n\n**Panics**\n\nOutside `onReceive` (Android's IllegalStateException "Call while result is not pending").
+doc	receiver	BroadcastReceiver	set_result_data	Sets the result data (Android's `setResultData`).\n\n**Panics**\n\nOutside `onReceive`.
+doc	receiver	BroadcastReceiver	set_result_extras	Sets the result extras (Android's `setResultExtras`: `bundleOf("…" to arrayListOf(…))`).\n\n**Panics**\n\nOutside `onReceive`.
+doc	intent	Intent	to_data	What it holds now (a copy; a backend's).
+doc	intent	IntentFilter	to_data	What it holds now (a copy; a backend's).
+doc	receiver		unregister	Unregisters the receiver `id` (every filter of it).
+doc	receiver		unregister_receiver	Unregisters `receiver` (Android's `unregisterReceiver`: every filter it was registered for); it gets no broadcast after this.\n\n**Panics**\n\n`receiver` isn't registered (Android's IllegalArgumentException "Receiver not registered").
+param	receiver	isn't registered (Android's IllegalArgumentException "Receiver not registered")
+type	fake	FakeBroadcasts	Broadcasts a test sends (the process's backend while it is set: `setBroadcastReceiversBackend` (crate::set_broadcast_receivers_backend)): what is registered (`registered`), and broadcasts sent to the receivers the way Android sends another app's — to those whose filter takes the intent, which are exported, and whose permission the sender holds; an ordered one from the highest priority down, each receiver given the result the one before left, until one aborts it. Delivered on the calling thread (the UI thread, where the receivers were registered), before the call returns.
+type	fake	FakeRegistration	A receiver's registration as a `FakeBroadcasts` holds it.
+type	intent	Intent	A message to the app, here what a broadcast carries (Android's `android.content.Intent`): its action, its data's URI, its categories, its flags and its extras. A clone is the same object (Kotlin's reference).
+type	intent	IntentData	What an intent holds (a backend's: what crosses to and from the platform).
+type	intent	IntentFilter	What a broadcast receiver is registered for (Android's `android.content.IntentFilter`): the actions, the categories and the data schemes of the intents it takes, and its priority among the receivers of an ordered broadcast (the higher first). A clone is the same object (Kotlin's reference).
+type	intent	IntentFilterData	What an intent filter holds (a backend's: what crosses to the platform).
+type	receiver	BroadcastReceiver	A receiver of broadcasts (Android's abstract class `android.content.BroadcastReceiver`): what it does (`BroadcastReceiverCallbacks`: its `onReceive`), and, during its `onReceive`, the broadcast's result it gives back — `resultCode`, `resultData`, `resultExtras`, `abortBroadcast()` — for an ordered broadcast. Registered with `ContextCompat.registerReceiver` (or `ContextReceivers.registerReceiver`) and unregistered with `ContextReceivers.unregisterReceiver`, as Compose's code does in a `DisposableEffect` or a `LifecycleResumeEffect`. A clone is the same receiver (Kotlin's reference).\n\nAndroid's `goAsync()` isn't there: a KompozR receiver answers in its `onReceive`, from the state on the UI thread.
+type	receiver	BroadcastReceiverCallbacks	What a receiver does with a broadcast (Kotlin's abstract `onReceive` of the abstract class `BroadcastReceiver`, a subclass's override): given the receiver (Kotlin's `this`: its `resultCode`, `setResultExtras(…)`, `abortBroadcast()` in the body are the receiver's), the context it was registered with and the intent. It runs on the UI thread, where the app's state is: what it reads of the state is the state's value now, and what it sets as the receiver's result goes back to the broadcast's sender as `onReceive` returns. The Kotlin syntax's `object : BroadcastReceiver() { override fun onReceive(context: android.content.Context, intent: android.content.Intent) { … } }` is a `BroadcastReceiver` of an implementation of it.
+type	receiver	BroadcastResult	An ordered broadcast's result as a receiver leaves it (its code, data and extras, and whether it ended the broadcast there): what the next receiver is given, and the sender gets after the last.
+type	receiver	ContextCompat	androidx.core's `ContextCompat`: a receiver's registration with its exported flag checked on every version.
+type	receiver	ContextReceivers	Android's `android.content.Context.registerReceiver` and `unregisterReceiver` on KompozR's `android.content.Context` (`LocalContext.current`'s): `context.unregisterReceiver(receiver)` in a `DisposableEffect`'s `onDispose` or a `LifecycleResumeEffect`'s `onPauseOrDispose`.
+type	receiver	Handler	Android's `android.os.Handler`: where a registered receiver's `onReceive` runs — the main looper's, KompozR's UI thread, the only one there is for a receiver here.
+type	receiver	Looper	Android's `android.os.Looper`: a thread's message loop. KompozR's UI thread is the main looper's (Android's main thread); a receiver's `onReceive` runs there.
+type	receiver	PlatformBroadcastReceivers	A platform's broadcasts: the receivers registered with the system and unregistered (the process's, called on the UI thread). It delivers what comes through `deliverBroadcast`, on the UI thread, and gives each ordered broadcast's result back to the system as that returns. Android's (`android.content.Context.registerReceiver`) is the one; the desktops and the web have none (nothing is delivered there); a test sets a `FakeBroadcasts`.

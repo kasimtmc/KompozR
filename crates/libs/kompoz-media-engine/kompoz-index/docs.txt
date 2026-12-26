@@ -497,13 +497,12 @@ doc	engine	SessionListener	on_looped	A native loop wrapped back to the start (se
 doc	engine	SessionListener	on_paused_by_engine	The engine paused on its own (audio focus lost, headphones unplugged), not for a pause asked of it nor at the end of the media.
 doc	engine	SessionListener	on_picture_in_picture	(stage 19) The system's picture-in-picture of the video opened or closed (see `PlaybackSession.setPictureInPicture`), by the app or by the user.
 doc	state	MediaPlaybackState	on_playback_ended	Called when the end of the media is reached without looping, on the UI thread.
-doc	engine	SessionListener	on_ready	The source is open and playable; reported once, before any other event but an error and its tracks, which come first (as ExoPlayer's onTracksChanged before STATE_READY: the state ready knows them). An engine that knows its tracks as it gets ready reports both with `SessionListener.onTracksAndReady`.
+doc	engine	SessionListener	on_ready	The source is open and playable; reported once, before any other event but an error and its tracks, which come first (as ExoPlayer's onTracksChanged before STATE_READY: the state ready knows them).
 doc	state	MediaPlaybackState	on_restart	Called when a loop starts the media over, on the UI thread.
 doc	engine	SessionListener	on_seek_completed	A `PlaybackSession.seekTo` finished, landing at `positionMs`. A burst of seeks may be answered by one completion for the last one: one completion ends them all.
 doc	engine	SessionListener	on_timed_metadata	Playback reached a timed metadata event of the stream.
 doc	state	MediaPlaybackState	on_timed_metadata	Called when playback reaches a timed metadata event of the stream, on the UI thread.
 doc	engine	SessionListener	on_tracks	The media's tracks, or which of them play, changed.
-doc	engine	SessionListener	on_tracks_and_ready	The media's tracks, then the source open and playable (`SessionListener.onTracks`, then `SessionListener.onReady`), queued together: nothing reported from another thread comes between them, and the state on the UI thread is never ready without them (ExoPlayer's onTracksChanged before STATE_READY).
 doc	engine	SessionListener	on_video_size	The video's size as shown (as `MediaInfo`'s) changed after it was ready (an adaptive stream's variant of another size or shape, rotation).
 doc	engine		open	Starts opening `uri` (a URL, a file path, or a `file:` URI) and gives its session at once, `headers` sent with every HTTP request it makes for it. The outcome reaches `listener`: ready, or an error. Never panics: a source that can't even be tried is reported to the listener.
 doc	software_video::demux	VideoDemuxer	open	The file read through `source`, if it is a container this reads (whether its video is decodable or not: `Demuxed.video`'s codec says): its video track's frames (a file without a picture: its first sound track's packets).

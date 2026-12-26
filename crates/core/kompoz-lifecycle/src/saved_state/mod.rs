@@ -11,11 +11,14 @@
 //!   delegates) over KompozR's [`Saveable`] (`#[derive(Saveable)]`): [`encode_to_saved_state`],
 //!   [`decode_from_saved_state`], [`SavedStateRegistryOwnerExtensions::saved`].
 
+// (stage 20) Android's Bundle: the saved state, its getters and setters, `bundleOf`.
+mod bundle;
 mod compose;
 mod configuration;
 mod registry;
 mod serialization;
 
+pub use bundle::{Bundle, BundleGetters, BundleSetters, bundle_of};
 pub use compose::LocalSavedStateRegistryOwner;
 pub use configuration::{
     PolymorphicBase, PolymorphicModuleBuilder, SavedStateConfiguration, SavedStateConfigurationBuilder, SerialClass,
