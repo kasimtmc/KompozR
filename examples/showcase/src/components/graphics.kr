@@ -505,7 +505,7 @@ fun ShapesSection() {
             Box(modifier = Modifier
                     .size(72.dp)
                     .background(cs.surfaceContainerHigh, MaterialShapes.Cookie9Sided.toShape())
-                    .innerShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(color = Color(0f, 0f, 0f, 0.5f), offset = Offset(2 * px, 4 * px), blurRadius = 6 * px)))
+                    .innerShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(radius = 6.dp, color = Color(0f, 0f, 0f, 0.5f), offset = DpOffset(2.dp, 4.dp))))
         }
         // shadow(elevation, shape, clip, ambientColor, spotColor): a tinted shadow, the content
         // clipped to the shape; BorderStroke with a brush: a gradient border.
