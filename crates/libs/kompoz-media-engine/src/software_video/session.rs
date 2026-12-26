@@ -212,10 +212,16 @@ impl PlaybackEngine for SoftwareEngine {
             effects: Arc::clone(&session.effects),
             skipper: Arc::clone(&session.skipper),
         };
-        let work = move || open_session(o);
         if cfg!(target_family = "wasm") {
-            work();
+            open_session(o);
         } else {
+            // (the opening is background work until it is ready or failed, its events queued: what a test's idle and
+            // a headless script's next frame wait for, so a run sees it ready at the same frame on any machine)
+            let opening = kompoz_coroutines::BackgroundWork::begin();
+            let work = move || {
+                open_session(o);
+                drop(opening);
+            };
             std::thread::Builder::new().name("kompoz-video-open".into()).spawn(work).ok();
         }
         session

@@ -439,6 +439,38 @@ fn frames_show_when_the_clock_reaches_them() {
     }
 }
 
+/// (stage 20) The start's and each seek's first frame is background work until it is shown (what a test's idle and a
+/// headless script's frames wait for); a seek waited for from the moment it is asked; nothing once released.
+#[test]
+fn first_frames_are_background_work_until_shown() {
+    for (path, _, _) in streams() {
+        let (video, _clock, events, _) = presenter(&path);
+        wait_for("the first frame no longer waited for", || !video.waits_for_first_frame());
+        assert_eq!(video.displayed_us(), Some(0), "{}", path.display());
+        let n = video.seek(500_000, true);
+        let told =
+            || events.lock().unwrap().iter().any(|e| matches!(e, PresenterEvent::Shown { seek, .. } if *seek == n));
+        // (from the seek asked until its frame is shown and told: no longer waited for only once it is told)
+        for _ in 0..200 {
+            let waits = video.waits_for_first_frame();
+            assert!(waits || told(), "{}: a seek's frame not waited for before it was told", path.display());
+            if !waits {
+                break;
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        wait_for("the seek's frame no longer waited for", || !video.waits_for_first_frame());
+        assert!(told(), "{}", path.display());
+        // (a seek past the end: the last frame, then no wait)
+        video.seek(5_000_000, true);
+        wait_for("the seek past the end", || !video.waits_for_first_frame());
+        // (released with a seek asked: nothing left waited for)
+        video.seek(100_000, true);
+        video.release();
+        assert!(!video.waits_for_first_frame(), "{}", path.display());
+    }
+}
+
 #[test]
 fn exact_seeks_show_the_target_frame_and_key_seeks_the_key_frame() {
     for (path, _, _) in streams() {

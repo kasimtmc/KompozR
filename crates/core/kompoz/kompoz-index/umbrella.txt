@@ -484,6 +484,7 @@ catalog	Background	kompoz_coroutines
 catalog	BackgroundDispatcher	kompoz_coroutines
 catalog	BackgroundNotificationActionHandler	kompoz_notifications
 catalog	BackgroundScope	kompoz_foundation
+catalog	BackgroundWork	kompoz_coroutines
 catalog	Backpack	kompoz_material_icons_extended
 catalog	Backspace	kompoz_material_icons_extended
 catalog	Backup	kompoz_material_icons_extended

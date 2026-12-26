@@ -5,6 +5,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Scripts wait for the background work: a video's picture at the same frame on a loaded machine (stage 20)
+
+- A script in virtual time holds its next frame, in real time, while background work is in flight
+  (`background_work_in_flight`: an image read, a font found, a media opened and its first picture decoded), its
+  virtual time unmoved meanwhile, as a test's `wait_for_idle` waits for it: what that work brings lands at the same
+  frame each run. Before, the showcase's headless video player (components-s74) was shot on a loaded machine still
+  loading (no picture, `00:00 / 00:00`, a loading bar one pixel taller) or ready without its first picture, as the
+  threads opening and decoding it ran late against the script's frames. At most ten seconds at a time
+  (`BACKGROUND_WAIT_NS`): past that the script goes on, says so in the log, and waits again once the work is all done;
+  in real time (`realtime`) nothing is held; not on the web, whose background work runs in the frames.
+- `kompoz_coroutines::BackgroundWork` (KompozR's own): work on a thread of its own counted as background work while
+  it lasts (`BackgroundWork::begin()`, done when dropped). KompozR's own engine counts its opening (until ready or
+  failed, its events queued) and each first frame (the start's, from a seek asked until its frame is shown or the
+  stream ends; natively): a test's idle waits for them too.
+- Tests: a thread's work waited for by idle and counted each, a script's frames held without time passing and going
+  on at the next virtual time once the work is done (none held in real time), the start's and a seek's first frame
+  waited for until shown and told (nothing once released).
+
 ### An undecorated window's own frame: its resize band, its title bar as the system's, rounded corners and a shadow (stage 20)
 
 - An undecorated `resizable` window is resized from its edges on every desktop: KompozR's band 8 dp inside them
