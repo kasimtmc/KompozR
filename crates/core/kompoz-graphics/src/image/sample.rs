@@ -11,9 +11,8 @@ use super::bitmap::ImageBitmap;
 /// ([`MAX_BITMAP_DIMENSION`], [`MAX_BITMAP_PIXELS`]).
 ///
 /// `jpeg_dct_scaling` (false by default): a JPEG that is decoded smaller is scaled down to 1/2, 1/4 or 1/8 as it is
-/// decoded (smaller inverse DCTs, as libjpeg's `scale_denom` and Android's `inSampleSize`), rather than decoded whole
-/// and averaged: several times as fast and with a fraction of the memory, to the same size, the pixels a little
-/// different.
+/// decoded (smaller inverse DCTs, as libjpeg's `scale_denom` and Android's `inSampleSize`), rather than decoded at its
+/// full size and averaged as its rows come: several times as fast, to the same size, the pixels a little different.
 ///
 /// `allow_hdr` (false by default): an Ultra HDR JPEG keeps its gain map ([`ImageBitmap::gainmap`]), and is drawn brighter
 /// than SDR white where the display shows that.
@@ -234,20 +233,29 @@ pub(super) fn scale_down_rgba(w: usize, h: usize, input: &[u8], sample: usize) -
 /// RGBA in all, to come out 1/`sample` the size as [`scale_down_rgba`] makes it, to the bit: a whole image is never
 /// held, only the output and, while a band of `sample` rows is under way, a sum for each of its columns. Rows in
 /// order ([`row`](Shrink::row)), or in any order, as an interlaced PNG's passes bring them ([`scattered`](Shrink::scattered):
-/// a sum for each output pixel then).
+/// a sum for each output pixel then). Or a part of the rows in order ([`part`](Shrink::part)), the parts' outputs
+/// put together after ([`join`](Shrink::join)): for a decoder whose threads each make the rows of a band of the
+/// picture.
 pub(super) struct Shrink {
     width: usize,
     height: usize,
     sample: usize,
     out_width: usize,
     out_height: usize,
+    /// The output rows from `out_first` on that its rows make all of (all of them, but for a part).
     out: Vec<u8>,
+    out_first: usize,
     /// Per output column of the band under way (rows in order), or per output pixel (scattered): its color sums
     /// weighted by alpha, then its alpha's.
     sums: Sums,
     scattered: bool,
+    /// The rows it is given (rows in order): all of them, or a part's.
+    rows: std::ops::Range<usize>,
     /// The next row expected (rows in order).
     next: usize,
+    /// A part's output rows that other parts' rows go into too (its first and last, where it starts or ends inside
+    /// one): which, and the sums of its rows' pixels in them (four for each output pixel), wide.
+    edges: Vec<(usize, Vec<u64>)>,
 }
 
 /// Sums of a pixel's channels: 32 bits each while they can't overflow (a box of up to 256 x 256 pixels), else 64.
@@ -323,13 +331,30 @@ impl Sums {
             }
             Sums::None => return,
         }
-        let a = s[3];
-        let color = |c: u64| (c + a / 2).checked_div(a).unwrap_or(0) as u8;
-        q[0] = color(s[0]);
-        q[1] = color(s[1]);
-        q[2] = color(s[2]);
-        q[3] = ((a + n / 2) / n) as u8;
+        average(s, n, q);
     }
+
+    /// The sums of pixels `0..n` (four each), wide; they back to 0.
+    fn drain(&mut self, n: usize) -> Vec<u64> {
+        match self {
+            Sums::Narrow(v) => v[..n * 4].iter_mut().map(|c| std::mem::take(c) as u64).collect(),
+            Sums::Wide(v) => v[..n * 4].iter_mut().map(std::mem::take).collect(),
+            Sums::None => Vec::new(),
+        }
+    }
+}
+
+/// The average of `n` pixels whose color sums weighted by alpha, then alpha's, are `s`, as [`scale_down_rgba`] makes
+/// it.
+#[inline]
+fn average(s: [u64; 4], n: u64, q: &mut [u8]) {
+    let a = s[3];
+    // (No alpha at all: no color.)
+    let color = |c: u64| (c + a / 2).checked_div(a).unwrap_or(0) as u8;
+    q[0] = color(s[0]);
+    q[1] = color(s[1]);
+    q[2] = color(s[2]);
+    q[3] = ((a + n / 2) / n) as u8;
 }
 
 /// [`Sums::add_row`] of sums of one width.
@@ -359,48 +384,74 @@ fn add_row_in<T: Copy + std::ops::AddAssign + From<u32>>(
 impl Shrink {
     /// For rows in order; none if the output can't be allocated (or a side is 0).
     pub(super) fn new(width: usize, height: usize, sample: usize) -> Option<Shrink> {
-        Shrink::make(width, height, sample, false)
+        Shrink::make(width, height, sample, false, 0..height)
     }
 
     /// For pixels in any order (each given once).
     pub(super) fn scattered(width: usize, height: usize, sample: usize) -> Option<Shrink> {
-        Shrink::make(width, height, sample, true)
+        Shrink::make(width, height, sample, true, 0..height)
     }
 
-    fn make(width: usize, height: usize, sample: usize, scattered: bool) -> Option<Shrink> {
+    /// For rows `rows` of the picture, in order (a band of it, the others' given to other parts): what they make of
+    /// the output, to be [`join`](Shrink::join)ed with the others'.
+    pub(super) fn part(width: usize, height: usize, sample: usize, rows: std::ops::Range<usize>) -> Option<Shrink> {
+        Shrink::make(width, height, sample, false, rows.start.min(height)..rows.end.min(height))
+    }
+
+    fn make(
+        width: usize,
+        height: usize,
+        sample: usize,
+        scattered: bool,
+        rows: std::ops::Range<usize>,
+    ) -> Option<Shrink> {
         let sample = sample.max(1);
         if width == 0 || height == 0 {
             return None;
         }
         let (out_width, out_height) = (width.div_ceil(sample), height.div_ceil(sample));
-        let n = out_width.checked_mul(out_height)?.checked_mul(4)?;
+        // The output rows these rows make all of: from the first that starts with them to the last that ends in them.
+        let out_first = rows.start.div_ceil(sample);
+        let out_end = if rows.end >= height { out_height } else { rows.end / sample };
+        let n = out_width.checked_mul(out_end.saturating_sub(out_first))?.checked_mul(4)?;
         let mut out = Vec::new();
         out.try_reserve_exact(n).ok()?;
         out.resize(n, 0);
         let sums = Sums::new(if scattered { out_width * out_height } else { out_width }, sample)?;
-        Some(Shrink { width, height, sample, out_width, out_height, out, sums, scattered, next: 0 })
+        let next = rows.start;
+        Some(Shrink {
+            width,
+            height,
+            sample,
+            out_width,
+            out_height,
+            out,
+            out_first,
+            sums,
+            scattered,
+            rows,
+            next,
+            edges: Vec::new(),
+        })
     }
 
     /// How many pixels output pixel (`ox`, `oy`) covers.
     fn covered(&self, ox: usize, oy: usize) -> u64 {
-        let s = self.sample;
-        let rows = self.height.min((oy + 1) * s) - oy * s;
-        let columns = self.width.min((ox + 1) * s) - ox * s;
-        (rows * columns) as u64
+        covered(self.width, self.height, self.sample, ox, oy)
     }
 
-    /// Row `y` (the next one: rows come in order) of `width` pixels, or of `pixels.len() / 4` from column `x`:
-    /// a row may come in parts, left to right, the row done with its last pixel.
+    /// The next row (rows come in order) of `width` pixels, or of `pixels.len() / 4` from column `x`: a row may come
+    /// in parts, left to right, the row done with its last pixel.
     pub(super) fn row_part(&mut self, x: usize, pixels: &[u8]) {
         debug_assert!(!self.scattered);
         let y = self.next;
-        if y >= self.height {
+        if y >= self.rows.end {
             return;
         }
         let n = (pixels.len() / 4).min(self.width.saturating_sub(x));
         let s = self.sample;
         if s == 1 {
-            let at = (y * self.width + x) * 4;
+            let at = ((y - self.out_first) * self.width + x) * 4;
             self.out[at..at + n * 4].copy_from_slice(&pixels[..n * 4]);
         } else {
             self.sums.add_row(0, x, &pixels[..n * 4], s);
@@ -409,13 +460,19 @@ impl Shrink {
             return;
         }
         self.next += 1;
-        // The band's last row: its output row.
-        if s > 1 && (self.next.is_multiple_of(s) || self.next == self.height) {
+        // The band's last row (or the part's): its output row, or what this part has of it.
+        if s > 1 && (self.next.is_multiple_of(s) || self.next == self.rows.end) {
             let oy = y / s;
-            for ox in 0..self.out_width {
-                let n = self.covered(ox, oy);
-                let at = (oy * self.out_width + ox) * 4;
-                self.sums.take(ox, n, &mut self.out[at..at + 4]);
+            let whole = oy * s >= self.rows.start && self.height.min((oy + 1) * s) <= self.rows.end;
+            if whole {
+                for ox in 0..self.out_width {
+                    let n = self.covered(ox, oy);
+                    let at = ((oy - self.out_first) * self.out_width + ox) * 4;
+                    self.sums.take(ox, n, &mut self.out[at..at + 4]);
+                }
+            } else {
+                let sums = self.sums.drain(self.out_width);
+                self.edges.push((oy, sums));
             }
         }
     }
@@ -441,14 +498,15 @@ impl Shrink {
         }
     }
 
-    /// Whether every row came (in order).
+    /// Whether every row came (in order; a part's rows).
     pub(super) fn complete(&self) -> bool {
-        self.scattered || self.next >= self.height
+        self.scattered || self.next >= self.rows.end
     }
 
-    /// The output (rows still to come: none, the picture cut short).
+    /// The output (rows still to come: none, the picture cut short). Of all the rows: a part's are
+    /// [`join`](Shrink::join)ed.
     pub(super) fn finish(mut self) -> Option<super::codec::RgbaImage> {
-        if !self.complete() {
+        if !self.complete() || self.rows != (0..self.height) {
             return None;
         }
         if self.scattered && self.sample > 1 {
@@ -462,6 +520,59 @@ impl Shrink {
         }
         Some(super::codec::RgbaImage { width: self.out_width as i32, height: self.out_height as i32, rgba: self.out })
     }
+
+    /// The output of parts that between them had every row once, in order: what one [`Shrink`] given all the rows
+    /// makes, to the bit (the output rows parts share summed from each one's sums). None where a part is missing,
+    /// not complete, or of another picture.
+    pub(super) fn join(parts: Vec<Shrink>) -> Option<super::codec::RgbaImage> {
+        let first = parts.first()?;
+        let (width, height, sample) = (first.width, first.height, first.sample);
+        let (out_width, out_height) = (first.out_width, first.out_height);
+        let mut at = 0;
+        for part in &parts {
+            let same = (part.width, part.height, part.sample) == (width, height, sample);
+            if !same || part.scattered || !part.complete() || part.rows.start != at {
+                return None;
+            }
+            at = part.rows.end;
+        }
+        if at != height {
+            return None;
+        }
+        if parts.len() == 1 {
+            return parts.into_iter().next()?.finish();
+        }
+        let mut out = Vec::new();
+        out.try_reserve_exact(out_width * out_height * 4).ok()?;
+        out.resize(out_width * out_height * 4, 0);
+        // Shared rows' sums, by row (each in a few parts next to each other).
+        let mut shared: Vec<(usize, Vec<u64>)> = Vec::new();
+        for part in parts {
+            let start = part.out_first * out_width * 4;
+            out[start..start + part.out.len()].copy_from_slice(&part.out);
+            for (oy, sums) in part.edges {
+                match shared.iter_mut().rev().find(|(row, _)| *row == oy) {
+                    Some((_, total)) => total.iter_mut().zip(sums).for_each(|(t, s)| *t += s),
+                    None => shared.push((oy, sums)),
+                }
+            }
+        }
+        for (oy, sums) in shared {
+            for (ox, s) in sums.as_chunks::<4>().0.iter().enumerate() {
+                let n = covered(width, height, sample, ox, oy);
+                let at = (oy * out_width + ox) * 4;
+                average(*s, n, &mut out[at..at + 4]);
+            }
+        }
+        Some(super::codec::RgbaImage { width: out_width as i32, height: out_height as i32, rgba: out })
+    }
+}
+
+/// How many pixels of a `width` x `height` picture output pixel (`ox`, `oy`) of its 1/`sample` covers.
+fn covered(width: usize, height: usize, sample: usize, ox: usize, oy: usize) -> u64 {
+    let rows = height.min((oy + 1) * sample) - oy * sample;
+    let columns = width.min((ox + 1) * sample) - ox * sample;
+    (rows * columns) as u64
 }
 
 // ---- An exact size --------------------------------------------------------------------------------------------------

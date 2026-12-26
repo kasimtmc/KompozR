@@ -3,7 +3,8 @@
 //! to the first frame, a frame cut short drawn as far as it goes.
 
 use super::animation::{Disposal, FrameInfo, shown_duration};
-use super::codec::size_ok;
+use super::codec::{RgbaImage, size_ok};
+use super::sample::Shrink;
 
 pub(super) fn is_gif(bytes: &[u8]) -> bool {
     bytes.starts_with(b"GIF87a") || bytes.starts_with(b"GIF89a")
@@ -169,14 +170,7 @@ impl Gif {
         if !size_ok(frame.width as u64, frame.height as u64) {
             return false;
         }
-        // (Colors past the table, or all without one: black.)
-        let mut colors = [[0, 0, 0, 255]; 256];
-        if let Some(p) = frame.palette {
-            let table = &b[p.at..b.len().min(p.at + p.entries * 3)];
-            for (color, rgb) in colors.iter_mut().zip(table.as_chunks::<3>().0) {
-                color[..3].copy_from_slice(rgb);
-            }
-        }
+        let colors = frame.colors(b);
         let canvas_width = self.width as usize;
         let (width, height) = (frame.width as usize, frame.height as usize);
         let (shown_width, shown_height) = (info.width as usize, info.height as usize);
@@ -198,6 +192,88 @@ impl Gif {
             rows.next() && (frame.interlaced || rows.y < shown_height)
         });
         any
+    }
+
+    /// The first frame over transparent (the canvas as it is after it, without the canvas), 1/`sample` the size: as
+    /// [`draw`](Gif::draw) on a transparent canvas then [`scale_down`](super::scale_down) make it, to the bit; but its
+    /// rows scaled down as they are decoded (an interlaced one's summed into the output's pixels as they come), the
+    /// canvas never in memory. None where none of it can be read.
+    pub(super) fn first_frame_sampled(&self, b: &[u8], sample: usize) -> Option<RgbaImage> {
+        let (info, frame) = self.frames.first()?;
+        if !size_ok(frame.width as u64, frame.height as u64) {
+            return None;
+        }
+        let colors = frame.colors(b);
+        let (canvas_width, canvas_height) = (self.width as usize, self.height as usize);
+        let (width, height) = (frame.width as usize, frame.height as usize);
+        let (shown_width, shown_height) = (info.width as usize, info.height as usize);
+        let (left, top) = (info.x as usize, info.y as usize);
+        let mut rows = Rows { height, interlaced: frame.interlaced, pass: 0, y: 0 };
+        let mut x = 0;
+        let mut any = false;
+        if frame.interlaced {
+            // (What isn't drawn is transparent: it adds nothing to the sums.)
+            let mut out = Shrink::scattered(canvas_width, canvas_height, sample)?;
+            decode_lzw(b, frame.at, |index| {
+                any = true;
+                if x < shown_width && rows.y < shown_height && Some(index) != frame.transparent {
+                    out.pixel(left + x, top + rows.y, &colors[index as usize]);
+                }
+                x += 1;
+                if x < width {
+                    return true;
+                }
+                x = 0;
+                rows.next()
+            });
+            return any.then(|| out.finish()).flatten();
+        }
+        let mut out = Shrink::new(canvas_width, canvas_height, sample)?;
+        let mut line = vec![0u8; canvas_width * 4];
+        (0..top).for_each(|_| out.row(&line));
+        let mut done = 0;
+        decode_lzw(b, frame.at, |index| {
+            any = true;
+            if x < shown_width && rows.y < shown_height && Some(index) != frame.transparent {
+                let at = (left + x) * 4;
+                line[at..at + 4].copy_from_slice(&colors[index as usize]);
+            }
+            x += 1;
+            if x < width {
+                return true;
+            }
+            x = 0;
+            if rows.y < shown_height {
+                out.row(&line);
+                line.fill(0);
+                done += 1;
+            }
+            // (Below the canvas nothing shows: the rest needn't be decoded.)
+            rows.next() && rows.y < shown_height
+        });
+        // A row cut short drawn as far as it goes; transparent after it.
+        if x > 0 && done < shown_height {
+            out.row(&line);
+            line.fill(0);
+        }
+        while !out.complete() {
+            out.row(&line);
+        }
+        any.then(|| out.finish()).flatten()
+    }
+}
+
+impl FrameData {
+    /// Its color table's colors (past the table, or all without one: black).
+    fn colors(&self, b: &[u8]) -> [[u8; 4]; 256] {
+        let mut colors = [[0, 0, 0, 255]; 256];
+        if let Some(p) = self.palette {
+            let table = &b[p.at..b.len().min(p.at + p.entries * 3)];
+            for (color, rgb) in colors.iter_mut().zip(table.as_chunks::<3>().0) {
+                color[..3].copy_from_slice(rgb);
+            }
+        }
+        colors
     }
 }
 

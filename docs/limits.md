@@ -223,11 +223,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   filtering rounds per texture: at up to a sixth of the pixels on SwiftShader). A backdrop effect (a blur of what is
   under it) reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap
   scaled down to one tile.
-- An image asked for smaller is scaled down as it is decoded, never held whole: PNG (interlaced too) and WebP (lossy,
-  lossless, with alpha, an animated one's first frame) a row at a time, their pixels those of the whole image averaged
-  to the bit (a 3000 x 2000 one decoded to 1/8 holds 0.7 to 2.2 MB at most instead of 24 MB). JPEGs are where a
-  request or its loader says so (`allowJpegDctScaling(true)`; a progressive one still keeps the coefficients it needs:
-  at 1/2, about 70 MB for 37 MP); else a JPEG, a GIF and a BMP are decoded whole first. An animated WebP's or GIF's
+- An image asked for smaller is scaled down as it is decoded, never held whole: PNG (interlaced too), WebP (lossy,
+  lossless, with alpha, an animated one's first frame), JPEG, GIF (interlaced too, an animated one's first frame) and
+  BMP a row at a time (a JPEG a row of blocks at a time, by each of its threads), their pixels those of the whole image
+  averaged to the bit (a 3000 x 2000 one decoded to 1/8 holds 0.4 to 2.2 MB at most instead of 24 MB). Where a request
+  or its loader says so (`allowJpegDctScaling(true)`) a JPEG is scaled down to 1/8 at most by its inverse DCTs first.
+  A progressive JPEG still keeps the coefficients it needs (at 1/2 by DCT, about 70 MB for 37 MP; all of them
+  without), and one whose components come in scans of their own keeps their samples. An animated WebP's or GIF's
   canvas is held whole while it plays (its frames scaled as they are shown). HEIC and AVIF are decoded smaller by the
   system's decoder (Windows' own scaling, macOS' thumbnails, Android's `inSampleSize`), but HEVC and AV1 decoders
   decode the whole frame inside, so they hold it meanwhile (a 4000 x 3000 HEIC: 158 MiB at most on Windows, whatever

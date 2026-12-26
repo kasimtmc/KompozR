@@ -15,6 +15,7 @@ use super::jpeg_encoder::{
     AC_CHROMINANCE_BITS, AC_CHROMINANCE_VALUES, AC_LUMINANCE_BITS, AC_LUMINANCE_VALUES, DC_CHROMINANCE_BITS,
     DC_LUMINANCE_BITS, DC_VALUES,
 };
+use super::sample::Shrink;
 use bits::{Bits, Huffman, ZIGZAG, find_marker};
 use rows::{Samples, Scratch, Upsampling};
 use std::ops::Range;
@@ -295,9 +296,11 @@ fn stands_alone(code: u8) -> bool {
     matches!(code, 0x01..=0xBF | 0xD0..=0xD8)
 }
 
-/// A JPEG file's bytes decoded, to 1/1, 1/2, 1/4 or 1/8 of its size (rounded up): what `scale` says of its width and
-/// height.
-pub(super) fn decode_jpeg(bytes: &[u8], scale: impl FnOnce(i32, i32) -> usize) -> Option<RgbaImage> {
+/// A JPEG file's bytes decoded to 1/1, 1/2, 1/4 or 1/8 of its size (rounded up) by its inverse DCTs, then to 1/`n`
+/// of that (rounded up again) by averaging: (that scale, `n`) as `scale` says of its width and height. Averaged as
+/// its rows are made (as [`scale_down`](super::super::scale_down) makes them from the whole picture, to the bit): the
+/// whole picture's pixels never held where `n` is above 1.
+pub(super) fn decode_jpeg(bytes: &[u8], scale: impl FnOnce(i32, i32) -> (usize, usize)) -> Option<RgbaImage> {
     if !bytes.starts_with(&[0xFF, 0xD8]) {
         return None;
     }
@@ -305,7 +308,7 @@ pub(super) fn decode_jpeg(bytes: &[u8], scale: impl FnOnce(i32, i32) -> usize) -
     let mut header: Option<Header> = None;
     let mut pos = 2;
     // Up to the first scan.
-    let (frame, scan) = loop {
+    let (frame, scan, then) = loop {
         let code;
         (pos, code) = find_marker(bytes, pos)?;
         if stands_alone(code) {
@@ -320,7 +323,8 @@ pub(super) fn decode_jpeg(bytes: &[u8], scale: impl FnOnce(i32, i32) -> usize) -
             0xD9 => return None,
             0xDA => {
                 let header = header?;
-                let scale = match scale(header.width as i32, header.height as i32) {
+                let (scale, then) = scale(header.width as i32, header.height as i32);
+                let scale = match scale {
                     8.. => 8,
                     4.. => 4,
                     2.. => 2,
@@ -328,15 +332,93 @@ pub(super) fn decode_jpeg(bytes: &[u8], scale: impl FnOnce(i32, i32) -> usize) -
                 };
                 let frame = header.frame(scale, tables.adobe);
                 let scan = Scan::parse(body, &frame)?;
-                break (frame, scan);
+                break (frame, scan, then.max(1));
             }
             _ => tables.read(code, body)?,
         }
     };
     let (width, height) = (frame.out_width, frame.out_height);
+    if then > 1 {
+        let mut out = Output::Shrunk(then, Vec::new());
+        Decoder { bytes, pos, frame, tables }.decode(scan, &mut out)?;
+        let Output::Shrunk(_, parts) = out else { return None };
+        return Shrink::join(parts);
+    }
     let mut rgba = vec![0u8; width * height * 4];
-    Decoder { bytes, pos, frame, tables }.decode(scan, &mut rgba)?;
+    Decoder { bytes, pos, frame, tables }.decode(scan, &mut Output::Pixels(&mut rgba))?;
     Some(RgbaImage { width: width as i32, height: height as i32, rgba })
+}
+
+/// What the pixels made go into.
+enum Output<'o> {
+    /// The picture's rows, all of them.
+    Pixels(&'o mut [u8]),
+    /// A picture 1/`.0` the size, each row summed into it as it comes: the parts the threads' bands made of it.
+    Shrunk(usize, Vec<Shrink>),
+}
+
+impl Output<'_> {
+    /// All the rows written by one `write`.
+    fn all(&mut self, frame: &Frame, write: impl FnOnce(&mut BandRows)) -> Option<()> {
+        match self {
+            Output::Pixels(out) => write(&mut BandRows::Pixels(out, 0)),
+            Output::Shrunk(sample, parts) => {
+                let (w, h) = (frame.out_width, frame.out_height);
+                let mut rows = BandRows::Shrunk(Shrink::part(w, h, *sample, 0..h)?, Vec::new());
+                write(&mut rows);
+                if let BandRows::Shrunk(part, _) = rows {
+                    parts.push(part);
+                }
+            }
+        }
+        Some(())
+    }
+}
+
+/// Where a band's rows of pixels go: into the picture's (its part of them, from its row `.1` on), or summed into a
+/// smaller one as they come (made in `.1` first, a few at a time).
+enum BandRows<'o> {
+    Pixels(&'o mut [u8], usize),
+    Shrunk(Shrink, Vec<u8>),
+}
+
+/// How many rows of pixels are made at a time where they are summed into a smaller picture.
+const SHRUNK_ROWS: usize = 16;
+
+impl BandRows<'_> {
+    /// Rows `rows` of pixels made of `samples`.
+    fn write(&mut self, frame: &Frame, samples: &[Samples; 4], rows: Range<usize>, scratch: &mut Scratch) {
+        let width = frame.out_width * 4;
+        match self {
+            BandRows::Pixels(out, first) => {
+                let part = &mut out[(rows.start - *first) * width..(rows.end - *first) * width];
+                rows::write(frame, samples, rows.start, part, scratch);
+            }
+            BandRows::Shrunk(shrink, room) => {
+                for start in rows.clone().step_by(SHRUNK_ROWS) {
+                    let end = (start + SHRUNK_ROWS).min(rows.end);
+                    room.resize((end - start) * width, 0);
+                    rows::write(frame, samples, start, room, scratch);
+                    room.chunks_exact(width).for_each(|row| shrink.row(row));
+                }
+            }
+        }
+    }
+
+    /// Rows `rows` gray: where the data ended.
+    fn gray(&mut self, frame: &Frame, rows: Range<usize>) {
+        let width = frame.out_width * 4;
+        match self {
+            BandRows::Pixels(out, first) => {
+                out[(rows.start - *first) * width..(rows.end - *first) * width].as_chunks_mut::<4>().0.fill(GRAY);
+            }
+            BandRows::Shrunk(shrink, room) => {
+                room.resize(width, 0);
+                room.as_chunks_mut::<4>().0.fill(GRAY);
+                rows.for_each(|_| shrink.row(room));
+            }
+        }
+    }
 }
 
 struct Decoder<'a> {
@@ -348,7 +430,7 @@ struct Decoder<'a> {
 }
 
 impl Decoder<'_> {
-    fn decode(mut self, scan: Scan, out: &mut [u8]) -> Option<()> {
+    fn decode(mut self, scan: Scan, out: &mut Output) -> Option<()> {
         if self.frame.progressive {
             self.progressive(scan, out)
         } else if scan.components.len() == self.frame.components.len() {
@@ -392,7 +474,7 @@ impl Decoder<'_> {
     }
 
     /// Every component in one scan: pixels made as it is read, a row of units at a time.
-    fn sequential(&self, scan: &Scan, out: &mut [u8]) -> Option<()> {
+    fn sequential(&self, scan: &Scan, out: &mut Output) -> Option<()> {
         let frame = &self.frame;
         let start = Entropy::new(self, scan)?;
         // Threads each start where a row of units starts after a restart marker.
@@ -406,7 +488,7 @@ impl Decoder<'_> {
             if bands.len() > 1
                 && let Some(restarts) = restarts(self.bytes, self.pos, intervals - 1)
             {
-                in_bands(frame, bands, threads, out, |band| {
+                return in_bands(frame, bands, threads, out, |band| {
                     let from = band.from;
                     let mut entropy = start.clone();
                     entropy.units -= from * frame.units_x;
@@ -415,17 +497,17 @@ impl Decoder<'_> {
                     }
                     move |row, buffers: &mut [Vec<u8>; 4]| entropy.units(frame, row, frame.units_x, buffers, (row, 1))
                 });
-                return Some(());
             }
         }
-        let mut entropy = start;
-        let whole = Band { from: 0, rows: 0..frame.units_y };
-        write_band(frame, &whole, out, |row, buffers| entropy.units(frame, row, frame.units_x, buffers, (row, 1)));
-        Some(())
+        let whole = vec![Band { from: 0, rows: 0..frame.units_y }];
+        in_bands(frame, whole, 1, out, |_| {
+            let mut entropy = start.clone();
+            move |row, buffers: &mut [Vec<u8>; 4]| entropy.units(frame, row, frame.units_x, buffers, (row, 1))
+        })
     }
 
     /// Components in scans of their own (or a few together): all of them decoded, then made pixels.
-    fn by_component(mut self, mut scan: Scan, out: &mut [u8]) -> Option<()> {
+    fn by_component(mut self, mut scan: Scan, out: &mut Output) -> Option<()> {
         let size = |c: &Component| c.stride * c.unit_rows * self.frame.units_y;
         let mut planes: [Vec<u8>; 4] = Default::default();
         for (plane, component) in planes.iter_mut().zip(&self.frame.components) {
@@ -456,11 +538,11 @@ impl Decoder<'_> {
             }
         }
         let samples = std::array::from_fn(|i| Samples { data: &planes[i], first: 0, lead: 0 });
-        rows::write(&self.frame, &samples, 0, out, &mut Scratch::default());
-        Some(())
+        let frame = &self.frame;
+        out.all(frame, |rows| rows.write(frame, &samples, 0..frame.out_height, &mut Scratch::default()))
     }
 
-    fn progressive(mut self, mut scan: Scan, out: &mut [u8]) -> Option<()> {
+    fn progressive(mut self, mut scan: Scan, out: &mut Output) -> Option<()> {
         let needed = self.needed_scans(&scan);
         let mut blocks = Coefficients::new(&self.frame, &needed);
         for n in 0..MAX_SCANS {
@@ -505,8 +587,7 @@ impl Decoder<'_> {
                 }
                 false
             }
-        });
-        Some(())
+        })
     }
 
     /// Which scans a progressive file's scaled-down decode needs, from this one on: those of the coefficients it
@@ -854,28 +935,57 @@ fn bands(frame: &Frame, count: usize, aligned: usize, before: usize) -> Vec<Band
         .collect()
 }
 
-/// Every band's pixels written, by so many threads in turn: `reader` gives what decodes a band's rows.
-fn in_bands<F>(frame: &Frame, bands: Vec<Band>, threads: usize, mut out: &mut [u8], reader: impl Fn(&Band) -> F + Sync)
+/// The first row of pixels a band makes, and the row after its last.
+fn band_pixels(frame: &Frame, band: &Band) -> Range<usize> {
+    let waiting = frame.waiting();
+    let first = if band.rows.start == 0 { 0 } else { band.rows.start * frame.unit_height - waiting };
+    let end =
+        if band.rows.end == frame.units_y { frame.out_height } else { band.rows.end * frame.unit_height - waiting };
+    first..end
+}
+
+/// Every band's pixels written, by so many threads in turn: `reader` gives what decodes a band's rows. None where a
+/// smaller picture's parts can't be had.
+fn in_bands<F>(
+    frame: &Frame,
+    bands: Vec<Band>,
+    threads: usize,
+    out: &mut Output,
+    reader: impl Fn(&Band) -> F + Sync,
+) -> Option<()>
 where
     F: FnMut(usize, &mut [Vec<u8>; 4]) -> bool,
 {
-    let end =
-        |rows: usize| if rows == frame.units_y { frame.out_height } else { rows * frame.unit_height - frame.waiting() };
     let threads = threads.min(bands.len());
-    let mut done = 0;
     let mut parts = Vec::new();
-    for band in bands {
-        let end = end(band.rows.end);
-        let part;
-        (part, out) = std::mem::take(&mut out).split_at_mut((end - done) * frame.out_width * 4);
-        done = end;
-        parts.push((band, part));
+    match out {
+        Output::Pixels(out) => {
+            let mut out: &mut [u8] = out;
+            for band in bands {
+                let rows = band_pixels(frame, &band);
+                let part;
+                (part, out) = std::mem::take(&mut out).split_at_mut(rows.len() * frame.out_width * 4);
+                parts.push((band, BandRows::Pixels(part, rows.start)));
+            }
+        }
+        Output::Shrunk(sample, _) => {
+            for band in bands {
+                let rows = band_pixels(frame, &band);
+                let part = Shrink::part(frame.out_width, frame.out_height, *sample, rows)?;
+                parts.push((band, BandRows::Shrunk(part, Vec::new())));
+            }
+        }
     }
-    let parts = Mutex::new(parts.into_iter());
+    let count = parts.len();
+    let parts = Mutex::new(parts.into_iter().enumerate());
     let next = || parts.lock().unwrap_or_else(|e| e.into_inner()).next();
+    let done = Mutex::new(Vec::new());
     let work = || {
-        while let Some((band, part)) = next() {
-            write_band(frame, &band, part, reader(&band));
+        while let Some((i, (band, mut rows))) = next() {
+            write_band(frame, &band, &mut rows, reader(&band));
+            if let BandRows::Shrunk(part, _) = rows {
+                done.lock().unwrap_or_else(|e| e.into_inner()).push((i, part));
+            }
         }
     };
     std::thread::scope(|scope| {
@@ -885,29 +995,38 @@ where
         }
         work();
     });
+    if let Output::Shrunk(_, parts) = out {
+        let mut done = done.into_inner().unwrap_or_else(|e| e.into_inner());
+        if done.len() != count {
+            return None;
+        }
+        done.sort_by_key(|(i, _)| *i);
+        parts.extend(done.into_iter().map(|(_, part)| part));
+    }
+    Some(())
 }
 
 /// A band's pixels written: `read` decodes a row of units into each component's buffer (after its first row, which
 /// is the last one before them) and says if the data has ended: gray from there on.
-fn write_band(frame: &Frame, band: &Band, out: &mut [u8], mut read: impl FnMut(usize, &mut [Vec<u8>; 4]) -> bool) {
+fn write_band(frame: &Frame, band: &Band, out: &mut BandRows, mut read: impl FnMut(usize, &mut [Vec<u8>; 4]) -> bool) {
     let mut buffers: [Vec<u8>; 4] = Default::default();
     for (buffer, component) in buffers.iter_mut().zip(&frame.components) {
         *buffer = vec![128; component.stride * (component.unit_rows + 1)];
     }
     let mut scratch = Scratch::default();
     let waiting = frame.waiting();
-    let first = if band.rows.start == 0 { 0 } else { band.rows.start * frame.unit_height - waiting };
-    let mut done = 0;
+    let pixels = band_pixels(frame, band);
+    let mut done = pixels.start;
     for row in band.from..band.rows.end {
         let ended = read(row, &mut buffers);
         if row >= band.rows.start {
             let ready = (row + 1) * frame.unit_height - if row + 1 == frame.units_y { 0 } else { waiting };
-            let end = ((ready.min(frame.out_height) - first) * frame.out_width * 4).min(out.len());
+            let end = ready.min(pixels.end).max(done);
             let samples = std::array::from_fn(|i| match frame.components.get(i) {
                 Some(component) => Samples { data: &buffers[i], first: row * component.unit_rows, lead: 1 },
                 None => Samples::default(),
             });
-            rows::write(frame, &samples, first + done / (frame.out_width * 4), &mut out[done..end], &mut scratch);
+            out.write(frame, &samples, done..end, &mut scratch);
             done = end;
         }
         if ended {
@@ -917,5 +1036,5 @@ fn write_band(frame: &Frame, band: &Band, out: &mut [u8], mut read: impl FnMut(u
             buffer.copy_within(component.stride * component.unit_rows.., 0);
         }
     }
-    out[done..].as_chunks_mut::<4>().0.fill(GRAY);
+    out.gray(frame, done..pixels.end);
 }
