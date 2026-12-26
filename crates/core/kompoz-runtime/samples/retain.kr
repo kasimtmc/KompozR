@@ -1,0 +1,50 @@
+// Samples of kompoz-runtime's retained values: what retain keeps while its content is away, given back (the same
+// object, not saved and restored) when the content comes back.
+package dev.kompozr.runtime.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+class Player(val track: String) {
+    var playing: Boolean = false
+}
+
+@Sample(LocalRetainedValuesStoreProvider)
+@Kompozable
+fun LocalRetainedValuesStoreProviderSample() {
+    var visible by remember { mutableStateOf(true) }
+    // Made outside the `if`: it lives as long as this composable, and keeps what its content retained while the
+    // content is hidden.
+    val store = retainManagedRetainedValuesStore()
+    Column {
+        Button(onClick = { visible = !visible }) {
+            Text(if (visible) "Hide the player" else "Show the player")
+        }
+        if (visible) {
+            LocalRetainedValuesStoreProvider(store) {
+                // Shown again, the content gets this same player back, not a new one.
+                val player = retain { Player("Intro") }
+                Text("Ready to play ${player.track}")
+            }
+        }
+    }
+}
+
+@Sample(RetainedEffect)
+@Kompozable
+fun RetainedEffectSample() {
+    var track by remember { mutableStateOf("Intro") }
+    // A player per track: another track makes another player.
+    val player = retain(track) { Player(track) }
+    // Started once it is retained and stopped when it is retired: not when its content only goes away for a while
+    // and its store keeps it.
+    RetainedEffect(player) {
+        player.playing = true
+        onRetire { player.playing = false }
+    }
+    Button(onClick = { track = if (track == "Intro") "Outro" else "Intro" }) {
+        Text("Playing ${player.track}")
+    }
+}

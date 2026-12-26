@@ -66,3 +66,8 @@ harness = false
 [[test]]
 name = "state_observer"
 harness = false
+
+# (stage 20) Retained values (Compose runtime-retain).
+[[test]]
+name = "retain"
+harness = false

@@ -316,12 +316,14 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Çalışma zamanı
 
-- `retain { }` (Compose'un saklanan değerleri: kaydedilmeden bir yapılandırma değişikliğinden geçenler) aktarılmadı.
-- Birlikte geçersizleşen kapsamlar, Compose'daki gibi yuva tablosundaki sıralarıyla değil, derinliklerine göre en
-  dıştakinden başlayarak yeniden oluşturulur; oluşturulan şey aynıdır.
 - `Channel.CONFLATED` yok (`Channel(capacity, onBufferOverflow)` var).
-- `compositionLocalOf(policy) { … }` Rust'ta `static` olamaz (ilke işlevleri `const fn` değildir);
-  `compositionLocalOf { … }` olabilir.
+- Hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
+  `RetainedValuesStore` kurmaz: KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), bu
+  yüzden arasında saklanacak bir şey yoktur; kökün deposu unutkan depodur.
+- Kotlin yazımında, `RetainObserver` uygulayan bir değerin `retain { … }`'i geri çağrılarını almaz (bir
+  `RememberObserver`'ın `remember { … }`'i almadığı gibi): `retainObserver { … }` alır (Rust'taki `retain_observer`).
+  Üst düzeyde `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` orada bir iş parçacığı yereli olur,
+  `static` olmaz (Rust'ta olabilir).
 
 ## Gezinme
 
@@ -338,8 +340,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   uygulamanın kendi Android kodunun işidir: `PendingIntent`'i `androidIntentUri`'nin niyetinden (`Intent.parseUri`)
   yapılır. Uygulamanın etkinliğinin, bağlantılarının şeması için bir niyet süzgeci olmalıdır (vitrininkinde `kompoz`
   vardır; `kompoz new --android`'in yaptığında, uygulama kendininkini ekleyene kadar yoktur).
-- Bir `NavType`'ın float ve double bağımsız değişkenleri Java'nın on altılık kayan noktalı sayılarını (`0x1.8p1`)
-  okumaz.
 
 ## Rust yazımı
 

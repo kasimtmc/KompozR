@@ -4,17 +4,18 @@
 
 Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the crates have. Türkçesi: [components.tr.md](components.tr.md).
 
-In all: 345 composables, 257 modifiers, 182 state and effects.
+In all: 347 composables, 257 modifiers, 182 state and effects.
 
 ## runtime
 
-### kompoz-runtime — follows androidx.compose.runtime (+ runtime-saveable)
+### kompoz-runtime — follows androidx.compose.runtime (+ runtime-saveable, runtime-retain)
 
 **Composables**
 
 - *context*: `ReusableContent`, `ReusableContentHost`
 - *local*: `KompozitionLocalProvider`, `KompozitionLocalProviderContext`
 - *remember*: `DisposableEffect`, `SideEffect`
+- *retain*: `LocalRetainedValuesStoreProvider`, `RetainedEffect`
 - *saveable*: `ProvideSaveableStateRegistry`
 
 ### kompoz-coroutines — follows kotlinx.coroutines (Flow, Job, delay)

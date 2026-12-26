@@ -57,21 +57,13 @@ impl SemanticsNode {
         containers: &HashMap<u64, Vec<SemanticsNode>>,
     ) -> Vec<SemanticsNode> {
         let rtl = self.layout_node().layout_direction() == LayoutDirection::Rtl;
-        let mut rows: Vec<(Rect, Vec<SemanticsNode>)> = Vec::new();
-        for (i, node) in list.into_iter().enumerate() {
-            if i == 0 || !placed_entry_row_overlaps(&mut rows, &node) {
-                rows.push((node.bounds_in_window(), vec![node]));
-            }
-        }
-        rows.sort_by(|a, b| cmp_f32(a.0.top, b.0.top).then(cmp_f32(a.0.bottom, b.0.bottom)));
-        let mut out = Vec::new();
-        for (_, mut row) in rows {
-            row.sort_by(|a, b| {
-                let bounds = if rtl { rtl_bounds(a, b) } else { ltr_bounds(a, b) };
-                bounds.then_with(|| z_order(a, b)).then(a.id().cmp(&b.id()))
-            });
-            out.extend(row);
-        }
+        // Each node's bounds in the window worked out once, kept next to it for the grouping and the comparisons
+        // (Compose works them out again in every comparison, a TODO of its SemanticsSort).
+        let placed = list.into_iter().map(|node| {
+            let bounds = node.bounds_in_window();
+            (node, bounds)
+        });
+        let mut out = order_by_geometry(placed, rtl, &|a, b| z_order(a, b).then(a.id().cmp(&b.id())));
         out.sort_by(|a, b| cmp_f32(traversal_index(a), traversal_index(b)));
         let mut i = 0;
         while i < out.len() {
@@ -102,32 +94,52 @@ fn traversal_index(n: &SemanticsNode) -> f32 {
     n.unmerged_config().get_or_else(SemanticsProperties::TraversalIndex, || 0.0)
 }
 
-/// Whether `node` overlaps a row vertically: it joins it, the row's span narrowed to the overlap.
-fn placed_entry_row_overlaps(rows: &mut [(Rect, Vec<SemanticsNode>)], node: &SemanticsNode) -> bool {
-    let bounds = node.bounds_in_window();
-    let (top, bottom) = (bounds.top, bounds.bottom);
-    let entry_empty = top >= bottom;
-    for (rect, nodes) in rows.iter_mut() {
-        let group_empty = rect.top >= rect.bottom;
-        if !entry_empty && !group_empty && top.max(rect.top) < bottom.min(rect.bottom) {
-            *rect = Rect::new(rect.left.max(0.0), rect.top.max(top), rect.right, rect.bottom.min(bottom));
-            nodes.push(node.clone());
-            return true;
+/// `placed` (items and their bounds) grouped into rows of items whose vertical spans overlap (each item joining the
+/// first row it overlaps, whose span narrows to the overlap), rows top to bottom, each row from its start (from the
+/// right if `rtl`) by its items' bounds, then by `tie`: Compose's `sortByGeometryGroupings` before its sort by
+/// traversal index, on bounds worked out once.
+fn order_by_geometry<T>(
+    placed: impl IntoIterator<Item = (T, Rect)>,
+    rtl: bool,
+    tie: &dyn Fn(&T, &T) -> Ordering,
+) -> Vec<T> {
+    let mut rows: Vec<(Rect, Vec<(T, Rect)>)> = Vec::new();
+    for (item, bounds) in placed {
+        match rows.iter_mut().find(|(row, _)| overlaps(row, &bounds)) {
+            Some((row, items)) => {
+                *row = Rect::new(row.left.max(0.0), row.top.max(bounds.top), row.right, row.bottom.min(bounds.bottom));
+                items.push((item, bounds));
+            }
+            None => rows.push((bounds, vec![(item, bounds)])),
         }
     }
-    false
+    rows.sort_by(|a, b| cmp_f32(a.0.top, b.0.top).then(cmp_f32(a.0.bottom, b.0.bottom)));
+    let mut out = Vec::new();
+    for (_, mut row) in rows {
+        row.sort_by(|(a, ab), (b, bb)| {
+            let bounds = if rtl { rtl_bounds(ab, bb) } else { ltr_bounds(ab, bb) };
+            bounds.then_with(|| tie(a, b))
+        });
+        out.extend(row.into_iter().map(|(item, _)| item));
+    }
+    out
 }
 
-fn ltr_bounds(a: &SemanticsNode, b: &SemanticsNode) -> Ordering {
-    let (ab, bb) = (a.bounds_in_window(), b.bounds_in_window());
+/// Whether an entry of `bounds` overlaps a row's span vertically (neither of them empty).
+fn overlaps(row: &Rect, bounds: &Rect) -> bool {
+    let entry_empty = bounds.top >= bounds.bottom;
+    let row_empty = row.top >= row.bottom;
+    !entry_empty && !row_empty && bounds.top.max(row.top) < bounds.bottom.min(row.bottom)
+}
+
+fn ltr_bounds(ab: &Rect, bb: &Rect) -> Ordering {
     cmp_f32(ab.left, bb.left)
         .then(cmp_f32(ab.top, bb.top))
         .then(cmp_f32(ab.bottom, bb.bottom))
         .then(cmp_f32(ab.right, bb.right))
 }
 
-fn rtl_bounds(a: &SemanticsNode, b: &SemanticsNode) -> Ordering {
-    let (ab, bb) = (a.bounds_in_window(), b.bounds_in_window());
+fn rtl_bounds(ab: &Rect, bb: &Rect) -> Ordering {
     cmp_f32(bb.right, ab.right)
         .then(cmp_f32(ab.top, bb.top))
         .then(cmp_f32(ab.bottom, bb.bottom))
@@ -138,4 +150,50 @@ fn rtl_bounds(a: &SemanticsNode, b: &SemanticsNode) -> Ordering {
 fn z_order(a: &SemanticsNode, b: &SemanticsNode) -> Ordering {
     let (a, b) = (a.layout_node(), b.layout_node());
     cmp_f32(a.z_index.get(), b.z_index.get()).then(a.place_order.get().cmp(&b.place_order.get()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::Cell;
+
+    fn rect(left: f32, top: f32, right: f32, bottom: f32) -> Rect {
+        Rect::new(left, top, right, bottom)
+    }
+
+    #[test]
+    fn items_group_in_rows_read_from_the_start_on_their_bounds_given_once() {
+        let placed = vec![
+            ("b", rect(50.0, 0.0, 90.0, 20.0)),
+            ("c", rect(0.0, 30.0, 40.0, 50.0)),
+            ("a", rect(0.0, 5.0, 40.0, 25.0)),
+            ("d", rect(50.0, 30.0, 90.0, 50.0)),
+            // The same bounds as "d": the tie decides.
+            ("e", rect(50.0, 30.0, 90.0, 50.0)),
+            // Empty: a row of its own, read by its top.
+            ("z", rect(0.0, 26.0, 10.0, 26.0)),
+        ];
+        let ties = Cell::new(0);
+        let tie = |a: &&str, b: &&str| {
+            // Only equal bounds reach the tie.
+            assert!(matches!((*a, *b), ("d", "e") | ("e", "d")), "{a} {b}");
+            ties.set(ties.get() + 1);
+            b.cmp(a)
+        };
+        assert_eq!(order_by_geometry(placed.clone(), false, &tie), ["a", "b", "z", "c", "e", "d"]);
+        assert_eq!(order_by_geometry(placed, true, &tie), ["b", "a", "z", "e", "d", "c"]);
+        assert!(ties.get() >= 2);
+    }
+
+    #[test]
+    fn a_row_narrows_to_the_overlap_of_what_joined_it() {
+        // "b" overlaps "a" (0..20 with 15..40) and the row narrows to 15..20; "c" (25..40) overlaps "b" but not
+        // the narrowed row, so it starts its own.
+        let placed = vec![
+            ("a", rect(10.0, 0.0, 20.0, 20.0)),
+            ("b", rect(0.0, 15.0, 5.0, 40.0)),
+            ("c", rect(30.0, 25.0, 40.0, 40.0)),
+        ];
+        assert_eq!(order_by_geometry(placed, false, &|a: &&str, b: &&str| a.cmp(b)), ["b", "a", "c"]);
+    }
 }

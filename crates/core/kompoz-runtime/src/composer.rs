@@ -236,7 +236,6 @@ impl Provided {
 
 struct Group {
     parent: Option<GroupId>,
-    depth: u32,
     /// Its key under the parent (call site and occurrence).
     key: u64,
     /// Children in call order.
@@ -260,10 +259,9 @@ struct Group {
 }
 
 impl Group {
-    fn new(parent: Option<GroupId>, depth: u32, key: u64) -> Group {
+    fn new(parent: Option<GroupId>, key: u64) -> Group {
         Group {
             parent,
-            depth,
             key,
             children: Vec::new(),
             slot: None,

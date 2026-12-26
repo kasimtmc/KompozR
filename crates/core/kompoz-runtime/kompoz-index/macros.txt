@@ -25,6 +25,8 @@ kompoz-runtime/macros kompozable Column rr crates/core/kompoz-runtime/tests/comm
 kompoz-runtime/macros lambdas Column 2/1:content:f0 crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/no_lambda kompozable Column rr crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/no_lambda lambdas Column 2/1:content:f0 crates/core/kompoz-runtime/tests/common/mod.rs
+kompoz-runtime/retain kompozable Column rr crates/core/kompoz-runtime/tests/common/mod.rs
+kompoz-runtime/retain lambdas Column 2/1:content:f0 crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/runtime kompozable Column rr crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/runtime lambdas Column 2/1:content:f0 crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/state_observer kompozable Column rr crates/core/kompoz-runtime/tests/common/mod.rs
@@ -42,6 +44,7 @@ kompoz-runtime/macros kompozable Echo rd crates/core/kompoz-runtime/tests/macros
 kompoz-runtime/macros kompozable Equal rr crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/no_lambda kompozable Field rr crates/core/kompoz-runtime/tests/no_lambda.rs
 kompoz-runtime/no_lambda lambdas Field 2/1:on_change:F1 crates/core/kompoz-runtime/tests/no_lambda.rs
+* super ForgetfulRetainedValuesStore - RetainedValuesStore
 kompoz-runtime/macros kompozable Forwarding rr crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros lambdas Forwarding 2/1:on_click:f0 crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros kompozable GradientCard r crates/core/kompoz-runtime/tests/macros.rs
@@ -84,11 +87,17 @@ kompoz-runtime/macros kompozable Label rdd crates/core/kompoz-runtime/tests/macr
 kompoz-runtime/subcomposition kompozable Label r crates/core/kompoz-runtime/tests/subcomposition.rs
 kompoz-runtime/runtime kompozable LeavesItsBox rrr crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/macros kompozable Local d crates/core/kompoz-runtime/tests/macros.rs
+* kompozable LocalRetainedValuesStoreProvider rr crates/core/kompoz-runtime/src/retain.rs
+* lambdas LocalRetainedValuesStoreProvider 2/1:content:f0 crates/core/kompoz-runtime/src/retain.rs
+* method-lambdas LocalRetainedValuesStoreProvider 2/1:content:f0 crates/core/kompoz-runtime/src/retain.rs RetainedValuesStoreRegistry
+* super ManagedRetainedValuesStore - RetainedValuesStore
 kompoz-runtime/runtime kompozable Middle - crates/core/kompoz-runtime/tests/runtime.rs
 * super MutableSnapshot - Snapshot
 * super MutableState - Saveable
 * super MutableState - StateSource
+kompoz-runtime/runtime kompozable NeverEqualReader - crates/core/kompoz-runtime/tests/runtime.rs
 * super Option - Saveable
+kompoz-runtime/runtime kompozable OrderedReader rr crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/macros super PaddingsHolder - Paddings
 kompoz-runtime/no_lambda kompozable Pair r crates/core/kompoz-runtime/tests/no_lambda.rs
 kompoz-runtime/no_lambda lambdas Pair 1/0:on_pair:F2 crates/core/kompoz-runtime/tests/no_lambda.rs
@@ -107,6 +116,17 @@ kompoz-runtime/runtime lambdas ReadsItsImplCallback 4/0:callback:v0 crates/core/
 kompoz-runtime/no_lambda kompozable Receivers - crates/core/kompoz-runtime/tests/no_lambda.rs
 * super RememberObserver - KtClassOf
 kompoz-runtime/macros kompozable Remembering r crates/core/kompoz-runtime/tests/macros.rs
+* super RetainContentPresenceIndicator - RememberObserver
+* super RetainObserver - KtClassOf
+* kompozable RetainedEffect rr crates/core/kompoz-runtime/src/retain.rs
+* lambdas RetainedEffect 2/1:effect:V0 crates/core/kompoz-runtime/src/retain.rs
+* super RetainedEffectImpl - RetainObserver
+* super RetainedManagedStore - RetainObserver
+* super RetainedRegistry - RetainObserver
+* super RetainedValueHolder - RememberObserver
+* super RetainedValuesStore - KtClassOf
+kompoz-runtime/retain kompozable Retaining r crates/core/kompoz-runtime/tests/retain.rs
+kompoz-runtime/retain kompozable RetainingKeyed rr crates/core/kompoz-runtime/tests/retain.rs
 * kompozable ReusableContent rr crates/core/kompoz-runtime/src/context.rs
 * lambdas ReusableContent 2/1:content:f0 crates/core/kompoz-runtime/src/context.rs
 * kompozable ReusableContentHost rr crates/core/kompoz-runtime/src/context.rs
@@ -144,9 +164,11 @@ kompoz-runtime/macros fn Source rd crates/core/kompoz-runtime/tests/macros.rs dy
 kompoz-runtime/runtime kompozable SpeedReader - crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/runtime kompozable StaticView - crates/core/kompoz-runtime/tests/runtime.rs
 * super String - Saveable
+kompoz-runtime/runtime kompozable StructuralReader - crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/macros kompozable Tagged rdd crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros kompozable Text r crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/no_lambda kompozable Text r crates/core/kompoz-runtime/tests/common/mod.rs
+kompoz-runtime/retain kompozable Text r crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/runtime kompozable Text r crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/state_observer kompozable Text r crates/core/kompoz-runtime/tests/common/mod.rs
 kompoz-runtime/subcomposition kompozable Text r crates/core/kompoz-runtime/tests/common/mod.rs
@@ -165,11 +187,13 @@ kompoz-runtime/no_lambda kompozable Variables - crates/core/kompoz-runtime/tests
 * super Weak - Instance
 kompoz-runtime/macros kompozable WithContent rr crates/core/kompoz-runtime/tests/macros.rs
 kompoz-runtime/macros lambdas WithContent 2/1:content:f0 crates/core/kompoz-runtime/tests/macros.rs
+kompoz-runtime/runtime kompozable WritingReader rr crates/core/kompoz-runtime/tests/runtime.rs
 kompoz-runtime/macros method add rd crates/core/kompoz-runtime/tests/macros.rs Steps
 kompoz-runtime/macros method background rd crates/core/kompoz-runtime/tests/macros.rs Modifier
 * super bool - Saveable
 kompoz-runtime/macros method cell rd crates/core/kompoz-runtime/tests/macros.rs Grid
 * super char - Saveable
+* method-lambdas clear_children 1/0:predicate:v1 crates/core/kompoz-runtime/src/retain.rs RetainedValuesStoreRegistry
 * method-lambdas clear_if 1/0:predicate:v1 crates/core/kompoz-runtime/src/state_observer.rs SnapshotStateObserver
 kompoz-runtime/macros method copy d crates/core/kompoz-runtime/tests/macros.rs Shapes
 kompoz-runtime/macros method copy dddd crates/core/kompoz-runtime/tests/macros.rs Color
@@ -207,6 +231,7 @@ kompoz-runtime/macros method-lambdas of 1/0:make:V0 crates/core/kompoz-runtime/t
 kompoz-runtime/macros method of_static R crates/core/kompoz-runtime/tests/macros.rs Ids
 kompoz-runtime/macros method-lambdas of_static 1/0:make:V0 crates/core/kompoz-runtime/tests/macros.rs Ids
 * lambdas on_dispose 1/0:cleanup:F0 crates/core/kompoz-runtime/src/remember.rs
+* lambdas on_retire 1/0:on_retired_effect:F0 crates/core/kompoz-runtime/src/retain.rs
 * method-lambdas or 1/0:default:v0 crates/core/kompoz-runtime/src/private.rs ArgOr
 kompoz-runtime/macros method padding_sides dddd crates/core/kompoz-runtime/tests/macros.rs Modifier as LayoutModifiers
 * method-lambdas peek_with 1/0:f:v1 crates/core/kompoz-runtime/src/state.rs MutableState
@@ -230,7 +255,11 @@ kompoz-runtime/macros method refilled d crates/core/kompoz-runtime/tests/macros.
 * lambdas remember_saveable_with 2/1:init:v0 crates/core/kompoz-runtime/src/saveable.rs
 * lambdas restartable 3/2:body:F1 crates/core/kompoz-runtime/src/remember.rs
 * method-lambdas resume 1/0:should_pause:V0 crates/core/kompoz-runtime/src/context.rs PausedComposition
+* lambdas retain 1/0:calculation:v0 crates/core/kompoz-runtime/src/retain.rs
 * method-lambdas retain 1/0:keep:v1 crates/core/kompoz-runtime/src/collections.rs SnapshotStateList
+* lambdas retain_keyed 2/1:calculation:v0 crates/core/kompoz-runtime/src/retain.rs
+* lambdas retain_observer 1/0:calculation:v0 crates/core/kompoz-runtime/src/retain.rs
+* lambdas retain_observer_keyed 2/1:calculation:v0 crates/core/kompoz-runtime/src/retain.rs
 kompoz-runtime/macros fn scaled rdd crates/core/kompoz-runtime/tests/macros.rs
 * lambdas scoped 1/0:content:F0 crates/core/kompoz-runtime/src/remember.rs
 * method-lambdas set_content 1/0:content:F0 crates/core/kompoz-runtime/src/composer/composition.rs Composition

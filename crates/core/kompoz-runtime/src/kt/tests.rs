@@ -214,6 +214,39 @@ fn numbers_from_text() {
 }
 
 #[test]
+fn hexadecimal_floats_from_text_as_java_reads_them() {
+    assert_eq!("0x1.8p1".to_double(), 3.0);
+    assert_eq!("0x1.8p1".to_float(), 3.0);
+    assert_eq!(" 0X1P-2d ".to_double(), 0.25);
+    assert_eq!("-0x.8p0".to_double(), -0.5);
+    assert_eq!("+0x10p+0f".to_float(), 16.0);
+    assert_eq!("0xA.8p0".to_double(), 10.5);
+    assert_eq!("0x0p0".to_double(), 0.0);
+    assert_eq!("-0x0.0p0".to_double().to_bits(), (-0.0f64).to_bits());
+    // The range's ends: the largest, past it infinity, the smallest subnormal, under half of it zero.
+    assert_eq!("0x1.fffffffffffffp1023".to_double(), f64::MAX);
+    assert_eq!("0x1p1024".to_double(), f64::INFINITY);
+    assert_eq!("0x1p-1074".to_double(), f64::from_bits(1));
+    assert_eq!("0x1p-1075".to_double(), 0.0);
+    assert_eq!("0x1.8p-1075".to_double(), f64::from_bits(1));
+    assert_eq!("0x1p-149".to_float(), f32::from_bits(1));
+    assert_eq!("0x1p128".to_float(), f32::INFINITY);
+    assert_eq!("0x1.fffffep127".to_float(), f32::MAX);
+    // One rounding, to the nearest, ties to even, a float's own (not through a double).
+    assert_eq!("0x1.fffffffffp0".to_double(), 1.0 + (2f64.powi(36) - 1.0) / 2f64.powi(36));
+    assert_eq!("0x1.fffffffffp0".to_float(), 2.0);
+    assert_eq!("0x1.000001p0".to_float(), 1.0);
+    assert_eq!("0x1.000003p0".to_float(), 1.0 + 2f32.powi(-22));
+    assert_eq!("0x1.0000010000000000000001p0".to_float(), 1.0 + 2f32.powi(-23));
+    assert_eq!("0x100000000000000000000p0".to_double(), 2f64.powi(80));
+    // Not numbers: no binary exponent, no digits, anything after it, a second sign.
+    for s in ["0x1.8", "0xp1", "0x.p1", "0x1.8p", "0x1.8p1x", "0x", "0x1.8pf", "0x1g", "+-1", "--0x1p0", "0x1p1.5"] {
+        assert_eq!(s.to_double_or_null(), None, "{s}");
+        assert_eq!(s.to_float_or_null(), None, "{s}");
+    }
+}
+
+#[test]
 fn string_format_as_java() {
     let args: [&dyn KtToString; 4] = [&1.25f32, &7, &"ab", &255];
     assert_eq!("%.1f km · %03d dk · %-4s| · %x".format(&args), "1.3 km · 007 dk · ab  | · ff");

@@ -199,3 +199,7 @@ pub fn Stopwatch() {
 ```
 
 The rest of Compose's runtime is there with Compose's names: `DisposableEffect`, `SideEffect`, `rememberCoroutineScope`, `produceState`, `snapshotFlow`, `rememberUpdatedState`, `CompositionLocal`s, `mutableStateListOf` and `mutableStateMapOf`, `key`, `movableContentOf`. Coroutines are Rust's `async`: `Flow`, `StateFlow`, `SharedFlow`, `Channel`, `Job`, `withTimeout`, `collectAsState`.
+
+## Retained values
+
+`retain { … }` keeps a value as `remember` does, and also while the content that called it is away, if the `RetainedValuesStore` it was retained in is retaining then: when the content comes back, it gets the same object back (not saved and restored, as `rememberSaveable` does), so a player, a cache or a connection lives on while its screen is hidden. Where nothing installed a store, the store is the forgetful one and `retain` is a `remember`. `retainManagedRetainedValuesStore()` with `LocalRetainedValuesStoreProvider(store) { … }` keeps what the content retained while it is gone; `retainRetainedValuesStoreRegistry()` keeps a store per key (`registry.LocalRetainedValuesStoreProvider(key) { … }`) for pages or tabs that come and go. `RetainedEffect(key) { …; onRetire { … } }` runs when its value is retained and cleans up when it is retired, not when its content only leaves for a while. In Rust a value that wants `RetainObserver`'s callbacks is retained with `retain_observer` (in Kotlin's syntax `retainObserver`), and `retain(keys) { … }` is `retain_keyed`.

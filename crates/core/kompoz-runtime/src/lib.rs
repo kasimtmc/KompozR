@@ -40,6 +40,7 @@ mod movable;
 mod private;
 mod read;
 mod remember;
+mod retain;
 mod saveable;
 mod saved_value;
 mod serialization;
@@ -91,6 +92,13 @@ pub use remember::{
     DisposableEffect, DisposableEffectResult, Memoized, SideEffect, current_composite_key_hash, emit, frame_time_nanos,
     group, in_composition, key, on_dispose, remember, remember_keyed, remember_observer, remember_observer_keyed,
     request_frame, request_frame_at, restartable, scoped,
+};
+pub use retain::{
+    ForgetfulRetainedValuesStore, LocalRetainedValuesStore, LocalRetainedValuesStoreProvider,
+    ManagedRetainedValuesStore, RetainKey, RetainObserver, RetainedEffect, RetainedEffectResult, RetainedValue,
+    RetainedValuesStore, RetainedValuesStoreRegistry, on_retire, retain, retain_keyed,
+    retain_managed_retained_values_store, retain_observer, retain_observer_keyed,
+    retain_retained_values_store_registry,
 };
 pub use saveable::{
     LocalSaveableStateRegistry, ProvideSaveableStateRegistry, SaveableStateHolder, SaveableStateRegistry,

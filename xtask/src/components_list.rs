@@ -26,7 +26,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
     (
         "runtime",
         &[
-            ("kompoz_runtime", "androidx.compose.runtime (+ runtime-saveable)"),
+            ("kompoz_runtime", "androidx.compose.runtime (+ runtime-saveable, runtime-retain)"),
             ("kompoz_coroutines", "kotlinx.coroutines (Flow, Job, delay)"),
         ],
     ),
