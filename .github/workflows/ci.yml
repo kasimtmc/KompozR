@@ -1668,11 +1668,6 @@ jobs:
         with:
           mesa-dist-win: ${{ env.MESA_DIST_WIN }}
           vulkan-sdk: ${{ env.VULKAN_SDK }}
-      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
-      # xtask/kompoz-tool.toml pins.
-      - name: The kompoz tool
-        if: success() || failure()
-        run: cargo xtask tool install
       # The showcase as an app ships it, run from its folder on the lavapipe it ships: the shot it takes, the log
       # telling where the driver came from (handed to the loader directly: the runner's process is elevated).
       - name: The showcase packaged for Windows and run from its folder on its own lavapipe
@@ -2082,6 +2077,11 @@ jobs:
           else
             cargo xtask web-gpu-test
           fi
+      # (stage 20) The kompoz tool, at the revision xtask/kompoz-tool.toml pins: it builds the apps' pages the web
+      # checks below serve (`kompoz web build`), and `cargo xtask package|windows-dist|web serve|new` run it.
+      - name: The kompoz tool
+        if: success() || failure()
+        run: cargo xtask tool install
       - name: The apps in ${{ matrix.browser }}
         run: cargo xtask web test ${{ matrix.browser == 'firefox' && '--firefox' || '' }}
       # (the WebView's engine on the web, an iframe over the canvas: examples/webview's check, its log's verdict)

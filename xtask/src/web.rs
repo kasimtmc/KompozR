@@ -1,13 +1,13 @@
 //! `cargo xtask web test|webview-check|media-check|notifications-check`: KompozR's apps checked on the web. (`cargo
 //! xtask web build|serve` are the kompoz tool's `kompoz web build|serve`: tool.rs.)
 //!
-//! The apps are built for the web as the tool builds them (wasm32-unknown-unknown on the web's pinned nightly, std
-//! rebuilt with unwinding, as `cargo check-web`) and put with their page into target/web/<app>/: index.html and
-//! app.js (kompoz-platform's web/page), the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js,
-//! kompoz-platform's web.js as platform.js), app.wasm, and the JavaScript of the KompozR libraries the app links
-//! (each library's module, `<crate>.js`, listed in libraries.js, which app.js loads: [`web_libraries`]); with
-//! threads (stage 18) also the threaded decoding module, decoder-threads.wasm (kompoz-web-decoder built with shared
-//! memory, in target/wasm-threads), served cross-origin isolated.
+//! The apps are built for the web by the tool (`kompoz web build`, [`build_dist`]: one implementation of the page,
+//! the tool's) and put with their page into target/web/<app>/: index.html and app.js (kompoz-platform's web/page),
+//! the glue's JavaScript (kompoz-web's kompoz.js, kompoz-gpu's webgpu.js, kompoz-platform's web.js as platform.js),
+//! app.wasm, and the JavaScript of the KompozR libraries the app links (each library's module, `<crate>.js`, listed
+//! in libraries.js, which app.js loads); with threads (stage 18) also the threaded decoding module,
+//! decoder-threads.wasm (kompoz-web-decoder built with shared memory and the codecs the app links, in
+//! target/wasm-threads), served cross-origin isolated.
 //!
 //! - `test [--firefox|--webkit] [--gpu] [--release] [apps…]`: the Counter and the showcase (or those named) run by
 //!   scripts in a headless browser — Chrome on SwiftShader's WebGPU (with `--gpu` on the machine's GPU), Firefox with
@@ -41,8 +41,7 @@
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEBKIT, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as
 //! `web-gpu-test` reads them. Nothing is downloaded: the browsers are the machine's.
 
-use crate::web_gpu_test::{Browser, BrowserLanguages, json_string, percent_decoded, percent_encoded, web_toolchain};
-use kompoz_api_index::linked::{Graph, Linked, WEB_TARGET};
+use crate::web_gpu_test::{Browser, BrowserLanguages, json_string, percent_decoded, percent_encoded};
 use kompoz_api_index::png::{self, Picture};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -59,13 +58,11 @@ pub(crate) struct WebApp {
     pub name: String,
     pub package: String,
     pub binary: String,
-    /// Its manifest where it isn't a package of KompozR's workspace (`cargo xtask package web --manifest-path`).
-    pub manifest: Option<PathBuf>,
 }
 
 pub(crate) fn app_of(name: &str) -> WebApp {
     let (package, binary) = name.split_once(':').unwrap_or((name, name));
-    WebApp { name: package.to_string(), package: package.to_string(), binary: binary.to_string(), manifest: None }
+    WebApp { name: package.to_string(), package: package.to_string(), binary: binary.to_string() }
 }
 
 pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
@@ -81,36 +78,6 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
                   notifications-check [--firefox|--webkit]"
             .into()),
     }
-}
-
-/// The app built for the web; its module's path.
-pub(crate) fn build_wasm(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
-    let toolchain = web_toolchain();
-    let mut cargo = Command::new("cargo");
-    cargo
-        .current_dir(app.manifest.as_deref().and_then(Path::parent).unwrap_or(workspace))
-        .env_remove("RUSTUP_TOOLCHAIN")
-        .env_remove("CARGO")
-        // (No debug info: a module's size is limited, the showcase's with it is over a gigabyte.)
-        .env("CARGO_PROFILE_DEV_DEBUG", "false")
-        .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
-        // (A release module without its functions' names either — the `name` section, a quarter of the showcase's
-        // module, which only a stack trace reads: `wasm-function[…]` there instead —; a debug build's keeps them.)
-        .env("CARGO_PROFILE_RELEASE_STRIP", "symbols")
-        .arg(format!("+{toolchain}"))
-        .args(["build", "-p", &app.package, "--bin", &app.binary, "--message-format=json-render-diagnostics"])
-        .args(["--target", "wasm32-unknown-unknown", "-Zbuild-std=std,panic_unwind", "--config"])
-        .arg("target.wasm32-unknown-unknown.rustflags = ['-Cpanic=unwind', '-Cllvm-args=-wasm-use-legacy-eh=false']")
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit());
-    if release {
-        cargo.arg("--release");
-    }
-    if let Some(manifest) = &app.manifest {
-        cargo.arg("--manifest-path").arg(manifest);
-    }
-    println!("web: building {} for the web ({toolchain})", app.name);
-    artifact(cargo, "web: the web build")
 }
 
 /// The app built natively; its program's path.
@@ -147,190 +114,24 @@ pub(crate) fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String
     built.ok_or_else(|| format!("{what}: cargo named no program"))
 }
 
-/// The page's files, with the module: target/web/<app>/.
-pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool) -> Result<PathBuf, String> {
-    let wasm = build_wasm(workspace, app, release)?;
-    let dist = workspace.join("target").join("web").join(&app.name);
-    put_page(workspace, app, &wasm, &dist)?;
-    Ok(dist)
-}
-
-/// (stage 18) How the threaded decoding module is built: wasm32 with shared memory (`atomics`, `bulk-memory`; the
-/// memory imported, shared, at most 2 GiB) — std rebuilt with it —, and what each thread's Worker sets exported (its
-/// stack pointer, its thread-locals' initialization and their size and alignment).
-const THREADS_RUSTFLAGS: [&str; 10] = [
-    "-Cpanic=unwind",
-    "-Cllvm-args=-wasm-use-legacy-eh=false",
-    "-Ctarget-feature=+atomics,+bulk-memory,+mutable-globals",
-    "-Clink-arg=--shared-memory",
-    "-Clink-arg=--import-memory",
-    "-Clink-arg=--max-memory=2147483648",
-    "-Clink-arg=--export=__stack_pointer",
-    "-Clink-arg=--export=__wasm_init_tls",
-    "-Clink-arg=--export=__tls_size",
-    "-Clink-arg=--export=__tls_align",
-];
-
-/// The flags the threaded module is built with: those of `RUSTFLAGS` (a CI's `-D warnings`), then its own. (Given
-/// as `CARGO_ENCODED_RUSTFLAGS`: a `RUSTFLAGS` set replaces a configuration's `target.….rustflags` altogether — the
-/// module was then built without shared memory.)
-fn threads_rustflags(rustflags: Option<&str>) -> String {
-    let mut flags: Vec<&str> = rustflags.map(|f| f.split_whitespace().collect()).unwrap_or_default();
-    flags.extend(THREADS_RUSTFLAGS);
-    flags.join("\x1f")
-}
-
-/// (stage 18) With `threads`, the threaded decoding module (kompoz-web-decoder, built with shared memory in
-/// target/wasm-threads: its own std) put into `dist` as decoder-threads.wasm, which a cross-origin isolated page's
-/// decoding worker loads; without, one an earlier build put there taken away. (stage 20) The module has the codec
-/// libraries `app` links (kompoz-web-decoder's features of their names): the codecs the app's own module has.
-pub(crate) fn put_threads(
-    workspace: &Path,
-    app: &WebApp,
-    dist: &Path,
-    release: bool,
-    threads: bool,
-) -> Result<(), String> {
-    let to = dist.join("decoder-threads.wasm");
-    if !threads {
-        let _ = std::fs::remove_file(&to);
-        return Ok(());
-    }
-    let codecs = codec_libraries(&linked(workspace, app)?);
-    let toolchain = web_toolchain();
-    let target_dir = workspace.join("target/wasm-threads");
-    let mut cargo = Command::new("cargo");
-    cargo
-        .current_dir(workspace)
-        .env_remove("RUSTUP_TOOLCHAIN")
-        .env_remove("CARGO")
-        .env("CARGO_PROFILE_DEV_DEBUG", "false")
-        .env("CARGO_PROFILE_RELEASE_DEBUG", "false")
-        .env_remove("RUSTFLAGS")
-        .env("CARGO_ENCODED_RUSTFLAGS", threads_rustflags(std::env::var("RUSTFLAGS").ok().as_deref()))
-        .arg(format!("+{toolchain}"))
-        .args(["build", "-p", "kompoz-web-decoder", "--lib", "--target", "wasm32-unknown-unknown"])
-        .args(["-Zbuild-std=std,panic_unwind", "--target-dir"])
-        .arg(&target_dir);
-    if !codecs.is_empty() {
-        cargo.args(["--features", &codecs.join(",")]);
-    }
+/// The page's files, with the module, as the kompoz tool puts them (`kompoz web build`, tool.rs: one implementation of
+/// the page, the tool's): `<target dir>/web/<app>/`; with `threads` also the threaded decoding module.
+pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool, threads: bool) -> Result<PathBuf, String> {
+    let named = format!("{}:{}", app.package, app.binary);
+    let mut args = vec!["build", "-p", &named];
     if release {
-        cargo.arg("--release");
+        args.push("--release");
     }
-    println!("web: building the threaded decoding module ({toolchain}; codecs: {})", codecs.join(", "));
-    let status = cargo.status().map_err(|e| format!("cargo: {e}"))?;
-    if !status.success() {
-        return Err("web: the threaded decoding module's build failed".into());
+    if threads {
+        args.push("--threads");
     }
-    let built = target_dir
-        .join("wasm32-unknown-unknown")
-        .join(if release { "release" } else { "debug" })
-        .join("kompoz_web_decoder.wasm");
-    std::fs::copy(&built, &to).map_err(|e| format!("{}: {e}", built.display()))?;
-    Ok(())
-}
-
-/// (stage 20) The codec libraries among an app's crates (`kompoz-media-codec-<family>`, not the codecs' contract):
-/// the features of kompoz-web-decoder of their names.
-fn codec_libraries(linked: &Linked) -> Vec<String> {
-    let mut out: Vec<String> = linked
-        .crates
-        .iter()
-        .map(|c| c.name.replace('_', "-"))
-        .filter(|n| n.starts_with("kompoz-media-codec-"))
-        .collect();
-    out.sort();
-    out.dedup();
-    out
-}
-
-/// The page's files and the module `wasm` of `app` put into `dist`: everything the page is, served from one folder —
-/// the core's (index.html, app.js, the glue, platform.js) and the JavaScript of the KompozR libraries the app links
-/// (stage 20: [`web_libraries`]), listed in libraries.js, which app.js loads.
-pub(crate) fn put_page(workspace: &Path, app: &WebApp, wasm: &Path, dist: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(dist).map_err(|e| format!("{}: {e}", dist.display()))?;
-    let page = workspace.join("crates/core/kompoz-platform/src/web/page");
-    for (from, to) in [
-        (page.join("index.html"), "index.html"),
-        (page.join("app.js"), "app.js"),
-        (workspace.join("crates/core/kompoz-web/js/kompoz.js"), "kompoz.js"),
-        (workspace.join("crates/core/kompoz-gpu/src/device/webgpu/webgpu.js"), "webgpu.js"),
-        (workspace.join("crates/core/kompoz-platform/src/web/web.js"), "platform.js"),
-        (wasm.to_path_buf(), "app.wasm"),
-    ] {
-        std::fs::copy(&from, dist.join(to)).map_err(|e| format!("{}: {e}", from.display()))?;
+    crate::tool::run(workspace, "web", &args)?;
+    let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| workspace.join("target"));
+    let dist = target.join("web").join(&app.name);
+    if !dist.join("app.wasm").is_file() {
+        return Err(format!("web: the kompoz tool put no page into {}", dist.display()));
     }
-    let libraries = web_libraries(workspace, app)?;
-    for library in &libraries {
-        for (from, to) in std::iter::once((&library.module, library.module_name())).chain(
-            library
-                .files
-                .iter()
-                .map(|f| (f, f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())),
-        ) {
-            std::fs::copy(from, dist.join(&to)).map_err(|e| format!("{}: {e}", from.display()))?;
-        }
-    }
-    let list = libraries_js(&libraries);
-    std::fs::write(dist.join("libraries.js"), list).map_err(|e| format!("{}: {e}", dist.display()))?;
-    Ok(())
-}
-
-/// A KompozR library's JavaScript on the web (its manifest's `[package.metadata.kompoz.web]`): its module (`module`,
-/// a part of the page's glue: its `imports(glue)` the module's imports of its own) and the files served beside it
-/// (`files`: a worker's script, …).
-#[derive(Debug, PartialEq)]
-pub(crate) struct WebLibrary {
-    pub crate_name: String,
-    pub module: PathBuf,
-    pub files: Vec<PathBuf>,
-}
-
-impl WebLibrary {
-    /// The name its module is served by: `<crate>.js`.
-    fn module_name(&self) -> String {
-        format!("{}.js", self.crate_name)
-    }
-}
-
-/// The KompozR libraries with JavaScript of their own among what `app` links on the web: its crates for
-/// wasm32-unknown-unknown (kompoz-api-index's `linked`, the kompoz tool's reading too: its own graph, its features as
-/// its manifest enables them), each whose manifest names a web module, in the order the graph meets them (a library
-/// before those it links).
-pub(crate) fn web_libraries(workspace: &Path, app: &WebApp) -> Result<Vec<WebLibrary>, String> {
-    Ok(web_libraries_of(&linked(workspace, app)?))
-}
-
-/// The crates `app` links on the web, their libraries by the checkout's table.
-fn linked(workspace: &Path, app: &WebApp) -> Result<Linked, String> {
-    Graph::of(workspace, app.manifest.as_deref(), &app.package, WEB_TARGET)?
-        .linked(&crate::libraries::table(workspace)?)
-}
-
-/// [`web_libraries`] of the app's crates.
-pub(crate) fn web_libraries_of(linked: &Linked) -> Vec<WebLibrary> {
-    linked
-        .crates
-        .iter()
-        .filter_map(|c| {
-            Some(WebLibrary { crate_name: c.name.clone(), module: c.web_module.clone()?, files: c.web_files.clone() })
-        })
-        .collect()
-}
-
-/// libraries.js: the page's list of the libraries' modules (app.js adds each one's `imports` to the glue's parts).
-pub(crate) fn libraries_js(libraries: &[WebLibrary]) -> String {
-    let mut out = String::from(
-        "// The KompozR libraries' JavaScript the app links (written by `cargo xtask web`: each library's module, a part\n\
-         // of the page's glue).\n",
-    );
-    for (i, l) in libraries.iter().enumerate() {
-        out.push_str(&format!("import * as library{i} from \"./{}\";\n", l.module_name()));
-    }
-    let names: Vec<String> = (0..libraries.len()).map(|i| format!("library{i}")).collect();
-    out.push_str(&format!("export const libraries = [{}];\n", names.join(", ")));
-    out
+    Ok(dist)
 }
 
 /// What the page sends.
@@ -1101,10 +902,9 @@ fn watch_page(
 /// the display said to be HDR, KOMPOZ_HDR=1: the canvas HDR while the HDR clip's frame shows).
 fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool) -> Result<(), String> {
     let app = app_of("showcase");
-    let dist = build_dist(workspace, &app, release)?;
-    // (stage 18) The threaded decoding module and the decoding benchmark's page (xtask/web-bench), for the pass on a
-    // cross-origin isolated page
-    put_threads(workspace, &app, &dist, release, true)?;
+    // (stage 18) With the threaded decoding module, and the decoding benchmark's page (xtask/web-bench), for the pass
+    // on a cross-origin isolated page
+    let dist = build_dist(workspace, &app, release, true)?;
     for (name, text) in [
         ("decode-bench.html", include_str!("../web-bench/decode-bench.html")),
         ("decode-bench.js", include_str!("../web-bench/decode-bench.js")),
@@ -1640,7 +1440,7 @@ fn html_escaped(s: &str) -> String {
 /// (`KOMPOZ_WEBVIEW_CHECK=1`) in a headless browser: its log followed to its verdict and its end.
 fn webview_check(workspace: &Path, engine: Browser, release: bool) -> Result<(), String> {
     let app = app_of("webview");
-    let dist = build_dist(workspace, &app, release)?;
+    let dist = build_dist(workspace, &app, release, false)?;
     let dir = workspace.join("target/web-test/webview-check");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -1827,7 +1627,7 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
         failures.push(why);
     }
     for run in runs(workspace, names)? {
-        let dist = build_dist(workspace, &run.app, release)?;
+        let dist = build_dist(workspace, &run.app, release, false)?;
         let out = workspace.join("target").join("web-test").join(&run.app.name);
         let (native, web) = (out.join("native"), out.join("web"));
         // (a run without shots has nothing to compare: no native run — the session's)
@@ -1852,52 +1652,7 @@ fn test(workspace: &Path, args: &[&str], names: &[&str], release: bool) -> Resul
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn the_page_loads_the_linked_libraries_javascript() {
-        // (the app's graph as `cargo tree` lists it: a dev-dependency's crate, kompoz-test, isn't there)
-        let metadata = kompoz_api_index::json::parse(
-            r#"{"packages":[
-                {"id":"app 0.1","name":"app","version":"0.1.0","manifest_path":"/w/app/Cargo.toml","metadata":null},
-                {"id":"media 0.1","name":"kompoz-media","version":"0.1.0","manifest_path":"/w/media/Cargo.toml",
-                 "metadata":{"kompoz":{"web":{"module":"src/web/media.js","files":["src/web/decoder-worker.js"]}}}},
-                {"id":"session 0.1","name":"kompoz-media-session","version":"0.1.0",
-                 "manifest_path":"/w/session/Cargo.toml","metadata":{"kompoz":{"web":{"module":"src/web/session.js"}}}},
-                {"id":"test 0.1","name":"kompoz-test","version":"0.1.0","manifest_path":"/w/test/Cargo.toml",
-                 "metadata":{"kompoz":{"web":{"module":"t.js"}}}},
-                {"id":"core 0.1","name":"kompoz-platform","version":"0.1.0","manifest_path":"/w/core/Cargo.toml",
-                 "metadata":null}]}"#,
-        )
-        .unwrap();
-        let tree = "app v0.1.0 (/w/app)\nkompoz-media v0.1.0 (/w/media)\nkompoz-media-session v0.1.0 (/w/session)\n\
-                    kompoz-platform v0.1.0 (/w/core)\nkompoz-platform v0.1.0 (/w/core) (*)\n";
-        let linked = kompoz_api_index::linked::linked_of(&metadata, tree, &crate::libraries::Table::default());
-        let found = super::web_libraries_of(&linked);
-        // (linked through another library too; a dev-dependency's not)
-        assert_eq!(
-            found,
-            [
-                super::WebLibrary {
-                    crate_name: "kompoz-media".into(),
-                    module: "/w/media/src/web/media.js".into(),
-                    files: vec!["/w/media/src/web/decoder-worker.js".into()],
-                },
-                super::WebLibrary {
-                    crate_name: "kompoz-media-session".into(),
-                    module: "/w/session/src/web/session.js".into(),
-                    files: vec![],
-                },
-            ]
-        );
-        assert_eq!(
-            super::libraries_js(&found).lines().skip(2).collect::<Vec<_>>(),
-            [
-                r#"import * as library0 from "./kompoz-media.js";"#,
-                r#"import * as library1 from "./kompoz-media-session.js";"#,
-                "export const libraries = [library0, library1];",
-            ]
-        );
-        assert!(super::web_libraries_of(&Linked::default()).is_empty());
-    }
+    use kompoz_api_index::linked::{Graph, Linked, WEB_TARGET};
 
     /// The real examples' graphs for the web (`cargo tree`, `cargo metadata`: offline where cargo is), their
     /// libraries by the checkout's table: the counter (the core's crates alone: no library's JavaScript) and the
@@ -1905,11 +1660,15 @@ mod tests {
     #[test]
     fn the_examples_get_the_javascript_of_what_they_added() {
         let root = crate::workspace();
-        let counter = linked(&root, &app_of("counter")).unwrap();
+        let table = crate::libraries::table(&root).unwrap();
+        let linked = |app: &str| Graph::of(&root, None, app, WEB_TARGET).unwrap().linked(&table).unwrap();
+        let with_javascript = |linked: &Linked| -> std::collections::BTreeSet<String> {
+            linked.crates.iter().filter(|c| c.web_module.is_some()).map(|c| c.name.clone()).collect()
+        };
+        let counter = linked("counter");
         assert_eq!(counter.libraries(), std::collections::BTreeSet::from(["core"]), "{:?}", counter.crates);
-        assert!(web_libraries_of(&counter).is_empty(), "{:?}", counter.crates);
-        let showcase = web_libraries(&root, &app_of("showcase")).unwrap();
-        let modules: std::collections::BTreeSet<&str> = showcase.iter().map(|l| l.crate_name.as_str()).collect();
+        assert!(with_javascript(&counter).is_empty(), "{:?}", counter.crates);
+        let modules = with_javascript(&linked("showcase"));
         let declared: std::collections::BTreeSet<String> = crate::crate_dirs(&root)
             .unwrap()
             .into_iter()
@@ -1918,20 +1677,9 @@ mod tests {
             })
             .map(|d| d.file_name().unwrap().to_string_lossy().into_owned())
             .collect();
-        assert_eq!(modules, declared.iter().map(String::as_str).collect());
+        assert_eq!(modules, declared);
     }
     use super::*;
-
-    #[test]
-    fn the_threaded_module_keeps_its_shared_memory_under_a_ci_s_rustflags() {
-        // (a CI's RUSTFLAGS kept, the module's own after them: a RUSTFLAGS would replace a configuration's)
-        let flags = threads_rustflags(Some("-D warnings"));
-        let flags: Vec<&str> = flags.split('\x1f').collect();
-        assert_eq!(&flags[..2], ["-D", "warnings"]);
-        assert!(flags.contains(&"-Clink-arg=--shared-memory") && flags.contains(&"-Clink-arg=--import-memory"));
-        assert_eq!(threads_rustflags(None).split('\x1f').count(), THREADS_RUSTFLAGS.len());
-        assert_eq!(threads_rustflags(Some("  ")).split('\x1f').count(), THREADS_RUSTFLAGS.len());
-    }
 
     #[test]
     fn a_module_gzipped_inflates_back_with_its_crc_and_size() {
