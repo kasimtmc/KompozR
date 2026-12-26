@@ -70,6 +70,7 @@ pub const KEY_RELEASE: c_int = 3;
 pub const FOCUS_IN: c_int = 9;
 pub const FOCUS_OUT: c_int = 10;
 pub const EXPOSE: c_int = 12;
+pub const DESTROY_NOTIFY: c_int = 17;
 pub const CONFIGURE_NOTIFY: c_int = 22;
 pub const PROPERTY_NOTIFY: c_int = 28;
 pub const SELECTION_CLEAR: c_int = 29;

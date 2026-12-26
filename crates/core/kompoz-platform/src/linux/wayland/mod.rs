@@ -1713,6 +1713,12 @@ impl Platform for WaylandPlatform {
         self.start_outgoing_drag(); // (one the host asked for as it handled the event)
     }
 
+    /// (stage 20) The mouse's settings (the desktop's: kdeglobals', GSettings' through the portal) as the view
+    /// configuration at the host's density.
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        host.set_view_configuration(self.desktop.view_configuration(host.density().density));
+    }
+
     fn take_drop_entry(&mut self) -> Option<ClipEntry> {
         self.dropped_entry.take()
     }

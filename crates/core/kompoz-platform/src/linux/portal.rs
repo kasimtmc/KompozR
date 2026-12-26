@@ -2,7 +2,10 @@
 //! which GNOME and KDE fill in): the accent color (`org.freedesktop.appearance` `accent-color`, `(ddd)`), the light
 //! or dark preference (`color-scheme`, `u`: 0 none, 1 dark, 2 light), GNOME's window buttons
 //! (`org.gnome.desktop.wm.preferences` `button-layout`, `s`), and the system's text size
-//! (`org.gnome.desktop.interface` `text-scaling-factor`, `d`: the font scale). Each is read once (`ReadOne`, else an
+//! (`org.gnome.desktop.interface` `text-scaling-factor`, `d`: the font scale), and (stage 20) the mouse's settings
+//! GSettings keeps (`org.gnome.desktop.peripherals.mouse` `double-click` and `drag-threshold`, `i`;
+//! `org.gnome.desktop.interface` `cursor-blink`, `b`, and `cursor-blink-time`, `i`: see
+//! [`pointer_settings`](super::pointer_settings)). Each is read once (`ReadOne`, else an
 //! older portal's `Read`) and followed as it changes (`SettingChanged`), on a thread of its own with its own
 //! connection to the session bus; it notifies as a value changes.
 //!
@@ -10,6 +13,7 @@
 
 use super::dbus::{Connection, MatchRule, Message, Value};
 use super::desktop::Notify;
+use super::pointer_settings::PointerSettings;
 use super::sys;
 use kompoz_graphics::Color;
 use std::os::fd::{AsFd, OwnedFd};
@@ -28,6 +32,11 @@ const WM: &str = "org.gnome.desktop.wm.preferences";
 const LAYOUT: &str = "button-layout";
 const INTERFACE: &str = "org.gnome.desktop.interface";
 const TEXT_SCALE: &str = "text-scaling-factor";
+const CURSOR_BLINK: &str = "cursor-blink";
+const CURSOR_BLINK_TIME: &str = "cursor-blink-time";
+const MOUSE: &str = "org.gnome.desktop.peripherals.mouse";
+const DOUBLE_CLICK: &str = "double-click";
+const DRAG_THRESHOLD: &str = "drag-threshold";
 
 /// How long the portal is waited for, a value.
 const READ_TIMEOUT: Duration = Duration::from_secs(1);
@@ -43,6 +52,8 @@ pub struct Settings {
     pub button_layout: Option<String>,
     /// The system's text size (1: as designed).
     pub text_scaling_factor: Option<f32>,
+    /// (stage 20) The mouse's settings GSettings keeps.
+    pub pointer: PointerSettings,
 }
 
 /// Where the portal is, and what is read of it.
@@ -143,7 +154,7 @@ impl Drop for DesktopSettings {
 
 /// The thread: the values read now, then followed until stopped (or the bus goes).
 fn run(shared: &Shared, mut bus: Connection, stop: &OwnedFd) {
-    for namespace in [APPEARANCE, WM, INTERFACE] {
+    for namespace in [APPEARANCE, WM, INTERFACE, MOUSE] {
         let rule = MatchRule::signal().interface(SETTINGS).member("SettingChanged").arg(0, namespace);
         let _ = bus.add_match(&rule);
     }
@@ -153,6 +164,11 @@ fn run(shared: &Shared, mut bus: Connection, stop: &OwnedFd) {
     read_now(shared, &mut bus, APPEARANCE, SCHEME);
     read_now(shared, &mut bus, WM, LAYOUT);
     read_now(shared, &mut bus, INTERFACE, TEXT_SCALE);
+    for (namespace, key) in
+        [(MOUSE, DOUBLE_CLICK), (MOUSE, DRAG_THRESHOLD), (INTERFACE, CURSOR_BLINK), (INTERFACE, CURSOR_BLINK_TIME)]
+    {
+        read_now(shared, &mut bus, namespace, key);
+    }
     while shared.running.load(Ordering::SeqCst) {
         match bus.read(None, Some(stop.as_fd())) {
             Ok(Some(m)) if m.is_signal(SETTINGS, "SettingChanged") => {
@@ -212,12 +228,27 @@ fn take(shared: &Shared, namespace: &str, key: &str, value: &Value) {
             Some(factor) => settings.text_scaling_factor = (factor > 0.0).then_some(factor as f32),
             None => return,
         },
+        _ if pointer_setting(&mut settings.pointer, namespace, key, value) => {}
         _ => return,
     }
     let changed = *settings != before;
     drop(settings);
     if changed {
         (shared.notify)();
+    }
+}
+
+/// (stage 20) A GSettings key of the mouse's settings and its value (`i` milliseconds or px, `b`) kept in `pointer`;
+/// false for another key, or a value not of its type.
+pub fn pointer_setting(pointer: &mut PointerSettings, namespace: &str, key: &str, value: &Value) -> bool {
+    let value = value.unwrap_variants();
+    let int = || value.as_i32().map(|v| u32::try_from(v).ok());
+    match (namespace, key) {
+        (MOUSE, DOUBLE_CLICK) => int().map(|v| pointer.double_click_ms = v.filter(|&ms| ms > 0)).is_some(),
+        (MOUSE, DRAG_THRESHOLD) => int().map(|v| pointer.drag_threshold = v).is_some(),
+        (INTERFACE, CURSOR_BLINK) => value.as_bool().map(|b| pointer.cursor_blink = Some(b)).is_some(),
+        (INTERFACE, CURSOR_BLINK_TIME) => int().map(|v| pointer.cursor_blink_ms = v.filter(|&ms| ms > 0)).is_some(),
+        _ => false,
     }
 }
 
@@ -259,5 +290,32 @@ mod tests {
         assert_eq!(accent_in(&Value::Uint32(1)), None);
         assert_eq!(accent_in(&Value::Struct(vec![Value::Double(1.0), Value::Double(1.0)])), None);
         assert_eq!((scheme_dark(0), scheme_dark(1), scheme_dark(2)), (None, Some(true), Some(false)));
+    }
+
+    #[test]
+    fn the_mouses_gsettings_are_read_as_the_portal_gives_them() {
+        let mut p = PointerSettings::default();
+        // ReadOne's `v` of an `i`; Read's one more variant.
+        assert!(pointer_setting(&mut p, MOUSE, DOUBLE_CLICK, &Value::variant(Value::Int32(400))));
+        assert!(pointer_setting(&mut p, MOUSE, DRAG_THRESHOLD, &Value::variant(Value::variant(Value::Int32(8)))));
+        assert!(pointer_setting(&mut p, INTERFACE, CURSOR_BLINK, &Value::variant(Value::Boolean(true))));
+        assert!(pointer_setting(&mut p, INTERFACE, CURSOR_BLINK_TIME, &Value::Int32(1200)));
+        assert_eq!(
+            p,
+            PointerSettings {
+                double_click_ms: Some(400),
+                double_click_distance: None,
+                drag_threshold: Some(8),
+                cursor_blink: Some(true),
+                cursor_blink_ms: Some(1200),
+            }
+        );
+        // Not its type, or another key: left as it was.
+        assert!(!pointer_setting(&mut p, MOUSE, DOUBLE_CLICK, &Value::str("400")));
+        assert!(!pointer_setting(&mut p, MOUSE, "speed", &Value::Int32(1)));
+        assert_eq!(p.double_click_ms, Some(400));
+        // A value out of range: the desktop says none.
+        assert!(pointer_setting(&mut p, MOUSE, DOUBLE_CLICK, &Value::Int32(-5)));
+        assert_eq!(p.double_click_ms, None);
     }
 }
