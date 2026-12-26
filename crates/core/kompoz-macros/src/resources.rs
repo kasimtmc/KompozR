@@ -839,6 +839,56 @@ mod tests {
         });
     }
 
+    /// CMP's escapes (`handleSpecialCharacters`, the cases of its escaped-symbols resource test): `\n`, `\t` and
+    /// `\uXXXX` become their characters unless a `\\` stands right before them; `\\` becomes `\`; any other
+    /// escape (`\'`, `\"`, `\@`) stays as written.
+    #[test]
+    fn escapes_are_read_as_compose_multiplatform_reads_them() {
+        let cases = [
+            (r"abc\ndef", "abc\ndef"),
+            (r"a\tb", "a\tb"),
+            (r"\u1234", "\u{1234}"),
+            (r"JK", "JK"),
+            // (after `\\` the escape is kept, then `\\` is `\`)
+            (r"\\n", r"\n"),
+            (r"\\t", r"\t"),
+            (r"\\u1234", r"\u1234"),
+            (r"\\", r"\"),
+            (r"a\\\\b", r"a\\b"),
+            // (`\\\n`: the pair is the first two, the third escapes the `n`)
+            (r"\\\n", "\\\n"),
+            // (not an escape CMP reads: kept as is)
+            (r"\'", r"\'"),
+            (r"\\\'", r"\\'"),
+            (r#"\""#, r#"\""#),
+            (r"\@ \? \r", r"\@ \? \r"),
+            // (`\u` without four hex digits is no escape)
+            (r"\u12", r"\u12"),
+            (r"\u12g4", r"\u12g4"),
+            (r"end\", r"end\"),
+            (r"abc \n \\n \t \\t \u1234 \\u1234 \' \\' \", "abc \n \\n \t \\t \u{1234} \\u1234 \\' \\' \\"),
+        ];
+        for (raw, read) in cases {
+            assert_eq!(handle_special_characters(raw), read, "{raw}");
+        }
+    }
+
+    /// The escapes as a `strings.xml` gives them, through the XML reader, in strings and string arrays.
+    #[test]
+    fn a_strings_file_s_escapes_are_read() {
+        crate_with("escapes", &["values"], |m| {
+            let file = m.join("values/strings.xml");
+            fs::write(
+                &file,
+                r#"<resources><string name="e">a\nb \\n A \'</string><string-array name="l"><item>\t</item></string-array></resources>"#,
+            )
+            .unwrap();
+            let out = convert_values(&file).unwrap();
+            assert!(out.contains(&format!("string|e|{}\n", base64("a\nb \\n A \\'".as_bytes()))), "{out}");
+            assert!(out.contains(&format!("string-array|l|{}\n", base64(b"\t"))), "{out}");
+        });
+    }
+
     #[test]
     fn the_old_folder_named_as_dir_is_an_error() {
         crate_with("named", &["tests/composeResources/values"], |m| {
