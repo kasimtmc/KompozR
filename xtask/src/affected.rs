@@ -212,6 +212,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-smoothstreaming", &[Android]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
     ("kompoz-secrets", &[Linux, Windows, Macos, Android, Web]),
@@ -325,6 +326,7 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-wallpaper-colors",
     "kompoz-pip",
     "kompoz-audio",
+    "kompoz-pdf",
 ];
 /// The Android apps the android job builds (Gradle: the showcase's APK, the WebView's, FileKit's and the video
 /// window's checks) and the emulator runs.

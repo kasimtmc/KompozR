@@ -1,0 +1,54 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_file_icons's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_file_icons
+item	Apk	Apk	Variant		FileType		None	FileType	REACHABLE
+item	Archive	Archive	Variant		FileType		None	FileType	REACHABLE
+item	Audio	Audio	Variant		FileType		None	FileType	REACHABLE
+item	Calendar	Calendar	Variant		FileType		None	FileType	REACHABLE
+item	Code	Code	Variant		FileType		None	FileType	REACHABLE
+item	Contact	Contact	Variant		FileType		None	FileType	REACHABLE
+item	Database	Database	Variant		FileType		None	FileType	REACHABLE
+item	DiskImage	DiskImage	Variant		FileType		None	FileType	REACHABLE
+item	Document	Document	Variant		FileType		None	FileType	REACHABLE
+item	Ebook	Ebook	Variant		FileType		None	FileType	REACHABLE
+item	Email	Email	Variant		FileType		None	FileType	REACHABLE
+item	Executable	Executable	Variant		FileType		None	FileType	REACHABLE
+item	Folder	Folder	Variant		FileType		None	FileType	REACHABLE
+item	Font	Font	Variant		FileType		None	FileType	REACHABLE
+item	Image	Image	Variant		FileType		None	FileType	REACHABLE
+item	Key	Key	Variant		FileType		None	FileType	REACHABLE
+item	Model	Model	Variant		FileType		None	FileType	REACHABLE
+item	Pdf	Pdf	Variant		FileType		None	FileType	REACHABLE
+item	Presentation	Presentation	Variant		FileType		None	FileType	REACHABLE
+item	Spreadsheet	Spreadsheet	Variant		FileType		None	FileType	REACHABLE
+item	Subtitles	Subtitles	Variant		FileType		None	FileType	REACHABLE
+item	Text	Text	Variant		FileType		None	FileType	REACHABLE
+item	Unknown	Unknown	Variant		FileType		None	FileType	REACHABLE
+item	Video	Video	Variant		FileType		None	FileType	REACHABLE
+item	entries	entries	Function		FileType		None	&'static [FileType]	REACHABLE
+item	filledIcon	filled_icon	Method	icons	FileType		Ref	ImageVector	
+item	of	of	Function		FileType		None	FileType	REACHABLE
+param	name	name	&str	none		0
+param	mime_type	mimeType	Option<&str>	none		0
+param	is_directory	isDirectory	bool	none		0
+item	ofExtension	of_extension	Function		FileType		None	FileType	REACHABLE
+param	extension	extension	&str	none		0
+item	ofFile	of_file	Function		FileType		None	FileType	REACHABLE
+param	path	path	impl AsRef<std::path::Path>	none		0
+item	ofFileName	of_file_name	Function		FileType		None	FileType	REACHABLE
+param	name	name	&str	none		0
+item	ofMimeType	of_mime_type	Function		FileType		None	FileType	REACHABLE
+param	mime_type	mimeType	&str	none		0
+item	outlinedIcon	outlined_icon	Method	icons	FileType		Ref	ImageVector	
+item	roundedIcon	rounded_icon	Method	icons	FileType		Ref	ImageVector	
+item	sharpIcon	sharp_icon	Method	icons	FileType		Ref	ImageVector	
+item	twoToneIcon	two_tone_icon	Method	icons	FileType		Ref	ImageVector	
+type	FileType	FileType
+copy	FileType
+package	FileType
+package	filledIcon
+package	outlinedIcon
+package	roundedIcon
+package	sharpIcon
+package	twoToneIcon

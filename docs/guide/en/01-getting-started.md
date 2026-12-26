@@ -80,7 +80,11 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `scaling` | Smooth scaling | enables `material3`, `material3-adaptive`, `icons` |
 | `motion` | KompozR's motion components | enables `material3` |
 | `webview` | The WebView | |
-| `filekit` | FileKit: file dialogs, `PlatformFile` | |
+| `filekit` | FileKit: file dialogs, `PlatformFile` | enables `mime` |
+| `mime` | Files' MIME types: Android's `MimeTypeMap`, guesses by name and by a file's first bytes | |
+| `file-icons` | A file type (`FileType`) of a MIME type, a name or a file's bytes, and its Material icon | enables `mime`, `icons`; each `icons-<theme>` adds that theme's icons |
+| `textviewer` | A huge text or code file viewed: read in pieces, line numbers, syntax colors, search | enables `material3` |
+| `pdf` | PDF pages rendered: Android's `PdfRenderer` API, PDFium or Poppler loaded at run time on the desktops | |
 | `preview` | Previews (`#[preview]`, `@Preview`) | |
 | `video` | Video frames and their drawing | |
 | `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |

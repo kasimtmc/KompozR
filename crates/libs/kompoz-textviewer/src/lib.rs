@@ -11,7 +11,7 @@
 //! }
 //! ```
 //!
-//! **The document** ([`TextDocument`]): a file (or bytes in memory, or an app's own [`TextSource`]) whose rows are
+//! **The document** ([`TextDocument`]): a file (or bytes in memory, or an app's own [`TextDocumentSource`]) whose rows are
 //! found once, a piece at a time off the UI thread, a checkpoint kept every [`ROWS_PER_BLOCK`] rows (8 bytes per 64
 //! rows: a file of a hundred million lines in a dozen megabytes); a row is read with its block when it is shown, the
 //! blocks read last kept. A line longer than [`MAX_ROW_BYTES`] goes on in the rows after it (a minified file's one
@@ -39,10 +39,12 @@
 mod document;
 mod syntax;
 mod viewer;
+// (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
+mod kotlin_names;
 
 pub use document::{
-    BLOCK_CACHE, INDEX_STEP, MAX_ROW_BYTES, ROWS_PER_BLOCK, TAB_WIDTH, TextDocument, TextMatch, TextRow, TextSource,
-    find_in_row, search_rows,
+    BLOCK_CACHE, INDEX_STEP, MAX_ROW_BYTES, ROWS_PER_BLOCK, TAB_WIDTH, TextDocument, TextDocumentSource, TextMatch,
+    TextRow, find_in_row, search_rows,
 };
 pub use syntax::{HighlightState, StringRule, SyntaxLanguage, Token, TokenClass};
 pub use viewer::{

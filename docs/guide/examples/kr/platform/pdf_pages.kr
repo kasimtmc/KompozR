@@ -1,0 +1,27 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+@Kompozable
+fun PdfPages(path: String) {
+    val document = rememberPdfDocument(path)
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else if (document.isLoading()) {
+        Text("Opening…")
+    } else {
+        Text("${document.pageCount()} pages")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(document, index, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}

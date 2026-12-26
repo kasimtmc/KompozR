@@ -25,6 +25,7 @@ guide-examples/state kompozable Counter - docs/guide/examples/rs/state/counter.r
 guide-examples/tools kompozable CountsPreview r docs/guide/examples/rs/tools/preview.rs
 guide-examples/platform kompozable DrawnWith - docs/guide/examples/rs/platform/gpu_backend.rs
 guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
+guide-examples/platform kompozable FileRow r docs/guide/examples/rs/platform/file_types.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs
@@ -37,6 +38,7 @@ guide-examples/layout kompozable KioskScrolling r docs/guide/examples/rs/layout/
 guide-examples/layout lambdas KioskScrolling 1/0:content:F0 docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/testing kompozable Likes - docs/guide/examples/rs/testing/likes.rs
 guide-examples/platform kompozable LockedNote r docs/guide/examples/rs/platform/authentication.rs
+guide-examples/platform kompozable LogViewer r docs/guide/examples/rs/platform/text_viewer.rs
 guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/preview.rs
 guide-examples/platform kompozable Messenger r docs/guide/examples/rs/platform/windows.rs
 guide-examples/platform kompozable MpvScreen r docs/guide/examples/rs/platform/mpv.rs
@@ -47,6 +49,7 @@ guide-examples/platform kompozable OpenNote - docs/guide/examples/rs/platform/fi
 guide-examples/platform kompozable OpenedFiles - docs/guide/examples/rs/platform/single_instance.rs
 guide-examples/state kompozable Order - docs/guide/examples/rs/state/hoisting.rs
 guide-examples/platform kompozable Pairing r docs/guide/examples/rs/platform/qr.rs
+guide-examples/platform kompozable PdfPages r docs/guide/examples/rs/platform/pdf_pages.rs
 guide-examples/platform kompozable PhotoButton - docs/guide/examples/rs/platform/permissions.rs
 guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/layout kompozable ProfileRow rr docs/guide/examples/rs/layout/profile.rs

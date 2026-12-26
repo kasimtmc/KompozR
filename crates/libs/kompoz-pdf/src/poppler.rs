@@ -279,7 +279,7 @@ fn bgra_of_native(bytes: &[u8], width: usize, height: usize, stride: usize) -> V
     }
     let mut out = Vec::with_capacity(width * height * 4);
     for y in 0..height {
-        for px in bytes[y * stride..y * stride + width * 4].chunks_exact(4) {
+        for px in bytes[y * stride..y * stride + width * 4].as_chunks::<4>().0 {
             out.extend_from_slice(&[px[1], px[2], px[3], 255]);
         }
     }

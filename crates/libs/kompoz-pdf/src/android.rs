@@ -22,7 +22,8 @@ pub fn error_of(code: i64, message: String) -> PdfError {
         ERROR_IO => PdfError::Io(message),
         ERROR_PASSWORD => PdfError::PasswordRequired,
         ERROR_UNSUPPORTED => PdfError::Unsupported(message),
-        _ => PdfError::NotPdf(message),
+        ERROR_NOT_PDF => PdfError::NotPdf(message),
+        _ => PdfError::NotPdf(format!("KompozPdf's code {code}: {message}")),
     }
 }
 

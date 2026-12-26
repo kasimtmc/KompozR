@@ -1468,6 +1468,217 @@ pub fn BackupTargets() {
 
 On Android these are StorageManager's volumes (a card or a USB drive's path needs all files access to be read by path), told again by its `StorageVolumeCallback` on Android 11 and later (the media broadcasts before). On Linux they are the mounts a file manager shows (GIO's rules: the root, what is mounted under `/media`, `/run/media`, `/mnt` and the home folder, removable media and network shares), followed through `/proc/self/mountinfo`; on Windows the drives with letters, followed by `WM_DEVICECHANGE`; on macOS NSFileManager's mounted volumes, followed by NSWorkspace's notifications. The web has none (`isAvailable()` is false). See [what KompozR doesn't do](../../limits.md).
 
+## Files' types and icons
+
+The `mime` library (crate kompoz-mime) is Android's `MimeTypeMap` and `URLConnection`'s guesses, the same table on every platform: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` is `"application/pdf"`, `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` and `MimeTypeMap.getFileExtensionFromUrl(url)` as Android's; `guessContentTypeFromName(name)` reads a name (its extension, `.tar.gz` and such, and names like `Makefile`, `Dockerfile` or `.bashrc`); `guessContentTypeFromBytes(bytes)` reads a file's first bytes — images, audio and video containers, PDF, ZIP and the formats made of one (an APK, a JAR, OpenDocument and Office files, EPUB), archives, executables, fonts, SQLite, and text (a script's `#!`, HTML, SVG, XML, JSON-free text) —; `guessContentTypeFromFile(path)` does both, a folder's type `MIME_TYPE_DIR` (`inode/directory`; Android's own `vnd.android.document/directory` is `ANDROID_MIME_TYPE_DIR`). FileKit's `PlatformFile.mimeType()` reads the same table.
+
+The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones).
+
+<!-- example: kr/platform/file_types.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.file.icons.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mime.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+@Kompozable
+fun FileRow(name: String) {
+    val type = FileType.ofFileName(name)
+    val mimeType = guessContentTypeFromName(name) ?: "unknown"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(type.outlinedIcon(), contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(name)
+            Text(mimeType, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/file_types.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+#[kompozable]
+pub fn FileRow(name: String) {
+    let file_type = FileType::of_file_name(&name);
+    let mime_type = kompoz::mime::guess_content_type_from_name(&name).unwrap_or("unknown");
+    Row(
+        vertical_alignment = Alignment::CenterVertically,
+        content = || {
+            VectorIcon(file_type.outlined_icon(), None);
+            Spacer(Modifier.width(8.dp()));
+            Column(
+                content = || {
+                    Text(name.clone());
+                    Text(mime_type, style = MaterialTheme::typography().body_small);
+                },
+            );
+        },
+    );
+}
+```
+
+## Viewing huge text files
+
+The `textviewer` library (crate kompoz-textviewer) shows a text or code file however big it is: `TextViewer(state)` with `rememberTextViewerState(path)` (or `rememberTextViewerState(document)` for a `TextDocument` of bytes in memory or of an app's own `TextDocumentSource`). The file is never read whole: its rows are found off the UI thread in pieces (shown as they come, `isLoading()` and `loadProgress()` saying how far), a row read when it is shown (a few blocks kept), a line longer than 4 KiB cut into rows of its own. The viewer has line numbers in a gutter that stays as the text scrolls sideways (`lineNumbers`), long lines wrapped or not (`softWrap`), selection and copy (`selectable`), a scrollbar on the desktops (`scrollbar`), a monospace style (`TextViewerDefaults.textStyle()`) and colors from the theme (`TextViewerDefaults.colors()`, a `TextViewerColors` of your own).
+
+Its syntax highlighting is simple and line by line (keywords, types, strings, comments, numbers, annotations; a block comment or a string going on to the next rows): `SyntaxLanguage` has Rust, Kotlin, Java, C, C++, C#, JavaScript, TypeScript, Python, Go, Swift, Dart, shell, Ruby, PHP, Lua, SQL, JSON, YAML, TOML, XML/HTML, CSS and makefiles, picked by the file's name (`SyntaxLanguage.forFileName`) or its first line (a `#!`); `state.setLanguage(…)` sets another, and a language of your own is a `SyntaxLanguage(name)` given its keywords, comments and strings. `state.search(query, ignoreCase)` finds every match off the UI thread (`matchCount()`, `matches()`; at most a million), marks them, scrolls to the first; `nextMatch()`, `previousMatch()`, `selectMatch(i)`, `scrollToLine(n)` move it.
+
+<!-- example: kr/platform/text_viewer.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.textviewer.*
+import dev.kompozr.ui.*
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+@Kompozable
+fun LogViewer(path: String) {
+    val state = rememberTextViewerState(path)
+    val scope = rememberCoroutineScope()
+    val query = rememberTextFieldState()
+    // A search for what is typed, run again as it changes.
+    LaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state = query, modifier = Modifier.weight(1f))
+            Text("${state.matchCount()} found")
+            TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }
+        }
+        val error = state.error()
+        if (error != null) {
+            Text("Can't open it: $error")
+        }
+        TextViewer(state, modifier = Modifier.weight(1f))
+    }
+}
+```
+
+<!-- example: rs/platform/text_viewer.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+#[kompozable]
+pub fn LogViewer(path: String) {
+    let state = remember_text_viewer_state(path);
+    let scope = remember_coroutine_scope();
+    let query = remember_text_field_state();
+    // A search for what is typed, run again as it changes.
+    let typed = query.text().to_string();
+    LaunchedEffect(typed.clone(), {
+        let state = state.clone();
+        async move { state.search(&typed, true) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            Row(
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    OutlinedTextField(query.clone(), modifier = Modifier.weight(1.0));
+                    Text(format!("{} found", state.match_count()));
+                    let (scope, s) = (scope.clone(), state.clone());
+                    TextButton(
+                        on_click = move || {
+                            let s = s.clone();
+                            scope.launch(async move { s.next_match().await });
+                        },
+                        content = || Text("Next"),
+                    );
+                },
+            );
+            if let Some(error) = state.error() {
+                Text(format!("Can't open it: {error}"));
+            }
+            TextViewer(state.clone(), modifier = Modifier.weight(1.0));
+        },
+    );
+}
+```
+
+## PDF pages
+
+The `pdf` library (crate kompoz-pdf) renders a PDF document's pages to bitmaps with the API of Android's `android.graphics.pdf.PdfRenderer`: `PdfRenderer.open(path)` (a path; on Android a `content://` URI too; `openWithPassword` for an encrypted one), `pageCount()`, `openPage(i)` a `PdfPage` with its `width` and `height` in points (1/72 inch), `page.render(width, height, mode)` an `ImageBitmap` (white behind the page; `PdfRenderMode.ForDisplay` or `ForPrint`), `renderScaled(scale)` at a number of pixels a point. Rendering blocks: in a composition `rememberPdfDocument(path)` opens the document off the UI thread (its `error()`, `isLoading()`, `pageCount()`, `pageSize(i)`), `rememberPdfPage(document, pageIndex, width)` is a page's bitmap as a state, and `PdfPageImage(document, pageIndex)` shows a page at the width it is laid out at, its height the page's aspect ratio's.
+
+<!-- example: kr/platform/pdf_pages.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+@Kompozable
+fun PdfPages(path: String) {
+    val document = rememberPdfDocument(path)
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else if (document.isLoading()) {
+        Text("Opening…")
+    } else {
+        Text("${document.pageCount()} pages")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(document, index, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/pdf_pages.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+#[kompozable]
+pub fn PdfPages(path: String) {
+    let document = remember_pdf_document(path);
+    if let Some(error) = document.error() {
+        Text(format!("Can't show it: {error}"));
+    } else if document.is_loading() {
+        Text("Opening…");
+    } else {
+        Text(format!("{} pages", document.page_count()));
+        LazyColumn(
+            vertical_arrangement = Arrangement::spaced_by(8.dp()),
+            content = |scope: &mut LazyListScope| {
+                let document = document.clone();
+                scope.items(
+                    document.page_count(),
+                    item_content = move |index: i32| {
+                        PdfPageImage(document.clone(), index, modifier = Modifier.fill_max_width());
+                    },
+                );
+            },
+        );
+    }
+}
+```
+
+The engine is the platform's: on Android its own `PdfRenderer` (the library's Gradle module, `:kompoz-pdf`; a password needs Android 15); on Linux, Windows and macOS a PDF engine loaded as the app runs, never linked — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`, the system's or the app's own beside its program; `KOMPOZ_PDFIUM_LIBRARY` names a file), else Poppler's GLib API (`libpoppler-glib.so.8` with cairo: Debian's and Ubuntu's `libpoppler-glib8`, Fedora's and Arch's `poppler-glib`). `currentPdfEngine()` says which renders; where there is none `PdfRenderer.open` fails with `PdfError.Unsupported` and `pdfUnavailableReason()` says why. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` picks one. The web has none: pdf.js would be the browser's, and it isn't there offline. An engine of your own (MuPDF, a test's) is a `PdfBackend` given to `setPdfBackend`. See [what KompozR doesn't do](../../limits.md).
+
 ## Android: without an activity, and an activity made again
 
 KompozR's native side starts with the app's process, not with its activity: `KompozRuntime.ensureStarted(context)` loads the app's library and gives it its assets, files and cache, the media engines' context and a queue on the main thread. `KompozActivity` calls it, and so do `KompozApplication` (an app's `android:name` for its `<application>`, to start it with the process), `KompozService` and the notifications' receiver and job service: a notification's button pressed while the app's UI is closed runs Rust code without an activity. `android_app!(App, Content, process = on_start)` runs `on_start` once as the process starts (a place for `set_background_notification_action_handler`, `register_service`); `android::runtime::run_on_main_thread` and `spawn_on_main_thread` run work on the main thread, an activity there or not.

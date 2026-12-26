@@ -34,8 +34,8 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Where a text's bytes come from: a file ([`TextDocument::open`]), bytes in memory ([`TextDocument::from_bytes`]), or
 /// an app's own (a content URI's descriptor, a network range): read at any offset, from any thread.
 ///
-/// Kotlin: `TextSource`
-pub trait TextSource: Send + Sync {
+/// Kotlin: `TextDocumentSource`
+pub trait TextDocumentSource: Send + Sync {
     /// How many bytes it has.
     fn len(&self) -> u64;
     /// Whether it has none.
@@ -52,7 +52,7 @@ struct FileSource {
     len: u64,
 }
 
-impl TextSource for FileSource {
+impl TextDocumentSource for FileSource {
     fn len(&self) -> u64 {
         self.len
     }
@@ -78,7 +78,7 @@ impl TextSource for FileSource {
 /// Bytes in memory.
 struct BytesSource(Arc<[u8]>);
 
-impl TextSource for BytesSource {
+impl TextDocumentSource for BytesSource {
     fn len(&self) -> u64 {
         self.0.len() as u64
     }
@@ -142,7 +142,7 @@ struct Index {
 ///
 /// Kotlin: `TextDocument`
 pub struct TextDocument {
-    source: Box<dyn TextSource>,
+    source: Box<dyn TextDocumentSource>,
     name: String,
     index: Mutex<Index>,
     blocks: Mutex<VecDeque<(u64, Arc<Vec<TextRow>>)>>,
@@ -173,7 +173,7 @@ impl TextDocument {
     }
 
     /// An app's own source, named `name`.
-    pub fn from_source(source: Box<dyn TextSource>, name: impl Into<String>) -> TextDocument {
+    pub fn from_source(source: Box<dyn TextDocumentSource>, name: impl Into<String>) -> TextDocument {
         TextDocument {
             source,
             name: name.into(),

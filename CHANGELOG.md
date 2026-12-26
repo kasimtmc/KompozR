@@ -5,6 +5,36 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Files' MIME types and icons, a huge text file's viewer, PDF pages: four KompozR libraries (stage 20)
+
+- `mime` (kompoz-mime): Android's `MimeTypeMap` (`getSingleton`, `getMimeTypeFromExtension`,
+  `getExtensionFromMimeType`, `hasMimeType`, `hasExtension`, `getFileExtensionFromUrl`) on every platform, its table
+  Android's with a few common types added, and `URLConnection`'s guesses: `guessContentTypeFromName` (extensions,
+  `.tar.gz` and such, names like `Makefile` and `.bashrc`), `guessContentTypeFromBytes` (magic numbers: images, audio
+  and video containers, PDF, the ZIP-made formats, archives, executables, fonts, SQLite, text) and
+  `guessContentTypeFromFile`; `normalizeMimeType`, `compareMimeTypes`, `MIME_TYPE_DIR`. FileKit's
+  `PlatformFile.mimeType()` reads it (the `filekit` feature enables `mime`).
+- `file-icons` (kompoz-file-icons): `FileType` (`Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`,
+  `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`,
+  `Email`, `Subtitles`, `Database`, `Model`, `Key`, `Unknown`) of a MIME type, a name, both or a file's bytes, and its
+  Material icon in each theme (`filledIcon()` … `twoToneIcon()`, each with its `icons-<theme>` feature).
+- `textviewer` (kompoz-textviewer): `TextViewer(state)` with `rememberTextViewerState(path)` or of a `TextDocument`
+  (bytes, or an app's `TextDocumentSource`): a file never read whole — its rows found off the UI thread in pieces,
+  read when shown, long lines cut into rows —, line numbers in a gutter that stays as the text scrolls sideways, soft
+  wrap, selection and copy, a scrollbar, monospace; simple line-by-line highlighting (`SyntaxLanguage`: 23 languages
+  by file name or `#!`, a language of one's own); search off the UI thread (`search`, `nextMatch`, `previousMatch`,
+  `selectMatch`, `scrollToLine`).
+- `pdf` (kompoz-pdf): Android's `PdfRenderer` API — `PdfRenderer.open`/`openWithPassword`, `pageCount`, `openPage`,
+  `PdfPage.render(width, height, mode)` and `renderScaled` to an `ImageBitmap` — and `rememberPdfDocument`,
+  `rememberPdfPage`, `PdfPageImage`. Android's own `PdfRenderer` (Gradle module `:kompoz-pdf`); on the desktops PDFium
+  or Poppler's GLib API loaded at run time (`[[package.metadata.kompoz.system]]`), else `PdfError.Unsupported`; none
+  on the web. `setPdfBackend` takes an app's own engine.
+- Docs: the guide's platform-services chapter (en, tr) and its examples, the features tables, the limits, samples.
+- Tests: the MIME table and guesses by name and bytes; file types and every theme's icons; documents' rows across
+  blocks, long lines, pieces read, highlighting state across rows, search; the viewer composed (rows shown lazily,
+  line numbers, scrolling to a line, search and its matches, a file that can't be opened); PDF over a test's engine
+  and over the system's (Poppler here), pixels checked; the composables over both.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

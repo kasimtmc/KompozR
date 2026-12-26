@@ -348,7 +348,7 @@ pub(crate) fn rgba_from_bgra(src: &[u8], width: usize, height: usize, stride: us
     let mut out = Vec::with_capacity(width * height * 4);
     for y in 0..height {
         let row = &src[y * stride..y * stride + width * 4];
-        for px in row.chunks_exact(4) {
+        for px in row.as_chunks::<4>().0 {
             out.extend_from_slice(&[px[2], px[1], px[0], if opaque { 255 } else { px[3] }]);
         }
     }

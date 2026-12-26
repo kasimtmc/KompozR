@@ -36,7 +36,7 @@ fun RememberPdfPageSample() {
     val thumbnail by rememberPdfPage(document, pageIndex = 0, width = 240)
     val bitmap = thumbnail
     if (bitmap != null) {
-        Image(bitmap, contentDescription = "The first page", modifier = Modifier.width(120.dp))
+        Image(BitmapPainter(bitmap), contentDescription = "The first page", modifier = Modifier.width(120.dp))
     } else {
         Text("…")
     }

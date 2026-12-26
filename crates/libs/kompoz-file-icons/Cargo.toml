@@ -25,6 +25,8 @@ sharp = ["kompoz-material-icons-extended/sharp", "kompoz-material-icons-extended
 two-tone = ["kompoz-material-icons-extended/two-tone", "kompoz-material-icons-extended/auto-mirrored"]
 
 [dependencies]
+# (its enums' Kotlin text)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
 kompoz-material-icons-core = { path = "../kompoz-material-icons-core", version = "0.4.0", default-features = false }
 kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended", version = "0.4.0", default-features = false }
 kompoz-mime = { path = "../kompoz-mime", version = "0.4.0" }

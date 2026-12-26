@@ -23,6 +23,8 @@
 
 #[cfg(any(feature = "filled", feature = "outlined", feature = "rounded", feature = "sharp", feature = "two-tone"))]
 mod icons;
+// (Kotlin's toString() of its enums: `cargo xtask kotlin-index`'s)
+mod kotlin_names;
 
 use kompoz_mime::{ANDROID_MIME_TYPE_DIR, MIME_TYPE_DIR, canonical_mime_type, guess_content_type_from_name};
 

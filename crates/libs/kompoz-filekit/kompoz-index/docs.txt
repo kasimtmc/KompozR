@@ -55,7 +55,7 @@ doc	platform_file	PlatformFile	list	A folder's files and folders (a picked folde
 doc	file_dialog	FileDialogRequest	max_items	`OpenFiles`' with `multiple`: at most this many (where the platform's dialog can say so: Android's photo picker); what comes back is cut to it besides.
 doc	mode	FileKitDialogException	message	Why (Kotlin's `Throwable.message`).
 doc	platform_file	ContentFileInfo	mime_type	Empty when not known.
-doc	platform_file	PlatformFile	mime_type	Its MIME type (`text/plain`), by its extension for a path; none when not known (and for a folder).
+doc	platform_file	PlatformFile	mime_type	Its MIME type (`text/plain`): a content URI's as its provider says, a path's by its name (kompoz-mime's table: `Makefile`, `notes.txt`, `backup.tar.gz`); none when not known (and for a folder).
 doc	file_dialog	FileDialogRequest	multiple	`OpenFiles`': several may be picked.
 doc	mode		multiple	None: one file; else several, at most this many where it is given.
 doc	platform_file	PlatformFile	name	Its name: `notes.txt` (a content URI's display name).
