@@ -7,14 +7,17 @@
 use super::text_field_handle_state::TextFieldHandleState;
 use crate::content::internal::ReceiveContentConfiguration;
 use crate::content::{TransferableContent, TransferableContentSource};
+use crate::flags::KompozFoundationFlags;
 use crate::gestures::{PointerInputScopeGestures, PressCallback, detect_press_down_gesture, detect_tap_and_press};
 use crate::interaction::{MutableInteractionSource, PressInteraction};
+use crate::text::context_menu::modifier::ToolbarRequester;
 use crate::text::input::TextFieldCharSequence;
 use crate::text::input::internal::undo::TextFieldEditUndoBehavior;
 use crate::text::input::internal::{
     IndexTransformationType, SelectionWedgeAffinity, TextLayoutState, TransformedTextFieldState, WedgeAffinity,
 };
 use crate::text::long_press_text_drag_observer::{Handle, TextDragObserver};
+use crate::text::selection::platform_selection_behaviors::PlatformSelectionBehaviors;
 use crate::text::selection::{
     MouseSelectionObserver, SelectionAdjustment, SelectionLayout, await_selection_gestures,
     get_selection_handle_coordinates, get_text_field_selection_layout, is_mouse_or_touch_pad, visible_bounds,
@@ -119,6 +122,10 @@ pub struct TextFieldSelectionState {
     /// What gives the content receiver's configuration around the field (Compose's `receiveContentConfiguration`).
     receive_content_configuration: RefCell<Option<ReceiveContentConfigurationProvider>>,
     derived_visible_content_bounds: RefCell<Option<DerivedState<Option<Rect>>>>,
+    /// What shows the new text context menu's toolbar (Compose's `toolbarRequester`, BasicTextField's).
+    toolbar_requester: Rc<ToolbarRequester>,
+    /// Smart selection's behaviours, while it is on (Compose's `platformSelectionBehaviors`).
+    platform_selection_behaviors: RefCell<Option<Rc<dyn PlatformSelectionBehaviors>>>,
 }
 
 fn contains_inclusive(rect: Rect, point: Offset) -> bool {
@@ -178,6 +185,8 @@ impl TextFieldSelectionState {
             clipboard_paste_state: RefCell::new(ClipboardPasteState::new(clipboard)),
             receive_content_configuration: RefCell::new(None),
             derived_visible_content_bounds: RefCell::new(None),
+            toolbar_requester: ToolbarRequester::new(),
+            platform_selection_behaviors: RefCell::new(None),
         });
         let weak = Rc::downgrade(&state);
         *state.derived_visible_content_bounds.borrow_mut() =
@@ -705,9 +714,38 @@ impl TextFieldSelectionState {
         await_selection_gestures(scope, mouse, Some(touch)).await;
     }
 
-    /// Suggests a better selection after a long press or double click (Compose's `maybeSuggestSelectionRange`):
-    /// smart selection is Android's (PlatformSelectionBehaviors; none on the desktop).
-    fn maybe_suggest_selection_range(&self) {}
+    /// Selects what smart selection suggests after a long press or a double click (Compose's
+    /// `maybeSuggestSelectionRange`): not in a password, nor once the text or the selection changed.
+    fn maybe_suggest_selection_range(&self) {
+        let Some(behaviors) = self.platform_selection_behaviors.borrow().clone() else { return };
+        let visual = self.text_field_state.visual_text();
+        let (text, selection) = (visual.text().to_string(), visual.selection());
+        if text.is_empty() || selection.collapsed() {
+            return;
+        }
+        // (Compose suggests in a coroutine and checks nothing changed meanwhile; KompozR's suggestion is at once)
+        let Some(suggested) = behaviors.suggest_selection_for_long_press_or_double_click(&text, selection) else {
+            return;
+        };
+        if !self.is_password.get() && suggested != selection {
+            self.text_field_state.select_chars_in(suggested);
+        }
+    }
+
+    /// The new text context menu's toolbar requester.
+    pub(crate) fn toolbar_requester(&self) -> &Rc<ToolbarRequester> {
+        &self.toolbar_requester
+    }
+
+    /// Smart selection's behaviours.
+    pub(crate) fn platform_selection_behaviors(&self) -> Option<Rc<dyn PlatformSelectionBehaviors>> {
+        self.platform_selection_behaviors.borrow().clone()
+    }
+
+    /// Sets them (none: off).
+    pub(crate) fn set_platform_selection_behaviors(&self, behaviors: Option<Rc<dyn PlatformSelectionBehaviors>>) {
+        *self.platform_selection_behaviors.borrow_mut() = behaviors;
+    }
 
     async fn detect_selection_handle_drag_gestures(self: Rc<Self>, scope: PointerInputScope, is_start_handle: bool) {
         struct DragState {
@@ -805,6 +843,20 @@ impl TextFieldSelectionState {
         let weak = Rc::downgrade(&self);
         let derived = self.derived_visible_content_bounds.borrow().clone().expect("made with the state");
         drop(self);
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            // The new menu is shown once and follows the bounds itself: shown and hidden as there are bounds or not.
+            snapshot_flow(move || derived.get().is_some())
+                .collect(move |visible| {
+                    let Some(s) = weak.upgrade() else { return };
+                    if visible {
+                        s.toolbar_requester.show();
+                    } else {
+                        s.toolbar_requester.hide();
+                    }
+                })
+                .await;
+            return;
+        }
         snapshot_flow(move || derived.get())
             .collect(move |rect| {
                 let Some(s) = weak.upgrade() else { return };
@@ -1104,6 +1156,10 @@ impl TextFieldSelectionState {
     }
 
     fn show_text_toolbar(&self, content_rect: Rect) {
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            self.toolbar_requester.show();
+            return;
+        }
         let handler = self.text_toolbar_handler.borrow().clone();
         if let Some(h) = handler {
             h.show_text_toolbar(&self.rc(), content_rect);
@@ -1120,6 +1176,10 @@ impl TextFieldSelectionState {
     }
 
     fn hide_text_toolbar(&self) {
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            self.toolbar_requester.hide();
+            return;
+        }
         let handler = self.text_toolbar_handler.borrow().clone();
         if let Some(h) = handler {
             h.hide_text_toolbar();

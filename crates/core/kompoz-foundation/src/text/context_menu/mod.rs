@@ -1,5 +1,20 @@
-//! What a text context menu holds (Compose's text.contextmenu.data and the TextContextMenuItems of
-//! CommonContextMenuArea.kt): its items and separators, their keys, the session that closes it.
+//! Text context menus (Compose's text.contextmenu): what one holds (its data: items and separators, their keys,
+//! the session that closes it, the TextContextMenuItems of CommonContextMenuArea.kt), how apps add to and filter it
+//! ([`TextContextMenuModifiers`], [`TextContextMenuBuilderScope`]) and how it shows ([`TextContextMenuProvider`]s
+//! of a right click's dropdown and a touch selection's toolbar) — Compose 1.12's new text context menu, which the
+//! selection containers and text fields use when
+//! [`KompozFoundationFlags::is_new_context_menu_enabled`](crate::flags::KompozFoundationFlags::is_new_context_menu_enabled).
+
+pub mod builder;
+pub mod modifier;
+pub mod provider;
+
+pub use builder::TextContextMenuBuilderScope;
+pub use modifier::TextContextMenuModifiers;
+pub use provider::{
+    LocalTextContextMenuDropdownProvider, LocalTextContextMenuToolbarProvider, ShowTextContextMenuFuture,
+    TextContextMenuDataProvider, TextContextMenuProvider,
+};
 
 use std::fmt;
 use std::rc::Rc;
@@ -17,6 +32,13 @@ pub enum TextContextMenuKey {
     Separator,
     /// An app's own item's.
     Other(Rc<str>),
+}
+
+impl From<&str> for TextContextMenuKey {
+    /// An app's own key (`TextContextMenuKey::Other`).
+    fn from(key: &str) -> TextContextMenuKey {
+        TextContextMenuKey::Other(key.into())
+    }
 }
 
 /// An open text context menu (Compose's TextContextMenuSession): what an item's click is given to close it.

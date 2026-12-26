@@ -4,8 +4,9 @@
 //! items greyed; [`TextContextMenu::HideDisabledMenuItems`] leaves them out). A right click opens it where it was
 //! clicked (on macOS selecting the word there first, unless it is in the selection).
 //!
-//! (Compose 1.12's new text context menu, `KompozFoundationFlags.isNewContextMenuEnabled`, is off on the desktop:
-//! not ported, as the state field and SelectionContainer.)
+//! With Compose 1.12's new text context menu on
+//! ([`KompozFoundationFlags::is_new_context_menu_enabled`](crate::flags::KompozFoundationFlags::is_new_context_menu_enabled)),
+//! the areas give way to its providers ([`crate::text::context_menu`]).
 
 use super::input::internal::selection::TextFieldSelectionState;
 use super::key_mapping::DesktopPlatform;
@@ -14,10 +15,18 @@ use super::selection::text_field_selection_manager::TextFieldSelectionManager;
 use crate::context_menu::{
     ContextMenuItem, ContextMenuModifiers, ContextMenuState, ContextMenuStatus, context_menu_area_with_modifier,
 };
+use crate::flags::KompozFoundationFlags;
+use crate::text::context_menu::modifier::{
+    ComputeContentBounds, OnPreShowContextMenu, ToolbarCallback, add_text_context_menu_components_with_localization,
+    show_text_context_menu_on_secondary_click, text_context_menu_toolbar_handler, translate_root_to_destination,
+};
+use crate::text::context_menu::provider::provide_default_platform_text_context_menu_providers;
+use crate::text::context_menu::{TextContextMenuKey, TextContextMenuSession};
 use kompoz_graphics::{Offset, Rect};
-use kompoz_runtime::{KompozitionLocal, kompozable, kompozable_block, remember, remember_keyed};
+use kompoz_runtime::{KompozitionLocal, kompozable, kompozable_block, named_args, remember, remember_keyed};
 use kompoz_text::AnnotatedString;
 use kompoz_ui::Modifier;
+use kompoz_ui::layout::LayoutCoordinates;
 use kompoz_ui::strings::LocalStrings;
 use std::rc::Rc;
 
@@ -247,11 +256,15 @@ impl TextManager for SelectionTextManager {
 pub(crate) fn legacy_text_field_context_menu_area(manager: &Rc<TextFieldSelectionManager>, content: Rc<dyn Fn()>) {
     let manager = manager.clone();
     kompozable_block!({
-        let state = remember(ContextMenuState::new);
-        let key = Rc::as_ptr(&manager) as usize;
-        let text_manager =
-            remember_keyed(key, || Rc::new(LegacyFieldTextManager(manager.clone())) as Rc<dyn TextManager>);
-        show_area(&*LocalTextContextMenu.current(), text_manager, state, content);
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            provide_default_platform_text_context_menu_providers(manager.context_menu_area_modifier(), content);
+        } else {
+            let state = remember(ContextMenuState::new);
+            let key = Rc::as_ptr(&manager) as usize;
+            let text_manager =
+                remember_keyed(key, || Rc::new(LegacyFieldTextManager(manager.clone())) as Rc<dyn TextManager>);
+            show_area(&*LocalTextContextMenu.current(), text_manager, state, content);
+        }
     })
 }
 
@@ -265,7 +278,10 @@ pub(crate) fn text_field_context_menu_area(
 ) {
     let selection_state = selection_state.clone();
     kompozable_block!({
-        if !enabled {
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            let modifier = if enabled { basic_text_field_secondary_click(&selection_state) } else { Modifier };
+            provide_default_platform_text_context_menu_providers(modifier, content);
+        } else if !enabled {
             content();
         } else {
             let state = remember(ContextMenuState::new);
@@ -277,15 +293,174 @@ pub(crate) fn text_field_context_menu_area(
     })
 }
 
-/// A selection container's context menu area (Compose desktop's `ContextMenuArea(manager)`).
+/// A selection container's context menu area (Compose desktop's `ContextMenuArea(manager)`): the new text context
+/// menu's providers when it is on.
 #[track_caller]
 pub(crate) fn selection_context_menu_area(manager: &Rc<SelectionManager>, content: Rc<dyn Fn()>) {
     let manager = manager.clone();
     kompozable_block!({
-        let state = remember(ContextMenuState::new);
-        let key = Rc::as_ptr(&manager) as usize;
-        let text_manager =
-            remember_keyed(key, || Rc::new(SelectionTextManager(manager.clone())) as Rc<dyn TextManager>);
-        show_area(&*LocalTextContextMenu.current(), text_manager, state, content);
+        if KompozFoundationFlags::is_new_context_menu_enabled() {
+            provide_default_platform_text_context_menu_providers(manager.context_menu_area_modifier(), content);
+        } else {
+            let state = remember(ContextMenuState::new);
+            let key = Rc::as_ptr(&manager) as usize;
+            let text_manager =
+                remember_keyed(key, || Rc::new(SelectionTextManager(manager.clone())) as Rc<dyn TextManager>);
+            show_area(&*LocalTextContextMenu.current(), text_manager, state, content);
+        }
     })
+}
+
+// ---- The new text context menu's items and toolbars of the text fields ----
+
+/// The new text context menu's items of a field (Compose's desktop `addBasicTextFieldTextContextMenuComponents`):
+/// cut, copy, paste and select all between separators, each closing the menu.
+fn add_text_field_items(
+    modifier: Modifier,
+    can: impl Fn() -> [bool; 4] + 'static,
+    run: impl Fn(TextContextMenuKey) + 'static,
+) -> Modifier {
+    let run = Rc::new(run);
+    add_text_context_menu_components_with_localization(modifier, move |scope, strings| {
+        let enabled = can();
+        scope.separator();
+        let items = [
+            (TextContextMenuKey::Cut, &strings.cut),
+            (TextContextMenuKey::Copy, &strings.copy),
+            (TextContextMenuKey::Paste, &strings.paste),
+            (TextContextMenuKey::SelectAll, &strings.select_all),
+        ];
+        for ((key, label), enabled) in items.into_iter().zip(enabled) {
+            let (run, item_key) = (run.clone(), key.clone());
+            named_args!(scope.item(
+                key = key,
+                label = label.clone(),
+                enabled = enabled,
+                on_click = move |session: &dyn TextContextMenuSession| {
+                    run(item_key.clone());
+                    session.close();
+                },
+            ));
+        }
+        scope.separator();
+    })
+}
+
+/// A state-based field's items of the new text context menu (none while it is off).
+pub(crate) fn add_basic_text_field_text_context_menu_components(
+    modifier: Modifier,
+    state: &Rc<TextFieldSelectionState>,
+) -> Modifier {
+    if !KompozFoundationFlags::is_new_context_menu_enabled() {
+        return modifier;
+    }
+    let (can, run) = (Rc::downgrade(state), Rc::downgrade(state));
+    add_text_field_items(
+        modifier,
+        move || {
+            can.upgrade().map_or([false; 4], |s| {
+                [
+                    s.can_show_cut_menu_item(),
+                    s.can_show_copy_menu_item(),
+                    s.can_show_paste_menu_item(),
+                    s.can_show_select_all_menu_item(),
+                ]
+            })
+        },
+        move |key| {
+            let Some(s) = run.upgrade() else { return };
+            match key {
+                TextContextMenuKey::Cut => s.cut(),
+                TextContextMenuKey::Copy => s.copy(false),
+                TextContextMenuKey::Paste => s.paste(false),
+                _ => s.select_all(),
+            }
+        },
+    )
+}
+
+/// A value-based field's items of the new text context menu (none while it is off; Compose's
+/// TextFieldSelectionManager version).
+pub(crate) fn add_legacy_text_field_text_context_menu_components(
+    modifier: Modifier,
+    manager: &Rc<TextFieldSelectionManager>,
+) -> Modifier {
+    if !KompozFoundationFlags::is_new_context_menu_enabled() {
+        return modifier;
+    }
+    let (can, run) = (manager.clone(), manager.clone());
+    add_text_field_items(
+        modifier,
+        move || {
+            [
+                can.is_cut_allowed(),
+                can.is_copy_allowed(),
+                can.can_show_paste_menu_item(),
+                can.can_show_select_all_menu_item(),
+            ]
+        },
+        move |key| match key {
+            TextContextMenuKey::Cut => run.cut(),
+            TextContextMenuKey::Copy => run.copy(false),
+            TextContextMenuKey::Paste => run.paste(),
+            _ => run.select_all(),
+        },
+    )
+}
+
+/// A state-based field's toolbar handler of the new text context menu (Compose's TextFieldCoreModifierNode's
+/// delegated TextContextMenuToolbarHandlerNode): before it shows, the clipboard read and smart selection told; over
+/// the visible content's bounds. None while the menu is off.
+pub(crate) fn basic_text_field_toolbar_handler(modifier: Modifier, state: &Rc<TextFieldSelectionState>) -> Modifier {
+    if !KompozFoundationFlags::is_new_context_menu_enabled() {
+        return modifier;
+    }
+    let (shown, hidden, bounds) = (Rc::downgrade(state), Rc::downgrade(state), Rc::downgrade(state));
+    let on_show: ToolbarCallback = Rc::new(move || {
+        if let Some(s) = shown.upgrade() {
+            s.update_clipboard_entry();
+            if let Some(behaviors) = s.platform_selection_behaviors() {
+                let visual = s.text_field_state().visual_text();
+                behaviors.on_show_selection_toolbar(visual.text(), visual.selection());
+            }
+            s.set_text_toolbar_shown(true);
+        }
+        Box::pin(async {})
+    });
+    let on_hide: ToolbarCallback = Rc::new(move || {
+        if let Some(s) = hidden.upgrade() {
+            s.set_text_toolbar_shown(false);
+        }
+        Box::pin(async {})
+    });
+    let compute: ComputeContentBounds = Rc::new(move |destination: &LayoutCoordinates| {
+        let s = bounds.upgrade()?;
+        let root_bounds = s.derived_visible_content_bounds().unwrap_or(Rect::Zero);
+        let local = s.text_layout_state().text_layout_node_coordinates()?;
+        Some(translate_root_to_destination(root_bounds, &local, destination))
+    });
+    text_context_menu_toolbar_handler(
+        modifier,
+        state.toolbar_requester().clone(),
+        Some(on_show),
+        Some(on_hide),
+        compute,
+    )
+}
+
+/// A state-based field's right click with the new text context menu (Compose's `showTextContextMenuOnSecondaryClick`
+/// of its ContextMenuArea): the clipboard read and smart selection told first.
+fn basic_text_field_secondary_click(state: &Rc<TextFieldSelectionState>) -> Modifier {
+    let state = Rc::downgrade(state);
+    let on_pre_show: OnPreShowContextMenu = Rc::new(move |click: Offset| {
+        if let Some(s) = state.upgrade() {
+            s.update_clipboard_entry();
+            if let Some(behaviors) = s.platform_selection_behaviors() {
+                let visual = s.text_field_state().visual_text();
+                behaviors.on_show_context_menu(visual.text(), visual.selection(), Some(click));
+            }
+        }
+        Box::pin(async {})
+    });
+    show_text_context_menu_on_secondary_click(Modifier, Some(on_pre_show))
 }
