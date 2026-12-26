@@ -798,6 +798,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-broadcast"
+version = "0.4.0"
+dependencies = [
+ "kompoz-lifecycle",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-camera"
 version = "0.4.0"
 dependencies = [
