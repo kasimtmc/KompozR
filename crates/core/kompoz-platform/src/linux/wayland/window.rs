@@ -7,7 +7,7 @@
 use super::generated::*;
 use super::{OutputObject, Role, WaylandPlatform, Window};
 use crate::app::{Event, TitleBar, WindowAction, WindowSpec};
-use crate::linux::wayland::ffi::{Object, ObjectId};
+use crate::linux::wayland::ffi::{CommitGate, Object, ObjectId};
 use kompoz_graphics::{IntOffset, IntRect};
 use kompoz_ui::window::WindowPlacement;
 
@@ -230,6 +230,7 @@ impl WaylandPlatform {
             role: Role::Toplevel { decoration, toplevel, xdg_surface },
             viewport,
             _fractional: fractional,
+            commits: CommitGate::new(&self.connection, &surface),
             surface: std::rc::Rc::new(surface),
         });
         // (The first configure, acknowledged before anything is drawn.)
@@ -307,11 +308,12 @@ impl WaylandPlatform {
             role: Role::Layer(layer),
             viewport,
             _fractional: fractional,
+            commits: CommitGate::new(&self.connection, &surface),
             surface: std::rc::Rc::new(surface),
         });
         self.place_layer_surface();
         if let Some(w) = &self.win.window {
-            w.surface.commit();
+            w.commit(self.win.presenting.as_ref());
         }
         for _ in 0..1000 {
             if self.win.configured || self.win.window.as_ref().is_none_or(|w| w.layer().is_none()) {
@@ -363,7 +365,7 @@ impl WaylandPlatform {
         } else {
             ZwlrLayerSurfaceV1KeyboardInteractivity::ON_DEMAND
         });
-        w.surface.commit();
+        w.commit(self.win.presenting.as_ref());
     }
 
     /// A panel's layer surface's events: a configure acknowledged, its size taken (the
@@ -408,7 +410,7 @@ impl WaylandPlatform {
             (self.win.width, self.win.height) = (pip.width.max(1), pip.height.max(1));
             self.place_layer_surface();
             if let Some(w) = &self.win.window {
-                w.surface.commit();
+                w.commit(self.win.presenting.as_ref());
             }
             self.apply_size();
             self.win.events.push_back(Event::Resized);
@@ -433,7 +435,7 @@ impl WaylandPlatform {
         self.win.pip_margins = margins;
         self.place_layer_surface();
         if let Some(w) = &self.win.window {
-            w.surface.commit();
+            w.commit(self.win.presenting.as_ref());
         }
         if resized {
             self.apply_size();

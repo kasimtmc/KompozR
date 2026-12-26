@@ -62,6 +62,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (`allow(deprecated)` or `expect(deprecated)` in its Rust, `@Suppress("DEPRECATION")` in its Kotlin): CI builds
   the crate with warnings denied, so none of its examples can use one.
 
+### Wayland: the window's commits between the driver's presents; a broken connection ends quietly (stage 20)
+
+- A downstream app (KDE Plasma's Wayland session, Intel's Mesa Vulkan driver, picture-in-picture rebuilding its
+  window's GPU device) lost its connection to a protocol error — `wp_linux_drm_syncobj_surface_v1` error 5,
+  "explicit sync is used, but no release point is set" — and then crashed as it closed. The driver's WSI presents
+  each frame from the render thread with its explicit sync points (an acquire point, a release point, the buffer, the
+  commit on the window's `wl_surface`), while the Wayland platform committed the same surface from the UI thread
+  (after each frame, for a picture-in-picture layer's size and drag, a panel's keyboard, the icon, the resizable
+  bounds): one landing between the two points committed the acquire point alone. Those commits are made on the
+  thread that presents the frames now, after the frames handed over before, never inside a present: the core tells
+  the platform where the frames are presented while the window's device lives (`Platform::presenting`, a
+  `PresentThread`: given just after the device starts, taken back once it is let go, before the window closes —
+  around each window picture-in-picture opens anew too), and a commit sent from there is gated by the surface's life
+  and the connection's (nothing once either is gone).
+- The crash: the protocol error names the object's interface, the driver's own table, and the driver is unloaded
+  with the device; closing the window then flushed the broken connection, whose error was asked of libwayland again
+  and its interface's name read from the unloaded library (SIGSEGV). The connection keeps what broke it as it was
+  first seen and tells that from then on, and reads an interface's name only where the table and the name are in a
+  loaded library (`dladdr`): flushes, requests and objects dropped after the break are quiet.
+- Tests: kompoz-platform's `app_core` test holds a frame on the render thread while the platform commits (as a slow
+  rebuild does) and checks the commit runs on the render thread after that frame's present, before and after
+  picture-in-picture rebuilds the window's device, and the order of the platform's `presenting` calls around the
+  window's closing; the Wayland FFI's unit tests send a commit from another thread to a fake compositor's socket
+  (read off the wire; nothing once the gate is closed or the display disconnected), break the connection with a
+  protocol error on the surface and check the error is told, kept and that what follows is quiet, and that an
+  interface's name is never read from memory outside a loaded object.
+
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
 - Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:

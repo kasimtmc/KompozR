@@ -24,8 +24,8 @@ use kompoz_lifecycle::{
 };
 use kompoz_platform::headless::{EventQueue, HeadlessPlatform, run_core};
 use kompoz_platform::{
-    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow, Platform, TitleBar,
-    WindowAction, WindowButton, WindowSpec,
+    AppConfig, AppCore, Event, GpuPriority, Metrics, MouseButton, PipChange, PipWindow, Platform, PresentThread,
+    TitleBar, WindowAction, WindowButton, WindowSpec,
 };
 use kompoz_runtime::*;
 use kompoz_ui::KompozHost;
@@ -86,6 +86,10 @@ struct TestPlatform {
     screen: Option<(i32, i32, i32, i32)>,
     /// (stage 20) Its clipboard is the system's, as a window's platform's: a script's clipboard commands refused.
     system_clipboard: bool,
+    /// (stage 20) Where its window's frames are presented, as the core tells it; what it was told (and its window
+    /// closed), in order.
+    presenting: Option<PresentThread>,
+    presents: Log,
 }
 
 /// A picture-in-picture window as the test's log has it.
@@ -115,6 +119,8 @@ impl TestPlatform {
             pip: PipChange::Unsupported,
             screen: None,
             system_clipboard: false,
+            presenting: None,
+            presents: new_log(),
         }
     }
 }
@@ -170,7 +176,12 @@ impl Platform for TestPlatform {
         self.screen
     }
     fn close_window(&mut self) {
+        push(&self.presents, "closed");
         self.inner.close_window();
+    }
+    fn presenting(&mut self, thread: Option<PresentThread>) {
+        push(&self.presents, if thread.is_some() { "presenting" } else { "not presenting" });
+        self.presenting = thread;
     }
     fn show_error(&mut self, message: &str) {
         push(&self.log, message);
@@ -1183,10 +1194,20 @@ impl Device for GatedDevice {
 /// A core on the headless platform drawing the counter on the render thread, through a gated device; the gate and
 /// what the device did.
 fn gated_core(width: f32, height: f32, seen: &Rc<Cell<i32>>) -> (AppCore<TestPlatform>, Arc<Gate>, DeviceLog) {
+    gated_core_of(TestPlatform::new(&[]), width, height, counter(seen))
+}
+
+/// The same with a platform and content of the test's.
+fn gated_core_of(
+    platform: TestPlatform,
+    width: f32,
+    height: f32,
+    content: impl Content + 'static,
+) -> (AppCore<TestPlatform>, Arc<Gate>, DeviceLog) {
     let gate = Arc::new(Gate::default());
     gate.set(true);
     let log = DeviceLog::default();
-    let mut core = AppCore::new(TestPlatform::new(&[]), config(width, height), Rc::new(counter(seen)));
+    let mut core = AppCore::new(platform, config(width, height), Rc::new(content));
     let (g, l) = (gate.clone(), log.clone());
     core.set_render_device_factory(Arc::new(move |backend, surface: Surface| {
         let Surface { drawable_size, pipeline_cache, .. } = surface;
@@ -1570,6 +1591,77 @@ fn the_content_takes_its_main_window_full_screen() {
     assert_eq!(seen, ["content false", "content true", "content false", "content true", "content false"]);
 }
 
+/// (stage 20) A platform's own commits of its window's surface go where the frames are presented (Wayland's, whose
+/// driver commits each frame with its explicit sync points from the render thread: a commit of the UI thread's in
+/// the middle of one broke a downstream app's connection as picture-in-picture rebuilt its window's device). The
+/// platform is told the render thread just after the device starts and told no more once the device is let go,
+/// before its window closes — around each window picture-in-picture opens anew too —; what it runs there waits for
+/// the frames handed over before: a commit asked while a frame is held on the render thread (a slow device, the
+/// window being rebuilt) comes after that frame's present, on the render thread, never inside it.
+fn the_platforms_commits_go_between_the_frames() {
+    kompoz_platform::set_pip_backend(Some(kompoz_pip::backend()));
+    let mut platform = TestPlatform::new(&[]);
+    platform.pip = PipChange::Reopen;
+    platform.screen = Some((0, 0, 1920, 1080));
+    let presents = platform.presents.clone();
+    let activity: Rc<RefCell<Option<Rc<dyn ComponentActivity>>>> = Rc::default();
+    let a = activity.clone();
+    let content = kompozable_lambda!(move || {
+        *a.borrow_mut() = LocalActivity.current();
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+    });
+    let (mut core, gate, log) = gated_core_of(platform, 400.0, 300.0, content);
+    settle(&mut core);
+    assert_eq!(taken(&presents), ["presenting"]);
+    let commit = |core: &AppCore<TestPlatform>| {
+        let thread = core.platform().presenting.clone().expect("where the frames are presented");
+        assert!(thread.threaded());
+        let log = log.clone();
+        thread.run(move || {
+            let on = std::thread::current().name().unwrap_or("?").to_string();
+            log.lock().unwrap().push(format!("commit on {on}"));
+        });
+        thread
+    };
+    // A frame held on the render thread; the platform commits meanwhile (a frame callback, a layer's size).
+    gate.set(false);
+    core.host().unwrap().request_redraw();
+    core.frame(None);
+    log.lock().unwrap().clear();
+    let thread = commit(&core);
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    assert!(log.lock().unwrap().iter().all(|l| !l.starts_with("commit")), "{:?}", log.lock().unwrap());
+    gate.set(true);
+    thread.wait();
+    let after = log.lock().unwrap().clone();
+    assert_eq!(after.iter().filter(|l| l.starts_with("commit")).count(), 1, "{after:?}");
+    let end = after.iter().position(|l| l == "end").expect("the held frame presented");
+    let committed = after.iter().position(|l| l == "commit on kompoz-render").expect("committed on the render thread");
+    assert!(end < committed, "{after:?}");
+    // Picture-in-picture: the window opened anew, its device rebuilt — told no more before the old window closes,
+    // told again for the new one —, the platform's commits there again between its frames.
+    let activity = activity.borrow().clone().expect("the activity");
+    let params = PictureInPictureParamsBuilder().set_aspect_ratio(Some(Rational(16, 9))).build();
+    assert!(activity.enter_picture_in_picture_mode(&params));
+    settle(&mut core);
+    assert!(core.in_picture_in_picture());
+    assert_eq!(taken(&presents), ["not presenting", "closed", "presenting"]);
+    log.lock().unwrap().clear();
+    gate.set(false);
+    core.host().unwrap().request_redraw();
+    core.frame(None);
+    let thread = commit(&core);
+    gate.set(true);
+    thread.wait();
+    let after = log.lock().unwrap().clone();
+    let end = after.iter().rposition(|l| l == "end").expect("the frame presented");
+    let committed = after.iter().position(|l| l == "commit on kompoz-render").expect("committed on the render thread");
+    assert!(end < committed, "{after:?}");
+    // The app ends: no more where the frames were presented, then the window closes.
+    drop(core);
+    assert_eq!(taken(&presents), ["not presenting", "closed"]);
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -1609,6 +1701,7 @@ fn main() {
             the_surface_lost_and_back_waits_for_the_frame_in_flight,
         ),
         ("ending_with_a_frame_in_flight_lets_it_finish", ending_with_a_frame_in_flight_lets_it_finish),
+        ("the_platforms_commits_go_between_the_frames", the_platforms_commits_go_between_the_frames),
         (
             "a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread",
             a_bitmap_bigger_than_a_texture_is_drawn_on_the_ui_thread,

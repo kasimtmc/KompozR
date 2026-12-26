@@ -1219,6 +1219,10 @@ impl<P: Platform> AppCore<P> {
                 if let Some(tid) = thread.system_id() {
                     self.platform.render_thread(tid);
                 }
+                if self.window_open {
+                    // (Its own commits of the window's surface made between the frames, never inside a present.)
+                    self.platform.presenting(Some(super::PresentThread::new(thread.clone())));
+                }
                 // (Mail woken for on a thread of its own; inline, the core reads it as each call returns.)
                 let mail = Mailbox::new(thread.threaded());
                 if let Some(host) = &self.host {
@@ -1266,6 +1270,9 @@ impl<P: Platform> AppCore<P> {
             *self.gpu_slot.borrow_mut() = None;
             // (Its frames done — those posted are drawn first —, the GPU idle, the device gone, before the window.)
             let errors = gpu.link.thread.release_window(gpu.link.id);
+            if self.window_open {
+                self.platform.presenting(None); // (nothing presents to the window from now on)
+            }
             self.read_mail(&gpu.link.mail);
             // (KOMPOZ_GPU_VALIDATION=1: what the API's validation found, for scripted runs to fail on.)
             if errors > 0 {
