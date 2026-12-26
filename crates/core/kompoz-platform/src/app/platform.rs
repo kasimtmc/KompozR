@@ -381,6 +381,13 @@ pub trait Platform {
     fn render_thread(&mut self, tid: i32) {
         let _ = tid;
     }
+    /// (stage 20) Where the window's frames are presented while its GPU device lives: given just after the device
+    /// started on the window `open_window` made, taken back (`None`) once the device is let go — its frames done —
+    /// before `close_window`. A platform whose window surface the presenting code commits (Wayland's: the driver's
+    /// WSI) makes its own commits of that surface there, between the frames ([`PresentThread`]).
+    fn presenting(&mut self, thread: Option<super::PresentThread>) {
+        let _ = thread;
+    }
     /// Back went unused: the system's own (Android leaves the app).
     fn leave_app(&mut self) {}
     /// How long the app's animations take as the system asks (a window's `MotionDurationScale`, read as each

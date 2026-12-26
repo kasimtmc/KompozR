@@ -45,6 +45,7 @@ pub use platform::{
     MenuBarShown, Metrics, PipChange, PipWindow, Platform, ResizeEdge, TitleBar, TitleBarStyle, TrayImage,
     TrayMenuItem, WindowAction, WindowButton, WindowSpec, popup_position,
 };
+pub use render_thread::PresentThread;
 pub use title_bar::{
     CaptionPart, PipFrame, PipWindowFrame, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID,
     TitleBarColors, WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowFrame, button_action,
