@@ -564,12 +564,18 @@ fn the_platform_answers_for_what_cant_be_read_here() {
     assert_eq!(image_size(&file), size(8, 20));
     assert_eq!(image_size(dir.join("missing.jpg")), None);
     assert_eq!(image_size("content://media/1"), None, "no opener: no URIs");
+    // (a provider's file, and one's bytes: a pipe's, read whole)
     set_image_file_opener(Some(|uri| {
         let dir = std::env::temp_dir().join(format!("kompoz-image-size-{}", std::process::id()));
-        (uri == "content://media/1").then(|| std::fs::File::open(dir.join("photo.jpg")).ok()).flatten()
+        match uri {
+            "content://media/1" => Some(Box::new(std::fs::File::open(dir.join("photo.jpg")).ok()?)),
+            "content://media/3" => Some(Box::new(Cursor::new(png(6, 2, Some(8), &[])))),
+            _ => None,
+        }
     }));
     assert_eq!(image_size("content://media/1"), size(8, 20));
     assert_eq!(image_size("content://media/2"), None);
+    assert_eq!(image_size("content://media/3"), size(2, 6));
     assert_eq!(image_size(&file), size(8, 20), "a path still a path");
     set_image_file_opener(None);
     let _ = std::fs::remove_dir_all(&dir);

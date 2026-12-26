@@ -310,9 +310,19 @@ pub type FallbackDecoder = fn(&[u8], ImageRequestSize) -> Option<(ImageBitmap, (
 static FALLBACK: RwLock<Option<FallbackDecoder>> = RwLock::new(None);
 
 /// The platform's decoder of the formats ours lack from now on (none: those don't load), as Android
-/// decodes with BitmapFactory what KompozR's own decoders can't.
+/// decodes with BitmapFactory what KompozR's own decoders can't. What tells a HEIF's or AVIF's size where its boxes
+/// can't be read ([`kompoz_graphics::image_size`]) too.
 pub fn set_fallback_decoder(decoder: Option<FallbackDecoder>) {
     *FALLBACK.write().unwrap_or_else(|e| e.into_inner()) = decoder;
+    kompoz_graphics::set_image_bounds_fallback(decoder.map(|_| fallback_bounds as fn(&[u8]) -> Option<(i32, i32)>));
+}
+
+/// A picture's size as stored, by the platform's decoder: asked for the smallest picture it makes (by a power of two
+/// as far as it scales down), its own width and height what is kept.
+fn fallback_bounds(bytes: &[u8]) -> Option<(i32, i32)> {
+    let fallback = (*FALLBACK.read().unwrap_or_else(|e| e.into_inner()))?;
+    let smallest = ImageRequestSize { width: 1, height: 1, ..ImageRequestSize::default() };
+    fallback(bytes, smallest).map(|(_, size)| size)
 }
 
 /// An image file's bytes decoded for `size`: scaled down as the request allows, turned
@@ -698,6 +708,26 @@ mod tests {
         assert_eq!(decoded(300, true), Some((300, 225)));
         assert_eq!(decoded(0, false), Some((800, 600)));
         set_fallback_decoder(None);
+    }
+
+    /// A HEIF whose boxes can't be read has the size the platform's decoder gives (asked for its smallest picture),
+    /// as stored; once there is no decoder, none.
+    #[test]
+    fn a_heif_that_cant_be_read_is_sized_by_the_platforms_decoder() {
+        let _one = FALLBACK_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut bytes = include_bytes!("../../kompoz-graphics/tests/data/heif/plain.heic").to_vec();
+        let at = bytes.windows(4).position(|w| w == b"ispe").unwrap();
+        bytes[at..at + 4].copy_from_slice(b"none");
+        let size = |b: &[u8]| kompoz_graphics::image_size_of_bytes(b).map(|s| (s.width, s.height));
+        assert_eq!(size(&bytes), None);
+        set_fallback_decoder(Some(|_, size| {
+            assert_eq!((size.width, size.height, size.exact), (1, 1, false), "the smallest");
+            Some((ImageBitmap::from_pixels(1, 1, vec![0; 4])?, (4032, 3024)))
+        }));
+        assert_eq!(size(&bytes), Some((4032, 3024)));
+        assert_eq!(size(include_bytes!("../../kompoz-graphics/tests/data/heif/plain.heic")), Some((800, 600)));
+        set_fallback_decoder(None);
+        assert_eq!(size(&bytes), None);
     }
 
     /// A file's stamp is another once it is changed (its time or its size), the same as a path and a `file://` URI; none

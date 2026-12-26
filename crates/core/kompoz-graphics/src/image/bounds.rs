@@ -65,16 +65,13 @@ impl ImageBounds {
 ///
 /// `path` a file's; on Android a `content://` URI's too (a document the system's picker gave, opened through its
 /// provider, read the same way).
-///
-/// Kotlin: `imageSize(path: String): IntSize?`
 pub fn image_size(path: impl AsRef<Path>) -> Option<IntSize> {
     let path = path.as_ref();
     let opener = *FILE_OPENER.read().unwrap_or_else(|e| e.into_inner());
-    let file = match (opener, path.to_str()) {
-        (Some(open), Some(uri)) if uri.contains("://") => open(uri)?,
-        _ => File::open(path).ok()?,
-    };
-    image_size_of_reader(file)
+    match (opener, path.to_str()) {
+        (Some(open), Some(uri)) if uri.contains("://") => image_size_of_reader(open(uri)?),
+        _ => image_size_of_reader(File::open(path).ok()?),
+    }
 }
 
 /// The same of an image file's bytes.
@@ -119,12 +116,23 @@ pub fn decode_image_bounds<R: Read + Seek>(reader: R, policy: ExifOrientationPol
 
 // ---- The platform's part ---------------------------------------------------------------------------------------------
 
-static FILE_OPENER: RwLock<Option<fn(&str) -> Option<File>>> = RwLock::new(None);
+/// What a file the platform opens is read through: a file, or its bytes.
+#[doc(hidden)]
+pub trait SeekRead: Read + Seek {}
+
+impl<T: Read + Seek> SeekRead for T {}
+
+/// What opens a file named by a URI ([`set_image_file_opener`]).
+#[doc(hidden)]
+pub type ImageFileOpener = fn(&str) -> Option<Box<dyn SeekRead>>;
+
+static FILE_OPENER: RwLock<Option<ImageFileOpener>> = RwLock::new(None);
 
 /// Sets what opens, for [`image_size`], a file named by a URI rather than a path (Android's `content://` URIs,
-/// through their provider: a file descriptor of the document); none: only paths. The platform sets it as it starts.
+/// through their provider: a file descriptor of the document, or its bytes where the provider gives a pipe); none:
+/// only paths. The platform sets it as it starts.
 #[doc(hidden)]
-pub fn set_image_file_opener(opener: Option<fn(&str) -> Option<File>>) {
+pub fn set_image_file_opener(opener: Option<ImageFileOpener>) {
     *FILE_OPENER.write().unwrap_or_else(|e| e.into_inner()) = opener;
 }
 

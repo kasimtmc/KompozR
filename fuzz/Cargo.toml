@@ -146,6 +146,14 @@ doc = false
 bench = false
 
 [[bin]]
+name = "image_size"
+path = "fuzz_targets/image_size.rs"
+required-features = ["graphics"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "av1"
 path = "fuzz_targets/av1.rs"
 required-features = ["codecs"]
