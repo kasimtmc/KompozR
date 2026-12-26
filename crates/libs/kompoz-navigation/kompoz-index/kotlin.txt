@@ -257,8 +257,6 @@ item	component1	component1	Method	argument	NamedNavArgument		Ref	String
 item	component2	component2	Method	argument	NamedNavArgument		Ref	NavArgument	
 item	containsKey	contains_key	Method	argument	NavArguments		Ref	bool	
 param	name	name	&str	none		0
-item	containsKey	contains_key	Method	saved_state		BundleGetters	Ref	bool	
-param	key	key	&str	none		0
 item	create	create	Function	entry	NavBackStackEntry		None	NavBackStackEntry	
 param	destination	destination	NavDestination	none		0
 param	arguments	arguments	Option<SavedState>	none		0
@@ -435,27 +433,9 @@ param	route	route	impl IntoDestinationTarget	none		0
 item	getBackStackEntry	get_back_stack_entry_of	Method	controller	NavController		Ref	NavBackStackEntry	TURBOFISH
 item	getBackStackEntryClass	get_back_stack_entry_class	Method	controller	NavController		Ref	NavBackStackEntry	
 param	route	route	RouteClass	none		0
-item	getBoolean	get_boolean	Method	saved_state		BundleGetters	Ref	bool	
-param	key	key	&str	none		0
-item	getBooleanArray	get_boolean_array	Method	saved_state		BundleGetters	Ref	Option<Vec<bool>>	
-param	key	key	&str	none		0
-item	getDouble	get_double	Method	saved_state		BundleGetters	Ref	f64	
-param	key	key	&str	none		0
 item	getEncodedPath	get_encoded_path	Method	uri	NavUri		Ref	Option<String>	
 item	getEncodedQuery	get_encoded_query	Method	uri	NavUri		Ref	Option<String>	
-item	getFloat	get_float	Method	saved_state		BundleGetters	Ref	f32	
-param	key	key	&str	none		0
-item	getFloatArray	get_float_array	Method	saved_state		BundleGetters	Ref	Option<Vec<f32>>	
-param	key	key	&str	none		0
 item	getFragment	get_fragment	Method	uri	NavUri		Ref	Option<String>	
-item	getInt	get_int	Method	saved_state		BundleGetters	Ref	i32	
-param	key	key	&str	none		0
-item	getIntArray	get_int_array	Method	saved_state		BundleGetters	Ref	Option<Vec<i32>>	
-param	key	key	&str	none		0
-item	getLong	get_long	Method	saved_state		BundleGetters	Ref	i64	
-param	key	key	&str	none		0
-item	getLongArray	get_long_array	Method	saved_state		BundleGetters	Ref	Option<Vec<i64>>	
-param	key	key	&str	none		0
 item	getMatchingArguments	get_matching_arguments	Method	deep_link	NavDeepLink		Ref	Option<SavedState>	
 param	deep_link	deepLink	&NavUri	none		0
 param	arguments	arguments	&NavArguments	none		0
@@ -473,10 +453,6 @@ item	getQueryParameterNames	get_query_parameter_names	Method	uri	NavUri		Ref	Vec
 item	getQueryParameters	get_query_parameters	Method	uri	NavUri		Ref	Vec<String>	
 param	key	key	&str	none		0
 item	getScheme	get_scheme	Method	uri	NavUri		Ref	Option<String>	
-item	getString	get_string	Method	saved_state		BundleGetters	Ref	Option<String>	
-param	key	key	&str	none		0
-item	getStringArray	get_string_array	Method	saved_state		BundleGetters	Ref	Option<Vec<String>>	
-param	key	key	&str	none		0
 item	getViewModelStoreOwner	get_view_model_store_owner	Method	controller	NavController		Ref	NavBackStackEntry	
 param	nav_graph_id	navGraphId	i32	none		0
 item	graph	graph	Method	controller	NavController		Ref	NavGraph	
@@ -542,7 +518,6 @@ item	isSavedStateRegistryAttached	is_saved_state_registry_attached	Method	entry	
 item	isSupportingPane	is_supporting_pane	Method	destination	NavDestination		Ref	bool	
 item	iter	iter	Method	argument	NavArguments		Ref	impl Iterator<Item = (&String, &NavArgument)>	
 item	iter	iter	Method	destination	NavGraph		Ref	std::vec::IntoIter<NavDestination>	
-item	keySet	key_set	Method	saved_state		BundleGetters	Ref	Vec<String>	
 item	keys	keys	Method	argument	NavArguments		Ref	impl Iterator<Item = &String>	
 item	kompozable	kompozable	Method	compose::builder	NavGraphBuilder		RefMut	()	NAMED
 param	route	route	&str	none		0
@@ -861,27 +836,9 @@ item	put	put	Method	nav_type	NavType		Ref	()
 param	bundle	bundle	&SavedState	none		0
 param	key	key	&str	none		0
 param	value	value	Option<&T>	none		0
-item	putBoolean	put_boolean	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	bool	none		0
 item	putDefaultValue	put_default_value	Method	argument	NavArgument		Ref	()	
 param	name	name	&str	none		0
 param	bundle	bundle	&SavedState	none		0
-item	putDouble	put_double	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	f64	none		0
-item	putFloat	put_float	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	f32	none		0
-item	putInt	put_int	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	i32	none		0
-item	putLong	put_long	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	i64	none		0
-item	putString	put_string	Method	saved_state		BundleSetters	Ref	()	
-param	key	key	&str	none		0
-param	value	value	Option<String>	none		0
 item	rememberNavController	remember_nav_controller	Function	compose::host			None	NavController	KOMPOZABLE|NAMED
 param	navigators	navigators	&[Rc<dyn Navigator>]	rust	&[]	1
 item	remove	remove	Method	argument	NavArguments		RefMut	Option<NavArgument>	
@@ -1101,8 +1058,6 @@ deref	NoOpNavigator	Navigator
 deref	OnDestinationChangedListener	KtClassOf
 deref	Option	RouteValue
 deref	RouteClass	IntoStartDestination
-deref	SavedState	BundleGetters
-deref	SavedState	BundleSetters
 deref	SavedStateHandle	SavedStateHandleRoutes
 deref	SavedStateViewModel	ViewModel
 deref	String	IntoDestinationTarget
@@ -1153,7 +1108,6 @@ fn-bounds	destination	NavGraph	set_start_destination_of	1	T	Route
 fn-bounds	deep_link	NavDeepLinkBuilder	set_uri_pattern_of	1	T	Route
 fn-bounds	entry	NavBackStackEntry	to_route	1	T	Route
 fn-bounds	serialization		to_route	1	T	Route
-alias	Bundle	SavedState
 alias	DestinationContent	Rc<dyn Fn(&AnimatedContentScope, NavBackStackEntry)>
 alias	DestinationEnterTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<EnterTransition>>
 alias	DestinationExitTransition	Rc<dyn Fn(&AnimatedContentTransitionScope<NavBackStackEntry>) -> Option<ExitTransition>>
@@ -1171,9 +1125,6 @@ copy	PopUpToBuilder
 copy	RouteClass
 supertraits-only	NavigatorExtras
 package	AnyRoute
-package	Bundle
-package	BundleGetters
-package	BundleSetters
 package	CollectionNavType
 package	DeepLinkMatch
 package	DefaultNavTransitions
@@ -1343,18 +1294,9 @@ package	generateRouteWithArgs
 package	get
 package	getBackStackEntry
 package	getBackStackEntryClass
-package	getBoolean
-package	getBooleanArray
-package	getDouble
 package	getEncodedPath
 package	getEncodedQuery
-package	getFloat
-package	getFloatArray
 package	getFragment
-package	getInt
-package	getIntArray
-package	getLong
-package	getLongArray
 package	getMatchingArguments
 package	getMimeTypeMatchRating
 package	getNavigator
@@ -1366,8 +1308,6 @@ package	getQueryParameter
 package	getQueryParameterNames
 package	getQueryParameters
 package	getScheme
-package	getString
-package	getStringArray
 package	getViewModelStoreOwner
 package	graph
 package	graphWithArgs
@@ -1407,7 +1347,6 @@ package	isPopUpToInclusive
 package	isSavedStateRegistryAttached
 package	isSupportingPane
 package	iter
-package	keySet
 package	keys
 package	kompozable
 package	label
@@ -1473,13 +1412,7 @@ package	provider
 package	push
 package	pushWithTransition
 package	put
-package	putBoolean
 package	putDefaultValue
-package	putDouble
-package	putFloat
-package	putInt
-package	putLong
-package	putString
 package	rememberNavController
 package	remove
 package	removeArgument

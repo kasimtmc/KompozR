@@ -36,7 +36,12 @@ fn thrown<R>(f: impl FnOnce() -> R) -> Option<String> {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(f));
     std::panic::set_hook(hook);
     let e = result.err()?;
-    Some(e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())
+    Some(
+        e.downcast_ref::<String>()
+            .cloned()
+            .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
+            .unwrap_or_default(),
+    )
 }
 
 /// Raf's answer to Konrul's fling, as Compose code writes it: while resumed, a receiver of `FLUNG` (its permission,
@@ -164,10 +169,7 @@ fn results_pass_from_receiver_to_receiver_as_androids_do() {
     register(&mid, &filter(0));
     let intent = Intent::with_action(Some("x")).put_string_extra("who", Some("konrul".into()));
     let result = fake.send_ordered_broadcast(&intent, &[], 1, Some("start".into()), None);
-    assert_eq!(
-        *log.borrow(),
-        ["high 1 konrul", "mid 2", "low 2 Some(\"start\")", "low sees 7"].map(String::from)
-    );
+    assert_eq!(*log.borrow(), ["high 1 konrul", "mid 2", "low 2 Some(\"start\")", "low sees 7"].map(String::from));
     assert_eq!((result.code, result.data.as_deref(), result.extras.map(|e| e.get_int("n"))), (5, Some("low"), Some(7)));
     // Aborted by the highest: no one after it.
     log.borrow_mut().clear();
@@ -252,7 +254,10 @@ fn filters_match_as_androids_do() {
     assert!(f.matches(&mounted));
     assert!(!f.matches(&Intent::with_action(Some("other"))));
     assert!(!f.matches(&Intent::new()));
-    assert_eq!((f.count_actions(), f.get_action(0).as_str(), f.count_data_schemes()), (1, "android.intent.action.MEDIA_MOUNTED", 1));
+    assert_eq!(
+        (f.count_actions(), f.get_action(0).as_str(), f.count_data_schemes()),
+        (1, "android.intent.action.MEDIA_MOUNTED", 1)
+    );
     assert!(thrown(|| f.get_action(3)).is_some_and(|e| e.contains("IndexOutOfBoundsException")));
     assert_eq!(mounted.scheme().as_deref(), Some("file"));
     assert_eq!(

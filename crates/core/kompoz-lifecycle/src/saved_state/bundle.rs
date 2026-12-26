@@ -245,10 +245,9 @@ pub fn bundle_of(pairs: Vec<(String, Option<Rc<dyn KtObject>>)>) -> Bundle {
                 None => w.put_null(key),
                 Some(v) => match bundle_value(&**v) {
                     Some(saved) => w.put_value(key, saved),
-                    None => panic!(
-                        "IllegalArgumentException: Illegal value type {} for key \"{key}\"",
-                        v.kt_class_name()
-                    ),
+                    None => {
+                        panic!("IllegalArgumentException: Illegal value type {} for key \"{key}\"", v.kt_class_name())
+                    }
                 },
             }
         }

@@ -619,6 +619,7 @@ dependencies = [
  "kompoz-audio",
  "kompoz-audio-player",
  "kompoz-authentication",
+ "kompoz-broadcast",
  "kompoz-camera",
  "kompoz-chiptextfield",
  "kompoz-coil",

@@ -31,6 +31,9 @@ doc	viewmodel::provider	MutableCreationExtras	new	Extras with `initialExtras`'s 
 doc	lifecycle	LifecycleEvent	OnAny	Any of them (an observer's wildcard; never dispatched).
 doc	viewmodel::store	AnyKey	Object	A Kotlin object used as a key (`ViewModelStoreProvider.ProviderMarkerKey`), by its name.
 doc	picture_in_picture		PictureInPictureParamsBuilder	A builder of nothing set (Kotlin's `android.app.PictureInPictureParams.Builder()`).
+doc	activity	Activity	RESULT_CANCELED	The operation was cancelled (0).
+doc	activity	Activity	RESULT_FIRST_USER	The first of the app's own result codes (1).
+doc	activity	Activity	RESULT_OK	The operation succeeded (-1).
 doc	lifecycle	LifecycleState	Resumed	In front, taking input (after `onResume`).
 doc	picture_in_picture		Rational	`numerator / denominator`, reduced as Android's constructor reduces it (`Rational(32, 18)` is 16/9; a negative denominator's sign goes to the numerator; 0/0 is NaN, x/0 an infinity).
 doc	picture_in_picture		RemoteAction	An action of `icon` and `title`, `contentDescription` said of it, running `onClick` when pressed (Android's `RemoteAction(icon, title, contentDescription, intent)`, the intent KompozR's).
@@ -77,6 +80,7 @@ doc	lifecycle		as_lifecycle_event_observer	The event observer it is, if it is on
 doc	viewmodel::provider		as_on_requery_factory	The factory as one told each time a provider gives a ViewModel it had (Kotlin's `is OnRequeryFactory`).
 doc	picture_in_picture	PictureInPictureParams	aspect_ratio	The window's aspect ratio (none: the system's; Android takes 1:2.39 to 2.39:1).
 doc	viewmodel::provider	InitializerViewModelFactoryBuilder	build	The factory of its initializers (Compose's `build()`).
+doc	saved_state::bundle		bundle_of	A new bundle of `pairs`, each value under its key (core-ktx's `bundleOf("uris" to arrayListOf(uri))`): a boolean, a number, a character, a string, a bundle, a list or array of strings, numbers, booleans or bundles, or null.\n\n**Panics**\n\nA value of another type (core-ktx's IllegalArgumentException "Illegal value type … for key \\"…\\"").
 doc	viewmodel	KClass	canonical_name	Kotlin's `canonicalName` (what a provider's default key is made of): its full name.
 doc	viewmodel::store	ViewModelStore	clear	Clears its ViewModels (each closed, then told `onCleared`) and forgets them (Compose's `clear`).
 doc	viewmodel::store_provider	ViewModelStoreProvider	clear_all_keys	Every store goes as its tokens close, unless the provider's own composable still holds its token (Compose's `clearAllKeys`).
@@ -96,6 +100,7 @@ doc	saved_state::registry	SavedStateRegistry	consume_restored_state_for_key	The 
 doc	saved_state	SavedStateReader	contains	Whether it has `key` (Kotlin's `key in reader`).
 doc	viewmodel::handle	SavedStateHandle	contains	Whether it has a value of `key` (Compose's `contains` operator).
 doc	viewmodel::provider	CreationExtras	contains	Whether it has a value of `key` (Compose's `contains` operator, `key in extras`).
+doc	saved_state::bundle		contains_key	Whether it has `key` (Android's `containsKey`).
 doc	saved_state	SavedStateReader	content_deep_equals	Whether `other` has the same contents, all the way down.
 doc	saved_state	SavedStateReader	content_deep_hash_code	A hash of its contents, all the way down (equal for states `contentDeepEquals` says are).
 doc	saved_state	SavedStateReader	content_deep_to_string	Its contents written out (Kotlin's `contentDeepToString`: `[id=123, name=foo]`, nested states and lists in brackets).
@@ -158,6 +163,7 @@ doc	saved_state	SavedStateReader	get_boolean	A bool.
 doc	saved_state	SavedStateReader	get_boolean_array	An array of bools.
 doc	saved_state	SavedStateReader	get_boolean_array_or_null	The same, none if there is no such value.
 doc	saved_state	SavedStateReader	get_boolean_or_null	The same, none if there is no such value.
+doc	saved_state::bundle		get_bundle	(stage 20) A bundle under `key` (Android's `getBundle`): a copy of it.
 doc	saved_state	SavedStateReader	get_char	A character.
 doc	saved_state	SavedStateReader	get_char_array	An array of characters.
 doc	saved_state	SavedStateReader	get_char_array_or_null	The same, none if there is no such value.
@@ -183,6 +189,7 @@ doc	saved_state	SavedStateReader	get_int_array_or_null	The same, none if there i
 doc	saved_state	SavedStateReader	get_int_list	A list of `Int`s.
 doc	saved_state	SavedStateReader	get_int_list_or_null	The same, none if there is no such value.
 doc	saved_state	SavedStateReader	get_int_or_null	The same, none if there is no such value.
+doc	saved_state::bundle		get_integer_array_list	(stage 20) A list of numbers (Android's `getIntegerArrayList`).
 doc	saved_state	SavedStateReader	get_long	A whole number.
 doc	saved_state	SavedStateReader	get_long_array	An array of whole numbers.
 doc	saved_state	SavedStateReader	get_long_array_or_null	The same, none if there is no such value.
@@ -205,6 +212,7 @@ doc	saved_state::registry	SavedStateRegistry	get_saved_state_provider	The provid
 doc	viewmodel::handle	SavedStateHandle	get_state_flow	Its value of `key` as a `StateFlow`, the value given whenever it is set (Compose's `getStateFlow`): `initialValue` (set as its value) if it has none. Asked again, the same flow.\n\n**Panics**\n\nIf the key's flow is of another type (Kotlin's unchecked cast).
 doc	saved_state	SavedStateReader	get_string	A text.
 doc	saved_state	SavedStateReader	get_string_array	An array of texts.
+doc	saved_state::bundle		get_string_array_list	(stage 20) A list of strings (Android's `getStringArrayList`: an `ArrayList<String>`).
 doc	saved_state	SavedStateReader	get_string_array_or_null	The same, none if there is no such value.
 doc	saved_state	SavedStateReader	get_string_list	A list of texts.
 doc	saved_state	SavedStateReader	get_string_list_or_null	The same, none if there is no such value.
@@ -235,6 +243,7 @@ doc	picture_in_picture	PictureInPictureParams	is_seamless_resize_enabled	Resized
 doc	picture_in_picture	TopResumedActivityChangedInfo	is_top_resumed	Whether the activity is the one the user interacts with.
 doc	activity		is_top_resumed_activity	Whether the activity is the one the user interacts with (Android's `onTopResumedActivityChanged`): a state, its reader recomposed as it changes. False comes as the swipe to the recents screen starts, before the activity is paused; in multi-window mode also while another window has the focus, this one still seen. Off Android always true.
 doc	viewmodel	KClass	java	Its JVM class (Kotlin's `T.class.java`, what Android's factories are given): the class itself.
+doc	saved_state::bundle		key_set	Its keys (Android's `keySet`).
 doc	viewmodel::handle	SavedStateHandle	keys	Its keys, in the order first set, then those of its providers (Compose's `keys()`).
 doc	viewmodel::store	ViewModelStore	keys	Its keys, in the order they were put (Compose's `keys`).
 doc	viewmodel	KClass	kotlin_simple_name	(stage 16 K5) The class with Kotlin's simple name where Rust names its type otherwise (`Modifier.Node.class`, the trait `ModifierNodeBase`: `Node`), its qualified name its Rust type's as another class of the API's is.
@@ -291,8 +300,15 @@ param	viewModelStoreOwner	as the owner of the content below (Compose's `provides
 doc	saved_state	SavedState	ptr_eq	Whether `self` and `other` are the same object (Kotlin's `===`).
 doc	viewmodel::store	ViewModelStore	put	Keeps `viewModel` under `key`, the one there before cleared (Compose's `put`, LIBRARY_GROUP).
 doc	saved_state	SavedStateWriter	put_all	All of `from`'s values (replacing those of the same keys).
+doc	saved_state::bundle		put_all	(stage 20) All of `bundle`'s values (Android's `putAll`: replacing those of the same keys).
+doc	saved_state::bundle		put_bundle	(stage 20) A bundle under `key` (Android's `putBundle`: its contents as they are now); a null one kept as a null.
+doc	saved_state::bundle		put_int_array	(stage 20) An array of numbers (Android's `putIntArray`); a null one kept as a null.
+doc	saved_state::bundle		put_long_array	(stage 20) An array of numbers (Android's `putLongArray`); a null one kept as a null.
 doc	saved_state	SavedStateWriter	put_null	A null value under `key` (there, and null).
 doc	saved_state	SavedStateWriter	put_saved_state	`value` under `key` (its contents as they are now: a copy).
+doc	saved_state::bundle		put_string	A null `value` is kept as a null (Android's `putString(key, null)`).
+doc	saved_state::bundle		put_string_array	(stage 20) An array of strings (Android's `putStringArray`); a null one kept as a null.
+doc	saved_state::bundle		put_string_array_list	(stage 20) A list of strings (Android's `putStringArrayList`); a null one kept as a null.
 doc	saved_state	SavedStateWriter	put_value	A value as it is held (Rust's way to put what a `SavedStateReader.getValue` gave, or any `Saveable`'s saved form).
 doc	saved_state::configuration	SerialClass	qualified_name	Its qualified name (Kotlin's `qualifiedName`: Rust's name of the type).
 doc	viewmodel	KClass	qualified_name	Its full name (Kotlin's `qualifiedName`: a class of the Kotlin syntax's its Kotlin name — none for a local class or an object expression's —, another Rust's type name, with its path).
@@ -328,6 +344,7 @@ default	defaultArgs	savedState()
 default	defaultCreationExtras	…
 default	defaultFactory	…
 sample	RememberViewModelStoreProviderSample	val storeProvider = rememberViewModelStoreProvider()\nval tabs = listOf("Inbox", "Sent", "Drafts")\nColumn {\n    for (tab in tabs) {\n        // One owner (and ViewModel) for each tab, found again by its key.\n        val tabOwner = rememberViewModelStoreOwner(provider = storeProvider, key = tab)\n        CompositionLocalProvider(LocalViewModelStoreOwner provides tabOwner) {\n            val note = viewModel { NoteViewModel(tab) }\n            Text(note.title)\n        }\n    }\n}
+doc	saved_state::bundle		remove	(stage 20) Takes the value under `key` away (Android's `remove`).
 doc	viewmodel::handle	SavedStateHandle	remove	Forgets the value of `key` and its flows, giving the value if it was a `T` (Compose's `remove`).
 doc	lifecycle		remove_observer	Removes `observer` (no more events; none told now).
 doc	lifecycle	Lifecycle	remove_observer	Removes `observer` (added as this `Rc`, or a clone of it): it is told no more events.
@@ -434,6 +451,7 @@ doc	repeat	Lifecycle	with_started	`withStateAtLeast` `STARTED`.
 doc	lifecycle		with_state_at_least	`Lifecycle.withStateAtLeast` of its lifecycle.
 doc	repeat	Lifecycle	with_state_at_least	Runs `block` once the lifecycle is at least `state`, at once if it is (Compose's `withStateAtLeast`): its value. Destroyed before: the caller is cancelled (`LifecycleDestroyedException`).\n\n**Panics**\n\nBelow `CREATED` ("target state must be CREATED or greater, found …").
 doc	saved_state	SavedState	write	Calls `block` with a `SavedStateWriter` of it (Kotlin's `SavedState.write { … }`), giving what it gives.
+type	activity	Activity	(stage 20) Android's `android.app.Activity`'s constants: the result codes an activity or an ordered broadcast's receiver gives back (`resultCode = Activity.RESULT_OK`, kompoz-broadcast's). The activity itself is a `ComponentActivity`.
 type	activity	ActivityOwners	What an activity is made of: its lifecycle, its ViewModels, its saved state.
 type	activity	ComponentActivity	An activity (androidx.activity's `ComponentActivity`, Kotlin's `Activity` too): the owners of a screen's lifecycle, ViewModels and saved state, and the window it shows. Implemented through its base part (`ComponentActivityImpl`), which a class deriving from it holds; its owners' traits are implemented for every activity through that part.
 type	activity	ComponentActivityImpl	A `ComponentActivity`'s base part: its owners (its own, or another's it is the activity of: the host's) and its window's size.
@@ -467,6 +485,9 @@ type	repeat	LifecycleDestroyedException	What `withStateAtLeast` and its forms fa
 type	saved_state	SavedState	Values by key, saved and restored as the platform ends the app and brings it back (Compose's `SavedState`, a Bundle on Android): each a `SavedValue` — a bool, a number, a text, a list, or a saved state of its own (a map) —; read with `read`, written with `write`. A clone is the same object (Kotlin's reference). Two compare equal when their contents do (Kotlin's `contentDeepEquals`; Kotlin's `==` is identity).\n\nA saved state put into another (`SavedStateWriter.putSavedState`) is copied there: writing to it afterwards doesn't change the other (a Kotlin Bundle holds the same object).
 type	saved_state	SavedStateReader	Reads a `SavedState` (Compose's `SavedStateReader`, the receiver of `read { }`): a value of a key as a type, panicking when there is none of that type (`getInt`), or none then (`getIntOrNull`). Numbers are kept as Kotlin's widest (an `Int` read as a `Long` too, a `Float` as a `Double`); a `Char` is a one-letter string.
 type	saved_state	SavedStateWriter	Writes a `SavedState` (Compose's `SavedStateWriter`, the receiver of `savedState { }` and `write { }`): a value put under a key replaces the one there.
+type	saved_state::bundle	Bundle	Android's `android.os.Bundle`: the `SavedState` (savedstate's `typealias SavedState = Bundle` on Android), what Android code names it (NavigationSamples' `NavType.put(bundle: Bundle, …)`, a broadcast's `setResultExtras(bundle)`).
+type	saved_state::bundle	BundleGetters	Android's `Bundle` getters on a `SavedState` (Kotlin's `entry.arguments.getInt("n")`): a number or bool not there (or not of the type) is 0 / `false`, as Android's; a string, an array, a list, a bundle, none.
+type	saved_state::bundle	BundleSetters	Android's `Bundle` setters on a `SavedState` (NavigationSamples' WrappedUUIDNavType: `bundle.putString(key, …)`; a broadcast's result extras: `putStringArrayList(key, uris)`).
 type	saved_state::configuration	PolymorphicBase	An open base whose values a subclass `K`'s are (kotlinx's `polymorphic(Base.class) { subclass(K.class) }`): implemented by the base's trait object for its subclasses (`dyn NavKey` for every `NavKey`), the value made one.
 type	saved_state::configuration	PolymorphicModuleBuilder	What `polymorphic(Base.class) { … }`'s block registers the base's subclasses with (kotlinx's `PolymorphicModuleBuilder<Base>`).
 type	saved_state::configuration	SavedStateConfiguration	How savedstate encodes and decodes (savedstate's `SavedStateConfiguration`): the serializers module its polymorphic values' subclasses are read back by. (KompozR's savers write every property and a polymorphic value's class whatever is configured: kotlinx's `encodeDefaults` and `classDiscriminatorMode` have no part in them.)

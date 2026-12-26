@@ -243,8 +243,13 @@ pub trait PlatformBroadcastReceivers: Send + Sync {
     /// Registers the receiver `id` for `filter` (a second filter for the same receiver adds to the first), only
     /// senders holding `broadcast_permission` reaching it, `flags` Android's `RECEIVER_*`; the sticky intent the
     /// filter matches, if the system holds one.
-    fn register(&self, id: u64, filter: &IntentFilterData, broadcast_permission: Option<&str>, flags: i32)
-    -> Option<Intent>;
+    fn register(
+        &self,
+        id: u64,
+        filter: &IntentFilterData,
+        broadcast_permission: Option<&str>,
+        flags: i32,
+    ) -> Option<Intent>;
     /// Unregisters the receiver `id` (every filter of it).
     fn unregister(&self, id: u64);
 }
@@ -286,7 +291,9 @@ fn register(
     flags: i32,
 ) -> Option<Intent> {
     if flags & RECEIVER_EXPORTED != 0 && flags & RECEIVER_NOT_EXPORTED != 0 {
-        panic!("IllegalArgumentException: Receiver can't specify both RECEIVER_EXPORTED and RECEIVER_NOT_EXPORTED flag");
+        panic!(
+            "IllegalArgumentException: Receiver can't specify both RECEIVER_EXPORTED and RECEIVER_NOT_EXPORTED flag"
+        );
     }
     REGISTERED.with(|r| {
         let mut r = r.borrow_mut();

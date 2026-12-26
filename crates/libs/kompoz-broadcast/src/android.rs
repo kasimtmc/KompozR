@@ -65,7 +65,7 @@ const INT_LIST: u8 = 16;
 // ---- Writing ----
 
 #[derive(Default)]
-pub struct Writer(pub Vec<u8>);
+pub(crate) struct Writer(pub(crate) Vec<u8>);
 
 impl Writer {
     fn u8(&mut self, v: u8) {
@@ -194,14 +194,16 @@ impl Writer {
         self.0.extend_from_slice(&body.0);
     }
 
-    pub fn bundle(&mut self, b: Option<&Bundle>) {
+    pub(crate) fn bundle(&mut self, b: Option<&Bundle>) {
         match b {
             None => self.i32(-1),
             Some(b) => self.map(b.to_saved_value().as_map()),
         }
     }
 
-    pub fn intent(&mut self, i: &IntentData) {
+    // (the tests': Java writes the intents)
+    #[cfg(test)]
+    pub(crate) fn intent(&mut self, i: &IntentData) {
         self.string(i.action.as_deref());
         self.string(i.data.as_deref());
         self.string(i.package.as_deref());
@@ -210,14 +212,14 @@ impl Writer {
         self.bundle(i.extras.as_ref());
     }
 
-    pub fn filter(&mut self, f: &IntentFilterData) {
+    pub(crate) fn filter(&mut self, f: &IntentFilterData) {
         self.i32(f.priority);
         self.strings(&f.actions);
         self.strings(&f.categories);
         self.strings(&f.schemes);
     }
 
-    pub fn result(&mut self, r: &BroadcastResult) {
+    pub(crate) fn result(&mut self, r: &BroadcastResult) {
         self.i32(r.code);
         self.string(r.data.as_deref());
         self.bundle(r.extras.as_ref());
@@ -227,13 +229,13 @@ impl Writer {
 
 // ---- Reading ----
 
-pub struct Reader<'a> {
+pub(crate) struct Reader<'a> {
     bytes: &'a [u8],
     at: usize,
 }
 
 impl<'a> Reader<'a> {
-    pub fn new(bytes: &'a [u8]) -> Reader<'a> {
+    pub(crate) fn new(bytes: &'a [u8]) -> Reader<'a> {
         Reader { bytes, at: 0 }
     }
     fn take<const N: usize>(&mut self) -> Option<[u8; N]> {
@@ -298,9 +300,7 @@ impl<'a> Reader<'a> {
             DOUBLE_ARRAY => self.list(|r| Some(SavedValue::Double(r.f64()?)))?,
             BOOLEAN_ARRAY => self.list(|r| Some(SavedValue::Bool(r.u8()? != 0)))?,
             BUNDLE => self.map()?.map_or(SavedValue::Null, |m| SavedValue::Map(Arc::new(m))),
-            BUNDLE_LIST => {
-                self.list(|r| Some(r.map()?.map_or(SavedValue::Null, |m| SavedValue::Map(Arc::new(m)))))?
-            }
+            BUNDLE_LIST => self.list(|r| Some(r.map()?.map_or(SavedValue::Null, |m| SavedValue::Map(Arc::new(m)))))?,
             _ => return None,
         })
     }
@@ -316,11 +316,11 @@ impl<'a> Reader<'a> {
         Some(Some(m))
     }
 
-    pub fn bundle(&mut self) -> Option<Option<Bundle>> {
+    pub(crate) fn bundle(&mut self) -> Option<Option<Bundle>> {
         Some(self.map()?.map(|m| Bundle::from_saved_value(&SavedValue::Map(Arc::new(m)))))
     }
 
-    pub fn intent(&mut self) -> Option<IntentData> {
+    pub(crate) fn intent(&mut self) -> Option<IntentData> {
         Some(IntentData {
             action: self.string()?,
             data: self.string()?,
@@ -331,7 +331,9 @@ impl<'a> Reader<'a> {
         })
     }
 
-    pub fn filter(&mut self) -> Option<IntentFilterData> {
+    // (the tests': Rust writes the filters and Java reads the results)
+    #[cfg(test)]
+    pub(crate) fn filter(&mut self) -> Option<IntentFilterData> {
         Some(IntentFilterData {
             priority: self.i32()?,
             actions: self.strings()?,
@@ -340,7 +342,8 @@ impl<'a> Reader<'a> {
         })
     }
 
-    pub fn result(&mut self) -> Option<BroadcastResult> {
+    #[cfg(test)]
+    pub(crate) fn result(&mut self) -> Option<BroadcastResult> {
         Some(BroadcastResult {
             code: self.i32()?,
             data: self.string()?,
@@ -352,25 +355,30 @@ impl<'a> Reader<'a> {
 
 /// A delivery as Java sends it: whether the broadcast is ordered and the initial sticky one, its result so far, the
 /// intent.
-pub struct Delivery {
-    pub ordered: bool,
-    pub initial_sticky: bool,
-    pub initial: BroadcastResult,
-    pub intent: Intent,
+pub(crate) struct Delivery {
+    pub(crate) ordered: bool,
+    pub(crate) initial_sticky: bool,
+    pub(crate) initial: BroadcastResult,
+    pub(crate) intent: Intent,
 }
 
-pub fn decode_delivery(bytes: &[u8]) -> Option<Delivery> {
+pub(crate) fn decode_delivery(bytes: &[u8]) -> Option<Delivery> {
     let mut r = Reader::new(bytes);
     let ordered = r.u8()? != 0;
     let initial_sticky = r.u8()? != 0;
-    let initial =
-        BroadcastResult { code: r.i32()?, data: r.string()?, extras: r.bundle()?, aborted: false };
+    let initial = BroadcastResult { code: r.i32()?, data: r.string()?, extras: r.bundle()?, aborted: false };
     let intent = Intent::from_data(r.intent()?);
     Some(Delivery { ordered, initial_sticky, initial, intent })
 }
 
 /// A delivery's bytes (what KompozBroadcasts sends; the tests').
-pub fn encode_delivery(ordered: bool, initial_sticky: bool, initial: &BroadcastResult, intent: &IntentData) -> Vec<u8> {
+#[cfg(test)]
+pub(crate) fn encode_delivery(
+    ordered: bool,
+    initial_sticky: bool,
+    initial: &BroadcastResult,
+    intent: &IntentData,
+) -> Vec<u8> {
     let mut w = Writer::default();
     w.u8(u8::from(ordered));
     w.u8(u8::from(initial_sticky));
@@ -382,7 +390,7 @@ pub fn encode_delivery(ordered: bool, initial_sticky: bool, initial: &BroadcastR
 }
 
 /// What the receiver `id` leaves of the delivery `bytes` (none: not registered here, or bytes it can't read).
-pub fn receive(id: u64, bytes: &[u8]) -> Option<Vec<u8>> {
+pub(crate) fn receive(id: u64, bytes: &[u8]) -> Option<Vec<u8>> {
     let d = decode_delivery(bytes)?;
     let result = crate::receiver::deliver_broadcast(id, &d.intent, d.initial, d.ordered, d.initial_sticky)?;
     let mut w = Writer::default();
@@ -496,14 +504,69 @@ mod tests {
     /// The bytes of the sample both halves of the format are tested with (KompozBroadcastWireTest's `SAMPLE` holds
     /// the same): a result — code -1, data "ok", extras { "count": 2, "ok": true, "uris": ["file:///a"] }, not aborted.
     pub(crate) const SAMPLE: &[u8] = &[
-        0xff, 0xff, 0xff, 0xff, // code -1
-        0, 0, 0, 2, b'o', b'k', // data "ok"
-        0, 0, 0, 3, // three extras, by key
-        0, 0, 0, 5, b'c', b'o', b'u', b'n', b't', INT, 0, 0, 0, 2, // "count": 2
-        0, 0, 0, 2, b'o', b'k', BOOL, 1, // "ok": true
-        0, 0, 0, 4, b'u', b'r', b'i', b's', STRING_LIST, 0, 0, 0, 1, 0, 0, 0, 9, b'f', b'i', b'l', b'e', b':', b'/',
-        b'/', b'/', b'a', // "uris": ["file:///a"]
-        0, // not aborted
+        0xff,
+        0xff,
+        0xff,
+        0xff, // code -1
+        0,
+        0,
+        0,
+        2,
+        b'o',
+        b'k', // data "ok"
+        0,
+        0,
+        0,
+        3, // three extras, by key
+        0,
+        0,
+        0,
+        5,
+        b'c',
+        b'o',
+        b'u',
+        b'n',
+        b't',
+        INT,
+        0,
+        0,
+        0,
+        2, // "count": 2
+        0,
+        0,
+        0,
+        2,
+        b'o',
+        b'k',
+        BOOL,
+        1, // "ok": true
+        0,
+        0,
+        0,
+        4,
+        b'u',
+        b'r',
+        b'i',
+        b's',
+        STRING_LIST,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        9,
+        b'f',
+        b'i',
+        b'l',
+        b'e',
+        b':',
+        b'/',
+        b'/',
+        b'/',
+        b'a', // "uris": ["file:///a"]
+        0,    // not aborted
     ];
 
     fn sample() -> BroadcastResult {

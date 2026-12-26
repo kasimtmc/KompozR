@@ -9,7 +9,7 @@
 //!     val receiver = object : BroadcastReceiver() {
 //!         override fun onReceive(context: Context, intent: Intent) {
 //!             resultCode = Activity.RESULT_OK
-//!             setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to ArrayList(selected)))
+//!             setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to selected.toMutableList()))
 //!         }
 //!     }
 //!     ContextCompat.registerReceiver(context, receiver, IntentFilter("com.plyg.airlink.action.FLUNG"),
@@ -61,8 +61,8 @@ mod receiver;
 pub use fake::{FakeBroadcasts, FakeRegistration};
 pub use intent::{Intent, IntentData, IntentFilter, IntentFilterData};
 pub use receiver::{
-    BroadcastReceiver, BroadcastReceiverCallbacks, BroadcastResult, ContextCompat, ContextReceivers, Handler,
-    Looper, PlatformBroadcastReceivers, broadcast_receivers_backend, deliver_broadcast, is_receiver_registered,
+    BroadcastReceiver, BroadcastReceiverCallbacks, BroadcastResult, ContextCompat, ContextReceivers, Handler, Looper,
+    PlatformBroadcastReceivers, broadcast_receivers_backend, deliver_broadcast, is_receiver_registered,
     set_broadcast_receivers_backend,
 };
 
