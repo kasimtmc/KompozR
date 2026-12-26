@@ -125,7 +125,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (`audio_tags`, group `media`) reads, edits and writes any input; the guide's example (Kotlin and Rust) retitles a
   FLAC and sets its cover.
 
-### The program's own class names before the API's; Java's `ArrayList` constructors (stage 20)
+### Linux media: a seek waits for the track switch in flight (stage 20)
+
+- GStreamer: a flushing seek made while a stream selection is in flight (its `select-streams` sent, its
+  STREAMS_SELECTED not come yet) waits for it and goes once the switch is done — adaptivedemux2 took a seek meeting
+  a track switch it hadn't finished into a deadlock (the seek waiting forever on the demuxer's output task or its
+  lock, the pipeline's state lock held, the bus thread's next state change behind it): choosing a language and then
+  the demuxer's own variant at once hung the player (`hls_variants_are_video_tracks` now and then, in its last
+  step). A selection refused releases the seek; a seek held is replaced by a later one and isn't counted as stuck
+  before it is sent. Tests: the gstreamer player's stream tests (the variant test plays on after that last step).
+- Tests: the Wayland connection test's fake compositor names itself in the protocol error it sends (libwayland
+  prints it to stderr: `wl_surface#4: error 5: …` read as a real explicit-sync fault).
+
+### The program's own class names before the API's; Java's collection constructors (stage 20)
 
 - Kotlin syntax: a class name the program declares is what Kotlin's scopes make it even where the API has a type
   of the same name — a nested class in its outer class (before every import), a local class in its function, a

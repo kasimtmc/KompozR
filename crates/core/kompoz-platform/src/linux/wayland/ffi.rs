@@ -1451,7 +1451,10 @@ mod tests {
         let gate = CommitGate::new(&connection, &surface);
         assert_eq!(connection.protocol_error(), None);
         use std::io::Write;
-        server.write_all(&display_error(4, 5, "explicit sync is used, but no release point is set")).unwrap();
+        // (libwayland prints the error to stderr: its text says whose it is, this test's fake compositor's — not an
+        // explicit sync used wrongly)
+        let message = "this test's fake compositor: explicit sync is used, but no release point is set";
+        server.write_all(&display_error(4, 5, message)).unwrap();
         assert!(connection.roundtrip().is_err());
         let why = connection.protocol_error();
         assert_eq!(why.as_deref(), Some("Wayland protocol error 5 on wl_surface@4"));
