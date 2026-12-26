@@ -5,6 +5,40 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Tests made deterministic, runnable here, and covering more (stage 20)
+
+- A software sound (`kompoz-media-engine`'s `SoftwareSound::start`) takes the player's settings — volume, speed,
+  pitch kept — as it starts (`SoundSettings`): its first samples were decoded at full volume and normal speed before
+  the settings set right after the start arrived (what a player resumed at another speed heard for its first 400 ms,
+  and why `volume_and_speed_apply` failed under load). The web's software player starts with them too.
+- The JPEG decoder's NEON code runs under Miri, interpreted for 64-bit Arm (CI's `miri` job runs it with
+  `--target aarch64-unknown-linux-gnu`): its narrowing shifts by an immediate, and the two saturating narrows Miri
+  doesn't implement are written under `cfg(miri)` as they are defined. The codecs' own NEON paths are still not run
+  under Miri.
+- `cargo xtask local-tests [tray | webview | gradle]… [--list]`: the tests CI runs on real displays, engines and build
+  tools — the tray (a private D-Bus and a real compositor on Linux, the notification area on Windows, the status bar
+  on macOS), the WebView's engine (WPE WebKit, WebView2, WKWebView), the Android build and the Android modules' host
+  tests by Gradle, offline — run on this machine as CI runs them, each with its `…_REQUIRED` switch on where the
+  machine has what it needs and skipped otherwise with what is missing said.
+- `cargo xtask android webview-check` no longer waits ten minutes on an adb call that doesn't answer (a CI run hung
+  36 minutes without a word): the app's start is bounded, the log and process polls are asked again within the
+  check's own time, and each stage says it began.
+- `kompoz-media`'s `silences_are_skipped` waits for an end rather than exactly one (two ends between looks were waited
+  out as none), then checks it was told once; a playback that doesn't end says how far it got and when.
+- The display list tells apart every pair of nodes: the keys it finds a node's last frame by gave two nodes a few
+  hundred ids apart the same key (node 8185's and node 8420's, and 178 such pairs among the first 300 000 ids), so an
+  app that had made that many nodes could have one node kept with another's commands — a picture left wrong where the
+  frame was only partly drawn again. Its keys are spread by SplitMix64's finalizer now. This was what tripped the
+  headless showcase's keep check in its menu bar test once enough tests had run before it (and why the SmoothText
+  demo was taken out of the components screen); a keep check's mismatch of segments says what each side drew there.
+- The Compose Multiplatform strings.xml escapes (`\n`, `\t`, `\uXXXX`, `\\`, and the ones kept as written) have
+  unit tests in `kompoz-macros`; `kompoz-material3`'s time picker tests are split by topic into one test program's
+  modules, and `cargo xtask kotlin-index` finds a declared test target without a `path` as Cargo does (its
+  `<name>/main.rs` too).
+- CI: `kompoz-media-engine` is linted without its codecs and with each alone (a lint without codecs failed);
+  `kompoz-single-instance`'s headless handover runs in the gpu job (lavapipe), and `cargo xtask affected` knows it.
+- serde 1.0.229 (yanked) → 1.0.230 in Cargo.lock.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told
