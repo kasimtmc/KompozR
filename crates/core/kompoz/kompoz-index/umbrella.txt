@@ -10685,6 +10685,7 @@ catalog	onTextLayout	kompoz_foundation
 catalog	onTheUiThread	kompoz_test
 catalog	onTimedMetadata	kompoz_media_engine
 catalog	onTracks	kompoz_media_engine
+catalog	onTracksAndReady	kompoz_media_engine
 catalog	onTransitionComplete	kompoz_navigation
 catalog	onUnplaced	kompoz_foundation
 catalog	onUnplaced	kompoz_ui

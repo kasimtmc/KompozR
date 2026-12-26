@@ -1061,6 +1061,9 @@ param	metadata	metadata	TimedMetadata	none		0
 item	onTimedMetadata	on_timed_metadata	Method	state	MediaPlaybackState		Ref	Option<Rc<dyn Fn(TimedMetadata)>>	
 item	onTracks	on_tracks	Method	engine	SessionListener		Ref	()	REACHABLE
 param	tracks	tracks	Vec<MediaTrack>	none		0
+item	onTracksAndReady	on_tracks_and_ready	Method	engine	SessionListener		Ref	()	REACHABLE
+param	tracks	tracks	Vec<MediaTrack>	none		0
+param	info	info	MediaInfo	none		0
 item	onVideoSize	on_video_size	Method	engine	SessionListener		Ref	()	REACHABLE
 param	width	width	i32	none		0
 param	height	height	i32	none		0
@@ -2321,6 +2324,7 @@ package	onRestart
 package	onSeekCompleted
 package	onTimedMetadata
 package	onTracks
+package	onTracksAndReady
 package	onVideoSize
 package	open
 package	openAsset
