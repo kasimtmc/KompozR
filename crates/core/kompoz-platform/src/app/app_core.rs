@@ -2364,7 +2364,16 @@ impl<P: Platform> AppCore<P> {
                 }
                 continue;
             }
-            let Some(command) = parse_command(&line) else { continue };
+            // (stage 20) A line that isn't a command, or doesn't keep to its form: said (the command and its form),
+            // and left out.
+            let command = match parse_command(&line) {
+                None => continue,
+                Some(Ok(command)) => command,
+                Some(Err(error)) => {
+                    self.logf(&error);
+                    continue;
+                }
+            };
             // An app of windows (`application { Window(…) }`, `singleWindowApplication`) has none of its own: what a
             // script does to a window (a click, a key, a shot, a resize) goes to its first window, as the main
             // window's would (the `@Title:`-less script of a single window app); the time it waits, sleeps or
@@ -2454,8 +2463,9 @@ impl<P: Platform> AppCore<P> {
                     host.pointer_down(dp(from), clock, 0, PointerType::Touch);
                     return None;
                 }
+                // (as a platform's wheel: right and up positive; scrolled right and down positive)
                 Command::Wheel(p, notches) => {
-                    host.scroll(dp(p), Offset::new(0.0, -notches));
+                    host.scroll(dp(p), Offset::new(notches.x, -notches.y));
                 }
                 Command::Zoom(p, factor) => {
                     host.zoom(dp(p), factor, 0.0);
@@ -2475,16 +2485,15 @@ impl<P: Platform> AppCore<P> {
                 // As the window manager would.
                 Command::Window(what) => {
                     let e = match what {
-                        Some(WindowEvent::FocusLost) => Some(Event::FocusLost),
-                        Some(WindowEvent::FocusGained) => Some(Event::FocusGained),
-                        Some(WindowEvent::Minimized) => Some(Event::Minimized),
-                        Some(WindowEvent::Restored) => Some(Event::Restored),
-                        Some(WindowEvent::Close) => Some(Event::CloseRequest),
-                        Some(WindowEvent::Minimize) => {
+                        WindowEvent::FocusLost => Some(Event::FocusLost),
+                        WindowEvent::FocusGained => Some(Event::FocusGained),
+                        WindowEvent::Minimized => Some(Event::Minimized),
+                        WindowEvent::Restored => Some(Event::Restored),
+                        WindowEvent::Close => Some(Event::CloseRequest),
+                        WindowEvent::Minimize => {
                             self.platform.set_minimized(true);
                             None
                         }
-                        None => None,
                     };
                     if let Some(e) = e {
                         self.handle_event(&e);
@@ -2493,37 +2502,25 @@ impl<P: Platform> AppCore<P> {
                 Command::Type(text) => {
                     host.text_input(&text);
                 }
-                Command::Key(key) => {
-                    if let Some((key, modifiers)) = key {
-                        let used = host.key_down(key, modifiers);
-                        host.key_up(key, modifiers);
-                        // (the modifier keys let go with it: what comes next isn't Ctrl's)
-                        host.set_keyboard_modifiers(KeyModifiers::None);
-                        // (as the user's Escape: one a popup's content leaves unused closes it)
-                        if !used && key == Key::Escape && self.popup().is_some() {
-                            self.popup_close_requested();
-                        }
+                Command::Key(key, modifiers) => {
+                    let used = host.key_down(key, modifiers);
+                    host.key_up(key, modifiers);
+                    // (the modifier keys let go with it: what comes next isn't Ctrl's)
+                    host.set_keyboard_modifiers(KeyModifiers::None);
+                    // (as the user's Escape: one a popup's content leaves unused closes it)
+                    if !used && key == Key::Escape && self.popup().is_some() {
+                        self.popup_close_requested();
                     }
                 }
                 Command::Resize(w, h) => {
-                    if w > 0 && h > 0 {
-                        self.platform.set_window_size(w, h);
-                    }
+                    self.platform.set_window_size(w, h);
                     self.update_metrics();
                 }
-                Command::Shot(path) => {
-                    if !path.is_empty() {
-                        return Some(path);
-                    }
-                }
+                Command::Shot(path) => return Some(path),
                 // (stage 20) As another app's copy would come: on a clipboard that is the platform's own only.
                 Command::ClipFiles(_) | Command::ClipText(_) | Command::ClipHtml(_) | Command::ClipClear => {
                     let name = line.split_whitespace().next().unwrap_or_default();
                     let entry = match command {
-                        Command::ClipFiles(paths) if paths.iter().all(|p| p.is_empty()) => {
-                            self.logf(&format!("kompoz: script: '{name}' names no file (clipfiles path path…)"));
-                            continue;
-                        }
                         Command::ClipFiles(paths) => Some(ClipEntry::with_files(paths)),
                         Command::ClipText(text) => Some(ClipEntry::with_plain_text(text)),
                         Command::ClipHtml(html) => {
@@ -2550,7 +2547,6 @@ impl<P: Platform> AppCore<P> {
                     self.quit = true;
                     return None;
                 }
-                Command::Unknown(name) => self.logf(&format!("kompoz: unknown script command '{name}'")),
                 // (one is never inside another)
                 Command::Held(..) => {}
             }

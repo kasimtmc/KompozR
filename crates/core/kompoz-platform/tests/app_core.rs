@@ -1390,7 +1390,7 @@ fn a_scripts_select_all_then_typing_replaces_a_fields_text() {
 }
 
 /// (stage 19) A script's mouse commands with modifier keys: held for each alone, a click the mouse's; a key's own let
-/// go after it.
+/// go after it. (stage 20) The wheel by two amounts, sideways (right) and up, as a platform's wheel.
 fn a_scripts_mouse_holds_its_modifiers() {
     #[kompozable]
     fn Recorder(log: Log) {
@@ -1405,7 +1405,9 @@ fn a_scripts_mouse_holds_its_modifiers() {
                         .map(|(n, _)| format!(" {n}"))
                         .collect();
                 let kind = if e.changes[0].r#type == PointerType::Mouse { "mouse" } else { "touch" };
-                push(&log, format!("{label} {kind}{held}"));
+                let d = e.changes[0].scroll_delta;
+                let delta = if label == "scroll" { format!(" {},{}", d.x, d.y) } else { String::new() };
+                push(&log, format!("{label} {kind}{held}{delta}"));
             }
         };
         Box(
@@ -1421,14 +1423,15 @@ fn a_scripts_mouse_holds_its_modifiers() {
     let l = log.clone();
     let content = kompozable_lambda!(move || Recorder(l.clone()));
     let script = "wait 3;click ctrl 70 70;wait 1;wheel shift 70 70 1;wait 1;click ctrl+alt 70 70;wait 1;key ctrl+=;\
-                  click 70 70;wait 1;quit";
+                  click 70 70;wait 1;wheel 70 70 3 -2;wait 1;wheel 70 70 0 -10 5;wait 1;quit";
     let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]), 200.0, 200.0, content);
     run(&mut core);
     drop(core);
     assert_eq!(
         taken(&log),
-        ["press mouse ctrl", "scroll mouse shift", "press mouse ctrl alt", "press touch"],
-        "each with its own modifiers, none after"
+        ["press mouse ctrl", "scroll mouse shift 0,-1", "press mouse ctrl alt", "press touch", "scroll mouse 3,2"],
+        "each with its own modifiers, none after; (stage 20) the wheel sideways and down at once, a line off its form \
+         left out"
     );
 }
 
@@ -1490,7 +1493,10 @@ fn a_script_fills_the_clipboard_as_another_app_would() {
             "changed: nothing".to_string(),
         ]
     );
-    assert_eq!(said, ["kompoz: script: 'clipfiles' names no file (clipfiles path path…)"]);
+    assert_eq!(
+        said,
+        ["kompoz: script: 'clipfiles': expected clipfiles path path… (a path with blanks in double quotes)"]
+    );
     // A window's platform: each command said to be the headless platform's, the clipboard as it was.
     let (seen, said) = run_with(true);
     assert_eq!(seen, ["read: nothing", "read: nothing"]);
@@ -1507,7 +1513,8 @@ fn a_script_fills_the_clipboard_as_another_app_would() {
             refused("cliptext"),
             refused("cliphtml"),
             refused("clipclear"),
-            "kompoz: script: 'clipfiles' names no file (clipfiles path path…)".to_string()
+            "kompoz: script: 'clipfiles': expected clipfiles path path… (a path with blanks in double quotes)"
+                .to_string()
         ]
     );
 }

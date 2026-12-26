@@ -21,6 +21,8 @@ use std::rc::Rc;
 
 /// How the window lies on a foldable (Compose's UiMediaScope.Posture): flat (and every other device), across a
 /// horizontal fold (tabletop, like a laptop) or a vertical one (book).
+///
+/// Kotlin: `UiMediaScope.Posture`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum Posture {
     #[default]
@@ -31,6 +33,8 @@ pub enum Posture {
 
 /// The most precise pointing device there is (Compose's UiMediaScope.PointerPrecision): fine (a mouse, a
 /// trackpad, a stylus), coarse (a touch screen), blunt (a game controller's stick), or none.
+///
+/// Kotlin: `UiMediaScope.PointerPrecision`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum PointerPrecision {
     #[default]
@@ -42,6 +46,8 @@ pub enum PointerPrecision {
 
 /// The keyboard (Compose's UiMediaScope.KeyboardKind): a physical one if one is attached, else the on-screen one
 /// while it shows, else none.
+///
+/// Kotlin: `UiMediaScope.KeyboardKind`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum KeyboardKind {
     #[default]
@@ -52,6 +58,8 @@ pub enum KeyboardKind {
 
 /// How far the screen is seen from (Compose's UiMediaScope.ViewingDistance): near (phones, tablets, laptops,
 /// desktops), medium (cars, a docked tablet), far (TVs).
+///
+/// Kotlin: `UiMediaScope.ViewingDistance`
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum ViewingDistance {
     #[default]

@@ -2158,6 +2158,48 @@ pub trait KtList: KtIterable {
 
 impl<C: KtIterable + ?Sized> KtList for C {}
 
+/// (stage 20) Kotlin's `Set` operators `plus` and `minus` over anything [`KtIterable`]: a new read-only set (a
+/// `Set`'s `+` is a set, a `List`'s a list — [`KtList::plus`]). The generated code calls them by path for a set's
+/// `+` and `-` (`KtSetExt::set_plus(&a, &b)`): their names aren't [`KtList`]'s, which a glob import of
+/// [`kt`](super) brings into scope beside them, and Kotlin calls them only as operators (hidden from its index).
+pub trait KtSetExt: KtIterable {
+    /// Kotlin: `plus(element: T): Set<T>` (`set + element`)
+    #[doc(hidden)]
+    fn set_plus_element(&self, element: Self::Item) -> KtSet<Self::Item>
+    where
+        Self::Item: PartialEq,
+    {
+        self.kt_iter().chain(std::iter::once(element)).collect()
+    }
+    /// Kotlin: `plus(elements: Iterable<T>): Set<T>` (`set + other`)
+    #[doc(hidden)]
+    fn set_plus<O: KtIterable<Item = Self::Item> + ?Sized>(&self, elements: &O) -> KtSet<Self::Item>
+    where
+        Self::Item: PartialEq,
+    {
+        self.kt_iter().chain(elements.kt_iter()).collect()
+    }
+    /// Kotlin: `minus(element: T): Set<T>` (`set - element`)
+    #[doc(hidden)]
+    fn set_minus_element(&self, element: Self::Item) -> KtSet<Self::Item>
+    where
+        Self::Item: PartialEq,
+    {
+        self.kt_iter().filter(|v| *v != element).collect()
+    }
+    /// Kotlin: `minus(elements: Iterable<T>): Set<T>` (`set - other`: every element of the other left out)
+    #[doc(hidden)]
+    fn set_minus<O: KtIterable<Item = Self::Item> + ?Sized>(&self, elements: &O) -> KtSet<Self::Item>
+    where
+        Self::Item: PartialEq,
+    {
+        let gone: Vec<_> = elements.kt_iter().collect();
+        self.kt_iter().filter(|v| !<[_]>::contains(&gone, v)).collect()
+    }
+}
+
+impl<C: KtIterable + ?Sized> KtSetExt for C {}
+
 #[track_caller]
 fn require_count(n: i32) {
     if n < 0 {
@@ -2578,6 +2620,42 @@ pub trait KtMapExt: KtMapLike {
         Self::K: PartialEq,
     {
         self.kt_entries().into_iter().filter(|(k, _)| *k != key).collect()
+    }
+    /// (stage 20) The map with another's entries, the other's value where both have a key.
+    /// Kotlin: `plus(map: Map<out K, V>): Map<K, V>` (`map + other`; an operator to Kotlin, hidden from its index)
+    #[doc(hidden)]
+    fn plus_map<O: KtMapLike<K = Self::K, V = Self::V> + ?Sized>(&self, map: &O) -> KtMap<Self::K, Self::V>
+    where
+        Self::K: PartialEq,
+    {
+        let mut out: KtMap<_, _> = self.kt_entries().into_iter().collect();
+        for (k, v) in map.kt_entries() {
+            out.put(k, v);
+        }
+        out
+    }
+    /// (stage 20) The map with the pairs as entries, a later pair's value where a key is there.
+    /// Kotlin: `plus(pairs: Iterable<Pair<K, V>>): Map<K, V>` (`map + listOf(k to v)`; an operator, as `plus_map`)
+    #[doc(hidden)]
+    fn plus_pairs<O: KtIterable<Item = (Self::K, Self::V)> + ?Sized>(&self, pairs: &O) -> KtMap<Self::K, Self::V>
+    where
+        Self::K: PartialEq,
+    {
+        let mut out: KtMap<_, _> = self.kt_entries().into_iter().collect();
+        for (k, v) in pairs.kt_iter() {
+            out.put(k, v);
+        }
+        out
+    }
+    /// (stage 20) The map without the keys' entries.
+    /// Kotlin: `minus(keys: Iterable<K>): Map<K, V>` (`map - listOf(k)`; an operator, as `plus_map`)
+    #[doc(hidden)]
+    fn minus_keys<O: KtIterable<Item = Self::K> + ?Sized>(&self, keys: &O) -> KtMap<Self::K, Self::V>
+    where
+        Self::K: PartialEq,
+    {
+        let gone: Vec<_> = keys.kt_iter().collect();
+        self.kt_entries().into_iter().filter(|(k, _)| !<[_]>::contains(&gone, k)).collect()
     }
 
     // ---- The suspending twins (see the module's doc): Kotlin's inline functions, their lambdas async closures ----

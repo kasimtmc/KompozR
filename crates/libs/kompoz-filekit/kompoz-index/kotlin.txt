@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_filekit's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_filekit
@@ -71,22 +71,31 @@ item	Video	Video	Constant	file_dialog	FileKitType		None	FileKitType	REACHABLE
 item	Video	Video	Variant	file_dialog	FileKitTypeKind		None	FileKitTypeKind	REACHABLE
 item	absoluteFile	absolute_file	Method	platform_file	PlatformFile		Ref	PlatformFile	
 item	absolutePath	absolute_path	Method	platform_file	PlatformFile		Ref	String	
+field	allowedExtensions	allowed_extensions	file_dialog	FileDialogRequest	Vec<String>
 item	bookmarkData	bookmark_data	Method	platform_file	PlatformFile		Ref	Vec<u8>	
+field	canCreateDirectories	can_create_directories	file_dialog	FileKitMacOSSettings	bool
 item	cancelled	cancelled	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 item	cause	cause	Method	mode	FileKitPickerStateFailed		Ref	FileKitDialogException	
+field	children	children	platform_file	ContentFiles	Arc<dyn Fn(&str) -> Vec<(String, String)> + Send + Sync>
 item	chosen	chosen	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 param	files	files	Vec<String>	none		0
 item	copyTo	copy_to	Method	platform_file	PlatformFile		Ref	()	
 param	target	target	&PlatformFile	none		0
+field	create	create	platform_file	ContentFiles	Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>
 item	createDirectories	create_directories	Method	platform_file	PlatformFile		Ref	()	
+field	defaultExtension	default_extension	file_dialog	FileDialogRequest	Option<String>
 item	delete	delete	Method	platform_file	PlatformFile		Ref	()	
 param	must_exist	mustExist	bool	kotlin	true	0
 item	deliver	deliver	Method	mode		PickerMode	Ref	()	
 param	result	result	FileDialogResult	none		0
 param	on_result	onResult	&dyn Fn(Self::Result)	none		0	Fn	1	Self::Result	()		0	0
 param	on_error	onError	&dyn Fn(&FileKitDialogException)	none		0	Fn	1	&FileKitDialogException	()		0	0
+field	directory	directory	file_dialog	FileDialogRequest	String
+field	directory	directory	platform_file	ContentFileInfo	bool
+field	error	error	file_dialog	FileDialogResult	Option<String>
 item	exists	exists	Method	platform_file	PlatformFile		Ref	bool	
 item	extension	extension	Method	platform_file	PlatformFile		Ref	String	
+field	extensions	extensions	file_dialog	FileKitType	Vec<String>
 item	failed	failed	Function	file_dialog	FileDialogResult		None	FileDialogResult	REACHABLE
 param	error	error	impl Into<String>	none		0
 item	fileDialogs	file_dialogs	Function	dialog			None	Option<Rc<dyn FileDialogs>>	
@@ -97,12 +106,16 @@ param	directory	directory	Option<PlatformFile>	none		0
 param	dialog_settings	dialogSettings	FileKitDialogSettings	none		0
 param	on_error	onError	Option<Rc<dyn Fn(&FileKitDialogException)>>	none		0	Fn	1	&FileKitDialogException	()		0	0
 param	on_result	onResult	impl Fn(R) + 'static	none		0	Fn	1	R	()		0	0
+field	files	files	file_dialog	FileDialogResult	Vec<String>
 item	intoSource	into_source	Method	platform_file		WriteSource	Value	Source	
 item	isAbsolute	is_absolute	Method	platform_file	PlatformFile		Ref	bool	
 item	isContentUri	is_content_uri	Function	platform_file			None	bool	
 param	path	path	&str	none		0
 item	isDirectory	is_directory	Method	platform_file	PlatformFile		Ref	bool	
 item	isRegularFile	is_regular_file	Method	platform_file	PlatformFile		Ref	bool	
+field	kind	kind	file_dialog	FileDialogRequest	FileDialogKind
+field	kind	kind	file_dialog	FileKitType	FileKitTypeKind
+field	lastModified	last_modified	platform_file	ContentFileInfo	i64
 item	lastModified	last_modified	Method	platform_file	PlatformFile		Ref	SystemTime	
 item	launch	launch	Method	launcher	PickerResultLauncher		Ref	()	
 item	launch	launch	Method	launcher	SaverResultLauncher		Ref	()	
@@ -111,9 +124,17 @@ param	default_extension	defaultExtension	Option<String>	kotlin	null	0
 param	allowed_extensions	allowedExtensions	Vec<String>	kotlin	emptyList()	0
 param	directory	directory	Option<PlatformFile>	kotlin	null	0
 item	list	list	Method	platform_file	PlatformFile		Ref	Vec<PlatformFile>	
+field	macOs	mac_os	file_dialog	FileDialogRequest	FileKitMacOSSettings
+field	macOs	mac_os	mode	FileKitDialogSettings	FileKitMacOSSettings
+field	maxItems	max_items	file_dialog	FileDialogRequest	Option<i32>
+field	maxItems	max_items	mode	FileKitModeMultiple	Option<i32>
+field	maxItems	max_items	mode	FileKitModeMultipleWithState	Option<i32>
 item	message	message	Method	mode	FileKitDialogException		Ref	Option<String>	
+field	mimeType	mime_type	platform_file	ContentFileInfo	String
 item	mimeType	mime_type	Method	platform_file	PlatformFile		Ref	Option<String>	
+field	multiple	multiple	file_dialog	FileDialogRequest	bool
 item	multiple	multiple	Method	mode		PickerMode	Ref	Option<Option<i32>>	
+field	name	name	platform_file	ContentFileInfo	String
 item	name	name	Method	platform_file	PlatformFile		Ref	String	
 item	nameWithoutExtension	name_without_extension	Method	platform_file	PlatformFile		Ref	String	
 item	new	new	Function	mode	FileKitDialogException		None	FileKitDialogException	
@@ -123,6 +144,7 @@ param	path	path	impl Into<String>	none		0
 item	parent	parent	Method	platform_file	PlatformFile		Ref	Option<PlatformFile>	
 item	path	path	Method	platform_file	PlatformFile		Ref	String	
 item	pathStr	path_str	Method	platform_file	PlatformFile		Ref	&str	
+field	persist	persist	platform_file	ContentFiles	Arc<dyn Fn(&str) + Send + Sync>
 item	pickFiles	pick_files	Function	filekit	FileKit		None	M::Result	SUSPEND
 param	type	type	FileKitType	none		0
 param	mode	mode	M	none		0
@@ -132,6 +154,8 @@ item	picked	picked	Method	mode		SuspendPickerMode	Ref	Self::Result
 param	files	files	Vec<PlatformFile>	none		0
 item	platformFile	platform_file	Method	platform_file		PlatformFileArgs	Value	PlatformFile	
 item	processed	processed	Method	mode	FileKitPickerStateProgress		Ref	Vec<PlatformFile>	
+field	query	query	platform_file	ContentFiles	Arc<dyn Fn(&str) -> Option<ContentFileInfo> + Send + Sync>
+field	read	read	platform_file	ContentFiles	Arc<dyn Fn(&str) -> Option<Vec<u8>> + Send + Sync>
 item	readBytes	read_bytes	Method	platform_file	PlatformFile		Ref	Vec<u8>	SUSPEND
 item	readString	read_string	Method	platform_file	PlatformFile		Ref	String	SUSPEND
 item	rememberDirectoryPickerLauncher	remember_directory_picker_launcher	Function	launcher			None	PickerResultLauncher	KOMPOZABLE|NAMED
@@ -171,8 +195,10 @@ item	rememberFileSaverLauncher	remember_file_saver_launcher	Function	launcher			
 param	dialog_settings	dialogSettings	FileKitDialogSettings	rust	FileKitDialogSettings::createDefault()	0
 param	on_error	onError	Option<Rc<dyn Fn(&FileKitDialogException)>>	rust	None	0	Fn	1	&FileKitDialogException	()		0	0
 param	on_result	onResult	impl Fn(Option<PlatformFile>) + 'static	none		0	Fn	1	Option<PlatformFile>	()		0	0
+field	remove	remove	platform_file	ContentFiles	Arc<dyn Fn(&str) -> bool + Send + Sync>
 item	resolve	resolve	Method	platform_file	PlatformFile		Ref	PlatformFile	
 param	relative	relative	&str	none		0
+field	resolvesAliases	resolves_aliases	file_dialog	FileKitMacOSSettings	Option<bool>
 item	result	result	Method	mode	FileKitPickerStateCompleted		Ref	R	
 item	saveName	save_name	Method	file_dialog	FileDialogRequest		Ref	String	REACHABLE
 item	setContentFiles	set_content_files	Function	platform_file			None	()	
@@ -185,11 +211,17 @@ item	show	show	Method	dialog		FileDialogs	Ref	()
 param	platform	platform	&dyn PlatformCallbacks	none		0
 param	request	request	&FileDialogRequest	none		0
 param	done	done	Box<dyn FnOnce(FileDialogResult) + Send>	none		0	FnOnce	1	FileDialogResult	()		0	0
+field	size	size	platform_file	ContentFileInfo	i64
 item	size	size	Method	platform_file	PlatformFile		Ref	i64	
+field	suggestedName	suggested_name	file_dialog	FileDialogRequest	String
+field	title	title	file_dialog	FileDialogRequest	Option<String>
+field	title	title	mode	FileKitDialogSettings	Option<String>
 item	titleOr	title_or	Method	file_dialog	FileDialogRequest		Ref	String	REACHABLE
 param	strings	strings	&kompoz_ui::strings::Strings	none		0
 item	total	total	Method	mode	FileKitPickerStateProgress		Ref	i32	
 item	total	total	Method	mode	FileKitPickerStateStarted		Ref	i32	
+field	type	type	file_dialog	FileDialogRequest	FileKitType
+field	write	write	platform_file	ContentFiles	Arc<dyn Fn(&str, &[u8]) -> bool + Send + Sync>
 item	write	write	Method	platform_file	PlatformFile		Ref	()	SUSPEND
 param	source	bytes	impl WriteSource	none		0
 item	writeString	write_string	Method	platform_file	PlatformFile		Ref	()	SUSPEND
@@ -326,3 +358,5 @@ outside	is_content_uri
 outside	set_content_files	
 outside	set_download	
 outside	set_file_dialogs	
+module	FileKitMacOSSettings	file_dialog
+module	FileKitType	file_dialog

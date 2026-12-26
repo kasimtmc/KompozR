@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_material3_ripple's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_material3_ripple
@@ -34,9 +34,25 @@ param	press_configuration	pressConfiguration	PressConfiguration	none		0
 param	focus_configuration	focusConfiguration	FocusConfiguration	none		0
 param	hover_configuration	hoverConfiguration	HoverConfiguration	none		0
 param	drag_configuration	dragConfiguration	DragConfiguration	none		0
+field	color	color	ripple_node_configuration	RippleNodeConfiguration	ColorProducer
 item	createRippleModifierNode	create_ripple_modifier_node	Function	ripple			None	Box<dyn ModifierNode>	
 param	interaction_source	interactionSource	InteractionSource	none		0
 param	ripple_node_configuration	rippleNodeConfiguration	impl Fn() -> RippleNodeConfiguration + 'static	none		0	Fn	0	RippleNodeConfiguration		0	0
+field	dragConfiguration	drag_configuration	ripple_node_configuration	RippleNodeConfiguration	DragConfiguration
+field	focusConfiguration	focus_configuration	ripple_node_configuration	RippleNodeConfiguration	FocusConfiguration
+field	focusingAnimationSpec	focusing_animation_spec	ripple_node_configuration	InsetRing	Arc<dyn FiniteAnimationSpec<f32>>
+field	hoverConfiguration	hover_configuration	ripple_node_configuration	RippleNodeConfiguration	HoverConfiguration
+field	innerStrokeColor	inner_stroke_color	ripple_node_configuration	InsetRing	ColorProducer
+field	innerStrokeInset	inner_stroke_inset	ripple_node_configuration	InsetRing	Dp
+field	innerStrokeWidth	inner_stroke_width	ripple_node_configuration	InsetRing	Dp
+field	isBounded	is_bounded	ripple_node_configuration	RippleNodeConfiguration	bool
+field	outerStrokeColor	outer_stroke_color	ripple_node_configuration	InsetRing	ColorProducer
+field	outerStrokeInset	outer_stroke_inset	ripple_node_configuration	InsetRing	Dp
+field	outerStrokeWidth	outer_stroke_width	ripple_node_configuration	InsetRing	Dp
+field	pressConfiguration	press_configuration	ripple_node_configuration	RippleNodeConfiguration	PressConfiguration
+field	radius	radius	ripple_node_configuration	RippleNodeConfiguration	Dp
+field	shape	shape	ripple_node_configuration	InsetRing	Arc<dyn Shape>
+field	unfocusingAnimationSpec	unfocusing_animation_spec	ripple_node_configuration	InsetRing	Arc<dyn FiniteAnimationSpec<f32>>
 deref	RippleNode	DrawModifierNode
 deref	RippleNode	LayoutAwareModifierNode
 deref	RippleNode	ModifierNode

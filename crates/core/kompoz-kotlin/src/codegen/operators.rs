@@ -67,12 +67,31 @@ fn name(n: &str, loc: Loc) -> Ident {
     Ident { name: n.to_string(), backticked: false, loc }
 }
 
-/// `receiver.name(args)` as Kotlin's tree.
+/// (stage 20) Whether `e` binds looser than a member access: an operator's operands, an infix call's, a prefix
+/// operator's, `as`, `is` — the receiver of a call made of an operator or an infix call (`fadeIn() + slideIn()
+/// togetherWith fadeOut()`, Kotlin's `(fadeIn() + slideIn()).togetherWith(fadeOut())`) is written in parentheses.
+pub(crate) fn binds_loosely(e: &Expr) -> bool {
+    matches!(
+        e.kind,
+        ExprKind::Binary { .. }
+            | ExprKind::Infix { .. }
+            | ExprKind::Prefix { .. }
+            | ExprKind::As { .. }
+            | ExprKind::Is { .. }
+    )
+}
+
+/// `receiver.name(args)` as Kotlin's tree (a receiver binding looser than `.` in parentheses: [`binds_loosely`]).
 pub(crate) fn method_call(receiver: &Expr, n: &str, args: &[&Expr], loc: Loc) -> Expr {
+    let receiver = if binds_loosely(receiver) {
+        Expr { kind: ExprKind::Paren(Box::new(receiver.clone())), loc: receiver.loc }
+    } else {
+        receiver.clone()
+    };
     Expr {
         kind: ExprKind::Call {
             callee: Box::new(Expr {
-                kind: ExprKind::Member { receiver: Box::new(receiver.clone()), safe: false, name: name(n, loc) },
+                kind: ExprKind::Member { receiver: Box::new(receiver), safe: false, name: name(n, loc) },
                 loc,
             }),
             type_args: Vec::new(),

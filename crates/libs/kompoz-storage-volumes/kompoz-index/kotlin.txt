@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_storage_volumes's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_storage_volumes
@@ -17,6 +17,8 @@ item	DRIVE_REMOVABLE	DRIVE_REMOVABLE	Value	windows			None	u32
 item	EMULATED	EMULATED	Value	android			None	i32	
 item	Ejecting	Ejecting	Variant		StorageVolumeState		None	StorageVolumeState	REACHABLE
 item	FIELDS	FIELDS	Value	android			None	usize	
+item	FakeStorageVolumes	new	Function		FakeStorageVolumes		None	FakeStorageVolumes	REACHABLE
+param	volumes	volumes	Vec<StorageVolume>	none		0
 item	Internal	Internal	Variant		StorageVolumeKind		None	StorageVolumeKind	REACHABLE
 item	LocalStorageManager	LocalStorageManager	Value				None	KompozitionLocal<StorageManager>	REACHABLE
 item	Mounted	Mounted	Variant		StorageVolumeChange		None	StorageVolumeChange	REACHABLE
@@ -47,6 +49,7 @@ param	kind	kind	StorageVolumeKind	none		0
 item	directory	directory	Property		StorageVolume		Ref	Option<String>	REACHABLE
 item	fileSystem	file_system	Property		StorageVolume		Ref	String	REACHABLE
 item	freeBytes	free_bytes	Property		StorageVolume		Ref	i64	REACHABLE
+field	fsType	fs_type	linux	Mount	String
 item	id	id	Property		StorageVolume		Ref	String	REACHABLE
 item	install	install	Function	linux			None	()	
 item	install	install	Function	macos			None	()	
@@ -67,26 +70,36 @@ item	kind	kind	Property		StorageVolume		Ref	StorageVolumeKind	REACHABLE
 item	kindOf	kind_of	Function	windows			None	(StorageVolumeKind, bool)	
 param	drive_type	driveType	u32	none		0
 param	bus	bus	Option<u32>	none		0
+field	label	label	linux	DeviceInfo	Option<String>
 item	listenStorageVolumes	listen_storage_volumes	Function				None	StorageVolumesListener	REACHABLE
 param	listener	listener	impl Fn(&[StorageVolumeChange]) + Send + Sync + 'static	none		0	Fn	1	&[StorageVolumeChange]	()		0	0
-item	new	new	Function		FakeStorageVolumes		None	FakeStorageVolumes	REACHABLE
-param	volumes	volumes	Vec<StorageVolume>	none		0
+field	major	major	linux	Mount	u32
+field	minor	minor	linux	Mount	u32
+field	mmc	mmc	linux	DeviceInfo	bool
+field	mountPoint	mount_point	linux	Mount	String
+field	optical	optical	linux	DeviceInfo	bool
 item	parseMountinfo	parse_mountinfo	Function	linux			None	Vec<Mount>	
 param	text	text	&str	none		0
 item	primaryStorageVolume	primary_storage_volume	Method		StorageManager		Ref	Option<StorageVolume>	REACHABLE
+field	readOnly	read_only	linux	Mount	bool
 item	rememberStorageVolumes	remember_storage_volumes	Function				None	State<Vec<StorageVolume>>	KOMPOZABLE|REACHABLE
+field	removable	removable	linux	DeviceInfo	bool
+field	root	root	linux	Mount	String
 item	set	set	Method		FakeStorageVolumes		Ref	()	REACHABLE
 param	volumes	volumes	Vec<StorageVolume>	none		0
 item	setStorageVolumesBackend	set_storage_volumes_backend	Function				None	()	REACHABLE
 param	backend	backend	Option<Arc<dyn PlatformStorageVolumes>>	none		0
+field	source	source	linux	Mount	String
 item	state	state	Property		StorageVolume		Ref	StorageVolumeState	REACHABLE
 item	storageVolumeOf	storage_volume_of	Method		StorageManager		Ref	Option<StorageVolume>	REACHABLE
 param	path	path	&str	none		0
 item	storageVolumes	storage_volumes	Method		StorageManager		Ref	Vec<StorageVolume>	REACHABLE
 item	storageVolumesBackend	storage_volumes_backend	Function				None	Option<Arc<dyn PlatformStorageVolumes>>	REACHABLE
 item	totalBytes	total_bytes	Property		StorageVolume		Ref	i64	REACHABLE
+field	usb	usb	linux	DeviceInfo	bool
 item	usedBytes	used_bytes	Method		StorageVolume		Ref	i64	REACHABLE
 item	uuid	uuid	Property		StorageVolume		Ref	Option<String>	REACHABLE
+field	uuid	uuid	linux	DeviceInfo	Option<String>
 item	volume	volume	Method		StorageVolumeChange		Ref	&StorageVolume	REACHABLE
 item	volumeChanges	volume_changes	Function				None	Vec<StorageVolumeChange>	REACHABLE
 param	before	before	&[StorageVolume]	none		0

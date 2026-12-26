@@ -210,7 +210,8 @@ fn closing_the_main_window_ends_the_app() {
 
 /// The window's state is followed both ways: minimized from code, the platform's window minimized; restored by
 /// the user (`window restored`), the state told; resized by the user, its size read back (dp); its size set from
-/// code, the window resized; to the front; an aligned position worked out in the screen.
+/// code, the window resized; to the front; an aligned position worked out in the screen; (stage 20) maximized, it
+/// fills the screen (its size read back), floating again it has its own back.
 fn the_windows_state_is_followed_both_ways() {
     let shown = mutable_state_of(true);
     let state = WindowState::new(
@@ -276,7 +277,13 @@ fn the_windows_state_is_followed_both_ways() {
                 }
                 10 => {
                     let w = w.expect("open");
-                    checks.borrow_mut().push(format!("placed {:?}", w.placement));
+                    checks.borrow_mut().push(format!("placed {:?} {:?}", w.placement, w.size));
+                    checks.borrow_mut().push(format!("state {:?}", st.size()));
+                    st.set_placement(WindowPlacement::Floating);
+                }
+                12 => {
+                    let w = w.expect("open");
+                    checks.borrow_mut().push(format!("floating {:?} {:?}", w.placement, w.size));
                 }
                 _ => {}
             }
@@ -288,14 +295,22 @@ fn the_windows_state_is_followed_both_ways() {
     }
     assert_eq!(
         *checks.borrow(),
-        ["aligned Some((760, 390))", "minimized true", "fronted 1 false", "sized (320, 240)", "placed Maximized"],
-        "the window followed its state"
+        [
+            "aligned Some((760, 390))",
+            "minimized true",
+            "fronted 1 false",
+            "sized (320, 240)",
+            "placed Maximized (1920, 1080)",
+            "state DpSize { width: 1920.dp, height: 1080.dp }",
+            "floating Floating (320, 240)"
+        ],
+        "the window followed its state (maximized: the screen's size, read back; floating again: its own)"
     );
     let seen = seen.borrow();
     assert!(seen.iter().any(|s| s.contains("250x150")), "the user's resize read back into the state: {seen:?}");
     assert!(seen.iter().any(|s| s.starts_with("Floating true")), "minimized: {seen:?}");
     assert_eq!(state.size(), DpSize(Dp(320.0), Dp(240.0)), "the app's last");
-    assert_eq!(state.placement(), WindowPlacement::Maximized);
+    assert_eq!(state.placement(), WindowPlacement::Floating);
 }
 
 /// Hidden (`visible = false`), the window goes but its composition and state stay: shown again, its counter is
@@ -880,6 +895,40 @@ fn an_app_of_windows_lists_its_windows_pipelines() {
     assert!(by_main.is_subset(&by_window), "the window listed what the main window did: {by_main:?} {by_window:?}");
 }
 
+/// (stage 20) A script's `key F11` (in any case) reaches the app's own F11 handling, which takes its main window full
+/// screen through `LocalWindowFullscreen` and back: the headless window fills its screen (`KOMPOZ_HEADLESS_SCREEN`)
+/// and has its size back, the content reading both (its full screen, its window's size) as on a display; a key the
+/// script doesn't know (an error in the log) does nothing.
+fn f11_takes_the_main_window_full_screen_and_back() {
+    let seen: Seen = Rc::default();
+    let s = seen.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        let fullscreen = LocalWindowFullscreen.current();
+        let size = kompoz_ui::platform::LocalWindowInfo.current().container_size();
+        s.borrow_mut().push(format!("{} {}x{}", fullscreen.is_fullscreen(), size.width, size.height));
+        let focus = remember(kompoz_ui::focus::FocusRequester::new);
+        let f = focus.clone();
+        LaunchedEffect((), async move {
+            f.request_focus();
+        });
+        let on_key = move |e: &kompoz_ui::input::KeyEvent| {
+            let f11 = e.key == Key::F11 && e.r#type == kompoz_ui::input::KeyEventType::KeyDown;
+            if f11 {
+                fullscreen.toggle();
+            }
+            f11
+        };
+        Box(modifier = Modifier.fill_max_size().focus_requester(&focus).focusable().on_key_event(on_key));
+    })));
+    let script = "wait 3; key F11; wait 3; key Hyper+F11; wait 3; key f11; wait 3; quit";
+    run(content, script, &[("KOMPOZ_HEADLESS_SCREEN", "800x600")]);
+    // (the content's state comes a frame before the window's size: those frames between left out)
+    let mut seen: Vec<String> =
+        seen.borrow().iter().filter(|s| *s == "false 300x200" || *s == "true 800x600").cloned().collect();
+    seen.dedup();
+    assert_eq!(seen, ["false 300x200", "true 800x600", "false 300x200"], "full screen and back, once each");
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -908,6 +957,7 @@ fn main() {
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
         ("a_single_window_application_ends_with_its_window", a_single_window_application_ends_with_its_window),
         ("an_app_of_windows_quits_after_its_windows_shots", an_app_of_windows_quits_after_its_windows_shots),
+        ("f11_takes_the_main_window_full_screen_and_back", f11_takes_the_main_window_full_screen_and_back),
         // (last: it sets the process's cache directory)
         ("an_app_of_windows_lists_its_windows_pipelines", an_app_of_windows_lists_its_windows_pipelines),
     ];

@@ -518,6 +518,8 @@ impl SaveableStateRegistryEntry {
 
 impl SaveableStateRegistry {
     /// A registry giving back `saved` (what `save` wrote before the process ended).
+    ///
+    /// Kotlin: `SaveableStateRegistry(restoredValues: SavedValue?)`
     pub fn new(saved: Option<&SavedValue>) -> Self {
         let mut r = Registry { forgets_leaving: true, present: true, ..Default::default() };
         if let Some(saved) = saved {

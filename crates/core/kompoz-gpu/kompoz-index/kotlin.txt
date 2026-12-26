@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_gpu's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_gpu
@@ -9,6 +9,8 @@ item	Fail	Fail	Variant	device::choice	GpuFallback		None	GpuFallback	REACHABLE
 item	Gles	Gles	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
 item	Software	Software	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
 item	Vulkan	Vulkan	Variant	device::choice	GpuBackend		None	GpuBackend	REACHABLE
+field	backend	backend	device::choice	DriverBlock	Backend
+field	backend	backend	device::choice	GpuAttempt	Backend
 item	backend	backend	Method	device::choice	GpuBackend		Value	Option<Backend>	REACHABLE
 item	blocked	blocked	Function	device::choice			None	Option<String>	REACHABLE
 param	backend	backend	Backend	none		0
@@ -16,13 +18,16 @@ param	vendor	vendor	u32	none		0
 param	device	device	u32	none		0
 param	name	name	&str	none		0
 item	describe	describe	Method	device::choice	GpuAttempt		Value	String	REACHABLE
+field	device	device	device::choice	DriverBlock	Option<u32>
 item	fromName	from_name	Function	device::choice	GpuBackend		None	Option<GpuBackend>	REACHABLE
 param	name	name	&str	none		0
+field	gpuOnly	gpu_only	device::choice	GpuAttempt	bool
 item	gpuPlan	gpu_plan	Function	device::choice			None	Vec<GpuAttempt>	REACHABLE
 param	choice	choice	GpuBackend	none		0
 param	fallback	fallback	GpuFallback	none		0
 param	auto	auto	&[Backend]	none		0
 item	name	name	Method	device::choice	GpuBackend		Value	&'static str	REACHABLE
+field	namePart	name_part	device::choice	DriverBlock	&'static str
 item	notHere	not_here	Function	device::choice			None	Option<String>	REACHABLE
 param	choice	choice	GpuBackend	none		0
 param	auto	auto	&[Backend]	none		0
@@ -33,6 +38,9 @@ item	platformAutoOrder	platform_auto_order	Function	device::choice			None	Vec<Ba
 item	setSoftware	set_software	Function	device::choice			None	()	REACHABLE
 param	on	on	bool	none		0
 item	software	software	Function	device::choice			None	bool	REACHABLE
+field	software	software	device::choice	GpuAttempt	bool
+field	vendor	vendor	device::choice	DriverBlock	u32
+field	why	why	device::choice	DriverBlock	&'static str
 copy	DriverBlock
 copy	GpuAttempt
 copy	GpuBackend

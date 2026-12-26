@@ -5,19 +5,32 @@ crate	kompoz_navigation
 doc	nav_type	NavType	BoolType	Booleans: `"true"`, `"false"`.
 doc	compose::dialog		DialogHost	Shows each entry of `dialogNavigator`'s back stack that is at least started in a `Dialog` (Compose's `DialogHost`; a NavHost shows its dialog destinations with it): dismissing one pops it; its content gets the entry's owners (`NavBackStackEntry.LocalOwnersProvider`).
 sample	DialogHostSample	val navController = rememberNavController()\n// The NavHost shows its dialog destinations in its DialogHost: each in a Dialog over the destination below it,\n// dismissed (back, or a click outside) by popping it.\nNavHost(navController = navController, startDestination = Settings) {\n    kompozable<Settings> {\n        Button(onClick = { navController.navigate(SignOutDialog) }) { Text("Sign out") }\n    }\n    dialog<SignOutDialog> {\n        Card {\n            Column(Modifier.padding(24.dp)) {\n                Text("Sign out of this device?")\n                Row {\n                    TextButton(onClick = { navController.popBackStack() }) { Text("Cancel") }\n                    TextButton(onClick = { navController.popBackStack() }) { Text("Sign out") }\n                }\n            }\n        }\n    }\n}
+doc	compose::dialog	DialogNavigator	new	Kotlin's `DialogNavigator()`.
 doc	compose::dialog	DialogNavigatorDestination	new	A dialog destination of `navigator` (Kotlin's `Destination(navigator, dialogProperties, content)`).
+doc	compose::builder	DialogNavigatorDestinationBuilder	new	A dialog destination of `navigator` with `route` (Kotlin's `DialogNavigatorDestinationBuilder(navigator, route, dialogProperties, content)`).
 doc	nav_type	NavType	EnumType	An enum's (Kotlin's `NavType.EnumType(Class)`): its entries by name, any case.
 doc	nav_type	NavType	FloatType	Floats (Kotlin's `Float`).
 doc	nav_type	NavType	IntArrayType	Arrays of integers (Kotlin's `IntArray?`), `Box<[i32]>`.
 doc	nav_type	NavType	IntListType	Lists of integers (Kotlin's `List<Int>?`), `Vec<i32>`.
 doc	nav_type	NavType	IntType	Integers (Kotlin's `Int`): `"42"`, `"0x2A"`.
+doc	compose::navigator	KompozNavigator	new	Kotlin's `KompozNavigator()`.
 doc	compose::navigator	KompozNavigatorDestination	new	A destination of `navigator` showing `content` (Kotlin's `Destination(navigator, content)`).
+doc	compose::builder	KompozNavigatorDestinationBuilder	new	A destination of `navigator` with `route` (Kotlin's `KompozNavigatorDestinationBuilder(navigator, route, content)`).
 doc	compose::provider	NavBackStackEntry	LocalOwnersProvider	Composes `content` with this entry as its `LocalViewModelStoreOwner`, `LocalLifecycleOwner` and `LocalSavedStateRegistryOwner`, its saveable values kept by `saveableStateHolder` under the entry's own key (Compose's `NavBackStackEntry.LocalOwnersProvider`). Composable.
 doc	nav_type	NavType	LongType	Longs (Kotlin's `Long`): `"42"`, `"42L"`, `"0x2A"`.
 doc	compose::dialog	DialogNavigator	NAME	Its name (Kotlin's `DialogNavigator.NAME`).
 doc	compose::navigator	KompozNavigator	NAME	Its name (Kotlin's `KompozNavigator.NAME`).
 doc	navigator	NavGraphNavigator	NAME	Its name (Kotlin's `NavGraphNavigator.NAME`).
 doc	compose::host		NavBackStackEntryInfo	Kotlin's `NavBackStackEntryInfo(visibleEntry = null)`.
+doc	entry	NavBackStackEntryState	new	`entry`'s (its saved state written now).
+param	entry	's (its saved state written now)
+doc	controller	NavController	new	A controller with the graph navigator (Kotlin's `NavController(context)`; a `NavHost`'s adds its own navigators).
+doc	deep_link	NavDeepLink	new	A deep link of `uriPattern`, `action` and `mimeType` (each may be none).\n\n**Panics**\n\nA MIME type not of the form `type/subtype`.
+doc	destination	NavDestination	new	A destination of the navigator named `navigatorName` (Kotlin's `NavDestination(navigatorName)`).
+doc	builder	NavDestinationBuilder	new	A destination of `navigator` with `route` (Kotlin's `NavDestinationBuilder(navigator, route)`).
+doc	destination	NavGraph	new	A graph of the navigator named `navigatorName` (Kotlin's `NavGraph(navGraphNavigator)`: its name is `"navigation"`).
+doc	builder	NavGraphBuilder	new	A graph of `route` starting at `startDestination` (Kotlin's `NavGraphBuilder(provider, startDestination, route)`).
+doc	navigator	NavGraphNavigator	new	The graph navigator of `navigatorProvider`'s navigators.
 doc	compose::host		NavHost	Shows a graph of the destinations `builder` adds, starting at the route `startDestination` (Compose's `NavHost(navController, startDestination, …) { … }`; the graph's route `route`): see `NavHost`.
 default	popEnterTransition	DefaultNavTransitions.popEnterTransition(enterTransition)
 default	popExitTransition	DefaultNavTransitions.popExitTransition(exitTransition)
@@ -34,8 +47,10 @@ default	popEnterTransition	DefaultNavTransitions.popEnterTransition(enterTransit
 default	popExitTransition	DefaultNavTransitions.popExitTransition(exitTransition)
 default	sizeTransform	DefaultNavTransitions.sizeTransform
 sample	NavHostSample	val navController = rememberNavController()\nNavHost(navController = navController, startDestination = Home) {\n    kompozable<Home> {\n        Column(Modifier.padding(16.dp)) {\n            Text("Home")\n            Button(onClick = { navController.navigate(Profile(userId = "ada")) }) { Text("Open Ada's profile") }\n        }\n    }\n    kompozable<Profile> { backStackEntry ->\n        val profile = backStackEntry.toRoute<Profile>()\n        Column(Modifier.padding(16.dp)) {\n            Text("Profile of ${profile.userId}")\n            Button(onClick = { navController.popBackStack() }) { Text("Back") }\n        }\n    }\n}
+doc	nav_type	NavType	new	A `NavType` of one's own (Kotlin's `object : NavType<T>(…) { … }`).
 doc	uri		NavUri	The URI `uriString` (Compose's `NavUri(uriString)`).
 doc	entry		NavViewModelStoreProvider	The controller's stores of its entries' ViewModels, kept in `viewModelStore` (Compose's `NavViewModelStoreProvider(viewModelStore)`: a `ViewModelStoreProvider` under the key "androidx.navigation.NavControllerViewModel").
+doc	navigator	NavigatorState	new	A state whose overrides are `imp`'s.
 doc	nav_type	NavType	StringType	Strings, nullable (Kotlin's `String?`: `"null"` is null), written encoded.
 doc	uri	Uri	decode	`decode`'s.
 doc	uri	Uri	encode	`encode`'s.
@@ -87,6 +102,7 @@ doc	builder	NavDestinationBuilder	build_with	`destination` (a navigator's own, K
 param	destination	(a navigator's own, Kotlin's overridden `instantiateDestination`) filled: its label, arguments, deep links, route, id
 doc	options	NavOptions	builder	A builder (Kotlin's `NavOptions.Builder()`).
 doc	destination	NavGraph	child_hierarchy	It, its start destination, that one's if it is a graph… (Kotlin's `childHierarchy()`).
+doc	destination	NavDestinationKind	class_name	Kotlin's simple class name (what it prints as; `NavDestination` by default).
 doc	destination	NavGraph	clear	Removes all its nodes (Kotlin's `clear`).
 doc	entry		clear	Clears and forgets the store of the entry of id `key` (Kotlin's `clear(key)`).
 doc	controller	NavController	clear_back_stack	Clears the stack saved for `route` (an id, a route, a typed route's value; Kotlin's `clearBackStack`): its entries' saved states and ViewModels go. Whether one was cleared.
@@ -141,8 +157,11 @@ doc	nav_type	NavType	downcast_ref	Its implementation, if it is an `N` (Kotlin's 
 doc	nav_type		empty_collection	An empty collection (Kotlin's `emptyCollection`): the value of a parameter given no values.
 doc	controller	NavController	enable_deep_link_save_state	Whether deep links into another graph save the stack they replace (Kotlin's `enableDeepLinkSaveState`; true by default).
 doc	uri		encode	`s` with what a URI can't hold as it is written `%XX` (Android's `Uri.encode(s, allow)`: all but letters, digits, `_-!.~'()*` and the characters of `allow`; UTF-8 bytes, upper-case hex).
+doc	compose::builder	KompozNavigatorDestinationBuilder	enter_transition	Kotlin's `enterTransition`.
 doc	nav_type		entries	Its entries, in order (Kotlin's `entries`).
+doc	compose::builder	KompozNavigatorDestinationBuilder	exit_transition	Kotlin's `exitTransition`.
 doc	destination	NavDestination	extra	What its navigator keeps with it, if it is a `T`.
+doc	destination	NavDestinationKind	extra	What the navigator keeps with it (a composable destination's content); `NavDestination.extra` gives it.
 doc	controller	NavController	find_destination	The destination of `route` (a pattern or a path; Kotlin's `findDestination(route)`).
 doc	controller	NavController	find_destination_id	The destination of id `destinationId` from the current one's graph (Kotlin's `findDestination(id)`).
 doc	destination	NavGraph	find_node	Its node of `route` (a pattern or a path), or its parents' (Kotlin's `findNode(route)`).
@@ -153,6 +172,7 @@ doc	destination	NavGraph	find_node_object	The node of `route`'s type (Kotlin's `
 doc	destination	NavGraph	find_node_of	The node of `T`'s route (Kotlin's `findNode < T > Unit`).
 doc	destination	NavGraph	find_node_searching	Its node of `route`, matching patterns, then paths; its parents' when `searchParents` (Kotlin's `findNode(route, searchParents)`).
 doc	destination	NavGraph	find_start_destination	Its start destination, through the graphs that start it (Compose's `NavGraph.findStartDestination()`).
+doc	destination	NavDestinationKind	floating_window	Kotlin's `FloatingWindow`: shown over the destination below it (a dialog), which stays started.
 doc	deep_link	NavDeepLinkBuilder	from_action	Kotlin's `NavDeepLink.Builder.fromAction(action)`.\n\n**Panics**\n\nAn empty action.
 doc	deep_link	NavDeepLinkRequestBuilder	from_action	Kotlin's `NavDeepLinkRequest.Builder.fromAction(action)`.
 doc	nav_type	NavType	from_arg_type	The built-in type of the name `type` (an argument's `app:argType`: `"integer"`, `"string[]"`, `"List<Long>"` …), strings for none (Kotlin's `fromArgType`; class names are Android's).\n\n**Panics**\n\nIf `type` names no built-in type.
@@ -293,21 +313,6 @@ doc	builder	NavDestinationBuilder	navigator	Its navigator (Kotlin's `navigator`)
 doc	destination	NavDestination	navigator_name	Its navigator's name (Kotlin's `navigatorName`).
 doc	controller	NavController	navigator_provider	Its navigators (Kotlin's `navigatorProvider`).
 doc	navigator	NavigatorProvider	navigators	Its navigators by name, in the order added (Kotlin's `navigators`).
-doc	builder	NavDestinationBuilder	new	A destination of `navigator` with `route` (Kotlin's `NavDestinationBuilder(navigator, route)`).
-doc	builder	NavGraphBuilder	new	A graph of `route` starting at `startDestination` (Kotlin's `NavGraphBuilder(provider, startDestination, route)`).
-doc	compose::builder	DialogNavigatorDestinationBuilder	new	A dialog destination of `navigator` with `route` (Kotlin's `DialogNavigatorDestinationBuilder(navigator, route, dialogProperties, content)`).
-doc	compose::builder	KompozNavigatorDestinationBuilder	new	A destination of `navigator` with `route` (Kotlin's `KompozNavigatorDestinationBuilder(navigator, route, content)`).
-doc	compose::dialog	DialogNavigator	new	Kotlin's `DialogNavigator()`.
-doc	compose::navigator	KompozNavigator	new	Kotlin's `KompozNavigator()`.
-doc	controller	NavController	new	A controller with the graph navigator (Kotlin's `NavController(context)`; a `NavHost`'s adds its own navigators).
-doc	deep_link	NavDeepLink	new	A deep link of `uriPattern`, `action` and `mimeType` (each may be none).\n\n**Panics**\n\nA MIME type not of the form `type/subtype`.
-doc	destination	NavDestination	new	A destination of the navigator named `navigatorName` (Kotlin's `NavDestination(navigatorName)`).
-doc	destination	NavGraph	new	A graph of the navigator named `navigatorName` (Kotlin's `NavGraph(navGraphNavigator)`: its name is `"navigation"`).
-doc	entry	NavBackStackEntryState	new	`entry`'s (its saved state written now).
-param	entry	's (its saved state written now)
-doc	nav_type	NavType	new	A `NavType` of one's own (Kotlin's `object : NavType<T>(…) { … }`).
-doc	navigator	NavGraphNavigator	new	The graph navigator of `navigatorProvider`'s navigators.
-doc	navigator	NavigatorState	new	A state whose overrides are `imp`'s.
 doc	uri	NavUri	new	The URI `uriString` (Android's `Uri.parse`: nothing is checked, its parts are found when read).
 doc	builder	NavDestinationBuilder	new_class	The same of a route class (none: no route, Kotlin's `null` KClass).
 doc	compose::builder	DialogNavigatorDestinationBuilder	new_class	A dialog destination of the typed route `route` (Kotlin's `DialogNavigatorDestinationBuilder(navigator, route: KClass<*>, typeMap, dialogProperties, content)`).
@@ -349,7 +354,9 @@ doc	controller	NavController	pop_back_stack_of	Pops down to `T`'s topmost entry 
 doc	controller	NavController	pop_back_stack_to	Pops down to the topmost entry of `route` — an id, a route (pattern or path), a typed route's value —, it too when `inclusive`, saving what is popped for a later `restoreState` when `saveState` (Kotlin's `popBackStack(route, inclusive, saveState)`): whether something was popped and a destination is left.
 doc	navigator		pop_back_stack	Pops one entry (Kotlin's older `popBackStack()`): whether it did; by default yes.
 doc	navigator		pop_back_stack_to	Pops its back stack down to and with `popUpTo` (Kotlin's `popBackStack(popUpTo, savedState)`): by default one `popBackStack` at a time while it says yes, then the state popped.\n\n**Panics**\n\nIf `popUpTo` isn't on its back stack.
+doc	compose::builder	KompozNavigatorDestinationBuilder	pop_enter_transition	Kotlin's `popEnterTransition`.
 doc	compose::host	DefaultNavTransitions	pop_enter_transition	The pop enter transition of `enterTransition`: itself (Kotlin's `popEnterTransition(enterTransition)`).
+doc	compose::builder	KompozNavigatorDestinationBuilder	pop_exit_transition	Kotlin's `popExitTransition`.
 doc	compose::host	DefaultNavTransitions	pop_exit_transition	The pop exit transition of `exitTransition`: itself (Kotlin's `popExitTransition(exitTransition)`).
 doc	options	NavOptionsBuilder	pop_up_to	Pops up to `route`'s destination first (Kotlin's `popUpTo(route) { inclusive = …; saveState = … }`).\n\n**Panics**\n\nA blank route.
 doc	options	NavOptionsBuilder	pop_up_to_object	Pops up to `route`'s destination (with its values) first (Kotlin's `popUpTo(route: T) { … }`).
@@ -443,12 +450,14 @@ doc	options	NavOptions	should_launch_single_top	Whether the destination, already
 doc	options	NavOptions	should_pop_up_to_save_state	Whether what is popped is saved (Kotlin's `shouldPopUpToSaveState`).
 doc	options	NavOptions	should_restore_state	Whether a stack saved for the destination comes back (Kotlin's `shouldRestoreState`).
 doc	serialization	RouteClass	simple_name	Its simple name (Kotlin's `simpleName`).
+doc	compose::builder	KompozNavigatorDestinationBuilder	size_transform	Kotlin's `sizeTransform`.
 doc	compose::host	DefaultNavTransitions	size_transform	None (Kotlin's `sizeTransform`, null).
 doc	destination	NavGraph	start_dest_display_name	Its start destination's name (Kotlin's `startDestDisplayName`).
 doc	destination	NavGraph	start_destination_id	Its start destination's id (Kotlin's `startDestinationId`).
 doc	destination	NavGraph	start_destination_route	Its start destination's route (Kotlin's `startDestinationRoute`).
 doc	navigator		state	The state it is attached to (Kotlin's `state`).\n\n**Panics**\n\nBefore it is attached.
 doc	navigator	NavigatorBase	state	The state it is attached to (Kotlin's `state`).\n\n**Panics**\n\nBefore it is attached.
+doc	destination	NavDestinationKind	supporting_pane	Kotlin's `SupportingPane`: shown beside the destination below it, which stays resumed.
 doc	serialization		to_nav_value	It as its `NavType`'s value (`null`: null); by default itself.
 doc	entry	NavBackStackEntry	to_route	Its arguments as a `T` (Compose's `NavBackStackEntry.toRoute < T > Unit`), read by its destination's arguments' types.\n\n**Panics**\n\nIf they aren't a `T`'s.
 doc	serialization		to_route	Its values as a `T`, read by `T`'s fields' `NavType`s (`typeMap`'s for types of one's own).\n\n**Panics**\n\nIf they aren't a `T`'s.
@@ -469,6 +478,7 @@ doc	entry	NavBackStackEntry	view_model_store	Its ViewModels' store (Kotlin's `vi
 doc	controller	NavController	view_model_store_provider	Where its entries' ViewModels are kept.
 doc	entry	NavBackStackEntry	view_model_store_provider	Where its ViewModels are kept (Kotlin's `viewModelStoreProvider`).
 doc	controller	NavController	visible_entries	The entries to show (Kotlin's `visibleEntries`): those at least started and those in a transition, without the graphs'.
+doc	compose::host	NavBackStackEntryInfo	visible_entry	The entry (Kotlin's `visibleEntry`).
 doc	app_link		web_address	The web app's address at `page` (`https://example.com/app/`, its own fragment replaced) that opens `link`: the link as the address's fragment, which the web platform gives the app's navigation as it starts (and as it changes).
 doc	entry	NavBackStackEntryState	write_to_state	It written into a saved state.
 type	argument	NamedNavArgument	An argument with its name (Compose's `NamedNavArgument`; Kotlin's `val (name, argument) = …`).

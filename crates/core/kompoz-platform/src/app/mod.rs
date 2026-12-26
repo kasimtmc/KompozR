@@ -266,9 +266,11 @@ impl App {
     /// the new process hands its arguments, the directory it was started in and its activation token to this one and
     /// ends (exit code 0) before opening a window; this one hears it through
     /// [`SecondInstanceHandler`](kompoz_ui::single_instance::SecondInstanceHandler), its window brought to the front
-    /// first. The app is known by its [`id`](App::id) (one per user and session). Not on the headless
-    /// platform (each run its own), nor on the web; on Android the activity's `launchMode` decides (each new intent
-    /// is a second instance). See [`single_instance`](crate::single_instance).
+    /// first. The app is known by its [`id`](App::id) (one per user and session). Not on the web; on Android the
+    /// activity's `launchMode` decides (each new intent is a second instance). (stage 20) On the headless platform
+    /// each run is its own, unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>` names a group: the headless runs of that
+    /// group are then a single instance among themselves (a test of the handover), never handing a launch to the
+    /// app running on the display, nor to another group's runs. See [`single_instance`](crate::single_instance).
     pub fn single_instance(mut self, single_instance: bool) -> App {
         self.config.single_instance = single_instance;
         self
@@ -340,16 +342,21 @@ impl App {
 
     /// Runs `content` as it is (no preview instead).
     fn run_now(self, content: AppContent) -> ExitCode {
-        if crate::headless::headless_requested() {
-            return crate::headless::run_headless(&self.config, content);
-        }
-        // (stage 19) Another launch of the app runs: this one handed to it, nothing opened.
+        let headless = crate::headless::headless_requested();
+        // (stage 19) Another launch of the app runs: this one handed to it, nothing opened. (stage 20) A headless
+        // run claims a name of its own group's (`KOMPOZ_HEADLESS_SINGLE_INSTANCE`), never the app's: it never hands
+        // its command line to the user's running app, nor a test's to another test's run; none named: its own.
+        let group = headless.then(|| kompoz_runtime::environment::var("KOMPOZ_HEADLESS_SINGLE_INSTANCE")).flatten();
         if self.config.single_instance
             && !cfg!(target_os = "android")
-            && crate::single_instance::claim(&crate::system::app_id(), &self.config.args)
-                == crate::single_instance::Claim::HandedOver
+            && let Some(name) =
+                crate::single_instance::instance_name(&crate::system::app_id(), headless, group.as_deref())
+            && crate::single_instance::claim(&name, &self.config.args) == crate::single_instance::Claim::HandedOver
         {
             return ExitCode::SUCCESS;
+        }
+        if headless {
+            return crate::headless::run_headless(&self.config, content);
         }
         let only = kompoz_runtime::environment::var("KOMPOZ_PLATFORM").filter(|p| !p.is_empty());
         if DISPLAY_PLATFORMS.is_empty() {

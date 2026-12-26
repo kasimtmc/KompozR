@@ -4,14 +4,18 @@ kompoz-docs-index 1.1
 crate	kompoz_navigation3
 doc	runtime::nav_entry	NavEntry	Content	Composes its content with its key (Compose's `Content()`). Composable: a restartable scope of its own, skipped when the entry is the same.
 doc	ui::scene_ref	AnyScene	Content	Composes its content (Kotlin's `scene.content()`).
+doc	runtime::decorated	CovariantBackStack	new	`stack` seen as a back stack of `U`s, each key made one by `widen`.
 doc	runtime::deeplink::matcher		with_back_stack	This matcher building a back stack when it matches: `backStackBuilder` of its result (Compose's `withBackStack`).
 doc	runtime::deeplink::matcher		mime_type_filter	A filter passing the requests whose mime type extra (`DeepLinkRequest.mimeTypeExtra`) is `mimeType`, case aside.
 doc	runtime::deeplink::request	DeepLinkRequest	from_uri_string	A request of the URI `uri` (its text) and `extras`.
 doc	runtime::deeplink::request	DeepLinkRequest	new	A request of `uri` and `extras`.\n\n**Panics**\n\nWith neither a URI nor extras (Kotlin's `require`: an IllegalArgumentException).
 doc	runtime::deeplink::request	DeepLinkRequest	of_uri	A request of `uri` alone.
 doc	runtime::deeplink::request	DeepLinkRequest	mime_type_extra	`RequestExtras` storing `mimeType` with `DeepLinkRequest.MimeTypeExtrasKey` (`extras.get(DeepLinkRequest.MimeTypeExtrasKey)` reads it).
+doc	runtime::deeplink::serializer	DeepLinkSerializer	new	The serializer `imp` is.
 doc	runtime::deeplink::uri		DeepLinkUri	A `DeepLinkUri` parsing `uriString` (an RFC 2396-compliant, encoded URI).
+doc	runtime::entry_dsl	EntryProviderScope	new	A scope whose unknown keys get `fallback`'s entries (Compose's constructor).
 doc	ui::nav_display		LocalNavAnimatedContentScope	The scope of `NavDisplay`'s contents (Compose's `LocalNavAnimatedContentScope`): the `AnimatedContentScope` an entry's content is animated in (shared elements: `Modifier.sharedElement(…, animatedVisibilityScope = LocalNavAnimatedContentScope.current)`). No default: read outside a `NavDisplay`'s entry it panics (an overlay scene's is a scope that doesn't animate).
+doc	runtime::nav_metadata	Metadata	new	An empty one (Kotlin's `emptyMap()`).
 doc	runtime::back_stack		NavBackStack	A back stack of `elements` (Compose's constructors `NavBackStack()` and `NavBackStack(vararg elements)`).
 doc	runtime::back_stack	NavBackStack	of_list	A back stack over `base` (Compose's primary constructor: `base` is the list).
 doc	runtime::back_stack		NavBackStackSerializer	The saver of a back stack whose keys `elementSerializer` saves (Compose's `NavBackStackSerializer(elementSerializer)`).
@@ -166,12 +170,8 @@ doc	runtime::nav_metadata	Metadata	names	Its names, in order (Kotlin's `keys`).
 doc	runtime::nav_key		nav_key_as_any	(stage 16 K4) A key as a value of Kotlin's `Any` (`NavBackStack<NavKey>` seen as a `List<Any>`, `NavDisplay<Any>`'s keys): the one object, its class's `equals` and `toString()` those of `Any`'s values (`ktAnyClassOf`), saved and restored as a key of any type is (its class's name, its value).
 doc	runtime::decorated		nav_keys_as_any	(stage 16 K4) A back stack of `NavKey`s as one of Kotlin's `Any` (`List<NavKey>` is a `List<Any>`): each key the same object as a value of `Any` (`navKeyAsAny`).
 doc	runtime::back_stack	NavBackStack	new	A back stack of `elements`.
-doc	runtime::decorated	CovariantBackStack	new	`stack` seen as a back stack of `U`s, each key made one by `widen`.
-doc	runtime::deeplink::serializer	DeepLinkSerializer	new	The serializer `imp` is.
-doc	runtime::entry_dsl	EntryProviderScope	new	A scope whose unknown keys get `fallback`'s entries (Compose's constructor).
 doc	runtime::nav_entry	NavEntry	new	An entry of `key` showing `content` (Compose's primary constructor, every parameter given).
 doc	runtime::nav_entry	NavEntryDecorator	new	One of these callbacks (Compose's constructor).
-doc	runtime::nav_metadata	Metadata	new	An empty one (Kotlin's `emptyMap()`).
 doc	runtime::nav_metadata	Metadata	of	One of a value by name (Kotlin's `mapOf(name to value)`).
 doc	ui::scene_ref	AnyScene	of	`scene`, of any key type.
 param	scene	, of any key type

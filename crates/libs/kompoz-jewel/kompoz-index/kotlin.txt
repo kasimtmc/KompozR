@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_jewel's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_jewel
@@ -26,13 +26,17 @@ param	id	id	Option<LazyKey>	rust	None	0
 param	children_generator	childrenGenerator	impl Fn(&mut TreeBuilder<T>) + 'static	none		0	Fn	1	&mut TreeBuilder<T>	()	TreeBuilder	0	0
 item	buildTree	build_tree	Function	tree			None	Tree<T>	
 param	block	builder	impl FnOnce(&mut TreeBuilder<T>)	none		0	FnOnce	1	&mut TreeBuilder<T>	()	TreeBuilder	0	0
+field	childIndex	child_index	tree	TreeElementData	i32
 item	children	children	Method	tree	TreeElement		Ref	Vec<TreeElement<T>>	
 item	clearSelection	clear_selection	Method	state	TreeState		Ref	()	
 item	closeNode	close_node	Method	state	TreeState		Ref	()	
 param	id	id	impl Into<LazyKey>	none		0
 item	data	data	Method	tree	TreeElement		Ref	T	
+field	data	data	tree	TreeElementData	T
 item	depth	depth	Method	tree	TreeElement		Ref	i32	
+field	depth	depth	tree	TreeElementData	i32
 item	id	id	Method	tree	TreeElement		Ref	LazyKey	
+field	id	id	tree	TreeElementData	LazyKey
 item	isEmpty	is_empty	Method	tree	Tree		Ref	bool	
 item	isLeaf	is_leaf	Method	tree	TreeElement		Ref	bool	
 item	isNode	is_node	Method	tree	TreeElement		Ref	bool	

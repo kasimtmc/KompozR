@@ -1,10 +1,16 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_test's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_test
 item	EVENT_PERIOD_MILLIS	EVENT_PERIOD_MILLIS	Value	input			None	i64	
 item	FRAME_NANOS	FRAME_NANOS	Value				None	i64	REACHABLE
 item	Horizontal	Horizontal	Variant	input	ScrollWheel		None	ScrollWheel	
+item	KompozTestRule	new	Function		KompozTestRule		None	KompozTestRule	REACHABLE
+param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
+item	RecordingCanvas	new	Function	recording	RecordingCanvas		None	RecordingCanvas	
+item	SemanticsMatcher	new	Function	matcher	SemanticsMatcher		None	Self	
+param	description	description	impl Into<String>	none		0
+param	matcher	matcher	impl Fn(&SemanticsNode) -> bool + 'static	none		0	Fn	1	&SemanticsNode	bool		0	0
 item	Vertical	Vertical	Variant	input	ScrollWheel		None	ScrollWheel	
 item	advanceEventTime	advance_event_time	Method	input		InjectionScope	RefMut	()	
 param	duration_millis	durationMillis	i64	none		0
@@ -20,6 +26,8 @@ param	timeout_millis	timeoutMillis	i64	rust	1_000	0
 param	condition	condition	impl Fn() -> bool	none		0	Fn	0	bool		0	0
 item	allNodes	all_nodes	Method		KompozTestRule		Ref	Vec<SemanticsNode>	REACHABLE
 param	use_unmerged_tree	useUnmergedTree	bool	none		0
+field	alpha	alpha	recording	RecordedBackdrop	f32
+field	alpha	alpha	recording	RecordedMesh	f32
 item	and	and	Method	matcher	SemanticsMatcher		Value	SemanticsMatcher	
 param	other	other	SemanticsMatcher	none		0
 item	animateMoveAlong	animate_move_along	Method	input	MouseInjectionScope		RefMut	()	
@@ -34,7 +42,9 @@ param	duration_millis	durationMillis	i64	rust	DEFAULT_MOUSE_GESTURE_DURATION_MIL
 item	animateMoveToWith	animate_move_to_with	Method	input	MouseInjectionScope		RefMut	()	
 param	position	position	Offset	none		0
 param	duration_millis	durationMillis	i64	none		0
+field	antiAliasStack	anti_alias_stack	recording	RecordingCanvas	Vec<bool>
 item	antiAliased	anti_aliased	Method	recording	RecordingCanvas		Ref	bool	
+field	arcs	arcs	recording	RecordingCanvas	Vec<RecordedArc>
 item	assert	assert	Method	interaction	SemanticsNodeInteraction		Ref	&Self	
 param	matcher	matcher	SemanticsMatcher	none		0
 item	assertAll	assert_all	Method	interaction	SemanticsNodeInteractionCollection		Ref	&Self	
@@ -98,11 +108,24 @@ param	value	value	&str	none		0
 item	assertWidthIsEqualTo	assert_width_is_equal_to	Method	interaction	SemanticsNodeInteraction		Ref	&Self	
 param	expected	expected	Dp	none		0
 item	autoAdvance	auto_advance	Method		MainClock		Ref	bool	REACHABLE
+field	backdrops	backdrops	recording	RecordingCanvas	Vec<RecordedBackdrop>
+field	baselines	baselines	recording	RecordingCanvas	Vec<Offset>
+field	blend	blend	recording	RecordedShapeShadow	BlendMode
 item	blend	blend	Method	recording	RecordingCanvas		Ref	BlendMode	
+field	blendMode	blend_mode	recording	RecordedMesh	BlendMode
+field	blendStack	blend_stack	recording	RecordingCanvas	Vec<BlendMode>
 item	bottom	bottom	Method	input		InjectionScope	Ref	f32	
 item	bottomCenter	bottom_center	Method	input		InjectionScope	Ref	Offset	
 item	bottomLeft	bottom_left	Method	input		InjectionScope	Ref	Offset	
 item	bottomRight	bottom_right	Method	input		InjectionScope	Ref	Offset	
+field	bounds	bounds	recording	RecordedBackdrop	Rect
+field	bounds	bounds	recording	RecordedClipShape	Rect
+field	bounds	bounds	recording	RecordedElevationShadow	Rect
+field	bounds	bounds	recording	RecordedPathShadow	Rect
+field	brush	brush	recording	RecordedMesh	Brush
+field	brushArea	brush_area	recording	RecordedMesh	Rect
+field	brushAreas	brush_areas	recording	RecordingCanvas	Vec<Rect>
+field	brushedShadows	brushed_shadows	recording	RecordingCanvas	Vec<Rect>
 item	cancel	cancel	Method	input	MouseInjectionScope		RefMut	()	
 item	cancel	cancel	Method	input	TouchInjectionScope		RefMut	()	
 item	cancelAfter	cancel_after	Method	input	MouseInjectionScope		RefMut	()	
@@ -124,14 +147,22 @@ param	position	position	Offset	none		0
 param	button	button	PointerButton	none		0
 item	clickWith	click_with	Method	input	TouchInjectionScope		RefMut	()	
 param	position	position	Offset	none		0
+field	clipShapes	clip_shapes	recording	RecordingCanvas	Vec<RecordedClipShape>
+field	clips	clips	recording	RecordingCanvas	Vec<Rect>
+field	color	color	recording	RecordedArc	Color
+field	colors	colors	recording	RecordingCanvas	Vec<Color>
 item	createKompozRule	create_kompoz_rule	Function				None	KompozTestRule	REACHABLE
 item	currentPosition	current_position	Method	input	MouseInjectionScope		Ref	Offset	
 item	currentPosition	current_position	Method	input	TouchInjectionScope		Ref	Option<Offset>	
 param	pointer_id	pointerId	i32	none		0
 item	currentTime	current_time	Method		MainClock		Ref	i64	REACHABLE
+field	customErrorOnNoMatch	custom_error_on_no_match	interaction	SelectionResult	Option<String>
 item	density	density	Method		KompozTestRule		Ref	kompoz_graphics::Density	REACHABLE
 item	density	density	Method	input		InjectionScope	Ref	Density	
+field	depth	depth	recording	RecordingCanvas	i32
 item	description	description	Method	interaction	SemanticsNodeInteraction		Ref	&str	
+field	description	description	interaction	SemanticsSelector	String
+field	description	description	matcher	SemanticsMatcher	String
 item	doubleClick	double_click	Method	input	MouseInjectionScope		RefMut	()	NAMED
 param	position	position	Offset	rust	self.center()	0
 param	button	button	PointerButton	rust	PointerButton::Primary	0
@@ -160,8 +191,11 @@ param	end	end	Offset	none		0
 param	button	button	PointerButton	none		0
 param	duration_millis	durationMillis	i64	none		0
 item	draw	draw	Method		KompozTestRule		Ref	RecordingCanvas	REACHABLE
+field	drawnImages	drawn_images	recording	RecordingCanvas	Vec<ImageBitmap>
 item	drawnTexts	drawn_texts	Method		KompozTestRule		Ref	Vec<String>	REACHABLE
+field	effect	effect	recording	RecordedBackdrop	RenderEffect
 item	elevation	elevation	Method	recording	RecordedElevationShadow		Ref	f32	
+field	elevationShadows	elevation_shadows	recording	RecordingCanvas	Vec<RecordedElevationShadow>
 item	empty	empty	Function		KompozTestRule		None	KompozTestRule	REACHABLE
 item	emptyWithViewport	empty_with_viewport	Function		KompozTestRule		None	KompozTestRule	REACHABLE
 param	viewport	viewport	IntSize	none		0
@@ -184,15 +218,18 @@ item	fetchSemanticsNode	fetch_semantics_node	Method	interaction	SemanticsNodeInt
 item	fetchSemanticsNodes	fetch_semantics_nodes	Method	interaction	SemanticsNodeInteractionCollection		Ref	Vec<SemanticsNode>	
 item	filter	filter	Method	interaction	SemanticsNodeInteractionCollection		Ref	SemanticsNodeInteractionCollection<'a>	
 param	matcher	matcher	SemanticsMatcher	none		0
+field	filterStack	filter_stack	recording	RecordingCanvas	Vec<ColorFilter>
 item	filterToOne	filter_to_one	Method	interaction	SemanticsNodeInteractionCollection		Ref	SemanticsNodeInteraction<'a>	
 param	matcher	matcher	SemanticsMatcher	none		0
 item	filtered	filtered	Method	recording	RecordingCanvas		Ref	Color	
 param	c	c	Color	none		0
+field	filters	filters	recording	RecordedMesh	Vec<ColorFilter>
 item	get	get	Method	interaction	SemanticsNodeInteractionCollection		Ref	SemanticsNodeInteraction<'a>	
 param	index	index	usize	none		0
 item	getBoundsInRoot	get_bounds_in_root	Method	interaction	SemanticsNodeInteraction		Ref	Rect	
 item	getTouchBoundsInRoot	get_touch_bounds_in_root	Method	interaction	SemanticsNodeInteraction		Ref	Rect	
 item	getUnclippedBoundsInRoot	get_unclipped_bounds_in_root	Method	interaction	SemanticsNodeInteraction		Ref	Rect	
+field	gradients	gradients	recording	RecordingCanvas	i32
 item	hasAnyAncestor	has_any_ancestor	Function	matcher			None	SemanticsMatcher	
 param	matcher	matcher	SemanticsMatcher	none		0
 item	hasAnyChild	has_any_child	Function	matcher			None	SemanticsMatcher	
@@ -239,6 +276,15 @@ param	values	values	&[&str]	none		0
 param	include_editable_text	includeEditableText	bool	none		0
 item	height	height	Method	input		InjectionScope	Ref	i32	
 item	host	host	Method		KompozTestRule		Ref	&KompozHost	REACHABLE
+field	imageAlphas	image_alphas	recording	RecordingCanvas	Vec<f32>
+field	imageBlends	image_blends	recording	RecordingCanvas	Vec<BlendMode>
+field	imageDestinations	image_destinations	recording	RecordingCanvas	Vec<Rect>
+field	imageFilters	image_filters	recording	RecordingCanvas	Vec<Vec<ColorFilter>>
+field	imageQualities	image_qualities	recording	RecordingCanvas	Vec<FilterQuality>
+field	imageSources	image_sources	recording	RecordingCanvas	Vec<Rect>
+field	images	images	recording	RecordingCanvas	Vec<u64>
+field	inner	inner	recording	RecordedPathShadow	bool
+field	inner	inner	recording	RecordedShapeShadow	bool
 item	isAltDown	is_alt_down	Method	input	KeyInjectionScope		Ref	bool	
 item	isCapsLockOn	is_caps_lock_on	Method	input	KeyInjectionScope		Ref	bool	
 item	isCtrlDown	is_ctrl_down	Method	input	KeyInjectionScope		Ref	bool	
@@ -284,9 +330,22 @@ item	keyUp	key_up	Method	input	KeyInjectionScope		RefMut	()
 param	key	key	Key	none		0
 item	keyUp	key_up	Method	input	MouseInjectionScope		RefMut	()	
 param	key	key	Key	none		0
+field	layerAlphas	layer_alphas	recording	RecordingCanvas	Vec<f32>
+field	layerAnswer	layer_answer	recording	RecordingCanvas	LayerContent
+field	layerBounds	layer_bounds	recording	RecordingCanvas	Vec<Rect>
+field	layerCorners	layer_corners	recording	RecordingCanvas	Vec<CornerRadii>
+field	layerEffects	layer_effects	recording	RecordingCanvas	Vec<Option<RenderEffect>>
+field	layerKeys	layer_keys	recording	RecordingCanvas	Vec<(u64, bool)>
+field	layerOutlines	layer_outlines	recording	RecordingCanvas	Vec<Path>
+field	layerStretches	layer_stretches	recording	RecordingCanvas	Vec<Option<StretchEffect>>
+field	layerTransforms	layer_transforms	recording	RecordingCanvas	Vec<LayerTransform>
+field	layers	layers	recording	RecordingCanvas	i32
 item	layoutNode	layout_node	Method	interaction	SemanticsNodeInteraction		Ref	Rc<kompoz_ui::LayoutNode>	
 item	left	left	Method	input		InjectionScope	Ref	f32	
 item	len	len	Method	interaction	SemanticsNodeInteractionCollection		Ref	usize	
+field	light	light	recording	RecordingCanvas	ShadowLight
+field	lineColors	line_colors	recording	RecordingCanvas	Vec<Color>
+field	lines	lines	recording	RecordingCanvas	Vec<(Offset, Offset)>
 item	longClick	long_click	Method	input	MouseInjectionScope		RefMut	()	NAMED
 param	position	position	Offset	rust	self.center()	0
 param	button	button	PointerButton	rust	PointerButton::Primary	0
@@ -303,10 +362,14 @@ item	mainClock	main_clock	Method		KompozTestRule		Ref	MainClock<'_>	REACHABLE
 item	map	map	Method	interaction	SemanticsSelector		Ref	SelectionResult	
 param	nodes	nodes	Vec<SemanticsNode>	none		0
 param	error_on_fail	errorOnFail	&str	none		0
+field	maskAlphas	mask_alphas	recording	RecordingCanvas	Vec<f32>
+field	maskColors	mask_colors	recording	RecordingCanvas	Vec<Color>
 item	matches	matches	Method	matcher	SemanticsMatcher		Ref	bool	
 param	node	node	&SemanticsNode	none		0
 item	matchesAny	matches_any	Method	matcher	SemanticsMatcher		Ref	bool	
 param	nodes	nodes	impl IntoIterator<Item = &'a SemanticsNode>	none		0
+field	maxDepth	max_depth	recording	RecordingCanvas	i32
+field	meshes	meshes	recording	RecordingCanvas	Vec<RecordedMesh>
 item	move	move	Method	input	TouchInjectionScope		RefMut	()	
 param	delay_millis	delayMillis	i64	none		0
 item	moveBy	move_by	Method	input	MouseInjectionScope		RefMut	()	
@@ -335,12 +398,6 @@ item	multiTouchSwipe	multi_touch_swipe	Method	input	TouchInjectionScope		RefMut	
 param	curves	curves	Vec<Box<dyn Fn(i64) -> Offset>>	none		0
 param	duration_millis	durationMillis	i64	none		0
 param	key_times	keyTimes	&[i64]	none		0
-item	new	new	Function		KompozTestRule		None	KompozTestRule	REACHABLE
-param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
-item	new	new	Function	matcher	SemanticsMatcher		None	Self	
-param	description	description	impl Into<String>	none		0
-param	matcher	matcher	impl Fn(&SemanticsNode) -> bool + 'static	none		0	Fn	1	&SemanticsNode	bool		0	0
-item	new	new	Function	recording	RecordingCanvas		None	RecordingCanvas	
 item	of	of	Function	interaction	SemanticsSelector		None	SemanticsSelector	
 param	matcher	matcher	SemanticsMatcher	none		0
 item	onAllNodes	on_all_nodes	Method		KompozTestRule		Ref	SemanticsNodeInteractionCollection<'_>	NAMED|REACHABLE
@@ -396,8 +453,23 @@ item	onSibling	on_sibling	Method	interaction	SemanticsNodeInteraction		Ref	Seman
 item	onSiblings	on_siblings	Method	interaction	SemanticsNodeInteraction		Ref	SemanticsNodeInteractionCollection<'a>	
 item	onTheUiThread	on_the_ui_thread	Function				None	()	REACHABLE
 param	test	test	fn()	none		0	Fn	0	()		0	0
+field	op	op	recording	RecordedClipShape	ClipOp
 item	or	or	Method	matcher	SemanticsMatcher		Value	SemanticsMatcher	
 param	other	other	SemanticsMatcher	none		0
+field	order	order	recording	RecordingCanvas	String
+field	origin	origin	recording	RecordedMesh	Offset
+field	outline	outline	recording	RecordedElevationShadow	Outline
+field	oval	oval	recording	RecordedArc	Rect
+field	paintBlend	paint_blend	recording	RecordedMesh	BlendMode
+field	path	path	recording	RecordedClipShape	Option<Path>
+field	pathAntiAliased	path_anti_aliased	recording	RecordingCanvas	Vec<bool>
+field	pathBlends	path_blends	recording	RecordingCanvas	Vec<BlendMode>
+field	pathColors	path_colors	recording	RecordingCanvas	Vec<Color>
+field	pathShadows	path_shadows	recording	RecordingCanvas	Vec<RecordedPathShadow>
+field	pathShapes	path_shapes	recording	RecordingCanvas	Vec<Path>
+field	pathStrokeStyles	path_stroke_styles	recording	RecordingCanvas	Vec<PathStroke>
+field	pathStrokes	path_strokes	recording	RecordingCanvas	Vec<f32>
+field	paths	paths	recording	RecordingCanvas	Vec<Rect>
 item	percentOffset	percent_offset	Method	input		InjectionScope	Ref	Offset	
 param	x	x	f32	none		0
 param	y	y	f32	none		0
@@ -475,6 +547,15 @@ item	printToString	print_to_string	Method	interaction	SemanticsNodeInteractionCo
 param	max_depth	maxDepth	usize	none		0
 item	printToStringDepth	print_to_string_depth	Method	interaction	SemanticsNodeInteraction		Ref	String	
 param	max_depth	maxDepth	usize	none		0
+field	radii	radii	recording	RecordedClipShape	CornerRadii
+field	radii	radii	recording	RecordedShapeShadow	CornerRadii
+field	rect	rect	recording	RecordedShapeShadow	Rect
+field	rectBlends	rect_blends	recording	RecordingCanvas	Vec<BlendMode>
+field	rectColors	rect_colors	recording	RecordingCanvas	Vec<Color>
+field	rectCorners	rect_corners	recording	RecordingCanvas	Vec<CornerRadii>
+field	rectDepths	rect_depths	recording	RecordingCanvas	Vec<i32>
+field	rectRadii	rect_radii	recording	RecordingCanvas	Vec<f32>
+field	rects	rects	recording	RecordingCanvas	Vec<Rect>
 item	release	release	Method	input	MouseInjectionScope		RefMut	()	NAMED
 param	button	button	PointerButton	rust	PointerButton::Primary	0
 item	releaseButton	release_button	Method	input	MouseInjectionScope		RefMut	()	
@@ -483,6 +564,7 @@ item	requestFocus	request_focus	Method	interaction	SemanticsNodeInteraction		Ref
 item	right	right	Method	input		InjectionScope	Ref	f32	
 item	rightClick	right_click	Method	input	MouseInjectionScope		RefMut	()	NAMED
 param	position	position	Offset	rust	self.center()	0
+field	rtl	rtl	recording	RecordingCanvas	Vec<bool>
 item	runCurrent	run_current	Method		MainClock		Ref	()	REACHABLE
 item	runOnIdle	run_on_idle	Method		KompozTestRule		Ref	R	REACHABLE
 param	action	action	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
@@ -498,6 +580,7 @@ param	delta	delta	Offset	none		0
 item	scrollWith	scroll_with	Method	input	MouseInjectionScope		RefMut	()	
 param	delta	delta	f32	none		0
 param	scroll_wheel	scrollWheel	ScrollWheel	none		0
+field	selectedNodes	selected_nodes	interaction	SelectionResult	Vec<SemanticsNode>
 item	setAutoAdvance	set_auto_advance	Method		MainClock		Ref	()	REACHABLE
 param	auto_advance	autoAdvance	bool	none		0
 item	setContent	set_content	Method		KompozTestRule		Ref	()	REACHABLE
@@ -508,6 +591,14 @@ item	setLayoutCheck	set_layout_check	Method		KompozTestRule		Ref	()	REACHABLE
 param	on	on	bool	none		0
 item	setLifecycleState	set_lifecycle_state	Method		KompozTestRule		Ref	()	REACHABLE
 param	state	state	kompoz_lifecycle::LifecycleState	none		0
+field	shadow	shadow	recording	RecordedElevationShadow	ElevationShadow
+field	shadow	shadow	recording	RecordedPathShadow	Shadow
+field	shadow	shadow	recording	RecordedShapeShadow	Shadow
+field	shadowBaselines	shadow_baselines	recording	RecordingCanvas	Vec<Offset>
+field	shadowBlurs	shadow_blurs	recording	RecordingCanvas	Vec<f32>
+field	shadowColors	shadow_colors	recording	RecordingCanvas	Vec<Color>
+field	shadowTexts	shadow_texts	recording	RecordingCanvas	Vec<String>
+field	shadows	shadows	recording	RecordingCanvas	Vec<RecordedShapeShadow>
 item	shortcutModifier	shortcut_modifier	Function	input			None	KeyModifiers	
 item	smoothScroll	smooth_scroll	Method	input	MouseInjectionScope		RefMut	()	NAMED
 param	scroll_amount	scrollAmount	f32	none		0
@@ -517,6 +608,13 @@ item	smoothScrollWith	smooth_scroll_with	Method	input	MouseInjectionScope		RefMu
 param	scroll_amount	scrollAmount	f32	none		0
 param	duration_millis	durationMillis	i64	none		0
 param	scroll_wheel	scrollWheel	ScrollWheel	none		0
+field	stack	stack	recording	RecordingCanvas	String
+field	start	start	recording	RecordedArc	f32
+field	strokeColors	stroke_colors	recording	RecordingCanvas	Vec<Color>
+field	strokeCorners	stroke_corners	recording	RecordingCanvas	Vec<CornerRadii>
+field	strokeWidth	stroke_width	recording	RecordedArc	f32
+field	strokes	strokes	recording	RecordingCanvas	Vec<Rect>
+field	sweep	sweep	recording	RecordedArc	f32
 item	swipe	swipe	Method	input	TouchInjectionScope		RefMut	()	NAMED
 param	start	start	Offset	none		0
 param	end	end	Offset	none		0
@@ -571,10 +669,19 @@ param	start	start	Offset	none		0
 param	end	end	Offset	none		0
 param	end_velocity	endVelocity	f32	none		0
 param	duration_millis	durationMillis	i64	none		0
+field	textDraws	text_draws	recording	RecordingCanvas	Vec<TextDraw>
+field	textOrder	text_order	recording	RecordingCanvas	String
+field	textStyles	text_styles	recording	RecordingCanvas	Vec<Arc<TextRunStyle>>
+field	texts	texts	recording	RecordingCanvas	Vec<String>
 item	top	top	Method	input		InjectionScope	Ref	f32	
 item	topCenter	top_center	Method	input		InjectionScope	Ref	Offset	
 item	topLeft	top_left	Method	input		InjectionScope	Ref	Offset	
 item	topRight	top_right	Method	input		InjectionScope	Ref	Offset	
+field	transformDepth	transform_depth	recording	RecordingCanvas	i32
+field	transformedLayers	transformed_layers	recording	RecordingCanvas	i32
+field	transforms	transforms	recording	RecordingCanvas	Vec<Matrix>
+field	translation	translation	recording	RecordingCanvas	Offset
+field	translations	translations	recording	RecordingCanvas	Vec<Offset>
 item	tripleClick	triple_click	Method	input	MouseInjectionScope		RefMut	()	NAMED
 param	position	position	Offset	rust	self.center()	0
 param	button	button	PointerButton	rust	PointerButton::Primary	0
@@ -597,7 +704,12 @@ param	position	position	Offset	none		0
 item	updatePointerTo	update_pointer_to	Method	input	TouchInjectionScope		RefMut	()	
 param	pointer_id	pointerId	i32	none		0
 param	position	position	Offset	none		0
+field	vectorBounds	vector_bounds	recording	RecordingCanvas	Vec<Rect>
+field	vectorColors	vector_colors	recording	RecordingCanvas	Vec<Color>
+field	vectors	vectors	recording	RecordingCanvas	Vec<u64>
+field	vertices	vertices	recording	RecordedMesh	Vertices
 item	viewConfiguration	view_configuration	Method	input		InjectionScope	Ref	ViewConfiguration	
+field	visible	visible	recording	RecordingCanvas	Option<Rect>
 item	visibleSize	visible_size	Method	input		InjectionScope	Ref	IntSize	
 item	waitForIdle	wait_for_idle	Method		KompozTestRule		Ref	()	REACHABLE
 item	waitUntil	wait_until	Method		KompozTestRule		Ref	()	NAMED|REACHABLE

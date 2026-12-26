@@ -92,6 +92,8 @@ pub use crate::__unavailable::Presentation;
 pub use kompoz_ui::tooling::preview::PreviewParameterProvider;
 #[allow(deprecated)]
 pub use kompoz_animation::RepeatMode;
+#[allow(deprecated)]
+pub use kompoz_animation::Segment;
 #[cfg(feature = "jewel")]
 #[allow(deprecated)]
 pub use kompoz_jewel::SelectionMode;
@@ -114,7 +116,5 @@ pub use kompoz_material3::Surface;
 pub use crate::__unavailable::Surface;
 #[allow(deprecated)]
 pub use kompoz_text::TextGranularity;
-#[allow(deprecated)]
-pub use kompoz_animation::Transition;
 #[allow(deprecated)]
 pub use kompoz_ui::window::Window;

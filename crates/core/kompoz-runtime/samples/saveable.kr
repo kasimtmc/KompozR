@@ -10,7 +10,7 @@ import dev.kompozr.ui.*
 @Kompozable
 fun ProvideSaveableStateRegistrySample() {
     // This form's own registry: the rememberSaveable values below are saved in it, not in the screen's.
-    val registry = remember { SaveableStateRegistry.new(null) }
+    val registry = remember { SaveableStateRegistry(null) }
     var saves by remember { mutableStateOf(0) }
     Column {
         ProvideSaveableStateRegistry(registry) {

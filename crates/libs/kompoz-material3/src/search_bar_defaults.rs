@@ -175,9 +175,7 @@ impl SearchBarDefaults {
     /// `initial_offset_limit` until the bar is measured, the content's from `initial_content_offset`).
     ///
     /// Kotlin: `enterAlwaysSearchBarScrollBehavior(initialOffset: Float = 0f, initialOffsetLimit: Float = -Float.MAX_VALUE, initialContentOffset: Float = 0f, canScroll: () -> Boolean = { true }, snapAnimationSpec: AnimationSpec<Float> = MotionSchemeKeyTokens.DefaultEffects.value(), flingAnimationSpec: DecayAnimationSpec<Float> = rememberSplineBasedDecay(), reverseLayout: Boolean = false): SearchBarScrollBehavior`
-    #[deprecated(
-        note = "Use `enterAlwaysSearchBarScrollBehavior` that accepts a `SearchBarScrollState` parameter. (Rust: `enter_always_search_bar_scroll_behavior(scroll_state = …)`)"
-    )]
+    #[deprecated(note = "Use `enterAlwaysSearchBarScrollBehavior` that accepts a `SearchBarScrollState` parameter.")]
     #[track_caller]
     #[allow(clippy::too_many_arguments)]
     pub fn enter_always_search_bar_scroll_behavior_with_offsets(

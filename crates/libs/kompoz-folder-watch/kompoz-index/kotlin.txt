@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_folder_watch's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_folder_watch
@@ -32,6 +32,7 @@ param	to	to	PathBuf	none		0
 item	Unsupported	Unsupported	Variant		FolderWatchError		None	FolderWatchError	REACHABLE
 item	coalesce	coalesce	Function				None	Vec<FolderEvent>	REACHABLE
 param	events	events	Vec<FolderEvent>	none		0
+field	debounceMs	debounce_ms		FolderWatchOptions	u64
 item	detached	detached	Function		FolderEventSink		None	FolderEventSink	REACHABLE
 item	folderWatchBackend	folder_watch_backend	Function				None	Option<Arc<dyn FolderWatchBackend>>	REACHABLE
 item	from	from	Method		FolderEvent		Ref	String	REACHABLE
@@ -44,6 +45,7 @@ param	e	e	&std::io::Error	none		0
 param	path	path	&Path	none		0
 item	path	path	Method		FolderEvent		Ref	String	REACHABLE
 item	pathRef	path_ref	Method		FolderEvent		Ref	Option<&Path>	REACHABLE
+field	recursive	recursive		FolderWatchOptions	bool
 item	send	send	Method		FolderEventSink		Ref	()	REACHABLE
 param	event	event	FolderEvent	none		0
 item	setFolderWatchBackend	set_folder_watch_backend	Function				None	()	REACHABLE

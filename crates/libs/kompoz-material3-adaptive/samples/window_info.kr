@@ -6,6 +6,7 @@ import dev.kompozr.foundation.*
 import dev.kompozr.graphics.dp
 import dev.kompozr.material3.*
 import dev.kompozr.material3.adaptive.*
+import dev.kompozr.material3.adaptive.WindowSizeClass
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 

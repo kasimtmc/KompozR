@@ -4,7 +4,6 @@ package dev.kompozr.material3.samples
 import dev.kompozr.foundation.*
 import dev.kompozr.lifecycle.LocalActivity
 import dev.kompozr.material3.*
-import dev.kompozr.material3.WindowWidthSizeClass
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 

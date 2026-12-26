@@ -8,7 +8,10 @@
 //! recording backend, which it uses on this platform).
 //!
 //! - `KOMPOZ_SCALE`: px per dp (a phone's 2.625, say); `KOMPOZ_FONT_SCALE`: the system's text size.
-//! - `KOMPOZ_HEADLESS_SCREEN=WxH`: the screen's size (points) windows are aligned in (1920x1080).
+//! - `KOMPOZ_HEADLESS_SCREEN=WxH`: the screen's size (points) windows are aligned in (1920x1080), and (stage 20) what
+//!   a window maximized or full screen fills (its own size back as it floats again).
+//! - (stage 20) `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>`: an `App::single_instance` app's headless runs of that group
+//!   are a single instance among themselves, apart from the app on the display ([`crate::single_instance`]).
 //! - `KOMPOZ_HEADLESS_MENU_BAR=exported|native`: a window's menu bar shown as a desktop's global menu or a
 //!   platform's own would (not drawn; the shortcuts KompozR's, or the platform's), not drawn by KompozR.
 
@@ -250,6 +253,9 @@ pub struct HeadlessPlatform {
     window: WindowId,
     /// The window's size: its pixels are its points.
     size: SharedSize,
+    /// (stage 20) Its size as it floated, while it is maximized or full screen (filling the screen): what it goes
+    /// back to.
+    floating_size: Option<(i32, i32)>,
 }
 
 impl HeadlessPlatform {
@@ -259,12 +265,13 @@ impl HeadlessPlatform {
             shared: Rc::new(HeadlessShared::default()),
             window: WindowId::MAIN,
             size: SharedSize::new((1, 1)),
+            floating_size: None,
         }
     }
 
     /// Window `window`'s, sharing this one's loop, clipboard and settings.
     pub fn for_window(&self, window: WindowId) -> HeadlessPlatform {
-        HeadlessPlatform { shared: self.shared.clone(), window, size: SharedSize::new((1, 1)) }
+        HeadlessPlatform { shared: self.shared.clone(), window, size: SharedSize::new((1, 1)), floating_size: None }
     }
 
     /// `name` set to `value` instead of the environment's (a test's `KOMPOZ_SCRIPT`), for all its windows.
@@ -345,7 +352,15 @@ impl Platform for HeadlessPlatform {
         if backend != NATIVE_BACKEND && !(cfg!(windows) && backend == Backend::D3D11) && !gles {
             return Err(format!("the headless platform has no {} backend", backend.name()));
         }
-        let size = (window.width.0.round().max(1.0) as i32, window.height.0.round().max(1.0) as i32);
+        let mut size = (window.width.0.round().max(1.0) as i32, window.height.0.round().max(1.0) as i32);
+        // (opened maximized or full screen: the screen's size, its own kept for when it floats)
+        self.floating_size = None;
+        if window.placement != WindowPlacement::Floating
+            && let Some(screen) = self.screen_size()
+        {
+            self.floating_size = Some(size);
+            size = screen;
+        }
         self.size.set(size);
         self.shared.windows.borrow_mut().insert(
             self.window,
@@ -452,8 +467,28 @@ impl Platform for HeadlessPlatform {
         }
     }
 
+    /// (stage 20) As a window manager would: maximized or full screen it fills the screen (`KOMPOZ_HEADLESS_SCREEN`:
+    /// a headless screen has no panels), floating again it has its size back; its new size told (`Resized`), read
+    /// back as a window's on a screen is ([`window_placement`](Platform::window_placement), the window's
+    /// [`HeadlessWindow`]).
     fn set_placement(&mut self, placement: WindowPlacement) {
-        self.with_window(|w| w.placement = placement);
+        let mut was = placement;
+        self.with_window(|w| was = std::mem::replace(&mut w.placement, placement));
+        let size = match (was, placement) {
+            (_, WindowPlacement::Floating) => self.floating_size.take(),
+            (WindowPlacement::Floating, _) => {
+                self.floating_size = Some(self.size.get());
+                self.screen_size()
+            }
+            _ => None, // (from one that fills the screen to the other)
+        };
+        if let Some(size) = size
+            && size != self.size.get()
+        {
+            self.size.set(size);
+            self.with_window(|w| w.size = size);
+            self.post(Event::Resized);
+        }
         if placement == WindowPlacement::Maximized {
             self.post(Event::Maximized);
         }

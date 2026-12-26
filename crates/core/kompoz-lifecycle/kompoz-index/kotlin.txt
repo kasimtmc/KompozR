@@ -1,10 +1,11 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_lifecycle's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_lifecycle
 item	COLOR_MODE_DEFAULT	COLOR_MODE_DEFAULT	Constant	picture_in_picture	ActivityInfo		None	i32	
 item	COLOR_MODE_WIDE_COLOR_GAMUT	COLOR_MODE_WIDE_COLOR_GAMUT	Constant	picture_in_picture	ActivityInfo		None	i32	
 item	CREATED	Created	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	ComponentActivityImpl	new	Function	activity	ComponentActivityImpl		None	ComponentActivityImpl	
 item	Consumer	Consumer	Function	activity			None	Consumer<T>	
 param	accept	accept	impl Fn(T) + 'static	none		0	Fn	1	T	()		0	0
 item	CreationExtras	CreationExtras	Function	viewmodel::provider			None	CreationExtras	
@@ -16,6 +17,7 @@ item	Data	Data	Variant	picture_in_picture	RemoteActionIcon		None	RemoteActionIco
 param	0	0	Arc<Vec<u8>>	none		0
 item	Empty	Empty	Constant	viewmodel::provider	CreationExtras		None	CreationExtras	
 item	INITIALIZED	Initialized	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	InitializerViewModelFactoryBuilder	new	Function	viewmodel::provider	InitializerViewModelFactoryBuilder		None	InitializerViewModelFactoryBuilder	
 item	LifecycleEventEffect	LifecycleEventEffect	Function	compose::effect			None	()	KOMPOZABLE|NAMED
 param	event	event	LifecycleEvent	none		0
 param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
@@ -26,14 +28,20 @@ item	LifecycleObserver	LifecycleObserver	FunInterface	lifecycle			None	Lifecycle
 param	block	block	impl LifecycleObserver	none		0	Fn	2	&dyn LifecycleOwner	LifecycleEvent	()		0	0
 item	LifecycleOwner	LifecycleOwner	Function	lifecycle			None	Rc<dyn LifecycleOwner>	
 param	lifecycle	lifecycle	Lifecycle	none		0
+item	LifecycleRegistry	new	Function	registry	LifecycleRegistry		None	LifecycleRegistry	
+param	provider	provider	Weak<dyn LifecycleOwner>	none		0
 item	LifecycleResumeEffect	LifecycleResumeEffect	Function	compose::effect			None	()	KOMPOZABLE|NAMED
 param	keys	keys	K	none		0
 param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
 param	effects	effects	impl Fn(&LifecycleResumePauseEffectScope) -> Box<dyn LifecyclePauseOrDisposeEffectResult> + 'static	none		0	Fn	1	&LifecycleResumePauseEffectScope	Box<dyn LifecyclePauseOrDisposeEffectResult>	LifecycleResumePauseEffectScope	0	0
+item	LifecycleResumePauseEffectScope	new	Function	compose::effect	LifecycleResumePauseEffectScope		None	LifecycleResumePauseEffectScope	
+param	lifecycle	lifecycle	Lifecycle	none		0
 item	LifecycleStartEffect	LifecycleStartEffect	Function	compose::effect			None	()	KOMPOZABLE|NAMED
 param	keys	keys	K	none		0
 param	lifecycle_owner	lifecycleOwner	Rc<dyn LifecycleOwner>	rust	LocalLifecycleOwner.current()	0
 param	effects	effects	impl Fn(&LifecycleStartStopEffectScope) -> Box<dyn LifecycleStopOrDisposeEffectResult> + 'static	none		0	Fn	1	&LifecycleStartStopEffectScope	Box<dyn LifecycleStopOrDisposeEffectResult>	LifecycleStartStopEffectScope	0	0
+item	LifecycleStartStopEffectScope	new	Function	compose::effect	LifecycleStartStopEffectScope		None	LifecycleStartStopEffectScope	
+param	lifecycle	lifecycle	Lifecycle	none		0
 item	LocalActivity	LocalActivity	Value	activity			None	KompozitionLocal<Option<Rc<dyn ComponentActivity>>>	
 item	LocalLifecycleOwner	LocalLifecycleOwner	Value	compose			None	KompozitionLocal<Rc<dyn LifecycleOwner>>	
 item	LocalSavedStateRegistryOwner	LocalSavedStateRegistryOwner	Value	saved_state::compose			None	KompozitionLocal<Rc<dyn SavedStateRegistryOwner>>	
@@ -84,6 +92,7 @@ item	SCREEN_ORIENTATION_USER	SCREEN_ORIENTATION_USER	Constant	picture_in_picture
 item	SCREEN_ORIENTATION_USER_LANDSCAPE	SCREEN_ORIENTATION_USER_LANDSCAPE	Constant	picture_in_picture	ActivityInfo		None	i32	
 item	SCREEN_ORIENTATION_USER_PORTRAIT	SCREEN_ORIENTATION_USER_PORTRAIT	Constant	picture_in_picture	ActivityInfo		None	i32	
 item	STARTED	Started	Variant	lifecycle	LifecycleState		None	LifecycleState	
+item	SavedState	new	Function	saved_state	SavedState		None	SavedState	
 item	SavedStateConfiguration	SavedStateConfiguration	Function	saved_state::configuration			None	SavedStateConfiguration	NAMED
 param	from	from	SavedStateConfiguration	rust	SavedStateConfiguration::default()	0
 param	builder_action	builderAction	impl FnOnce(&mut SavedStateConfigurationBuilder)	none		0	FnOnce	1	&mut SavedStateConfigurationBuilder	()	SavedStateConfigurationBuilder	0	0
@@ -96,9 +105,16 @@ item	SerializersModule	SerializersModule	Function	saved_state::configuration			N
 param	builder_action	builderAction	impl FnOnce(&mut SerializersModuleBuilder)	none		0	FnOnce	1	&mut SerializersModuleBuilder	()	SerializersModuleBuilder	0	0
 item	String	String	Variant	viewmodel::store	AnyKey		None	AnyKey	
 param	0	0	String	none		0
+item	TopResumedActivityChangedInfo	new	Function	picture_in_picture	TopResumedActivityChangedInfo		None	TopResumedActivityChangedInfo	
+param	is_top_resumed	isTopResumed	bool	none		0
+param	is_in_multi_window_mode	isInMultiWindowMode	bool	none		0
 item	VIEW_MODEL_KEY	VIEW_MODEL_KEY	Value	viewmodel::provider			None	CreationExtrasKey<String>	
 item	VIEW_MODEL_KEY	VIEW_MODEL_KEY	Constant	viewmodel::provider	ViewModelProvider		None	CreationExtrasKey<String>	
 item	VIEW_MODEL_STORE_OWNER_KEY	VIEW_MODEL_STORE_OWNER_KEY	Value	viewmodel::handle			None	CreationExtrasKey<Rc<dyn ViewModelStoreOwner>>	
+item	ViewModelImpl	new	Function	viewmodel	ViewModelImpl		None	ViewModelImpl	
+item	ViewModelInitializer	new	Function	viewmodel::provider	ViewModelInitializer		None	ViewModelInitializer	
+param	clazz	clazz	KClass	none		0
+param	initializer	initializer	impl Fn(&CreationExtras) -> T + 'static	none		0	Fn	1	&CreationExtras	T	CreationExtras	0	0
 item	ViewModelLazy	new	Function	viewmodel::provider	ViewModelLazy		None	ViewModelLazy<VM>	
 param	store_producer	storeProducer	impl Fn() -> ViewModelStore + 'static	none		0	Fn	0	ViewModelStore		0	0
 param	factory_producer	factoryProducer	impl Fn() -> Rc<dyn ViewModelProviderFactory> + 'static	none		0	Fn	0	Rc<dyn ViewModelProviderFactory>		0	0
@@ -496,11 +512,6 @@ param	simple	simple	Option<&'static str>	none		0
 param	qualified	qualified	Option<&'static str>	none		0
 item	named	named	Function	viewmodel::provider	CreationExtrasKey		None	CreationExtrasKey<T>	CONST
 param	name	name	&'static str	none		0
-item	new	new	Function	activity	ComponentActivityImpl		None	ComponentActivityImpl	
-item	new	new	Function	compose::effect	LifecycleResumePauseEffectScope		None	LifecycleResumePauseEffectScope	
-param	lifecycle	lifecycle	Lifecycle	none		0
-item	new	new	Function	compose::effect	LifecycleStartStopEffectScope		None	LifecycleStartStopEffectScope	
-param	lifecycle	lifecycle	Lifecycle	none		0
 item	new	new	Function	lifecycle	Lifecycle		None	Lifecycle	
 param	lifecycle	lifecycle	Rc<dyn LifecycleImpl>	none		0
 item	new	new	Function	picture_in_picture	PictureInPictureModeChangedInfo		None	PictureInPictureModeChangedInfo	
@@ -514,19 +525,8 @@ param	icon	icon	RemoteActionIcon	none		0
 param	title	title	impl Into<String>	none		0
 param	content_description	contentDescription	impl Into<String>	none		0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
-item	new	new	Function	picture_in_picture	TopResumedActivityChangedInfo		None	TopResumedActivityChangedInfo	
-param	is_top_resumed	isTopResumed	bool	none		0
-param	is_in_multi_window_mode	isInMultiWindowMode	bool	none		0
-item	new	new	Function	registry	LifecycleRegistry		None	LifecycleRegistry	
-param	provider	provider	Weak<dyn LifecycleOwner>	none		0
-item	new	new	Function	saved_state	SavedState		None	SavedState	
-item	new	new	Function	viewmodel	ViewModelImpl		None	ViewModelImpl	
 item	new	new	Function	viewmodel::handle	SavedStateHandle		None	SavedStateHandle	
 item	new	new	Function	viewmodel::provider	CreationExtrasKey		None	CreationExtrasKey<T>	
-item	new	new	Function	viewmodel::provider	InitializerViewModelFactoryBuilder		None	InitializerViewModelFactoryBuilder	
-item	new	new	Function	viewmodel::provider	ViewModelInitializer		None	ViewModelInitializer	
-param	clazz	clazz	KClass	none		0
-param	initializer	initializer	impl Fn(&CreationExtras) -> T + 'static	none		0	Fn	1	&CreationExtras	T	CreationExtras	0	0
 item	newInstance	new_instance	Function	viewmodel		ViewModel	None	Option<Self>	
 param	extras	extras	&CreationExtras	none		0
 item	numerator	numerator	Method	picture_in_picture	Rational		Ref	i32	
@@ -995,6 +995,7 @@ generics	ViewModelLazy	1	VM
 fn-bounds	compose::effect		LifecycleResumeEffect	1	K	PartialEq + Clone
 fn-bounds	compose::effect		LifecycleStartEffect	1	K	PartialEq + Clone
 fn-bounds	viewmodel::handle	SavedStateHandle	new_with	1	K	Into<String>
+fn-bounds	viewmodel::provider	ViewModelInitializer	new	1	T	ViewModel
 fn-bounds	viewmodel::provider	InitializerViewModelFactoryBuilder	add_initializer	1	T	ViewModel
 fn-bounds	saved_state::serialization		decode_from_saved_state	1	T	Saveable
 fn-bounds	saved_state::serialization		encode_to_saved_state	1	T	Saveable
@@ -1011,7 +1012,6 @@ fn-bounds	viewmodel::provider	InitializerViewModelFactoryBuilder	initializer	1	V
 fn-bounds	lifecycle	LifecycleCoroutineScope	launch_when_created	1	Fut	Future<Output = ()>
 fn-bounds	lifecycle	LifecycleCoroutineScope	launch_when_resumed	1	Fut	Future<Output = ()>
 fn-bounds	lifecycle	LifecycleCoroutineScope	launch_when_started	1	Fut	Future<Output = ()>
-fn-bounds	viewmodel::provider	ViewModelInitializer	new	1	T	ViewModel
 fn-bounds	viewmodel	KClass	of	1	T	ViewModel
 fn-bounds	viewmodel	KClass	of_type	1	T	Any
 fn-bounds	viewmodel	KClass	of_value	1	T	kompoz_runtime::kt::KtClassOf

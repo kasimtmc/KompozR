@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_placeholder's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_placeholder
@@ -13,6 +13,10 @@ item	PlaceholderDefaults.shimmerHighlightColor	shimmer_highlight_color	Method		P
 param	background_color	backgroundColor	Option<Color>	rust	None	0
 param	alpha	alpha	f32	rust	0.75	0
 item	PlaceholderHighlight	PlaceholderHighlight	Value				None	PlaceholderHighlight	REACHABLE
+item	PlaceholderHighlight	new	Function		PlaceholderHighlight		None	PlaceholderHighlight	NAMED|REACHABLE
+param	animation_spec	animationSpec	Option<InfiniteRepeatableSpec<f32>>	none		0
+param	brush	brush	impl Fn(f32, Size) -> Brush + 'static	none		0	Fn	2	f32	Size	Brush		0	0
+param	alpha	alpha	impl Fn(f32) -> f32 + 'static	none		0	Fn	1	f32	f32		0	0
 item	PlaceholderHighlight.fade	fade	Method		PlaceholderHighlight		Ref	PlaceholderHighlight	NAMED|REACHABLE
 param	highlight_color	highlightColor	Color	rust	PlaceholderDefaults.fade_highlight_color_with(None, 0.3)	0
 param	animation_spec	animationSpec	InfiniteRepeatableSpec<f32>	rust	PlaceholderDefaults::fade_animation_spec()	0
@@ -30,10 +34,6 @@ item	fadeAnimationSpec	fade_animation_spec	Function		PlaceholderDefaults		None	I
 item	fadeHighlightColorWith	fade_highlight_color_with	Method		PlaceholderDefaults		Ref	Color	NAMED|REACHABLE
 param	background_color	backgroundColor	Option<Color>	none		0
 param	alpha	alpha	f32	none		0
-item	new	new	Function		PlaceholderHighlight		None	PlaceholderHighlight	NAMED|REACHABLE
-param	animation_spec	animationSpec	Option<InfiniteRepeatableSpec<f32>>	none		0
-param	brush	brush	impl Fn(f32, Size) -> Brush + 'static	none		0	Fn	2	f32	Size	Brush		0	0
-param	alpha	alpha	impl Fn(f32) -> f32 + 'static	none		0	Fn	1	f32	f32		0	0
 item	placeholder	placeholder	Method		Modifier	PlaceholderModifiers	Value	Modifier	NAMED|REACHABLE
 param	visible	visible	bool	none		0
 param	color	color	Color	rust	Color::Unspecified	0

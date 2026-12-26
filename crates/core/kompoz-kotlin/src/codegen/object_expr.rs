@@ -684,7 +684,11 @@ impl Gen<'_, '_> {
             generics.splice(0..0, names.iter().map(|n| quote!(#n)));
             bounds.splice(0..0, outer);
         }
-        let ti = proc_macro2::Ident::new(&iface, span);
+        // ((stage 20) an API interface the prelude doesn't bring into scope by its path: `LazyLayoutItemProvider`)
+        let ti = (!user).then(|| self.outside_trait(&iface, span)).flatten().unwrap_or_else(|| {
+            let i = proc_macro2::Ident::new(&iface, span);
+            quote!(#i)
+        });
         let t = if targs.is_empty() { quote_spanned!(span=> #ti) } else { quote_spanned!(span=> #ti<#(#targs),*>) };
         let ptr = if arc { quote_spanned!(span=> ::std::sync::Arc) } else { quote_spanned!(span=> ::std::rc::Rc) };
         // ((WPA-rest) an API interface's supertraits the index has methods of (`OverlayScene` → `Scene`): each
@@ -720,7 +724,11 @@ impl Gen<'_, '_> {
             its.extend(self_accessors(tr, &chain, &self.outside_paths(), span));
             let n = crate::index::generics(tr).map_or(0, |g| g.len());
             let ta: Vec<&TokenStream> = targs.iter().take(n).collect();
-            let tri = proc_macro2::Ident::new(tr, span);
+            // ((stage 20) a trait the prelude doesn't bring into scope by its path: `LazyLayoutItemProvider`)
+            let tri = self.outside_trait(tr, span).unwrap_or_else(|| {
+                let i = proc_macro2::Ident::new(tr, span);
+                quote!(#i)
+            });
             let trt = if ta.is_empty() { quote_spanned!(span=> #tri) } else { quote_spanned!(span=> #tri<#(#ta),*>) };
             impls.extend(quote_spanned!(span=> impl<#(#bounds),*> #trt for __KzObject<#(#generics),*> { #(#its)* }));
         }

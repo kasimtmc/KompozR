@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_fluent's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_fluent
@@ -73,8 +73,11 @@ param	disabled	disabled	Color	rust	Color::Unspecified	0
 item	collectVisualState	collect_visual_state	Function	breadcrumb			None	VisualState	KOMPOZABLE
 param	source	source	MutableInteractionSource	none		0
 param	disabled	disabled	bool	none		0
+field	default	default	breadcrumb	VisualStateScheme	T
 item	defaultOverflowAction	default_overflow_action	Function	breadcrumb			None	()	
 param	scope	scope	&OverflowActionScope	none		0
+field	disabled	disabled	breadcrumb	VisualStateScheme	T
+field	hovered	hovered	breadcrumb	VisualStateScheme	T
 item	isFlyoutVisible	is_flyout_visible	Method	breadcrumb	FlyoutContainerScope		Ref	bool	
 item	isOverflow	is_overflow	Method	breadcrumb	OverflowRowItemScope		Ref	bool	
 item	item	item	Method	breadcrumb	OverflowRowScope		RefMut	()	NAMED
@@ -106,6 +109,7 @@ param	default	default	Color	rust	Color::Unspecified	0
 param	hovered	hovered	Color	rust	Color::Unspecified	0
 param	pressed	pressed	Color	rust	Color::Unspecified	0
 param	disabled	disabled	Color	rust	Color::Unspecified	0
+field	pressed	pressed	breadcrumb	VisualStateScheme	T
 item	schemeFor	scheme_for	Method	breadcrumb	VisualStateScheme		Ref	T	
 param	state	state	VisualState	none		0
 item	setIsFlyoutVisible	set_is_flyout_visible	Method	breadcrumb	FlyoutContainerScope		Ref	()	
