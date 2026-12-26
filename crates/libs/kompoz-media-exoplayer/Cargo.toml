@@ -32,6 +32,10 @@ kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
 # (stage 20: a KompozR library — its engine registered by its hooks — over JNI on Android)
 kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
 
+# (the tests' player state on a dispatcher of their own: the order media3.rs tells a session's media in)
+[dev-dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines" }
+
 # (Android's: the downloads' list as a state, the renderer's hardware buffers' import)
 [target.'cfg(target_os = "android")'.dependencies]
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }

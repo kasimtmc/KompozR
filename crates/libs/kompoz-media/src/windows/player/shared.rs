@@ -267,28 +267,43 @@ impl Shared {
         };
         media_log(|| format!("ready {}: {info:?} turn {turn}", self.uri));
         {
+            // The tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready
+            // knows them (reported apart, the UI thread could see it ready with none). Under the tracks' lock, so a
+            // change meanwhile (the subtitles' reader listing the container) is either in these or reported after.
+            let _order = lock(&self.report_tracks_lock);
+            // (the container's default audio track, where the reader listed it already: chosen now rather than by
+            // the render thread after ready — the tracks reported say which one plays)
+            if let Some(ex) = &ex
+                && self.audio_pending.load(Ordering::Acquire)
+            {
+                self.choose_default_audio(ex);
+                self.audio_pending.store(false, Ordering::Release);
+            }
+            let tracks = self.current_tracks();
             let released = lock(&self.released);
             if *released || self.ready.swap(true, Ordering::AcqRel) {
                 return;
             }
-            self.listener.on_ready(info);
+            match tracks {
+                Some(tracks) => self.listener.on_tracks_and_ready(tracks, info),
+                None => self.listener.on_ready(info),
+            }
         }
-        self.report_tracks();
         self.wake();
     }
 
-    /// Under the lock, once the engine is ready and the container's audio tracks are known: the file's default
-    /// audio track selected (the first one where none is marked), as every engine starts.
-    fn choose_default_audio(&self, inner: &Inner) {
-        let Some(ex) = inner.engine_ex.clone() else { return };
+    /// Once the engine is ready (or as it gets ready) and the container's audio tracks are known: the file's
+    /// default audio track chosen (the first one where none is marked), as every engine starts — asked of the render
+    /// thread, which selects it. Reads the engine's stream selection only, so it needs no session lock.
+    fn choose_default_audio(&self, ex: &IMFMediaEngineEx) {
         let container = lock(&self.text).audio.clone();
-        let audio = audio_streams(&ex);
+        let audio = audio_streams(ex);
         if container.len() != audio.len() || audio.is_empty() {
             return;
         }
         let chosen = audio[container.iter().position(|a| a.default).unwrap_or(0)];
         self.default_audio.store(chosen, Ordering::Release);
-        // SAFETY: the session's engine, under its lock.
+        // SAFETY: a getter of the session's engine (free-threaded).
         let selected: Vec<u32> =
             audio.iter().copied().filter(|&i| unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool())).collect();
         if selected != [chosen] {
@@ -339,19 +354,31 @@ impl Shared {
         }
     }
 
-    /// The tracks (the picture's, the audio streams, the subtitles), reported.
+    /// The tracks (the picture's, the audio streams, the subtitles), reported once the session is ready (as it gets
+    /// ready, [`Shared::report_ready`] reports them, ahead of ready).
     pub(super) fn report_tracks(&self) {
-        // (while the default audio track is still to be chosen, the render thread reports once it is)
-        if !self.ready.load(Ordering::Acquire) || self.is_released() || self.audio_pending.load(Ordering::Acquire) {
+        let _order = lock(&self.report_tracks_lock);
+        // (checked under the tracks' lock: a session getting ready meanwhile reports what this would have)
+        if !self.ready.load(Ordering::Acquire) {
             return;
         }
+        if let Some(tracks) = self.current_tracks() {
+            self.report(|l| l.on_tracks(tracks));
+        }
+    }
+
+    /// The tracks as they are now (the tracks' lock held): none once released, nor while the default audio track
+    /// is still to be chosen (the render thread reports them once it is).
+    fn current_tracks(&self) -> Option<Vec<MediaTrack>> {
+        if self.is_released() || self.audio_pending.load(Ordering::Acquire) {
+            return None;
+        }
         let container = lock(&self.text).audio.clone();
-        let _order = lock(&self.report_tracks_lock);
         let mut tracks = Vec::new();
         {
             // (the engine's own reference, not under the session's lock: this runs inside notifications too, while
             // the render thread may hold the lock waiting on the engine)
-            let Some(engine) = self.engine_ref() else { return };
+            let engine = self.engine_ref()?;
             let engine_ex = engine.cast::<IMFMediaEngineEx>().ok();
             // (each at the size it is shown: what the frames' size is compared with; and as stored)
             let variants: Vec<kompoz_media_engine::streaming::StreamTrack> =
@@ -429,7 +456,7 @@ impl Shared {
                 tracks.push(track);
             }
         }
-        self.report(|l| l.on_tracks(tracks));
+        Some(tracks)
     }
 
     /// The cues of the chosen track containing the position, reported when they changed.
@@ -569,7 +596,9 @@ impl Shared {
                             }
                         }
                         if self.audio_pending.load(Ordering::Acquire) {
-                            self.choose_default_audio(&inner);
+                            if let Some(ex) = inner.engine_ex.clone() {
+                                self.choose_default_audio(&ex);
+                            }
                             self.audio_pending.store(false, Ordering::Release);
                             tracks_changed = true;
                         }

@@ -542,8 +542,9 @@ impl Player {
         let audio = audio_index.and_then(|i| player.sounds.iter().find(|s| s.0 == i)).map(|s| &s.1);
         let info =
             ndk_media::media_info(video, audio.filter(|_| player.audio.is_some()), player.container_mime.clone());
-        listener.on_ready(info);
-        listener.on_tracks(player.tracks());
+        // The tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows
+        // them (queued together: the UI thread never sees it ready without them).
+        listener.on_tracks_and_ready(player.tracks(), info);
         Some(player)
     }
 

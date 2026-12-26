@@ -146,12 +146,17 @@ struct SerialInner {
 
 impl SerialQueue {
     pub(crate) fn push(&self, job: Job) {
+        self.push_all([job]);
+    }
+
+    /// `jobs` queued together, in their order: nothing another thread queues comes between them.
+    pub(crate) fn push_all(&self, jobs: impl IntoIterator<Item = Job>) {
         let waker = {
             let mut q = self.inner.lock();
             if q.closed {
                 return;
             }
-            q.jobs.push_back(job);
+            q.jobs.extend(jobs);
             q.waker.take()
         };
         if let Some(w) = waker {
@@ -206,9 +211,17 @@ impl SessionListener {
     }
 
     /// The source is open and playable; reported once, before any other event but an error and its tracks, which
-    /// come first (as ExoPlayer's onTracksChanged before STATE_READY: the state ready knows them).
+    /// come first (as ExoPlayer's onTracksChanged before STATE_READY: the state ready knows them). An engine that
+    /// knows its tracks as it gets ready reports both with [`SessionListener::on_tracks_and_ready`].
     pub fn on_ready(&self, info: MediaInfo) {
         self.send(SessionEvent::Ready(info));
+    }
+    /// The media's tracks, then the source open and playable ([`SessionListener::on_tracks`], then
+    /// [`SessionListener::on_ready`]), queued together: nothing reported from another thread comes between them, and
+    /// the state on the UI thread is never ready without them (ExoPlayer's onTracksChanged before STATE_READY).
+    pub fn on_tracks_and_ready(&self, tracks: Vec<MediaTrack>, info: MediaInfo) {
+        let job = |event| Job::Event { listener: self.id, generation: self.generation, event };
+        self.queue.push_all([job(SessionEvent::Tracks(tracks)), job(SessionEvent::Ready(info))]);
     }
     /// The engine stalls for data (`true`) or resumed (`false`).
     pub fn on_buffering(&self, buffering: bool) {
@@ -993,6 +1006,51 @@ pub fn media_http_client() -> Option<HttpGet> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The tracks and ready an engine reports together are queued together, the tracks first: what other threads
+    /// report meanwhile comes before or after both, never between (the UI thread can't see ready without them).
+    #[test]
+    fn the_tracks_and_ready_are_queued_together_tracks_first() {
+        let queue = Arc::new(SerialQueue::default());
+        let listener = SessionListener::new(7, queue.clone());
+        let others: Vec<_> = (0..4)
+            .map(|_| {
+                let l = listener.clone();
+                std::thread::spawn(move || {
+                    for _ in 0..500 {
+                        l.on_buffering(true);
+                    }
+                })
+            })
+            .collect();
+        let track = MediaTrack::new("a:0", crate::TrackType::AUDIO);
+        for _ in 0..200 {
+            listener.on_tracks_and_ready(vec![track.clone()], MediaInfo::new(1_000, 0, 0));
+        }
+        for t in others {
+            t.join().unwrap();
+        }
+        let waker = std::task::Waker::noop();
+        let mut events = Vec::new();
+        while let Poll::Ready(Job::Event { listener: id, generation, event }) = queue.poll_next(waker) {
+            assert_eq!((id, generation), (listener.id(), 7));
+            events.push(event);
+        }
+        assert_eq!(events.len(), 4 * 500 + 2 * 200);
+        let mut pairs = 0;
+        for (i, e) in events.iter().enumerate() {
+            match e {
+                SessionEvent::Tracks(t) => {
+                    assert_eq!(t, &[track.clone()]);
+                    assert!(matches!(events.get(i + 1), Some(SessionEvent::Ready(_))), "ready right after its tracks");
+                    pairs += 1;
+                }
+                SessionEvent::Ready(_) => assert!(matches!(events[i - 1], SessionEvent::Tracks(_))),
+                _ => {}
+            }
+        }
+        assert_eq!(pairs, 200);
+    }
 
     /// (stage 18) The part of a picture a cut surface shows, as cut from the stored pixels.
     #[test]

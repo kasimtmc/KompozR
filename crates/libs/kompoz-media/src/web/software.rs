@@ -287,8 +287,8 @@ mod page {
         WallClock,
     };
     use kompoz_media_engine::{
-        ColorRange, ColorTransfer, GpuVideoFrame, MediaInfo, PlaybackStats, SessionListener, TrackType, VideoBuffer,
-        VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
+        ColorRange, ColorTransfer, GpuVideoFrame, MediaInfo, MediaTrack, PlaybackStats, SessionListener, TrackType,
+        VideoBuffer, VideoColor, VideoFrame, VideoOutput, VideoPixelFormat,
     };
     use kompoz_video::software::StreamHints;
     use std::cell::{Cell, RefCell};
@@ -872,8 +872,8 @@ mod page {
                 "no sound played"
             }
         ));
-        soft.tell_tracks();
-        soft.listener.on_ready(media);
+        // (its tracks, then ready: ExoPlayer's onTracksChanged before STATE_READY)
+        soft.listener.on_tracks_and_ready(soft.tracks(), media);
         Some(soft)
     }
 
@@ -932,8 +932,8 @@ mod page {
         let mime = soft.info.container.mime(soft.info.webm).replace("video/", "audio/");
         let media =
             MediaInfo { mime_type: Some(mime), has_audio: true, ..MediaInfo::new(soft.info.duration_us / 1000, 0, 0) };
-        soft.tell_tracks();
-        soft.listener.on_ready(media);
+        // (its tracks, then ready: ExoPlayer's onTracksChanged before STATE_READY)
+        soft.listener.on_tracks_and_ready(soft.tracks(), media);
         Some(soft)
     }
 
@@ -1103,10 +1103,14 @@ mod page {
         }
 
         fn tell_tracks(&self) {
-            // (the one KompozR plays chosen; the element's as it was)
+            self.listener.on_tracks(self.tracks());
+        }
+
+        /// Its tracks: the one KompozR plays chosen; the element's as it was.
+        fn tracks(&self) -> Vec<MediaTrack> {
             let own = self.own.borrow().as_ref().map(|o| o.id);
             let sound = self.sound.get() || own.is_some();
-            let tracks = kompoz_media_engine::software_video::tracks_of(&self.info, own)
+            kompoz_media_engine::software_video::tracks_of(&self.info, own)
                 .into_iter()
                 .map(|mut t| {
                     if t.r#type == TrackType::AUDIO && own.is_none() {
@@ -1115,8 +1119,7 @@ mod page {
                     }
                     t
                 })
-                .collect();
-            self.listener.on_tracks(tracks);
+                .collect()
         }
 
         /// A turn of the loop: the decoding's due work done, the frames due shown, what happened told. Whether it

@@ -859,6 +859,45 @@ fn tracks_cues_and_key_frame_seeks() {
     });
 }
 
+/// (KompozR's own) An engine's tracks come before its ready (ExoPlayer's onTracksChanged before STATE_READY): a UI
+/// that reads them as the media gets ready sees them, whichever way the engine reports the two — one after the
+/// other from its thread, or together.
+fn the_tracks_are_known_as_the_media_gets_ready() {
+    let audio = MediaTrack { language: Some("en".into()), selected: true, ..MediaTrack::new("a:0", TrackType::AUDIO) };
+    let text = MediaTrack { language: Some("tr".into()), ..MediaTrack::new("t:0", TrackType::TEXT) };
+    let tracks = vec![audio, text];
+    for together in [false, true] {
+        contract(|c| {
+            let p = &c.player;
+            // What a UI reading the tracks as the state turns ready (the trace's first state with the media) sees.
+            let seen = Rc::new(RefCell::new(None));
+            let (reader, record) = (p.clone(), seen.clone());
+            p.set_trace_observer(Some(Rc::new(move |t| {
+                if let PlayerTrace::State { has_media: true, .. } = t
+                    && record.borrow().is_none()
+                {
+                    *record.borrow_mut() = Some(reader.tracks());
+                }
+            })));
+            open(p, "file:///clip.mp4", PLAY);
+            c.run_current();
+            let s = c.last();
+            let info = MediaInfo::new(10_000, 320, 240);
+            if together {
+                s.listener().on_tracks_and_ready(tracks.clone(), info);
+            } else {
+                s.listener().on_tracks(tracks.clone());
+                s.listener().on_ready(info);
+            }
+            c.run_current();
+            assert!(p.has_media());
+            assert_eq!(seen.borrow().as_ref(), Some(&tracks), "ready knows its tracks (together: {together})");
+            assert_eq!(p.tracks(), tracks);
+            p.set_trace_observer(None);
+        });
+    }
+}
+
 // ---- PlaylistContractTest ----
 
 fn items() -> Vec<MediaItem> {
@@ -1334,6 +1373,7 @@ fn main() {
         ("assets_resolve_through_the_engine", assets_resolve_through_the_engine),
         ("millisecond_seeks_land_exactly_and_clamp", millisecond_seeks_land_exactly_and_clamp),
         ("tracks_cues_and_key_frame_seeks", tracks_cues_and_key_frame_seeks),
+        ("the_tracks_are_known_as_the_media_gets_ready", the_tracks_are_known_as_the_media_gets_ready),
         (
             "the_next_item_is_prepared_ahead_and_swapped_in_without_loading",
             the_next_item_is_prepared_ahead_and_swapped_in_without_loading,

@@ -945,17 +945,24 @@ mod page {
         /// The tracks told when they changed: the variant playing (what was appended at the position), the audio
         /// rendition fetched, the text shown.
         fn report_tracks(&self) {
+            self.report_tracks_playing(None);
+        }
+
+        /// The tracks told when they changed, the variant `playing` the one playing where given (else as
+        /// [`Inner::report_tracks`] finds it).
+        fn report_tracks_playing(&self, playing: Option<String>) {
             let at = (sys::media_time(self.handle) * 1000.0) as i64;
-            let playing_video = {
-                let lane = self.video.borrow();
-                lane.appended
-                    .iter()
-                    .rev()
-                    .find(|(a, b, _)| *a <= at + 50_000 && at < *b)
-                    .or(lane.appended.last())
-                    .map(|(_, _, id)| id.clone())
-            }
-            .or_else(|| self.video_choice());
+            let playing_video = playing
+                .or_else(|| {
+                    let lane = self.video.borrow();
+                    lane.appended
+                        .iter()
+                        .rev()
+                        .find(|(a, b, _)| *a <= at + 50_000 && at < *b)
+                        .or(lane.appended.last())
+                        .map(|(_, _, id)| id.clone())
+                })
+                .or_else(|| self.video_choice());
             let audio = self.audio_choice(playing_video.as_deref());
             let text = self.text.borrow().as_ref().map(|(id, _)| id.clone());
             let mut selected: Vec<&str> = Vec::new();
@@ -1019,6 +1026,10 @@ mod page {
             if let Some(a) = &first_audio {
                 self.ensure_segments(a, false).await?;
             }
+            // The tracks told before anything is fed or appended — before the element (or the picture KompozR
+            // decodes) can get ready —, as ExoPlayer's onTracksChanged comes before STATE_READY: the manifest's, the
+            // first variant and rendition chosen (told again as they change).
+            self.report_tracks_playing(first_video.clone());
             let handle = self.handle;
             let opened = job(|id| {
                 sys::mse_open(id, handle);

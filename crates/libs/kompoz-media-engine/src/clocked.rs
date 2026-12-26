@@ -272,11 +272,12 @@ impl ClockedSession {
             audio_sample_rate: audio.and_then(|a| a.sample_rate),
         };
         // The tracks before ready, as ExoPlayer's onTracksChanged before STATE_READY.
-        if !tracks.is_empty() {
+        if tracks.is_empty() {
+            self.listener.on_ready(info);
+        } else {
             *self.tracks.borrow_mut() = tracks.clone();
-            self.listener.on_tracks(tracks);
+            self.listener.on_tracks_and_ready(tracks, info);
         }
-        self.listener.on_ready(info);
         self.show_frame(0);
     }
 
