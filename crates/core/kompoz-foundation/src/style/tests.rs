@@ -11,7 +11,8 @@ use super::scope::*;
 use super::state::{MutableStyleState, StyleState, StyleStateKey};
 use super::styles::{EmptyStyle, Style, combined_style, combined_style3, combined_styles, same_style};
 use kompoz_graphics::{
-    BlendMode, Brush, Color, ColorFilter, Density, Dp, DpOffset, RectangleShape, RoundedCornerShape, ShapeShadow, SolidColor, UnitExt,
+    BlendMode, Brush, Color, ColorFilter, Density, Dp, DpOffset, RectangleShape, RoundedCornerShape, ShapeShadow,
+    SolidColor, UnitExt,
 };
 use kompoz_text::{FontStyle, FontWeight, TextAlign, TextDecoration, TextMotion, TextStyle};
 use kompoz_ui::state::ToggleableState;
@@ -353,8 +354,15 @@ fn interpolation_of_lengths_colors_and_switches() {
 
 #[test]
 fn shadows_interpolate_to_and_from_none() {
-    let one =
-        ShapeShadow::new(Dp(8.0), Dp(2.0), DpOffset::new(Dp(2.0), Dp(2.0)), Color::Black, None, 1.0, BlendMode::SrcOver);
+    let one = ShapeShadow::new(
+        Dp(8.0),
+        Dp(2.0),
+        DpOffset::new(Dp(2.0), Dp(2.0)),
+        Color::Black,
+        None,
+        1.0,
+        BlendMode::SrcOver,
+    );
     let o = one.clone();
     let a = resolve(&move |s: &dyn StyleScope| s.drop_shadow(o.clone()));
     let b = resolve(&|s: &dyn StyleScope| s.drop_shadows(&[none_shadow(), none_shadow()]));

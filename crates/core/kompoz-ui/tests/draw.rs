@@ -2273,9 +2273,13 @@ fn drop_and_inner_shadows_of_shapes() {
             let drop = Modifier.size_wh(80.dp(), 40.dp()).drop_shadow(r12.clone(), common::dp_shadow(&s));
             Box(modifier = drop.background_with(RED, r12));
             let hard = Shadow::new(Color::Black, at(1.0, 2.0), 4.0, 0.0);
-            let inner = Modifier.size_wh(80.dp(), 40.dp()).background(GREEN).inner_shadow(CircleShape, common::dp_shadow(&hard));
+            let inner = Modifier
+                .size_wh(80.dp(), 40.dp())
+                .background(GREEN)
+                .inner_shadow(CircleShape, common::dp_shadow(&hard));
             Box(modifier = inner, content = || Box(modifier = Modifier.size(10.dp()).background(BLUE)));
-            Box(modifier = Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), common::dp_shadow(&s)));
+            Box(modifier =
+                Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), common::dp_shadow(&s)));
         });
     }));
     let c = rule.draw();
@@ -2496,7 +2500,9 @@ fn a_painter_s_hooks_decide_its_layer() {
     // (neither taken: a layer at the alpha, through the filter, of the size)
     let (c, seen) = drawn(false);
     assert!(!seen.is_empty() && seen.chunks(4).all(|c| c == each), "{seen:?}");
-    assert!(c.layers == 1 && near_by(c.layer_alphas[0], 0.5, 1e-6) && same_rect(c.layer_bounds[0], 0.0, 0.0, 10.0, 10.0));
+    assert!(
+        c.layers == 1 && near_by(c.layer_alphas[0], 0.5, 1e-6) && same_rect(c.layer_bounds[0], 0.0, 0.0, 10.0, 10.0)
+    );
 }
 
 fn a_brush_painter_takes_its_color_filter() {

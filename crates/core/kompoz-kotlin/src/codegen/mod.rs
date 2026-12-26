@@ -1931,7 +1931,9 @@ fn val_form(p: &Property, ty: &Ty) -> ValForm {
                 matches!(&callee.kind, ExprKind::Name(n)
                     if free_functions(&n.name).any(|i| i.has(crate::index::flags::CONST)))
                     && args.iter().all(|a| {
-                        literal(&a.value) || matches!(a.value.kind, ExprKind::Lambda(_)) || made_const(&a.value, literal)
+                        literal(&a.value)
+                            || matches!(a.value.kind, ExprKind::Lambda(_))
+                            || made_const(&a.value, literal)
                     })
             }
             _ => false,

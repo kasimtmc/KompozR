@@ -11,7 +11,7 @@ use super::state::{StyleState, StyleStateKey};
 use super::styles::CustomStyle;
 use crate::layout::PaddingValues;
 use kompoz_animation::AnimationSpec;
-use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, DpSize, Offset, ShapeShadow, Shape, TextUnit};
+use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, DpSize, Offset, Shape, ShapeShadow, TextUnit};
 use kompoz_runtime::KompozitionLocal;
 use kompoz_text::{
     BaselineShift, FontFamily, FontStyle, FontSynthesis, FontWeight, Hyphens, LineBreak, TextAlign, TextDecoration,

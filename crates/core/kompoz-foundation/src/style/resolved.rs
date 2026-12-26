@@ -14,7 +14,7 @@ use super::scope::*;
 use super::state::StyleState;
 use super::styles::Style;
 use kompoz_coroutines::CoroutineScope;
-use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, ShapeShadow, Shape, TextUnit};
+use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, Shape, ShapeShadow, TextUnit};
 use kompoz_text::{
     BaselineShift, FontFamily, FontStyle, FontSynthesis, FontWeight, Hyphens, LineBreak, TextAlign, TextDecoration,
     TextDirection, TextIndent, TextMotion, TextStyle,

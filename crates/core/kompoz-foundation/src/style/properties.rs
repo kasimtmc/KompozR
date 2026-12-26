@@ -8,7 +8,7 @@
 
 use super::animations::StyleAnimations;
 use kompoz_graphics::{
-    BlendMode, Brush, Color, ColorFilter, RectangleShape, ShapeShadow, Shape, SolidColor, TextUnit, lerp, lerp_color,
+    BlendMode, Brush, Color, ColorFilter, RectangleShape, Shape, ShapeShadow, SolidColor, TextUnit, lerp, lerp_color,
     lerp_shape,
 };
 use kompoz_text::{

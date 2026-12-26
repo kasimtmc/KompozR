@@ -1711,7 +1711,8 @@ fn display_list_replays_drop_and_inner_shadows() {
                 modifier = inner,
                 content = || Box(modifier = Modifier.size(10.dp()).background_with(BLUE, RectangleShape)),
             );
-            Box(modifier = Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), common::dp_shadow(&s)));
+            Box(modifier =
+                Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), common::dp_shadow(&s)));
         });
     }));
     let direct = rule.draw();
@@ -1731,7 +1732,8 @@ fn display_list_keeps_brushed_shadows_whole() {
         kompozable_lambda!(move || {
             let brush = Brush::linear_gradient(&[t.get(), BLUE], Offset::Zero, Offset::Infinite, TileMode::Clamp);
             let shadow = Shadow { offset: at(3.0, 4.0), blur_radius: 6.0, brush: Some(brush), ..Shadow::default() };
-            Box(modifier = moved(Modifier, 20, 20).size(40.dp()).drop_shadow(RectangleShape, common::dp_shadow(&shadow)));
+            Box(modifier =
+                moved(Modifier, 20, 20).size(40.dp()).drop_shadow(RectangleShape, common::dp_shadow(&shadow)));
         }),
         IntSize::new(400, 400),
     );
