@@ -17,5 +17,5 @@ doc			guess_content_type_from_file	The type of the file at `path`: `MIME_TYPE_DI
 doc			guess_content_type_from_name	The type of a file by its name (Java's `URLConnection.guessContentTypeFromName`): its whole name where it is one of those known so (`Makefile`, `Dockerfile`, `.bashrc`), else its extension's; none where neither says. A path or a URL is taken by its last segment.
 doc		MimeTypeMap	has_extension	Whether the table has this extension.
 doc		MimeTypeMap	has_mime_type	Whether the table has this type.
-doc			normalize_mime_type	A type as Android's `Intent.normalizeMimeType` makes it: lowercase, its parameters (`; charset=utf-8`) and whitespace left out.
+doc			normalize_mime_type	A type as Android's `android.content.Intent.normalizeMimeType` makes it: lowercase, its parameters (`; charset=utf-8`) and whitespace left out.
 type		MimeTypeMap	The table of extensions and MIME types (Android's `android.webkit.MimeTypeMap`): one, the process's (`getSingleton`). Extensions are taken without their dot and whatever their case; types whatever their case and parameters (`text/plain; charset=utf-8`), and by their other names (`application/x-zip-compressed` is `application/zip`).

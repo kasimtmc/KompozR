@@ -338,6 +338,7 @@ doc	probe	ProbedVideo	frame_rate	Its frames a second: their average over the fil
 doc	software_video::demux	VideoStream	frame_rate	Its frames a second, where the container says.
 doc	engine	VideoOutput	generation	How many frames (and clears) it has had.
 doc	http		get	GETs `url` with `headers`, only `range` of it when given (`first to last`: `last` none for the rest), following redirects; the answer whatever its status, an error when there was none (no connection, a timeout). Called off the UI thread.
+doc	http		get_media	GETs `range` of the http(s) URL `url` for a media engine through the platform's client, `headers` on the request: the answer, or why there is none as ExoPlayer's `HttpDataSource` says it (its `PlaybackException` codes, which Nucleus's Android engine classifies). No answer — no connection, a timeout (`ERROR_CODE_IO_NETWORK_ CONNECTION_FAILED`, `TIMEOUT`), or no client at all: an engine with no network, as a device offline — is the network's (`SessionErrorKind.Network`); an answer that isn't 2xx (`ERROR_CODE_IO_BAD_HTTP_STATUS`) is the source's.
 doc	http		get_part	GETs `length` bytes of `url` from `first` on, reading no more than `length` bytes of the answer even from a server that ignores ranges (its status is 200 then, not 206, its body the resource's first bytes). A client that can't stop in the middle reads it all.
 doc	streaming	StreamTrack	group	HLS: the rendition group it belongs to (`GROUP-ID`), or the audio group a variant plays with.
 doc	streaming		handles	Whether `uri` is a manifest of it (by its path: `.m3u8`, `.mpd`, `.ism/Manifest`).
@@ -386,6 +387,7 @@ doc	probe	ProbedAudioTrack	is_default	Whether the media marks it as played unles
 doc	probe	ProbedSubtitleTrack	is_default	Whether the media marks it as shown unless another is chosen.
 doc	engine	VideoOutput	is_hdr	Whether the video is HDR (PQ, HLG, scRGB), as its last frame said.
 doc	probe	DynamicRange	is_hdr	Whether it is any HDR.
+doc	http		is_http	Whether `uri` is an http(s) URL (what the platform's client fetches).
 doc	state	MediaPlaybackState	is_in_picture_in_picture	Whether the current session's video is in the system's picture-in-picture window.
 doc	state	MediaPlaybackState	is_live	Whether the media is a live stream (no end; duration 0).
 doc	state	MediaPlaybackState	is_loading	Whether a media is opening, or playback waits for data.
@@ -472,6 +474,7 @@ doc	sound::frames	Framer	next	The next unit, once all of it is there (`end`: not
 doc	state	MediaPlaybackState	next	Goes to the next item (`shuffle` and `repeatMode` apply); nothing when there is none.
 doc	export		next_frame	The next picture and its presentation time (µs of the media); none at the end.
 doc	export		next_samples	The next samples (interleaved, −1..1) and the time of the first (µs of the media); none at the end.
+doc	http		no_network	Why an http(s) URL can't be fetched where the engine has no network (no HTTP client: the headless platform's engines, KompozR's clocked one): ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED` on a device offline, the network's error.
 doc	software_video::presenter		now_us	The media's time now, in µs; none while it doesn't run yet (before the first sound is heard).
 doc	software_video::sound::output	SoundFeed	now_us	The media time being heard now (none before anything was written since the start).
 doc	streaming	Segment	number	Its number in the stream (HLS's media sequence, DASH's `$Number$`): what tells a live stream's new segments from those already seen.
@@ -494,7 +497,7 @@ doc	engine	SessionListener	on_looped	A native loop wrapped back to the start (se
 doc	engine	SessionListener	on_paused_by_engine	The engine paused on its own (audio focus lost, headphones unplugged), not for a pause asked of it nor at the end of the media.
 doc	engine	SessionListener	on_picture_in_picture	(stage 19) The system's picture-in-picture of the video opened or closed (see `PlaybackSession.setPictureInPicture`), by the app or by the user.
 doc	state	MediaPlaybackState	on_playback_ended	Called when the end of the media is reached without looping, on the UI thread.
-doc	engine	SessionListener	on_ready	The source is open and playable; reported once, before any other event but an error.
+doc	engine	SessionListener	on_ready	The source is open and playable; reported once, before any other event but an error and its tracks, which come first (as ExoPlayer's onTracksChanged before STATE_READY: the state ready knows them).
 doc	state	MediaPlaybackState	on_restart	Called when a loop starts the media over, on the UI thread.
 doc	engine	SessionListener	on_seek_completed	A `PlaybackSession.seekTo` finished, landing at `positionMs`. A burst of seeks may be answered by one completion for the last one: one completion ends them all.
 doc	engine	SessionListener	on_timed_metadata	Playback reached a timed metadata event of the stream.
@@ -917,7 +920,7 @@ type	software_video::presenter	SoftwareVideoStats	What `SoftwareVideo.stats` cou
 type	software_video::presenter	SourceNext	What a source of coded frames has next.
 type	software_video::presenter	WallClock	A clock of its own: the time the session sets, running at its rate while it plays.
 type	software_video::session	SoftwareEngine	The engine of KompozR's own (module docs).
-type	software_video::session	SourceOpener	Where a session's file comes from: its bytes, read at will (none: the URI can't be read this way).
+type	software_video::session	SourceOpener	Where a session's file comes from: its bytes, read at will, or why it can't be read — the kind of error the session fails with (ExoPlayer's: `localFileError`'s for a file, `getMedia`'s for an http(s) URL) and its message.
 type	software_video::sound::codec	SoundDecoder	One decoder over KompozR's sound decoders: packets in, interleaved `f32` samples out (WAVE channel order).
 type	software_video::sound::codec	SoundError	Why a sound decoder can't be made, or a packet decoded.
 type	software_video::sound::output	MediaClock	A session's clock: the sound heard while KompozR plays a sound (`SoundFeed.nowUs`), else (no sound, or its end heard while the picture goes on) a `WallClock` kept at the sound's time.

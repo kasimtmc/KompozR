@@ -3,6 +3,7 @@
 # The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
 # :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
+* super Answers - MediaHttp
 * fn AudioMode dd crates/libs/kompoz-media-engine/src/types.rs
 * fn CacheConfig dd crates/libs/kompoz-media-engine/src/types.rs
 * super ClockedEngine - PlaybackEngine
