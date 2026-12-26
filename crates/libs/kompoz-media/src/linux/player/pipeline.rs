@@ -205,7 +205,33 @@ impl Shared {
         // SAFETY: the event just made.
         s.seek_seqnum = unsafe { (f.gst_event_get_seqnum)(seek) };
         self.seek_flushed.store(false, Ordering::Release);
+        if s.selection_seqnum != 0 {
+            // (a track switch in flight: sent once it is done, see `State::selection_seqnum`; a seek held before
+            // this one is replaced)
+            let held = std::mem::replace(&mut s.held_seek, seek as usize);
+            if held != 0 {
+                // SAFETY: the seek held before, ours.
+                unsafe { (f.gst_mini_object_unref)(held as Ptr) };
+            }
+            media_log(|| format!("a seek to {ms} ms waits for the track switch in flight"));
+            return;
+        }
         s.outbox.push(seek as usize);
+    }
+
+    /// The select-streams event of `seqnum` is done with (its STREAMS_SELECTED came, or it was refused): a seek held
+    /// behind it goes.
+    fn selection_done_locked(&self, s: &mut State, seqnum: u32) {
+        if s.selection_seqnum == 0 || s.selection_seqnum != seqnum {
+            return;
+        }
+        s.selection_seqnum = 0;
+        let held = std::mem::take(&mut s.held_seek);
+        if held != 0 {
+            media_log(|| format!("the track switch done, the seek to {} ms goes", s.seek_target));
+            s.seek_started = Some(Instant::now());
+            s.outbox.push(held);
+        }
     }
 
     /// Sends the events queued under the lock — never under it (a flushing seek waits for the streaming threads,
@@ -221,10 +247,17 @@ impl Shared {
                 s.outbox.remove(0) as Ptr
             };
             // SAFETY: an event of ours, its type read before it is handed to the pipeline (which takes it).
-            let (is_seek, seqnum) =
-                unsafe { ((*(event as *const Event)).r#type == EVENT_SEEK, (f.gst_event_get_seqnum)(event)) };
+            let (r#type, seqnum) = unsafe { ((*(event as *const Event)).r#type, (f.gst_event_get_seqnum)(event)) };
             // SAFETY: as above.
-            if unsafe { (f.gst_element_send_event)(self.pipeline, event) } != 0 || !is_seek {
+            if unsafe { (f.gst_element_send_event)(self.pipeline, event) } != 0 {
+                continue;
+            }
+            if r#type == EVENT_SELECT_STREAMS {
+                // A selection refused: no switch to wait for.
+                self.selection_done_locked(&mut lock(&self.state), seqnum);
+                continue;
+            }
+            if r#type != EVENT_SEEK {
                 continue;
             }
             // A seek refused: nothing will land. Treated as landed where it was asked.
@@ -353,8 +386,10 @@ impl Shared {
         let event = unsafe { (f.gst_event_new_select_streams)(list) };
         // SAFETY: as above.
         unsafe { (f.g_list_free)(list) };
-        media_log(|| format!("select {ids:?}"));
         s.selection_deferred = false;
+        // SAFETY: the event just made.
+        s.selection_seqnum = unsafe { (f.gst_event_get_seqnum)(event) };
+        media_log(|| format!("select {ids:?} (seqnum {})", s.selection_seqnum));
         s.outbox.push(event as usize);
     }
 
@@ -880,9 +915,13 @@ impl Shared {
                         })
                         .collect()
                 };
+                // SAFETY: as above (the seqnum of the select-streams event it answers, when it answers one).
+                let seqnum = unsafe { (f.gst_message_get_seqnum)(message) };
+                media_log(|| format!("streams selected: {ids:?} (seqnum {seqnum})"));
                 {
                     let mut s = lock(&self.state);
                     s.selected_ids = Some(ids);
+                    self.selection_done_locked(&mut s, seqnum);
                     self.send_selection_locked(&mut s);
                 }
                 self.flush_outbox();
@@ -933,10 +972,13 @@ impl Shared {
                 self.report_cues();
                 self.deliver_events();
                 self.skip_silence();
-                // A seek GStreamer never answered (a source that can't seek) is over after 5 s.
+                // A seek GStreamer never answered (a source that can't seek) is over after 5 s (one held behind a
+                // track switch isn't sent yet).
                 let stuck = {
                     let s = lock(&self.state);
-                    s.seeking && s.seek_started.is_some_and(|t| now.duration_since(t) > Duration::from_secs(5))
+                    s.seeking
+                        && s.held_seek == 0
+                        && s.seek_started.is_some_and(|t| now.duration_since(t) > Duration::from_secs(5))
                 };
                 if stuck {
                     media_log(|| "a seek never landed".into());

@@ -54,8 +54,8 @@ doc	timing	Part	FontScan	The system's fonts listed (fontconfig, CoreText, Direct
 doc	timing	Part	FontScanAhead	The system's fonts scanned ahead, on a thread of their own as the app starts (beside the window and the GPU device).
 doc	timing	Part	Glyphs	Glyphs rasterized (outlines scaled, hinted, filled), those the glyph cache didn't have.
 doc	kt::android_os	Build	HARDWARE	The hardware's name, the kernel's (`ro.hardware`).
-doc	kt::collections		HashMap	Kotlin's `HashMap()`: a new empty `MutableMap` (insertion-ordered, as `LinkedHashMap`).
-doc	kt::collections		HashSet	Kotlin's `HashSet()`: a new empty `MutableSet` (insertion-ordered, as `LinkedHashSet`).
+doc	kt::collections		HashMap	Kotlin's `HashMap()`, `HashMap(initialCapacity)`, `HashMap(initialCapacity, loadFactor)` and `HashMap(original)`: a new `MutableMap` (insertion-ordered, as `LinkedHashMap`) — empty, or of the map's entries (a copy).
+doc	kt::collections		HashSet	Kotlin's `HashSet()`, `HashSet(initialCapacity)`, `HashSet(initialCapacity, loadFactor)` and `HashSet(elements)`: a new `MutableSet` (insertion-ordered, as `LinkedHashSet`) — empty, or of the collection's elements (a copy, each once).
 doc	timing	Part	Hinter	The hinter: a face's hinting prepared (the autohinter's styles and metrics, a TrueType font's programs) and glyphs hinted.
 doc	kt::android_os	BuildVersion	INCREMENTAL	The build's own number (`ro.build.version.incremental`).
 doc	kt::duration	Duration	INFINITE	Kotlin's `kotlin.time.Duration.INFINITE`.
@@ -78,6 +78,8 @@ sample	KompozitionLocalProviderSample	Column {\n    Greeting()  // Hello, Guest!
 doc	local		KompozitionLocalProviderContext	Composes `content` with everything `context` holds provided: a dynamic local's holder is the context's, so what reads it here is told as its provider there gives another value.
 sample	KompozitionLocalProviderContextSample	CompositionLocalProvider(LocalUserName provides "Ada") {\n    // Everything provided here, captured: to provide the same values to content composed somewhere else.\n    val context = currentCompositionLocalContext\n    CompositionLocalProvider(LocalUserName provides "Grace") {\n        Greeting()  // Hello, Grace!\n        KompozitionLocalProviderContext(context) {\n            Greeting()  // Hello, Ada!\n        }\n    }\n}
 doc	kt::java_text	SimpleDateFormat	LONG	The long style: `December 26, 2026` and `5:21:00 AM UTC`.
+doc	kt::collections		LinkedHashMap	Kotlin's `LinkedHashMap()`, `LinkedHashMap(initialCapacity)`, `LinkedHashMap(initialCapacity, loadFactor)` and `LinkedHashMap(original)`: a new insertion-ordered `MutableMap` — empty, or of the map's entries (a copy, in their order).
+doc	kt::collections		LinkedHashSet	Kotlin's `LinkedHashSet()`, `LinkedHashSet(initialCapacity)`, `LinkedHashSet(initialCapacity, loadFactor)` and `LinkedHashSet(elements)`: a new insertion-ordered `MutableSet` — empty, or of the collection's elements (a copy, each once, in their order).
 doc	kt::collections		List	Kotlin's `List(size) { i -> … }`: each element from its index.
 doc	saved_value	SerialKind	List	Its one element is its items'.
 doc	kt::regex	RegexOption	Literal	Kotlin: `RegexOption.LITERAL` (the pattern is the text it matches).
@@ -904,6 +906,8 @@ type	kt::android_os	ParcelableCreator	What makes a `Parcelable`'s values from a 
 type	kt::cast	KtAs	A value cast to `T`, as Kotlin's `as` / `as?` (implemented for `T` itself, and by the crates of shared trait objects for the concrete types they hold).
 type	kt::closeable	AutoCloseable	A resource closed when done with (Kotlin's `AutoCloseable`, a fun interface): a closure `|| …` is one, run as it is closed.
 type	kt::collections	ArrayListArgs	Kotlin's (`java.util.ArrayList`'s) overloaded constructors, as their arguments: `Unit` an empty list, an `Int` an empty one of that initial capacity, a collection (lent) a new list of its elements.
+type	kt::collections	HashMapArgs	Kotlin's (`java.util.HashMap`'s) overloaded constructors, as their arguments: `Unit` an empty map, an `Int` an empty one of that initial capacity (with a load factor too), a map (lent) a new map of its entries.
+type	kt::collections	HashSetArgs	Kotlin's (`java.util.HashSet`'s) overloaded constructors, as their arguments: `Unit` an empty set, an `Int` an empty one of that initial capacity (with a load factor too), a collection (lent) a new set of its elements.
 type	kt::collections	KtComponent3	The third part of a triple.
 type	kt::collections	KtComponent4	A list's fourth element (Kotlin's `component4()` of a `List`).
 type	kt::collections	KtComponent5	A list's fifth element (Kotlin's `component5()` of a `List`).
@@ -921,6 +925,8 @@ type	kt::collections	KtPair	A pair's parts by Kotlin's names (`pair.first`, `pai
 type	kt::collections	KtSet	Kotlin's `Set` (`setOf`, a `LinkedHashSet`): unique elements in the order they were added; equal to another with the same elements in any order. Asks only `PartialEq` of them (a set is small in a UI; floats and data classes go in).
 type	kt::collections	KtSetExt	(stage 20) Kotlin's `Set` operators `plus` and `minus` over anything `KtIterable`: a new read-only set (a `Set`'s `+` is a set, a `List`'s a list — `KtList.plus`). The generated code calls them by path for a set's `+` and `-` (`KtSetExt.setPlus(a, b)`): their names aren't `KtList`'s, which a glob import of `kt` brings into scope beside them, and Kotlin calls them only as operators (hidden from its index).
 type	kt::collections	KtTriple	A triple's `third`.
+type	kt::collections	LinkedHashMapArgs	Kotlin's (`java.util.LinkedHashMap`'s) overloaded constructors, as their arguments: `Unit` an empty map, an `Int` an empty one of that initial capacity (with a load factor too), a map (lent) a new map of its entries.
+type	kt::collections	LinkedHashSetArgs	Kotlin's (`java.util.LinkedHashSet`'s) overloaded constructors, as their arguments: `Unit` an empty set, an `Int` an empty one of that initial capacity (with a load factor too), a collection (lent) a new set of its elements.
 type	kt::delegate	KtDelegate	What `val x by d` reads: `d.getValue()` (Kotlin's `getValue` operator), each time `x` is read.
 type	kt::delegate	KtInc	Kotlin's `inc()`/`dec()` operators: what `x++` and `x--` add and take (an `Int` wraps, as Kotlin's).
 type	kt::delegate	KtLateinit	Kotlin's `lateinit var name: T`: set later; read before, a panic as Kotlin's UninitializedPropertyAccessException. Copies share it.

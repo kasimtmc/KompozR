@@ -151,6 +151,37 @@ kompoz! {
         return "$empty $typed $sized $copy $again $ofSet $made ${names.size} ${copy == again}"
     }
 
+    // ---- (stage 20) Java's HashSet, LinkedHashSet, HashMap and LinkedHashMap constructors ----
+
+    fun hashCollections(names: List<String>, ages: Map<String, Int>): String {
+        val empty = HashSet<String>()
+        empty.add("a")
+        val typed: LinkedHashSet<Int> = LinkedHashSet()
+        typed.add(1)
+        val loaded = LinkedHashSet<String>(8, 0.5f)
+        loaded.add("l")
+        val copy = HashSet(names)
+        copy.add("z")
+        val linked = LinkedHashSet(copy)
+        val map = HashMap<String, Int>()
+        map["x"] = 1
+        val sizedMap: LinkedHashMap<String, Int> = LinkedHashMap(4)
+        sizedMap["y"] = 2
+        val loadedMap = HashMap<String, Int>(16, 0.75f)
+        val mapCopy = HashMap(ages)
+        mapCopy["c"] = 3
+        val linkedCopy = LinkedHashMap(mapCopy)
+        linkedCopy.remove("a")
+        return "$empty $typed $loaded $copy $linked $map $sizedMap ${loadedMap.size} $mapCopy $linkedCopy ${ages.size}"
+    }
+
+    fun badLoadFactor(): String =
+        try {
+            HashMap<String, Int>(4, 0f).size.toString()
+        } catch (e: IllegalArgumentException) {
+            "IllegalArgumentException: ${e.message}"
+        }
+
     fun negativeCapacity(): String =
         try {
             ArrayList<Int>(-1).size.toString()
@@ -200,6 +231,19 @@ fn array_list_constructors() {
     assert_eq!(negative_capacity(), "IllegalArgumentException: Illegal Capacity: -1");
 }
 
+fn hash_collection_constructors() {
+    let names = kompoz::runtime::kt::mutable_list_of(["x".to_string(), "y".to_string(), "x".to_string()]);
+    let ages = kompoz::runtime::kt::mutable_map_of([("a".to_string(), 1), ("b".to_string(), 2)]);
+    assert_eq!(
+        hash_collections(names.clone(), ages.clone()),
+        "[a] [1] [l] [x, y, z] [x, y, z] {x=1} {y=2} 0 {a=1, b=2, c=3} {b=2, c=3} 2"
+    );
+    // (copies: the originals as they were)
+    assert_eq!(names.size(), 3);
+    assert_eq!(ages.size(), 2);
+    assert_eq!(bad_load_factor(), "IllegalArgumentException: Illegal load factor: 0.0");
+}
+
 fn map_entries_by_kotlins_names() {
     assert_eq!(entries(), "x1y2xy3x1y2z3z3");
 }
@@ -212,5 +256,6 @@ fn main() {
         ("map_entries_by_kotlins_names", map_entries_by_kotlins_names),
         ("mutable_entries_write_through", mutable_entries_write_through),
         ("array_list_constructors", array_list_constructors),
+        ("hash_collection_constructors", hash_collection_constructors),
     ]);
 }

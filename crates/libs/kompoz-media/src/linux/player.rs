@@ -212,6 +212,7 @@ const EVENT_FLUSH_STOP: c_uint = 5127;
 const EVENT_TAG: c_uint = 20510;
 const EVENT_CAPS: c_uint = 12814;
 const EVENT_SEEK: c_uint = 51201;
+const EVENT_SELECT_STREAMS: c_uint = 66561;
 const EVENT_EOS: c_uint = 28174;
 const EVENT_SEGMENT: c_uint = 17934;
 const PROBE_BUFFER: c_uint = 16;
@@ -727,6 +728,13 @@ struct State {
     reported_height: i32,
     /// A selection waits for playback (see `send_selection_locked`).
     selection_deferred: bool,
+    /// (stage 20) The select-streams event sent whose switch isn't done yet (its seqnum; 0: none). Until its
+    /// STREAMS_SELECTED, a flushing seek waits in `held_seek`: adaptivedemux2 takes a seek meeting a track switch
+    /// it hasn't finished into a deadlock (the seek waiting forever on its output task or its lock, the pipeline's
+    /// state lock held).
+    selection_seqnum: u32,
+    /// A flushing seek made while a selection is in flight (`GstEvent*`, owned; 0: none), sent once it is done.
+    held_seek: usize,
     /// (stage 17 V6a) An adaptive stream's video variants as its manifest lists them (width, height, bitrate, and the
     /// bitrate its demuxer compares with its range: HLS's AVERAGE-BANDWIDTH when given): its
     /// `v:` tracks.
@@ -1101,6 +1109,8 @@ fn open_session(
                 reported_width: 0,
                 reported_height: 0,
                 selection_deferred: false,
+                selection_seqnum: 0,
+                held_seek: 0,
                 variants: Vec::new(),
                 variant_mime: None,
                 variant_choice: -1,

@@ -186,7 +186,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   track, `3/12`) is read beside `ITRK` and updated with it. Tests: each format's four combinations round-tripped,
   other taggers' `0/…` files read, Tını's steps.
 
-### The program's own class names before the API's; Java's `ArrayList` constructors (stage 20)
+### Linux media: a seek waits for the track switch in flight (stage 20)
+
+- GStreamer: a flushing seek made while a stream selection is in flight (its `select-streams` sent, its
+  STREAMS_SELECTED not come yet) waits for it and goes once the switch is done — adaptivedemux2 took a seek meeting
+  a track switch it hadn't finished into a deadlock (the seek waiting forever on the demuxer's output task or its
+  lock, the pipeline's state lock held, the bus thread's next state change behind it): choosing a language and then
+  the demuxer's own variant at once hung the player (`hls_variants_are_video_tracks` now and then, in its last
+  step). A selection refused releases the seek; a seek held is replaced by a later one and isn't counted as stuck
+  before it is sent. Tests: the gstreamer player's stream tests (the variant test plays on after that last step).
+- Tests: the Wayland connection test's fake compositor names itself in the protocol error it sends (libwayland
+  prints it to stderr: `wl_surface#4: error 5: …` read as a real explicit-sync fault).
+
+### The program's own class names before the API's; Java's collection constructors (stage 20)
 
 - Kotlin syntax: a class name the program declares is what Kotlin's scopes make it even where the API has a type
   of the same name — a nested class in its outer class (before every import), a local class in its function, a
@@ -202,6 +214,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `impl ArrayListArgs<T>` (`()`, an `i32`, a lent collection) as Kotlin's overloads; an overloaded kt function is
   called by its path. Tests: the runtime's constructors, the `array_list_constructors` golden, the umbrella's
   `kotlin_collections_live` (a copy left alone, the capacity's exception caught in Kotlin).
+- Kotlin syntax: Java's `HashSet`, `LinkedHashSet`, `HashMap` and `LinkedHashMap` have their constructors —
+  empty, `(initialCapacity)`, `(initialCapacity, loadFactor)` (a negative capacity throws `IllegalArgumentException:
+  Illegal initial capacity: -1`, a load factor not above 0 `Illegal load factor: 0.0`, as Java's) and a copy of a
+  collection (the sets) or of a map (the maps) —, typed by written type arguments, a declared type or what they
+  copy. In the runtime they take `impl HashSetArgs<T>` (`LinkedHashSetArgs`, `HashMapArgs<K, V>`,
+  `LinkedHashMapArgs`) as Kotlin's overloads. Choosing an overload: numbers each of their parameter's kind first
+  (`HashMap(16, 0.75f)` the load factor's one), and a map is never an `Int` capacity. (`LinkedHashMap`'s
+  `accessOrder` form isn't there: Kotlin/JVM's only, it needs a map kept in access order.) Tests: the runtime's
+  constructors, the `hash_collection_constructors` golden, the umbrella's `kotlin_collections_live`.
+- Kotlin syntax: a generic nested class made by its outer class's name (`fun outer() = Holder.Slot(1)`) is of the
+  type arguments its arguments tell (`HolderSlot<i32>`) or the ones written (`Holder.Slot<Long>(2L)`), as it is
+  inside its outer class. Tests: the `own_class_names` golden, the umbrella's `kotlin_hierarchy`.
 
 ### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 

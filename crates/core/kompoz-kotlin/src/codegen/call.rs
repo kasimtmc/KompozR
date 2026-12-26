@@ -350,6 +350,13 @@ impl Gen<'_, '_> {
             "mutableListOf" | "arrayListOf" => quote_spanned!(span=> #kt::MutableList<#a0>),
             // ((stage 20) Java's `ArrayList<String>()`, `ArrayList<String>(16)`, `ArrayList<String>(names)`)
             "ArrayList" if !self.user_class_hides_api(name) => quote_spanned!(span=> #kt::MutableList<#a0>),
+            // (and `HashSet<String>(names)`, `LinkedHashMap<String, Int>(16, 0.75f)`)
+            "HashSet" | "LinkedHashSet" if !self.user_class_hides_api(name) => {
+                quote_spanned!(span=> #kt::MutableSet<#a0>)
+            }
+            "HashMap" | "LinkedHashMap" if !self.user_class_hides_api(name) => {
+                quote_spanned!(span=> #kt::MutableMap<#a0, #a1>)
+            }
             "mutableSetOf" | "hashSetOf" | "linkedSetOf" => quote_spanned!(span=> #kt::MutableSet<#a0>),
             "mutableMapOf" | "hashMapOf" | "linkedMapOf" => quote_spanned!(span=> #kt::MutableMap<#a0, #a1>),
 

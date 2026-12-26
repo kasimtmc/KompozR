@@ -385,6 +385,35 @@ fn array_list_constructors_are_javas() {
 }
 
 #[test]
+fn hash_collection_constructors_are_javas() {
+    // Empty, of a capacity (and a load factor), a copy of a collection or a map: a new object each.
+    let empty: MutableSet<String> = HashSet(());
+    assert!(empty.is_empty());
+    let sized: MutableSet<i32> = LinkedHashSet((8, 0.5));
+    assert!(sized.is_empty());
+    let xs = mutable_list_of([2, 1, 2]);
+    let set = HashSet(&xs);
+    set.add(3);
+    assert_eq!((xs.to_vec(), template!(set)), (vec![2, 1, 2], "[2, 1, 3]".to_string()));
+    let linked = LinkedHashSet(&set);
+    assert!(!linked.same(&set) && linked == set);
+    let m = mutable_map_of([("a", 1)]);
+    let copy = HashMap(&m);
+    copy.put("b", 2);
+    assert_eq!((template!(m), template!(copy)), ("{a=1}".to_string(), "{a=1, b=2}".to_string()));
+    assert_eq!(template!(LinkedHashMap(&map_of([("x", 9)]))), "{x=9}");
+    let typed: MutableMap<i32, i32> = HashMap((16, 0.75));
+    assert!(typed.is_empty());
+    let _: MutableMap<i32, i32> = LinkedHashMap(4);
+    assert_eq!(thrown(|| drop(HashSet::<i32>(-1))), "IllegalArgumentException: Illegal initial capacity: -1");
+    assert_eq!(thrown(|| drop(HashMap::<i32, i32>((4, 0.0)))), "IllegalArgumentException: Illegal load factor: 0.0");
+    assert_eq!(
+        thrown(|| drop(LinkedHashMap::<i32, i32>((4, f32::NAN)))),
+        "IllegalArgumentException: Illegal load factor: NaN"
+    );
+}
+
+#[test]
 fn mutable_collections_are_one_object_shared() {
     // A function given the list changes the caller's; two holders see one object; `==` the elements, `same` the object.
     fn drop_first(xs: MutableList<i32>) -> i32 {

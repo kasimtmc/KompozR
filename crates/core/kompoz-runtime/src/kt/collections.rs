@@ -239,16 +239,106 @@ pub fn hash_set_of<T: PartialEq, I: IntoIterator<Item = T>>(elements: I) -> Muta
 pub fn linked_set_of<T: PartialEq, I: IntoIterator<Item = T>>(elements: I) -> MutableSet<T> {
     mutable_set_of(elements)
 }
-/// Kotlin's `HashSet()`: a new empty [`MutableSet`] (insertion-ordered, as `LinkedHashSet`).
-/// Kotlin: `HashSet(): HashSet<E>`
-#[allow(non_snake_case)]
-pub fn HashSet<T>() -> MutableSet<T> {
-    MutableSet::new()
+/// Java's `HashMap`'s (and so `HashSet`'s and the linked ones') check of an initial capacity and a load factor:
+/// `IllegalArgumentException` for a negative capacity (`Illegal initial capacity: -1`) or a load factor that isn't
+/// a positive number (`Illegal load factor: 0.0`).
+fn checked_capacity(initial_capacity: i32, load_factor: f32) -> usize {
+    if initial_capacity < 0 {
+        panic_kt("IllegalArgumentException", &format!("Illegal initial capacity: {initial_capacity}"));
+    }
+    if load_factor <= 0.0 || load_factor.is_nan() {
+        panic_kt("IllegalArgumentException", &format!("Illegal load factor: {}", to_string(&load_factor)));
+    }
+    initial_capacity as usize
 }
-/// Kotlin: `LinkedHashSet(): LinkedHashSet<E>`
+
+/// A new empty set with room for `capacity` elements.
+fn set_with_capacity<T>(capacity: usize) -> MutableSet<T> {
+    MutableSet::of(KtSet { items: Vec::with_capacity(capacity) })
+}
+
+/// Kotlin's (`java.util.HashSet`'s) overloaded constructors, as their arguments: `()` an empty set, an `Int` an
+/// empty one of that initial capacity (with a load factor too), a collection (lent) a new set of its elements.
+pub trait HashSetArgs<T> {
+    fn hash_set(self) -> MutableSet<T>;
+}
+
+/// Kotlin: `HashSet()`
+impl<T> HashSetArgs<T> for () {
+    fn hash_set(self) -> MutableSet<T> {
+        MutableSet::new()
+    }
+}
+
+/// Kotlin: `HashSet(initialCapacity: Int)`
+impl<T> HashSetArgs<T> for i32 {
+    fn hash_set(self) -> MutableSet<T> {
+        set_with_capacity(checked_capacity(self, 0.75))
+    }
+}
+
+/// Kotlin: `HashSet(initialCapacity: Int, loadFactor: Float)`
+impl<T> HashSetArgs<T> for (i32, f32) {
+    fn hash_set(self) -> MutableSet<T> {
+        set_with_capacity(checked_capacity(self.0, self.1))
+    }
+}
+
+/// Kotlin: `HashSet(elements: Collection<E>)`
+impl<T: PartialEq, C: KtIterable<Item = T> + ?Sized> HashSetArgs<T> for &C {
+    fn hash_set(self) -> MutableSet<T> {
+        mutable_set_of(self.kt_iter())
+    }
+}
+
+/// Kotlin's `HashSet()`, `HashSet(initialCapacity)`, `HashSet(initialCapacity, loadFactor)` and
+/// `HashSet(elements)`: a new [`MutableSet`] (insertion-ordered, as `LinkedHashSet`) — empty, or of the
+/// collection's elements (a copy, each once).
 #[allow(non_snake_case)]
-pub fn LinkedHashSet<T>() -> MutableSet<T> {
-    MutableSet::new()
+pub fn HashSet<T>(args: impl HashSetArgs<T>) -> MutableSet<T> {
+    args.hash_set()
+}
+
+/// Kotlin's (`java.util.LinkedHashSet`'s) overloaded constructors, as their arguments: `()` an empty set, an `Int`
+/// an empty one of that initial capacity (with a load factor too), a collection (lent) a new set of its elements.
+pub trait LinkedHashSetArgs<T> {
+    fn linked_hash_set(self) -> MutableSet<T>;
+}
+
+/// Kotlin: `LinkedHashSet()`
+impl<T> LinkedHashSetArgs<T> for () {
+    fn linked_hash_set(self) -> MutableSet<T> {
+        MutableSet::new()
+    }
+}
+
+/// Kotlin: `LinkedHashSet(initialCapacity: Int)`
+impl<T> LinkedHashSetArgs<T> for i32 {
+    fn linked_hash_set(self) -> MutableSet<T> {
+        set_with_capacity(checked_capacity(self, 0.75))
+    }
+}
+
+/// Kotlin: `LinkedHashSet(initialCapacity: Int, loadFactor: Float)`
+impl<T> LinkedHashSetArgs<T> for (i32, f32) {
+    fn linked_hash_set(self) -> MutableSet<T> {
+        set_with_capacity(checked_capacity(self.0, self.1))
+    }
+}
+
+/// Kotlin: `LinkedHashSet(elements: Collection<E>)`
+impl<T: PartialEq, C: KtIterable<Item = T> + ?Sized> LinkedHashSetArgs<T> for &C {
+    fn linked_hash_set(self) -> MutableSet<T> {
+        mutable_set_of(self.kt_iter())
+    }
+}
+
+/// Kotlin's `LinkedHashSet()`, `LinkedHashSet(initialCapacity)`, `LinkedHashSet(initialCapacity, loadFactor)` and
+/// `LinkedHashSet(elements)`: a new insertion-ordered [`MutableSet`] — empty, or of the collection's elements (a
+/// copy, each once, in their order).
+#[allow(non_snake_case)]
+pub fn LinkedHashSet<T>(args: impl LinkedHashSetArgs<T>) -> MutableSet<T> {
+    args.linked_hash_set()
 }
 /// Kotlin: `emptySet(): Set<T>`
 pub fn empty_set<T>() -> KtSet<T> {
@@ -272,16 +362,92 @@ pub fn hash_map_of<K: PartialEq, V, I: IntoIterator<Item = (K, V)>>(pairs: I) ->
 pub fn linked_map_of<K: PartialEq, V, I: IntoIterator<Item = (K, V)>>(pairs: I) -> MutableMap<K, V> {
     mutable_map_of(pairs)
 }
-/// Kotlin's `HashMap()`: a new empty [`MutableMap`] (insertion-ordered, as `LinkedHashMap`).
-/// Kotlin: `HashMap(): HashMap<K, V>`
-#[allow(non_snake_case)]
-pub fn HashMap<K, V>() -> MutableMap<K, V> {
-    MutableMap::new()
+/// A new empty map with room for `capacity` entries.
+fn map_with_capacity<K, V>(capacity: usize) -> MutableMap<K, V> {
+    MutableMap::of(KtMap { entries: Vec::with_capacity(capacity) })
 }
-/// Kotlin: `LinkedHashMap(): LinkedHashMap<K, V>`
+
+/// Kotlin's (`java.util.HashMap`'s) overloaded constructors, as their arguments: `()` an empty map, an `Int` an
+/// empty one of that initial capacity (with a load factor too), a map (lent) a new map of its entries.
+pub trait HashMapArgs<K, V> {
+    fn hash_map(self) -> MutableMap<K, V>;
+}
+
+/// Kotlin: `HashMap()`
+impl<K, V> HashMapArgs<K, V> for () {
+    fn hash_map(self) -> MutableMap<K, V> {
+        MutableMap::new()
+    }
+}
+
+/// Kotlin: `HashMap(initialCapacity: Int)`
+impl<K, V> HashMapArgs<K, V> for i32 {
+    fn hash_map(self) -> MutableMap<K, V> {
+        map_with_capacity(checked_capacity(self, 0.75))
+    }
+}
+
+/// Kotlin: `HashMap(initialCapacity: Int, loadFactor: Float)`
+impl<K, V> HashMapArgs<K, V> for (i32, f32) {
+    fn hash_map(self) -> MutableMap<K, V> {
+        map_with_capacity(checked_capacity(self.0, self.1))
+    }
+}
+
+/// Kotlin: `HashMap(original: Map<out K, V>)`
+impl<K: PartialEq + Clone, V: Clone, M: KtMapLike<K = K, V = V> + ?Sized> HashMapArgs<K, V> for &M {
+    fn hash_map(self) -> MutableMap<K, V> {
+        mutable_map_of(self.kt_entries())
+    }
+}
+
+/// Kotlin's `HashMap()`, `HashMap(initialCapacity)`, `HashMap(initialCapacity, loadFactor)` and `HashMap(original)`:
+/// a new [`MutableMap`] (insertion-ordered, as `LinkedHashMap`) — empty, or of the map's entries (a copy).
 #[allow(non_snake_case)]
-pub fn LinkedHashMap<K, V>() -> MutableMap<K, V> {
-    MutableMap::new()
+pub fn HashMap<K, V>(args: impl HashMapArgs<K, V>) -> MutableMap<K, V> {
+    args.hash_map()
+}
+
+/// Kotlin's (`java.util.LinkedHashMap`'s) overloaded constructors, as their arguments: `()` an empty map, an `Int`
+/// an empty one of that initial capacity (with a load factor too), a map (lent) a new map of its entries.
+pub trait LinkedHashMapArgs<K, V> {
+    fn linked_hash_map(self) -> MutableMap<K, V>;
+}
+
+/// Kotlin: `LinkedHashMap()`
+impl<K, V> LinkedHashMapArgs<K, V> for () {
+    fn linked_hash_map(self) -> MutableMap<K, V> {
+        MutableMap::new()
+    }
+}
+
+/// Kotlin: `LinkedHashMap(initialCapacity: Int)`
+impl<K, V> LinkedHashMapArgs<K, V> for i32 {
+    fn linked_hash_map(self) -> MutableMap<K, V> {
+        map_with_capacity(checked_capacity(self, 0.75))
+    }
+}
+
+/// Kotlin: `LinkedHashMap(initialCapacity: Int, loadFactor: Float)`
+impl<K, V> LinkedHashMapArgs<K, V> for (i32, f32) {
+    fn linked_hash_map(self) -> MutableMap<K, V> {
+        map_with_capacity(checked_capacity(self.0, self.1))
+    }
+}
+
+/// Kotlin: `LinkedHashMap(original: Map<out K, V>)`
+impl<K: PartialEq + Clone, V: Clone, M: KtMapLike<K = K, V = V> + ?Sized> LinkedHashMapArgs<K, V> for &M {
+    fn linked_hash_map(self) -> MutableMap<K, V> {
+        mutable_map_of(self.kt_entries())
+    }
+}
+
+/// Kotlin's `LinkedHashMap()`, `LinkedHashMap(initialCapacity)`, `LinkedHashMap(initialCapacity, loadFactor)` and
+/// `LinkedHashMap(original)`: a new insertion-ordered [`MutableMap`] — empty, or of the map's entries (a copy, in
+/// their order).
+#[allow(non_snake_case)]
+pub fn LinkedHashMap<K, V>(args: impl LinkedHashMapArgs<K, V>) -> MutableMap<K, V> {
+    args.linked_hash_map()
 }
 /// Kotlin: `emptyMap(): Map<K, V>`
 pub fn empty_map<K, V>() -> KtMap<K, V> {

@@ -3521,7 +3521,25 @@ impl Gen<'_, '_> {
             if let Some(c) = self.user_type_expr(callee)
                 && matches!(c.shape, super::class::Shape::Data | super::class::Shape::Plain)
             {
-                return Ty::named(&c.rust);
+                // ((stage 20) a generic one's of its type arguments: written — `Holder.Slot<Int>(1)` —, else told by
+                // its constructor's arguments as its own name's call tells them — `Holder.Slot(1)` a `HolderSlot<Int>`)
+                if c.type_params.is_empty() {
+                    return Ty::named(&c.rust);
+                }
+                if let Some(t) = self.written_constructor_ty(callee, type_args) {
+                    return t;
+                }
+                let n_args = args.len() + usize::from(trailing.is_some());
+                let ctors: Vec<&'static index::Item> =
+                    free_functions(&name.name).filter(|i| i.krate.is_empty() && i.rust == c.rust).collect();
+                let ctor = ctors
+                    .iter()
+                    .find(|i| i.params.len() == n_args)
+                    .or_else(|| ctors.iter().find(|i| i.params.len() >= n_args && i.required() <= n_args));
+                return match ctor {
+                    Some(i) => self.generic_ret(i, type_args, args, trailing),
+                    None => Ty::named(&c.rust),
+                };
             }
             if let Some(rust) = self.user_object_ty(receiver, &name.name) {
                 return self.member_ty(&Ty::named(&rust), &name.name, true);
@@ -3601,6 +3619,35 @@ impl Gen<'_, '_> {
                             _ => Ty::Unknown,
                         };
                         return Ty::Named("MutableList".into(), vec![elem]);
+                    }
+                    // ((stage 20) Java's `HashSet`'s and `LinkedHashSet`'s: as `ArrayList`'s)
+                    "HashSet" | "LinkedHashSet" if !self.user_class_hides_api(&n.name) => {
+                        let elem = match (type_args, args) {
+                            ([TypeArg::Type { ty, .. }], _) => self.ty_of(ty),
+                            ([], [a]) if a.name.is_none() && !a.spread => self.peek_ty(&a.value).non_null().element(),
+                            _ => Ty::Unknown,
+                        };
+                        return Ty::Named("MutableSet".into(), vec![elem]);
+                    }
+                    // (`HashMap`'s and `LinkedHashMap`'s: of their type arguments, else of the map they copy)
+                    "HashMap" | "LinkedHashMap" if !self.user_class_hides_api(&n.name) => {
+                        let (k, v) = match (type_args, args) {
+                            ([TypeArg::Type { ty: k, .. }, TypeArg::Type { ty: v, .. }], _) => {
+                                (self.ty_of(k), self.ty_of(v))
+                            }
+                            ([], [a]) if a.name.is_none() && !a.spread => {
+                                let t = self.peek_ty(&a.value).non_null();
+                                match t.read_only().unwrap_or(t) {
+                                    Ty::Map(k, v) => (*k, *v),
+                                    Ty::Named(m, kv) if m == "SnapshotStateMap" && kv.len() == 2 => {
+                                        (kv[0].clone(), kv[1].clone())
+                                    }
+                                    _ => (Ty::Unknown, Ty::Unknown),
+                                }
+                            }
+                            _ => (Ty::Unknown, Ty::Unknown),
+                        };
+                        return Ty::Named("MutableMap".into(), vec![k, v]);
                     }
                     "listOf" | "arrayOf" | "mutableListOf" | "arrayListOf" => {
                         // ((stage 14 FINAL-T) its type argument where written: `listOf<Screen>(…)`)
@@ -4023,7 +4070,11 @@ pub(crate) fn choose_overload(
                         Ty::Float => any_float,
                         // (an integer of any type: converted where it isn't the parameter's — an offset's `usize`
                         // is Kotlin's Int there, `TextRange(0, 3)`)
-                        Ty::Int | Ty::Long | Ty::OtherInt(_) => !any_float,
+                        // ((stage 20) and, exactly, of a number or of a type not known: a map isn't a capacity —
+                        // `HashMap(ages)` the `(original: Map)` one, not `(initialCapacity: Int)`)
+                        Ty::Int | Ty::Long | Ty::OtherInt(_) => {
+                            !any_float && (!exact || given.is_number() || *given == Ty::Unknown)
+                        }
                         Ty::Named(n, _) if exact => *given == Ty::Unknown || given.owner() == Some(n.as_str()),
                         _ => true,
                     }
@@ -4036,6 +4087,24 @@ pub(crate) fn choose_overload(
     let own = |o: &&'static index::Item| {
         args.iter().zip(o.params).filter(|((_, given), p)| given.is_number() && *given == Ty::from_rust(p.ty)).count()
     };
+    // ((stage 20) first the one whose number parameters each take its own argument's kind — `HashMap(16, 0.75f)` the
+    // `(initialCapacity: Int, loadFactor: Float)` one —, numbers of both kinds given; then as above)
+    let typed = |o: &&'static index::Item| {
+        any_float
+            && o.params.len() == args.len()
+            && args.iter().zip(o.params).all(|((name, given), p)| {
+                name.is_none_or(|n| p.answers_to(n))
+                    && match Ty::from_rust(p.ty) {
+                        t if t.is_float() => *given == t || *given == Ty::Unknown,
+                        t if t.is_number() => (given.is_number() && !given.is_float()) || *given == Ty::Unknown,
+                        Ty::Named(n, _) => *given == Ty::Unknown || given.owner() == Some(n.as_str()),
+                        _ => true,
+                    }
+            })
+    };
+    if let Some(o) = overloads.iter().find(|o| typed(o)) {
+        return Some(o);
+    }
     let best = |exact: bool| {
         let mut best: Option<(usize, &'static index::Item)> = None;
         for o in overloads.iter().filter(|o| takes(o, exact)) {

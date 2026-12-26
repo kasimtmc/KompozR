@@ -173,8 +173,26 @@ item	HONEYCOMB_MR2	HONEYCOMB_MR2	Constant	kt::android_os	BuildVersionCodes		None
 item	HOUR	HOUR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	HOURS	HOURS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
 item	HOUR_OF_DAY	HOUR_OF_DAY	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
-item	HashMap	HashMap	Function	kt::collections			None	MutableMap<K, V>	REACHABLE|TURBOFISH
-item	HashSet	HashSet	Function	kt::collections			None	MutableSet<T>	REACHABLE|TURBOFISH
+item	HashMap	HashMap	Function	kt::collections			None	MutableMap<K, V>	OVERLOADED|REACHABLE
+param	args	args	impl HashMapArgs<K, V>	none		0
+item	HashMap	HashMap	Overload	kt::collections		HashMapArgs	None	MutableMap<K, V>	REACHABLE
+item	HashMap	HashMap	Overload	kt::collections		HashMapArgs	None	MutableMap<K, V>	REACHABLE
+param	0	initialCapacity	i32	none		0
+item	HashMap	HashMap	Overload	kt::collections		HashMapArgs	None	MutableMap<K, V>	REACHABLE
+param	0	initialCapacity	i32	none		0
+param	1	loadFactor	f32	none		0
+item	HashMap	HashMap	Overload	kt::collections		HashMapArgs	None	MutableMap<K, V>	REACHABLE
+param	0	original	&M	none		0
+item	HashSet	HashSet	Function	kt::collections			None	MutableSet<T>	OVERLOADED|REACHABLE
+param	args	args	impl HashSetArgs<T>	none		0
+item	HashSet	HashSet	Overload	kt::collections		HashSetArgs	None	MutableSet<T>	REACHABLE
+item	HashSet	HashSet	Overload	kt::collections		HashSetArgs	None	MutableSet<T>	REACHABLE
+param	0	elements	&C	none		0
+item	HashSet	HashSet	Overload	kt::collections		HashSetArgs	None	MutableSet<T>	REACHABLE
+param	0	initialCapacity	i32	none		0
+item	HashSet	HashSet	Overload	kt::collections		HashSetArgs	None	MutableSet<T>	REACHABLE
+param	0	initialCapacity	i32	none		0
+param	1	loadFactor	f32	none		0
 item	Hinter	Hinter	Variant	timing	Part		None	Part	REACHABLE
 item	ICE_CREAM_SANDWICH	ICE_CREAM_SANDWICH	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	ICE_CREAM_SANDWICH_MR1	ICE_CREAM_SANDWICH_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
@@ -242,8 +260,26 @@ item	LOLLIPOP	LOLLIPOP	Constant	kt::android_os	BuildVersionCodes		None	i32	REACH
 item	LOLLIPOP_MR1	LOLLIPOP_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	LONG	LONG	Constant	kt::java_text	SimpleDateFormat		None	i32	REACHABLE
 item	LONG	LONG	Constant	serialization	PrimitiveKind		None	SerialKind	
-item	LinkedHashMap	LinkedHashMap	Function	kt::collections			None	MutableMap<K, V>	REACHABLE|TURBOFISH
-item	LinkedHashSet	LinkedHashSet	Function	kt::collections			None	MutableSet<T>	REACHABLE|TURBOFISH
+item	LinkedHashMap	LinkedHashMap	Function	kt::collections			None	MutableMap<K, V>	OVERLOADED|REACHABLE
+param	args	args	impl LinkedHashMapArgs<K, V>	none		0
+item	LinkedHashMap	LinkedHashMap	Overload	kt::collections		LinkedHashMapArgs	None	MutableMap<K, V>	REACHABLE
+item	LinkedHashMap	LinkedHashMap	Overload	kt::collections		LinkedHashMapArgs	None	MutableMap<K, V>	REACHABLE
+param	0	initialCapacity	i32	none		0
+item	LinkedHashMap	LinkedHashMap	Overload	kt::collections		LinkedHashMapArgs	None	MutableMap<K, V>	REACHABLE
+param	0	initialCapacity	i32	none		0
+param	1	loadFactor	f32	none		0
+item	LinkedHashMap	LinkedHashMap	Overload	kt::collections		LinkedHashMapArgs	None	MutableMap<K, V>	REACHABLE
+param	0	original	&M	none		0
+item	LinkedHashSet	LinkedHashSet	Function	kt::collections			None	MutableSet<T>	OVERLOADED|REACHABLE
+param	args	args	impl LinkedHashSetArgs<T>	none		0
+item	LinkedHashSet	LinkedHashSet	Overload	kt::collections		LinkedHashSetArgs	None	MutableSet<T>	REACHABLE
+item	LinkedHashSet	LinkedHashSet	Overload	kt::collections		LinkedHashSetArgs	None	MutableSet<T>	REACHABLE
+param	0	elements	&C	none		0
+item	LinkedHashSet	LinkedHashSet	Overload	kt::collections		LinkedHashSetArgs	None	MutableSet<T>	REACHABLE
+param	0	initialCapacity	i32	none		0
+item	LinkedHashSet	LinkedHashSet	Overload	kt::collections		LinkedHashSetArgs	None	MutableSet<T>	REACHABLE
+param	0	initialCapacity	i32	none		0
+param	1	loadFactor	f32	none		0
 item	List	List	Function	kt::collections			None	Vec<T>	ASYNC_TWIN|REACHABLE
 param	size	size	i32	none		0
 param	init	init	impl FnMut(i32) -> T	none		0	FnMut	1	i32	T		0	0
@@ -1146,8 +1182,10 @@ item	groups	groups	Method	kt::regex	MatchResult		Ref	MatchGroupCollection	REACHA
 item	hasFrameScopes	has_frame_scopes	Method	composer::composition	Composition		Ref	bool	
 item	hasInvalidations	has_invalidations	Method	composer::composition	Composition		Ref	bool	
 field	hash	hash	kt::object	KtAnyClass	fn(&dyn Any) -> i32
+item	hashMap	hash_map	Method	kt::collections		HashMapArgs	Value	MutableMap<K, V>	REACHABLE
 item	hashMapOf	hash_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
 param	pairs	pairs	I	none		1
+item	hashSet	hash_set	Method	kt::collections		HashSetArgs	Value	MutableSet<T>	REACHABLE
 item	hashSetOf	hash_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
 param	elements	elements	I	none		1
 item	hour	hour	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
@@ -1407,6 +1445,8 @@ param	part	part	fn(&dyn Any) -> &T	none		0	Fn	1	&dyn Any	&T		0	0
 item	let	let	Method	kt::null		KtScope	Value	R	ASYNC_TWIN|REACHABLE
 param	block	block	impl FnOnce(Self) -> R	none		0	FnOnce	1	Self	R		0	0
 item	lines	lines	Method	kt::string		KtStr	Ref	Vec<String>	REACHABLE
+item	linkedHashMap	linked_hash_map	Method	kt::collections		LinkedHashMapArgs	Value	MutableMap<K, V>	REACHABLE
+item	linkedHashSet	linked_hash_set	Method	kt::collections		LinkedHashSetArgs	Value	MutableSet<T>	REACHABLE
 item	linkedMapOf	linked_map_of	Function	kt::collections			None	MutableMap<K, V>	REACHABLE
 param	pairs	pairs	I	none		1
 item	linkedSetOf	linked_set_of	Function	kt::collections			None	MutableSet<T>	REACHABLE
@@ -2585,6 +2625,8 @@ generics	EqFallback	1	T
 generics	EqProbe	1	T
 generics	EqViaInstance	1	T
 generics	EqViaPartialEq	1	T
+generics	HashMapArgs	2	K	V
+generics	HashSetArgs	1	T
 generics	ImplArg	1	D
 generics	IndexedValue	1	T
 generics	IntoSaver	1	T
@@ -2621,6 +2663,8 @@ generics	KtValue	1	T
 generics	KtVar	1	T
 generics	LambdaArg	1	T
 generics	Leave	1	R
+generics	LinkedHashMapArgs	2	K	V
+generics	LinkedHashSetArgs	1	T
 generics	ListView	1	T
 generics	LocalKey	1	T
 generics	MapView	2	K	V

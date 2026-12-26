@@ -314,7 +314,16 @@ pub fn variants_are_video_tracks(engine: Rc<dyn PlaybackEngine>, x: &StreamExpec
         "{}: French",
         x.engine
     );
+    // (the demuxer's own choice again while the language switch may still be in flight: its seek waits for the
+    // switch, then lands — playback goes on)
+    let before = p.current_time();
     p.clear_track_selection(TrackType::VIDEO);
+    assert!(
+        t.until(Duration::from_secs(10), |p| p.current_time() > (before + 0.5).min(p.duration() - 0.3)),
+        "{}: {manifest}: playing on after the variant is the demuxer's again: {} from {before}",
+        x.engine,
+        p.current_time()
+    );
     assert_eq!(p.error(), None, "{}: {manifest}", x.engine);
 }
 
