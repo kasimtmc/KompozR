@@ -14,7 +14,9 @@
 use kompoz::platform::app::single_window_content;
 use kompoz::prelude::*;
 use kompoz::ui::input::KeyEvent;
-use kompoz::ui::window::{SingleWindowApplicationScope, WindowPlacement, WindowPosition, WindowState};
+use kompoz::ui::window::{
+    SingleWindowApplicationScope, WindowFrameStyle, WindowPlacement, WindowPosition, WindowState,
+};
 use showcase::ShowcaseWindow;
 use std::process::ExitCode;
 use std::rc::Rc;
@@ -61,6 +63,7 @@ fn main() -> ExitCode {
         true,
         false,
         WindowBackdrop::None,
+        WindowFrameStyle::None,
         Rc::new(|_: &KeyEvent| false),
         Rc::new(|_: &KeyEvent| false),
         Rc::new(|window: &SingleWindowApplicationScope| {

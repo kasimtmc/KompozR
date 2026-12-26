@@ -13,7 +13,8 @@ use std::rc::Rc;
 pub(super) fn shape_of(icon: PointerIcon) -> WpCursorShapeDeviceV1Shape {
     type Shape = WpCursorShapeDeviceV1Shape;
     match icon {
-        PointerIcon::Default => Shape::DEFAULT,
+        // (Hidden: no shape — no cursor at all, `show`'s)
+        PointerIcon::Default | PointerIcon::Hidden => Shape::DEFAULT,
         PointerIcon::Hand => Shape::POINTER,
         PointerIcon::Text | PointerIcon::Handwriting => Shape::TEXT,
         PointerIcon::Crosshair => Shape::CROSSHAIR,
@@ -22,6 +23,7 @@ pub(super) fn shape_of(icon: PointerIcon) -> WpCursorShapeDeviceV1Shape {
         PointerIcon::ResizeVertical => Shape::NS_RESIZE,
         PointerIcon::NotAllowed => Shape::NOT_ALLOWED,
         PointerIcon::Wait => Shape::WAIT,
+        PointerIcon::Resize(edge) => resize_shape(super::window::xdg_resize_edge(edge)),
     }
 }
 
@@ -29,7 +31,7 @@ pub(super) fn shape_of(icon: PointerIcon) -> WpCursorShapeDeviceV1Shape {
 /// ones), the first a theme has is shown.
 pub(super) fn theme_names(icon: PointerIcon) -> &'static [&'static str] {
     match icon {
-        PointerIcon::Default => &["default", "left_ptr"],
+        PointerIcon::Default | PointerIcon::Hidden => &["default", "left_ptr"],
         PointerIcon::Hand => &["pointer", "hand2", "hand1"],
         PointerIcon::Text | PointerIcon::Handwriting => &["text", "xterm", "ibeam"],
         PointerIcon::Crosshair => &["crosshair", "cross", "tcross"],
@@ -38,6 +40,7 @@ pub(super) fn theme_names(icon: PointerIcon) -> &'static [&'static str] {
         PointerIcon::ResizeVertical => &["ns-resize", "sb_v_double_arrow", "v_double_arrow"],
         PointerIcon::NotAllowed => &["not-allowed", "crossed_circle", "forbidden"],
         PointerIcon::Wait => &["wait", "watch"],
+        PointerIcon::Resize(edge) => resize_theme_names(super::window::xdg_resize_edge(edge)),
     }
 }
 
@@ -166,9 +169,19 @@ impl Cursors {
         }
     }
 
-    /// The cursor shown, while the pointer is over the window.
+    /// The cursor shown, while the pointer is over the window (none at all for the host's `Hidden`: the pointer's
+    /// cursor surface taken away, with cursor-shape-v1 too).
     fn show(&mut self) {
         if self.serial == 0 {
+            return;
+        }
+        if self.resize.is_none() && self.icon == PointerIcon::Hidden {
+            if let Some(pointer) = &self.pointer {
+                pointer.set_cursor(self.serial, None, 0, 0);
+            }
+            if let Some(t) = &mut self.themed {
+                t.animation = None;
+            }
             return;
         }
         if let Some(device) = &self.device {
@@ -240,11 +253,17 @@ mod tests {
             PointerIcon::ResizeVertical,
             PointerIcon::NotAllowed,
             PointerIcon::Wait,
+            PointerIcon::Resize(kompoz_ui::window::ResizeEdge::TopLeft),
         ] {
             assert!(!theme_names(icon).is_empty());
             assert_ne!(shape_of(icon), WpCursorShapeDeviceV1Shape(0));
         }
         assert_eq!(shape_of(PointerIcon::Hand), WpCursorShapeDeviceV1Shape::POINTER);
         assert_eq!(theme_names(PointerIcon::Text)[0], "text");
+        use kompoz_ui::window::ResizeEdge;
+        for edge in ResizeEdge::ALL {
+            assert_eq!(theme_names(PointerIcon::Resize(edge))[0], edge.cursor_name());
+        }
+        assert_eq!(shape_of(PointerIcon::Resize(ResizeEdge::Left)), WpCursorShapeDeviceV1Shape::W_RESIZE);
     }
 }

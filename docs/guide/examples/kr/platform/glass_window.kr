@@ -1,0 +1,31 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+@Kompozable
+fun ApplicationScope.GlassWindow() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        undecorated = true,
+        transparent = true,
+        frameStyle = WindowFrameStyle(cornerRadius = 14.dp, backdrop = WindowBackdrop.Blur),
+        state = rememberWindowState(size = DpSize(420.dp, 280.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        Column(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.3f else 0.9f))) {
+            WindowDraggableArea(Modifier.fillMaxWidth().height(36.dp)) {
+                Text("Glass", Modifier.padding(start = 12.dp, top = 8.dp))
+            }
+            Text("Content", Modifier.padding(12.dp))
+        }
+    }
+}

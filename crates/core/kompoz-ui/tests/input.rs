@@ -967,6 +967,40 @@ fn pointer_hover_icon_picks_the_innermost_say_unless_overridden() {
     assert_eq!(over(20.0, 140.0), PointerIcon::Default);
 }
 
+/// (stage 20) A hidden pointer (KompozR's `PointerIcon.Hidden`: a full-screen video's controls hidden after a while,
+/// the cursor with them): none while the pointer is over the node that asks for it, the default again as it asks for
+/// it on the next move (its idle state gone), and outside the node its neighbours' as ever.
+fn a_hidden_pointer_is_hidden_over_its_node_until_it_asks_again() {
+    let idle = mutable_state_of(false);
+    let i = idle.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        Column(|| {
+            let icon = if i.get() { PointerIcon::Hidden } else { PointerIcon::Default };
+            Box(modifier = Modifier.size_wh(200.dp(), 100.dp()).pointer_hover_icon(icon));
+            Box(modifier = Modifier.size(40.dp()).pointer_hover_icon(PointerIcon::Hand));
+        });
+    }));
+    let cursors = Rc::new(RefCell::new(Vec::new()));
+    rule.host().set_callbacks(Rc::new(Cursors(cursors.clone())));
+    let over = |x: f32, y: f32| {
+        rule.host().pointer_move(at(x, y), -1, 0);
+        rule.wait_for_idle();
+        *cursors.borrow().last().unwrap()
+    };
+    assert_eq!(over(100.0, 50.0), PointerIcon::Default);
+    // Idle: hidden while it stays over the video, without a move.
+    idle.set(true);
+    rule.wait_for_idle();
+    assert_eq!(*cursors.borrow().last().unwrap(), PointerIcon::Hidden, "hidden as the node asks, where it rests");
+    assert_eq!(over(101.0, 50.0), PointerIcon::Hidden);
+    // Elsewhere: the other node's own.
+    assert_eq!(over(20.0, 120.0), PointerIcon::Hand);
+    assert_eq!(over(100.0, 50.0), PointerIcon::Hidden, "hidden again over it");
+    // A move wakes the controls: the default again.
+    idle.set(false);
+    assert_eq!(over(102.0, 50.0), PointerIcon::Default);
+}
+
 /// A platform that writes down the cursors and the stylus's icons it is told.
 struct Icons(Log);
 
@@ -1471,6 +1505,7 @@ tests!(
     mouse_input_injected_on_a_node_hovers_presses_and_scrolls_it,
     mouse_input_injected_with_modifier_keys_carries_them,
     pointer_hover_icon_picks_the_innermost_say_unless_overridden,
+    a_hidden_pointer_is_hidden_over_its_node_until_it_asks_again,
     a_stylus_hovers_touches_with_pressure_and_goes,
     velocity_tracker_measures_the_last_stretch,
     velocity_trackers_follow_changes_and_one_dimension_by_impulse,

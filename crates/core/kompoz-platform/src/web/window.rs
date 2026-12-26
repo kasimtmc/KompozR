@@ -562,6 +562,7 @@ impl Platform for WebWindow {
             dark_theme: page.dark,
             language: preferred_language().unwrap_or_default(),
             title_bar: None,
+            shadow_margin: [0; 4], // (the page's canvas: no window of its own)
         }
     }
 

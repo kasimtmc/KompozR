@@ -1,0 +1,87 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_audio_tags's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_audio_tags
+doc	model	TagKey	ALL	Every key, in order.
+doc	model	AudioFormat	Aiff	AIFF and AIFF-C: an `ID3` chunk, its `NAME`, `AUTH`, `ANNO` and `c` chunks.
+doc	model	TagFormat	AiffText	An AIFF text chunk (`NAME`, `AUTH`, `ANNO`, `c`).
+doc	model	TagFormat	Ape	An APEv2 item (its key as written).
+doc		AudioTags	read	The tags of the file at `path`.
+doc		AudioTags	read_bytes	The tags of a file's bytes.
+doc		AudioTags	read_fd	The tags of the file open as the descriptor `fd` (Android's `ParcelFileDescriptor.getFd()` of `ContentResolver.openFileDescriptor(uri, "r")`): read through a duplicate of it, `fd` left open and its owner's. Unix and Android.
+doc	model	TagKey	Date	The release's date as written: a year (`1987`) or an ISO 8601 date (`1987-06-15`).
+doc	model	PictureType	FileIcon	A 32×32 PNG file icon.
+doc	model	AudioFormat	Flac	FLAC: Vorbis comments and PICTURE blocks.
+doc	model	TagFormat	Id3v1	An ID3v1 field (`title`, `artist`, `album`, `year`, `comment`, `track`, `genre`).
+doc	model	TagFormat	Id3v2	An ID3v2 frame (its key the frame's id: `TIT2`; a `TXXX` frame's `TXXX:` and its description; a `COMM` frame's `COMM:` and its description).
+doc	model	SaveOutcome	InPlace	The tags were written over the old ones within the file's padding (FLAC's PADDING, ID3v2's padding, MP4's `free` atoms, an Ogg comment header's padding): the file's length and its audio's place unchanged, only metadata bytes written.
+doc	error	TagError	Io	The file couldn't be opened, read or written: the system's words. A write that failed so left the file as `AudioTags.save`'s guarantees say.
+doc	error	TagError	Malformed	The file is of a known format but its structure is broken where the tags are (what is wrong, in words): nothing is written to such a file.
+doc	model	PictureType	Media	The medium itself (the CD's label side).
+doc	model	AudioFormat	Mp3	MPEG audio (MP3, and AAC in ADTS): ID3v2 at its start, APEv2 and ID3v1 at its end.
+doc	model	AudioFormat	Mp4	MP4 (M4A, M4B: AAC, ALAC): iTunes' `moov/udta/meta/ilst` atoms.
+doc	model	TagFormat	Mp4	An MP4 `ilst` item (its atom's type: `©nam`; a freeform one's `----:` mean `:` name).
+doc	model	AudioFormat	OggOpus	Ogg Opus: its `OpusTags` header.
+doc	model	AudioFormat	OggVorbis	Ogg Vorbis: its comment header.
+doc	model	Picture	new	A picture of `data`, its MIME type read from its bytes where `mimeType` is empty (JPEG, PNG, GIF, BMP, WebP, TIFF).
+doc	model	SaveOutcome	Replaced	A new file was written beside the old one (its folder's), synced, and renamed over it: a save over a path that had to move the audio.
+doc	model	TagKey	ReplayGainTrackGain	ReplayGain's track gain, in dB as written (`-6.48 dB`).
+doc	model	TagKey	ReplayGainTrackPeak	ReplayGain's track peak, a sample's largest amplitude (`0.988547`, 1 full scale).
+doc	model	SaveOutcome	Resized	The tags were written where no audio is (after the audio: APEv2 and ID3v1, a WAV or AIFF chunk after the audio or moved there, an MP4 `moov` after its media data or a new one appended), the file's length changed, its audio's bytes not written.
+doc	model	TagFormat	RiffInfo	A RIFF `LIST` `INFO` chunk's field (`INAM`).
+doc	model	SaveOutcome	Shifted	The audio was moved within the file to make room (a save over an open file or a descriptor, where nothing can be renamed): see `AudioTags.saveTo` for what an interruption leaves.
+doc	model	TagKey	TrackNumber	The track's number on its disc (its first number: `3` of `3/12`).
+doc	model	TagKey	TrackTotal	How many tracks the disc has (`12` of `3/12`).
+doc	model	SaveOutcome	Unchanged	Nothing differed from what the file has: nothing was written.
+doc	error	TagError	UnknownFormat	The file is none of the formats this reads (FLAC, MP3, MP4, Ogg Vorbis or Opus, WAV, AIFF).
+doc	error	TagError	Unsupported	What was asked can't be done to this file (why, in words): a tag the format can't hold, a structure this doesn't rewrite (a fragmented MP4 that would have to grow, an Ogg FLAC stream). The file is untouched.
+doc	model	TagFormat	VorbisComment	A Vorbis comment (its field name as written).
+doc	model	AudioFormat	Wav	WAV (RIFF WAVE): an `id3` chunk, a `LIST` `INFO` chunk.
+doc	model	PictureType	code	Its number in ID3v2 and FLAC.
+doc	model	Picture	data	Its file's bytes (a JPEG's, a PNG's).
+doc		AudioTags	date	The date as written (`1987`, `1987-06-15`).
+doc	model	Picture	description	Its description (empty for none).
+doc		AudioTags	duration_ms	The audio's length in milliseconds, where the file says it cheaply (FLAC's STREAMINFO, MP4's `mvhd`, an Ogg stream's last granule position, an MP3's Xing/Info or VBRI header or its bitrate, a WAV's `fmt` and `data`, an AIFF's `COMM`).
+doc		AudioTags	format	The file's format.
+doc	model	PictureType	from_code	The type of its number in ID3v2 and FLAC (`3`: the front cover); `Other` for a number past 20.
+doc		AudioTags	front_cover	The front cover (else the first picture).
+doc	model	Picture	front_cover	A front cover of `data` (its MIME type read from its bytes).
+doc		AudioTags	get	The field's values joined by `"; "`; none where it has none.
+doc		AudioTags	get_all	The field's values, each.
+doc		AudioTags	is_modified	Whether a save would write something: a field, the pictures, a raw tag changed since the file was read.
+doc	model	Picture	mime_type	Its MIME type (`image/jpeg`, `image/png`); empty where the file doesn't say and its bytes aren't a known picture.
+doc	model	ReplayGain	new	No values.
+doc	model	Picture	picture_type	What it shows.
+doc		AudioTags	pictures	The pictures embedded in the tags, in the file's order (an MP4's covers as front covers: it says no type).
+doc		AudioTags	raw_tags	Every tag as the file has it (each of its tags': an MP3's ID3v2 frames, then its APEv2 items, then its ID3v1 fields), as read: a save's changes show after the file is read again.
+doc		AudioTags	read_from	The tags of a file being read (an open `File`, a `Cursor`).
+doc		AudioTags	remove_all_pictures	Every picture removed.
+doc		AudioTags	remove_pictures	The pictures of a type removed.
+doc		AudioTags	remove_raw	A raw tag of the file's own kind removed by the next save (`setRaw` without values).
+doc		AudioTags	replay_gain	ReplayGain's values (an Opus file's R128 gains as ReplayGain's: 5 dB more).
+doc		AudioTags	save	The changes written to the file at `path` (the file read again as it is now, the changes applied to it).\n\nWhere the new tags fit the file's padding they're written over the old ones in place (`SaveOutcome.InPlace`): only metadata bytes are written, the length and the audio untouched; an interruption (a crash, a full disk, power lost) can leave the tags half written, never the audio. Where they don't, the whole new file is written beside the old one (in its folder, a hidden name), synced, given the old one's permissions (and owner, where allowed), and renamed over it, the folder synced (`SaveOutcome.Replaced`): an interruption leaves the old file whole (and at worst the new one beside it, never renamed). A symbolic link is followed: its target is replaced. A file with other hard links is replaced by a new one: the other links keep the old file.
+doc		AudioTags	save_fd	The changes written to the file open as the descriptor `fd`, opened to read and write (Android's `ParcelFileDescriptor.getFd()` of `ContentResolver.openFileDescriptor(uri, "rw")`: no file can be renamed over a document), with `saveTo`'s guarantees; written through a duplicate of it, `fd` left open and its owner's. Unix and Android.
+doc		AudioTags	save_to	The changes written to an open file (opened to read and write: an Android document's descriptor, a `File`), where no new file can be renamed over it. The file is read again as it is now and the changes applied to it; nothing is written where its structure is broken or what is asked can't be done.\n\n- In place, within its padding (`SaveOutcome.InPlace`): only metadata bytes written; an interruption can leave the tags half written, never the audio.\n- Where the tags are after the audio, or can be put there (`SaveOutcome.Resized`: an MP3's APEv2 and ID3v1, a WAV's or AIFF's chunk — one before the audio that grows becomes a padding chunk and is appended anew —, an MP4's `moov` — the new one appended, then the old one made a `free` atom by a 4-byte write): what lies past the old end is written and synced first, then the bytes within it, then the length set. The audio's bytes are never written: an interruption leaves the audio whole (an MP4 or a WAV whole and playable with its old or its new tags).\n- Otherwise the audio is moved toward the end to make room (`SaveOutcome.Shifted`: a FLAC's metadata, an MP3's ID3v2 tag or an Ogg file's comment header that outgrows its padding). It is copied from its end backwards, in pieces of 1 MiB, the old tags left as they are until it is all moved and synced; then the new tags are written (a few KiB, with new padding for the next edits) and synced. An interruption while it moves leaves the old tags and every byte of the audio in the file — a stretch of it, as long as the growth, twice, the rest after it moved — so the audio is recoverable but may not play cleanly past that point until the save is made again; an interruption while the tags are written leaves the audio whole in its new place. The file gains new padding when it grows, so the next edits are made in place.\n\nKotlin has it as `saveFd`.
+doc		AudioTags	set	The field set to one value, or removed (none, or empty text).
+doc		AudioTags	set_all	The field set to these values (each written as the format writes several: Vorbis comments of the same name, ID3v2's NUL-separated values, MP4's `data` atoms, APEv2's NUL-separated values), or removed (none).
+doc	io		set_len	The file made `len` bytes long (cut, or grown with zeros).
+doc		AudioTags	set_picture	The picture added, replacing those of its type (a front cover replacing the front cover).
+doc		AudioTags	set_pictures	The pictures replaced by these.
+doc		AudioTags	set_raw	A raw tag of the file's own kind set to these values (removed: none), the next save writing it — FLAC's and Ogg's Vorbis comment `NAME`; MP3's, WAV's and AIFF's ID3v2 frame: a text frame `TXXX`'s `TXXX:description`, `COMM:description`, `USLT:description` (lyrics), a text frame (`TPUB`), a URL frame (`WOAR`), any frame removed; MP4's item: its type (`©lyr`, `----:mean:name` for a freeform one). An MP3's APEv2 item of the key is set too where it has one.
+doc		AudioTags	set_replay_gain	ReplayGain's values set (a value of none removed; gains written as `-6.48 dB`, peaks as `0.988547`; an Opus file's gains as its R128 gains). A value equal to what was read keeps the file's text as it is.
+doc		AudioTags	set_year	The date set to a year.
+doc	io		sync	What was written made durable (a file's `fsync`); nothing for storage in memory.
+doc		AudioTags	track_number	The track's number (its leading digits: `3` of `03` or `3/12`).
+doc	model	TagKey	vorbis_name	Its Vorbis comment's field name (FLAC, Ogg Vorbis and Opus; APEv2's and the freeform MP4 atoms' ReplayGain names are these too).
+doc		AudioTags	year	The date's year (its first four digits).
+type		AudioTags	A music file's tags, as read; changed by its setters and written back by a save (only what was changed).\n\nA field's values are text as the file has them (a date as written: `1987` or `1987-06-15`); a field of several values (two artists as two Vorbis comments, or ID3v2.4's NUL-separated values) reads as them joined by `"; "` and each through `getAll`. Where an MP3 has ID3v2, APEv2 and ID3v1, each field is read from the first that has it; a WAV's ID3v2 before its INFO fields, an AIFF's before its text chunks.
+type	error	TagError	Why a file's tags couldn't be read or written.
+type	io	TagFile	A file whose tags can be written in place: read, written, sought, its length set, synced. `File`, a `Cursor` over a `Vec<u8>` and `&mut` either are; implement it for another storage (a document provider's stream that can seek and be cut).
+type	model	AudioFormat	The audio format of a file whose tags were read.
+type	model	Picture	A picture embedded in the tags: a cover, an artist's photo.
+type	model	PictureType	What a picture embedded in the tags shows (ID3v2's `APIC` and FLAC's `PICTURE` types, 0–20).
+type	model	RawTag	A tag as the file has it: its kind, key, values as text (none for a binary one) and bytes (a frame's, an atom's or an item's body as stored: kept byte for byte by a save unless its field is changed).
+type	model	ReplayGain	ReplayGain's values (track and album gain in dB, their peaks, 1.0 full scale); none for one the file hasn't.
+type	model	SaveOutcome	What a save did to the file.
+type	model	TagFormat	The kind of tag a raw tag is in.
+type	model	TagKey	A common field of a music file's tags, as each format names it (Vorbis comments' `TITLE`, ID3v2's `TIT2`, MP4's `©nam`, APEv2's `Title`, RIFF INFO's `INAM`).

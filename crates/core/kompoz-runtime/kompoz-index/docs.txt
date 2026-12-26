@@ -9,7 +9,7 @@ doc	kt::android_os	AndroidLocaleList	get_adjusted_default	The user's languages w
 doc	kt::android_os	AndroidLocaleList	get_default	The user's languages (Android's `LocaleList.getDefault()`: the system's, `systemLanguages`; else the default `java.util.Locale` alone).
 doc	kt::android_os	AndroidLocaleList	get_empty_locale_list	The empty list (Android's `LocaleList.getEmptyLocaleList()`).
 doc	kt::collections		Array	Kotlin's `Array(size) { i -> … }`: an array (a `Vec` here, as Kotlin's arrays are) of each element from its index.
-doc	kt::collections		ArrayList	Kotlin's `ArrayList()`: a new empty `MutableList`.
+doc	kt::collections		ArrayList	Kotlin's `ArrayList()`, `ArrayList(initialCapacity)` and `ArrayList(elements)` (Java's copy constructor): a new `MutableList` — empty, empty with room for that many, or of the collection's elements (a copy: changing one list leaves the other as it was).
 doc	kt::closeable		AutoCloseable	A resource closed by `closeAction` (Kotlin's `AutoCloseable { … }`).
 doc	kt::android_os	Build	BRAND	The brand the device is sold under (`ro.product.brand`).
 doc	kt::android_os	BuildVersion	CODENAME	The development codename, `"REL"` for a release (`ro.build.version.codename`).
@@ -903,6 +903,7 @@ type	kt::android_os	Parcelable	What writes itself into a `android.os.Parcel` (An
 type	kt::android_os	ParcelableCreator	What makes a `Parcelable`'s values from a `android.os.Parcel` (Android's `Parcelable.Creator<T>`, a class's `CREATOR`).
 type	kt::cast	KtAs	A value cast to `T`, as Kotlin's `as` / `as?` (implemented for `T` itself, and by the crates of shared trait objects for the concrete types they hold).
 type	kt::closeable	AutoCloseable	A resource closed when done with (Kotlin's `AutoCloseable`, a fun interface): a closure `|| …` is one, run as it is closed.
+type	kt::collections	ArrayListArgs	Kotlin's (`java.util.ArrayList`'s) overloaded constructors, as their arguments: `Unit` an empty list, an `Int` an empty one of that initial capacity, a collection (lent) a new list of its elements.
 type	kt::collections	KtComponent3	The third part of a triple.
 type	kt::collections	KtComponent4	A list's fourth element (Kotlin's `component4()` of a `List`).
 type	kt::collections	KtComponent5	A list's fifth element (Kotlin's `component5()` of a `List`).

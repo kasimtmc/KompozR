@@ -90,25 +90,13 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (yerleşim, konum, boyut; sıcak yeniden başlatmada korunur), `MenuBar` (pencerenin menü çubuğu), `Popup` ve `Dialog`, sistemin çizmediği yerde KompozR'ın kendi başlık çubuğu da vardır. Bir tepsi simgesinin `onAction`'ı Windows'ta, Compose Desktop'takindeki gibi çift tıklamada çalışır; `Tray(actionOnSingleClick = true)` onu orada tek tıklama yapar (çift tıklama yine tek eylemdir, simgedeki Enter de; menü sağ tıklamanın kalır). Linux'ta tek tıklama zaten eylemdir (StatusNotifierItem'ın `Activate`'i: KompozR'ın öğesi yalnızca bir menü olduğunu söylemediğinden KDE Plasma ve öteki konaklar onu sol tıklamada gönderir; menü sağ tıklamanındır), macOS'ta da tıklamalar Compose Desktop'taki gibi tektir (sol tıklama menüyü açar, sağ tıklama eylemdir; menü yoksa sol tıklama da eylemdir): parametre ikisinde de bir şey değiştirmez. Android'de ve webde uygulama tek penceredir: `App::new(…).run(Content)` her platform için programdır.
 
-### Pencerenin arka planı: buzlu cam
+### Sıradan bir pencerenin arkasında buzlu cam
 
-`Window(backdrop = …)` (ve `singleWindowApplication(backdrop = …)`, Rust'ta `single_window_application(backdrop = …)`)
-sistemden saydam bir pencerenin arkasındakini bulanıklaştırmasını ister: KompozR'ın kendisinindir — Compose for
-Desktop'ta böyle bir parametre yoktur. `WindowBackdrop.Blur`, bulanıklaştırabilen her platformdaki düz bulanıklıktır;
-`WindowBackdrop.Mica`, `Acrylic` ve `MicaAlt` Windows 11'in malzemeleridir (`Mica` uygulamanın ana penceresininki,
-`Acrylic` bir açılır pencerenin ya da panelinki, `MicaAlt` sekmeli bir pencereninki), `WindowBackdrop(material,
-cornerRadius)` ise `WindowBackdropMaterial`'ın herhangi birini adlandırır, macOS'un NSVisualEffectView malzemeleri de
-aralarındadır (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Her platform ötekileri kendisinin en
-yakınına eşler. `cornerRadius` bulanık bölgenin köşelerini yuvarlar (`WindowBackdrop.Blur.copy(cornerRadius =
-12.dp)`); pencere büyütülmüş ya da tam ekranken köşeler kare olur. Pencere `transparent` olmalıdır: opak bir
-pencerenin kendi arka planı onu örteceğinden arka planı bırakılır (bir kez günlüğe yazılır).
+`Window(transparent = true, backdrop = …)` (ve `singleWindowApplication(backdrop = …)`, Rust'ta `single_window_application(backdrop = …)`) sistemden pencerenin arkasındakini, içeriğinin hiçbir şey çizmediği ya da yarı saydam çizdiği her yerde bulanıklaştırmasını ister: KompozR'ın kendisinindir — Compose for Desktop'ta böyle bir parametre yoktur. Pencere sistemin başlık çubuğunu ve çerçevesini korur: bulanıklık içeriğinin tamamını (istemci alanını) kaplar, çevresindeki çerçeve sistemin kendisinindir — KDE Plasma'da KWin'in süslemeleri (Wayland'ın xdg-decoration'ı, X11'in çerçevesi), Windows'un düğmeleri, yaslaması ve boyutlandırmasıyla başlık çubuğu, macOS'un başlık çubuğu. Windows 11'de malzeme, sistemin kendi uygulamalarındaki gibi başlık çubuğunun altında da sürer (DWM'nin çerçevesi istemci alanının üstüne genişletilir).
 
-`LocalWindowBackdrop.current` içeriğe ne aldığını söyler: `isBlurred`, sistem pencerenin arkasını bulanıklaştırdıkça
-doğrudur; canlı izlenen bir durumdur (bileşikleyicinin bulanıklığı kapatılıp açıldıkça, Windows'un saydamlık
-efektleri, macOS'un Saydamlığı azalt ayarı), böylece içerik bir şey bulanıklaşmayan yerde kendi daha koyu tonunu
-çizebilir. Platformun bulanıklaştıramadığı yerde pencere yalnızca saydam kalır: GNOME (Mutter), Weston ve protokolleri
-olmayan öteki bileşikleyiciler, Windows 10, web ve Android. Her platformun bunu nasıl yaptığı:
-[sınırlar](../../limits.tr.md#pencere-arka-planları).
+`WindowBackdrop.Blur`, bulanıklaştırabilen her platformdaki düz bulanıklıktır; `WindowBackdrop.Mica`, `Acrylic` ve `MicaAlt` Windows 11'in malzemeleridir (`Mica` uygulamanın ana penceresininki, `Acrylic` bir açılır pencerenin ya da panelinki, `MicaAlt` sekmeli bir pencereninki), `WindowBackdrop(material)` ise `WindowBackdropMaterial`'ın herhangi birini adlandırır, macOS'un NSVisualEffectView malzemeleri de aralarındadır (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Her platform ötekileri kendisinin en yakınına eşler. Pencere `transparent` olmalıdır: opak bir pencerenin kendi arka planı onu örteceğinden arka planı bırakılır (bir kez günlüğe yazılır).
+
+`LocalWindowBackdrop.current` içeriğe ne aldığını söyler: `isBlurred`, sistem pencerenin arkasını bulanıklaştırdıkça doğrudur; canlı izlenen bir durumdur (bileşikleyicinin bulanıklığı kapatılıp açıldıkça, Windows'un saydamlık efektleri, macOS'un Saydamlığı azalt ayarı), böylece içerik bir şey bulanıklaşmayan yerde kendi daha koyu tonunu çizebilir. Platformun bulanıklaştıramadığı yerde pencere yalnızca saydam kalır: GNOME (Mutter), Weston ve protokolleri olmayan öteki bileşikleyiciler, Windows 10, web ve Android. Her platformun bunu nasıl yaptığı: [sınırlar](../../limits.tr.md#pencere-arka-planları).
 
 <!-- example: kr/platform/backdrop.kr -->
 ```kotlin
@@ -122,22 +110,23 @@ import dev.kompozr.material3.*
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 
-// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
-// platform can't blur, a stronger tint of its own keeps its text readable.
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
 @Kompozable
-fun ApplicationScope.GlassPanel() {
+fun ApplicationScope.GlassNotes() {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Glass",
+        title = "Notes",
         transparent = true,
-        undecorated = true,
-        backdrop = WindowBackdrop.Blur.copy(cornerRadius = 12.dp),
-        state = rememberWindowState(size = DpSize(320.dp, 200.dp)),
+        backdrop = WindowBackdrop.Mica,
+        state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
     ) {
         val blurred = LocalWindowBackdrop.current.isBlurred
-        val tint = Color.White.copy(alpha = if (blurred) 0.2f else 0.85f)
-        Box(Modifier.fillMaxSize().background(tint, RoundedCornerShape(12.dp)).padding(16.dp)) {
-            Text(if (blurred) "Blurred behind" else "Just transparent")
+        val tint = Color.White.copy(alpha = if (blurred) 0.25f else 0.9f)
+        Column(Modifier.fillMaxSize().background(tint).padding(16.dp)) {
+            Text("Notes")
+            Text(if (blurred) "The desktop shows through, blurred" else "Just transparent here")
         }
     }
 }
@@ -146,44 +135,264 @@ fun ApplicationScope.GlassPanel() {
 <!-- example: rs/platform/backdrop.rs -->
 ```rust
 use kompoz::prelude::*;
-use std::sync::Arc;
 
-// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
-// platform can't blur, a stronger tint of its own keeps its text readable.
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
 #[kompozable]
-pub fn GlassPanel(app: ApplicationScope) {
+pub fn GlassNotes(app: ApplicationScope) {
     Window(
         on_close_request = { app.exit_application() },
-        title = "Glass".to_string(),
+        title = "Notes".to_string(),
         transparent = true,
-        undecorated = true,
-        backdrop = WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
-        state = remember_window_state(size = DpSize(320.dp(), 200.dp())),
+        backdrop = WindowBackdrop::Mica,
+        state = remember_window_state(size = DpSize(480.dp(), 320.dp())),
         content = {
             let blurred = LocalWindowBackdrop.current().is_blurred();
-            let tint = Color::White.copy(alpha = if blurred { 0.2 } else { 0.85 });
-            Box(
-                modifier = Modifier
-                    .fill_max_size()
-                    .background(tint, shape = Arc::new(RoundedCornerShape(12.dp())))
-                    .padding(16.dp()),
-                content = { Text(if blurred { "Blurred behind" } else { "Just transparent" }) },
+            let tint = Color::White.copy(alpha = if blurred { 0.25 } else { 0.9 });
+            Column(
+                modifier = Modifier.fill_max_size().background(tint).padding(16.dp()),
+                content = {
+                    Text("Notes");
+                    Text(if blurred { "The desktop shows through, blurred" } else { "Just transparent here" });
+                },
             );
         },
     );
 }
 ```
 
-Rust'taki adlar: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`;
-`WindowBackdrop(material = …, corner_radius = …)`; `.copy(corner_radius = …)`), `WindowBackdropMaterial`,
-`LocalWindowBackdrop` (bir `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). Kendi platformunuz
-`Platform::set_backdrop` ile bulanıklaştırır, bunu yapıp yapmadığını `Platform::backdrop_shown` ile söyler.
+Rust'taki adlar: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material = …)`; `.copy(material = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (bir `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). Kendi platformunuz `Platform::set_backdrop` ile bulanıklaştırır, bunu yapıp yapmadığını `Platform::backdrop_shown` ile söyler. Çerçevesiz bir pencerenin arka planı onun şeklini izler: yuvarlak köşelerini, gölgesi için ayrılan yeri ise hiçbir zaman (sonraki bölüm).
+
+### Kendi görünümünde bir pencere
+
+`Window(undecorated = true)` pencerenin sistem çerçevesi olmadan açılmasıdır: başlık çubuğunu uygulama kendisi çizer; Compose Desktop'ın `WindowDraggableArea`'sı (pencerenin `FrameWindowScope`'unda) bir alanın sürüklenince pencereyi taşımasını sağlar. KompozR'da bu alan tam bir başlık çubuğudur: çift tıklama, masaüstü başlık çubuğunda çift tıklamanın ne yapacağını nasıl söylüyorsa onu yapar (KDE'nin `kwinrc`'si, GNOME'un `action-double-click-titlebar`'ı, macOS'un Sistem Ayarları; hiçbiri bir şey söylemiyorsa ve Windows'ta pencereyi büyütür ya da eski boyutuna getirir); ikincil düğmeye basmak pencere yöneticisinin menüsünü orada açar (Wayland'ın `show_window_menu`'sü, X11'in `_GTK_SHOW_WINDOW_MENU`'sü, Windows'un sistem menüsü; macOS'ta yoktur). `resizable` olan (varsayılan budur) çerçevesiz bir pencere her pencere gibi kenarlarından boyutlandırılır: KompozR, Compose Desktop'ın `UndecoratedWindowResizer`'ı gibi kenarların içine, içeriğin üstüne 8 dp genişliğinde bir şerit koyar; her kenar ve köşe için sistemin boyutlandırma imleci gösterilir, boyutlandırmayı (yaslama ve döşemesiyle birlikte) pencere yöneticisi yapar. Şerit pencere serbestken vardır (büyütülmüş ya da tam ekranken yoktur). `Modifier.windowResizeHandle(edge)` (KompozR'a özgü) herhangi bir yerleşimi böyle bir tutamak yapar: köşede bir tutamak, içeriden çizilmiş bir çerçeve.
+
+`Modifier.windowCaptionButton(button)` (KompozR'a özgü) uygulamanın kendi başlık çubuğundaki bir düğmeyi işaretler: Windows'ta yeri sisteme başlık çubuğunun küçültme, büyütme ya da kapatma düğmesi olarak bildirilir; böylece işaretçi uygulamanın Büyüt düğmesinin üstünde durunca Windows 11 yaslama düzenlerini gösterir. Düğmenin üstüne gelme, basma ve tıklama yine uygulamanındır. Başka platformlarda bir şey değiştirmez.
+
+Saydam ve çerçevesiz bir pencerede `cornerRadius` köşeleri yuvarlar, `shadow` (Compose'un `Modifier.dropShadow`'daki `Shadow`'u) çevresine gölge koyar; ikisi de KompozR'a özgüdür ve pencere açılırken okunur. Gölge pencerenin dışındadır: Wayland'da ve X11'de KompozR pencerenin çevresinde gölgeye yer ayırır ve bileşiğe pencerenin geometrisini bu yer olmadan bildirir (`xdg_surface.set_window_geometry`, `_GTK_FRAME_EXTENTS`); böylece masaüstü pencerenin kendisini yerleştirir, yaslar ve döşer. Windows'ta bu yer pencerenin kendisinindir ve işaretçiyi geçirir. Girdi yuvarlak köşeleri izler: gölgeye ya da bir köşenin dışına yapılan tıklama arkadaki pencereye gider (Wayland'ın girdi bölgesi, X11'in girdi şekli, Windows'ta işaretçinin geçirilmesi). Boyutlandırma şeridi ise yerel pencereler kenarlarının hemen dışından boyutlandırıldığı gibi gölgenin 8 dp içine uzanır. macOS pencerenin gölgesini, pencerenin çizdiğinden (yuvarlak köşeleri de dahil) kendisi çizer: orada `shadow` gölgeyi yalnızca açar ya da kapatır. Büyütülmüş ya da tam ekran pencerenin gölge yeri, gölgesi yoktur, köşeleri düzdür. `shadow` verilmezse gölge yoktur. Opak ve çerçevesiz bir pencerede `cornerRadius`, Windows 11'den onun yuvarlak köşelerini (ve gölgesini) ister; yarıçap sistemin yarıçapıdır.
+
+Hepsini tek bir yarıçap biçimlendirir: içeriğin kırpılması, gölge, girdi ve arka planın bulanık bölgesi (Windows'ta DWM'nin köşeleri de) pencerenin `cornerRadius`'unu izler; pencere büyütülmüş ya da tam ekranken köşeler düzdür. Gölge yalnızca pencerenin dışına çizilir (`Modifier.dropShadowOutside`, KompozR'a özgü, CSS'in `box-shadow`'u gibi); böylece yarı saydam içeriği ya da camı hiçbir zaman koyulaştırmaz. Arka planı olan bir pencerede bulanık bölge, gölgenin yerinin içindeki pencerenin kendisidir; arka planı bütün pencereyi dolduran Windows 11'de, arka planla açılan bir pencerenin KompozR'ın ayırdığı yer yerine DWM'nin kendi gölgesi ve yuvarlak köşeleri olur.
+
+`frameStyle` (KompozR'a özgü) bunların hepsini tek bir değer olarak verir: `WindowFrameStyle(cornerRadius = 12.dp, shadow = WindowFrameStyle.defaultShadow(), backdrop = WindowBackdrop.None, resizeBand = true)` köşeleri yuvarlar, pencerenin çevresine yumuşak bir gölge koyar (16 dp, biraz aşağıda), arka planını belirler ve KompozR'ın boyutlandırma şeridini tutar (şerit olmadan pencereyi yalnızca uygulamanın kendi `Modifier.windowResizeHandle`'ları boyutlandırır). Verdiği her parça kendi parametresinin (`cornerRadius`, `shadow`, `backdrop`) üstüne geçer; vermediği bir parça (`null` bir `shadow`, 0 yarıçap, arka plan yok) parametreninkidir. Varsayılan olan `WindowFrameStyle.None` hiçbir şey vermez; sıradan bir pencere değişmez. Uygulamanın kendi görünümünde, cam bir pencere:
+
+<!-- example: kr/platform/glass_window.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+@Kompozable
+fun ApplicationScope.GlassWindow() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        undecorated = true,
+        transparent = true,
+        frameStyle = WindowFrameStyle(cornerRadius = 14.dp, backdrop = WindowBackdrop.Blur),
+        state = rememberWindowState(size = DpSize(420.dp, 280.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        Column(Modifier.fillMaxSize().background(Color.White.copy(alpha = if (blurred) 0.3f else 0.9f))) {
+            WindowDraggableArea(Modifier.fillMaxWidth().height(36.dp)) {
+                Text("Glass", Modifier.padding(start = 12.dp, top = 8.dp))
+            }
+            Text("Content", Modifier.padding(12.dp))
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/glass_window.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A glass window of the app's own look: no system frame; its corners rounded, a soft shadow round it and the blur
+// behind it as one frame style (one radius for all of them); its own title bar dragging it; resized from its edges.
+#[kompozable]
+pub fn GlassWindow(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        undecorated = true,
+        transparent = true,
+        frame_style = WindowFrameStyle(corner_radius = 14.dp(), backdrop = WindowBackdrop::Blur),
+        state = remember_window_state(size = DpSize(420.dp(), 280.dp())),
+        content = |scope: &FrameWindowScope| {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            Column(
+                modifier =
+                    Modifier.fill_max_size().background(Color::White.copy(alpha = if blurred { 0.3 } else { 0.9 })),
+                content = || {
+                    scope.WindowDraggableArea(
+                        modifier = Modifier.fill_max_width().height(36.dp()),
+                        content = || Text("Glass", modifier = Modifier.padding_sides(start = 12.dp(), top = 8.dp())),
+                    );
+                    Text("Content", modifier = Modifier.padding(12.dp()));
+                },
+            );
+        },
+    );
+}
+```
+
+Kendi başlık çubuğu ve yuvarlak köşeleriyle, parçaları tek tek parametreler olarak verilmiş pencere:
+
+<!-- example: kr/platform/title_bar.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+@Kompozable
+fun ApplicationScope.Studio() {
+    val state = rememberWindowState(size = DpSize(640.dp, 420.dp))
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Studio",
+        undecorated = true,
+        transparent = true,
+        cornerRadius = 12.dp,
+        shadow = Shadow(radius = 16.dp, alpha = 0.35f),
+        state = state,
+    ) {
+        Column(Modifier.fillMaxSize().background(Color.White)) {
+            TitleBar(state, onClose = ::exitApplication)
+            Text("Content", Modifier.padding(16.dp))
+        }
+    }
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+@Kompozable
+fun FrameWindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {
+    WindowDraggableArea(Modifier.fillMaxWidth().height(40.dp).background(Color(0xFFF3EDF7))) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Studio", Modifier.padding(start = 12.dp).weight(1f))
+            TextButton(
+                onClick = { state.isMinimized = true },
+                modifier = Modifier.windowCaptionButton(WindowButton.Minimize),
+            ) { Text("–") }
+            TextButton(
+                onClick = {
+                    state.placement = if (state.placement == WindowPlacement.Maximized) {
+                        WindowPlacement.Floating
+                    } else {
+                        WindowPlacement.Maximized
+                    }
+                },
+                modifier = Modifier.windowCaptionButton(WindowButton.Maximize),
+            ) { Text("□") }
+            TextButton(onClick = onClose, modifier = Modifier.windowCaptionButton(WindowButton.Close)) { Text("×") }
+        }
+    }
+}
+
+fun studioMain() = application { Studio() }
+```
+
+<!-- example: rs/platform/title_bar.rs -->
+```rust
+use kompoz::prelude::*;
+use std::process::ExitCode;
+use std::rc::Rc;
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+#[kompozable]
+pub fn Studio(app: ApplicationScope) {
+    let state = remember_window_state(size = DpSize(640.dp(), 420.dp()));
+    let close: Rc<dyn Fn()> = Rc::new(move || app.exit_application());
+    Window(
+        on_close_request = { close() },
+        title = "Studio".to_string(),
+        undecorated = true,
+        transparent = true,
+        corner_radius = 12.dp(),
+        shadow = Some(ShapeShadow(16.dp(), alpha = 0.35)),
+        state = state.clone(),
+        content = move |scope: &FrameWindowScope| {
+            Column(
+                modifier = Modifier.fill_max_size().background(Color::White),
+                content = || {
+                    TitleBar(scope.clone(), state.clone(), close.clone());
+                    Text("Content", modifier = Modifier.padding(16.dp()));
+                },
+            );
+        },
+    );
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+#[kompozable]
+pub fn TitleBar(scope: FrameWindowScope, state: WindowState, close: Rc<dyn Fn()>) {
+    scope.WindowDraggableArea(
+        modifier = Modifier.fill_max_width().height(40.dp()).background(Color(0xFFF3EDF7_i64)),
+        content = || {
+            Row(
+                modifier = Modifier.fill_max_size(),
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    Text("Studio", modifier = Modifier.padding_sides(start = 12.dp()).weight(1.0));
+                    let minimize = state.clone();
+                    TextButton(
+                        on_click = move || minimize.set_is_minimized(true),
+                        modifier = Modifier.window_caption_button(WindowButton::Minimize),
+                        content = || Text("–"),
+                    );
+                    let maximize = state.clone();
+                    TextButton(
+                        on_click = move || {
+                            maximize.set_placement(match maximize.placement() {
+                                WindowPlacement::Maximized => WindowPlacement::Floating,
+                                _ => WindowPlacement::Maximized,
+                            })
+                        },
+                        modifier = Modifier.window_caption_button(WindowButton::Maximize),
+                        content = || Text("□"),
+                    );
+                    let close = close.clone();
+                    TextButton(
+                        on_click = move || close(),
+                        modifier = Modifier.window_caption_button(WindowButton::Close),
+                        content = || Text("×"),
+                    );
+                },
+            );
+        },
+    );
+}
+
+pub fn main() -> ExitCode {
+    application(kompozable_lambda!(|app: &ApplicationScope| Studio(app.clone())))
+}
+```
 
 ## Farenin ayarları
 
 Çift tıklama, bir sürüklemenin başlaması ve metin imlecinin yanıp sönmesi, sistemin kendi uygulamalarındaki gibi sistemin ayarlarına uyar: çift dokunmanın süresi (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, `combinedClickable`'ın `onDoubleClick`'inin ve `detectTapGestures`'ın `onDoubleTap`'inin beklediği) sistemin çift tıklama süresidir, dokunma eşiği sürükleme eşiğidir. Windows `GetDoubleClickTime`'ı, sürükleme dikdörtgenini ve imlecin yanıp sönmesini okur; macOS `NSEvent.doubleClickInterval`'ı; Android ViewConfiguration'ını. Linux'ta her masaüstünün kendi yeri okunur ve değiştikçe izlenir: KDE Plasma'da kdeglobals'ın `[KDE]` grubu (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, Qt'nin KDE temasının okuduğu gibi, ayarlanmamış bir anahtar için onun varsayılanları), GNOME'da ve GTK masaüstlerinde ayarlar portalı üzerinden GSettings'in `org.gnome.desktop.peripherals.mouse`'u (`double-click`, `drag-threshold`) ve `org.gnome.desktop.interface`'i (`cursor-blink`, `cursor-blink-time`), X11'de de önce, GTK'nin okuduğu gibi XSETTINGS yöneticisinin `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` ve `Net/CursorBlinkTime`'ı. Hiçbiri bir şey söylemiyorsa çift tıklama süresi GTK'nin, GNOME'un, Qt'nin ve KDE'nin varsayılanı olan 400 ms'dir (Compose for Desktop sistem ne derse desin Android'in 300 ms'sini tutar). Webde sistemin bir değeri yoktur: Compose'un 300 ms'si.
 
 Girdi olayları pencere sisteminin kendi zamanını taşır, Compose'unkilerin bir olayın kendi zamanını aldığı gibi (AWT'nin `MouseEvent.when`'i, Android'in `eventTime`'ı): Linux'ta bileşikçinin ya da X sunucusunun. Bir dokunmatik yüzeyin dokunarak tıklamasını libinput bekletir (bir dokunuşun bırakılışı ancak dokun-sürükle süresi bitince, arkasından hemen sonraki dokunuşun basılışıyla gönderilir); dokunuşların yapıldığı zamanlarla çift dokunuş bir çift tıklamadır.
+
+Bir düğüm, işaretçi üstündeyken onu gizleyebilir: `Modifier.pointerHoverIcon(PointerIcon.Hidden)` (KompozR'a özgü; Compose'ta böyle bir simge yoktur). Örneğin tam ekran bir videonun denetimleri birkaç saniye hareketsizlikten sonra gizlenir, işaretçi de onlarla birlikte; bir sonraki harekette varsayılan simge geri gelir. İşaretçiyi yalnızca o düğümün alanı, o pencerede gizler: Wayland'da yüzeysiz `wl_pointer.set_cursor` (cursor-shape-v1 olsun olmasın), X11'de pencerenin kendine ait boş bir imleç (XFixes'in her yerde gizlemesi değil), Windows'ta `SetCursor(NULL)`, macOS'ta boş bir `NSCursor` (sayılan `NSCursor.hide` değil), webde CSS'in `cursor: none`'ı, Android'de `PointerIcon.TYPE_NULL`.
 
 ## Uygulamanın kimliği
 
@@ -1975,6 +2184,99 @@ pub fn PdfPages(path: String) {
 ```
 
 Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle modülü, `:kompoz-pdf`; parola Android 15 ister); Linux'ta, Windows'ta ve macOS'te uygulama çalışırken yüklenen, hiç bağlanmayan bir PDF motoru — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`; sistemin ya da uygulamanın programının yanındaki kendi kopyası; `KOMPOZ_PDFIUM_LIBRARY` bir dosya adı verir), yoksa Poppler'ın GLib API'si (cairo ile `libpoppler-glib.so.8`: Debian ve Ubuntu'da `libpoppler-glib8`, Fedora ve Arch'ta `poppler-glib`). Hangisinin çizdiğini `currentPdfEngine()` söyler; hiçbiri yoksa `PdfRenderer.open` `PdfError.Unsupported` ile başarısız olur ve nedenini `pdfUnavailableReason()` söyler. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` birini seçer. Web'de motor yok: pdf.js tarayıcınınki olurdu, o da çevrim dışı yok. Sizin bir motorunuz (MuPDF, bir testinki) `setPdfBackend`'e verilen bir `PdfBackend`'dir. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+
+## Ses etiketleri
+
+`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, dosya ucuzca söylüyorsa `durationMs`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır.
+
+Bir alanın ayarlayıcısı (`tags.title = "…"`, kaldırmak için `null`), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (kendi türündeki resimlerin yerine), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` ve `removeRaw(key)` etiketleri bellekte değiştirir; `save(path)` onları yazar. Bir kaydetme yalnızca dosya okunduğundan beri değişeni yazar: başka her etiket, çerçeve, atom ve yorum — bu kütüphanenin bilmedikleri de — ve ses bayt bayt aynı kalır. Yeni etiketler dosyanın dolgusuna sığıyorsa (FLAC'ın PADDING bloğu, ID3v2'nin dolgusu, MP4'ün `free` atomları, bir Ogg yorum başlığının dolgusu) yerinde yazılır (`SaveOutcome.InPlace`): yalnızca o baytlar. Sığmıyorsa `save(path)` yeni dosyanın tamamını eskisinin yanına yazar, eşitler, ona eskisinin izinlerini verir ve onu eskisinin üzerine yeniden adlandırır (`SaveOutcome.Replaced`): bir kesinti eski dosyayı bütün bırakır. Büyüyen bir dosya yeni dolgu alır; böylece sonraki düzenlemeleri yerinde yapılır.
+
+<!-- example: kr/platform/audio_tags.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.tags.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+fun trackLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return "Can't read it: ${read.exceptionOrNull()}"
+    val tags = read.getOrThrow()
+    val title = tags.title ?: "Untitled"
+    val artist = tags.artist ?: "Unknown artist"
+    return "$title — $artist (${tags.durationMs ?: 0} ms)"
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
+    val tags = AudioTags.read(path).getOrThrow()
+    tags.title = title
+    tags.setPicture(Picture.frontCover(cover))
+    return tags.save(path).getOrThrow()
+}
+
+@Kompozable
+fun TrackRow(path: String, cover: ByteArray) {
+    var line by remember(path) { mutableStateOf(trackLine(path)) }
+    Column {
+        Text(line)
+        Button(onClick = {
+            retag(path, "Yeni başlık", cover)
+            line = trackLine(path)
+        }) { Text("Retitle") }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_tags.rs -->
+```rust
+use kompoz::audio_tags::Picture;
+use kompoz::prelude::*;
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+pub fn track_line(path: &str) -> String {
+    let tags = match AudioTags::read(path) {
+        Ok(tags) => tags,
+        Err(e) => return format!("Can't read it: {e}"),
+    };
+    let title = tags.title().unwrap_or_else(|| "Untitled".into());
+    let artist = tags.artist().unwrap_or_else(|| "Unknown artist".into());
+    format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
+    let mut tags = AudioTags::read(path)?;
+    tags.set_title(Some(title.to_string()));
+    tags.set_picture(Picture::front_cover(cover));
+    tags.save(path)
+}
+
+#[kompozable]
+pub fn TrackRow(path: String, cover: Vec<u8>) {
+    let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    Column(
+        content = {
+            Text(line.clone());
+            Button(
+                on_click = {
+                    retag(&path, "Yeni başlık", cover.clone()).expect("saved");
+                    line = track_line(&path);
+                },
+                content = { Text("Retitle") },
+            );
+        },
+    );
+}
+```
+
+Okumak ve kaydetmek dosyanın G/Ç'sini çağrıldıkları yerde yapar: bir oynatıcı onları arayüz iş parçacığının dışında çağırır (`withContext(Dispatchers.IO)`); örnek kısa kalsın diye bunu yapmıyor. Kotlin'de `Picture`, `dev.kompozr.audio.tags` içe aktarıldığında etiketlerinkidir; ön tanımlı olan Compose'unkidir (Rust'ta: `kompoz::audio_tags::Picture`).
+
+Android'de Depolama Erişim Çerçevesi'yle seçilen bir belgenin yerine yeni bir dosya konamaz: onu `contentResolver.openFileDescriptor(uri, "rw")` ile açıp `fd`'sini `readFd(fd)`'ye ve `saveFd(fd)`'ye verin (Rust'ta: okumaya ve yazmaya açık her dosya üzerinde `save_to`, `save_fd`); tanımlayıcı açık ve sizin kalır. Açık bir dosya üzerinde hiçbir şey yeniden adlandırılmaz; bu yüzden etiketleri büyüten bir kaydetme her biçimin izin verdiği en güvenli yolu izler. Etiketler sesin ardındaysa ya da oraya konabiliyorsa (bir MP3'ün APEv2'si ve ID3v1'i, bir WAV'ın ya da AIFF'in parçası, bir MP4'ün `moov`'u — yenisi sona eklenir, eskisi tek bir 4 baytlık yazmayla `free` atomu yapılır) sesin baytlarına hiç yazılmaz (`SaveOutcome.Resized`): bir kesinti bir MP4'ü, WAV'ı ya da AIFF'i eski ya da yeni etiketleriyle bütün ve çalınabilir bırakır. Etiketlerin sesin önünde kalması gerekiyorsa (bir FLAC'ın üst verisi, bir MP3'ün ID3v2 etiketi, bir Ogg dosyasının yorum başlığı) ses sonundan geriye doğru 1 MiB'lık parçalarla sona doğru taşınır, eşitlenir, yeni etiketler ancak ondan sonra yazılır (`SaveOutcome.Shifted`): taşınırken gelen bir kesinti eski etiketleri ve sesin her baytını dosyada bırakır, büyüme kadar uzun bir kesimi iki kez — yeniden kaydetmekle kurtarılır, ama o zamana dek o noktadan sonrası temiz çalmayabilir. Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free` atomu olarak, yenisini sonda tutar; bir yol üzerinden kaydetme onu sıkı yazar, parça konumları (`stco`, `co64`) onunla birlikte kayar. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
 
 ## Android: etkinlik olmadan ve yeniden yapılan bir etkinlik
 

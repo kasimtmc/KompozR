@@ -131,6 +131,32 @@ kompoz! {
         for (e in state.entries) e.setValue(e.value + 41)
         return "$m $old $was $now $text $sum ${state["x"]} ${readsEntry(first)} ${first == m.entries.first()}"
     }
+
+    // ---- (stage 20) Java's ArrayList constructors: empty, of a capacity, a copy of a collection ----
+
+    fun arrayLists(names: List<String>): String {
+        val empty = ArrayList<String>()
+        empty.add("a")
+        val typed: ArrayList<Int> = ArrayList()
+        typed.add(1)
+        val sized = ArrayList<String>(16)
+        sized.add("b")
+        val copy = ArrayList(names)
+        copy.add("c")
+        val again = ArrayList(copy)
+        again.removeAt(0)
+        val ofSet = ArrayList(setOf(3, 4, 3))
+        val made = arrayListOf(1, 2)
+        made.addAll(ofSet)
+        return "$empty $typed $sized $copy $again $ofSet $made ${names.size} ${copy == again}"
+    }
+
+    fun negativeCapacity(): String =
+        try {
+            ArrayList<Int>(-1).size.toString()
+        } catch (e: IllegalArgumentException) {
+            "IllegalArgumentException: ${e.message}"
+        }
 }
 
 fn mutable_maps_views_are_live() {
@@ -166,6 +192,14 @@ fn mutable_entries_write_through() {
     assert_eq!(mutable_entries(), "{a=8, b=25} 11 20 8 a=8 33 42 a8 true");
 }
 
+fn array_list_constructors() {
+    // (a copy: changing it leaves the list it was made of as it was)
+    let names = kompoz::runtime::kt::mutable_list_of(["x".to_string(), "y".to_string()]);
+    assert_eq!(array_lists(names.clone()), "[a] [1] [b] [x, y, c] [y, c] [3, 4] [1, 2, 3, 4] 2 false");
+    assert_eq!(names.to_vec(), vec!["x".to_string(), "y".to_string()]);
+    assert_eq!(negative_capacity(), "IllegalArgumentException: Illegal Capacity: -1");
+}
+
 fn map_entries_by_kotlins_names() {
     assert_eq!(entries(), "x1y2xy3x1y2z3z3");
 }
@@ -177,5 +211,6 @@ fn main() {
         ("extensions_kinds_and_mutable_collections", extensions_kinds_and_mutable_collections),
         ("map_entries_by_kotlins_names", map_entries_by_kotlins_names),
         ("mutable_entries_write_through", mutable_entries_write_through),
+        ("array_list_constructors", array_list_constructors),
     ]);
 }

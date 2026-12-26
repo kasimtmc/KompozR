@@ -84,6 +84,46 @@ pub fn cursor(icon: PointerIcon) -> Retained<NSCursor> {
         PointerIcon::ResizeHorizontal => NSCursor::resizeLeftRightCursor(),
         PointerIcon::ResizeVertical => NSCursor::resizeUpDownCursor(),
         PointerIcon::NotAllowed => NSCursor::operationNotAllowedCursor(),
+        PointerIcon::Resize(edge) => resize_cursor(edge),
+        PointerIcon::Hidden => empty_cursor(),
+    }
+}
+
+/// (stage 20) A cursor showing nothing (an empty 1 by 1 point image), set as the view's while the pointer is over
+/// what asks for none: the pointer hidden over the window alone (not `NSCursor.hide`'s counted hiding everywhere).
+fn empty_cursor() -> Retained<NSCursor> {
+    let image = NSImage::initWithSize(NSImage::alloc(), NSSize::new(1.0, 1.0));
+    NSCursor::initWithImage_hotSpot(NSCursor::alloc(), &image, objc2_foundation::NSPoint::new(0.0, 0.0))
+}
+
+/// (stage 20) The cursor for resizing a window's frame from `edge`: macOS 15's frame resize cursor for that position
+/// (outward and inward), else the older side cursors (a corner: the crosshair AppKit had for it before).
+#[allow(deprecated)]
+fn resize_cursor(edge: kompoz_ui::window::ResizeEdge) -> Retained<NSCursor> {
+    use kompoz_ui::window::ResizeEdge as E;
+    use objc2_app_kit::{NSCursorFrameResizeDirections, NSCursorFrameResizePosition as P};
+    let position = match edge {
+        E::Top => P::Top,
+        E::Bottom => P::Bottom,
+        E::Left => P::Left,
+        E::Right => P::Right,
+        E::TopLeft => P::TopLeft,
+        E::TopRight => P::TopRight,
+        E::BottomLeft => P::BottomLeft,
+        E::BottomRight => P::BottomRight,
+    };
+    // (macOS 15's frame resize cursors; before it, the side's cursors and a crosshair at the corners)
+    // SAFETY: `respondsToSelector:` asked of the NSCursor class, a selector and a BOOL.
+    let modern: bool = unsafe {
+        objc2::msg_send![objc2::class!(NSCursor), respondsToSelector: objc2::sel!(frameResizeCursorFromPosition:inDirections:)]
+    };
+    if modern {
+        return NSCursor::frameResizeCursorFromPosition_inDirections(position, NSCursorFrameResizeDirections::All);
+    }
+    match edge {
+        E::Left | E::Right => NSCursor::resizeLeftRightCursor(),
+        E::Top | E::Bottom => NSCursor::resizeUpDownCursor(),
+        _ => NSCursor::crosshairCursor(),
     }
 }
 

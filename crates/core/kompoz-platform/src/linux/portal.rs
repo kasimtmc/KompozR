@@ -1,7 +1,8 @@
 //! The desktop's settings through the XDG settings portal (`org.freedesktop.portal.Settings`,
 //! which GNOME and KDE fill in): the accent color (`org.freedesktop.appearance` `accent-color`, `(ddd)`), the light
 //! or dark preference (`color-scheme`, `u`: 0 none, 1 dark, 2 light), GNOME's window buttons
-//! (`org.gnome.desktop.wm.preferences` `button-layout`, `s`), and the system's text size
+//! (`org.gnome.desktop.wm.preferences` `button-layout`, `s`; stage 20: what a title bar's double click does,
+//! `action-double-click-titlebar`, `s`), and the system's text size
 //! (`org.gnome.desktop.interface` `text-scaling-factor`, `d`: the font scale), GNOME's clock (`clock-format`,
 //! `s`: `24h` or `12h`), and (stage 20) the mouse's settings GSettings keeps
 //! (`org.gnome.desktop.peripherals.mouse` `double-click` and `drag-threshold`, `i`;
@@ -31,6 +32,7 @@ const ACCENT: &str = "accent-color";
 const SCHEME: &str = "color-scheme";
 const WM: &str = "org.gnome.desktop.wm.preferences";
 const LAYOUT: &str = "button-layout";
+const DOUBLE_CLICK_TITLEBAR: &str = "action-double-click-titlebar";
 const INTERFACE: &str = "org.gnome.desktop.interface";
 const TEXT_SCALE: &str = "text-scaling-factor";
 const CURSOR_BLINK: &str = "cursor-blink";
@@ -52,6 +54,9 @@ pub struct Settings {
     pub dark: Option<bool>,
     /// The window buttons' layout as GNOME writes it ("appmenu:close": those before the colon on the left).
     pub button_layout: Option<String>,
+    /// (stage 20) What a title bar's double click does, as GNOME writes it (`toggle-maximize`, `minimize`, `menu`,
+    /// `none`…).
+    pub titlebar_double_click: Option<String>,
     /// The system's text size (1: as designed).
     pub text_scaling_factor: Option<f32>,
     /// (stage 20) The mouse's settings GSettings keeps.
@@ -167,6 +172,7 @@ fn run(shared: &Shared, mut bus: Connection, stop: &OwnedFd) {
     }
     read_now(shared, &mut bus, APPEARANCE, SCHEME);
     read_now(shared, &mut bus, WM, LAYOUT);
+    read_now(shared, &mut bus, WM, DOUBLE_CLICK_TITLEBAR);
     read_now(shared, &mut bus, INTERFACE, TEXT_SCALE);
     for (namespace, key) in
         [(MOUSE, DOUBLE_CLICK), (MOUSE, DRAG_THRESHOLD), (INTERFACE, CURSOR_BLINK), (INTERFACE, CURSOR_BLINK_TIME)]
@@ -227,6 +233,10 @@ fn take(shared: &Shared, namespace: &str, key: &str, value: &Value) {
         },
         (WM, LAYOUT) => match value.as_str() {
             Some(layout) => settings.button_layout = Some(layout.to_string()),
+            None => return,
+        },
+        (WM, DOUBLE_CLICK_TITLEBAR) => match value.as_str() {
+            Some(action) => settings.titlebar_double_click = Some(action.to_string()),
             None => return,
         },
         (INTERFACE, TEXT_SCALE) => match value.as_f64() {

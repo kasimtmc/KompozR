@@ -144,6 +144,9 @@ pub struct WindowState {
     container: RefCell<Option<Retained<NSView>>>,
     effect: RefCell<Option<Retained<NSVisualEffectView>>>,
     backdrop: Cell<WindowBackdrop>,
+    /// (stage 20) An undecorated transparent window's rounded corners' radius, points (`WindowSpec::corner_radius`,
+    /// KompozR's dp): its backdrop's corners too.
+    corner_radius: Cell<f32>,
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to); where it is to go once
     /// out of full screen (AppKit leaves it by an animation); a resize by the mouse from an edge under way (the edge,
     /// the frame and the pointer on the screen at its press).
@@ -203,6 +206,7 @@ impl WindowState {
             container: RefCell::new(None),
             effect: RefCell::new(None),
             backdrop: Cell::new(WindowBackdrop::None),
+            corner_radius: Cell::new(0.0),
             #[cfg(feature = "picture-in-picture")]
             pip: RefCell::new(None),
             #[cfg(feature = "picture-in-picture")]
@@ -765,9 +769,9 @@ impl WindowState {
 
     /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`) as AppKit shows it: an
     /// NSVisualEffectView under the app's view (behind-window blending, always active: a blur of what is behind the
-    /// window, tinted by its material, as the system's own sidebars and HUDs are), its corners rounded by its radius
-    /// (points: KompozR's dp) while the window floats, square while it is zoomed or full screen; the window's shadow
-    /// fitted to it. None asked: the view taken away, the window just transparent.
+    /// window, tinted by its material, as the system's own sidebars and HUDs are): all of a titled window's content,
+    /// an undecorated one's corners rounded by the window's own radius (`Window(cornerRadius)`, points: KompozR's dp)
+    /// while it floats, square while it is zoomed or full screen; the window's shadow fitted to it. None asked: the view taken away, the window just transparent.
     pub fn apply_backdrop(&self) {
         let (Some(container), Some(view)) = (self.container.borrow().clone(), self.view()) else { return };
         let backdrop = self.backdrop.get();
@@ -797,8 +801,7 @@ impl WindowState {
             })
             .clone();
         effect.setMaterial(NSVisualEffectMaterial(crate::app::backdrop::ns_visual_effect_material(material)));
-        let radius =
-            if self.placement.get() == WindowPlacement::Floating { backdrop.corner_radius.0.max(0.0) } else { 0.0 };
+        let radius = if self.placement.get() == WindowPlacement::Floating { self.corner_radius.get() } else { 0.0 };
         if let Some(layer) = effect.layer() {
             layer.setCornerRadius(radius as f64);
             layer.setMasksToBounds(radius > 0.0);
@@ -1289,6 +1292,15 @@ impl PlatformCallbacks for MacCallbacks {
     }
 }
 
+/// (stage 20) A title bar's double click's action from `AppleActionOnDoubleClick`'s value (none: never set, Zoom).
+fn caption_double_click_of(value: Option<&str>) -> Option<WindowAction> {
+    match value {
+        Some("Minimize") => Some(WindowAction::Minimize),
+        Some("None") => None,
+        _ => Some(WindowAction::ToggleMaximize), // ("Maximize", "Fill", or none)
+    }
+}
+
 impl Platform for MacWindow {
     fn option(&self, name: &str) -> Option<String> {
         kompoz_runtime::environment::var(name)
@@ -1360,6 +1372,11 @@ impl Platform for MacWindow {
             window.setOpaque(false);
             window.setBackgroundColor(Some(&NSColor::clearColor()));
         }
+        // (stage 20) An undecorated transparent window's shadow is macOS's own, of what the window paints (its
+        // rounded corners too): there with `shadow`, none without it.
+        if spec.undecorated && spec.transparent && spec.popup.is_none() {
+            window.setHasShadow(spec.shadow.is_some());
+        }
         if spec.always_on_top {
             window.setLevel(NSFloatingWindowLevel);
         }
@@ -1396,6 +1413,7 @@ impl Platform for MacWindow {
         }
         state.frame_changed(&view);
         state.backdrop.set(spec.backdrop);
+        state.corner_radius.set(if spec.undecorated && spec.transparent { spec.corner_radius.0.max(0.0) } else { 0.0 });
         state.effect.borrow_mut().take();
         state.apply_backdrop();
         state.refresh_rate.set(services::refresh_rate(window.screen().as_deref()));
@@ -1518,6 +1536,7 @@ impl Platform for MacWindow {
             language: preferred_language().unwrap_or_default(),
             // (The system's title bar: AppKit draws it.)
             title_bar: None,
+            shadow_margin: [0; 4], // (the system draws the shadow: `WindowSpec::shadow`)
         }
     }
 
@@ -1686,7 +1705,16 @@ impl Platform for MacWindow {
             WindowAction::ToggleMaximize => window.zoom(None),
             WindowAction::Close => self.state.push(Event::CloseRequest),
             WindowAction::Menu => {}
+            WindowAction::CaptionDoubleClick => {} // (the core's: what the system's settings say)
         }
+    }
+
+    /// (stage 20) What a double click on a title bar does as System Settings say (Desktop & Dock's "Double-click a
+    /// window's title bar to": `AppleActionOnDoubleClick`, Zoom by default; "Do Nothing" none).
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        let defaults = objc2_foundation::NSUserDefaults::standardUserDefaults();
+        let action = defaults.stringForKey(&NSString::from_str("AppleActionOnDoubleClick")).map(|s| s.to_string());
+        caption_double_click_of(action.as_deref())
     }
 
     /// Its frame's top left to `x`, `y` points of the desktop's space (from the first screen's top left, down: AWT's
@@ -1794,5 +1822,19 @@ impl Platform for MacWindow {
         let v = self.screen()?.visibleFrame();
         let top = services::primary_screen_height(self.shared.mtm) - (v.origin.y + v.size.height);
         Some((v.origin.x.round() as i32, top.round() as i32, v.size.width.round() as i32, v.size.height.round() as i32))
+    }
+}
+
+#[cfg(test)]
+mod caption_double_click_tests {
+    use super::*;
+
+    #[test]
+    fn a_title_bars_double_click_does_what_system_settings_say() {
+        assert_eq!(caption_double_click_of(None), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Maximize")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Fill")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Minimize")), Some(WindowAction::Minimize));
+        assert_eq!(caption_double_click_of(Some("None")), None);
     }
 }

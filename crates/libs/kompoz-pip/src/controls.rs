@@ -134,13 +134,10 @@ pub fn pip_media_controls(overlay: &PipOverlay, session: Option<&ActiveMediaStat
     controls
 }
 
-/// The cursor over an edge or a corner.
+/// The cursor over an edge or a corner: the system's resize cursor for it (stage 20: the corners' diagonal ones,
+/// no longer the move cursor).
 fn edge_icon(edge: ResizeEdge) -> PointerIcon {
-    match edge {
-        ResizeEdge::Left | ResizeEdge::Right => PointerIcon::ResizeHorizontal,
-        ResizeEdge::Top | ResizeEdge::Bottom => PointerIcon::ResizeVertical,
-        _ => PointerIcon::Move,
-    }
+    PointerIcon::Resize(edge)
 }
 
 /// A round button of the controls: `icon`, said as `label`.

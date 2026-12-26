@@ -204,6 +204,9 @@ pub use kompoz_mime as mime;
 pub use kompoz_pdf as pdf;
 #[cfg(feature = "textviewer")]
 pub use kompoz_textviewer as textviewer;
+// (stage 20: a music file's tags read and written — FLAC, MP3, MP4, Ogg Vorbis and Opus, WAV, AIFF)
+#[cfg(feature = "audio-tags")]
+pub use kompoz_audio_tags as audio_tags;
 // (stage 20: hyphenation patterns, what Hyphens.Auto hyphenates with where the platform has none)
 #[cfg(feature = "hyphenation-patterns")]
 pub use kompoz_hyphenation_patterns as hyphenation_patterns;
@@ -679,6 +682,10 @@ pub mod prelude {
         SyntaxLanguage, TextDocument, TextMatch, TextViewer, TextViewerColors, TextViewerDefaults, TextViewerState,
         remember_text_viewer_state, remember_text_viewer_state_of,
     };
+    // (stage 20: a music file's tags; its `Picture` and `AudioFormat` named by their path, `audio_tags::Picture` —
+    // the prelude's are the UI's and the audio's)
+    #[cfg(feature = "audio-tags")]
+    pub use kompoz_audio_tags::{AudioTags, PictureType, ReplayGain, SaveOutcome, TagError, TagKey};
     // (stage 17: dev.nucleusframework.mediaplayer — rememberVideoPlayerState, VideoPlayerSurface, MediaItem,
     // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
     // prelude's the animations' as before — the Kotlin syntax names the player's by its path, or by the file's import
@@ -869,6 +876,8 @@ pub mod prelude {
     // (stage 20) KompozR's own: a transparent window's backdrop (frosted glass, the platforms' materials) and what the
     // content reads of it
     pub use kompoz_ui::window::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
+    // (stage 20) KompozR's own: an undecorated window's own frame (rounded corners, shadow, backdrop, resize band)
+    pub use kompoz_ui::window::WindowFrameStyle;
     // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
     // kompoz-haptics)
     #[cfg(feature = "haptics")]

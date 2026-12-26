@@ -8,22 +8,23 @@ import dev.kompozr.material3.*
 import dev.kompozr.runtime.*
 import dev.kompozr.ui.*
 
-// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
-// platform can't blur, a stronger tint of its own keeps its text readable.
+// Frosted glass behind a normal window: the system's title bar and frame kept, the system blurring what is behind
+// the window's content (Mica on Windows 11, a blur on KDE Plasma and macOS); where it can't, a stronger tint of its
+// own keeps the text readable.
 @Kompozable
-fun ApplicationScope.GlassPanel() {
+fun ApplicationScope.GlassNotes() {
     Window(
         onCloseRequest = ::exitApplication,
-        title = "Glass",
+        title = "Notes",
         transparent = true,
-        undecorated = true,
-        backdrop = WindowBackdrop.Blur.copy(cornerRadius = 12.dp),
-        state = rememberWindowState(size = DpSize(320.dp, 200.dp)),
+        backdrop = WindowBackdrop.Mica,
+        state = rememberWindowState(size = DpSize(480.dp, 320.dp)),
     ) {
         val blurred = LocalWindowBackdrop.current.isBlurred
-        val tint = Color.White.copy(alpha = if (blurred) 0.2f else 0.85f)
-        Box(Modifier.fillMaxSize().background(tint, RoundedCornerShape(12.dp)).padding(16.dp)) {
-            Text(if (blurred) "Blurred behind" else "Just transparent")
+        val tint = Color.White.copy(alpha = if (blurred) 0.25f else 0.9f)
+        Column(Modifier.fillMaxSize().background(tint).padding(16.dp)) {
+            Text("Notes")
+            Text(if (blurred) "The desktop shows through, blurred" else "Just transparent here")
         }
     }
 }

@@ -1,7 +1,7 @@
 //! The platform-services part: windows, a tray icon and a notification; a window's backdrop; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
 //! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
-//! test's own); the WebView;
+//! test's own); a music file's tags (a sample copied into the test's folder); the WebView;
 //! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
@@ -15,6 +15,7 @@ use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
 use kompoz::ui::input::PointerType;
 use kompoz::ui::platform::PlatformCallbacks;
+use kompoz::ui::window::WindowAction;
 use kompoz::webview::engine::{EngineContext, EngineEvents, PointerKind, WebEngine, set_web_engine_factory};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -25,6 +26,8 @@ mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kr/platform/windows.kr");
     kompoz_file!("kr/platform/backdrop.kr");
+    kompoz_file!("kr/platform/glass_window.kr");
+    kompoz_file!("kr/platform/title_bar.kr");
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
     kompoz_file!("kr/platform/single_instance.kr");
@@ -44,6 +47,7 @@ mod kotlin {
     kompoz_file!("kr/platform/file_types.kr");
     kompoz_file!("kr/platform/text_viewer.kr");
     kompoz_file!("kr/platform/pdf_pages.kr");
+    kompoz_file!("kr/platform/audio_tags.kr");
     kompoz_file!("kr/platform/webview.kr");
     kompoz_file!("kr/platform/video.kr");
     kompoz_file!("kr/platform/media_engine.kr");
@@ -53,6 +57,8 @@ mod kotlin {
     kompoz_file!("kr/platform/desktop_services.kr");
 }
 
+#[path = "../rs/platform/audio_tags.rs"]
+mod audio_tags;
 #[path = "../rs/platform/audio_track.rs"]
 mod audio_track;
 #[path = "../rs/platform/authentication.rs"]
@@ -75,6 +81,8 @@ mod dragdrop;
 mod file_types;
 #[path = "../rs/platform/files.rs"]
 mod files;
+#[path = "../rs/platform/glass_window.rs"]
+mod glass_window;
 #[path = "../rs/platform/gpu_backend.rs"]
 mod gpu_backend;
 #[path = "../rs/platform/haptics.rs"]
@@ -103,6 +111,8 @@ mod software_decoders;
 mod storage_volumes;
 #[path = "../rs/platform/text_viewer.rs"]
 mod text_viewer;
+#[path = "../rs/platform/title_bar.rs"]
+mod title_bar;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/webview.rs"]
@@ -150,17 +160,18 @@ fn messenger(kotlin: bool) {
     let _: fn() -> std::process::ExitCode = windows::main;
 }
 
-fn windows_kotlin() {
-    messenger(true);
-}
-fn windows_rust() {
-    messenger(false);
+/// A platform of the test's: the window actions asked of it.
+#[derive(Default)]
+struct WindowActions(RefCell<Vec<WindowAction>>);
+
+impl PlatformCallbacks for WindowActions {
+    fn window_action(&self, action: WindowAction, _: Offset) {
+        self.0.borrow_mut().push(action);
+    }
 }
 
-/// (stage 20) The glass panel's window: transparent, undecorated, its backdrop a blur with 12 dp corners; closing it
-/// ends the app.
-fn glass_panel(kotlin: bool) {
-    use kotlin::ApplicationScopeGlassPanelExt;
+fn studio(kotlin: bool) {
+    use kotlin::ApplicationScopeStudioExt;
     let exited = Rc::new(Cell::new(false));
     let app = {
         let exited = exited.clone();
@@ -169,28 +180,127 @@ fn glass_panel(kotlin: bool) {
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
             if kotlin {
-                app.GlassPanel();
+                app.Studio();
             } else {
-                backdrop::GlassPanel(app.clone());
+                title_bar::Studio(app.clone());
             }
         }),
-        IntSize::new(400, 400),
+        IntSize::new(640, 420),
+    );
+    let window = rule.host().window_registry().windows()[0].clone();
+    let p = window.properties();
+    assert!(p.undecorated && p.transparent && p.resizable);
+    assert_eq!(p.corner_radius, 12.dp());
+    assert_eq!(p.shadow.as_ref().map(|s| (s.radius, s.alpha)), Some((16.dp(), 0.35)));
+    // Its content in a host of its own, the window's platform the test's.
+    let content = window.content();
+    let scope = FrameWindowScope::new(KompozWindow::new(&window));
+    let inside = KompozTestRule::with_viewport(kompozable_lambda!(move || content(&scope)), IntSize::new(640, 420));
+    let actions = Rc::new(WindowActions::default());
+    inside.host().set_callbacks(actions.clone());
+    inside.wait_for_idle();
+    inside.on_node_with_text("Studio").assert_exists();
+    // The bar double-clicked: the title bar's double click; its Maximize: the window maximized; Close: the app ends.
+    inside.on_node_with_text("Studio").perform_mouse_input(|m| m.double_click());
+    inside.wait_for_idle();
+    assert_eq!(actions.0.take(), [WindowAction::CaptionDoubleClick]);
+    inside.main_clock().advance_time_by(500);
+    inside.on_node_with_text("□").perform_click();
+    inside.wait_for_idle();
+    assert_eq!(window.state().placement(), WindowPlacement::Maximized);
+    inside.on_node_with_text("×").perform_click();
+    inside.wait_for_idle();
+    assert!(exited.get());
+    let _: fn() -> std::process::ExitCode = title_bar::main;
+}
+
+fn title_bar_kotlin() {
+    studio(true);
+}
+fn title_bar_rust() {
+    studio(false);
+}
+
+fn windows_kotlin() {
+    messenger(true);
+}
+fn windows_rust() {
+    messenger(false);
+}
+
+/// (stage 20) The glass notes' window: decorated (the system's title bar kept), transparent, its backdrop Mica, no
+/// shape of its own; closing it ends the app.
+fn glass_notes(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassNotesExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassNotes();
+            } else {
+                backdrop::GlassNotes(app.clone());
+            }
+        }),
+        IntSize::new(500, 400),
+    );
+    let registry = rule.host().window_registry().clone();
+    let window = registry.windows()[0].clone();
+    assert_eq!(window.title(), "Notes");
+    let properties = window.properties();
+    assert!(properties.transparent && !properties.undecorated, "transparent, the system's frame kept");
+    assert_eq!(properties.backdrop, WindowBackdrop::Mica);
+    assert_eq!((properties.corner_radius, properties.shadow.is_none()), (0.dp(), true));
+    window.close_requested();
+    assert!(exited.get());
+}
+
+/// (stage 20) The glass window: undecorated, transparent, its frame style giving its 14 dp corners, the default soft
+/// shadow, a blur behind it and KompozR's resize band; its own title bar (a draggable area); closing it ends the app.
+fn glass_window(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassWindowExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassWindow();
+            } else {
+                glass_window::GlassWindow(app.clone());
+            }
+        }),
+        IntSize::new(500, 400),
     );
     let registry = rule.host().window_registry().clone();
     let window = registry.windows()[0].clone();
     assert_eq!(window.title(), "Glass");
     let properties = window.properties();
     assert!(properties.transparent && properties.undecorated);
-    assert_eq!(properties.backdrop, WindowBackdrop { corner_radius: 12.dp(), ..WindowBackdrop::Blur });
+    assert_eq!(properties.corner_radius, 14.dp());
+    assert_eq!(properties.backdrop, WindowBackdrop::Blur);
+    assert_eq!(properties.shadow, Some(WindowFrameStyle::default_shadow()));
+    assert!(properties.resize_band);
     window.close_requested();
     assert!(exited.get());
 }
 
 fn backdrop_kotlin() {
-    glass_panel(true);
+    glass_notes(true);
 }
 fn backdrop_rust() {
-    glass_panel(false);
+    glass_notes(false);
+}
+fn glass_window_kotlin() {
+    glass_window(true);
+}
+fn glass_window_rust() {
+    glass_window(false);
 }
 
 // ---- haptics --------------------------------------------------------------------------------------------------------
@@ -602,6 +712,45 @@ fn pdf_pages_kotlin() {
 }
 fn pdf_pages_rust() {
     pdf_pages(|path| kompozable_lambda!(move || pdf_pages::PdfPages(path.clone())));
+}
+
+// ---- a music file's tags ---------------------------------------------------------------------------------------------
+
+/// A FLAC file of the tag library's samples (copied into a folder of the test's own) shown, retitled with a cover,
+/// shown again; its audio frames the same bytes; a file that isn't music says why.
+fn track_row<C: Content + 'static>(name: &str, content: impl Fn(String, Vec<u8>) -> C) {
+    let samples =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/libs/kompoz-audio-tags/tests/data");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("guide-audio-tags").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("tone.flac");
+    let original = std::fs::read(samples.join("tone.flac")).unwrap();
+    std::fs::write(&path, &original).unwrap();
+    let cover = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
+    let rule = KompozTestRule::new(content(path.to_string_lossy().into_owned(), cover.clone()));
+    rule.on_node_with_text("Şarkı Türkçe — Işıl Ğüneş (300 ms)").assert_exists();
+    rule.on_node_with_text("Retitle").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Yeni başlık — Işıl Ğüneş (300 ms)").assert_exists();
+    let tags = AudioTags::read(&path).unwrap();
+    assert_eq!(tags.front_cover().unwrap().data, cover);
+    assert_eq!(tags.album().as_deref(), Some("Çağ"));
+    // (the FLAC frames: after the metadata blocks, the same bytes at the end of the file)
+    let saved = std::fs::read(&path).unwrap();
+    assert!(saved.ends_with(&original[original.len() - 4000..]));
+    drop(rule);
+    let not_music = dir.join("notes.txt");
+    std::fs::write(&not_music, "not music").unwrap();
+    let rule = KompozTestRule::new(content(not_music.to_string_lossy().into_owned(), cover));
+    named_args!(rule.on_node_with_text("Can't read it:", substring = true)).assert_exists();
+}
+
+fn audio_tags_kotlin() {
+    track_row("kotlin", |path, cover| kompozable_lambda!(move || kotlin::TrackRow(path.clone(), cover.clone())));
+}
+fn audio_tags_rust() {
+    track_row("rust", |path, cover| kompozable_lambda!(move || audio_tags::TrackRow(path.clone(), cover.clone())));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -1285,6 +1434,10 @@ guide_examples::checks!(
     windows_rust,
     backdrop_kotlin,
     backdrop_rust,
+    glass_window_kotlin,
+    glass_window_rust,
+    title_bar_kotlin,
+    title_bar_rust,
     clipboard_kotlin,
     clipboard_rust,
     clipboard_watch_kotlin,
@@ -1313,6 +1466,8 @@ guide_examples::checks!(
     text_viewer_rust,
     pdf_pages_kotlin,
     pdf_pages_rust,
+    audio_tags_kotlin,
+    audio_tags_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,
