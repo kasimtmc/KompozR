@@ -146,6 +146,7 @@ impl Running {
             restored: RefCell::new(restored),
             waker: Waker::new(wake),
             media: Cell::new(None),
+            folding_features: RefCell::new(Vec::new()),
             view_configuration: Cell::new(None),
             text_input,
             services: RefCell::new(None),
@@ -500,6 +501,13 @@ impl Running {
         self.shared.view_configuration.set(Some(super::devices::view_configuration(view_configuration, density)));
         self.deliver(Event::DevicesChanged);
         self.deliver(Event::MetricsChanged); // (the view configuration set on the host again)
+    }
+
+    /// The window's layout (KompozWindowLayout's: the WindowManager extensions' folding features), as the view is
+    /// attached and as a foldable is folded, unfolded or the window moves across its fold.
+    pub fn window_layout(&mut self, values: &[i32]) {
+        *self.shared.folding_features.borrow_mut() = super::devices::folding_features(values);
+        self.deliver(Event::DevicesChanged);
     }
 
     /// `f` with the input method's side and the host (`text_input`'s own natives), a frame asked for after.

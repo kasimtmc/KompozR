@@ -1763,6 +1763,13 @@ impl KompozHost {
         self.media_info.get()
     }
 
+    /// The window's folds and hinges (a foldable's: androidx.window's folding features), as the platform reads
+    /// them and as they change; the media scope's ([`UiMediaScope::folding_features`]), what the adaptive layouts'
+    /// posture is made of.
+    pub fn set_folding_features(&self, features: &[crate::window_layout::FoldingFeature]) {
+        self.media.update_folding_features(features);
+    }
+
     /// The keys held down (Shift, Ctrl, Alt, Meta), as the platform last reported them: pointer
     /// events carry them, and the window info.
     pub fn set_keyboard_modifiers(&self, modifiers: KeyModifiers) {

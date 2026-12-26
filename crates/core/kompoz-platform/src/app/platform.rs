@@ -317,6 +317,11 @@ pub trait Platform {
     /// The pointer and the keyboard; with `probe` (after the first frame: what tells may take a few tens of
     /// milliseconds to start) a microphone and a camera looked for too, kept after.
     fn media(&mut self, probe: bool) -> MediaInfo;
+    /// The window's folds and hinges (a foldable's: Android's WindowManager extensions), read with the media: none
+    /// where the platform has none.
+    fn folding_features(&mut self) -> Vec<kompoz_ui::window_layout::FoldingFeature> {
+        Vec::new()
+    }
     /// The host made: what the platform gives it (waking, text input, the clipboard, cursors, links), as callbacks
     /// (the core serves images, bitmaps and assets itself and passes the rest on to these).
     fn attach(&mut self, host: &KompozHost) -> Rc<dyn PlatformCallbacks>;

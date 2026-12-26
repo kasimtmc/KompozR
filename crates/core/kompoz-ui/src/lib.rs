@@ -61,6 +61,7 @@ pub mod unit;
 pub mod user_dirs;
 pub mod util;
 pub mod window;
+pub mod window_layout;
 
 pub use activity_window::{SystemBarsBehavior, SystemBarsType, WindowManagerLayoutParams};
 pub use alignment::{

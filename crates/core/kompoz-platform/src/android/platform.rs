@@ -57,6 +57,8 @@ pub(super) struct Shared {
     pub waker: Waker,
     /// The input devices as KompozInputDevices told them (none yet: the configuration's touchscreen and keyboard).
     pub media: Cell<Option<MediaInfo>>,
+    /// The window's folds and hinges as KompozWindowLayout told them (the WindowManager extensions' folding features).
+    pub folding_features: RefCell<Vec<kompoz_ui::window_layout::FoldingFeature>>,
     /// The system's gesture thresholds (none yet: the defaults at the density).
     pub view_configuration: Cell<Option<ViewConfiguration>>,
     /// The input method's side (none: KompozView's methods weren't found; logged).
@@ -473,20 +475,31 @@ impl Platform for AndroidPlatform {
     /// The input devices as KompozInputDevices told them (the most precise pointer, a physical keyboard, a
     /// microphone, a camera, a TV's or a car's distance); before it has, the touchscreen and the keyboard as the
     /// configuration says. None with `KOMPOZ_SYSTEM_DEVICES=0` (a run compared with the headless platform's, which
-    /// has none: what the app shows of them, the showcase's media line, as there).
+    /// has none: what the app shows of them, the showcase's media line, as there). The window's posture from its
+    /// folds (KompozWindowLayout's: Compose's media scope's `resolvePosture`).
     fn media(&mut self, _probe: bool) -> MediaInfo {
         if self.shared.turned_off("KOMPOZ_SYSTEM_DEVICES") {
             return MediaInfo::default();
         }
+        let window_posture = kompoz_ui::window_layout::resolve_posture(&self.shared.folding_features.borrow());
         if let Some(media) = self.shared.media.get() {
-            return media;
+            return MediaInfo { window_posture, ..media };
         }
         let c = self.shared.configuration.borrow();
         MediaInfo {
             pointer_precision: if c.touchscreen { PointerPrecision::Coarse } else { PointerPrecision::None },
             physical_keyboard: c.physical_keyboard,
+            window_posture,
             ..MediaInfo::default()
         }
+    }
+
+    /// The window's folds and hinges as KompozWindowLayout told them (none with `KOMPOZ_SYSTEM_DEVICES=0`).
+    fn folding_features(&mut self) -> Vec<kompoz_ui::window_layout::FoldingFeature> {
+        if self.shared.turned_off("KOMPOZ_SYSTEM_DEVICES") {
+            return Vec::new();
+        }
+        self.shared.folding_features.borrow().clone()
     }
 
     fn attach(&mut self, _: &KompozHost) -> Rc<dyn PlatformCallbacks> {

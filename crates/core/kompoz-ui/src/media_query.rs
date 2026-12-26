@@ -12,12 +12,14 @@
 //! let wide = derived_media_query(|m| m.window_width() >= 600.dp());
 //! ```
 
+use crate::window_layout::FoldingFeature;
 use kompoz_graphics::Dp;
 use kompoz_runtime::{
     DerivedState, KompozitionLocal, MutableState, derived_state_of, kompozable, mutable_state_of, remember_keyed,
     remember_updated_state,
 };
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// How the window lies on a foldable (Compose's UiMediaScope.Posture): flat (and every other device), across a
 /// horizontal fold (tabletop, like a laptop) or a vertical one (book).
@@ -86,6 +88,7 @@ struct MediaStates {
     height: MutableState<Dp>,
     ime_visible: MutableState<bool>,
     info: MutableState<MediaInfo>,
+    folding_features: MutableState<Arc<[FoldingFeature]>>,
 }
 
 /// The app's media (Compose's UiMediaScope), each part read through a state. Cheap to clone; equal when the same.
@@ -100,6 +103,7 @@ impl UiMediaScope {
             height: mutable_state_of(Dp(0.0)),
             ime_visible: mutable_state_of(false),
             info: mutable_state_of(MediaInfo::default()),
+            folding_features: mutable_state_of(Arc::from(Vec::new())),
         }))
     }
 
@@ -164,6 +168,20 @@ impl UiMediaScope {
         }
         if s.info.peek() != info {
             s.info.set(info);
+        }
+    }
+
+    /// The window's folds and hinges as the platform told them last (androidx.window's `WindowLayoutInfo`'s
+    /// folding features, what Compose's adaptive `collectFoldingFeaturesAsState` gives): none but on a foldable's
+    /// Android. The window's posture follows from them ([`window_posture`](Self::window_posture)).
+    pub fn folding_features(&self) -> Arc<[FoldingFeature]> {
+        self.0.folding_features.get()
+    }
+
+    /// The host's: the window's folds and hinges now; what read them told if they changed.
+    pub fn update_folding_features(&self, features: &[FoldingFeature]) {
+        if *self.0.folding_features.peek() != *features {
+            self.0.folding_features.set(Arc::from(features));
         }
     }
 }

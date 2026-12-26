@@ -1415,11 +1415,13 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
-    /// The device for the media scope, as the platform knows it (a microphone and a camera looked for only after
+    /// The device and the window's folds for the media scope, as the platform knows them (a microphone and a camera looked for only after
     /// the first frame: starting the systems that tell takes a few tens of milliseconds).
     fn refresh_media(&mut self) {
         let info = self.platform.media(self.media_probed);
+        let folding_features = self.platform.folding_features();
         if let Some(host) = &self.host {
+            host.set_folding_features(&folding_features);
             host.set_media_info(info);
         }
     }
