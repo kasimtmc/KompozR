@@ -22,13 +22,13 @@ use super::system::{AdjustedResolver, FrameRateVoter, animator_scale, category_i
 use super::text_input::TextInput;
 use super::vulkan;
 use crate::app::{Event, Metrics, Platform, TrayMenuItem, WindowSpec};
-use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use crate::unix::waker::Waker;
 use kompoz_gpu::device::{Backend, SharedSize, Surface};
 use kompoz_graphics::{IntRect, Rect};
 use kompoz_text::font::FontFamilyResolver;
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;

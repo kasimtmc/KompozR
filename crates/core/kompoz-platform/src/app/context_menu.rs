@@ -59,7 +59,9 @@ pub fn flatten(items: &[TrayMenuItem]) -> FlatMenu {
             let mut flags = if item.enabled { ENABLED } else { 0 };
             match item.kind {
                 MenuItemKind::Checkbox { checked } => flags |= CHECKABLE | if checked { CHECKED } else { 0 },
-                MenuItemKind::RadioButton { selected } => flags |= CHECKABLE | RADIO | if selected { CHECKED } else { 0 },
+                MenuItemKind::RadioButton { selected } => {
+                    flags |= CHECKABLE | RADIO | if selected { CHECKED } else { 0 }
+                }
                 _ => {}
             }
             if item.placement == MenuItemPlacement::Overflow {

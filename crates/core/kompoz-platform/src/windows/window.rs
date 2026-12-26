@@ -3155,6 +3155,78 @@ mod tests {
         shared.close();
     }
 
+    /// (stage 20) The platform's own context menu: its popup menu made of the items (texts, shortcuts after a tab,
+    /// checks, disabled items, separators, a submenu; each command's path); shown after the app's turn (a posted
+    /// message) and closed by Windows' cancel (`WM_CANCELMODE`, as a press elsewhere): nothing picked told back;
+    /// dismissed by the app before it shows: never shown, nothing told.
+    #[test]
+    fn a_context_menu_of_windows_own() {
+        use crate::app::TrayMenuItem;
+        use kompoz_ui::window::MenuItemKind;
+        let item = |text: &str, kind: MenuItemKind, items: Vec<TrayMenuItem>| TrayMenuItem {
+            kind,
+            text: text.into(),
+            enabled: true,
+            mnemonic: None,
+            shortcut: None,
+            icon: None,
+            items,
+            placement: Default::default(),
+            role: None,
+        };
+        let mut open_item = item("Aç", MenuItemKind::Item, vec![]);
+        open_item.shortcut = Some((KeyModifiers::None, "F2".into()));
+        let mut hidden = item("Gizli", MenuItemKind::Checkbox { checked: true }, vec![]);
+        hidden.enabled = false;
+        hidden.icon = Some(TrayImage { width: 2, height: 2, rgba: vec![255; 16] });
+        let items = vec![
+            open_item,
+            item("", MenuItemKind::Separator, vec![]),
+            hidden,
+            item("Sırala", MenuItemKind::Menu, vec![item("Ada göre", MenuItemKind::Item, vec![])]),
+        ];
+        // The popup menu as it is made.
+        let model = MenuModel::of(&items, &sys::key_of_character);
+        let popup = Menu::popup(&model.menus).expect("a popup menu");
+        let top = popup.items(&[]);
+        assert_eq!(
+            top[..3],
+            [("Aç\tF2".into(), false, false, 1), ("-".into(), false, false, 0), ("Gizli".into(), true, true, 2),]
+        );
+        // (a submenu's id is its menu's: not a command)
+        assert_eq!((top[3].0.as_str(), top[3].1, top[3].2), ("Sırala", false, false));
+        assert_eq!(popup.items(&[3]), [("Ada göre".into(), false, false, 3)]);
+        assert_eq!(model.path_of(3), Some(&[3, 0][..]));
+        drop(popup);
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mut w = open(&shared, WindowId::MAIN, "Bağlam");
+        let hwnd = w.hwnd();
+        events(&shared, WindowId::MAIN);
+        assert!(w.shows_context_menus(PlatformContextMenuStyle::Menu));
+        assert!(!w.shows_context_menus(PlatformContextMenuStyle::FloatingToolbar));
+        // Shown (its loop Windows', modal) and cancelled from another thread as it shows.
+        w.show_context_menu(7, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, &items);
+        let raw = hwnd.value();
+        let canceller = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(500));
+            Hwnd::from_value(raw).post(::windows::Win32::UI::WindowsAndMessaging::WM_CANCELMODE, 0, 0);
+        });
+        let closed: Vec<Event> = events(&shared, WindowId::MAIN)
+            .into_iter()
+            .filter(|e| matches!(e, Event::ContextMenuClosed { .. }))
+            .collect();
+        canceller.join().unwrap();
+        assert_eq!(closed, [Event::ContextMenuClosed { id: 7, picked: None }]);
+        // Dismissed before its message came: never shown.
+        w.show_context_menu(8, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, &items);
+        w.dismiss_context_menu(8);
+        let closed =
+            events(&shared, WindowId::MAIN).into_iter().filter(|e| matches!(e, Event::ContextMenuClosed { .. }));
+        assert_eq!(closed.count(), 0);
+        drop(w);
+        shared.close();
+    }
+
     fn pump() {
         while let Some(m) = sys::peek_message() {
             sys::dispatch(&m);

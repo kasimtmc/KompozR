@@ -25,7 +25,6 @@ use super::render_thread::{FrameJob, FrameReport, GpuOptions, Mail, Mailbox, Ren
 use super::script::{Command, Script, WindowEvent, parse_command};
 use super::title_bar::{ShapedWindowFrame, WindowActions, WindowChrome};
 use super::windows::{menu_item, menu_item_sized};
-use kompoz_ui::context_menu::{PlatformContextMenuRequest, PlatformContextMenuStyle};
 use super::{
     AppConfig, Event, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage, WindowAction,
     WindowSpec,
@@ -43,6 +42,7 @@ use kompoz_runtime::{
     Content, KompozitionLocalProvider, MutableState, RecompositionStats, kompozable_lambda, mutable_state_of,
 };
 use kompoz_ui::clipboard::{ClipEntry, ClipMetadata};
+use kompoz_ui::context_menu::{PlatformContextMenuRequest, PlatformContextMenuStyle};
 use kompoz_ui::draganddrop::DragAndDropTransferData;
 use kompoz_ui::draw::Picture;
 use kompoz_ui::graphics_context::{GraphicsContext, ShadowLight};
@@ -653,7 +653,8 @@ impl<P: Platform> AppCore<P> {
             for ask in asked {
                 match ask {
                     ContextMenuAsk::Show { id, anchor, style, items } => {
-                        let items: Vec<super::TrayMenuItem> = items.iter().map(|i| menu_item_sized(i, icon_size)).collect();
+                        let items: Vec<super::TrayMenuItem> =
+                            items.iter().map(|i| menu_item_sized(i, icon_size)).collect();
                         let anchor = Rect::new(anchor.left * k, anchor.top * k, anchor.right * k, anchor.bottom * k);
                         self.platform.show_context_menu(id, anchor, style, &items);
                     }
@@ -3211,7 +3212,12 @@ struct ContextMenus {
 
 enum ContextMenuAsk {
     /// A menu to show (or a floating toolbar to move): its anchor px in the window.
-    Show { id: u64, anchor: Rect, style: PlatformContextMenuStyle, items: Vec<kompoz_ui::window::MenuItem> },
+    Show {
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        items: Vec<kompoz_ui::window::MenuItem>,
+    },
     Dismiss(u64),
 }
 

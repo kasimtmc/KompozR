@@ -40,7 +40,9 @@
 //!
 //! - (stage 20) undecorated transparent windows with rounded corners (14 dp), one with a shadow and one without:
 //!   macOS's own shadow on the first alone (`hasShadow`, read on the main thread from inside the app), no room for a
-//!   shadow round either (its frame the window's size), KompozR drawing none (outside its rounded corner clear).
+//!   shadow round either (its frame the window's size), KompozR drawing none (outside its rounded corner clear);
+//! - (stage 20) the platform's own context menu: a right click opening macOS's NSMenu (not the app's fallback), the
+//!   app stepped as the menu tracks, the menu closed by the app.
 //!
 //! Each run: the app ended as its script says (the last as its reader asks), a renderer on Metal for each window,
 //! nothing wrong logged.
@@ -53,12 +55,14 @@ kompoz_platform::link_libraries!(kompoz_tray);
 
 #[cfg(target_os = "macos")]
 mod on_macos {
+    use kompoz_coroutines::{LaunchedEffect, delay_ms};
     use kompoz_foundation::prelude::*;
     use kompoz_graphics::*;
     use kompoz_notifications::{Notification, NotificationType};
     use kompoz_runtime::*;
     use kompoz_text::TextStyle;
     use kompoz_tray::{Tray, remember_tray_state};
+    use kompoz_ui::context_menu::LocalPlatformContextMenu;
     use kompoz_ui::draw::{ColorPainter, Painter};
     use kompoz_ui::platform::LocalWindowInfo;
     use kompoz_ui::semantics::Role;
@@ -264,6 +268,53 @@ mod on_macos {
             .is_ok_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "1");
         let blurred = log.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default();
         assert_eq!(blurred, format!("kompoz-test: blurred {}", !reduced), "Reduce transparency {reduced}:\n{log}");
+    }
+
+    /// (stage 20) A white window whose content opens the platform's context menu (`Modifier.platform_context_menu`:
+    /// Open, a separator, a checked item, a Sort submenu), its fallback logged; the menu watched as it shows (the
+    /// app stepped by its tracking timer: its coroutines go on), then closed by the app after a second and a half,
+    /// logged as `kompoz-test: context menu <step>`.
+    #[kompozable]
+    pub fn ContextMenus() {
+        let menu = LocalPlatformContextMenu.current();
+        Box(modifier = Modifier.fill_max_size().background(Color::White).platform_context_menu(
+            fallback = Some(Rc::new(|_: Offset| eprintln!("kompoz-test: context menu fallback")) as Rc<dyn Fn(Offset)>),
+            items = |m: &MenuScope| {
+                m.Item(text = "Open".to_string(), on_click = || eprintln!("kompoz-test: context menu picked"));
+                m.Separator();
+                m.CheckboxItem(text = "Hidden".to_string(), checked = true, on_checked_change = |_| {});
+                m.Menu(
+                    text = "Sort".to_string(),
+                    content = |sub: &MenuScope| sub.Item(text = "By name".to_string(), on_click = || {}),
+                );
+            },
+        ));
+        LaunchedEffect((), async move {
+            while !menu.is_shown() {
+                delay_ms(50).await;
+            }
+            eprintln!("kompoz-test: context menu shown");
+            delay_ms(1500).await;
+            eprintln!("kompoz-test: context menu still shown {}", menu.is_shown());
+            menu.dismiss();
+            delay_ms(500).await;
+            eprintln!("kompoz-test: context menu closed {}", !menu.is_shown());
+        });
+    }
+
+    /// (stage 20) The platform's own context menu: a right click (the script's) opens macOS's NSMenu at it (not the
+    /// fallback); the app keeps running while it tracks (its coroutines step: the menu seen still shown after a second
+    /// and a half), and closes it (`cancelTracking`), the app going on to its script's end.
+    pub fn the_platforms_context_menu() {
+        let dir = dir("context-menu");
+        let log = run_app("context-menu", &dir, "wait 30;rclick 40 60;sleep 4000;wait 5;quit");
+        println!("{log}");
+        check_log(&log, 1);
+        assert!(!log.contains("kompoz-test: context menu fallback"), "macOS shows menus of its own:\n{log}");
+        assert!(log.contains("kompoz-test: context menu shown"), "the menu shown:\n{log}");
+        assert!(log.contains("kompoz-test: context menu still shown true"), "the app stepped as it tracks:\n{log}");
+        assert!(log.contains("kompoz-test: context menu closed true"), "closed by the app:\n{log}");
+        assert!(!log.contains("kompoz-test: context menu picked"), "nothing picked:\n{log}");
     }
 
     /// (stage 20) Two undecorated transparent windows rounded by 14 dp (blue): "Gölgeli" with a shadow, "Gölgesiz"
@@ -1898,6 +1949,7 @@ fn main() -> std::process::ExitCode {
             }
             Some("bundled") => App::new("KompozBildirim").size(360.dp(), 480.dp()).run(on_macos::TrayIcons),
             Some("backdrop") => app.run(on_macos::Backdrop),
+            Some("context-menu") => app.run(on_macos::ContextMenus),
             Some("titled-backdrop") => {
                 std::thread::spawn(on_macos::read_the_titled_glass);
                 app.run(on_macos::TitledBackdrop)
@@ -1913,7 +1965,7 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let tests: [(&str, fn()); 11] = [
+    let tests: [(&str, fn()); 12] = [
         ("the_counter_in_a_window", on_macos::the_counter_in_a_window),
         ("several_windows", on_macos::several_windows),
         (
@@ -1928,6 +1980,7 @@ fn main() -> std::process::ExitCode {
         ("a_transparent_window_s_backdrop", on_macos::a_transparent_window_s_backdrop),
         ("a_titled_window_s_backdrop", on_macos::a_titled_window_s_backdrop),
         ("undecorated_windows_with_rounded_corners", on_macos::undecorated_windows_with_rounded_corners),
+        ("the_platforms_context_menu", on_macos::the_platforms_context_menu),
     ];
     let outcome = kompoz_test_runner::Runner::new().run(&tests);
     if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }

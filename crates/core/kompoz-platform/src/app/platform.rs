@@ -14,11 +14,11 @@ use kompoz_gpu::device::{Backend, Surface};
 use kompoz_graphics::{Dp, IntOffset, IntRect, IntSize, Rect};
 use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
+use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::context_menu::PlatformContextMenuStyle;
 use kompoz_ui::window::{
     MenuItemKind, MenuItemPlacement, MenuItemRole, WindowBackdrop, WindowId, WindowPlacement, WindowPopup,
 };

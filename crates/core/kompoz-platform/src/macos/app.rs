@@ -721,7 +721,13 @@ impl Shared {
     /// (stage 20) A context menu of the app's for window `window` (`Platform::show_context_menu`): shown on the main
     /// queue's next turn, out of the app's step (AppKit's tracking loop then runs with the app stepped by the
     /// tracking timer), unless it was dismissed before.
-    pub(super) fn show_context_menu(self: &Rc<Self>, window: WindowId, id: u64, anchor: Rect, items: Vec<TrayMenuItem>) {
+    pub(super) fn show_context_menu(
+        self: &Rc<Self>,
+        window: WindowId,
+        id: u64,
+        anchor: Rect,
+        items: Vec<TrayMenuItem>,
+    ) {
         self.context_menu_asked.set(Some(id));
         let job = dispatch2::MainThreadBound::new((Rc::downgrade(self), window, id, anchor, items), self.mtm);
         DispatchQueue::main().exec_async(move || {
