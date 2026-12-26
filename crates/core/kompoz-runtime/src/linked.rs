@@ -131,9 +131,9 @@ pub unsafe fn exported_entries<T: 'static>(prefix: &str) -> Vec<&'static T> {
 ///     PreviewEntry = ENTRY
 /// );
 /// ```
-// (rustfmt indents the attributes' arguments in a macro's body further on each run: skipped, through cfg_attr —
-// a tool attribute on it would make it a macro-expanded `macro_export` macro, which the runtime's own crates
-// couldn't name by path: `kt_renamed!` does)
+// (rustfmt indents the attributes' arguments in a macro's body further on each run: skipped, through cfg_attr — a
+// tool attribute on it would make it a macro-expanded `macro_export` macro, which the runtime itself couldn't name by
+// path, as its `kt_renamed!` does)
 #[allow(clippy::deprecated_cfg_attr)]
 #[cfg_attr(rustfmt, rustfmt::skip)]
 #[macro_export]
