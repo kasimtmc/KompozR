@@ -1898,6 +1898,98 @@ impl Hwnd {
         self.post(w::WM_NULL, 0, 0);
         command.max(0) as u32
     }
+
+    /// (stage 20) `menu` (a popup) shown as the window's context menu at `anchor` (the screen's px: a point's empty
+    /// rectangle, or a part's bounds): its top corner at the anchor's bottom (left, or right where the system drops
+    /// menus to the left), kept off the anchor (`TPM_VERTICAL` with the anchor excluded: above it where there is no
+    /// room below); the command picked (0: none). Modal (its own loop) until done.
+    pub fn track_context_menu(self, menu: &Menu, anchor: Rect) -> u32 {
+        use ::windows::Win32::UI::WindowsAndMessaging as w;
+        let right = system_metric(w::SM_MENUDROPALIGNMENT) != 0;
+        let flags = w::TPM_RETURNCMD
+            | w::TPM_NONOTIFY
+            | w::TPM_RIGHTBUTTON
+            | w::TPM_TOPALIGN
+            | w::TPM_VERTICAL
+            | if right { w::TPM_RIGHTALIGN } else { w::TPM_LEFTALIGN };
+        let params = w::TPMPARAMS {
+            cbSize: std::mem::size_of::<w::TPMPARAMS>() as u32,
+            rcExclude: RECT { left: anchor.left, top: anchor.top, right: anchor.right, bottom: anchor.bottom },
+        };
+        let x = if right { anchor.right } else { anchor.left };
+        // SAFETY: a popup menu this module made, alive through the call; the window ours; the parameters live
+        // through it.
+        let command = unsafe { w::TrackPopupMenuEx(menu.raw(), flags.0, x, anchor.bottom, self.raw(), Some(&params)) };
+        self.post(w::WM_NULL, 0, 0);
+        command.0.max(0) as u32
+    }
+}
+
+/// (stage 20) The popup menu shown now on the thread ended (`EndMenu`), as a press outside it would.
+pub fn end_menu() {
+    // SAFETY: no arguments; nothing if no menu is shown.
+    let _ = unsafe { ::windows::Win32::UI::WindowsAndMessaging::EndMenu() };
+}
+
+/// (stage 20) Windows' popup menus of the process (a context menu's, a tray icon's) dark or light as `dark` says —
+/// the window's frame's theme (the system's) —, through uxtheme's preferred app mode (Windows 10 1903's, looked up by
+/// ordinal: what the system's own programs' menus follow, as Explorer's and the Terminal's); nothing before 1903
+/// (light menus there, the ordinals another function's), nor where uxtheme hasn't them (wine).
+pub fn menus_dark(dark: bool) {
+    use std::sync::OnceLock;
+    type SetPreferredAppMode = unsafe extern "system" fn(i32) -> i32;
+    type FlushMenuThemes = unsafe extern "system" fn();
+    static FUNCTIONS: OnceLock<Option<(usize, usize)>> = OnceLock::new();
+    let functions = *FUNCTIONS.get_or_init(|| {
+        if windows_build() < 18362 {
+            return None;
+        }
+        let uxtheme = wide("uxtheme.dll");
+        // SAFETY: uxtheme loaded from the system's folder (kept for the process); ordinals 135 and 136 are
+        // SetPreferredAppMode and FlushMenuThemes from 1903 on.
+        unsafe {
+            use ::windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+            let module = LoadLibraryExW(PCWSTR(uxtheme.as_ptr()), None, LOAD_LIBRARY_SEARCH_SYSTEM32).ok()?;
+            let ordinal = |n: usize| ::windows::core::PCSTR(n as *const u8);
+            let set = GetProcAddress(module, ordinal(135))?;
+            let flush = GetProcAddress(module, ordinal(136))?;
+            Some((set as usize, flush as usize))
+        }
+    });
+    let Some((set, flush)) = functions else { return };
+    // (PreferredAppMode: 2 ForceDark, 3 ForceLight)
+    // SAFETY: the functions looked up above, of these signatures.
+    unsafe {
+        let set: SetPreferredAppMode = std::mem::transmute(set);
+        let flush: FlushMenuThemes = std::mem::transmute(flush);
+        set(if dark { 2 } else { 3 });
+        flush();
+    }
+}
+
+/// (stage 20) The system's build number (ntdll's `RtlGetVersion`: the true one, whatever the program's manifest
+/// says); 0 where it can't be had.
+pub fn windows_build() -> u32 {
+    #[repr(C)]
+    struct OsVersionInfo {
+        size: u32,
+        major: u32,
+        minor: u32,
+        build: u32,
+        platform: u32,
+        csd: [u16; 128],
+    }
+    type RtlGetVersion = unsafe extern "system" fn(*mut OsVersionInfo) -> i32;
+    let ntdll = wide("ntdll.dll");
+    // SAFETY: ntdll is loaded in every process; RtlGetVersion fills the structure whose size it is given.
+    unsafe {
+        let Ok(module) = GetModuleHandleW(PCWSTR(ntdll.as_ptr())) else { return 0 };
+        let Some(f) = GetProcAddress(module, ::windows::core::s!("RtlGetVersion")) else { return 0 };
+        let get: RtlGetVersion = std::mem::transmute(f);
+        let mut info = OsVersionInfo { size: 0, major: 0, minor: 0, build: 0, platform: 0, csd: [0; 128] };
+        info.size = std::mem::size_of::<OsVersionInfo>() as u32;
+        if get(&mut info) == 0 { info.build } else { 0 }
+    }
 }
 
 impl Menu {

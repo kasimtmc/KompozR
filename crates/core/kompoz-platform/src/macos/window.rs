@@ -1799,6 +1799,31 @@ impl Platform for MacWindow {
         crate::app::MenuBarShown::Native
     }
 
+    /// (stage 20) AppKit's menus (`NSMenu`); no floating toolbar.
+    fn shows_context_menus(&self, style: kompoz_ui::context_menu::PlatformContextMenuStyle) -> bool {
+        style == kompoz_ui::context_menu::PlatformContextMenuStyle::Menu
+    }
+
+    /// (stage 20) 16 points at the window's backing scale (what AppKit's menus show).
+    fn context_menu_icon_size(&self) -> i32 {
+        (16.0 * self.state.px_per_point()).round() as i32
+    }
+
+    /// (stage 20) Shown on the main queue's next turn (`Shared::show_context_menu`).
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        _style: kompoz_ui::context_menu::PlatformContextMenuStyle,
+        items: &[TrayMenuItem],
+    ) {
+        self.shared.show_context_menu(self.state.id, id, anchor, items.to_vec());
+    }
+
+    fn dismiss_context_menu(&mut self, id: u64) {
+        self.shared.dismiss_context_menu(id);
+    }
+
     /// Its frame's top left, points of the desktop's space (from the first screen's top left, down).
     fn window_position(&self) -> Option<(i32, i32)> {
         let window = self.window()?;

@@ -18,7 +18,7 @@ use super::window::WindowState;
 use super::{Route, StepKind, route, sys};
 use crate::app::{Event, TrayImage, TrayMenuItem};
 use dispatch2::DispatchQueue;
-use kompoz_graphics::Color;
+use kompoz_graphics::{Color, Rect};
 use kompoz_ui::window::{MenuItemKind, WindowId};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, NSObject, ProtocolObject, Sel};
@@ -159,6 +159,14 @@ define_class!(
                 shared.menu_clicked(item.tag());
             }
         }
+
+        /// (stage 20) An item of a context menu of the app's picked.
+        #[unsafe(method(contextMenuItemClicked:))]
+        fn context_menu_item_clicked(&self, item: &NSMenuItem) {
+            if let Some(shared) = self.ivars().shared.upgrade() {
+                shared.context_menu_clicked(item.tag());
+            }
+        }
     }
 
     // SAFETY: NSObject's protocol, nothing of its own.
@@ -261,6 +269,21 @@ pub struct Shared {
     /// The windows' icons (`Platform::set_icon`), in the order they were set, and the one the Dock shows.
     icons: RefCell<Vec<(WindowId, TrayImage)>>,
     dock_icon: RefCell<Option<TrayImage>>,
+    /// (stage 20) The context menu of the app's asked for and not shown yet (its number: dismissed, it isn't), and
+    /// the one shown.
+    context_menu_asked: Cell<Option<u64>>,
+    context_menu: RefCell<Option<ShownContextMenu>>,
+}
+
+/// (stage 20) A context menu of the app's shown: whose window, its number, the menu, each item's path by its tag
+/// (the tag less one), the item picked, and whether its tracking ended (its pick may still come).
+struct ShownContextMenu {
+    window: WindowId,
+    id: u64,
+    menu: Retained<NSMenu>,
+    paths: Vec<Vec<usize>>,
+    picked: Option<Vec<usize>>,
+    ended: bool,
 }
 
 impl Shared {
@@ -291,6 +314,8 @@ impl Shared {
             drop_taken: Cell::new(None),
             icons: RefCell::new(Vec::new()),
             dock_icon: RefCell::new(None),
+            context_menu_asked: Cell::new(None),
+            context_menu: RefCell::new(None),
         });
         app.setActivationPolicy(NSApplicationActivationPolicy::Regular);
         // (Each window a window of its own: not merged into another's tabs where the user's setting prefers tabs.)
@@ -691,6 +716,93 @@ impl Shared {
         let key = self.windows.borrow().iter().find(|w| w.is_key()).cloned();
         let menus = key.and_then(|w| w.menus().map(|m| (w.id, m)));
         self.install_menus(menus);
+    }
+
+    /// (stage 20) A context menu of the app's for window `window` (`Platform::show_context_menu`): shown on the main
+    /// queue's next turn, out of the app's step (AppKit's tracking loop then runs with the app stepped by the
+    /// tracking timer), unless it was dismissed before.
+    pub(super) fn show_context_menu(self: &Rc<Self>, window: WindowId, id: u64, anchor: Rect, items: Vec<TrayMenuItem>) {
+        self.context_menu_asked.set(Some(id));
+        let job = dispatch2::MainThreadBound::new((Rc::downgrade(self), window, id, anchor, items), self.mtm);
+        DispatchQueue::main().exec_async(move || {
+            // SAFETY: the main queue's blocks run on the main thread.
+            let mtm = unsafe { MainThreadMarker::new_unchecked() };
+            let (shared, window, id, anchor, items) = job.into_inner(mtm);
+            if let Some(shared) = shared.upgrade() {
+                shared.track_context_menu(window, id, anchor, &items);
+            }
+        });
+    }
+
+    /// (stage 20) The context menu asked for, as AppKit shows a view's (`NSMenu`'s
+    /// `popUpMenuPositioningItem:atLocation:inView:`): its items as the menu bar's ([`menu_item`]: checks, submenus,
+    /// icons, shortcuts as key equivalents), its top left corner at the anchor's bottom left in the window's view
+    /// (AppKit keeps it on the screen), the app's appearance (dark where it is); then the window's core told the
+    /// item picked, if any.
+    fn track_context_menu(&self, window: WindowId, id: u64, anchor: Rect, items: &[TrayMenuItem]) {
+        if self.context_menu_asked.get() != Some(id) {
+            return; // (dismissed before it showed)
+        }
+        self.context_menu_asked.set(None);
+        let Some(state) = self.windows.borrow().iter().find(|w| w.id == window).cloned() else { return };
+        let Some(view) = state.view() else {
+            state.push(Event::ContextMenuClosed { id, picked: None });
+            return;
+        };
+        let menu = submenu(self.mtm, "");
+        let mut paths: Vec<Vec<usize>> = Vec::new();
+        {
+            let mut tag_of = |path: &[usize]| {
+                paths.push(path.to_vec());
+                paths.len() as isize
+            };
+            for (i, item) in items.iter().enumerate() {
+                let made = menu_item(self.mtm, &self.delegate, item, &[i], sel!(contextMenuItemClicked:), &mut tag_of);
+                menu.addItem(&made);
+            }
+        }
+        let shown = ShownContextMenu { window, id, menu: menu.clone(), paths, picked: None, ended: false };
+        *self.context_menu.borrow_mut() = Some(shown);
+        // (the view's points are the window's, top down: it is flipped)
+        let at = NSPoint::new(anchor.left as f64, anchor.bottom as f64);
+        let chosen = menu.popUpMenuPositioningItem_atLocation_inView(None, at, Some(&view));
+        let mut slot = self.context_menu.borrow_mut();
+        let Some(mut shown) = slot.take() else { return }; // (dismissed while it showed)
+        if chosen && shown.picked.is_none() {
+            shown.ended = true; // (its item's action still to come)
+            *slot = Some(shown);
+            return;
+        }
+        drop(slot);
+        state.push(Event::ContextMenuClosed { id, picked: shown.picked });
+    }
+
+    /// (stage 20) An item of the context menu shown picked (its tag): kept, or told at once where its tracking
+    /// ended already.
+    fn context_menu_clicked(&self, tag: isize) {
+        let mut slot = self.context_menu.borrow_mut();
+        let Some(shown) = slot.as_mut() else { return };
+        shown.picked = usize::try_from(tag - 1).ok().and_then(|i| shown.paths.get(i).cloned());
+        if shown.ended {
+            let shown = slot.take().expect("the menu shown");
+            drop(slot);
+            let state = self.windows.borrow().iter().find(|w| w.id == shown.window).cloned();
+            if let Some(state) = state {
+                state.push(Event::ContextMenuClosed { id: shown.id, picked: shown.picked });
+            }
+        }
+    }
+
+    /// (stage 20) Context menu `id` closed by the app: not shown if it isn't yet; its tracking cancelled if it is
+    /// (nothing told back).
+    pub(super) fn dismiss_context_menu(&self, id: u64) {
+        if self.context_menu_asked.get() == Some(id) {
+            self.context_menu_asked.set(None);
+        }
+        let shown = self.context_menu.borrow_mut().take_if(|m| m.id == id);
+        if let Some(shown) = shown {
+            shown.menu.cancelTracking();
+        }
     }
 
     /// An item of a window's menus clicked: to the app core of that window.
