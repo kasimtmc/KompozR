@@ -8,14 +8,15 @@ WHAT WAS CHANGED. Each language's patterns (hyph-<tag>.pat.txt), exceptions (hyp
 (hyph-<tag>.chr.txt) were converted, unchanged in what they say, into the binary format of Android's minikin
 (a .hyb file) by `cargo xtask hyphen-patterns`, a port of AOSP's mk_hyb_file.py. For the languages from
 hyph-utf8 the alphabet (.chr.txt) was made from the letters of the patterns and their upper case, as AOSP
-makes its own. Nothing else was changed. These files are not the original works and are not maintained by
+makes its own, and an exception written with capitals (a proper noun) is taken in lower case. Nothing else
+was changed. These files are not the original works and are not maintained by
 their authors: please send reports about them to KompozR (https://github.com/kasimtmc/KompozR), not to the
 authors of the patterns.
 
 WHERE THE ORIGINALS ARE. The unchanged files are in KompozR's repository
 (crates/libs/kompoz-hyphenation-patterns/sources/<tag>/), and at their sources:
-  - aosp: AOSP's platform/external/hyphenation-patterns, branch main as of 2026-12-26 (https://android.googlesource.com/platform/external/hyphenation-patterns)
-  - hyph-utf8: hyph-utf8, CTAN release 2025.06.02 (https://ctan.org/pkg/hyph-utf8; https://github.com/hyphenation/tex-hyphen)
+  - aosp: AOSP's platform/external/hyphenation-patterns, main at commit 9ee8012e3501eb35082ddb3d2bec11eed20903aa of 2025-01-08 (https://android.googlesource.com/platform/external/hyphenation-patterns)
+  - hyph-utf8: hyph-utf8, CTAN release 2026-02-21 (its VERSION file) (https://ctan.org/pkg/hyph-utf8; https://github.com/hyphenation/tex-hyphen)
 
 THE LANGUAGES
 

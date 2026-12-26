@@ -14,8 +14,8 @@
 #       (tag: the table's, lower case — what a locale is looked up by; aliases: tags hyphenating as it, `,` between)
 #   exclude <tag> <what> <why>
 
-source aosp AOSP's platform/external/hyphenation-patterns, branch main as of 2026-12-26 (https://android.googlesource.com/platform/external/hyphenation-patterns)
-source hyph-utf8 hyph-utf8, CTAN release 2025.06.02 (https://ctan.org/pkg/hyph-utf8; https://github.com/hyphenation/tex-hyphen)
+source aosp AOSP's platform/external/hyphenation-patterns, main at commit 9ee8012e3501eb35082ddb3d2bec11eed20903aa of 2025-01-08 (https://android.googlesource.com/platform/external/hyphenation-patterns)
+source hyph-utf8 hyph-utf8, CTAN release 2026-02-21 (its VERSION file) (https://ctan.org/pkg/hyph-utf8; https://github.com/hyphenation/tex-hyphen)
 
 # Android's languages, from Android's files.
 lang af 1 1 aosp:rekenaar/af/hyph-af MIT - Afrikaans

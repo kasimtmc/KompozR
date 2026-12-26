@@ -5,7 +5,8 @@
 //! exception a pattern of the whole word: 11 where it breaks, 10 between its other letters), the trie's suffixes
 //! shared, packed into one array of entries by the same first-fit search, the alphabet table (format 0, a byte a
 //! code point, where the alphabet spans under 1024 code points and has under 256 letters; else format 1, a sorted
-//! list), the patterns' values pooled —, the same bytes for the same files; then each file read back as
+//! list), the patterns' values pooled —, the same bytes for the same files (an exception's capitals, which
+//! `mk_hyb_file.py` would refuse and AOSP's files don't have, taken in lower case); then each file read back as
 //! `mk_hyb_file.py`'s verification does (its alphabet, its patterns and exceptions) and compared with what it was made
 //! from.
 //!
@@ -328,7 +329,8 @@ fn notices_txt(table: &Table, notices: &[(&Language, String)]) -> String {
          (hyph-<tag>.chr.txt) were converted, unchanged in what they say, into the binary format of Android's minikin\n\
          (a .hyb file) by `cargo xtask hyphen-patterns`, a port of AOSP's mk_hyb_file.py. For the languages from\n\
          hyph-utf8 the alphabet (.chr.txt) was made from the letters of the patterns and their upper case, as AOSP\n\
-         makes its own. Nothing else was changed. These files are not the original works and are not maintained by\n\
+         makes its own, and an exception written with capitals (a proper noun) is taken in lower case. Nothing else\n\
+         was changed. These files are not the original works and are not maintained by\n\
          their authors: please send reports about them to KompozR (https://github.com/kasimtmc/KompozR), not to the\n\
          authors of the patterns.\n\n\
          WHERE THE ORIGINALS ARE. The unchanged files are in KompozR's repository\n\
