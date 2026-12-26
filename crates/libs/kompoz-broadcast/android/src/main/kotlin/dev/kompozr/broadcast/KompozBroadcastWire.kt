@@ -143,10 +143,10 @@ internal object KompozBroadcastWire {
         write(entries.toByteArray())
     }
 
-    private fun bytes(write: DataOutputStream.() -> Unit): ByteArray {
+    private fun bytes(fields: DataOutputStream.() -> Unit): ByteArray {
         val buffer = ByteArrayOutputStream()
         val out = DataOutputStream(buffer)
-        out.write()
+        out.fields()
         out.flush()
         return buffer.toByteArray()
     }
@@ -237,8 +237,9 @@ internal object KompozBroadcastWire {
         return m
     }
 
-    private fun <T> reading(bytes: ByteArray, read: DataInputStream.() -> T): T =
-        DataInputStream(ByteArrayInputStream(bytes)).read()
+    // (`fields`, not `read`: DataInputStream's own read() would be called)
+    private fun <T> reading(bytes: ByteArray, fields: DataInputStream.() -> T): T =
+        DataInputStream(ByteArrayInputStream(bytes)).fields()
 
     /** A result as the Rust receiver wrote it. */
     fun readResult(bytes: ByteArray): Result = reading(bytes) {
