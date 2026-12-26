@@ -545,3 +545,51 @@ const _: () = {
         }
     }
 };
+
+const _: () = {
+    use crate::window_layout::FoldingFeatureState;
+    impl ::kompoz_runtime::kt::KtToString for FoldingFeatureState {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Flat => "Flat",
+                Self::HalfOpened => "HalfOpened",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window_layout::FoldingFeatureOrientation;
+    impl ::kompoz_runtime::kt::KtToString for FoldingFeatureOrientation {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Vertical => "Vertical",
+                Self::Horizontal => "Horizontal",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window_layout::FoldingFeatureOcclusionType;
+    impl ::kompoz_runtime::kt::KtToString for FoldingFeatureOcclusionType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::None => "None",
+                Self::Full => "Full",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window_layout::FoldingFeatureType;
+    impl ::kompoz_runtime::kt::KtToString for FoldingFeatureType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Fold => "Fold",
+                Self::Hinge => "Hinge",
+            });
+        }
+    }
+};

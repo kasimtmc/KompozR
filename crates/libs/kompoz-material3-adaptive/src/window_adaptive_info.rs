@@ -1,17 +1,21 @@
 //! The window's adaptive info, as Compose's adaptive WindowAdaptiveInfo.kt (material3-adaptive 1.4.0-alpha03, Compose
-//! for desktop's actual: no postures off Android) and its internal WindowSizeClassHelper.kt: the window's size class
+//! for desktop's actual with its Android posture: a foldable's folds) and its internal WindowSizeClassHelper.kt: the window's size class
 //! and posture ([`current_window_adaptive_info_v2`], the deprecated [`current_window_adaptive_info`],
 //! [`WindowAdaptiveInfo`]) and its size (the deprecated [`current_window_size`], [`current_window_dp_size`]).
 
 // (the deprecated functions' own composable wrappers call them)
 #![allow(deprecated)]
 
-use crate::posture::Posture;
+use crate::posture::{HingeInfo, Posture};
 use crate::window_core::WindowSizeClass;
-use kompoz_graphics::{Dp, DpSize, IntSize, Size};
-use kompoz_runtime::kompozable;
+use kompoz_graphics::{Dp, DpSize, IntSize, Rect, Size};
 use kompoz_runtime::kt::KtToString;
+use kompoz_runtime::{State, derived_state_of, kompozable, remember_keyed};
+use kompoz_ui::media_query::LocalUiMediaScope;
 use kompoz_ui::platform::{LocalDensity, LocalWindowInfo};
+use kompoz_ui::window_layout::{
+    FoldingFeature, FoldingFeatureOcclusionType, FoldingFeatureOrientation, FoldingFeatureState,
+};
 use std::fmt;
 
 /// What a layout adapts to (Compose's `WindowAdaptiveInfo`): the window's size class and its posture. Equal by
@@ -101,11 +105,46 @@ fn container_dp_size() -> DpSize {
     density.size_to_dp(Size::new(size.width as f32, size.height as f32))
 }
 
-/// The window's posture (Compose's internal `expect fun calculatePosture`): Compose for desktop's actual, the
-/// default posture — postures and hinges are relevant to Android devices only.
+/// The window's posture (Compose's internal `expect fun calculatePosture`, its Android actual): from the window's
+/// folding features as the platform tells them (a foldable's Android); without any — every other device, the
+/// desktops, the web — the default posture, as Compose for desktop's actual.
 #[kompozable]
 fn calculate_posture() -> Posture {
-    Posture::default()
+    calculate_posture_of(&collect_folding_features_as_state().value())
+}
+
+/// The window's folds and hinges as a state (Compose's Android `collectFoldingFeaturesAsState`: androidx.window's
+/// `WindowInfoTracker.windowLayoutInfo`'s folding features): the platform's, as the media scope keeps them, the
+/// reader told as they change; none where there are none.
+///
+/// Kotlin: `collectFoldingFeaturesAsState(): State<List<FoldingFeature>>`
+#[kompozable]
+pub fn collect_folding_features_as_state() -> State<Vec<FoldingFeature>> {
+    let media = LocalUiMediaScope.current();
+    let key = media.clone();
+    remember_keyed(key, move || State::from(derived_state_of(move || media.folding_features().to_vec())))
+}
+
+/// A posture from folding features (Compose's internal `calculatePosture(foldingFeatures)`): tabletop with a fold
+/// across the window half open, and each one as a hinge of its bounds — flat, vertical, separating, occluding as
+/// it is.
+pub(crate) fn calculate_posture_of(folding_features: &[FoldingFeature]) -> Posture {
+    let mut is_table_top = false;
+    let mut hinge_list = Vec::new();
+    for it in folding_features {
+        if it.orientation() == FoldingFeatureOrientation::Horizontal && it.state() == FoldingFeatureState::HalfOpened {
+            is_table_top = true;
+        }
+        let b = it.bounds();
+        hinge_list.push(HingeInfo {
+            bounds: Rect::new(b.left as f32, b.top as f32, b.right as f32, b.bottom as f32),
+            is_flat: it.state() == FoldingFeatureState::Flat,
+            is_vertical: it.orientation() == FoldingFeatureOrientation::Vertical,
+            is_separating: it.is_separating(),
+            is_occluding: it.occlusion_type() == FoldingFeatureOcclusionType::Full,
+        });
+    }
+    Posture { is_tabletop: is_table_top, hinge_list }
 }
 
 // ---- WindowSizeClassHelper.kt (internal) ----

@@ -20,19 +20,17 @@ import android.view.animation.LinearInterpolator
  * The window's insets for a KompozR app (Compose's WindowInsetsHolder and its
  * `enableEdgeToEdge()`): the activity's window drawn edge to edge on every Android (enforced from 15; set here on
  * the older ones too, so that all lay out the same: the app pads by the insets), the system bars' icons light or
- * dark as the app (or, until it says, the night mode) wants, and every kind of inset told to the app as it changes —
+ * dark and their scrims as the app's edge to edge styles (or, until it sets them, the night mode) want, and every
+ * kind of inset told to the app as it changes —
  * the status, navigation and caption bars, the keyboard, the display cutout (its bounds and shape) and its
  * waterfall, the gesture edges and the tappable elements, each with whether it is shown and what it would cover
  * shown — and as it moves: a keyboard sliding in or a bar sliding away, frame by frame (WindowInsetsAnimation,
  * Android 11). The keyboard can be moved by hand too (`ime_nested_scroll`: WindowInsetsAnimationController).
  *
- * Its methods `setSystemBarsAppearance`, `canControlIme`, `imeControlBy` and `imeControlEnd` are the app's to call
+ * Its methods `setEdgeToEdge`, `canControlIme`, `imeControlBy` and `imeControlEnd` are the app's to call
  * (by name, from the native side, on this thread).
  */
 internal class KompozInsets(private val activity: Activity, private val view: KompozView) {
-    /** The system bars' icons the app asked for (null: as the night mode wants them). */
-    private var appearance: Pair<Boolean, Boolean>? = null
-
     /** The animations under way: each one's types, the insets before it and after it. */
     private val running = ArrayList<Running>()
 
@@ -51,12 +49,44 @@ internal class KompozInsets(private val activity: Activity, private val view: Ko
     // ---- Edge to edge ----
 
     /**
-     * The window drawn behind the system bars and the cutout, as Compose's `enableEdgeToEdge()` makes it: the
-     * bars transparent (a three-button navigation bar keeps the system's scrim for its contrast), the content laid
-     * out under them all, their icons as the night mode wants (`dark`) unless the app said otherwise.
+     * The window drawn behind the system bars and the cutout with androidx.activity's default styles
+     * (`enableEdgeToEdge()`: both `SystemBarStyle.auto`): the bars transparent (a three-button navigation bar keeps
+     * the system's scrim for its contrast), the content laid out under them all, their icons as the night mode wants
+     * (`dark`) — until the app enables edge to edge with styles of its own ([setEdgeToEdge]), which then stay.
      */
-    @Suppress("DEPRECATION")
     fun enableEdgeToEdge(dark: Boolean) {
+        if (appStyle) return
+        apply(Color.TRANSPARENT, Color.TRANSPARENT, true, !dark, !dark)
+    }
+
+    /**
+     * The app's `enable_edge_to_edge(statusBarStyle, navigationBarStyle)`, its styles worked out by the native side
+     * for the configuration now (androidx.activity's `EdgeToEdgeApi29`/`Api30` setUp): each bar's scrim, the
+     * navigation bar's contrast kept by the system, dark icons over light bars. Called again as they change.
+     */
+    @Suppress("unused") // (the native side's)
+    fun setEdgeToEdge(
+        statusBarScrim: Int,
+        navigationBarScrim: Int,
+        navigationBarContrastEnforced: Boolean,
+        lightStatusBars: Boolean,
+        lightNavigationBars: Boolean,
+    ) {
+        appStyle = true
+        apply(statusBarScrim, navigationBarScrim, navigationBarContrastEnforced, lightStatusBars, lightNavigationBars)
+    }
+
+    /** Whether the app enabled edge to edge with styles of its own (the night mode no longer sets the bars). */
+    private var appStyle = false
+
+    @Suppress("DEPRECATION")
+    private fun apply(
+        statusBarScrim: Int,
+        navigationBarScrim: Int,
+        navigationBarContrastEnforced: Boolean,
+        lightStatus: Boolean,
+        lightNavigation: Boolean,
+    ) {
         val window = activity.window
         if (Build.VERSION.SDK_INT >= 30) {
             window.setDecorFitsSystemWindows(false)
@@ -65,10 +95,10 @@ internal class KompozInsets(private val activity: Activity, private val view: Ko
             decor.systemUiVisibility = decor.systemUiVisibility or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
         }
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = Color.TRANSPARENT
+        window.statusBarColor = statusBarScrim
+        window.navigationBarColor = navigationBarScrim
         window.isStatusBarContrastEnforced = false
-        window.isNavigationBarContrastEnforced = true
+        window.isNavigationBarContrastEnforced = navigationBarContrastEnforced
         val attributes = window.attributes
         attributes.layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= 30) {
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
@@ -76,15 +106,7 @@ internal class KompozInsets(private val activity: Activity, private val view: Ko
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         window.attributes = attributes
-        val (lightStatus, lightNavigation) = appearance ?: (!dark to !dark)
         applyAppearance(lightStatus, lightNavigation)
-    }
-
-    /** Dark icons over light system bars (true) or light ones over dark: the app's from now on. */
-    @Suppress("unused") // (the app's)
-    fun setSystemBarsAppearance(lightStatusBars: Boolean, lightNavigationBars: Boolean) {
-        appearance = lightStatusBars to lightNavigationBars
-        applyAppearance(lightStatusBars, lightNavigationBars)
     }
 
     @Suppress("DEPRECATION")

@@ -341,6 +341,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas any 1/0:predicate:v1 crates/core/kompoz-ui/src/modifier/mod.rs Modifier
 * method approach_layout rdr crates/core/kompoz-ui/src/layout/lookahead.rs Modifier
 * method-lambdas approach_layout 3/0:is_measurement_approach_in_progress:V1,2:approach_measure:V3 crates/core/kompoz-ui/src/layout/lookahead.rs Modifier
+* method-lambdas auto_with 3/2:detect_dark_mode:V1 crates/core/kompoz-ui/src/edge_to_edge.rs SystemBarStyle
 * method-lambdas await_pointer_event_scope 1/0:block:s1 crates/core/kompoz-ui/src/input/suspending.rs PointerInputScope
 * method blur rdd crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas blur_block 1/0:block:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
@@ -388,6 +389,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas draw_with_cache 1/0:on_build_draw_cache:V1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas draw_with_content 1/0:on_draw:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas drop_shadow_block 2/1:block:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
+* method enable_edge_to_edge dd crates/core/kompoz-ui/src/edge_to_edge.rs {T} as EnableEdgeToEdge
 * lambdas establish_text_input_session 3/2:block:S1 crates/core/kompoz-ui/src/platform_text_input.rs
 * method expand dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas expand 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration

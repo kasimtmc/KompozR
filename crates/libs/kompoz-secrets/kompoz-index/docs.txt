@@ -3,6 +3,7 @@ kompoz-docs-index 1.1
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_secrets
 doc		SecretStoreError	InvalidKey	A key or a service the store can't take: empty, or with a NUL in it (a service with a `/`).
+doc	android	LegacyServiceMigration	new	`inner` with the secrets of `legacy` (the program's name the app's id once was) moved to the app's service.
 doc		SecretStoreError	Locked	The store is locked and wasn't unlocked (the system asked for no unlocking, or couldn't).
 doc	windows		MAX_SIZE	The largest secret Windows keeps.
 doc		MemorySecretBackend	new	An empty one, without a size limit, its default service `"test"`.
@@ -58,6 +59,7 @@ type		SecretBackend	A platform's secret store: blocking calls, made on `SecretSt
 type		SecretCancel	Whether the coroutine waiting for an operation was cancelled (its future dropped before the answer came): what a backend that waits for the user (an unlock prompt) takes its prompt away on. Clones are the same token.
 type		SecretStore	One app's secrets in the system's secret store: its service (the app's id unless one is given) and the key of each secret. Any number of stores of the same service are the same secrets.
 type		SecretStoreError	Why a secret couldn't be kept, read or deleted. A secret that isn't there is no error: `SecretStore.get` gives `null`, `SecretStore.delete` `false`.
+type	android	LegacyServiceMigration	The secrets kept before the app's id was its package name (5388b23b) moved to it as they are first reached: the app's id then was the program's name (`appProcess64`), the service those secrets are under. Their files are named by a digest of the service and the key and encrypted with both as associated data, so they can't be listed or moved without their keys: each one is moved — read under the old service, kept under the app's, deleted from the old — the first time its key is asked for of the app's own service and isn't there; a `set` or a `delete` of the app's service deletes the old one too, so that it never comes back. Other services are the backend's as they are.
 type	linux	SecretService	The Secret Service on a bus: the session's, or (a test's) one at an address.
 type	macos	Keychain	The user's keychain's generic passwords.
 type	windows	CredentialManager	The Credential Manager's generic credentials.

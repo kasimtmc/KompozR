@@ -178,6 +178,7 @@ item	addOnPictureInPictureModeChangedListener	add_on_picture_in_picture_mode_cha
 param	listener	listener	Rc<dyn Fn(PictureInPictureModeChangedInfo)>	none		0	Fn	1	PictureInPictureModeChangedInfo	()		0	0
 item	addOnTopResumedActivityChangedListener	add_on_top_resumed_activity_changed_listener	Method	activity		ComponentActivity	Ref	()	
 param	listener	listener	Consumer<TopResumedActivityChangedInfo>	none		0
+item	asAny	as_any	Method	picture_in_picture		ActivityWindow	Ref	Option<&dyn std::any::Any>	
 item	asDefaultLifecycleObserver	as_default_lifecycle_observer	Method	lifecycle		LifecycleObserver	Ref	Option<&dyn DefaultLifecycleObserver>	
 item	asHasDefaultViewModelProviderFactory	as_has_default_view_model_provider_factory	Method	viewmodel::store		ViewModelStoreOwner	Ref	Option<&dyn HasDefaultViewModelProviderFactory>	
 item	asLifecycleEventObserver	as_lifecycle_event_observer	Method	lifecycle		LifecycleObserver	Ref	Option<&dyn LifecycleEventObserver>	
@@ -1143,6 +1144,7 @@ package	addOnPictureInPictureModeChangedListener
 package	addOnTopResumedActivityChangedListener
 package	android
 package	androidx
+package	asAny
 package	asDefaultLifecycleObserver
 package	asHasDefaultViewModelProviderFactory
 package	asLifecycleEventObserver

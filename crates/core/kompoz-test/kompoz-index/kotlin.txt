@@ -197,6 +197,8 @@ field	effect	effect	recording	RecordedBackdrop	RenderEffect
 item	elevation	elevation	Method	recording	RecordedElevationShadow		Ref	f32	
 field	elevationShadows	elevation_shadows	recording	RecordingCanvas	Vec<RecordedElevationShadow>
 item	empty	empty	Function		KompozTestRule		None	KompozTestRule	REACHABLE
+item	emptyWithEffectContext	empty_with_effect_context	Function		KompozTestRule		None	KompozTestRule	REACHABLE
+param	effect_context	effectContext	CoroutineContext	none		0
 item	emptyWithViewport	empty_with_viewport	Function		KompozTestRule		None	KompozTestRule	REACHABLE
 param	viewport	viewport	IntSize	none		0
 item	enter	enter	Method	input	MouseInjectionScope		RefMut	()	NAMED

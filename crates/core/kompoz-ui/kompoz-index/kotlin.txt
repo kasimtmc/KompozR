@@ -300,6 +300,8 @@ item	Default	Default	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	DefaultAlpha	DefaultAlpha	Value	draw::style			None	f32	
 item	DefaultBlendMode	DefaultBlendMode	Value	draw::style			None	BlendMode	
 item	DefaultCameraDistance	DefaultCameraDistance	Value	layout::layer			None	f32	
+item	DefaultDarkScrim	DefaultDarkScrim	Value	edge_to_edge			None	i32	REACHABLE
+item	DefaultLightScrim	DefaultLightScrim	Value	edge_to_edge			None	i32	REACHABLE
 item	DelegatableNode	new	Function	modifier::node	DelegatableNode		None	DelegatableNode	
 param	node	node	T	none		0
 item	Delete	Delete	Constant	input::key	Key		None	Key	
@@ -439,6 +441,7 @@ item	First	First	Variant	single_instance	Claim		None	Claim	REACHABLE
 item	FirstBaseline	FirstBaseline	Value	layout::alignment_line			None	HorizontalAlignmentLine	
 item	Five	Five	Constant	input::key	Key		None	Key	
 item	Flat	Flat	Variant	media_query	Posture		None	Posture	REACHABLE
+item	Flat	Flat	Variant	window_layout	FoldingFeatureState		None	FoldingFeatureState	REACHABLE
 item	Fling	Fling	Constant	input::nested_scroll	NestedScrollSource		None	NestedScrollSource	
 item	Floating	Floating	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
 item	Focus	Focus	Constant	input::key	Key		None	Key	
@@ -451,12 +454,18 @@ item	FocusTargetNode	new	Function	focus::target	FocusTargetNode		None	FocusTarge
 param	focusability	focusability	Focusability	none		0
 param	on_focus_change	onFocusChange	Option<Rc<dyn Fn(FocusState, FocusState)>>	none		0	Fn	2	FocusState	FocusState	()		0	0
 item	Focused	Focused	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<bool>	
+item	Fold	Fold	Variant	window_layout	FoldingFeatureType		None	FoldingFeatureType	REACHABLE
+item	FoldingFeature	new	Function	window_layout	FoldingFeature		None	Option<FoldingFeature>	REACHABLE
+param	bounds	bounds	IntRect	none		0
+param	type	type	FoldingFeatureType	none		0
+param	state	state	FoldingFeatureState	none		0
 item	Forward	Forward	Constant	input::key	Key		None	Key	
 item	Forward	Forward	Constant	input::pointer	PointerButton		None	PointerButton	
 item	Four	Four	Constant	input::key	Key		None	Key	
 item	FrameWindowScope	new	Function	window::application	FrameWindowScope		None	FrameWindowScope	REACHABLE
 param	window	window	KompozWindow	none		0
 item	Fresh	Fresh	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
+item	Full	Full	Variant	window_layout	FoldingFeatureOcclusionType		None	FoldingFeatureOcclusionType	REACHABLE
 item	Fullscreen	Fullscreen	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
 item	FullscreenEffect	FullscreenEffect	Function	window::fullscreen			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	enabled	enabled	bool	rust	true	0
@@ -494,6 +503,7 @@ item	H	H	Constant	input::key	Key		None	Key
 item	HARDKEYBOARDHIDDEN_NO	HARDKEYBOARDHIDDEN_NO	Constant	configuration	Configuration		None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_UNDEFINED	HARDKEYBOARDHIDDEN_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_YES	HARDKEYBOARDHIDDEN_YES	Constant	configuration	Configuration		None	i32	REACHABLE
+item	HalfOpened	HalfOpened	Variant	window_layout	FoldingFeatureState		None	FoldingFeatureState	REACHABLE
 item	Hand	Hand	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	HandedOver	HandedOver	Variant	single_instance	Claim		None	Claim	REACHABLE
 item	Handwriting	Handwriting	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
@@ -508,6 +518,7 @@ item	Henkan	Henkan	Constant	input::key	Key		None	Key
 item	Hidden	Hidden	Variant	platform	TextToolbarStatus		None	TextToolbarStatus	REACHABLE
 item	HideFromAccessibility	HideFromAccessibility	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	High	High	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
+item	Hinge	Hinge	Variant	window_layout	FoldingFeatureType		None	FoldingFeatureType	REACHABLE
 item	HistoricalChange	new	Function	input::pointer	HistoricalChange		None	HistoricalChange	
 param	uptime_millis	uptimeMillis	i64	none		0
 param	position	position	Offset	none		0
@@ -516,6 +527,7 @@ item	Home	Home	Constant	input::key	Key		None	Key
 item	Home	Home	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Horizontal	Horizontal	Variant	layout::ruler	Ruler		None	Ruler	
 param	0	0	HorizontalRuler	none		0
+item	Horizontal	Horizontal	Variant	window_layout	FoldingFeatureOrientation		None	FoldingFeatureOrientation	REACHABLE
 item	HorizontalAlignmentLine	new	Function	layout::alignment_line	HorizontalAlignmentLine		None	HorizontalAlignmentLine	CONST
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
@@ -825,6 +837,7 @@ item	None	None	Variant	media_query	PointerPrecision		None	PointerPrecision	REACH
 item	None	None	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	None	None	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
 item	None	None	Variant	semantics::properties	ContentDataType		None	ContentDataType	
+item	None	None	Variant	window_layout	FoldingFeatureOcclusionType		None	FoldingFeatureOcclusionType	REACHABLE
 item	Normal	Normal	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	NotAllowed	NotAllowed	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	NotDetermined	NotDetermined	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
@@ -1366,6 +1379,7 @@ item	VelocityTracker1D	new	Function	input::velocity	VelocityTracker1D		None	Velo
 param	is_data_differential	isDataDifferential	bool	none		0
 item	Vertical	Vertical	Variant	layout::ruler	Ruler		None	Ruler	
 param	0	0	VerticalRuler	none		0
+item	Vertical	Vertical	Variant	window_layout	FoldingFeatureOrientation		None	FoldingFeatureOrientation	REACHABLE
 item	VerticalAlignmentLine	new	Function	layout::alignment_line	VerticalAlignmentLine		None	VerticalAlignmentLine	CONST
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
@@ -1642,6 +1656,13 @@ field	at	at	layout::shown_area	ShownAreaMoved	std::cell::Cell<IntOffset>
 item	attachNodeBase	attach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
+item	auto	auto	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHABLE
+param	light_scrim	lightScrim	i32	none		0
+param	dark_scrim	darkScrim	i32	none		0
+item	auto	auto_with	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHABLE
+param	light_scrim	lightScrim	i32	none		0
+param	dark_scrim	darkScrim	i32	none		0
+param	detect_dark_mode	detectDarkMode	impl Fn(&Resources) -> bool + 'static	none		0	Fn	1	&Resources	bool		0	0
 field	autoCorrect	auto_correct	platform	ImeOptions	bool
 item	autofillDone	autofill_done	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	commit	commit	bool	none		0
@@ -1725,6 +1746,7 @@ item	boundingBox	bounding_box	Method	platform_text_layout	PlatformTextLayout		Re
 param	offset	offset	usize	none		0
 item	bounds	bounds	Method	layout::visibility	LayoutBoundsHolder		Ref	Option<RelativeLayoutBounds>	
 field	bounds	bounds	semantics::accessibility	AccessibilityNode	Rect
+item	bounds	bounds	Method	window_layout	FoldingFeature		Ref	IntRect	REACHABLE
 item	boundsInParent	bounds_in_parent	Method	layout::coordinates	LayoutCoordinates		Ref	Rect	
 item	boundsInParent	bounds_in_parent	Method	semantics::node	SemanticsNode		Ref	Rect	
 item	boundsInRoot	bounds_in_root	Method	layout::coordinates	LayoutCoordinates		Ref	Rect	
@@ -2079,6 +2101,8 @@ item	cx	cx	Method	modifier::node	DelegatableNode		Ref	NodeCx
 item	cx	cx	Method	modifier::node	DelegatedNode		Ref	NodeCx	
 item	cx	cx	Method	modifier::node	NodeHandle		Ref	Option<NodeCx>	
 field	dark	dark	configuration	WindowFacts	bool
+item	dark	dark	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHABLE
+param	scrim	scrim	i32	none		0
 item	dateValue	date_value	Method	semantics::properties	FillableData		Ref	Option<i64>	
 field	decimalSeparator	decimal_separator	strings	Strings	String
 item	decodeImageAsync	decode_image_async	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
@@ -2707,12 +2731,19 @@ item	edgeTreatment	edge_treatment	Property	draw::modifiers	BlurScope		Ref	Blurre
 field	editText	edit_text	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn Fn(&mut dyn FnMut(&mut dyn TextEditingScope))>
 field	editable	editable	semantics::accessibility	AccessibilityNode	bool
 item	effectCoroutineContext	effect_coroutine_context	Method	host	KompozHost		Ref	CoroutineContext	REACHABLE
+item	effectCoroutineContext	effect_coroutine_context	Method	modifier::node	NodeCx		Ref	Option<kompoz_coroutines::CoroutineContext>	
+item	effectCoroutineContext	effect_coroutine_context	Method	modifier::node	NodeHandle		Ref	Option<kompoz_coroutines::CoroutineContext>	
 item	element	element	Function	modifier	Modifier		None	Modifier	REACHABLE
 param	element	element	impl ModifierNodeElement	none		0
 item	elements	elements	Method	modifier	Modifier		Ref	&[Rc<dyn AnyElement>]	REACHABLE
 item	empty	empty	Function	layout::measure	Placeable		None	Placeable	
 param	width	width	i32	none		0
 param	height	height	i32	none		0
+item	enableEdgeToEdge	enable_edge_to_edge	Method	edge_to_edge		EnableEdgeToEdge	Ref	()	NAMED|REACHABLE
+param	status_bar_style	statusBarStyle	SystemBarStyle	rust	SystemBarStyle::auto(TRANSPARENT, TRANSPARENT)	0
+param	navigation_bar_style	navigationBarStyle	SystemBarStyle	rust	SystemBarStyle::auto(DefaultLightScrim, DefaultDarkScrim)	0
+item	enableEdgeToEdge	enable_edge_to_edge	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
+param	style	style	crate::edge_to_edge::EdgeToEdgeStyle	none		0
 item	enableZ	enable_z	Method	draw::canvas	Canvas		RefMut	()	
 field	enabled	enabled	platform	AccessibilityServices	bool
 field	enabled	enabled	semantics::accessibility	AccessibilityNode	bool
@@ -2849,6 +2880,7 @@ param	operation	operation	impl Fn(R, &dyn AnyElement) -> R	none		0	Fn	2	R	&dyn A
 item	foldOut	fold_out	Method	modifier	Modifier		Ref	R	REACHABLE
 param	initial	initial	R	none		0
 param	operation	operation	impl Fn(&dyn AnyElement, R) -> R	none		0	Fn	2	&dyn AnyElement	R	R		0	0
+item	foldingFeatures	folding_features	Method	media_query	UiMediaScope		Ref	Arc<[FoldingFeature]>	REACHABLE
 item	fontFamilyResolver	font_family_resolver	Method	host	KompozHost		Ref	Rc<dyn FontFamilyResolver>	REACHABLE
 item	fontScale	font_scale	Method	configuration	Configuration		Ref	f32	REACHABLE
 field	fontScale	font_scale	configuration	ConfigurationValues	f32
@@ -3002,6 +3034,7 @@ item	hasFocus	has_focus	Method	focus::owner	FocusOwner		Ref	bool
 item	hasFocusableContent	has_focusable_content	Method	focus::owner	FocusOwner		Ref	bool	
 item	hasGainmap	has_gainmap	Method	display_list	DisplayFrame		Ref	bool	REACHABLE
 item	hasIdleWork	has_idle_work	Method	host	KompozHost		Ref	bool	REACHABLE
+item	hasKeyboardAndMouse	has_keyboard_and_mouse	Method	media_query	UiMediaScope		Ref	bool	REACHABLE
 field	hasMicrophone	has_microphone	media_query	MediaInfo	bool
 item	hasMicrophone	has_microphone	Method	media_query	UiMediaScope		Ref	bool	REACHABLE
 item	hasMimeType	has_mime_type	Method	clipboard	ClipItem		Ref	bool	REACHABLE
@@ -3353,6 +3386,7 @@ item	isScrollLockOn	is_scroll_lock_on	Method	input::pointer	PointerKeyboardModif
 item	isScrollNode	is_scroll_node	Method	semantics::node	SemanticsNode		Ref	bool	
 item	isSecondaryPressed	is_secondary_pressed	Method	input::pointer	PointerButtons		Value	bool	
 item	isSensitive	is_sensitive	Method	clipboard	ClipMetadata		Ref	bool	REACHABLE
+item	isSeparating	is_separating	Method	window_layout	FoldingFeature		Ref	bool	REACHABLE
 item	isShiftPressed	is_shift_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isShiftPressed	is_shift_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isSpecified	is_specified	Method	window::application	WindowPosition		Ref	bool	REACHABLE
@@ -3402,6 +3436,7 @@ param	key	key	Key	none		0
 param	modifiers	modifiers	KeyModifiers	none		0
 item	keyboard	keyboard	Method	configuration	Configuration		Ref	i32	REACHABLE
 field	keyboard	keyboard	configuration	ConfigurationValues	i32
+field	keyboardAndMouse	keyboard_and_mouse	media_query	MediaInfo	bool
 item	keyboardHidden	keyboard_hidden	Method	configuration	Configuration		Ref	i32	REACHABLE
 field	keyboardHidden	keyboard_hidden	configuration	ConfigurationValues	i32
 item	keyboardKind	keyboard_kind	Method	media_query	UiMediaScope		Ref	KeyboardKind	REACHABLE
@@ -3485,8 +3520,13 @@ item	len	len	Method	window	Overlays		Ref	usize	REACHABLE
 item	length	length	Method	platform_text_input		TextEditorState	Ref	usize	REACHABLE
 item	lifecycleOwner	lifecycle_owner	Method	host	KompozHost		Ref	Rc<dyn LifecycleOwner>	REACHABLE
 item	lifecycleState	lifecycle_state	Method	host	KompozHost		Ref	LifecycleState	REACHABLE
+item	light	light	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHABLE
+param	scrim	scrim	i32	none		0
+param	dark_scrim	darkScrim	i32	none		0
 item	light	light	Method	graphics_context		GraphicsContext	Ref	ShadowLight	REACHABLE
 item	lightCenter	light_center	Method	graphics_context		GraphicsContext	Ref	Offset	REACHABLE
+field	lightNavigationBars	light_navigation_bars	edge_to_edge	EdgeToEdgeStyle	bool
+field	lightStatusBars	light_status_bars	edge_to_edge	EdgeToEdgeStyle	bool
 field	line	line	platform_text_layout	CharacterBounds	usize
 item	lineForOffset	line_for_offset	Method	platform_text_layout	PlatformTextLayout		Ref	usize	REACHABLE
 param	offset	offset	usize	none		0
@@ -3748,6 +3788,8 @@ item	nativeLayer	native_layer	Method	platform		PlatformCallbacks	Ref	Option<Rc<d
 item	nativeWindow	native_window	Method	platform		PlatformCallbacks	Ref	Option<NativeWindow>	REACHABLE
 item	navigation	navigation	Method	configuration	Configuration		Ref	i32	REACHABLE
 field	navigation	navigation	configuration	ConfigurationValues	i32
+field	navigationBarContrastEnforced	navigation_bar_contrast_enforced	edge_to_edge	EdgeToEdgeStyle	bool
+field	navigationBarScrim	navigation_bar_scrim	edge_to_edge	EdgeToEdgeStyle	i32
 item	navigationBars	navigation_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 field	navigationBars	navigation_bars	platform	SystemInsets	Insets
 field	navigationBarsIgnoringVisibility	navigation_bars_ignoring_visibility	platform	SystemInsets	Option<Insets>
@@ -3826,12 +3868,17 @@ item	observeReads	observe_reads	Method	modifier::node	NodeHandle		Ref	R
 param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
 item	observesRemeasure	observes_remeasure	Method	layout		LayoutAwareModifierNode	Ref	bool	REACHABLE
 item	obtainGraphicsLayer	obtain_graphics_layer	Method	draw::modifiers	CacheDrawScope		RefMut	GraphicsLayer	REACHABLE
+item	occlusionType	occlusion_type	Method	window_layout	FoldingFeature		Ref	FoldingFeatureOcclusionType	REACHABLE
 item	of	of	Function	clipboard	ClipItem		None	ClipItem	REACHABLE
 param	representations	representations	Vec<(String, ClipValue)>	none		0
 item	of	of	Function	draganddrop	DragData		None	DragData	REACHABLE
 param	entry	entry	&ClipEntry	none		0
 item	of	of	Function	draw::modifiers	BlurredEdgeTreatment		None	BlurredEdgeTreatment	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
+item	of	of	Function	edge_to_edge	EdgeToEdgeStyle		None	Self	REACHABLE
+param	status_bar_style	statusBarStyle	&SystemBarStyle	none		0
+param	navigation_bar_style	navigationBarStyle	&SystemBarStyle	none		0
+param	resources	resources	&Resources	none		0
 item	of	of	Function	input::hover_icon	PointerIconService		None	PointerIconService	
 param	cx	cx	&NodeCx	none		0
 item	of	of	Function	input::pointer	PointerButtons		None	PointerButtons	
@@ -4076,6 +4123,7 @@ item	or	or	Method	modifier::node	NodeKind		Value	NodeKind	CONST
 param	other	other	NodeKind	none		0
 item	orientation	orientation	Method	configuration	Configuration		Ref	i32	REACHABLE
 field	orientation	orientation	configuration	ConfigurationValues	i32
+item	orientation	orientation	Method	window_layout	FoldingFeature		Ref	FoldingFeatureOrientation	REACHABLE
 item	origin	origin	Method	draw	DrawScope		Ref	Offset	REACHABLE
 item	origin	origin	Method	draw::canvas	Canvas		RefMut	Offset	
 item	origin	origin	Method	draw::canvas	CanvasState		Ref	Offset	
@@ -4669,6 +4717,8 @@ item	resetPointerInputHandler	reset_pointer_input_handler	Method	input::suspendi
 item	resetTracking	reset_tracking	Method	input::velocity	VelocityTracker		RefMut	()	
 item	resetTracking	reset_tracking	Method	input::velocity	VelocityTracker1D		RefMut	()	
 field	resizable	resizable	window::application	WindowProperties	bool
+item	resolvePosture	resolve_posture	Function	window_layout			None	Posture	REACHABLE
+param	features	features	&[FoldingFeature]	none		0
 item	resources	resources	Method	configuration	Context		Ref	Resources	REACHABLE
 field	restartInputRequested	restart_input_requested	platform_text_input	PlatformTextInputMethodRequest	Option<Rc<dyn Fn() -> bool>>
 item	restartsInput	restarts_input	Function	text_input			None	bool	REACHABLE
@@ -5050,6 +5100,8 @@ item	setFocusability	set_focusability	Method	focus	NodeCx		Ref	()	REACHABLE
 param	focusability	focusability	Focusability	none		0
 item	setFocused	set_focused	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	focused	focused	bool	none		0
+item	setFoldingFeatures	set_folding_features	Method	host	KompozHost		Ref	()	REACHABLE
+param	features	features	&[crate::window_layout::FoldingFeature]	none		0
 item	setFontFamilyResolver	set_font_family_resolver	Method	host	KompozHost		Ref	()	REACHABLE
 param	resolver	resolver	Rc<dyn FontFamilyResolver>	none		0
 item	setFontScale	set_font_scale	Method	configuration	Configuration		Ref	()	REACHABLE
@@ -5451,6 +5503,7 @@ item	startStylusHandwriting	start_stylus_handwriting	Method	platform		PlatformCa
 item	startStylusHandwriting	start_stylus_handwriting	Method	text_input	TextInputService		Ref	()	REACHABLE
 field	state	state	platform_text_input	PlatformTextInputMethodRequest	Rc<dyn TextEditorState>
 item	state	state	Method	window::application	WindowRequest		Ref	WindowState	REACHABLE
+item	state	state	Method	window_layout	FoldingFeature		Ref	FoldingFeatureState	REACHABLE
 field	stateDescription	state_description	semantics::accessibility	AccessibilityNode	String
 item	stats	stats	Method	host	KompozHost		Ref	RecompositionStats	REACHABLE
 item	status	status	Method	permissions		PermissionProvider	Ref	PermissionStatus	REACHABLE
@@ -5460,6 +5513,7 @@ item	status	status	Method	permissions	PermissionState		Ref	PermissionStatus	REAC
 item	status	status	Method	permissions	Permissions		Ref	PermissionStatus	REACHABLE
 param	permission	permission	&str	none		0
 item	status	status	Method	platform		TextToolbar	Ref	TextToolbarStatus	REACHABLE
+field	statusBarScrim	status_bar_scrim	edge_to_edge	EdgeToEdgeStyle	i32
 item	statusBars	status_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
 field	statusBars	status_bars	platform	SystemInsets	Insets
 field	statusBarsIgnoringVisibility	status_bars_ignoring_visibility	platform	SystemInsets	Option<Insets>
@@ -5540,9 +5594,6 @@ field	supportedHdrTypes	supported_hdr_types	platform	HdrCapabilities	Vec<HdrType
 item	swipeEdge	swipe_edge	Property	back	BackEventCompat		Ref	SwipeEdge	REACHABLE
 field	switchAccess	switch_access	platform	AccessibilityServices	bool
 item	systemBars	system_bars	Function	layout::window_insets_rulers	WindowInsetsRulers		None	WindowInsetsRulers	
-item	systemBarsAppearance	system_bars_appearance	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
-param	light_status_bars	lightStatusBars	bool	none		0
-param	light_navigation_bars	lightNavigationBars	bool	none		0
 item	systemGestureExclusion	system_gesture_exclusion	Method	host	KompozHost		Ref	Vec<kompoz_graphics::IntRect>	REACHABLE
 item	systemGestureExclusion	system_gesture_exclusion	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	rects	rects	&[IntRect]	none		0
@@ -5752,6 +5803,8 @@ param	ime_visible	imeVisible	bool	none		0
 param	info	info	MediaInfo	none		0
 item	update	update	Method	modifier		ModifierNodeElement	Ref	()	REACHABLE
 param	node	node	&mut Self::Node	none		0
+item	updateFoldingFeatures	update_folding_features	Method	media_query	UiMediaScope		Ref	()	REACHABLE
+param	features	features	&[FoldingFeature]	none		0
 item	updateFrom	update_from	Method	configuration	Configuration		Ref	i32	REACHABLE
 param	delta	delta	Configuration	none		0
 item	updateFrom	update_from	Method	configuration	ConfigurationValues		RefMut	i32	REACHABLE
@@ -6255,6 +6308,9 @@ deref	ZIndexNode	ModifierNode
 type	Alignment.Horizontal	HorizontalAlignment
 type	Alignment.Vertical	VerticalAlignment
 type	BeyondBoundsLayout.LayoutDirection	BeyondBoundsDirection
+type	FoldingFeature.OcclusionType	FoldingFeatureOcclusionType
+type	FoldingFeature.Orientation	FoldingFeatureOrientation
+type	FoldingFeature.State	FoldingFeatureState
 type	Manifest.permission	ManifestPermission
 type	Modifier.Node	ModifierNodeBase
 type	PermissionStatus	PermissionStatus
@@ -6383,11 +6439,17 @@ copy	DialogProperties
 copy	DisplayMetrics
 copy	DpTouchBoundsExpansion
 copy	DragAndDropTransferAction
+copy	EdgeToEdgeStyle
 copy	ElevationShadow
 copy	FixedContentRole
 copy	FocusDirection
 copy	FocusState
 copy	Focusability
+copy	FoldingFeature
+copy	FoldingFeatureOcclusionType
+copy	FoldingFeatureOrientation
+copy	FoldingFeatureState
+copy	FoldingFeatureType
 copy	FrameRate
 copy	FrameRateCategory
 copy	HapticFeedbackType
@@ -6549,6 +6611,8 @@ package	DefaultAccessibilityManager
 package	DefaultAlpha
 package	DefaultBlendMode
 package	DefaultCameraDistance
+package	DefaultDarkScrim
+package	DefaultLightScrim
 package	DelegatableNode
 package	DelegatedNode
 package	Dialog
@@ -6577,6 +6641,7 @@ package	DrawResult
 package	DrawScope
 package	DrawTransform
 package	DrawWithContentModifier
+package	EdgeToEdgeStyle
 package	ElevationShadow
 package	FakePermissions
 package	FillableData
@@ -6600,6 +6665,8 @@ package	FocusState
 package	FocusTargetModifierNode
 package	FocusTargetNode
 package	Focusability
+package	FoldingFeature
+package	FoldingFeatureType
 package	FrameRate
 package	FrameRateCategory
 package	FrameRateNode
@@ -6894,6 +6961,7 @@ package	SubcomposeMeasureScope
 package	SubcomposeSlotReusePolicy
 package	SuspendingPointerInputModifierNode
 package	SwipeEdge
+package	SystemBarStyle
 package	SystemBarsBehavior
 package	SystemBarsType
 package	SystemInsets
@@ -7262,6 +7330,7 @@ package	dynamicTonalPalette
 package	editableText
 package	effectCoroutineContext
 package	elements
+package	enableEdgeToEdge
 package	enableZ
 package	encodeText
 package	end
@@ -7314,6 +7383,7 @@ package	focusedNode
 package	focusedRect
 package	foldIn
 package	foldOut
+package	foldingFeatures
 package	fontFamilyResolver
 package	fontScale
 package	fontWeightAdjustment
@@ -7365,6 +7435,7 @@ package	hasFocus
 package	hasFocusableContent
 package	hasGainmap
 package	hasIdleWork
+package	hasKeyboardAndMouse
 package	hasMicrophone
 package	hasMimeType
 package	hasPendingInvalidation
@@ -7517,6 +7588,7 @@ package	isScrollNode
 package	isSecondaryPressed
 package	isSensitive
 package	isSensitiveData
+package	isSeparating
 package	isShiftPressed
 package	isShowingTextSubstitution
 package	isSpecified
@@ -7665,6 +7737,7 @@ package	notifyFocusedRect
 package	observeReads
 package	observesRemeasure
 package	obtainGraphicsLayer
+package	occlusionType
 package	offer
 package	offset
 package	offsetForPosition
@@ -7932,6 +8005,7 @@ package	requireLayoutNode
 package	resetFocus
 package	resetPointerInputHandler
 package	resetTracking
+package	resolvePosture
 package	resources
 package	restartsInput
 package	restore
@@ -8052,6 +8126,7 @@ package	setExit
 package	setFillableData
 package	setFocusability
 package	setFocused
+package	setFoldingFeatures
 package	setFontFamilyResolver
 package	setFontScale
 package	setFontWeightAdjustment
@@ -8224,7 +8299,6 @@ package	subcompose
 package	subcomposeShared
 package	subtree
 package	subtreeSortedByGeometryGrouping
-package	systemBarsAppearance
 package	systemDarkTheme
 package	systemGestureExclusion
 package	systemGestureExclusionWith
@@ -8305,6 +8379,7 @@ package	unpackInt1
 package	unpackInt2
 package	unregister
 package	update
+package	updateFoldingFeatures
 package	updateFrom
 package	updateNode
 package	updatePlacedUnderMotionFrameOfReference
@@ -8449,6 +8524,7 @@ outside	DrawResult	draw::modifiers
 outside	DrawScope	draw
 outside	DrawTransform	draw::scope
 outside	DrawWithContentModifier	draw::modifiers
+outside	EdgeToEdgeStyle	edge_to_edge
 outside	ElevationShadow	graphics_context
 outside	FakePermissions	permissions
 outside	FillableData	semantics
@@ -8470,6 +8546,11 @@ outside	FocusState	focus
 outside	FocusTargetModifierNode	focus
 outside	FocusTargetNode	focus
 outside	Focusability	focus
+outside	FoldingFeature	window_layout
+outside	FoldingFeatureOcclusionType	window_layout
+outside	FoldingFeatureOrientation	window_layout
+outside	FoldingFeatureState	window_layout
+outside	FoldingFeatureType	window_layout
 outside	FrameRate	platform
 outside	FrameRateCategory	platform
 outside	FrameRateNode	platform
@@ -8771,6 +8852,7 @@ outside	remember_popup_position_provider_at_position	window
 outside	remember_text_measurer	text
 outside	render_vector_group	draw::vector
 outside	request_drag_and_drop_transfer	draganddrop
+outside	resolve_posture	window_layout
 outside	restarts_input	text_input
 outside	same_items	window::menu
 outside	set_accessibility_services	platform
@@ -8833,6 +8915,8 @@ module	Configuration	configuration
 module	Context	configuration
 module	CustomAccessibilityAction	semantics
 module	DefaultAlpha	draw
+module	DefaultDarkScrim	edge_to_edge
+module	DefaultLightScrim	edge_to_edge
 module	DisplayFrame	display_list
 module	DisplayList	display_list
 module	DisplayMetrics	configuration
@@ -8943,6 +9027,7 @@ module	SubcomposeLayout	layout
 module	SubcomposeLayoutState	layout
 module	SubcomposeMeasureScope	layout
 module	SubcomposeSlotReusePolicy	layout
+module	SystemBarStyle	edge_to_edge
 module	SystemBarsBehavior	activity_window
 module	SystemBarsType	activity_window
 module	TextEditState	platform

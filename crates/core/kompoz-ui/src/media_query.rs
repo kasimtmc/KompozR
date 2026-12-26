@@ -12,12 +12,14 @@
 //! let wide = derived_media_query(|m| m.window_width() >= 600.dp());
 //! ```
 
+use crate::window_layout::FoldingFeature;
 use kompoz_graphics::Dp;
 use kompoz_runtime::{
     DerivedState, KompozitionLocal, MutableState, derived_state_of, kompozable, mutable_state_of, remember_keyed,
     remember_updated_state,
 };
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// How the window lies on a foldable (Compose's UiMediaScope.Posture): flat (and every other device), across a
 /// horizontal fold (tabletop, like a laptop) or a vertical one (book).
@@ -81,6 +83,12 @@ pub struct MediaInfo {
     /// The system asks for high contrast (Windows' high contrast themes): KompozR's, as Compose has no high contrast
     /// scheme — an app reads it with [`UiMediaScope::high_contrast`] and picks its colors.
     pub high_contrast: bool,
+    /// A keyboard and a mouse are attached, as Compose's Material counts them for its precision pointer sizing
+    /// (PrecisionPointer.android.kt: a non-virtual alphabetic keyboard, and a non-virtual mouse that isn't a drawing
+    /// tablet — a device both mouse and stylus): Android's input devices tell it; the desktops don't (Compose for
+    /// desktop's Material registers no listener: it stays off there). Read with
+    /// [`UiMediaScope::has_keyboard_and_mouse`].
+    pub keyboard_and_mouse: bool,
 }
 
 struct MediaStates {
@@ -88,6 +96,7 @@ struct MediaStates {
     height: MutableState<Dp>,
     ime_visible: MutableState<bool>,
     info: MutableState<MediaInfo>,
+    folding_features: MutableState<Arc<[FoldingFeature]>>,
 }
 
 /// The app's media (Compose's UiMediaScope), each part read through a state. Cheap to clone; equal when the same.
@@ -102,6 +111,7 @@ impl UiMediaScope {
             height: mutable_state_of(Dp(0.0)),
             ime_visible: mutable_state_of(false),
             info: mutable_state_of(MediaInfo::default()),
+            folding_features: mutable_state_of(Arc::from(Vec::new())),
         }))
     }
 
@@ -140,6 +150,11 @@ impl UiMediaScope {
     pub fn high_contrast(&self) -> bool {
         self.0.info.get().high_contrast
     }
+    /// Whether a keyboard and a mouse are attached as Compose's Material counts them (KompozR's query, what
+    /// Material's precision pointer sizing follows: [`MediaInfo::keyboard_and_mouse`]).
+    pub fn has_keyboard_and_mouse(&self) -> bool {
+        self.0.info.get().keyboard_and_mouse
+    }
 
     /// The device as the platform told it last (read by no one).
     pub fn info(&self) -> MediaInfo {
@@ -161,6 +176,20 @@ impl UiMediaScope {
         }
         if s.info.peek() != info {
             s.info.set(info);
+        }
+    }
+
+    /// The window's folds and hinges as the platform told them last (androidx.window's `WindowLayoutInfo`'s
+    /// folding features, what Compose's adaptive `collectFoldingFeaturesAsState` gives): none but on a foldable's
+    /// Android. The window's posture follows from them ([`window_posture`](Self::window_posture)).
+    pub fn folding_features(&self) -> Arc<[FoldingFeature]> {
+        self.0.folding_features.get()
+    }
+
+    /// The host's: the window's folds and hinges now; what read them told if they changed.
+    pub fn update_folding_features(&self, features: &[FoldingFeature]) {
+        if *self.0.folding_features.peek() != *features {
+            self.0.folding_features.set(Arc::from(features));
         }
     }
 }

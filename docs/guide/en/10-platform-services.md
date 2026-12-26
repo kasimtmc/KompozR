@@ -1670,6 +1670,8 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 
 The surfaces and the window controls are Android's: elsewhere the surfaces lay out and show nothing and the window controls do nothing (a desktop's full screen is `WindowState.placement`). Picture-in-picture isn't: the next section. See docs/limits.md.
 
+KompozR's activity is edge to edge from the start, as androidx.activity's `enableEdgeToEdge()` makes it: the content under transparent system bars, their icons following the night mode. An app with a dark theme of its own (a switch) makes the bars follow it as Compose's apps do: `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` in a `DisposableEffect(activity, darkTheme)` (the showcase's `ShowcaseApp` does). `SystemBarStyle.dark(scrim)` and `SystemBarStyle.light(scrim, darkScrim)` fix a bar's look and draw its scrim. The styles are looked at again as the configuration changes. Elsewhere the call changes nothing.
+
 ## Picture-in-picture on a desktop and the web
 
 Picture-in-picture is the `kompoz-pip` library's (the umbrella's `pip` feature, `full` has it; on the crates:

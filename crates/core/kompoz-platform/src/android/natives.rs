@@ -100,6 +100,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
                 native(c"nativeMotion", c"([I[I[I[F[F[F[J[FJ)V", native_motion as *mut c_void),
                 native(c"nativeKey", c"(IZII[BJ)Z", native_key as *mut c_void),
                 native(c"nativeDevices", c"([I[F)V", native_devices as *mut c_void),
+                native(c"nativeWindowLayout", c"([I)V", native_window_layout as *mut c_void),
                 native(c"nativeImeEdit", c"(I[I[B[B[I)V", native_ime_edit as *mut c_void),
                 native(c"nativeImeAction", c"(II)V", native_ime_action as *mut c_void),
                 native(c"nativeImeContent", c"(I[B[B[B)Z", native_ime_content as *mut c_void),
@@ -304,6 +305,17 @@ extern "system" fn native_devices(raw: *mut JNIEnv, view: JObject, media: JObjec
         let env = unsafe { env(raw) };
         let (media, configuration) = (env.ints(media), env.floats(configuration));
         with_view(&env, view, |app| app.devices(&media, &configuration));
+    })
+}
+
+/// `nativeWindowLayout(layout)`: KompozWindowLayout's (the window's folding features, as the view is attached and
+/// as they change).
+extern "system" fn native_window_layout(raw: *mut JNIEnv, view: JObject, layout: JObject) {
+    guard("nativeWindowLayout", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        let layout = env.ints(layout);
+        with_view(&env, view, |app| app.window_layout(&layout));
     })
 }
 

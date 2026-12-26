@@ -5760,6 +5760,7 @@ deref	ParentSizeNode	ModifierNode
 deref	PasswordInputTransformationRef	TransformInput
 deref	PinnedItem	KtClassOf
 deref	PinnedItemRef	PinnedItem
+deref	PivotBringIntoViewSpec	BringIntoViewSpec
 deref	PointerEvent	PointerEventTransforms
 deref	PointerInputScope	PointerInputScopeGestures
 deref	PointerInputScope	PointerInputScopeMatchedDrags

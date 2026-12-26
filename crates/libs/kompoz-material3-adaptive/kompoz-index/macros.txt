@@ -130,6 +130,7 @@ kompoz-material3-adaptive/samples kompozable SupportingPaneScaffoldSample - crat
 * fn calculate_three_pane_scaffold_value rrrd crates/libs/kompoz-material3-adaptive/src/layout/three_pane_scaffold_value.rs
 * fn calculate_three_pane_scaffold_value_of_destination rrrd crates/libs/kompoz-material3-adaptive/src/layout/three_pane_scaffold_value.rs
 * method can_navigate_back d crates/libs/kompoz-material3-adaptive/src/navigation/three_pane_scaffold_navigator.rs DynThreePaneScaffoldNavigator as ThreePaneScaffoldNavigatorExt
+* kompozable collect_folding_features_as_state - crates/libs/kompoz-material3-adaptive/src/window_adaptive_info.rs
 * kompozable container_dp_size - crates/libs/kompoz-material3-adaptive/src/window_adaptive_info.rs
 * method copy ddddddd crates/libs/kompoz-material3-adaptive/src/layout/pane_scaffold_directive.rs PaneScaffoldDirective
 * kompozable current_window_adaptive_info d crates/libs/kompoz-material3-adaptive/src/window_adaptive_info.rs

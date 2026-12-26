@@ -855,6 +855,81 @@ fn picture_in_picture_through_the_activity() {
     assert_eq!(h.requested_orientation(), ActivityInfo::SCREEN_ORIENTATION_LANDSCAPE);
 }
 
+/// A platform with system bars (Android's): the edge to edge looks it is told.
+struct BarsPlatform(Rc<RefCell<Vec<kompoz_ui::edge_to_edge::EdgeToEdgeStyle>>>);
+
+impl PlatformCallbacks for BarsPlatform {
+    fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
+        self.0.borrow_mut().push(style);
+    }
+}
+
+fn system_bars_follow_the_apps_theme_edge_to_edge() {
+    // As Compose's apps (NowInAndroid): `enableEdgeToEdge` in an effect keyed on the app's dark theme, its styles
+    // detecting the theme; the platform told each look, again when the system's night mode changes for a style that
+    // follows it, not told what it was told already.
+    use kompoz_lifecycle::LocalActivity;
+    use kompoz_ui::edge_to_edge::EdgeToEdgeStyle;
+    use kompoz_ui::{DefaultDarkScrim, DefaultLightScrim, EnableEdgeToEdge, SystemBarStyle};
+    let dark_theme = mutable_state_of(false);
+    let follow_system = mutable_state_of(false);
+    let (d, f) = (dark_theme.clone(), follow_system.clone());
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let activity = LocalActivity.current();
+        let dark = d.get();
+        let follow = f.get();
+        DisposableEffect((dark, follow), move || {
+            if let Some(activity) = &activity {
+                if follow {
+                    // (androidx's default styles: the night mode's)
+                    named_args!(activity.enable_edge_to_edge());
+                } else {
+                    named_args!(activity.enable_edge_to_edge(
+                        status_bar_style = SystemBarStyle::auto_with(0, 0, move |_| dark),
+                        navigation_bar_style =
+                            SystemBarStyle::auto_with(DefaultLightScrim, DefaultDarkScrim, move |_| dark),
+                    ));
+                }
+            }
+            on_dispose(|| {})
+        });
+        Text("App");
+    }));
+    let told = Rc::new(RefCell::new(Vec::new()));
+    let h = rule.host();
+    h.set_callbacks(Rc::new(BarsPlatform(told.clone())));
+    let look = |light| EdgeToEdgeStyle {
+        status_bar_scrim: 0,
+        navigation_bar_scrim: 0,
+        navigation_bar_contrast_enforced: true,
+        light_status_bars: light,
+        light_navigation_bars: light,
+    };
+    // (the effect ran before the platform was set: enabled again, as an app's first frame with its platform)
+    dark_theme.set(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(false)));
+    dark_theme.set(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(true)));
+    // The app's theme, not the system's: the night mode changes nothing.
+    let count = told.borrow().len();
+    h.set_system_dark_theme(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().len(), count);
+    // Styles following the night mode: dark now, light again with the system.
+    follow_system.set(true);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(false)));
+    h.set_system_dark_theme(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().last(), Some(&look(true)));
+    let count = told.borrow().len();
+    h.set_system_dark_theme(false);
+    rule.wait_for_idle();
+    assert_eq!(told.borrow().len(), count);
+}
+
 tests!(
     edit_commands_apply_as_composes_editing_buffer,
     input_methods_place_the_caret_inside_their_composing_text,
@@ -873,4 +948,5 @@ tests!(
     frames_are_wanted_for_what_shows,
     a_video_players_window_controls_hold_while_laid_out,
     picture_in_picture_through_the_activity,
+    system_bars_follow_the_apps_theme_edge_to_edge,
 );

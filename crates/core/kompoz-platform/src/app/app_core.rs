@@ -1422,11 +1422,13 @@ impl<P: Platform> AppCore<P> {
         }
     }
 
-    /// The device for the media scope, as the platform knows it (a microphone and a camera looked for only after
+    /// The device and the window's folds for the media scope, as the platform knows them (a microphone and a camera looked for only after
     /// the first frame: starting the systems that tell takes a few tens of milliseconds).
     fn refresh_media(&mut self) {
         let info = self.platform.media(self.media_probed);
+        let folding_features = self.platform.folding_features();
         if let Some(host) = &self.host {
+            host.set_folding_features(&folding_features);
             host.set_media_info(info);
         }
     }
@@ -3102,8 +3104,8 @@ impl PlatformCallbacks for AppCallbacks {
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         self.platform.clipboard_watch_support()
     }
-    fn system_bars_appearance(&self, light_status_bars: bool, light_navigation_bars: bool) {
-        self.platform.system_bars_appearance(light_status_bars, light_navigation_bars);
+    fn enable_edge_to_edge(&self, style: kompoz_ui::edge_to_edge::EdgeToEdgeStyle) {
+        self.platform.enable_edge_to_edge(style);
     }
     fn location_changed(&self, path: &str) {
         self.platform.location_changed(path);

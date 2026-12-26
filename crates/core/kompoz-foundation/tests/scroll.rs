@@ -1434,6 +1434,54 @@ fn bring_into_view_spec_puts_the_focused_item_where_it_says() {
     assert!(near(bounds(&rule, "büyük").top, 0.0, 0.5), "{:?}", bounds(&rule, "büyük"));
 }
 
+fn a_tv_brings_the_focused_item_to_its_pivot() {
+    // On Android TV (the platform's media seen from far: FEATURE_LEANBACK) the default spec is the pivot (Compose's
+    // Android LocalBringIntoViewSpec): a focused box's top goes 30 % into the column, before it too; elsewhere the
+    // default just shows it.
+    use kompoz_ui::media_query::{LocalUiMediaScope, MediaInfo, ViewingDistance};
+    let tv = kompoz_ui::media_query::UiMediaScope::new();
+    let far = MediaInfo { viewing_distance: ViewingDistance::Far, ..MediaInfo::default() };
+    tv.update(Dp(500.0), Dp(500.0), false, far);
+    let items: Vec<FocusRequester> = (0..20).map(|_| FocusRequester::new()).collect();
+    let (its, media) = (items.clone(), tv.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let its = its.clone();
+            KompozitionLocalProvider(&[LocalUiMediaScope.provides(media.clone())], move || {
+                let scroll = remember_scroll_state();
+                let its = its.clone();
+                Column(
+                    modifier = Modifier.width(100.dp()).fill_max_height().vertical_scroll(&scroll),
+                    content = move || {
+                        for (i, r) in its.iter().enumerate() {
+                            Box(modifier = Modifier
+                                .fill_max_width()
+                                .height(50.dp())
+                                .focus_requester(r)
+                                .focusable()
+                                .test_tag(format!("t{i}")));
+                        }
+                    },
+                );
+            });
+        }),
+        IntSize::new(500, 500),
+    );
+    items[12].request_focus();
+    rule.wait_for_idle();
+    assert!(near(bounds(&rule, "t12").top, 150.0, 0.5), "{:?}", bounds(&rule, "t12"));
+    // One before the pivot, showing: brought to it too.
+    items[10].request_focus();
+    rule.wait_for_idle();
+    assert!(near(bounds(&rule, "t10").top, 150.0, 0.5), "{:?}", bounds(&rule, "t10"));
+    // Near again: the default (the item showing stays where it is).
+    tv.update(Dp(500.0), Dp(500.0), false, MediaInfo::default());
+    rule.wait_for_idle();
+    items[11].request_focus();
+    rule.wait_for_idle();
+    assert!(near(bounds(&rule, "t11").top, 200.0, 0.5), "{:?}", bounds(&rule, "t11"));
+}
+
 fn a_trackpad_pan_scrolls_with_the_fingers_then_flings() {
     // Compose's TrackpadScrollingLogic: a two-finger pan's moves scroll the content with the fingers at once (no
     // touch slop), across it nothing; let go, a fling of their speed; the mouse wheel's notches are another way.
@@ -1501,6 +1549,7 @@ fn swipe_with_velocity_ends_at_the_velocity_it_was_asked_for() {
 
 tests!(
     vertical_scroll_moves_content,
+    a_tv_brings_the_focused_item_to_its_pivot,
     the_mouse_wheel_scrolls_smoothly_as_compose,
     horizontal_scroll_modifier,
     drag_gestures_move_an_offset_and_win_over_scrolling,

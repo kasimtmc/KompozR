@@ -12,7 +12,8 @@ import android.view.ViewConfiguration
 /**
  * The input devices and the system's gesture thresholds as the app reads them (kompoz-platform's
  * android::devices): the most precise pointer there
- * is, a physical keyboard, a microphone, a camera, how far the screen is; the touch slop, the long press and double
+ * is, a physical keyboard, a microphone, a camera, how far the screen is, a keyboard and a mouse both attached
+ * (Material's precision pointer sizing); the touch slop, the long press and double
  * tap timeouts, the fling velocities, the handwriting slop, the least touch target. Told as the view is attached,
  * as input devices come, go or change, and as the configuration changes.
  */
@@ -43,12 +44,17 @@ internal class KompozInputDevices(private val view: KompozView) : InputManager.I
     fun tell() = view.devices(mediaInfo(), viewConfiguration())
 
     /** `[pointer (0 none, 1 blunt, 2 coarse, 3 fine), keyboard, microphone, camera, distance (0 near, 1 medium,
-     * 2 far)]`. */
+     * 2 far), keyboard and mouse (Compose's Material's precision pointer devices)]`. */
     private fun mediaInfo(): IntArray {
         var pointer = 0
         var keyboard = false
+        // (Compose's PrecisionPointer.android.kt: keyboards and mice as its listener counts them)
+        var precisionKeyboard = false
+        var precisionMouse = false
         for (id in InputDevice.getDeviceIds()) {
             val device = InputDevice.getDevice(id) ?: continue
+            if (isPrecisionKeyboard(device)) precisionKeyboard = true
+            if (isPrecisionMouse(device)) precisionMouse = true
             if (device.isVirtual) continue
             fun has(source: Int) = device.sources and source == source
             pointer = maxOf(
@@ -69,9 +75,10 @@ internal class KompozInputDevices(private val view: KompozView) : InputManager.I
         if (configuration.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_YES) keyboard = false
         val packages = view.context.packageManager
         val uiMode = configuration.uiMode and Configuration.UI_MODE_TYPE_MASK
+        // (far: a TV, Compose's `isTvDevice()` — FEATURE_LEANBACK alone, what its UiMediaScope and its Android
+        // LocalBringIntoViewSpec read: the pivot follows it)
         val distance = when {
-            uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
-                packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> 2
+            packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK) -> 2
             uiMode == Configuration.UI_MODE_TYPE_CAR ||
                 packages.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE) -> 1
             else -> 0
@@ -82,8 +89,21 @@ internal class KompozInputDevices(private val view: KompozView) : InputManager.I
             if (packages.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) 1 else 0,
             if (packages.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) 1 else 0,
             distance,
+            if (precisionKeyboard && precisionMouse) 1 else 0,
         )
     }
+
+    /** Compose's Material's `isKeyboard()`: a physical alphabetic keyboard. */
+    private fun isPrecisionKeyboard(device: InputDevice): Boolean =
+        !device.isVirtual && hasSource(device, InputDevice.SOURCE_KEYBOARD) &&
+            device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
+
+    /** Compose's Material's `isMouse()`: a physical mouse; one that is a stylus too is a drawing tablet, not one. */
+    private fun isPrecisionMouse(device: InputDevice): Boolean =
+        !device.isVirtual && hasSource(device, InputDevice.SOURCE_MOUSE) &&
+            !hasSource(device, InputDevice.SOURCE_STYLUS)
+
+    private fun hasSource(device: InputDevice, source: Int) = device.sources and source == source
 
     /** `[touchSlop px, longPressTimeout ms, doubleTapTimeout ms, doubleTapMinTime ms, minFling px/s, maxFling px/s,
      * handwritingSlop px, minimumTouchTarget px]` (Compose's AndroidViewConfiguration). */
