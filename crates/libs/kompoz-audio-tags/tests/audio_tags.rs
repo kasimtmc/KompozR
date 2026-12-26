@@ -1,0 +1,667 @@
+//! kompoz-audio-tags' tests: every format's sample (tests/data, made by make-samples.sh) read; its tags changed and
+//! written over a path, an open file and memory, read back; the audio and every tag not changed kept byte for
+//! byte; padding used in place, growth moving the audio or appending; an interrupted write's file checked against
+//! what `save_to` guarantees.
+
+use kompoz_audio_tags::{
+    AudioFormat, AudioTags, Picture, PictureType, RawTag, ReplayGain, SaveOutcome, TagError, TagFile, TagFormat, TagKey,
+};
+use std::io::{self, Cursor, Read, Seek, SeekFrom, Write};
+use std::path::PathBuf;
+
+const SAMPLES: &[(&str, AudioFormat)] = &[
+    ("tone.flac", AudioFormat::Flac),
+    ("tone-v23.mp3", AudioFormat::Mp3),
+    ("tone-v24.mp3", AudioFormat::Mp3),
+    ("tone.m4a", AudioFormat::Mp4),
+    ("tone-fast.m4a", AudioFormat::Mp4),
+    ("tone.ogg", AudioFormat::OggVorbis),
+    ("tone.opus", AudioFormat::OggOpus),
+    ("tone.wav", AudioFormat::Wav),
+    ("tone.aiff", AudioFormat::Aiff),
+];
+
+fn sample(name: &str) -> Vec<u8> {
+    std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(name)).unwrap()
+}
+
+/// A folder of the test's own under the target folder (not /tmp: it is memory on some machines).
+fn scratch(test: &str) -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("audio-tags").join(test);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+// ---- what the audio is, by format (read here independently of the library) ----------------------------------------
+
+fn u32be(b: &[u8], at: usize) -> usize {
+    u32::from_be_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]) as usize
+}
+
+fn u32le(b: &[u8], at: usize) -> usize {
+    u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]) as usize
+}
+
+fn skip_id3(b: &[u8]) -> usize {
+    let mut at = 0;
+    while b.len() >= at + 10 && &b[at..at + 3] == b"ID3" {
+        let size = b[at + 6..at + 10].iter().fold(0usize, |a, &x| (a << 7) | usize::from(x));
+        at += 10 + size + if b[at + 5] & 0x10 != 0 { 10 } else { 0 };
+    }
+    at
+}
+
+/// The audio's bytes: FLAC's frames, MP3's frames, MP4's mdat payloads, Ogg's audio packets, WAV's data, AIFF's
+/// SSND.
+fn audio(b: &[u8]) -> Vec<u8> {
+    if b.starts_with(b"OggS") {
+        let mut packets: Vec<Vec<u8>> = Vec::new();
+        let mut cur = Vec::new();
+        let mut at = 0;
+        let mut vorbis = false;
+        while at + 27 <= b.len() {
+            let n = usize::from(b[at + 26]);
+            let lacing = &b[at + 27..at + 27 + n];
+            let mut body = at + 27 + n;
+            for &l in lacing {
+                cur.extend_from_slice(&b[body..body + usize::from(l)]);
+                body += usize::from(l);
+                if l < 255 {
+                    if packets.is_empty() {
+                        vorbis = cur.starts_with(b"\x01vorbis");
+                    }
+                    packets.push(std::mem::take(&mut cur));
+                }
+            }
+            at = body;
+        }
+        return packets.into_iter().skip(if vorbis { 3 } else { 2 }).flatten().collect();
+    }
+    if b.starts_with(b"RIFF") || b.starts_with(b"FORM") {
+        let be = b.starts_with(b"FORM");
+        let mut at = 12;
+        while at + 8 <= b.len() {
+            let size = if be { u32be(b, at + 4) } else { u32le(b, at + 4) };
+            if &b[at..at + 4] == b"data" || &b[at..at + 4] == b"SSND" {
+                return b[at + 8..at + 8 + size].to_vec();
+            }
+            at += 8 + size + (size & 1);
+        }
+        panic!("no audio chunk");
+    }
+    if &b[4..8] == b"ftyp" {
+        let mut out = Vec::new();
+        let mut at = 0;
+        while at + 8 <= b.len() {
+            let size = u32be(b, at);
+            if &b[at + 4..at + 8] == b"mdat" {
+                out.extend_from_slice(&b[at + 8..at + size]);
+            }
+            at += size;
+        }
+        return out;
+    }
+    let start = skip_id3(b);
+    if b[start..].starts_with(b"fLaC") {
+        let mut at = start + 4;
+        loop {
+            let last = b[at] & 0x80 != 0;
+            let len = (usize::from(b[at + 1]) << 16) | (usize::from(b[at + 2]) << 8) | usize::from(b[at + 3]);
+            at += 4 + len;
+            if last {
+                return b[at..].to_vec();
+            }
+        }
+    }
+    let mut end = b.len();
+    if end >= 128 && &b[end - 128..end - 125] == b"TAG" {
+        end -= 128;
+    }
+    if end >= 32 && &b[end - 32..end - 24] == b"APETAGEX" {
+        end -= u32le(b, end - 20) + 32;
+    }
+    b[start..end].to_vec()
+}
+
+/// An Ogg file's pages checked: each page's checksum right, its stream's pages numbered one after another.
+fn check_ogg_pages(b: &[u8]) {
+    let mut at = 0;
+    let mut seq = None;
+    while at + 27 <= b.len() {
+        assert_eq!(&b[at..at + 4], b"OggS", "a page at {at}");
+        let n = usize::from(b[at + 26]);
+        let body: usize = b[at + 27..at + 27 + n].iter().map(|&l| usize::from(l)).sum();
+        let len = 27 + n + body;
+        let mut page = b[at..at + len].to_vec();
+        let stored = u32le(&page, 22) as u32;
+        page[22..26].fill(0);
+        assert_eq!(ogg_crc(&page), stored, "the checksum of the page at {at}");
+        let s = u32le(b, at + 18);
+        if let Some(prev) = seq {
+            assert_eq!(s, prev + 1, "the page at {at} numbered after the one before");
+        }
+        seq = Some(s);
+        at += len;
+    }
+    assert_eq!(at, b.len());
+}
+
+fn ogg_crc(b: &[u8]) -> u32 {
+    let mut c = 0u32;
+    for &x in b {
+        c ^= u32::from(x) << 24;
+        for _ in 0..8 {
+            c = if c & 0x8000_0000 != 0 { (c << 1) ^ 0x04C1_1DB7 } else { c << 1 };
+        }
+    }
+    c
+}
+
+/// An MP4's sample table checked: every chunk offset points into an mdat atom's payload.
+fn check_mp4_offsets(b: &[u8]) {
+    let mut mdats = Vec::new();
+    let mut moov = None;
+    let mut at = 0;
+    while at + 8 <= b.len() {
+        let size = u32be(b, at);
+        match &b[at + 4..at + 8] {
+            b"mdat" => mdats.push((at + 8, at + size)),
+            b"moov" => moov = Some((at, at + size)),
+            _ => {}
+        }
+        at += size;
+    }
+    let (ms, me) = moov.expect("a moov");
+    let m = &b[ms..me];
+    let mut found = 0;
+    for i in 0..m.len().saturating_sub(16) {
+        let wide = &m[i + 4..i + 8] == b"co64";
+        if &m[i + 4..i + 8] == b"stco" || wide {
+            let n = u32be(m, i + 12);
+            for k in 0..n {
+                let o = if wide {
+                    u64::from_be_bytes(m[i + 16 + k * 8..i + 24 + k * 8].try_into().unwrap()) as usize
+                } else {
+                    u32be(m, i + 16 + k * 4)
+                };
+                assert!(mdats.iter().any(|&(s, e)| (s..e).contains(&o)), "chunk offset {o} in an mdat");
+                found += 1;
+            }
+        }
+    }
+    assert!(found > 0, "the sample table's offsets");
+}
+
+/// The structure checks a format has beyond its audio: Ogg's pages, MP4's offsets.
+fn check_structure(b: &[u8]) {
+    if b.starts_with(b"OggS") {
+        check_ogg_pages(b);
+    }
+    if b.len() > 8 && &b[4..8] == b"ftyp" {
+        check_mp4_offsets(b);
+    }
+}
+
+// ---- a file that fails after so many bytes written --------------------------------------------------------------
+
+/// A file in memory whose writes fail once `budget` bytes have been written (a crash, a full disk), the bytes of
+/// the failing write before the budget written.
+struct Failing {
+    data: Cursor<Vec<u8>>,
+    budget: usize,
+}
+
+impl Read for Failing {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        self.data.read(buf)
+    }
+}
+
+impl Seek for Failing {
+    fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
+        self.data.seek(pos)
+    }
+}
+
+impl Write for Failing {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        if self.budget == 0 {
+            return Err(io::Error::other("injected failure"));
+        }
+        let n = buf.len().min(self.budget);
+        self.budget -= n;
+        self.data.write(&buf[..n])
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl TagFile for Failing {
+    fn set_len(&mut self, len: u64) -> io::Result<()> {
+        if self.budget == 0 {
+            return Err(io::Error::other("injected failure"));
+        }
+        self.data.get_mut().resize(len as usize, 0);
+        Ok(())
+    }
+}
+
+// ---- the tests -----------------------------------------------------------------------------------------------------
+
+#[test]
+fn every_sample_is_read() {
+    for (name, format) in SAMPLES {
+        let t = AudioTags::read_bytes(&sample(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+        assert_eq!(t.format(), *format, "{name}");
+        assert_eq!(t.title().as_deref(), Some("Şarkı Türkçe"), "{name}");
+        assert_eq!(t.artist().as_deref(), Some("Işıl Ğüneş"), "{name}");
+        let d = t.duration_ms().unwrap_or_else(|| panic!("{name}: its length"));
+        assert!((250..=400).contains(&d), "{name}: {d} ms");
+        if *format != AudioFormat::Wav {
+            assert_eq!(t.album().as_deref(), Some("Çağ"), "{name}");
+            assert_eq!(t.track_number(), Some(3), "{name}");
+            assert_eq!(t.year(), Some(1987), "{name}");
+            assert_eq!(t.genre().as_deref(), Some("Türk Sanat Müziği"), "{name}");
+        }
+        if !matches!(format, AudioFormat::Wav) {
+            assert_eq!(t.track_total(), Some(12), "{name}");
+            assert_eq!(t.album_artist().as_deref(), Some("Öykü"), "{name}");
+            assert_eq!(t.composer().as_deref(), Some("Ümit"), "{name}");
+            assert_eq!(t.disc_number(), Some(1), "{name}");
+            assert_eq!(t.disc_total(), Some(2), "{name}");
+        }
+        assert!(!t.raw_tags().is_empty(), "{name}");
+    }
+}
+
+#[test]
+fn pictures_and_replay_gain_are_read() {
+    let flac = AudioTags::read_bytes(&sample("tone.flac")).unwrap();
+    let cover = flac.front_cover().unwrap();
+    assert_eq!(cover.mime_type, "image/png");
+    assert!(cover.data.starts_with(&[0x89, b'P', b'N', b'G']));
+    assert_eq!(flac.replay_gain().track_gain, Some(-6.48));
+    assert_eq!(flac.replay_gain().track_peak, Some(0.988547));
+    let mp3 = AudioTags::read_bytes(&sample("tone-v23.mp3")).unwrap();
+    let cover = mp3.front_cover().unwrap();
+    assert_eq!(cover.mime_type, "image/jpeg");
+    assert!(cover.data.starts_with(&[0xFF, 0xD8]));
+    let m4a = AudioTags::read_bytes(&sample("tone.m4a")).unwrap();
+    assert_eq!(m4a.pictures().len(), 1);
+    // (ID3v2.3's text in UTF-16, 2.4's in UTF-8; and ID3v1's fields beside the first)
+    assert!(mp3.raw_tags().iter().any(|r| r.format == TagFormat::Id3v1 && r.key == "title"));
+    let v24 = AudioTags::read_bytes(&sample("tone-v24.mp3")).unwrap();
+    let tit2 = v24.raw_tags().into_iter().find(|r| r.key == "TIT2").unwrap();
+    assert_eq!(tit2.data[0], 3, "UTF-8");
+    let tit2 = mp3.raw_tags().into_iter().find(|r| r.key == "TIT2").unwrap();
+    assert_eq!(tit2.data[0], 1, "UTF-16");
+}
+
+/// Writes the changes `edit` makes to each sample over memory, and checks what was read back.
+fn round_trip(edit: impl Fn(&mut AudioTags), check: impl Fn(&str, &AudioTags, &AudioTags)) {
+    for (name, _) in SAMPLES {
+        let old = sample(name);
+        let before = AudioTags::read_bytes(&old).unwrap();
+        let mut t = before.clone();
+        edit(&mut t);
+        let mut c = Cursor::new(old.clone());
+        t.save_to(&mut c).unwrap_or_else(|e| panic!("{name}: {e}"));
+        let new = c.into_inner();
+        assert_eq!(audio(&new), audio(&old), "{name}: the audio kept");
+        check_structure(&new);
+        let after = AudioTags::read_bytes(&new).unwrap_or_else(|e| panic!("{name}: read again: {e}"));
+        assert_eq!(after, t, "{name}: what was saved is what is read, the tags as they were saved");
+        check(name, &before, &after);
+    }
+}
+
+/// The raw tags of a key kind but those of `changed`, the same bytes.
+fn unchanged_raw(before: &AudioTags, after: &AudioTags, changed: &[&str]) -> bool {
+    let keep = |r: &RawTag| !changed.iter().any(|c| r.key.eq_ignore_ascii_case(c));
+    let a: Vec<RawTag> = before.raw_tags().into_iter().filter(keep).collect();
+    let b: Vec<RawTag> = after.raw_tags().into_iter().filter(keep).collect();
+    a == b
+}
+
+#[test]
+fn a_changed_title_keeps_every_other_tag_byte_for_byte() {
+    round_trip(
+        |t| t.set_title(Some("Yeni şarkı".into())),
+        |name, before, after| {
+            assert_eq!(after.title().as_deref(), Some("Yeni şarkı"), "{name}");
+            for k in TagKey::ALL.into_iter().filter(|k| *k != TagKey::Title) {
+                assert_eq!(after.get_all(k), before.get_all(k), "{name}: {k:?}");
+            }
+            assert_eq!(after.pictures(), before.pictures(), "{name}");
+            assert!(unchanged_raw(before, after, &["TIT2", "TITLE", "©nam", "INAM", "NAME", "title"]), "{name}");
+        },
+    );
+}
+
+#[test]
+fn every_field_is_written_and_removed() {
+    round_trip(
+        |t| {
+            t.set_title(Some("Başlık".into()));
+            t.set_artist(Some("Sanatçı".into()));
+            t.set_album(Some("Albüm".into()));
+            t.set_album_artist(Some("Albüm sanatçısı".into()));
+            t.set_track_number(Some(7));
+            t.set_track_total(Some(9));
+            t.set_disc_number(Some(2));
+            t.set_disc_total(Some(3));
+            t.set_date(Some("2024-05-19".into()));
+            t.set_genre(Some("Halk".into()));
+            t.set_comment(Some("Yorum ğ".into()));
+            t.set_composer(None);
+            t.set_replay_gain(ReplayGain {
+                track_gain: Some(-3.5),
+                track_peak: Some(0.5),
+                album_gain: Some(-4.25),
+                album_peak: Some(0.75),
+            });
+        },
+        |name, _, after| {
+            assert_eq!(after.title().as_deref(), Some("Başlık"), "{name}");
+            assert_eq!(after.artist().as_deref(), Some("Sanatçı"), "{name}");
+            assert_eq!(after.album().as_deref(), Some("Albüm"), "{name}");
+            assert_eq!(after.album_artist().as_deref(), Some("Albüm sanatçısı"), "{name}");
+            assert_eq!(after.track_number(), Some(7), "{name}");
+            assert_eq!(after.track_total(), Some(9), "{name}");
+            assert_eq!(after.disc_number(), Some(2), "{name}");
+            assert_eq!(after.disc_total(), Some(3), "{name}");
+            assert_eq!(after.date().as_deref(), Some("2024-05-19"), "{name}");
+            assert_eq!(after.year(), Some(2024), "{name}");
+            assert_eq!(after.genre().as_deref(), Some("Halk"), "{name}");
+            assert_eq!(after.comment().as_deref(), Some("Yorum ğ"), "{name}");
+            assert_eq!(after.composer(), None, "{name}");
+            let rg = after.replay_gain();
+            assert_eq!(rg.track_gain, Some(-3.5), "{name}");
+            assert_eq!(rg.album_gain, Some(-4.25), "{name}");
+            assert_eq!(rg.track_peak, Some(0.5), "{name}");
+            assert_eq!(rg.album_peak, Some(0.75), "{name}");
+        },
+    );
+}
+
+#[test]
+fn covers_are_added_replaced_and_removed() {
+    let png = {
+        let mut p =
+            vec![0x89, b'P', b'N', b'G', 13, 10, 26, 10, 0, 0, 0, 13, b'I', b'H', b'D', b'R', 0, 0, 0, 2, 0, 0, 0, 3];
+        p.extend_from_slice(&[8, 6, 0, 0, 0]);
+        p.extend_from_slice(&[0u8; 40]);
+        p
+    };
+    round_trip(
+        |t| {
+            t.set_picture(Picture::new(PictureType::FrontCover, "", "Ön", png.clone()));
+        },
+        |name, _, after| {
+            let c = after.front_cover().unwrap_or_else(|| panic!("{name}: its cover"));
+            assert_eq!(c.data, png, "{name}");
+            assert_eq!(c.mime_type, "image/png", "{name}");
+            assert_eq!(after.pictures().iter().filter(|p| p.picture_type == PictureType::FrontCover).count(), 1);
+        },
+    );
+    round_trip(|t| t.remove_all_pictures(), |name, _, after| assert!(after.pictures().is_empty(), "{name}"));
+}
+
+#[test]
+fn a_back_cover_keeps_its_type_and_description_where_the_format_has_them() {
+    for name in ["tone.flac", "tone-v23.mp3", "tone-v24.mp3", "tone.ogg", "tone.opus", "tone.wav", "tone.aiff"] {
+        let mut t = AudioTags::read_bytes(&sample(name)).unwrap();
+        let back = Picture::new(PictureType::BackCover, "image/jpeg", "Arka kapak", vec![0xFF, 0xD8, 0xFF, 1, 2, 3]);
+        t.set_picture(back.clone());
+        let mut c = Cursor::new(sample(name));
+        t.save_to(&mut c).unwrap();
+        let after = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert!(after.pictures().contains(&back), "{name}");
+        assert_eq!(after.pictures().len(), t.pictures().len(), "{name}");
+    }
+}
+
+#[test]
+fn unknown_tags_survive_later_saves_byte_for_byte() {
+    // (a tag of each format's own kind this doesn't know, set first; then a later change elsewhere)
+    let keys = |name: &str| match name {
+        n if n.ends_with(".mp3") || n.ends_with(".wav") || n.ends_with(".aiff") => "TXXX:KOMPOZ_UNKNOWN",
+        n if n.ends_with(".m4a") => "----:dev.kompozr:unknown",
+        _ => "KOMPOZ_UNKNOWN",
+    };
+    for (name, _) in SAMPLES {
+        let mut t = AudioTags::read_bytes(&sample(name)).unwrap();
+        t.set_raw(keys(name), vec!["ğüşiöç".into()]);
+        let mut c = Cursor::new(sample(name));
+        t.save_to(&mut c).unwrap();
+        let first = AudioTags::read_bytes(c.get_ref()).unwrap();
+        let unknown: Vec<RawTag> =
+            first.raw_tags().into_iter().filter(|r| r.values.iter().any(|v| v == "ğüşiöç")).collect();
+        assert_eq!(unknown.len(), 1, "{name}: {:?}", first.raw_tags());
+        let mut t = first.clone();
+        t.set_album(Some("Başka".into()));
+        t.save_to(&mut c).unwrap();
+        let second = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert!(second.raw_tags().contains(&unknown[0]), "{name}: kept byte for byte");
+        // (and removed when asked)
+        let mut t = second.clone();
+        t.remove_raw(keys(name));
+        t.save_to(&mut c).unwrap();
+        let third = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert!(!third.raw_tags().iter().any(|r| r.values.iter().any(|v| v == "ğüşiöç")), "{name}: removed");
+    }
+}
+
+#[test]
+fn a_small_change_is_written_in_place_within_the_padding() {
+    for name in
+        ["tone.flac", "tone-v23.mp3", "tone-v24.mp3", "tone.ogg", "tone.opus", "tone.aiff", "tone.wav", "tone.m4a"]
+    {
+        // (first a save that grows the file and gives it padding where it had none; then a change within it)
+        let mut c = Cursor::new(sample(name));
+        let mut t = AudioTags::read_from(&mut c).unwrap();
+        t.set_comment(Some("x".repeat(300)));
+        t.save_to(&mut c).unwrap();
+        let len = c.get_ref().len();
+        let audio_before = audio(c.get_ref());
+        let mut t = AudioTags::read_from(&mut c).unwrap();
+        t.set_title(Some("Kısa".into()));
+        t.set_comment(Some("y".repeat(200)));
+        let outcome = t.save_to(&mut c).unwrap();
+        assert_eq!(outcome, SaveOutcome::InPlace, "{name}");
+        assert_eq!(c.get_ref().len(), len, "{name}");
+        assert_eq!(audio(c.get_ref()), audio_before, "{name}");
+        let after = AudioTags::read_from(&mut c).unwrap();
+        assert_eq!(after.title().as_deref(), Some("Kısa"), "{name}");
+        check_structure(c.get_ref());
+        // (nothing changed: nothing written)
+        let mut same = after.clone();
+        same.set_title(Some("Kısa".into()));
+        assert!(!same.is_modified());
+        assert_eq!(same.save_to(&mut c).unwrap(), SaveOutcome::Unchanged);
+    }
+}
+
+fn big_picture() -> Picture {
+    let mut jpeg = vec![0xFF, 0xD8, 0xFF, 0xE0];
+    jpeg.extend((0..100_000u32).map(|i| (i * 7 % 251) as u8));
+    Picture::new(PictureType::FrontCover, "image/jpeg", "büyük", jpeg)
+}
+
+#[test]
+fn growth_over_an_open_file_moves_or_appends_without_losing_audio() {
+    // (the files written are left in the target folder, for a player or ffprobe to look at)
+    let dir = scratch("open-growth");
+    for (name, _) in SAMPLES {
+        let old = sample(name);
+        let mut t = AudioTags::read_bytes(&old).unwrap();
+        t.set_picture(big_picture());
+        let mut c = Cursor::new(old.clone());
+        let outcome = t.save_to(&mut c).unwrap();
+        let expected = match *name {
+            n if n.ends_with(".m4a") || n.ends_with(".wav") || n.ends_with(".aiff") => SaveOutcome::Resized,
+            _ => SaveOutcome::Shifted,
+        };
+        assert_eq!(outcome, expected, "{name}");
+        let new = c.into_inner();
+        std::fs::write(dir.join(name), &new).unwrap();
+        assert!(new.len() > old.len() + 90_000, "{name}");
+        assert_eq!(audio(&new), audio(&old), "{name}");
+        check_structure(&new);
+        let after = AudioTags::read_bytes(&new).unwrap();
+        assert_eq!(after.front_cover().unwrap().data, big_picture().data, "{name}");
+        assert_eq!(after.title().as_deref(), Some("Şarkı Türkçe"), "{name}");
+    }
+}
+
+#[test]
+fn growth_over_a_path_replaces_the_file_and_leaves_nothing_beside_it() {
+    let dir = scratch("path-growth");
+    for (name, _) in SAMPLES {
+        let path = dir.join(name);
+        std::fs::write(&path, sample(name)).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o640)).unwrap();
+        }
+        let mut t = AudioTags::read(&path).unwrap();
+        t.set_picture(big_picture());
+        assert_eq!(t.save(&path).unwrap(), SaveOutcome::Replaced, "{name}");
+        let new = std::fs::read(&path).unwrap();
+        assert_eq!(audio(&new), audio(&sample(name)), "{name}");
+        check_structure(&new);
+        assert_eq!(AudioTags::read(&path).unwrap().front_cover().unwrap().data, big_picture().data, "{name}");
+        assert_eq!(t.front_cover().unwrap().data, big_picture().data, "{name}: the tags read again after the save");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o640, "{name}");
+        }
+        // (then a change in place)
+        t.set_title(Some("Yer".into()));
+        assert_eq!(t.save(&path).unwrap(), SaveOutcome::InPlace, "{name}");
+        assert_eq!(AudioTags::read(&path).unwrap().title().as_deref(), Some("Yer"), "{name}");
+    }
+    let left: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(left.len(), SAMPLES.len(), "no new file left beside them: {left:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_descriptor_is_read_and_written_and_left_open() {
+    use std::os::fd::AsRawFd;
+    let dir = scratch("fd");
+    let path = dir.join("tone.flac");
+    std::fs::write(&path, sample("tone.flac")).unwrap();
+    let file = std::fs::OpenOptions::new().read(true).write(true).open(&path).unwrap();
+    let fd = file.as_raw_fd();
+    let mut t = AudioTags::read_fd(fd).unwrap();
+    t.set_artist(Some("Tanburi Cemil Bey".into()));
+    t.set_picture(big_picture());
+    assert_eq!(t.save_fd(fd).unwrap(), SaveOutcome::Shifted);
+    assert_eq!(AudioTags::read_fd(fd).unwrap().artist().as_deref(), Some("Tanburi Cemil Bey"));
+    drop(file);
+    assert_eq!(AudioTags::read(&path).unwrap().front_cover().unwrap(), big_picture());
+    assert!(matches!(AudioTags::read_fd(-1), Err(TagError::Io(_))));
+}
+
+/// Where `needle` is in `hay`.
+fn find(hay: &[u8], needle: &[u8]) -> Option<usize> {
+    hay.windows(needle.len()).position(|w| w == needle)
+}
+
+#[test]
+fn an_interrupted_write_keeps_the_audio() {
+    for (name, _) in SAMPLES {
+        let old = sample(name);
+        let old_audio = audio(&old);
+        let mut t = AudioTags::read_bytes(&old).unwrap();
+        t.set_picture(big_picture());
+        // (how much a whole save writes)
+        let mut probe = Failing { data: Cursor::new(old.clone()), budget: usize::MAX };
+        t.clone().save_to(&mut probe).unwrap();
+        let total = usize::MAX - probe.budget;
+        let step = (total / 40).max(1);
+        let mut budget = 0;
+        while budget < total {
+            let mut f = Failing { data: Cursor::new(old.clone()), budget };
+            let err = t.clone().save_to(&mut f);
+            assert!(matches!(err, Err(TagError::Io(_))), "{name} at {budget}: {err:?}");
+            let now = f.data.into_inner();
+            // (what save_to guarantees: the audio whole where it was, or whole where it moves — every byte of it
+            // in the file, a stretch twice while it moves)
+            let whole = find(&now, &old_audio).is_some();
+            let moved_in_part = {
+                let head = &old_audio[..old_audio.len() / 2];
+                let tail = &old_audio[old_audio.len() / 2..];
+                find(&now, head).is_some() && find(&now, tail).is_some()
+            };
+            assert!(whole || moved_in_part, "{name}: the audio in the file after a failure at {budget} of {total}");
+            // (the formats whose audio never moves: the file still reads, its old or new tags whole)
+            if name.ends_with(".m4a") || name.ends_with(".wav") || name.ends_with(".aiff") {
+                assert!(whole, "{name}");
+                let read = AudioTags::read_bytes(&now).unwrap_or_else(|e| panic!("{name} at {budget}: {e}"));
+                assert_eq!(read.title().as_deref(), Some("Şarkı Türkçe"), "{name} at {budget}");
+            }
+            budget += step;
+        }
+    }
+}
+
+#[test]
+fn files_of_no_known_format_and_broken_ones_are_refused() {
+    assert_eq!(AudioTags::read_bytes(b"hello world, not audio at all").unwrap_err(), TagError::UnknownFormat);
+    assert_eq!(AudioTags::read_bytes(b"").unwrap_err(), TagError::UnknownFormat);
+    let mut flac = sample("tone.flac");
+    flac.truncate(200);
+    assert!(matches!(AudioTags::read_bytes(&flac), Err(TagError::Malformed(_))));
+    // (a broken file is never written)
+    let mut t = AudioTags::read_bytes(&sample("tone.flac")).unwrap();
+    t.set_title(Some("x".into()));
+    let mut c = Cursor::new(flac.clone());
+    assert!(t.save_to(&mut c).is_err());
+    assert_eq!(c.into_inner(), flac);
+}
+
+#[test]
+fn a_file_without_tags_gets_them() {
+    // (each sample with its tags removed, then given new ones)
+    for (name, _) in SAMPLES {
+        let mut t = AudioTags::read_bytes(&sample(name)).unwrap();
+        for k in TagKey::ALL {
+            t.set(k, None);
+        }
+        t.remove_all_pictures();
+        let mut c = Cursor::new(sample(name));
+        t.save_to(&mut c).unwrap();
+        let bare = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert_eq!(bare.title(), None, "{name}");
+        let mut t = bare;
+        t.set_title(Some("İlk".into()));
+        t.set_track_number(Some(1));
+        t.save_to(&mut c).unwrap();
+        let after = AudioTags::read_bytes(c.get_ref()).unwrap();
+        assert_eq!(after.title().as_deref(), Some("İlk"), "{name}");
+        assert_eq!(after.track_number(), Some(1), "{name}");
+        assert_eq!(audio(c.get_ref()), audio(&sample(name)), "{name}");
+    }
+}
+
+#[test]
+fn several_values_are_kept_as_several() {
+    for (name, _) in SAMPLES {
+        let mut t = AudioTags::read_bytes(&sample(name)).unwrap();
+        t.set_all(TagKey::Artist, vec!["Bir".into(), "İki".into()]);
+        let mut c = Cursor::new(sample(name));
+        t.save_to(&mut c).unwrap();
+        let after = AudioTags::read_bytes(c.get_ref()).unwrap();
+        if name.ends_with(".wav") || name.ends_with(".aiff") || name.ends_with(".mp3") || name.ends_with(".m4a") {
+            // (read from the format's own tag first)
+        }
+        assert_eq!(after.get_all(TagKey::Artist), vec!["Bir", "İki"], "{name}");
+        assert_eq!(after.artist().as_deref(), Some("Bir; İki"), "{name}");
+    }
+}
