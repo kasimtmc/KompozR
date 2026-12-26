@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
+Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 183 durum ve etkiler.
 
 ## runtime
 
@@ -273,7 +273,7 @@ Toplam: 345 oluşturulabilirler, 257 değiştiriciler, 182 durum ve etkiler.
 
 - *layout*: `rememberDragToResizeState`, `rememberPaneExpansionState`
 - *navigation*: `rememberListDetailPaneScaffoldNavigator`, `rememberListDetailPaneScaffoldNavigatorOfAny`, `rememberSupportingPaneScaffoldNavigator`, `rememberSupportingPaneScaffoldNavigatorOfAny`
-- *window_adaptive_info*: `currentWindowAdaptiveInfo`, `currentWindowAdaptiveInfoV2`, `currentWindowDpSize`, `currentWindowSize`
+- *window_adaptive_info*: `collectFoldingFeaturesAsState`, `currentWindowAdaptiveInfo`, `currentWindowAdaptiveInfoV2`, `currentWindowDpSize`, `currentWindowSize`
 
 ### kompoz-material3-adaptive-navigation-suite — karşılığı androidx.compose.material3.adaptive.navigationsuite
 

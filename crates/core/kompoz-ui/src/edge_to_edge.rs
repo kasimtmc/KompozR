@@ -21,6 +21,7 @@
 
 use crate::configuration::{Configuration, Resources};
 use kompoz_lifecycle::ComponentActivity;
+use kompoz_runtime::named;
 use std::fmt;
 use std::rc::Rc;
 
@@ -162,20 +163,21 @@ impl EdgeToEdgeStyle {
     }
 }
 
-/// Edge to edge for an activity (androidx.activity's `ComponentActivity.enableEdgeToEdge` extension).
-pub trait EnableEdgeToEdge {
+/// Edge to edge for an activity (androidx.activity's `ComponentActivity.enableEdgeToEdge` extension), for every
+/// activity (`dyn ComponentActivity` too).
+#[named(pub trait EnableEdgeToEdge)]
+impl<T: ComponentActivity + ?Sized> T {
     /// The activity's window drawn behind the system bars, each bar looking as its style says for the resources now
     /// and again as the configuration changes (the night mode, or what the style's `detect_dark_mode` reads). The
     /// host's activity's window on Android; nothing for an activity of no window, or where there are no system bars.
-    /// Kotlin's arguments left out are `SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)` and
-    /// `SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim)`, what KompozR's activity starts with.
+    /// The styles left out are androidx's, what KompozR's activity starts with.
     ///
     /// Kotlin: `enableEdgeToEdge(statusBarStyle: SystemBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT), navigationBarStyle: SystemBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim))`
-    fn enable_edge_to_edge(&self, status_bar_style: SystemBarStyle, navigation_bar_style: SystemBarStyle);
-}
-
-impl<T: ComponentActivity + ?Sized> EnableEdgeToEdge for T {
-    fn enable_edge_to_edge(&self, status_bar_style: SystemBarStyle, navigation_bar_style: SystemBarStyle) {
+    fn enable_edge_to_edge(
+        &self,
+        #[default(SystemBarStyle::auto(TRANSPARENT, TRANSPARENT))] status_bar_style: SystemBarStyle,
+        #[default(SystemBarStyle::auto(DefaultLightScrim, DefaultDarkScrim))] navigation_bar_style: SystemBarStyle,
+    ) {
         let Some(window) = self.component_activity_impl().window() else { return };
         if let Some(host) = window.as_any().and_then(|w| w.downcast_ref::<crate::activity_window::HostWindow>()) {
             host.enable_edge_to_edge(status_bar_style, navigation_bar_style);

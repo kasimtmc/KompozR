@@ -50,3 +50,5 @@ changed kompoz_foundation::**::Arrangement::SpaceBetween the same alias of the s
 changed kompoz_foundation::**::Arrangement::SpaceEvenly the same alias of the same type
 changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same type
 changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
+removed **::PlatformCallbacks::system_bars_appearance replaced by PlatformCallbacks::enable_edge_to_edge(EdgeToEdgeStyle) (stage 20, androidx.activity's EdgeToEdge): the platform is told each bar's scrim and the navigation bar's contrast with the icons' look, worked out from the app's SystemBarStyles; nothing called the old one
+semver:constructible_struct_adds_field **::MediaInfo::keyboard_and_mouse whether a precision keyboard and mouse are attached (stage 20, Compose's Android precision pointer listeners): a field added to a struct built with its fields (`..MediaInfo::default()` keeps building it)

@@ -1676,6 +1676,8 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 
 Yüzeyler ve pencere denetimleri Android'indir: başka yerlerde yüzeyler yerleşir ve hiçbir şey göstermez, pencere denetimleri bir şey yapmaz (masaüstünde tam ekran `WindowState.placement`'tır). Resim içinde resim öyle değil: sonraki bölüm. Bkz. docs/limits.tr.md.
 
+KompozR'ın etkinliği baştan kenardan kenaradır, androidx.activity'nin `enableEdgeToEdge()`'i nasıl yapıyorsa: içerik saydam sistem çubuklarının altında, simgeleri gece kipine uyar. Kendi koyu teması (bir anahtarı) olan bir uygulama çubukları Compose'un uygulamaları gibi ona uydurur: bir `DisposableEffect(activity, darkTheme)` içinde `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` (vitrinin `ShowcaseApp`'i böyle yapar). `SystemBarStyle.dark(scrim)` ve `SystemBarStyle.light(scrim, darkScrim)` bir çubuğun görünüşünü sabitler ve perdesini çizer. Biçemlere yapılandırma değiştikçe yeniden bakılır. Başka yerlerde çağrı bir şey değiştirmez.
+
 ## Masaüstünde ve web'de resim içinde resim
 
 Resim içinde resim, Android'de de, `kompoz-pip` kütüphanesinindir (şemsiyenin `pip` özelliği, `full`'da vardır;

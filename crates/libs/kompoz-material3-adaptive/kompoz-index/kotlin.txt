@@ -275,6 +275,7 @@ param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	rus
 item	canNavigateBackWith	can_navigate_back_with	Method	navigation::three_pane_scaffold_navigator		ThreePaneScaffoldNavigator	Ref	bool	
 param	back_navigation_behavior	backNavigationBehavior	BackNavigationBehavior	none		0
 item	clear	clear	Method	layout::pane_expansion_state	PaneExpansionState		Ref	()	
+item	collectFoldingFeaturesAsState	collect_folding_features_as_state	Function	window_adaptive_info			None	State<Vec<FoldingFeature>>	KOMPOZABLE
 item	compute	compute	Function	window_core	WindowSizeClass		None	WindowSizeClass	REACHABLE
 param	dp_width	dpWidth	f32	none		0
 param	dp_height	dpHeight	f32	none		0
@@ -727,6 +728,7 @@ package	calculateThreePaneScaffoldValue
 package	canNavigateBack
 package	canNavigateBackWith
 package	clear
+package	collectFoldingFeaturesAsState
 package	computeWindowSizeClass
 package	computeWindowSizeClassPreferHeight
 package	copy

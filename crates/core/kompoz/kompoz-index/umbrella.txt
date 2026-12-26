@@ -1201,6 +1201,7 @@ catalog	DefaultCartesianMarker	kompoz_vico
 catalog	DefaultColor	kompoz_text
 catalog	DefaultContextMenuRepresentation	kompoz_foundation
 catalog	DefaultCursorThickness	kompoz_foundation
+catalog	DefaultDarkScrim	kompoz_ui
 catalog	DefaultDebugIndication	kompoz_foundation
 catalog	DefaultDraggable2DState	kompoz_foundation
 catalog	DefaultDraggableAnchors	kompoz_foundation
@@ -1215,6 +1216,7 @@ catalog	DefaultGroupName	kompoz_graphics
 catalog	DefaultLazyKey	kompoz_foundation
 catalog	DefaultLetterSpacing	kompoz_text
 catalog	DefaultLifecycleObserver	kompoz_lifecycle
+catalog	DefaultLightScrim	kompoz_ui
 catalog	DefaultLongPressDragObserver	kompoz_foundation
 catalog	DefaultMagnifierCornerRadius	kompoz_foundation
 catalog	DefaultMagnifierElevation	kompoz_foundation
@@ -1567,6 +1569,7 @@ catalog	EaseOutSine	kompoz_animation
 catalog	Easing	kompoz_animation
 catalog	East	kompoz_material_icons_extended
 catalog	Eco	kompoz_material_icons_extended
+catalog	EdgeToEdgeStyle	kompoz_ui
 catalog	EdgesensorHigh	kompoz_material_icons_extended
 catalog	EdgesensorLow	kompoz_material_icons_extended
 catalog	Edit	kompoz_material_icons_core
@@ -1966,6 +1969,8 @@ catalog	FolderWatchHandle	kompoz_folder_watch
 catalog	FolderWatchOptions	kompoz_folder_watch
 catalog	FolderWatcher	kompoz_folder_watch
 catalog	FolderZip	kompoz_material_icons_extended
+catalog	FoldingFeature	kompoz_ui
+catalog	FoldingFeatureType	kompoz_ui
 catalog	FollowTheSigns	kompoz_material_icons_extended
 catalog	Font	kompoz_resources
 catalog	Font	kompoz_text
@@ -2668,6 +2673,7 @@ catalog	LeaveBagsAtHome	kompoz_material_icons_extended
 catalog	LegacyAdaptingPlatformTextInputModifierNode	kompoz_foundation
 catalog	LegacyPlatformTextInputNode	kompoz_foundation
 catalog	LegacyPlatformTextInputServiceAdapter	kompoz_foundation
+catalog	LegacyServiceMigration	kompoz_secrets
 catalog	LegacyTextFieldState	kompoz_foundation
 catalog	Legend	kompoz_vico
 catalog	LegendItem	kompoz_vico
@@ -4989,6 +4995,7 @@ catalog	SyncAlt	kompoz_material_icons_extended
 catalog	SyncDisabled	kompoz_material_icons_extended
 catalog	SyncLock	kompoz_material_icons_extended
 catalog	SyncProblem	kompoz_material_icons_extended
+catalog	SystemBarStyle	kompoz_ui
 catalog	SystemBarsBehavior	kompoz_ui
 catalog	SystemBarsType	kompoz_ui
 catalog	SystemInsets	kompoz_ui
@@ -6111,6 +6118,7 @@ catalog	arrange	kompoz_foundation
 catalog	arrayNavType	kompoz_navigation
 catalog	asAny	kompoz_animation
 catalog	asAny	kompoz_foundation
+catalog	asAny	kompoz_lifecycle
 catalog	asAny	kompoz_material3_adaptive
 catalog	asAny	kompoz_navigationevent
 catalog	asAny	kompoz_ui
@@ -6772,6 +6780,7 @@ catalog	collect	kompoz_coroutines
 catalog	collectAsConfinedState	kompoz_coroutines
 catalog	collectAsState	kompoz_coroutines
 catalog	collectAsStateWithLifecycle	kompoz_lifecycle
+catalog	collectFoldingFeaturesAsState	kompoz_material3_adaptive
 catalog	collectImeNotifications	kompoz_foundation
 catalog	collectIsDraggedAsState	kompoz_foundation
 catalog	collectIsFocusedAsState	kompoz_foundation
@@ -7639,6 +7648,7 @@ catalog	emptyFlow	kompoz_coroutines
 catalog	emptyRequestExtras	kompoz_navigation3
 catalog	emsg	kompoz_media_engine
 catalog	emsgs	kompoz_media_engine
+catalog	enableEdgeToEdge	kompoz_ui
 catalog	enableSavedStateHandles	kompoz_lifecycle
 catalog	enableZ	kompoz_ui
 catalog	enabled	kompoz_colorpicker
@@ -8009,6 +8019,7 @@ catalog	focusedRectInRoot	kompoz_foundation
 catalog	foldIn	kompoz_ui
 catalog	foldOut	kompoz_ui
 catalog	folderWatchBackend	kompoz_folder_watch
+catalog	foldingFeatures	kompoz_ui
 catalog	fontFamily	kompoz_foundation
 catalog	fontFamilyResolver	kompoz_foundation
 catalog	fontFamilyResolver	kompoz_text
@@ -8551,6 +8562,7 @@ catalog	hasImeAction	kompoz_test
 catalog	hasInitialValueAnimations	kompoz_animation
 catalog	hasInsertTextAtCursorAction	kompoz_test
 catalog	hasInvalidations	kompoz_runtime
+catalog	hasKeyboardAndMouse	kompoz_ui
 catalog	hasLinkAnnotations	kompoz_text
 catalog	hasMatchingArgs	kompoz_navigation
 catalog	hasMedia	kompoz_media_engine
@@ -9297,6 +9309,7 @@ catalog	isSelected	kompoz_test
 catalog	isSelectionHandleInVisibleBound	kompoz_foundation
 catalog	isSensitive	kompoz_ui
 catalog	isSensitiveData	kompoz_ui
+catalog	isSeparating	kompoz_ui
 catalog	isShiftDown	kompoz_test
 catalog	isShiftPressed	kompoz_ui
 catalog	isShowing	kompoz_material3
@@ -10188,6 +10201,7 @@ catalog	obtainGraphicsLayer	kompoz_ui
 catalog	obtainPositionProvider	kompoz_material3
 catalog	occludingHorizontalHingeBounds	kompoz_material3_adaptive
 catalog	occludingVerticalHingeBounds	kompoz_material3_adaptive
+catalog	occlusionType	kompoz_ui
 catalog	oetf	kompoz_graphics
 catalog	of	kompoz_graphics
 catalog	ofCodec	kompoz_media_engine
@@ -11532,6 +11546,7 @@ catalog	resolve	kompoz_video
 catalog	resolve2dDirection	kompoz_foundation
 catalog	resolveDefaults	kompoz_text
 catalog	resolveParagraphDirection	kompoz_text
+catalog	resolvePosture	kompoz_ui
 catalog	resolveTextDirection	kompoz_text
 catalog	resolveUrl	kompoz_media_engine
 catalog	resolveWithLook	kompoz_video
@@ -12118,6 +12133,7 @@ catalog	setFocusRequester	kompoz_foundation
 catalog	setFocusability	kompoz_ui
 catalog	setFocused	kompoz_ui
 catalog	setFolderWatchBackend	kompoz_folder_watch
+catalog	setFoldingFeatures	kompoz_ui
 catalog	setFontFamilyResolver	kompoz_ui
 catalog	setFontScale	kompoz_ui
 catalog	setFontWeightAdjustment	kompoz_ui
@@ -12976,7 +12992,6 @@ catalog	syncSelection	kompoz_foundation
 catalog	syncTo	kompoz_foundation
 catalog	synthesizesStyle	kompoz_text
 catalog	synthesizesWeight	kompoz_text
-catalog	systemBarsAppearance	kompoz_ui
 catalog	systemBarsPadding	kompoz_foundation
 catalog	systemBusAddress	kompoz_authentication
 catalog	systemDarkTheme	kompoz_ui
@@ -13448,6 +13463,7 @@ catalog	updateChartRanges	kompoz_vico
 catalog	updateClipboardEntry	kompoz_foundation
 catalog	updateCurrentPage	kompoz_foundation
 catalog	updateDimensions	kompoz_vico
+catalog	updateFoldingFeatures	kompoz_ui
 catalog	updateFrom	kompoz_ui
 catalog	updateHandleDragging	kompoz_foundation
 catalog	updateLayerMargins	kompoz_vico

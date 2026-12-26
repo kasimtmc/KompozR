@@ -134,6 +134,8 @@ doc	focus::requester	FocusRequester	Default	The usual search (what focus propert
 doc	draw::style		DefaultAlpha	Compose's DefaultAlpha.
 doc	draw::style		DefaultBlendMode	Compose's DrawScope.DefaultBlendMode: SrcOver.
 doc	layout::layer		DefaultCameraDistance	Compose's DefaultCameraDistance: 8 (inches of 72 px, as Android takes it).
+doc	edge_to_edge		DefaultDarkScrim	The scrim behind a dark one (androidx.activity's `DefaultDarkScrim`, Android's `systemBarBackgroundSemiTransparent`: #1b1b1b at 50 %), ARGB.
+doc	edge_to_edge		DefaultLightScrim	The scrim the platform puts behind a light navigation bar of three buttons (androidx.activity's `DefaultLightScrim`, Android's DecorView's: white at 90 %), ARGB.
 doc	input::key	Key	Delete	Android's `KEYCODE_FORWARD_DEL`.
 doc	permissions	PermissionStatus	Denied	The user said no, and may be asked again; the system suggests saying why first (Android's `shouldShowRequestPermissionRationale`).
 doc	permissions	PermissionStatus	DeniedPermanently	The user said no for good (twice, or "don't ask again"), or a policy did: a request asks nothing, only the system's settings can grant it (`Permissions.openAppSettings`).
@@ -205,6 +207,7 @@ doc	platform	KeyboardType	Filter	Text filtering a list.
 doc	single_instance	Claim	First	This is the first launch: it runs, and hears the later ones.
 doc	layout::alignment_line		FirstBaseline	The baseline of a layout's first line of text: the topmost of its children's (Compose's FirstBaseline).
 doc	input::key	Key	Five	Android's `KEYCODE_5`.
+doc	window_layout	FoldingFeatureState	Flat	Fully open: the screen presented to the user is flat (`FLAT`).
 doc	input::nested_scroll	NestedScrollSource	Fling	Compose's deprecated name of `SideEffect`.
 doc	window::application	WindowPlacement	Floating	Where its position and size put it.
 doc	input::key	Key	Focus	Android's `KEYCODE_FOCUS`.
@@ -228,6 +231,7 @@ doc	draw::vector		Group	A group in a vector's content (Compose's Group): its tra
 sample	VectorGroupSample	var angle by remember { mutableStateOf(0f) }\nval rotation by animateFloatAsState(angle)\n// A group's paths transformed together: the arrow turned about the middle of the viewport.\nval arrow = rememberVectorPainter(defaultWidth = 48.dp, defaultHeight = 48.dp, viewportWidth = 24f, viewportHeight = 24f) { _, _ ->\n    Group(name = "arrow", rotation = rotation, pivotX = 12f, pivotY = 12f) {\n        Path(pathData = addPathNodes("M12,4l6,8h-4v8h-4v-8h-4z"), fill = SolidColor(Color.Black))\n    }\n}\nImage(painter = arrow, contentDescription = "Direction", modifier = Modifier.clickable { angle += 90f })
 doc	input::key	Key	Guide	Android's `KEYCODE_GUIDE`.
 doc	input::key	Key	H	Android's `KEYCODE_H`.
+doc	window_layout	FoldingFeatureState	HalfOpened	Partly open, between flat and closed (`HALF_OPENED`): a laptop's or a book's posture.
 doc	single_instance	Claim	HandedOver	Another runs: this launch was handed to it; this one ends.
 doc	platform	PointerIcon	Handwriting	A stylus over a field it can write into by hand (Compose's `handwritingPointerIcon`: Android 14's `PointerIcon.TYPE_HANDWRITING`; the text cursor where the platform has none).
 doc	text_input	TextHighlightType	HandwritingDeletePreview	Previews the range an ongoing stylus handwriting delete gesture would delete.
@@ -695,6 +699,8 @@ doc	single_instance	SecondInstance	args	Its command line, the program first (as 
 doc	modifier		as_approach_layout	An approach layout node's (Compose's `Nodes.ApproachMeasure`): its node is a layout node too.
 doc	draw	DrawScope	at	A scope of `size` over `canvas`, its top left at `origin` there.
 doc	modifier::node_base		attach_node_base	Attaches a node of Kotlin's `Modifier.Node` class: its place kept, then its `onAttach` (ModifierNodeBase::on_attach). What its `ModifierNode.onAttach` does.
+doc	edge_to_edge	SystemBarStyle	auto	A bar that looks light or dark as `detectDarkMode` says (by default the night mode: the configuration's `UI_MODE_NIGHT_YES`), transparent — the system keeps a scrim of its own behind a navigation bar of three buttons for its contrast — with `lightScrim` or `darkScrim` where the system has no contrast of its own to keep (androidx.activity's `SystemBarStyle.auto`).
+doc	edge_to_edge	SystemBarStyle	auto_with	`auto` dark where `detectDarkMode` says (the app's theme: `{ darkTheme }`).
 doc	platform		autofill_done	Autofill: the form was sent (commit) or dropped.
 doc	platform		autofill_focus	Autofill: a field (by its semantics id) got the focus (with its bounds) or lost it.
 doc	platform		autofill_request	Autofill: a field (by its semantics id, at its bounds in the window) asks to be filled (a text toolbar's autofill item: Compose's `requestAutofill`).
@@ -721,6 +727,7 @@ doc	draw::modifiers	Modifier	blur_xy	What is drawn blurred by `radiusX` across a
 doc	draw::modifiers	Modifier	blur_xy_with	`blurXy` with every parameter.
 doc	platform_text_layout	PlatformTextLayout	bounding_box	The box of the character at byte `offset` (the one it is in), if it is in the text.
 doc	layout::visibility	LayoutBoundsHolder	bounds	The layout's bounds when it was last placed (Compose's `bounds`).
+doc	window_layout	FoldingFeature	bounds	Its bounds in the window, px (androidx.window's `bounds`).
 doc	layout::coordinates	LayoutCoordinates	bounds_in_parent	Its bounds in its parent layout's coordinates (Compose's `boundsInParent`).
 doc	semantics::node	SemanticsNode	bounds_in_parent	Its bounds in its parent's (Compose's `boundsInParent`): in the coordinates of the parent's first node important for bounds.
 doc	layout::coordinates	LayoutCoordinates	bounds_in_root	Its bounds in the root's coordinates, cut by the clipping layers above it (Compose's `boundsInRoot`). A popup's root is placed in the host's window: its position counts (as it does in `positionInRoot`).
@@ -859,6 +866,7 @@ doc	single_instance	SecondInstance	cwd	The directory it was started in (empty wh
 doc	modifier::node	DelegatableNode	cx	Its context (what it invalidates and reads is where it is delegated to).
 doc	modifier::node	DelegatedNode	cx	The delegate's own context (it invalidates and reads as the node it is part of).
 doc	modifier::node	NodeHandle	cx	The context, while the node is alive.
+doc	edge_to_edge	SystemBarStyle	dark	A dark bar, light icons over `scrim` (androidx.activity's `SystemBarStyle.dark`).
 doc	platform		decode_image_async	Decodes an image file's bytes away from the UI thread, as `loadImageAsync` does a file's (in every format it does), and calls `done` with it, from any thread. By default with KompozR's decoders alone.
 doc	platform	ImageRequestSize	decode_size	As kompoz-graphics' decoders take it.
 doc	clipboard		decode_text	Bytes of `mimeType` as text: by its charset (UTF-8 if it names none; Latin-1 for X11's `STRING`, ISO-8859-1 and ASCII; UTF-16 by its byte order mark, little-endian without one), a byte order mark taken off, a C string's ending NULs too. UTF-8 that isn't valid is replaced where it isn't.
@@ -973,9 +981,14 @@ doc	display_list	DisplayList	drawn_nodes	In the last recording, the nodes `recor
 doc	draw::modifiers	Modifier	drop_shadow	The shadow of `shape` under it (Compose's `Modifier.dropShadow`): its outline spread, moved and blurred, in its color or brush, at its alpha, by its blend mode; before what comes after.
 doc	draw::modifiers	Modifier	drop_shadow_block	The same, set by `block` as it is drawn (Compose's dropShadow(shape) { }).
 doc	host	KompozHost	effect_coroutine_context	The dispatcher the host runs coroutines on. What the composition's effects and the modifier nodes' coroutines run with (Compose's `Recomposer.effectCoroutineContext`).
+doc	modifier::node	NodeCx	effect_coroutine_context	What the coroutines of the host it is in run with, while it is in one (Compose's `Owner.coroutineContext`): its `MotionDurationScale` the system's animator scale where the platform has one (what Android's `ValueAnimator.areAnimatorsEnabled` is to a view).
+doc	modifier::node	NodeHandle	effect_coroutine_context	Its host's coroutine context (see `NodeCx.effectCoroutineContext`).
 doc	modifier	Modifier	element	A modifier of one element (Compose's `this then element`: `then(Modifier.element(e))`).
 doc	modifier	Modifier	elements	Its elements, outermost first.
 doc	layout::measure	Placeable	empty	A placeable of a fixed size that places nothing (Compose's EmptyPlaceable), as intrinsic measurements give.
+doc	edge_to_edge		enable_edge_to_edge	The activity's window drawn behind the system bars, each bar looking as its style says for the resources now and again as the configuration changes (the night mode, or what the style's `detectDarkMode` reads). The host's activity's window on Android; nothing for an activity of no window, or where there are no system bars. The styles left out are androidx's, what KompozR's activity starts with.
+default	statusBarStyle	SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
+doc	platform		enable_edge_to_edge	The window edge to edge with its system bars looking as `style` says (the app's `enableEdgeToEdge`, worked out for the configuration now): each bar's scrim, the navigation bar's contrast, dark icons over light bars or light ones over dark. Android's; the platforms without system bars ignore it.
 doc	draw::canvas	Canvas	enable_z	Android lets layers drawn after enableZ reorder by their elevation; KompozR draws them in order (z order is the layout's: `zIndex`), so these do nothing.
 doc	clipboard		encode_text	`text` as bytes of `mimeType`: Latin-1 for X11's `STRING` and a Latin-1 charset (what it can't hold as '?'), UTF-16 for a UTF-16 charset (with a byte order mark for plain `utf-16`), else UTF-8.
 doc	display_list	DisplayList	end	Ends it: the area whose pixels differ from the last frame's (px), or nothing. That is `areas()`'s bounds; with moves allowed, what `moves()` leaves to draw.
@@ -1029,6 +1042,7 @@ doc	host	KompozHost	focused_node	The layout node of the focused target of the wi
 doc	focus	NodeCx	focused_rect	The focused rect in this node's coordinates, while the focus is here or below (Compose's `getFocusedRect`).
 doc	modifier	Modifier	fold_in	The elements folded outermost first (Compose's `foldIn`).
 doc	modifier	Modifier	fold_out	The elements folded innermost first (Compose's `foldOut`).
+doc	media_query	UiMediaScope	folding_features	The window's folds and hinges as the platform told them last (androidx.window's `WindowLayoutInfo`'s folding features, what Compose's adaptive `collectFoldingFeaturesAsState` gives): none but on a foldable's Android. The window's posture follows from them (`windowPosture`).
 doc	host	KompozHost	font_family_resolver	What text resolves its font families with now.
 doc	configuration	Configuration	font_scale	The text size the user chose, a factor (0: undefined).
 doc	configuration	Configuration	font_weight_adjustment	What bold text adds to the fonts' weights (300 when it is on).
@@ -1094,6 +1108,7 @@ doc	focus	FocusState	has_focus	Whether it or a target below it has the focus.
 doc	focus::owner	FocusOwner	has_focus	Whether a target has the focus.
 doc	focus::owner	FocusOwner	has_focusable_content	Whether a target below the root can take the focus (Compose's `hasFocusableContent`).
 doc	display_list	DisplayFrame	has_gainmap	Whether it draws a picture with a gain map (an Ultra HDR photo's): HDR content.
+doc	media_query	UiMediaScope	has_keyboard_and_mouse	Whether a keyboard and a mouse are attached as Compose's Material counts them (KompozR's query, what Material's precision pointer sizing follows: `MediaInfo.keyboardAndMouse`).
 doc	clipboard	ClipItem	has_mime_type	Whether it has a type of `mimeType` (wildcards as `compareMimeTypes`).
 doc	clipboard	ClipMetadata	has_mime_type	Whether it has a type of `mimeType`, wildcards matched (Android's `hasMimeType`: `text/*`, `*/*`).
 doc	draganddrop	DragAndDropEvent	has_mime_type	Whether it may be of `mimeType` (wildcards matched as Android's `hasMimeType`: `text/*`).
@@ -1261,6 +1276,7 @@ doc	configuration	Configuration	is_screen_round	The screen is round (Android's `
 doc	configuration	Configuration	is_screen_wide_color_gamut	The screen shows a wide color gamut (Android's `isScreenWideColorGamut()`).
 doc	semantics::node	SemanticsNode	is_scroll_node	Whether it scrolls (it has a scroll axis range).
 doc	clipboard	ClipMetadata	is_sensitive	Whether it is a password or the like, its source asking for it not to be kept or shown (Compose's `isSensitive`).
+doc	window_layout	FoldingFeature	is_separating	Whether it parts the window in two (androidx.window's `isSeparating`): a hinge always, a fold while half open.
 doc	window::application	WindowPosition	is_specified	Whether it is a point (absolute).
 doc	platform		is_stylus_handwriting_supported	Whether stylus handwriting is supported (Compose's `isStylusHandwritingSupported`).
 doc	window::fullscreen	WindowFullscreen	is_supported	Whether a window follows it (false outside a platform's window: a test's composition).
@@ -1311,6 +1327,7 @@ doc	window	Overlays	len	How many there are.
 doc	platform_text_input		length	The text's length (bytes).
 doc	host	KompozHost	lifecycle_owner	The app's lifecycle owner: what `LocalLifecycleOwner` gives outside a navigation entry; resumed from the start, the platform moves it (`setLifecycleState`).
 doc	host	KompozHost	lifecycle_state	The app's lifecycle state now.
+doc	edge_to_edge	SystemBarStyle	light	A light bar, dark icons over `scrim` (`darkScrim` where the system can't make the icons dark: before Android 8, not KompozR's) (androidx.activity's `SystemBarStyle.light`).
 doc	graphics_context		light	The light elevation shadows have (set by the platform). By default Android's theme's, over the origin.
 doc	graphics_context		light_center	The light's center in the px drawn in now: as given (the window's) less what has moved the drawing (a backend that knows its translations and layers says so; the default takes the drawing's px for the window's).
 doc	platform_text_layout	PlatformTextLayout	line_for_offset	The line byte `offset` is on (Compose's getLineForOffset; the end of the text is on the last line).
@@ -1452,6 +1469,7 @@ doc	window::application	ApplicationScope	new	A scope whose `exitApplication` run
 doc	window::application	WindowRequest	new	A request with `properties` and `state`, its content `content`, the locals `locals` (a test's, or a platform's own window made from code).
 doc	window::fullscreen	WindowFullscreen	new	The full screen of the window whose state is `state` (its placement: what the app core gives the platform's window); `supported`: whether a window follows it.
 param	supported	: whether a window follows it
+doc	window_layout	FoldingFeature	new	A feature of these bounds (in the window, px), type and state; none where androidx.window's `validateFeatureBounds` refuses them: no size at all, or not starting at the window's top or left edge.
 doc	host	KompozHost	new_window	A host for a window of the app's own (a `Window`'s): composing `content` with `parentLocals` (the locals where its `Window` is composed, read live) provided under the host's own root locals (its density, focus, lifecycle and the like are its own; the theme and the app's locals the caller's). Its dispatcher isn't Kotlin's Dispatchers.Main (the app's host's is), nor is its waker the snapshots' global write observer (all of an app's windows share one loop: the app's wakes it).
 doc	host	KompozHost	new_window_with_effect_coroutine_context	The same, the composition's effects and the modifier nodes' coroutines running with `effectCoroutineContext` (a window's `MotionDurationScale`, as its platform gives it).
 doc	window::application	WindowId	next	A new id for a window of its own (never 0 nor the application's).
@@ -1466,9 +1484,11 @@ doc	text_input	TextInputSession	notify_focused_rect	Where the editor (its caret)
 doc	modifier::node	NodeCx	observe_reads	Runs `f` with what it reads observed: when one of those states changes, the node's `ObserverModifierNode.onObservedReadsChanged` is called (Compose's `observeReads`). What an earlier call read is forgotten.
 doc	layout		observes_remeasure	Whether it wants `onRemeasured` (a node only placing says false, and its layout isn't measured again when it changes: Compose's OnPlacedNode).
 doc	draw::modifiers	CacheDrawScope	obtain_graphics_layer	A layer kept with what is built (Compose's obtainGraphicsLayer): let go of when it is built again.
+doc	window_layout	FoldingFeature	occlusion_type	Whether it hides part of the screen (androidx.window's `occlusionType`): fully where it has a width and a height.
 doc	clipboard	ClipItem	of	An item of these representations, as they are (each a MIME type and its value).
 doc	draganddrop	DragData	of	What `entry` is, as the desktop sees it (Compose desktop's `Transferable.dragData`).
 doc	draw::modifiers	BlurredEdgeTreatment	of	Cut to `shape`.
+doc	edge_to_edge	EdgeToEdgeStyle	of	The styles' look for `resources` (androidx's `EdgeToEdgeApi29.setUp` and later, the bars' darkness detected for these resources).
 doc	input::hover_icon	PointerIconService	of	The service of the host `cx`'s node is in (LocalPlatform where it was composed).
 doc	input::pointer	PointerButtons	of	Those `buttons` (a mouse's buttons pressed).
 doc	modifier::local	ModifierLocalMap	of	A map providing `value` for `local` (Compose's `modifierLocalMapOf(key to value)`).
@@ -1551,6 +1571,7 @@ doc	host	KompozHost	open_deep_link	A link the app was opened with, or that was s
 doc	permissions		open_settings	Opens the system's settings where it is changed: whether it could.
 doc	shell		open_uri_for_result	Opens `uri` (a link, a `file:` URI or a file's path) with what the system has for it, as `LocalUriHandler`'s `openUri` does — told whether it could (module docs).
 doc	configuration	Configuration	orientation	The orientation (`ORIENTATION_*`).
+doc	window_layout	FoldingFeature	orientation	Which way it runs (androidx.window's `orientation`): across the window where it is wider than tall.
 doc	draw	DrawScope	origin	Its top left in the context.
 doc	draw::canvas	Canvas	origin	Its origin in its context.
 doc	draw::canvas	CanvasState	origin	Its origin in its context.
@@ -1768,6 +1789,7 @@ doc	focus::owner	FocusOwner	reset_focus	Clears the focus, then gives it to the f
 doc	input::suspending	SuspendingPointerInputModifierNode	reset_pointer_input_handler	Cancels the running block; the next event starts it again (Compose's `resetPointerInputHandler`).
 doc	input::velocity	VelocityTracker	reset_tracking	Forgets the samples.
 doc	input::velocity	VelocityTracker1D	reset_tracking	Forgets the samples.
+doc	window_layout		resolve_posture	The window's posture from its folds (Compose's media scope's private `resolvePosture`): the first half-open fold makes it tabletop where it runs across the window, a book where it runs down it; flat without one.
 doc	configuration	Context	resources	Its resources (Android's `getResources()`).
 doc	text_input		restarts_input	Whether an editor's value going from `oldValue` to `newValue` starts the input method over with it (Compose's Android LegacyTextInputMethodRequest `updateState`): when it is another value than the one before it, by its text or by its composition alone — the developer's own change. Not when there is none before it (the input method's own commands, told as the processor applied them) nor when the processor already had it (a key the field took, a soft keyboard's held delete among them): then the input method only hears where the selection is.
 doc	draw::canvas	Canvas	restore	Takes back what was pushed since the last save (and composites a saveLayer's layer, faded by its paint's alpha, through its color filter, by its blend mode). With nothing saved it does nothing.
@@ -1899,6 +1921,7 @@ doc	focus::properties	FocusProperties	set_exit	Where leaving goes (Compose's dep
 doc	semantics::properties	SemanticsConfiguration	set_fillable_data	`fillableData = …`.
 doc	focus	NodeCx	set_focusability	Sets how this target can take the focus; losing it clears the focus here (Compose's `focusability` setter).
 doc	semantics::properties	SemanticsConfiguration	set_focused	`focused = …`.
+doc	host	KompozHost	set_folding_features	The window's folds and hinges (a foldable's: androidx.window's folding features), as the platform reads them and as they change; the media scope's (`UiMediaScope.foldingFeatures`), what the adaptive layouts' posture is made of.
 doc	host	KompozHost	set_font_family_resolver	What text resolves its font families with, and shapes and measures through (LocalFontFamilyResolver): the system's fonts' (`systemResolver`) until a platform or a test installs another (a collection of bundled fonts; the test rule installs the fake one). Everything composes and measures again with it at the next frame.
 doc	host	KompozHost	set_font_scale	The system font size (LocalDensity's font scale).
 doc	host	KompozHost	set_frames_pause_when_stopped	Whether frames stop while the app is stopped (its lifecycle below `STARTED`): Android's rule — the WindowRecomposer pauses its frame clock at `ON_STOP` and starts it again at `ON_START` —, and so the default (a phone's, a test rule's). A desktop's window turns it off: it composes while minimized, not drawn.
@@ -2043,6 +2066,7 @@ doc	text_input		start_input_without_editor	Input starts without an editor (Compo
 doc	platform		start_stylus_handwriting	The input method's handwriting started for the focused field's session (a stylus moved past the handwriting slop over it: Compose's `startStylusHandwriting`, Android 14's `InputMethodManager.startStylusHandwriting`).
 doc	text_input	TextInputService	start_stylus_handwriting	Starts the input method's stylus handwriting for the open session (Compose's `startStylusHandwriting`); if none is open yet (the field the stylus wrote over is only getting the focus), for the next session to open (Compose's replayed handwriting trigger).
 doc	window::application	WindowRequest	state	Its state (the one its `Window` was given last).
+doc	window_layout	FoldingFeature	state	Whether it is flat or half open.
 doc	permissions		status	Whether the app holds it.
 doc	permissions	PermissionState	status	Its status now (a state: what reads it is told when it changes).
 doc	permissions	Permissions	status	Whether the app holds `permission` (Android's `checkSelfPermission`, with why not).
@@ -2066,7 +2090,6 @@ doc	layout::subcompose	SubcomposeMeasureScope	subcompose_shared	`subcompose` wit
 doc	semantics::node	SemanticsNode	subtree	It and every node below it in this tree, depth first.
 doc	semantics::sort	SemanticsNode	subtree_sorted_by_geometry_grouping	The nodes of `list` and below, in reading order (Compose's `subtreeSortedByGeometryGrouping`): the visible traversal groups and screen-reader-focusable containers, each group's descendants right after it.
 doc	layout::window_insets_rulers	WindowInsetsRulers	system_bars	The status bars, the navigation bars and the caption bar (Compose's `SystemBars`).
-doc	platform		system_bars_appearance	Dark icons over light system bars (true) or light icons over dark ones.
 doc	host	KompozHost	system_gesture_exclusion	Where the system's edge swipes are kept off (`systemGestureExclusion`), px in the window, as of the last layout: the platform is told them as they change.
 doc	platform		system_gesture_exclusion	Where the system's edge swipes (back, home) are kept off, px in the window: told whenever it changes (Android's `View.setSystemGestureExclusionRects`).
 doc	platform	Modifier	system_gesture_exclusion	Keeps the system's edge swipes (back, home) off the layout's bounds: a drag starting on it stays the app's (Compose's foundation `Modifier.systemGestureExclusion`). The host gathers the rects of all of them and tells the platform as they change.
@@ -2152,6 +2175,7 @@ doc	util		unpack_int1	The first int of `packInts`' long (Compose's `unpackInt1`)
 doc	util		unpack_int2	The second int of `packInts`' long (Compose's `unpackInt2`).
 doc	spatial	RegistrationHandle	unregister	The callback is told nothing more; its node is taken off (at once, or, from inside its own callback, at the next frame).
 doc	media_query	UiMediaScope	update	The host's: the window (dp), whether the on-screen keyboard shows, the device; what changed is told to what read it.
+doc	media_query	UiMediaScope	update_folding_features	The host's: the window's folds and hinges now; what read them told if they changed.
 doc	configuration	Configuration	update_from	Takes the values `delta` defines (Android's `updateFrom`): the `ActivityInfo.CONFIG_*` bits of what changed.
 doc	configuration	ConfigurationValues	update_from	Takes the fields `delta` defines (Android's `updateFrom`): the `ActivityInfo.CONFIG_*` bits of those that changed.
 doc	input::nested_scroll	NestedScrollNode	update_node	Compose's `updateNode`: the new connection, and dispatcher.
@@ -2328,6 +2352,8 @@ type	draw::scope	DrawTransform	What `withTransform` does before the drawing, in 
 type	draw::style	PointMode	What drawPoints draws (Compose's PointMode): each point a dot (round with a round cap, else square), every two a line, or all of them one line.
 type	draw::vector	VectorConfig	The values a group or a path is drawn with (Compose's VectorConfig): its own, but for those a config of one's own gives (each kind of value its method; by default the group's or path's own).
 type	draw::vector	VectorProperty	What a `VectorConfig` can draw a group or a path with in place of its own value (Compose's VectorProperty).
+type	edge_to_edge	EdgeToEdgeStyle	What the platform sets the window's system bars to (androidx.activity's EdgeToEdge on Android 10 and later, worked out from the two styles for the resources now): the window laid out behind the bars, each bar's scrim (ARGB; transparent for an automatic style), whether the system keeps its own contrast behind the navigation bar (an automatic style's), and whether each bar's icons are dark (over a light bar).
+type	edge_to_edge	SystemBarStyle	How a system bar looks edge to edge (androidx.activity's `SystemBarStyle`): its scrims (ARGB, Android's `@ColorInt`) for a light and a dark look, which of them it takes, and whether its icons are dark (over a light look) or light.
 type	focus	FocusDirection	Which way focus moves (Compose's FocusDirection).
 type	focus	FocusEventModifierNode	A node told the focus state of the targets below it, up to the next one (Compose's FocusEventModifierNode).
 type	focus	FocusManager	Moving and clearing the focus (Compose's FocusManager), as `LocalFocusManager` gives it.
@@ -2667,3 +2693,8 @@ type	window::menu	MenuScope	The items a menu's content makes (Compose Desktop's 
 type	window::popup	AlignmentOffsetPositionProvider	Places a popup at a point of its anchor's bounds `alignment` gives, aligned to it the same way, moved by `offset` (mirrored right to left) (Compose's AlignmentOffsetPositionProvider).
 type	window::popup	PopupPositionProvider	Where a popup goes (Compose's PopupPositionProvider): from its anchor's bounds in the window (the layout it is composed in), the window's size, the layout direction and its own size, its top left in the window, px. (`Any`: what Kotlin's `provider is SomeProvider` checks, `(provider as &dyn Any).downcastRef<T>()` — WP5: material3's tooltip caret asks whether its provider is the tooltip's own.)
 type	window::popup	PopupProperties	What a popup does (Compose's PopupProperties): whether it takes the focus, keys and back while on top (else input outside it passes through), whether back or a press outside dismisses it, whether it is kept in the window, whether its width is the platform's default (the window's here, as without), and whether a focusable one is touch modal (Android's window flags: `touchModal` false is FLAG_NOT_TOUCH_MODAL, a press outside it dismissing it, as `dismissOnClickOutside` says, and going on to what is below — material3's exposed menu on Android while no accessibility service is on; a non-focusable popup always lets it through, Android's FLAG_NOT_FOCUSABLE meaning FLAG_NOT_TOUCH_MODAL).
+type	window_layout	FoldingFeature	A fold or a hinge across the window (androidx.window's `FoldingFeature`, as its `HardwareFoldingFeature` implements it): its bounds in the window (px; a fold of no width or no height), whether it is flat or half open, and what follows from them — which way it runs, whether it hides part of the screen, whether it parts the window in two. Equal by its bounds, type and state.
+type	window_layout	FoldingFeatureOcclusionType	Whether a fold hides part of the screen (androidx.window's `FoldingFeature.OcclusionType`): none (a fold of a continuous screen) or fully (a hinge between two screens).
+type	window_layout	FoldingFeatureOrientation	Which way a fold runs (androidx.window's `FoldingFeature.Orientation`): along the window's height (vertical: it parts left from right) or across it.
+type	window_layout	FoldingFeatureState	Whether a fold is flat or half open (androidx.window's `FoldingFeature.State`).
+type	window_layout	FoldingFeatureType	What a folding feature is (androidx.window's internal `HardwareFoldingFeature.Type`): a fold of a flexible screen or a hinge between two.

@@ -56,6 +56,9 @@ item	maxSize	max_size	Method			SecretBackend	Ref	Option<usize>	REACHABLE
 item	new	new	Function		MemorySecretBackend		None	MemorySecretBackend	REACHABLE
 item	new	new	Function		SecretCancel		None	SecretCancel	REACHABLE
 item	new	new	Function		SecretStore		None	SecretStore	REACHABLE
+item	new	new	Function	android	LegacyServiceMigration		None	LegacyServiceMigration	
+param	inner	inner	Arc<dyn SecretBackend>	none		0
+param	legacy	legacy	Option<String>	none		0
 item	onCancel	on_cancel	Method		SecretCancel		Ref	()	REACHABLE
 param	f	f	impl FnOnce() + Send + 'static	none		0	FnOnce	0	()		0	0
 item	secretBackend	secret_backend	Function				None	Option<Arc<dyn SecretBackend>>	REACHABLE
@@ -90,11 +93,13 @@ deref	AndroidKeystore	SecretBackend
 deref	CredentialManager	SecretBackend
 deref	Failing	SecretBackend
 deref	Keychain	SecretBackend
+deref	LegacyServiceMigration	SecretBackend
 deref	MemorySecretBackend	SecretBackend
 deref	SecretService	SecretBackend
 thread-safe	SecretBackend
 package	CredentialManager
 package	Keychain
+package	LegacyServiceMigration
 package	MAX_SIZE
 package	MemorySecretBackend
 package	SCHEMA

@@ -551,6 +551,7 @@ kompoz-foundation/text_input kompozable ModelField rr crates/core/kompoz-foundat
 * super PasswordInputTransformationRef - TransformInput
 * super PinnedItem - KtClassOf
 * super PinnedItemRef - PinnedItem
+* super PivotBringIntoViewSpec - BringIntoViewSpec
 * super PointerEvent - PointerEventTransforms
 * super PointerInputScope - PointerInputScopeGestures
 * super PointerInputScope - PointerInputScopeMatchedDrags

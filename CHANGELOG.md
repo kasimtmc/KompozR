@@ -5,6 +5,31 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Android: foldables' posture, precision pointers, TV's pivot, reduced motion, edge to edge styles, old secrets (stage 20)
+
+- A foldable's folds are read on Android (`KompozWindowLayout`: the device's WindowManager extensions,
+  `androidx.window.extensions`, by reflection; no androidx.window dependency, the manifest's `uses-library` not
+  required): kompoz-ui's `window_layout` (`FoldingFeature` with androidx.window's state, orientation, occlusion and
+  separation, `resolve_posture`), the media scope's `folding_features()`, `KompozHost::set_folding_features`, the
+  `Platform` trait's `folding_features()`. kompoz-material3-adaptive's posture comes from them (Compose's Android
+  `calculatePosture`: tabletop, its hinges) and `collectFoldingFeaturesAsState()` is new.
+- Material's precision pointer sizing follows Android's keyboards and mice (Compose's Android
+  `EnsurePrecisionPointerListenersRegistered`): `MediaInfo::keyboard_and_mouse` (a new field),
+  `UiMediaScope::has_keyboard_and_mouse()`.
+- Android TV: `LocalBringIntoViewSpec`'s default is Compose's `PivotBringIntoViewSpec` where the media is seen from
+  far (`FEATURE_LEANBACK` alone, as Compose's `isTvDevice`).
+- The stretch overscroll makes no effect with the system's animations off (EdgeEffect's `TYPE_NONE`, from the
+  effects' `MotionDurationScale`); kompoz-test's `KompozTestRule::empty_with_effect_context` (Compose's
+  `createComposeRule(effectContext)`).
+- Edge to edge styles (androidx.activity's EdgeToEdge.kt): `SystemBarStyle` (`auto`, `dark`, `light`),
+  `DefaultLightScrim`, `DefaultDarkScrim` and `enableEdgeToEdge(statusBarStyle, navigationBarStyle)` on an activity,
+  looked at again as the configuration changes; the showcase's bars follow its own dark switch. `PlatformCallbacks`'
+  `system_bars_appearance` is replaced by `enable_edge_to_edge(EdgeToEdgeStyle)` (a break, acknowledged);
+  `ActivityWindow::as_any` is new.
+- kompoz-secrets: on Android, a secret kept before the store's service became the package name (under
+  `app_process64`) moves to it the first time it is read (read, written under the new service, the old one deleted);
+  setting or deleting it removes the old one too.
+
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
 - Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:

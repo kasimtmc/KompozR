@@ -123,13 +123,14 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Sıcak yeniden başlatma (`kompoz dev android`) bir telefonda (Xiaomi 14 Ultra) çalıştı: uygulamanın kendi
   kaynaklarının ya da platformun bir değişikliği derlenir, yüklenir ya da durumu korunarak yeniden başlatılır;
   Gradle ile de Gradle'sız da (20. aşama); öykünücüde denenmedi.
-- Katlanabilir bir aygıtın duruşu okunmaz: `windowPosture` hep varsayılandır (menteşe yok, masa üstü duruşu değil),
-  masaüstündeki gibi.
-- Hassas işaretçi boyutlandırması (fare ve klavye takılıyken daha küçük bileşenler) açılmaz: Android'in giriş
-  aygıtları dinlenmez, bu yüzden masaüstündeki gibi kapalı kalır.
-- Android TV'nin eksen kaydırması (`PivotBringIntoViewSpec`) yok: kaydırılabilirler öğeleri masaüstündeki gibi görünüme
-  getirir.
-- Esneyen kaydırma taşması Android'in "animasyonları kaldır" ayarına uymaz: yine esner.
+- Katlanabilir bir aygıtın katları aygıtın WindowManager eklentilerinden (`androidx.window.extensions`, yansımayla
+  erişilir: KompozR androidx.window bağımlılığı eklemez) gelir; bunlar olmayan bir aygıtta (çoğu telefon, öykünücünün
+  varsayılan kalıpları) kat yoktur, duruş varsayılandır. Süreç içinde denendi (konağa bildirilen katlar, onlardan
+  çıkan duruş); henüz katlanabilir bir aygıtta ya da katlanabilir öykünücüde denenmedi.
+- Hassas işaretçi boyutlandırması, Android TV'nin eksen kaydırması, sistemin animasyonları kapalıyken esneyen kaydırma
+  taşması ve uygulamanın kenardan kenara biçemleri süreç içinde denendi; aygıtta Android'in bildirdiğine (klavyeleri
+  ve fareleri, `FEATURE_LEANBACK`, `ANIMATOR_DURATION_SCALE`, pencerenin çubukları) dayanırlar, henüz birinde
+  denenmedi.
 - Dinamik renkler her sürümde Android 12'nin eşlemesini alır: Android 14'ün kendi şema renkleri
   (`system_primary_light` ve ötekiler, Compose'un `dynamicLightColorScheme34`'ü) okunmaz.
 

@@ -63,6 +63,7 @@ doc	lifecycle	Lifecycle	add_observer	Adds `observer`: told the events that bring
 doc	lifecycle	Lifecycle	add_observer_with	Adds an event observer of `action` (Kotlin's inline `addObserver { source, event -> }`, the observer its receiver): the observer, to remove it with.
 doc	activity		add_on_picture_in_picture_mode_changed_listener	Calls `listener` as the activity enters and leaves picture-in-picture (androidx's `OnPictureInPictureModeChangedProvider`).
 doc	activity		add_on_top_resumed_activity_changed_listener	Calls `listener` as the activity becomes the one the user interacts with and as it no longer is, at once (not with the next frame).
+doc	picture_in_picture		as_any	The window as its own type, for what the UI's crates add to an activity of theirs (edge to edge: the host's window); none by default.
 doc	lifecycle		as_default_lifecycle_observer	The default observer it is, if it is one (a method for each event).
 doc	viewmodel::store		as_has_default_view_model_provider_factory	Its default factory and extras, if it has them.
 doc	lifecycle		as_lifecycle_event_observer	The event observer it is, if it is one (told each event, after the `DefaultLifecycleObserver` method).

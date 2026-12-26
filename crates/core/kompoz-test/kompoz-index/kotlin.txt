@@ -163,6 +163,8 @@ item	draw	draw	Method		KompozTestRule		Ref	RecordingCanvas	REACHABLE
 item	drawnTexts	drawn_texts	Method		KompozTestRule		Ref	Vec<String>	REACHABLE
 item	elevation	elevation	Method	recording	RecordedElevationShadow		Ref	f32	
 item	empty	empty	Function		KompozTestRule		None	KompozTestRule	REACHABLE
+item	emptyWithEffectContext	empty_with_effect_context	Function		KompozTestRule		None	KompozTestRule	REACHABLE
+param	effect_context	effectContext	CoroutineContext	none		0
 item	emptyWithViewport	empty_with_viewport	Function		KompozTestRule		None	KompozTestRule	REACHABLE
 param	viewport	viewport	IntSize	none		0
 item	enter	enter	Method	input	MouseInjectionScope		RefMut	()	NAMED

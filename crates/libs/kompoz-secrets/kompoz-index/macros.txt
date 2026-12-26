@@ -6,6 +6,7 @@
 * super CredentialManager - SecretBackend
 * super Failing - SecretBackend
 * super Keychain - SecretBackend
+* super LegacyServiceMigration - SecretBackend
 * super MemorySecretBackend - SecretBackend
 * super SecretService - SecretBackend
 * fn SecretStore d crates/libs/kompoz-secrets/src/lib.rs

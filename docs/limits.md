@@ -115,11 +115,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   navigation drawer open, read the drawer's items alone, not the page under it).
 - Hot restart (`kompoz dev android`) has run on one phone (Xiaomi 14 Ultra): a change of the app's own sources or
   of the framework's is built, installed or restarted with its state kept, with Gradle and without it (stage 20); not on the emulator.
-- A foldable's posture isn't read: `windowPosture` is always the default (no hinges, not tabletop), as on the desktop.
-- Precision pointer sizing (smaller components while a mouse and keyboard are attached) isn't turned on: Android's
-  input devices aren't listened to, so it stays off as on the desktop.
-- Android TV's pivot (`PivotBringIntoViewSpec`) isn't there: scrollables bring things into view as on the desktop.
-- The stretch overscroll doesn't follow Android's "remove animations" setting: it still stretches.
+- A foldable's folds come from the device's WindowManager extensions (`androidx.window.extensions`, reached by
+  reflection: KompozR adds no androidx.window dependency); a device without them (most phones, the emulator's
+  default images) has none and the default posture. Tested in process (the folds as the host is told them, the
+  posture made of them); not yet on a foldable or a foldable emulator.
+- Precision pointer sizing, Android TV's pivot, the stretch overscroll with the system's animations off and the
+  app's edge to edge styles are tested in process; on a device they rest on what Android tells (its keyboards and
+  mice, `FEATURE_LEANBACK`, `ANIMATOR_DURATION_SCALE`, the window's bars), not yet checked on one.
 - Dynamic colors take Android 12's mapping on every version: Android 14's own scheme colors (`system_primary_light`
   and the rest, Compose's `dynamicLightColorScheme34`) aren't read.
 

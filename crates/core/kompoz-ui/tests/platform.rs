@@ -881,15 +881,14 @@ fn system_bars_follow_the_apps_theme_edge_to_edge() {
         DisposableEffect((dark, follow), move || {
             if let Some(activity) = &activity {
                 if follow {
-                    activity.enable_edge_to_edge(
-                        SystemBarStyle::auto(0, 0),
-                        SystemBarStyle::auto(DefaultLightScrim, DefaultDarkScrim),
-                    );
+                    // (androidx's default styles: the night mode's)
+                    named_args!(activity.enable_edge_to_edge());
                 } else {
-                    activity.enable_edge_to_edge(
-                        SystemBarStyle::auto_with(0, 0, move |_| dark),
-                        SystemBarStyle::auto_with(DefaultLightScrim, DefaultDarkScrim, move |_| dark),
-                    );
+                    named_args!(activity.enable_edge_to_edge(
+                        status_bar_style = SystemBarStyle::auto_with(0, 0, move |_| dark),
+                        navigation_bar_style =
+                            SystemBarStyle::auto_with(DefaultLightScrim, DefaultDarkScrim, move |_| dark),
+                    ));
                 }
             }
             on_dispose(|| {})
