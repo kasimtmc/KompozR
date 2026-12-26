@@ -925,6 +925,84 @@ fn partial_recomposition_keeps_node_order() {
     assert_eq!(col.child_names(), ["header", "footer"]);
 }
 
+thread_local! {
+    static RESTARTED: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+#[kompozable]
+fn OrderedReader(name: &'static str, state: MutableState<i32>) {
+    let value = state.get();
+    RESTARTED.with(|r| r.borrow_mut().push(format!("{name}={value}")));
+    Text(format!("{name}={value}"));
+}
+
+/// Writes `to` while it composes (a write to what an earlier scope read: behind the pass).
+#[kompozable]
+fn WritingReader(state: MutableState<i32>, to: MutableState<i32>) {
+    let value = state.get();
+    RESTARTED.with(|r| r.borrow_mut().push(format!("writer={value}")));
+    if value > 0 {
+        to.set(value * 10);
+    }
+}
+
+fn restarted_scopes_run_in_the_slot_tables_order() {
+    // Compose recomposes the invalid scopes in the order of their groups' locations in the slot table: a deep
+    // scope called early before a shallow one called after it, an outer scope before the ones inside it.
+    let (a, b, c, d) = (mutable_state_of(0), mutable_state_of(0), mutable_state_of(0), mutable_state_of(0));
+    let (a2, b2, c2, d2) = (a.clone(), b.clone(), c.clone(), d.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let (a2, b2, c2, d2) = (a2.clone(), b2.clone(), c2.clone(), d2.clone());
+        Column("outer", move || {
+            let a2 = a2.clone();
+            Column("deep", move || {
+                let a2 = a2.clone();
+                Column("deeper", move || OrderedReader("deep_early", a2.clone()));
+            });
+            OrderedReader("shallow_middle", b2.clone());
+            let (c2, d2) = (c2.clone(), d2.clone());
+            Column("late", move || {
+                OrderedReader("late", c2.clone());
+                let d2 = d2.clone();
+                Column("latest", move || OrderedReader("deep_latest", d2.clone()));
+            });
+        });
+    }));
+    RESTARTED.with(|r| r.borrow_mut().clear());
+    // Set from the last to the first: the order they run in is the slot table's, not the order of the writes nor
+    // of their depths.
+    d.set(1);
+    c.set(1);
+    b.set(1);
+    a.set(1);
+    rule.wait_for_idle();
+    let ran = RESTARTED.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    assert_eq!(ran, ["deep_early=1", "shallow_middle=1", "late=1", "deep_latest=1"]);
+}
+
+fn a_scope_invalidated_behind_the_pass_runs_after_the_ones_ahead() {
+    // A scope that composes writes a state an earlier scope read: that one is behind the pass, and runs once the
+    // scopes ahead have (Compose: invalidated where the composer already passed, it is composed in the
+    // recomposer's next round of the frame), not before them.
+    let (first, writer, last) = (mutable_state_of(0), mutable_state_of(0), mutable_state_of(0));
+    let (f2, w2, l2) = (first.clone(), writer.clone(), last.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let (f2, w2, l2) = (f2.clone(), w2.clone(), l2.clone());
+        Column("all", move || {
+            OrderedReader("first", f2.clone());
+            WritingReader(w2.clone(), f2.clone());
+            OrderedReader("last", l2.clone());
+        });
+    }));
+    RESTARTED.with(|r| r.borrow_mut().clear());
+    writer.set(1);
+    last.set(1);
+    rule.wait_for_idle();
+    let ran = RESTARTED.with(|r| std::mem::take(&mut *r.borrow_mut()));
+    assert_eq!(ran, ["writer=1", "last=1", "first=10"]);
+    assert!(rule.has("first=10") && rule.has("last=1"));
+}
+
 #[derive(Clone)]
 struct Held(Rc<i32>);
 impl PartialEq for Held {
@@ -1714,6 +1792,8 @@ tests!(
     a_context_provided_again_follows_its_provider,
     values_registered_by_key_are_saved_and_given_back_once,
     partial_recomposition_keeps_node_order,
+    restarted_scopes_run_in_the_slot_tables_order,
+    a_scope_invalidated_behind_the_pass_runs_after_the_ones_ahead,
     a_restarted_scope_leaves_nothing_provided_held,
     restarted_scope_disposes_what_it_no_longer_calls,
     state_set_from_another_thread,

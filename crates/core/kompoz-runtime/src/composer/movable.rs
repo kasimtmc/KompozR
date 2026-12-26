@@ -24,8 +24,6 @@ impl Composer {
                 frame.lookup = None;
                 let parent = frame.group;
                 st.groups.get_mut(moved.0).parent = Some(parent);
-                let depth = st.groups.get(parent.0).depth + 1;
-                Self::set_depth(st, moved, depth);
             }
             update
         };
@@ -47,13 +45,6 @@ impl Composer {
             content();
         }
         self.end_group();
-    }
-
-    pub(super) fn set_depth(st: &mut ComposerState, g: GroupId, depth: u32) {
-        st.groups.get_mut(g.0).depth = depth;
-        for c in st.groups.get(g.0).children.clone() {
-            Self::set_depth(st, c, depth + 1);
-        }
     }
 
     /// The movable content's group from where it was: parked, or still in its old place if that wasn't

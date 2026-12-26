@@ -442,7 +442,7 @@ fn round_binary(bits: u64, scale: i64, sticky: bool, single: bool) -> f64 {
         // (under half the smallest subnormal)
         return 0.0;
     }
-    let (mut kept, low) = if dropped <= 0 {
+    let (kept, low) = if dropped <= 0 {
         (bits << -dropped, scale + dropped)
     } else {
         let wide = u128::from(bits);

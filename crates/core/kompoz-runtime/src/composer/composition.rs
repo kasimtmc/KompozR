@@ -65,7 +65,7 @@ impl Composition {
         let composer = Composer::new(parent);
         {
             let mut st = composer.state.borrow_mut();
-            let mut g = Group::new(None, 0, 0);
+            let mut g = Group::new(None, 0);
             g.node = root;
             let id = GroupId(st.groups.insert(g));
             st.root = Some(id);
@@ -426,7 +426,11 @@ impl Composer {
         true
     }
 
-    /// The invalid scopes run, outermost first, in a snapshot of its own applied after; false if none was. With
+    /// The invalid scopes run in the slot table's order (Compose's invalidations sorted by their group's location:
+    /// an outer group before the groups inside it, a group before the ones called after it), in a snapshot of its
+    /// own applied after; false if none was. A scope invalidated meanwhile behind where the pass is (inside a
+    /// group it composed, or before it) runs after the ones ahead, from the start again, as Compose composes it in
+    /// the recomposer's next round of the same frame. With
     /// `should_pause` (a paused composition resuming), a restartable call pauses when it says so (as does the
     /// next scope to run, after the first): those scopes stay invalid for the next resume, and what was
     /// composed is held (not forgotten, remembered or applied) until the paused composition is applied.
@@ -457,24 +461,35 @@ impl Composer {
         snapshot.enter(|| {
             with_current(self, || {
                 let mut first = true;
+                // Where the pass is: the place in the slot table of the group last composed.
+                let mut cursor: Option<Vec<usize>> = None;
                 loop {
                     if !first && should_pause.as_ref().is_some_and(|pause| pause()) {
                         break;
                     }
-                    // Outermost first: running a scope also runs (or skips) the scopes inside it, which clears their
-                    // invalid flag, so they are not run twice.
+                    // In the slot table's order, an outer scope before those inside it: running a scope also runs
+                    // (or skips) the scopes inside it, which clears their invalid flag, so they are not run twice.
                     let next = {
                         let mut st = self.state.borrow_mut();
                         let st = &mut *st;
-                        let best = st
+                        let places: Vec<Vec<usize>> = st
                             .invalid
                             .iter()
+                            .map(|s| Self::slot_place(st, st.scopes.get(s.0).group.unwrap()))
+                            .collect();
+                        let ahead =
+                            |place: &Vec<usize>| cursor.as_ref().is_none_or(|c| place > c && !place.starts_with(c));
+                        let best = places
+                            .iter()
                             .enumerate()
-                            .min_by_key(|(_, s)| st.groups.get(st.scopes.get(s.0).group.unwrap().0).depth)
+                            .filter(|(_, place)| ahead(place))
+                            .min_by(|a, b| a.1.cmp(b.1))
+                            .or_else(|| places.iter().enumerate().min_by(|a, b| a.1.cmp(b.1)))
                             .map(|(i, _)| i);
-                        best.map(|i| st.invalid.remove(i))
+                        best.map(|i| (st.invalid.remove(i), places[i].clone()))
                     };
-                    let Some(s) = next else { break };
+                    let Some((s, place)) = next else { break };
+                    cursor = Some(place);
                     let parked = {
                         let st = self.state.borrow();
                         st.scopes.try_get(s.0).is_some_and(|x| x.group.is_some_and(|g| Self::in_parked(&st, g)))
@@ -498,6 +513,23 @@ impl Composer {
         }
         assert!(applied, "kompoz: a state the composition wrote was written meanwhile on another thread");
         true
+    }
+
+    /// Where group `g` is in the slot table: the indexes of it and its ancestors among their parents' children,
+    /// from the top. Compared as lists they give the slot table's order (Compose's group locations: a group's
+    /// place before those of the groups inside it, which start with it, and of the groups called after it). A
+    /// group out of its parent's children (parked movable content) is placed after them. Read between scopes,
+    /// when no group is being composed (its children all in place).
+    fn slot_place(st: &ComposerState, g: GroupId) -> Vec<usize> {
+        let mut place = Vec::new();
+        let mut child = g;
+        while let Some(parent) = st.groups.try_get(child.0).and_then(|group| group.parent) {
+            let siblings = &st.groups.get(parent.0).children;
+            place.push(siblings.iter().position(|&c| c == child).unwrap_or(usize::MAX));
+            child = parent;
+        }
+        place.reverse();
+        place
     }
 
     /// Movable contents not called again leave.
