@@ -1467,7 +1467,9 @@ Android telefon).
   birlikte (yüz megabayt ya da daha fazla); sisteminkinin, derlemesinin yoluyla adlandırdığı bir kitaplığı (Arch'ın
   mujs'u) taşınamaz, sistemin olmalıdır. libmpv'li AppImage yalnızca sürekli tümleştirmede yapıldı (appimagetool
   geliştirme makinesinde çalıştırılmadı).
-- .deb'in WPE WebKit için verdiği ad (`libwpewebkit-2.0-1`), yeterince yeni bir WPE WebKit'i (2.50, WPE Platform
-  API'siyle) olan bir Debian ya da Ubuntu sürümüne karşı denetlenmedi.
+- .deb, WPE WebKit'i `libwpewebkit-2.0-1` adıyla önerir (ad Debian'ın paket dizininde denetlendi, 2026-12-26: bu
+  paketin `libWPEWebKit-2.0.so.1`'i WPE Platform API'sini içerir, -dev paketinde `wpe-platform-2.0` var). Yeterince
+  yeni olanı (2.54) yalnızca Debian forky ve sid'de var; trixie'ninki 2.48'dir (WPE Platform API'si yok: WebView
+  bunu çalışırken söyler), bookworm'da hiç yok. Bir Debian makinesine kurulup denenmedi.
 - `scripts/install.ps1` gözden geçirildi ama çalıştırılmadı (geliştirme makinesinde PowerShell yok).
 - İmzalama ve yayımlama için "Dağıtım ve imzalama" bölümüne bakın.

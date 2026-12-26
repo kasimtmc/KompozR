@@ -1393,7 +1393,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   doesn't have (a hundred megabytes or more); of the system's, a library its build names by path (Arch's mujs) can't
   be shipped and must be the system's. The AppImage with libmpv was built on CI only (appimagetool isn't run on the
   development machine).
-- The .deb's name for WPE WebKit (`libwpewebkit-2.0-1`) hasn't been checked against a Debian or Ubuntu release that
-  has a WPE WebKit new enough (2.50, with its WPE Platform API).
+- The .deb recommends WPE WebKit as `libwpewebkit-2.0-1` (the name checked in Debian's package index, 2026-12-26: its
+  `libWPEWebKit-2.0.so.1` holds the WPE Platform API, `wpe-platform-2.0` in its -dev package). Only Debian forky and
+  sid have one new enough (2.54); trixie's is 2.48 (no WPE Platform API: the WebView says so at run time) and
+  bookworm has none. Not installed on a Debian machine.
 - `scripts/install.ps1` has been reviewed but not run (no PowerShell on the development machine).
 - See Distribution and signing for signing and publishing.
