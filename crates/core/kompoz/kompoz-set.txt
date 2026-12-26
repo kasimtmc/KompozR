@@ -45,6 +45,14 @@ crate	kompoz-material3-adaptive	0.4.0	library	material3-adaptive	0.4.0
 crate	kompoz-material3-adaptive-navigation-suite	0.4.0	library	material3-adaptive	0.4.0
 crate	kompoz-material3-ripple	0.4.0	library	material3	0.4.0
 crate	kompoz-media	0.4.0	library	media	0.4.0
+crate	kompoz-media-codec	0.4.0	library	media	0.4.0
+crate	kompoz-media-codec-av1	0.4.0	library	media-codecs-av1	0.4.0
+crate	kompoz-media-codec-flac	0.4.0	library	media-codecs-flac	0.4.0
+crate	kompoz-media-codec-mp3	0.4.0	library	media-codecs-mp3	0.4.0
+crate	kompoz-media-codec-opus	0.4.0	library	media-codecs-opus	0.4.0
+crate	kompoz-media-codec-theora	0.4.0	library	media-codecs-theora	0.4.0
+crate	kompoz-media-codec-vorbis	0.4.0	library	media-codecs-vorbis	0.4.0
+crate	kompoz-media-codec-vpx	0.4.0	library	media-codecs-vpx	0.4.0
 crate	kompoz-media-control	0.4.0	library	media-control	0.4.0
 crate	kompoz-media-dash	0.4.0	library	media-streaming	0.4.0
 crate	kompoz-media-effect	0.4.0	library	media	0.4.0

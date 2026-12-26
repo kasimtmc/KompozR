@@ -4,7 +4,7 @@
 
 Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the crates have. Türkçesi: [components.tr.md](components.tr.md).
 
-In all: 347 composables, 259 modifiers, 183 state and effects.
+In all: 345 composables, 259 modifiers, 181 state and effects.
 
 ## runtime
 
@@ -12,21 +12,17 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *context*: `ReusableContent`, `ReusableContentHost`
-- *local*: `KompozitionLocalProvider`, `KompozitionLocalProviderContext`
-- *remember*: `DisposableEffect`, `SideEffect`
-- *retain*: `LocalRetainedValuesStoreProvider`, `RetainedEffect`
-- *saveable*: `ProvideSaveableStateRegistry`
+- *(root)*: `DisposableEffect`, `KompozitionLocalProvider`, `KompozitionLocalProviderContext`, `LocalRetainedValuesStoreProvider`, `ProvideSaveableStateRegistry`, `RetainedEffect`, `ReusableContent`, `ReusableContentHost`, `SideEffect`
 
 ### kompoz-coroutines — follows kotlinx.coroutines (Flow, Job, delay)
 
 **Composables**
 
-- *compose*: `LaunchedEffect`
+- *(root)*: `LaunchedEffect`
 
 **State and effects**
 
-- *compose*: `produceState`
+- *(root)*: `produceState`
 
 ## ui
 
@@ -44,14 +40,11 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Modifiers**
 
+- *(root)*: `approachLayout`, `clearAndSetSemantics`, `focusProperties`, `focusRequester`, `focusRestorer`, `focusRestorerWith`, `focusTarget`, `layout`, `layoutBounds`, `layoutId`, `nestedScroll`, `onDrawnOverChanged`, `onFirstVisible`, `onFirstVisibleWith`, `onFocusChanged`, `onFocusEvent`, `onGloballyPositioned`, `onInterceptKeyBeforeSoftKeyboard`, `onKeyEvent`, `onLayoutRectChanged`, `onLayoutRectChangedWith`, `onOcclusionsChanged`, `onPlaced`, `onPointerEvent`, `onPreInterceptKeyBeforeSoftKeyboard`, `onPreRotaryScrollEvent`, `onPreviewKeyEvent`, `onRotaryScrollEvent`, `onSizeChanged`, `onVisibilityChanged`, `onVisibilityChangedWith`, `pointerHoverIcon`, `pointerInput`, `recomposeHighlighter`, `semantics`, `semanticsWith`, `stylusHoverIcon`, `testTag`, `zIndex`
 - *activity_window*: `hideSystemBars`, `pictureInPictureSourceRectHint`, `screenBrightness`, `screenOrientation`, `windowColorMode`
-- *draw*: `alpha`, `blur`, `blurSpecWith`, `blurXy`, `blurXyWith`, `clip`, `clipToBounds`, `drawBehind`, `drawWithCache`, `drawWithContent`, `dropShadow`, `graphicsLayer`, `graphicsLayerWith`, `innerShadow`, `paint`, `paintWith`, `recomposeHighlighter`, `rotate`, `scale`, `scaleXy`, `shadow`, `shadowWith`
-- *focus*: `focusProperties`, `focusRequester`, `focusRestorer`, `focusRestorerWith`, `focusTarget`, `onFocusChanged`, `onFocusEvent`
-- *input*: `nestedScroll`, `onInterceptKeyBeforeSoftKeyboard`, `onKeyEvent`, `onPointerEvent`, `onPreInterceptKeyBeforeSoftKeyboard`, `onPreRotaryScrollEvent`, `onPreviewKeyEvent`, `onRotaryScrollEvent`, `pointerHoverIcon`, `pointerInput`, `stylusHoverIcon`
-- *layout*: `approachLayout`, `layout`, `layoutBounds`, `layoutId`, `onDrawnOverChanged`, `onFirstVisible`, `onFirstVisibleWith`, `onGloballyPositioned`, `onLayoutRectChanged`, `onLayoutRectChangedWith`, `onOcclusionsChanged`, `onPlaced`, `onSizeChanged`, `onVisibilityChanged`, `onVisibilityChangedWith`, `zIndex`
+- *draw*: `alpha`, `blur`, `blurSpecWith`, `blurXy`, `blurXyWith`, `clip`, `clipToBounds`, `drawBehind`, `drawWithCache`, `drawWithContent`, `dropShadow`, `graphicsLayer`, `graphicsLayerWith`, `innerShadow`, `paint`, `paintWith`, `rotate`, `scale`, `scaleXy`, `shadow`, `shadowWith`
 - *modifier*: `all`, `any`, `elements`, `foldIn`, `foldOut`, `isEmpty`, `then`, `thenElement`
 - *platform*: `keepScreenOn`, `preferredFrameRate`, `secureWindow`, `sensitiveContent`, `systemGestureExclusion`, `systemGestureExclusionWith`
-- *semantics*: `clearAndSetSemantics`, `semantics`, `semanticsWith`, `testTag`
 
 **State and effects**
 
@@ -67,11 +60,10 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
+- *(root)*: `Canvas`, `Image`
 - *basic_tooltip*: `BasicTooltipBox`
-- *canvas*: `Canvas`
 - *context_menu*: `ContextMenuArea`, `ContextMenuDataProvider`
 - *external_surface*: `AndroidEmbeddedExternalSurface`, `AndroidExternalSurface`
-- *image*: `Image`
 - *layout*: `Box`, `BoxWithConstraints`, `Column`, `ContextualFlowColumn`, `ContextualFlowRow`, `FlexBox`, `FlowColumn`, `FlowRow`, `Grid`, `Row`, `Spacer`
 - *lazy*: `LazyColumn`, `LazyHorizontalGrid`, `LazyHorizontalStaggeredGrid`, `LazyLayout`, `LazyLayoutPinnableItem`, `LazyRow`, `LazyVerticalGrid`, `LazyVerticalStaggeredGrid`
 - *pager*: `HorizontalPager`, `VerticalPager`
@@ -81,9 +73,8 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Modifiers**
 
-- *background*: `background`, `backgroundBrushWith`, `backgroundWith`
+- *(root)*: `background`, `backgroundBrushWith`, `backgroundWith`, `border`, `borderBrush`, `borderStrokeWith`, `borderWith`
 - *basic_marquee*: `basicMarquee`
-- *border*: `border`, `borderBrush`, `borderStrokeWith`, `borderWith`
 - *clickable*: `clickable`, `clickableIndicationWith`, `clickableWith`, `combinedClickable`, `combinedClickableIndication`, `combinedClickableIndicationWith`, `combinedClickableWith`
 - *clip_scrollable_container*: `clipScrollableContainer`
 - *content*: `contentReceiver`
@@ -126,23 +117,15 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *animated_content*: `AnimatedContent`
-- *animated_visibility*: `AnimatedVisibility`, `ColumnScope.AnimatedVisibility`, `RowScope.AnimatedVisibility`
-- *crossfade*: `Crossfade`
-- *lookahead_debug*: `CustomizedLookaheadAnimationVisualDebugging`, `LookaheadAnimationVisualDebugging`
-- *shared_transition*: `SharedTransitionLayout`, `SharedTransitionScope`
+- *(root)*: `AnimatedContent`, `AnimatedVisibility`, `ColumnScope.AnimatedVisibility`, `Crossfade`, `CustomizedLookaheadAnimationVisualDebugging`, `LookaheadAnimationVisualDebugging`, `RowScope.AnimatedVisibility`, `SharedTransitionLayout`, `SharedTransitionScope`
 
 **Modifiers**
 
-- *bounds*: `animateBounds`
-- *content_size*: `animateContentHeight`, `animateContentSize`
+- *(root)*: `animateBounds`, `animateContentHeight`, `animateContentSize`
 
 **State and effects**
 
-- *animate_as_state*: `animateColorAsState`, `animateDpAsState`, `animateFloatAsState`, `animateIntAsState`, `animateIntOffsetAsState`, `animateIntSizeAsState`, `animateOffsetAsState`, `animateRectAsState`, `animateSizeAsState`, `animateValueAsState`
-- *infinite_transition*: `rememberInfiniteTransition`
-- *spline_decay*: `defaultDecayAnimationSpec`, `rememberSplineBasedDecay`
-- *transition*: `rememberTransition`, `updateTransition`
+- *(root)*: `animateColorAsState`, `animateDpAsState`, `animateFloatAsState`, `animateIntAsState`, `animateIntOffsetAsState`, `animateIntSizeAsState`, `animateOffsetAsState`, `animateRectAsState`, `animateSizeAsState`, `animateValueAsState`, `defaultDecayAnimationSpec`, `rememberInfiniteTransition`, `rememberSplineBasedDecay`, `rememberTransition`, `updateTransition`
 
 ### kompoz-animation-graphics — follows androidx.compose.animation.graphics
 
@@ -160,107 +143,22 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *alert_dialog*: `AlertDialog`, `BasicAlertDialog`
-- *app_bar*: `CenterAlignedTopAppBar`, `LargeFlexibleTopAppBar`, `LargeTopAppBar`, `MediumFlexibleTopAppBar`, `MediumTopAppBar`, `TopAppBar`, `TwoRowsTopAppBar`
-- *app_bar_column*: `AppBarColumn`
-- *app_bar_dsl*: `AppBarOverflowIndicator`
-- *app_bar_row*: `AppBarRow`
-- *badge*: `Badge`, `BadgedBox`
-- *bottom_app_bar*: `BottomAppBar`, `FlexibleBottomAppBar`
-- *bottom_sheet_scaffold*: `BottomSheetScaffold`
-- *button*: `Button`, `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton`
-- *button_group*: `ButtonGroup`
-- *card*: `Card`, `ElevatedCard`, `OutlinedCard`
+- *(root)*: `AlertDialog`, `AppBarColumn`, `AppBarOverflowIndicator`, `AppBarRow`, `AppBarWithSearch`, `AssistChip`, `AssistChipWithChipBorder`, `AssistChipWithoutArrangement`, `Badge`, `BadgedBox`, `BasicAlertDialog`, `BottomAppBar`, `BottomSheet`, `BottomSheetScaffold`, `Button`, `ButtonGroup`, `Card`, `CenterAlignedTopAppBar`, `CheckableDropdownMenuItem`, `Checkbox`, `CircularProgressIndicator`, `CircularWavyProgressIndicator`, `ContainedLoadingIndicator`, `DatePicker`, `DatePickerDialog`, `DateRangePicker`, `DismissibleDrawerSheet`, `DismissibleNavigationDrawer`, `Divider`, `DockedSearchBar`, `DropdownMenu`, `DropdownMenuGroup`, `DropdownMenuItem`, `DropdownMenuPopup`, `ElevatedAssistChip`, `ElevatedAssistChipWithChipBorder`, `ElevatedAssistChipWithoutArrangement`, `ElevatedButton`, `ElevatedCard`, `ElevatedFilterChip`, `ElevatedFilterChipWithoutArrangement`, `ElevatedSuggestionChip`, `ElevatedSuggestionChipWithChipBorder`, `ElevatedSuggestionChipWithoutArrangement`, `ElevatedToggleButton`, `ExpandedDockedSearchBar`, `ExpandedDockedSearchBarWithGap`, `ExpandedFullScreenContainedSearchBar`, `ExpandedFullScreenSearchBar`, `ExposedDropdownMenuBox`, `ExtendedFloatingActionButton`, `FilledIconButton`, `FilledIconToggleButton`, `FilledTonalButton`, `FilledTonalIconButton`, `FilledTonalIconToggleButton`, `FilledTonalToggleButton`, `FilterChip`, `FilterChipWithoutArrangement`, `FlexibleBottomAppBar`, `FloatingActionButton`, `FloatingActionButtonMenu`, `HorizontalDivider`, `HorizontalFloatingToolbar`, `Icon`, `IconButton`, `IconToggleButton`, `InputChip`, `InputChipWithoutArrangement`, `Label`, `LargeExtendedFloatingActionButton`, `LargeFlexibleTopAppBar`, `LargeFloatingActionButton`, `LargeTopAppBar`, `LeadingIconTab`, `LinearProgressIndicator`, `LinearWavyProgressIndicator`, `ListItem`, `LoadingIndicator`, `MaterialExpressiveTheme`, `MaterialTheme`, `MediumExtendedFloatingActionButton`, `MediumFlexibleTopAppBar`, `MediumFloatingActionButton`, `MediumTopAppBar`, `ModalBottomSheet`, `ModalDrawerSheet`, `ModalNavigationDrawer`, `ModalWideNavigationRail`, `MultiChoiceSegmentedButtonRow`, `NavigationBar`, `NavigationDrawerItem`, `NavigationRail`, `NavigationRailItem`, `NumberField`, `OtpField`, `OutlinedButton`, `OutlinedCard`, `OutlinedIconButton`, `OutlinedIconToggleButton`, `OutlinedNumberField`, `OutlinedSecureTextField`, `OutlinedTextField`, `OutlinedToggleButton`, `PermanentDrawerSheet`, `PermanentNavigationDrawer`, `PrimaryScrollableTabRow`, `PrimaryTabRow`, `ProvideTextStyle`, `RadioButton`, `RangeSlider`, `RowScope.NavigationBarItem`, `Scaffold`, `Scrim`, `ScrollField`, `ScrollableTabRow`, `SearchBar`, `SecondaryScrollableTabRow`, `SecondaryTabRow`, `SecureTextField`, `SegmentedListItem`, `SelectableDropdownMenuItem`, `ShortNavigationBar`, `ShortNavigationBarItem`, `SingleChoiceSegmentedButtonRow`, `Slider`, `SmallExtendedFloatingActionButton`, `SmallFloatingActionButton`, `Snackbar`, `SnackbarHost`, `SplitButtonLayout`, `SuggestionChip`, `SuggestionChipWithChipBorder`, `SuggestionChipWithoutArrangement`, `Surface`, `SwipeToDismissBox`, `Switch`, `Tab`, `TabRow`, `Text`, `TextButton`, `TextField`, `TimeInput`, `TimePicker`, `TimePickerDialog`, `TimeScroll`, `ToggleButton`, `ToggleFloatingActionButton`, `TooltipBox`, `TopAppBar`, `TopSearchBar`, `TriStateCheckbox`, `TwoRowsTopAppBar`, `VerticalDivider`, `VerticalDragHandle`, `VerticalFloatingToolbar`, `VerticalSlider`, `VibrantTimePickerDialog`, `WideNavigationRail`, `WideNavigationRailItem`
 - *carousel*: `HorizontalCenteredHeroCarousel`, `HorizontalMultiBrowseCarousel`, `HorizontalUncontainedCarousel`
-- *checkbox*: `Checkbox`, `TriStateCheckbox`
-- *chip*: `AssistChip`, `AssistChipWithChipBorder`, `AssistChipWithoutArrangement`, `ElevatedAssistChip`, `ElevatedAssistChipWithChipBorder`, `ElevatedAssistChipWithoutArrangement`, `ElevatedFilterChip`, `ElevatedFilterChipWithoutArrangement`, `ElevatedSuggestionChip`, `ElevatedSuggestionChipWithChipBorder`, `ElevatedSuggestionChipWithoutArrangement`, `FilterChip`, `FilterChipWithoutArrangement`, `InputChip`, `InputChipWithoutArrangement`, `SuggestionChip`, `SuggestionChipWithChipBorder`, `SuggestionChipWithoutArrangement`
-- *date_picker*: `DatePicker`
-- *date_picker_dialog*: `DatePickerDialog`
-- *date_range_picker*: `DateRangePicker`
-- *divider*: `Divider`, `HorizontalDivider`, `VerticalDivider`
-- *drag_handle*: `VerticalDragHandle`
-- *exposed_dropdown_menu*: `ExposedDropdownMenuBox`
-- *floating_action_button*: `ExtendedFloatingActionButton`, `FloatingActionButton`, `LargeExtendedFloatingActionButton`, `LargeFloatingActionButton`, `MediumExtendedFloatingActionButton`, `MediumFloatingActionButton`, `SmallExtendedFloatingActionButton`, `SmallFloatingActionButton`
-- *floating_action_button_menu*: `FloatingActionButtonMenu`, `ToggleFloatingActionButton`
-- *floating_toolbar*: `HorizontalFloatingToolbar`, `VerticalFloatingToolbar`
-- *icon*: `Icon`
-- *icon_button*: `FilledIconButton`, `FilledIconToggleButton`, `FilledTonalIconButton`, `FilledTonalIconToggleButton`, `IconButton`, `IconToggleButton`, `OutlinedIconButton`, `OutlinedIconToggleButton`
-- *label*: `Label`
-- *list_item*: `ListItem`, `SegmentedListItem`
-- *loading_indicator*: `ContainedLoadingIndicator`, `LoadingIndicator`
-- *material_theme*: `MaterialExpressiveTheme`, `MaterialTheme`
-- *menu*: `CheckableDropdownMenuItem`, `DropdownMenuGroup`, `DropdownMenuItem`, `DropdownMenuPopup`, `SelectableDropdownMenuItem`
-- *menu_desktop*: `DropdownMenu`, `DropdownMenuItem`
-- *modal_bottom_sheet*: `ModalBottomSheet`
-- *navigation_bar*: `NavigationBar`, `RowScope.NavigationBarItem`
-- *navigation_drawer*: `DismissibleDrawerSheet`, `DismissibleNavigationDrawer`, `ModalDrawerSheet`, `ModalNavigationDrawer`, `NavigationDrawerItem`, `PermanentDrawerSheet`, `PermanentNavigationDrawer`
-- *navigation_rail*: `NavigationRail`, `NavigationRailItem`
-- *number_field*: `NumberField`, `OutlinedNumberField`
-- *otp_field*: `OtpField`
-- *outlined_text_field*: `OutlinedTextField`
-- *progress_indicator*: `CircularProgressIndicator`, `LinearProgressIndicator`
 - *pulltorefresh*: `PullToRefreshBox`
-- *radio_button*: `RadioButton`
-- *scaffold*: `Scaffold`
-- *scrim*: `Scrim`
-- *scroll_field*: `ScrollField`
-- *search_bar*: `AppBarWithSearch`, `DockedSearchBar`, `ExpandedDockedSearchBar`, `ExpandedDockedSearchBarWithGap`, `ExpandedFullScreenContainedSearchBar`, `ExpandedFullScreenSearchBar`, `SearchBar`, `TopSearchBar`
-- *secure_text_field*: `OutlinedSecureTextField`, `SecureTextField`
-- *segmented_button*: `MultiChoiceSegmentedButtonRow`, `SingleChoiceSegmentedButtonRow`
-- *sheet_defaults*: `BottomSheet`
-- *short_navigation_bar*: `ShortNavigationBar`, `ShortNavigationBarItem`
-- *slider*: `RangeSlider`, `Slider`, `VerticalSlider`
-- *snackbar*: `Snackbar`
-- *snackbar_host*: `SnackbarHost`
-- *split_button*: `SplitButtonLayout`
-- *surface*: `Surface`
-- *swipe_to_dismiss_box*: `SwipeToDismissBox`
-- *switch*: `Switch`
-- *tab*: `LeadingIconTab`, `Tab`
-- *tab_row*: `PrimaryScrollableTabRow`, `PrimaryTabRow`, `ScrollableTabRow`, `SecondaryScrollableTabRow`, `SecondaryTabRow`, `TabRow`
-- *text*: `ProvideTextStyle`, `Text`
-- *text_field*: `TextField`
-- *time_picker*: `TimeInput`, `TimePicker`, `TimeScroll`
-- *time_picker_dialog*: `TimePickerDialog`, `VibrantTimePickerDialog`
-- *toggle_button*: `ElevatedToggleButton`, `FilledTonalToggleButton`, `OutlinedToggleButton`, `ToggleButton`
-- *tooltip*: `TooltipBox`
-- *wavy_progress_indicator*: `CircularWavyProgressIndicator`, `LinearWavyProgressIndicator`
-- *wide_navigation_rail*: `ModalWideNavigationRail`, `WideNavigationRail`, `WideNavigationRailItem`
 
 **Modifiers**
 
+- *(root)*: `animateFloatingActionButton`, `animateFloatingActionButtonWith`, `animateIcon`, `floatingToolbarVerticalNestedScroll`, `indicatorLine`, `indicatorLineWith`, `minimumInteractiveComponentSize`, `nonInteractiveScrollbar`
 - *carousel*: `carouselParallaxScrollEffect`
-- *floating_action_button*: `animateFloatingActionButton`, `animateFloatingActionButtonWith`
-- *floating_action_button_menu*: `animateIcon`
-- *floating_toolbar*: `floatingToolbarVerticalNestedScroll`
 - *horizontal_center_optically*: `horizontalCenterOptically`, `horizontalCenterOpticallyOfWith`, `horizontalCenterOpticallyWith`
-- *interactive_component_size*: `minimumInteractiveComponentSize`
 - *pulltorefresh*: `pullToRefresh`
-- *scrollbar*: `nonInteractiveScrollbar`
-- *text_field*: `indicatorLine`, `indicatorLineWith`
 
 **State and effects**
 
-- *bottom_app_bar*: `rememberBottomAppBarState`
-- *bottom_sheet_scaffold*: `rememberBottomSheetScaffoldState`, `rememberStandardBottomSheetState`
+- *(root)*: `calculateWindowSizeClass`, `rememberBottomAppBarState`, `rememberBottomSheetScaffoldState`, `rememberBottomSheetState`, `rememberContainedSearchBarState`, `rememberDatePickerState`, `rememberDateRangePickerState`, `rememberDrawerState`, `rememberFloatingToolbarState`, `rememberModalBottomSheetState`, `rememberRangeSliderState`, `rememberScrollFieldState`, `rememberSearchBarScrollState`, `rememberSearchBarState`, `rememberSearchBarWithGapState`, `rememberSliderState`, `rememberStandardBottomSheetState`, `rememberSwipeToDismissBoxState`, `rememberTimePickerState`, `rememberTooltipState`, `rememberTopAppBarState`, `rememberWideNavigationRailState`
 - *carousel*: `rememberCarouselState`
-- *date_picker*: `rememberDatePickerState`
-- *date_picker_java_time*: `rememberDatePickerState`, `rememberDateRangePickerState`
-- *date_range_picker*: `rememberDateRangePickerState`
-- *floating_toolbar*: `rememberFloatingToolbarState`
-- *modal_bottom_sheet*: `rememberModalBottomSheetState`
-- *navigation_drawer*: `rememberDrawerState`
 - *pulltorefresh*: `rememberPullToRefreshState`
-- *scroll_field*: `rememberScrollFieldState`
-- *search_bar*: `rememberContainedSearchBarState`, `rememberSearchBarScrollState`, `rememberSearchBarState`, `rememberSearchBarWithGapState`
-- *sheet_defaults*: `rememberBottomSheetState`
-- *slider*: `rememberRangeSliderState`, `rememberSliderState`
-- *swipe_to_dismiss_box*: `rememberSwipeToDismissBoxState`
-- *time_picker*: `rememberTimePickerState`
-- *tooltip*: `rememberTooltipState`
-- *top_app_bar_defaults*: `rememberTopAppBarState`
-- *wide_navigation_rail_state*: `rememberWideNavigationRailState`
-- *window_size_class*: `calculateWindowSizeClass`
 
 ## adaptive
 
@@ -273,37 +171,33 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **State and effects**
 
+- *(root)*: `collectFoldingFeaturesAsState`, `currentWindowAdaptiveInfo`, `currentWindowAdaptiveInfoV2`, `currentWindowDpSize`, `currentWindowSize`
 - *layout*: `rememberDragToResizeState`, `rememberPaneExpansionState`
 - *navigation*: `rememberListDetailPaneScaffoldNavigator`, `rememberListDetailPaneScaffoldNavigatorOfAny`, `rememberSupportingPaneScaffoldNavigator`, `rememberSupportingPaneScaffoldNavigatorOfAny`
-- *window_adaptive_info*: `collectFoldingFeaturesAsState`, `currentWindowAdaptiveInfo`, `currentWindowAdaptiveInfoV2`, `currentWindowDpSize`, `currentWindowSize`
 
 ### kompoz-material3-adaptive-navigation-suite — follows androidx.compose.material3.adaptive.navigationsuite
 
 **Composables**
 
-- *navigation_suite_scaffold*: `NavigationSuite`, `NavigationSuiteItem`, `NavigationSuiteScaffold`, `NavigationSuiteScaffoldLayout`
+- *(root)*: `NavigationSuite`, `NavigationSuiteItem`, `NavigationSuiteScaffold`, `NavigationSuiteScaffoldLayout`
 
 **State and effects**
 
-- *navigation_suite_scaffold*: `rememberNavigationSuiteScaffoldState`
+- *(root)*: `rememberNavigationSuiteScaffoldState`
 
 ### kompoz-scaling — follows KompozR's own smooth scaling
 
 **Composables**
 
-- *adaptive_row*: `AdaptiveRow`
-- *scaling*: `SmoothScaling`
+- *(root)*: `AdaptiveRow`, `SmoothScaling`
 
 **Modifiers**
 
-- *reflow*: `smoothReflow`
-- *targets*: `minimumTargetSize`, `overflowPriority`, `readableWidth`
+- *(root)*: `minimumTargetSize`, `overflowPriority`, `readableWidth`, `smoothReflow`
 
 **State and effects**
 
-- *fluid_values*: `fluid`
-- *hysteresis*: `currentSmoothWindowSizeClass`, `rememberBreakpointIndex`
-- *navigation*: `smoothNavigationSuiteType`
+- *(root)*: `currentSmoothWindowSizeClass`, `fluid`, `rememberBreakpointIndex`, `smoothNavigationSuiteType`
 
 ## navigation
 
@@ -311,11 +205,11 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *compose*: `DialogHost`, `NavHost`
+- *(root)*: `DialogHost`, `NavHost`
 
 **State and effects**
 
-- *compose*: `rememberNavController`
+- *(root)*: `rememberNavController`
 
 ### kompoz-navigation3 — follows androidx.navigation3
 
@@ -335,11 +229,11 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *compose*: `NavigationBackHandler`, `NavigationEventHandler`, `NavigationForwardHandler`
+- *(root)*: `NavigationBackHandler`, `NavigationEventHandler`, `NavigationForwardHandler`
 
 **State and effects**
 
-- *compose*: `rememberNavigationEventDispatcherOwner`, `rememberNavigationEventState`
+- *(root)*: `rememberNavigationEventDispatcherOwner`, `rememberNavigationEventState`
 
 ## lifecycle
 
@@ -347,13 +241,11 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *compose*: `LifecycleEventEffect`, `LifecycleResumeEffect`, `LifecycleStartEffect`
+- *(root)*: `LifecycleEventEffect`, `LifecycleResumeEffect`, `LifecycleStartEffect`
 
 **State and effects**
 
-- *activity*: `rememberIsInPipMode`, `rememberIsTopResumedActivity`
-- *compose*: `dropUnlessResumed`, `dropUnlessStarted`, `rememberLifecycleOwner`
-- *viewmodel*: `rememberViewModelStoreOwner`, `rememberViewModelStoreProvider`, `viewModel`
+- *(root)*: `dropUnlessResumed`, `dropUnlessStarted`, `rememberIsInPipMode`, `rememberIsTopResumedActivity`, `rememberLifecycleOwner`, `rememberViewModelStoreOwner`, `rememberViewModelStoreProvider`, `viewModel`
 
 ## resources
 
@@ -386,36 +278,33 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *web_view*: `WebView`
+- *(root)*: `WebView`
 
 **State and effects**
 
-- *bridge*: `rememberWebViewJsBridge`
-- *navigator*: `rememberWebViewNavigator`
-- *state*: `rememberSaveableWebViewState`, `rememberWebViewState`, `rememberWebViewStateWithHTMLData`, `rememberWebViewStateWithHTMLFile`
+- *(root)*: `rememberSaveableWebViewState`, `rememberWebViewJsBridge`, `rememberWebViewNavigator`, `rememberWebViewState`, `rememberWebViewStateWithHTMLData`, `rememberWebViewStateWithHTMLFile`
 
 ### kompoz-filekit — follows FileKit
 
 **State and effects**
 
-- *launcher*: `filePickerLauncher`, `rememberDirectoryPickerLauncher`, `rememberFilePickerLauncher`, `rememberFileSaverLauncher`
+- *(root)*: `filePickerLauncher`, `rememberDirectoryPickerLauncher`, `rememberFilePickerLauncher`, `rememberFileSaverLauncher`
 
 ### kompoz-media-player — follows Nucleus's media-player
 
 **Composables**
 
-- *subtitle*: `AutoUpdatingSubtitleDisplay`, `ComposeSubtitleLayer`, `SubtitleDisplay`
-- *surface*: `VideoPlayerSurface`
+- *(root)*: `AutoUpdatingSubtitleDisplay`, `ComposeSubtitleLayer`, `SubtitleDisplay`, `VideoPlayerSurface`
 
 **State and effects**
 
-- *state*: `rememberVideoPlayerState`
+- *(root)*: `rememberVideoPlayerState`
 
 ### kompoz-media-session — follows Nucleus's media-session
 
 **Composables**
 
-- *binding*: `MediaSessionEffect`
+- *(root)*: `MediaSessionEffect`
 - *library*: `MediaLibraryEffect`
 
 ### kompoz-audio-player — follows Nucleus's audio-player
@@ -428,68 +317,65 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *player*: `MpvPlayer`
+- *(root)*: `MpvPlayer`
 
 **State and effects**
 
-- *state*: `rememberMpvPlayerState`
+- *(root)*: `rememberMpvPlayerState`
 
 ### kompoz-richtext — follows Compose Rich Editor
 
 **Composables**
 
-- *editor*: `BasicRichText`, `BasicRichTextEditor`, `OutlinedRichTextEditor`, `RichText`, `RichTextEditor`
+- *(root)*: `BasicRichText`, `BasicRichTextEditor`, `OutlinedRichTextEditor`, `RichText`, `RichTextEditor`
 
 **State and effects**
 
-- *state*: `rememberRichTextState`
+- *(root)*: `rememberRichTextState`
 
 ### kompoz-markdown — follows multiplatform-markdown-renderer
 
 **Composables**
 
-- *markdown*: `Markdown`
+- *(root)*: `Markdown`
 
 **State and effects**
 
-- *markdown*: `buildMarkdownAnnotatedString`
-- *model*: `markdownColor`, `markdownComponents`, `markdownPadding`, `markdownTypography`
+- *(root)*: `buildMarkdownAnnotatedString`, `markdownColor`, `markdownComponents`, `markdownPadding`, `markdownTypography`
 
 ### kompoz-colorpicker — follows colorpicker-compose
 
 **Composables**
 
-- *picker*: `HsvColorPicker`, `ImageColorPicker`
-- *slider*: `AlphaSlider`, `AlphaTile`, `BrightnessSlider`, `HueSlider`, `SaturationSlider`
+- *(root)*: `AlphaSlider`, `AlphaTile`, `BrightnessSlider`, `HsvColorPicker`, `HueSlider`, `ImageColorPicker`, `SaturationSlider`
 
 **State and effects**
 
-- *controller*: `rememberColorPickerController`
+- *(root)*: `rememberColorPickerController`
 
 ### kompoz-qr — follows qrose
 
 **Composables**
 
-- *scanner*: `QrScanner`
+- *(root)*: `QrScanner`
 
 **State and effects**
 
-- *painter*: `rememberQrCodePainter`
+- *(root)*: `rememberQrCodePainter`
 
 ### kompoz-reorderable — follows Reorderable
 
 **Composables**
 
-- *collection*: `ReorderableItem`
-- *linear*: `ReorderableColumn`, `ReorderableItem`, `ReorderableRow`
+- *(root)*: `ReorderableColumn`, `ReorderableItem`, `ReorderableRow`
 
 **Modifiers**
 
-- *handle*: `draggableHandle`, `longPressDraggableHandle`
+- *(root)*: `draggableHandle`, `longPressDraggableHandle`
 
 **State and effects**
 
-- *collection*: `rememberReorderableLazyGridState`, `rememberReorderableLazyListState`, `rememberReorderableLazyStaggeredGridState`
+- *(root)*: `rememberReorderableLazyGridState`, `rememberReorderableLazyListState`, `rememberReorderableLazyStaggeredGridState`
 
 ### kompoz-splitpane — follows Compose Multiplatform's SplitPane
 
@@ -509,11 +395,11 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *lazy_tree*: `LazyTree`
+- *(root)*: `LazyTree`
 
 **State and effects**
 
-- *state*: `rememberTreeState`
+- *(root)*: `rememberTreeState`
 
 ### kompoz-datatable — follows compose-data-table
 
@@ -529,25 +415,21 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *cartesian*: `CandlestickCartesianLayer.CandleProvider.rememberAbsolute`, `CandlestickCartesianLayer.CandleProvider.rememberAbsoluteRelative`, `CartesianChartHost`, `CartesianMarkerController.rememberShowOnHover`, `CartesianMarkerController.rememberShowOnPress`, `CartesianMarkerController.rememberToggleOnTap`, `HorizontalAxis.rememberBottom`, `HorizontalAxis.rememberTop`, `LineCartesianLayer.rememberLine`, `VerticalAxis.rememberEnd`, `VerticalAxis.rememberStart`
-- *common*: `ProvideVicoTheme`
-- *pie*: `PieChartHost`
+- *(root)*: `CandlestickCartesianLayer.CandleProvider.rememberAbsolute`, `CandlestickCartesianLayer.CandleProvider.rememberAbsoluteRelative`, `CartesianChartHost`, `CartesianMarkerController.rememberShowOnHover`, `CartesianMarkerController.rememberShowOnPress`, `CartesianMarkerController.rememberToggleOnTap`, `HorizontalAxis.rememberBottom`, `HorizontalAxis.rememberTop`, `LineCartesianLayer.rememberLine`, `PieChartHost`, `ProvideVicoTheme`, `VerticalAxis.rememberEnd`, `VerticalAxis.rememberStart`
 
 **State and effects**
 
-- *cartesian*: `rememberAxisGuidelineComponent`, `rememberAxisLabelComponent`, `rememberAxisLineComponent`, `rememberAxisTickComponent`, `rememberCandlestickCartesianLayer`, `rememberCartesianChart`, `rememberColumnCartesianLayer`, `rememberDefaultCartesianMarker`, `rememberFadingEdges`, `rememberLineCartesianLayer`, `rememberVicoScrollState`, `rememberVicoZoomState`
-- *common*: `rememberHorizontalLegend`, `rememberLineComponent`, `rememberM3VicoTheme`, `rememberShapeComponent`, `rememberTextComponent`, `rememberVerticalLegend`, `vicoTheme`
-- *pie*: `rememberPieChart`, `rememberPieRotationState`
+- *(root)*: `rememberAxisGuidelineComponent`, `rememberAxisLabelComponent`, `rememberAxisLineComponent`, `rememberAxisTickComponent`, `rememberCandlestickCartesianLayer`, `rememberCartesianChart`, `rememberColumnCartesianLayer`, `rememberDefaultCartesianMarker`, `rememberFadingEdges`, `rememberHorizontalLegend`, `rememberLineCartesianLayer`, `rememberLineComponent`, `rememberM3VicoTheme`, `rememberPieChart`, `rememberPieRotationState`, `rememberShapeComponent`, `rememberTextComponent`, `rememberVerticalLegend`, `rememberVicoScrollState`, `rememberVicoZoomState`, `vicoTheme`
 
 ### kompoz-zoomable — follows telephoto (zoomable)
 
 **Modifiers**
 
-- *gestures*: `zoomable`
+- *(root)*: `zoomable`
 
 **State and effects**
 
-- *state*: `rememberZoomableState`
+- *(root)*: `rememberZoomableState`
 
 ### kompoz-ratingbar — follows compose-ratingbar
 
@@ -565,17 +447,17 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *breadcrumb*: `BreadcrumbBar`, `BreadcrumbBarItem`, `LargeBreadcrumbBarItem`, `OverflowBreadcrumbBarItem`
+- *(root)*: `BreadcrumbBar`, `BreadcrumbBarItem`, `LargeBreadcrumbBarItem`, `OverflowBreadcrumbBarItem`
 
 **State and effects**
 
-- *breadcrumb*: `collectVisualState`
+- *(root)*: `collectVisualState`
 
 ### kompoz-chiptextfield — follows ChipTextField
 
 **Composables**
 
-- *field*: `BasicChipTextField`, `ChipTextField`, `CloseButton`, `OutlinedChipTextField`
+- *(root)*: `BasicChipTextField`, `ChipTextField`, `CloseButton`, `OutlinedChipTextField`
 
 **State and effects**
 
@@ -585,11 +467,11 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *toaster*: `ToastCloseButton`, `Toaster`
+- *(root)*: `ToastCloseButton`, `Toaster`
 
 **State and effects**
 
-- *state*: `rememberToasterState`
+- *(root)*: `rememberToasterState`
 
 ### kompoz-placeholder — follows compose-placeholder
 
@@ -611,7 +493,7 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **Composables**
 
-- *disclosure*: `DisclosedContent`, `Disclosure`, `DisclosureButton`, `UnstyledDisclosedContent`, `UnstyledDisclosure`, `UnstyledDisclosureButton`
+- *(root)*: `DisclosedContent`, `Disclosure`, `DisclosureButton`, `UnstyledDisclosedContent`, `UnstyledDisclosure`, `UnstyledDisclosureButton`
 
 ## motion
 
@@ -654,7 +536,7 @@ In all: 347 composables, 259 modifiers, 183 state and effects.
 
 **State and effects**
 
-- *data*: `rememberNotification`
+- *(root)*: `rememberNotification`
 
 ### kompoz-tray — KompozR's own
 

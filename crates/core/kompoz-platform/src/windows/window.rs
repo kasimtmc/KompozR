@@ -8,9 +8,11 @@
 //! KompozR's own (`KOMPOZ_DECORATIONS=kompoz`: the caption taken out of the frame by WM_NCCALCSIZE, the app's title
 //! bar drawn in its place in Windows' style, WM_NCHITTEST telling Windows where its caption, its buttons (snap
 //! layouts over Maximize) and the top resizing edge are, the buttons' non-client mouse messages the app's), or none
-//! (undecorated: Compose Desktop's inner resizing edges told to Windows as the frame's). A transparent window is
-//! layered: its frames' pixels, read back, shown by `UpdateLayeredWindow` (Windows' Vulkan drivers present win32
-//! swapchains opaque), its title bar KompozR's where it is decorated.
+//! (undecorated: Compose Desktop's inner resizing edges told to Windows as the frame's). A transparent window is shown
+//! through DirectComposition (stage 20): made without a redirection surface, its frames in a premultiplied
+//! composition swapchain (Windows' Vulkan drivers present win32 swapchains opaque, Direct3D 11's flip model too), its
+//! title bar KompozR's where it is decorated ([`super::native_layer`]); where DirectComposition can't be had (wine)
+//! it is layered, its frames' pixels read back and shown by `UpdateLayeredWindow`.
 //!
 //! Win32 calls a window's procedure from inside the calls that change it (`SetWindowPos`, `ShowWindow`,
 //! `DestroyWindow`) and from inside Windows' own loops (resizing, moving, the system menu): the procedure touches
@@ -482,6 +484,19 @@ impl WindowHandler for Helper {
     }
 }
 
+/// (stage 20) How a window shows what is behind it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Transparency {
+    /// It doesn't (not `transparent`).
+    Opaque,
+    /// Shown through DirectComposition whole (WS_EX_NOREDIRECTIONBITMAP): its frames in a premultiplied composition
+    /// swapchain, none read back where the renderer shares its textures.
+    Composed,
+    /// Layered (WS_EX_LAYERED), where DirectComposition can't be had (wine): its frames' pixels read back and shown by
+    /// `UpdateLayeredWindow`.
+    Layered,
+}
+
 /// A window's state as its procedure keeps it: what the core reads through its
 /// handle, the events for its core.
 pub struct WindowState {
@@ -515,9 +530,9 @@ pub struct WindowState {
     characters: RefCell<Characters>,
     cursor: Cell<PointerIcon>,
     title: RefCell<String>,
-    /// Who frames it, and whether it is layered (transparent): as it opened.
+    /// Who frames it, and how it is transparent: as it opened.
     frame: Cell<Frame>,
-    layered: Cell<bool>,
+    transparency: Cell<Transparency>,
     /// (stage 17 V7) Its DirectComposition tree while it has native layers, shared with the render thread's sink.
     composition: super::native_layer::CompositionSlot,
     /// A tray icon's panel (`WindowSpec::popup`): a `WS_POPUP` tool window, topmost, placed at its anchor.
@@ -589,7 +604,7 @@ impl WindowState {
             cursor: Cell::new(PointerIcon::Default),
             title: RefCell::new("KompozR".into()),
             frame: Cell::new(Frame::System),
-            layered: Cell::new(false),
+            transparency: Cell::new(Transparency::Opaque),
             composition: Default::default(),
             panel: Cell::new(None),
             surface: RefCell::new(None),
@@ -660,17 +675,26 @@ impl WindowState {
         }
     }
 
-    /// Whether the window has no frame of the system's (undecorated, or layered): a popup, its client area the whole
-    /// window.
+    /// Whether the window has no frame of the system's (undecorated, or transparent): a popup, its client area the
+    /// whole window.
     fn popup(&self) -> bool {
-        self.frame.get() == Frame::None || self.layered.get()
+        self.frame.get() == Frame::None || self.transparency.get() != Transparency::Opaque
+    }
+
+    /// Whether it is a layered window (transparent where DirectComposition can't be had): its frames its pixels.
+    fn layered(&self) -> bool {
+        self.transparency.get() == Transparency::Layered
     }
 
     /// The window's styles for how it is to be (framed, layered, resizable). A popup keeps WS_THICKFRAME while it is
     /// resizable (Windows sizes only such windows by their edges: those WM_NCHITTEST names), its client area still
     /// the whole window (WM_NCCALCSIZE).
     fn styles(&self) -> (wm::WINDOW_STYLE, wm::WINDOW_EX_STYLE) {
-        let layered = if self.layered.get() { wm::WS_EX_LAYERED } else { wm::WINDOW_EX_STYLE(0) };
+        let layered = match self.transparency.get() {
+            Transparency::Opaque => wm::WINDOW_EX_STYLE(0),
+            Transparency::Composed => wm::WS_EX_NOREDIRECTIONBITMAP,
+            Transparency::Layered => wm::WS_EX_LAYERED,
+        };
         if self.panel.get().is_some() {
             // (A tray icon's panel: no frame, above the other windows, out of the taskbar and Alt+Tab.)
             return (wm::WS_POPUP, wm::WS_EX_TOOLWINDOW | wm::WS_EX_TOPMOST | layered);
@@ -728,7 +752,7 @@ impl WindowState {
     }
 
     /// What WM_NCHITTEST is answered by in the client area: KompozR's caption and its buttons, the top resizing
-    /// band of its own frame (floating: the system's top border is left out), an undecorated or layered window's
+    /// band of its own frame (floating: the system's top border is left out), an undecorated or transparent window's
     /// inner resizing edges (floating, resizable).
     fn hit(&self, hwnd: Hwnd, x: i32, y: i32) -> isize {
         let bar = self.title_bar();
@@ -750,13 +774,15 @@ impl WindowState {
     /// DWM's look of the window as its frame has it: the system's caption in the system's theme (`caption`); KompozR's
     /// own frame's borders and corners in it (no backdrop: the app draws the caption); an undecorated window
     /// without DWM's border, shadow and round corners (Compose Desktop's undecorated windows are plain); a layered
-    /// window DWM doesn't frame.
+    /// window DWM doesn't frame, a transparent one shown through DirectComposition is plain as an undecorated one.
     fn dwm_frame(&self, hwnd: Hwnd, desktop: &Desktop) {
-        if self.layered.get() {
-            return;
-        }
+        let frame = match self.transparency.get() {
+            Transparency::Layered => return,
+            Transparency::Composed => Frame::None,
+            Transparency::Opaque => self.frame.get(),
+        };
         let dark = desktop.dark();
-        match self.frame.get() {
+        match frame {
             Frame::System => caption(hwnd, dark, desktop.accent_palette().as_ref(), desktop.accent_on_title_bars()),
             Frame::Own => {
                 dark_mode(hwnd, dark);
@@ -1010,7 +1036,7 @@ impl WindowState {
                 aspect,
             }));
             self.frame.set(Frame::None);
-            let layered = hwnd.ex_style() & wm::WS_EX_LAYERED;
+            let layered = hwnd.ex_style() & (wm::WS_EX_LAYERED | wm::WS_EX_NOREDIRECTIONBITMAP);
             hwnd.show(wm::SW_HIDE);
             hwnd.set_styles(
                 wm::WS_POPUP | wm::WS_THICKFRAME | wm::WS_SYSMENU,
@@ -1536,10 +1562,10 @@ impl PlatformCallbacks for Win32Callbacks {
     }
 
     /// (stage 17 V7) A DirectComposition visual under the content, the window shown through DirectComposition while
-    /// it has one ([`super::native_layer`]); none for a layered (transparent) window.
+    /// it has one ([`super::native_layer`]; a transparent window's is so whole); none for a layered window.
     fn native_layer(&self) -> Option<Rc<dyn kompoz_ui::platform::NativeLayer>> {
         let hwnd = self.state.hwnd.get();
-        if hwnd.is_none() || self.state.layered.get() {
+        if hwnd.is_none() || self.state.layered() {
             return None;
         }
         let hwnd = ::windows::Win32::Foundation::HWND(hwnd.value() as *mut std::ffi::c_void);
@@ -1703,7 +1729,13 @@ impl Platform for Win32Window {
         *state.title.borrow_mut() = spec.title.clone();
         let own = self.option("KOMPOZ_DECORATIONS").is_some_and(|v| v.trim() == "kompoz");
         state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own));
-        state.layered.set(spec.transparent);
+        // (A transparent window: shown through DirectComposition where it can be had, made for it — no redirection
+        // surface, a style fixed as the window is made —, else layered.)
+        state.transparency.set(match spec.transparent {
+            false => Transparency::Opaque,
+            true if super::native_layer::available() => Transparency::Composed,
+            true => Transparency::Layered,
+        });
         state.panel.set(spec.popup);
         state.resizable.set(spec.resizable);
         state
@@ -1733,9 +1765,22 @@ impl Platform for Win32Window {
             },
             (None, None) => Placed { x: wm::CW_USEDEFAULT, y: wm::CW_USEDEFAULT, width: 100, height: 100 },
         };
-        let hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
+        let mut hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
             .ok_or_else(|| format!("the window couldn't be made ({})", sys::last_error()))?;
         state.hwnd.set(hwnd);
+        if state.transparency.get() == Transparency::Composed
+            && !state.composition.make_whole(::windows::Win32::Foundation::HWND(hwnd.value() as *mut std::ffi::c_void))
+        {
+            // (No DirectComposition target for it after all: made again layered.)
+            log("kompoz: Windows: no DirectComposition target for the transparent window: it is layered");
+            hwnd.destroy();
+            state.transparency.set(Transparency::Layered);
+            let (style, layered) = state.styles();
+            let ex_style = (ex_style & !wm::WS_EX_NOREDIRECTIONBITMAP) | layered;
+            hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
+                .ok_or_else(|| format!("the window couldn't be made ({})", sys::last_error()))?;
+            state.hwnd.set(hwnd);
+        }
         state.ime.attach(hwnd, input_method::mode());
         if UiaBridge::enabled() {
             *state.uia.borrow_mut() = Some(UiaBridge::new(hwnd, self.shared.waker().as_fn()));
@@ -1795,15 +1840,16 @@ impl Platform for Win32Window {
         Ok(Surface {
             // (A layered window shows the frames' pixels the core hands it: `present_pixels`. Windows' Vulkan drivers
             // present win32 swapchains opaque only — composite alpha OPAQUE —, so a swapchain can't be transparent.)
-            // (stage 17 V7) Shown through DirectComposition while a native layer is under the content.
-            vulkan: (!spec.transparent && backend == Backend::Vulkan).then(|| {
+            // (stage 17 V7) Shown through DirectComposition while a native layer is under the content; (stage 20) a
+            // transparent window always, its frames the sink's alone (no swapchain made).
+            vulkan: (!state.layered() && backend == Backend::Vulkan).then(|| {
                 let mut surface = super::vulkan::surface(hwnd);
                 surface.frame_sink = Some(state.composition.sink());
                 surface
             }),
-            // (stage 19) Direct3D 11's flip-model swapchain is opaque too: a transparent window's frames are its
-            // pixels, as Vulkan's.
-            d3d11: (!spec.transparent && backend == Backend::D3D11).then(|| kompoz_gpu::device::d3d11::D3D11Surface {
+            // (stage 19) Direct3D 11's flip-model swapchain is opaque too: a transparent window's frames go to
+            // DirectComposition's swapchain, or are its pixels where the window is layered, as Vulkan's.
+            d3d11: (!state.layered() && backend == Backend::D3D11).then(|| kompoz_gpu::device::d3d11::D3D11Surface {
                 hwnd: hwnd.value(),
                 frame_sink: Some(state.composition.sink()),
             }),
@@ -1840,6 +1886,8 @@ impl Platform for Win32Window {
         self.state.accelerators.borrow_mut().take();
         self.state.surface.borrow_mut().take();
         self.state.tracking_nc_leave.set(false);
+        // (Its DirectComposition tree is the window's: a window opened again makes its own.)
+        self.state.composition.clear();
         hwnd.destroy();
     }
 
@@ -2062,9 +2110,9 @@ impl Platform for Win32Window {
         self.state.drop.over(wanted);
     }
 
-    /// A transparent window's frames are its pixels (a layered window).
+    /// A layered window's frames are its pixels (a transparent window where DirectComposition can't be had).
     fn presents_pixels(&self) -> bool {
-        self.state.layered.get() && !self.hwnd().is_none()
+        self.state.layered() && !self.hwnd().is_none()
     }
 
     /// A layered window's frame shown: its pixels into the window's surface (made again at another size), shown by
@@ -2419,11 +2467,22 @@ mod tests {
             assert_eq!(hwnd.window_rect(), work);
         }
         drop(w);
-        // Transparent and decorated: layered, its frames its pixels; KompozR's title bar over it, its edges inside.
+        // Transparent and decorated: shown through DirectComposition whole (no redirection surface, its frames the
+        // composition's, not its pixels) where DirectComposition is there, else (wine) layered, its frames its
+        // pixels; KompozR's title bar over it, its edges inside.
         let mut w = open_as(&shared, WindowId::MAIN, "Saydam", |s| s.transparent = true, &[]);
         let hwnd = w.hwnd();
-        assert_ne!(hwnd.ex_style().0 & wm::WS_EX_LAYERED.0, 0);
-        assert!(w.presents_pixels());
+        let composed = super::super::native_layer::available();
+        let ex = hwnd.ex_style().0;
+        assert_eq!(ex & wm::WS_EX_NOREDIRECTIONBITMAP.0 != 0, composed, "{ex:#x}");
+        assert_eq!(ex & wm::WS_EX_LAYERED.0 != 0, !composed, "{ex:#x}");
+        assert_eq!(w.presents_pixels(), !composed);
+        assert_eq!(w.state.composition.whole(), composed);
+        if composed {
+            // (Its frames go to the composition's swapchain alone: the device makes no swapchain of its own.)
+            let mut sink = w.state.composition.sink();
+            assert!(sink.active() && sink.only());
+        }
         let bar = w.metrics().title_bar.expect("KompozR's title bar over a transparent window");
         assert_eq!(bar.style, TitleBarStyle::Windows);
         let (cw, ch) = hwnd.client_size();
@@ -2433,6 +2492,19 @@ mod tests {
         assert_eq!(hit_at(hwnd, edge + 20, edge + 2), HTCAPTION);
         assert_eq!(hit_at(hwnd, cw - edge - 2, edge + 2), HTCLOSE);
         assert_eq!(hit_at(hwnd, cw / 2, ch / 2), HTCLIENT);
+        if composed {
+            w.close_window();
+            assert!(!w.state.composition.whole(), "the window's tree let go of as it closes");
+            drop(w);
+            // An opaque window opened after it: no tree, the sink idle (its frames the swapchain's).
+            let w = open_as(&shared, WindowId::MAIN, "Opak", |_| {}, &[]);
+            assert_eq!(w.hwnd().ex_style().0 & (wm::WS_EX_NOREDIRECTIONBITMAP.0 | wm::WS_EX_LAYERED.0), 0);
+            let mut sink = w.state.composition.sink();
+            assert!(!sink.active() && !sink.only());
+            drop(w);
+            shared.close();
+            return;
+        }
         // A frame shown: half transparent red over what is behind; one of another size than the window's isn't.
         let pixels: Vec<u8> = std::iter::repeat_n([128u8, 0, 0, 128], (cw * ch) as usize).flatten().collect();
         w.present_pixels(cw, ch, &pixels);

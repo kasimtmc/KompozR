@@ -88,6 +88,28 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   clicks on a double-clickable in virtual and real time, an app of windows' too, and two clicks 350 ms apart a double
   click with a 400 ms setting reaching the view configuration.
 
+### Transparent windows on Windows through DirectComposition; Metal's archive kept across starts; the hosted check apps' permissions (stage 20)
+
+- Windows: a transparent window is shown through DirectComposition from its start (made without a redirection
+  surface, its frames in a premultiplied composition swapchain, the device making no swapchain of its own): no frame
+  is read back where the renderer's adapter shares its textures (a layered window read the whole frame back at every
+  changed frame), and it can have native layers like a normal window. It is layered only where DirectComposition
+  can't be had (wine). It takes the clicks over what it doesn't draw too.
+- Metal: the pipeline archive's file records the keys of the pipelines compiled into it; a pipeline recorded there
+  that Metal doesn't find in the archive read back (a fragment function specialized by constants) no longer makes a
+  new archive and the file written again at every start. `KOMPOZ_GPU_TRACE=1` counts the pipelines taken from the
+  archive and those recorded but not found.
+- Android: the showcase's own permissions (the network, the microphone, the location, all files access) are merged
+  into the showcase alone (`app/src/showcase/AndroidManifest.xml`); the check apps the showcase's Gradle project
+  hosts (`-Pkompozr.crate=webview`, `filekit`, `videowindow`) ask for their modules' permissions alone, as a real
+  app does, and `cargo xtask android webview-check`, `filekit-check` and `window-check` check it after building.
+- `cargo xtask components-list` lists each composable, modifier and state function under the public module that
+  names it, not the private module it is defined in (`rememberNotification` at kompoz-notifications' root, not
+  under `data`); docs/components.md and its Turkish twin follow.
+- Direct3D 11's cold start measured on CI (220-280 ms against 97-111 ms warm, on WARP): prebuilt DXBC is not shipped
+  (only Windows' fxc makes it); docs/limits.md says why. The .deb's WPE WebKit name (`libwpewebkit-2.0-1`) checked
+  in Debian's package index: forky and sid have one new enough, trixie's (2.48) is too old, bookworm has none.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

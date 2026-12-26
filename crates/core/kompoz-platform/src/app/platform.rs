@@ -402,8 +402,8 @@ pub trait Platform {
         None
     }
     /// Whether the window shows the frames' pixels the core hands it ([`present_pixels`](Platform::present_pixels))
-    /// rather than a swapchain of the device's (a transparent window on Windows: a layered window, Vulkan's win32
-    /// swapchains being opaque there). Asked each frame.
+    /// rather than a swapchain of the device's (a layered window on Windows: a transparent one where DirectComposition
+    /// can't be had, Vulkan's win32 swapchains being opaque there). Asked each frame.
     fn presents_pixels(&self) -> bool {
         false
     }

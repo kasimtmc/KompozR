@@ -66,9 +66,12 @@ Narrator and NVDA. The rest below has not been tried by hand.
   been tried; scroll percentages of right-to-left horizontal lists are not mirrored.
 - Theme, accent and wallpaper changes from Settings, slideshow and per-monitor wallpapers; high contrast is
   unit-tested only.
-- Window chrome (snap layouts flyout, Mica, dark captions, layered windows) is checked by CI tests only; with
+- Window chrome (snap layouts flyout, Mica, dark captions, transparent windows) is checked by CI tests only; with
   `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted.
-- Transparent (layered) windows read the whole frame back every changed frame, which is costly for big windows.
+- A transparent window is shown through DirectComposition (no frame read back where the renderer's adapter shares
+  its textures; read back and uploaded where it doesn't, as on CI's lavapipe); where DirectComposition can't be had
+  (wine) it is a layered window, its whole frame read back at every changed frame. Unlike a layered window, it takes
+  the clicks over what it doesn't draw too (they don't go to the window behind it).
 - Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
@@ -195,7 +198,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Direct3D 11's shaders are compiled as the app runs, by Windows' own `d3dcompiler_47.dll` (no DXBC is shipped: its
   compiler is Windows-only): a pipeline's first use in the app's first run takes longer; the bytecode is kept in
   the app's cache directory after, until KompozR or the compiler is updated (`KOMPOZ_GPU_TRACE=1` logs its hits,
-  misses and the time spent compiling). It is compiled unoptimized (the driver optimizes it as it makes its own code):
+  misses and the time spent compiling). Measured on CI (WARP, the Counter, a debug build, 2026-12-26): a first start
+  takes 220-280 ms, a later one 97-111 ms, the difference the 7 entry points compiled (~245 ms of compiling, on
+  threads of their own beside the window and the fonts); `d3dcompiler_47.dll` compiles on the CPU, so a real GPU's first start
+  pays about as much. Prebuilt DXBC isn't shipped for it: only Windows' fxc makes it, so every shader change would
+  need a Windows machine to make the bytecode again (KompozR's shaders are made on any machine), and the
+  constants' variants are the renderer's choice as it draws, while the cost is paid once a machine and KompozR
+  version. It is compiled unoptimized (the driver optimizes it as it makes its own code):
   optimized by `d3dcompiler_47.dll`, its branches drew wrongly on AMD's driver. Its swapchain is FLIP_DISCARD: every frame copies the kept frame whole into it (Vulkan's reuses what an image still holds). A
   removed device (TDR) is made again and everything drawn again; Vulkan doesn't recover from a lost device yet.
   Three-plane shared video textures (I420) aren't imported (Windows' decoders give NV12 and P010).
@@ -640,7 +649,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   window has a native layer it is shown through DirectComposition, the renderer's frames going to a premultiplied
   composition swapchain (Direct3D 11 textures shared on the same adapter; read back and uploaded where the adapters
   differ, as on CI's lavapipe: slower), its Vulkan swapchain's again once none is left (other windows, and a window
-  without one, present as before; a transparent, layered window has none: its frames are drawn as content). On those
+  without one, present as before; a transparent window is shown through DirectComposition from its start, its native
+  layers under it as a normal window's; a layered one, where DirectComposition can't be had, has none: its frames are
+  drawn as content). On those
   the composable is a transparent hole and whatever the app draws over the picture — translucent controls,
   anti-aliased subtitles, shadows — blends with it. X11 (a child window an X video sink draws into) puts the layer over
   the window's content instead, cut where the app draws over it: opaque controls and subtitles show, but a translucent
@@ -1435,7 +1446,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   doesn't have (a hundred megabytes or more); of the system's, a library its build names by path (Arch's mujs) can't
   be shipped and must be the system's. The AppImage with libmpv was built on CI only (appimagetool isn't run on the
   development machine).
-- The .deb's name for WPE WebKit (`libwpewebkit-2.0-1`) hasn't been checked against a Debian or Ubuntu release that
-  has a WPE WebKit new enough (2.50, with its WPE Platform API).
+- The .deb recommends WPE WebKit as `libwpewebkit-2.0-1` (the name checked in Debian's package index, 2026-12-26: its
+  `libWPEWebKit-2.0.so.1` holds the WPE Platform API, `wpe-platform-2.0` in its -dev package). Only Debian forky and
+  sid have one new enough (2.54); trixie's is 2.48 (no WPE Platform API: the WebView says so at run time) and
+  bookworm has none. Not installed on a Debian machine.
 - `scripts/install.ps1` has been reviewed but not run (no PowerShell on the development machine).
 - See Distribution and signing for signing and publishing.

@@ -371,7 +371,11 @@ impl D3D11Device {
             lost: None,
             errors: 0,
         };
-        if let Some(hwnd) = window {
+        // (A sink that takes every frame — a transparent window shown through DirectComposition — leaves the window
+        // without a swapchain of the device's.)
+        if let Some(hwnd) = window
+            && !made.sink.as_mut().is_some_and(|s| s.only())
+        {
             made.swapchain = Some(made.make_swapchain(hwnd)?);
         }
         Ok(made)

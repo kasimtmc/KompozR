@@ -86,6 +86,14 @@ tested	kompoz-material3-ripple	0.4.0	0.4.0
 tested	kompoz-media	0.3.0	0.3.0
 tested	kompoz-media	0.3.0	0.4.0
 tested	kompoz-media	0.4.0	0.4.0
+tested	kompoz-media-codec	0.4.0	0.4.0
+tested	kompoz-media-codec-av1	0.4.0	0.4.0
+tested	kompoz-media-codec-flac	0.4.0	0.4.0
+tested	kompoz-media-codec-mp3	0.4.0	0.4.0
+tested	kompoz-media-codec-opus	0.4.0	0.4.0
+tested	kompoz-media-codec-theora	0.4.0	0.4.0
+tested	kompoz-media-codec-vorbis	0.4.0	0.4.0
+tested	kompoz-media-codec-vpx	0.4.0	0.4.0
 tested	kompoz-media-control	0.3.0	0.3.0
 tested	kompoz-media-control	0.3.0	0.4.0
 tested	kompoz-media-control	0.4.0	0.4.0

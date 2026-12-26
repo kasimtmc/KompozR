@@ -50,7 +50,9 @@
 //! `Window`'s menu bar as Windows' own menu with its shortcuts as accelerators: `menus`), KompozR's own title bar with
 //! `KOMPOZ_DECORATIONS=kompoz` (Windows 11's caption drawn by the app; WM_NCCALCSIZE and WM_NCHITTEST: Windows'
 //! moving, sizing, snapping and snap layouts), none for an undecorated window (Compose Desktop's inner resizing
-//! edges), a transparent window layered (its frames' pixels shown by `UpdateLayeredWindow`).
+//! edges), a transparent window shown through DirectComposition (`native_layer`: no redirection surface, its frames in
+//! a premultiplied composition swapchain), or layered where DirectComposition can't be had (wine: its frames' pixels
+//! shown by `UpdateLayeredWindow`).
 //!
 //! The app's windows (`window`): each `Window` a top-level window of its own with its own taskbar button and icons
 //! (the picture at the sizes Windows shows at the window's DPI), its state followed both ways — moved, sized,
