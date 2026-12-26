@@ -2,13 +2,16 @@ kompoz-docs-index 1.1
 # KompozR's documentation for the editors: kompoz_wallpaper_colors's, for a Kotlin reader. Written by `cargo xtask
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_wallpaper_colors
+doc	linux	WallpaperColors	new	Starts looking (nothing comes where none is found), for the dark theme or the light one; `notify` is called on its thread as each palette comes.
+param	notify	is called on its thread as each palette comes
+doc	linux	WallpaperOptions	config_home	`$XDG_CONFIG_HOME` (else `~/.config`).
 doc			current_palette	The palettes as the platform's source has them now (none: no watch, no wallpaper).
+doc	linux	WallpaperOptions	desktop	`$XDG_CURRENT_DESKTOP` ("KDE", "GNOME", "ubuntu:GNOME").
+doc	linux	WallpaperOptions	enabled	Not `KOMPOZ_NO_WALLPAPER_COLORS`.
 doc	linux		find_wallpaper	Where the wallpaper is, as the desktop says, for the dark theme or the light one; none if it doesn't say.
 doc	linux		kde_wallpaper_from_config	Where KDE Plasma's wallpaper is, as `config` (the text of plasma-org.kde.plasma.desktop-appletsrc) says, for the dark theme or the light one: the desktop (not a panel) of the first screen, in `activity` (the current one's id, or empty), showing a picture; a package's best picture; none if it says none. `readDir` lists a directory's files.
 param	readDir	lists a directory's files
 doc	linux	WallpaperColors	listening	Whether it was started: it notifies when the palette is learned or changes.
-doc	linux	WallpaperColors	new	Starts looking (nothing comes where none is found), for the dark theme or the light one; `notify` is called on its thread as each palette comes.
-param	notify	is called on its thread as each palette comes
 doc			palette	The palettes now (none: no wallpaper found, or it couldn't be read).
 doc	linux	WallpaperColors	palette	The latest palette; none: no wallpaper found (or it couldn't be read).
 doc	palette		palette_of	The wallpaper's palette, if it is a picture that can be read.

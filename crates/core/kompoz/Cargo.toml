@@ -751,6 +751,13 @@ harness = false
 name = "kotlin_k12"
 harness = false
 
+# (stage 20) Kotlin-syntax gaps the samples found closed: SAM constructors and anonymous objects of types outside the
+# prelude, struct fields as properties, Kotlin's operator precedence, collections' plus and minus, constructors by
+# parameter name, the Compose names of types whose Rust names collide.
+[[test]]
+name = "kotlin_ktgaps"
+harness = false
+
 # (stage 17 P1) Kotlin's smart casts in a `when` without a subject; a condition that reads what it casts.
 [[test]]
 name = "kotlin_when_casts"

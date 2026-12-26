@@ -14,6 +14,7 @@ sample	AlphaSliderSample	val controller = rememberColorPickerController()\nColum
 doc	slider		BrightnessSlider	The brightness of the controller's color, from black (colorpicker-compose's `BrightnessSlider`).
 default	wheelAlpha	1.0f
 sample	AlphaSliderSample	val controller = rememberColorPickerController()\nColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {\n    HsvColorPicker(modifier = Modifier.size(200.dp), controller = controller, initialColor = Color(0xFF146C2E))\n    BrightnessSlider(modifier = Modifier.fillMaxWidth().height(32.dp), controller = controller)\n    AlphaSlider(modifier = Modifier.fillMaxWidth().height(32.dp), controller = controller, tileSize = 8.dp)\n    AlphaTile(modifier = Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), controller = controller)\n}
+doc	controller	ColorPickerController	new	A controller of its own (colorpicker-compose's constructor).
 doc	picker		HsvColorPicker	The HSV wheel (colorpicker-compose's `HsvColorPicker`): the hue around it (a sweep from red at 3 o'clock, clockwise: magenta, blue, cyan, green, yellow), the saturation out from its middle, at full brightness (a `BrightnessSlider` lowers it); `initialColor` picked first. It fills the size it is given.
 param	initialColor	picked first
 default	drawDefaultWheelIndicator	wheelImageBitmap == null && drawOnPosSelected == null
@@ -32,7 +33,6 @@ doc	controller	ColorPickerController	debounce_duration	How long the color rests 
 doc	controller	ColorPickerController	enabled	Whether it takes input (observed): not, nothing changes the color.
 doc	controller	ColorPickerController	get_color_flow	Each color as it changes, debounced by `debounceDuration` ms (the controller's own when set).
 doc	detail		hex_code	A color's AARRGGBB hex code, as colorpicker-compose writes it (`"ffff0000"`).
-doc	controller	ColorPickerController	new	A controller of its own (colorpicker-compose's constructor).
 doc	controller	ColorPickerController	palette_bitmap	An ImageColorPicker's palette (observed).
 doc	controller		remember_color_picker_controller	A controller remembered (colorpicker-compose's `rememberColorPickerController`).
 sample	HsvColorPickerSample	val controller = rememberColorPickerController()\nvar hexCode by remember { mutableStateOf("") }\nColumn(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {\n    HsvColorPicker(\n        modifier = Modifier.size(240.dp).padding(10.dp),\n        controller = controller,\n        initialColor = Color(0xFF6750A4),\n        onColorChanged = { envelope: ColorEnvelope -> hexCode = envelope.hexCode },\n    )\n    Text("#$hexCode")\n    OutlinedButton(onClick = { controller.selectByColor(Color(0xFF0B57D0), fromUser = false) }) {\n        Text("Pick blue")\n    }\n}

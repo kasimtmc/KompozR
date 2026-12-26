@@ -8,6 +8,8 @@ use std::cell::Cell;
 
 /// One interval of an [`IntervalList`] (Compose's `IntervalList.Interval`): its first item's index, how many items
 /// it has, and what it holds for them.
+///
+/// Kotlin: `IntervalList.Interval`
 pub struct Interval<T> {
     /// The index of the first item in it.
     pub start_index: i32,

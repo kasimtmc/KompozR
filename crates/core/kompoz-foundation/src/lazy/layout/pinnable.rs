@@ -53,6 +53,9 @@ impl PinnedItem for PinnedItemRef {
 }
 
 impl LazyLayoutPinnedItemList {
+    /// An empty list.
+    ///
+    /// Kotlin: `LazyLayoutPinnedItemList()`
     pub fn new() -> LazyLayoutPinnedItemList {
         LazyLayoutPinnedItemList::default()
     }

@@ -16,6 +16,7 @@ default	id	data
 doc	tree	TreeBuilder	add_node	A node of `data`, its children made by `children` when it is first opened (Jewel's `addNode`). Its id is `id`, else its data where that is a string, a number, a character or a boolean (Jewel's `id = data`), else its place in the tree. The ids of a tree's elements must differ.
 default	id	data
 doc	tree		build_tree	A tree of `T` made by `builder` (Jewel's `buildTree`): `addNode(data) { … }` and `addLeaf(data)` in it.
+doc	tree	TreeElementData	child_index	Where it is among its parent's children (or the roots).
 doc	tree	TreeElement	children	A node's children: its block runs the first time they are asked for (only once: a block asking again gets none of them yet). A leaf's: none.
 doc	state	TreeState	clear_selection	Selects nothing.
 doc	state	TreeState	close_node	Closes the node of `id`.

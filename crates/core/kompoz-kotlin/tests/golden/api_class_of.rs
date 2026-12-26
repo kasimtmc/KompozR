@@ -209,7 +209,7 @@ pub fn names() -> ::std::string::String {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!(types(Tri(d), Dot()), {
-        let a: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(RoundedCornerShape(4.dp()));
+        let a: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(rounded_corner_shape_of_size(4.dp()));
         let c: ::std::sync::Arc<dyn Shape> = ::std::sync::Arc::new(Tri());
         let p: ::std::rc::Rc<dyn Painter> = ::std::rc::Rc::new(ColorPainter(Color::Red));
         let k: ::std::rc::Rc<dyn NavKey> = ::std::rc::Rc::new(Home::__kz_object());
@@ -238,7 +238,7 @@ pub fn names() -> ::std::string::String {
                 " "
             ),
             ::kompoz::runtime::kt::template!(
-                KClass::of_value(&*a) == KClass::of_value(&RoundedCornerShape(1.dp())),
+                KClass::of_value(&*a) == KClass::of_value(&rounded_corner_shape_of_size(1.dp())),
                 " ",
                 KClass::of_value(&*a) == KClass::of_value(&*c),
                 " ",

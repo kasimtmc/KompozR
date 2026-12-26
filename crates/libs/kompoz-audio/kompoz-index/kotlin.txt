@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_audio's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_audio
@@ -98,6 +98,7 @@ item	encoding	encoding	Method	format	AudioFormat		Ref	i32
 item	flags	flags	Method	attributes	AudioAttributes		Ref	i32	
 item	flush	flush	Method	track	AudioTrack		Ref	()	
 item	format	format	Method	track	AudioTrack		Ref	AudioFormat	
+field	framePosition	frame_position	track	AudioTimestamp	i64
 item	frameSizeInBytes	frame_size_in_bytes	Method	format	AudioFormat		Ref	i32	
 item	getMinBufferSize	get_min_buffer_size	Function	track	AudioTrack		None	i32	
 param	sample_rate_in_hz	sampleRateInHz	i32	none		0
@@ -107,6 +108,7 @@ item	getTimestamp	get_timestamp	Method	track	AudioTrack		Ref	bool
 param	timestamp	timestamp	&mut AudioTimestamp	none		0
 item	isEncodingLinearPcm	is_encoding_linear_pcm	Function	format	AudioFormat		None	bool	
 param	encoding	encoding	i32	none		0
+field	nanoTime	nano_time	track	AudioTimestamp	i64
 item	new	new	Function	attributes	AudioAttributesBuilder		None	AudioAttributesBuilder	
 item	new	new	Function	format	AudioFormatBuilder		None	AudioFormatBuilder	
 item	new	new	Function	track	AudioTrackBuilder		None	AudioTrackBuilder	

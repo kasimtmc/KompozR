@@ -27,6 +27,9 @@ pub const HandleHeight: Dp = Dp(25.0);
 pub struct OffsetProvider(pub Rc<dyn Fn() -> Offset>);
 
 impl OffsetProvider {
+    /// The provider giving what `provide` gives (Compose's `OffsetProvider { … }`, its SAM constructor).
+    ///
+    /// Kotlin: `OffsetProvider(provide: () -> Offset)`
     pub fn new(provide: impl Fn() -> Offset + 'static) -> OffsetProvider {
         OffsetProvider(Rc::new(provide))
     }

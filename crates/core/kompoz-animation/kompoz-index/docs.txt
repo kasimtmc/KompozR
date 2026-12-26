@@ -6,7 +6,7 @@ doc	animatable		Animatable	Compose's `Animatable(…)`, its overloads by their a
 doc	animated_content		AnimatedContent	Shows `content` of `targetState`, the old content going as the new comes in when it changes (Compose's `AnimatedContent`): `transitionSpec` picks what each change does from its states (by default the new fades and scales in, the old fades out, the container's size animating), `contentAlignment` places the contents in the container, `contentKey` tells contents apart (by default the states themselves: content of an equal key is the same content, given the new state, not a change), `label` names its transition for tools. Each content gets its `AnimatedContentScope` and its state. What leaves takes no input on its way out (KompozR's, unlike Compose 1.12).
 default	transitionSpec	{ (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }
 default	contentKey	{ it }
-sample	AnimatedContentSample	var count by remember { mutableStateOf(0) }\nColumn(horizontalAlignment = Alignment.CenterHorizontally) {\n    AnimatedContent(\n        targetState = count,\n        transitionSpec = {\n            // A bigger number slides in from below, a smaller one from above.\n            val transform = if (targetState > initialState) {\n                (slideInVertically { height -> height } + fadeIn()) togetherWith (slideOutVertically { height -> -height } + fadeOut())\n            } else {\n                (slideInVertically { height -> -height } + fadeIn()) togetherWith (slideOutVertically { height -> height } + fadeOut())\n            }\n            transform using SizeTransform(clip = false)\n        },\n        label = "count",\n    ) { targetCount ->\n        Text("$targetCount", style = MaterialTheme.typography.displayMedium)\n    }\n    Row {\n        Button(onClick = { count-- }) { Text("Minus") }\n        Button(onClick = { count++ }) { Text("Plus") }\n    }\n}
+sample	AnimatedContentSample	var count by remember { mutableStateOf(0) }\nColumn(horizontalAlignment = Alignment.CenterHorizontally) {\n    AnimatedContent(\n        targetState = count,\n        transitionSpec = {\n            // A bigger number slides in from below, a smaller one from above.\n            val transform = if (targetState > initialState) {\n                slideInVertically { height -> height } + fadeIn() togetherWith\n                    slideOutVertically { height -> -height } + fadeOut()\n            } else {\n                slideInVertically { height -> -height } + fadeIn() togetherWith\n                    slideOutVertically { height -> height } + fadeOut()\n            }\n            transform using SizeTransform(clip = false)\n        },\n        label = "count",\n    ) { targetCount ->\n        Text("$targetCount", style = MaterialTheme.typography.displayMedium)\n    }\n    Row {\n        Button(onClick = { count-- }) { Text("Minus") }\n        Button(onClick = { count++ }) { Text("Plus") }\n    }\n}
 doc	animated_content	Transition	AnimatedContent	`AnimatedContent` of this transition's states (Compose's `Transition<S>.AnimatedContent`): the contents come and go along it (a `SeekableTransitionState`'s seeks them). Composable.
 default	transitionSpec	{ (fadeIn(animationSpec = tween(220, delayMillis = 90)) + scaleIn(initialScale = 0.92f, animationSpec = tween(220, delayMillis = 90))).togetherWith(fadeOut(animationSpec = tween(90))) }
 default	contentKey	{ it }
@@ -72,6 +72,7 @@ doc	spec	StartOffsetType	FastForward	The animation starts that far into it.
 doc	easing		FastOutLinearInEasing	Speeding up to the end, ending at full speed (outgoing elements).
 doc	easing		FastOutSlowInEasing	Speeds up quickly and slows down gradually (Material's standard easing).
 doc	animatable	AnimationEndReason	Finished	It ran to its end.
+doc	decay	FloatExponentialDecaySpec	new	Compose's `FloatExponentialDecaySpec(frictionMultiplier = 1f, absVelocityThreshold = 0.1f)` (a threshold of at least 1e-7, a multiplier of at least 1e-4).
 doc	enter_exit	ExitTransition	KeepUntilTransitionsFinished	Kept as it is until the other transitions of an AnimatedContent are done (Compose's `ExitTransition.KeepUntilTransitionsFinished`, reached through AnimatedContentTransitionScope; it is in `ExitTransition` itself here).
 doc	easing		LinearEasing	The fraction of the way is the fraction of the time (Compose's LinearEasing).
 doc	easing		LinearOutSlowInEasing	At full speed at once, slowing down to the end (incoming elements).
@@ -110,13 +111,19 @@ doc	shared_transition		SharedTransitionScope	A lookahead scope for shared elemen
 sample	SharedTransitionScopeSample	var expanded by remember { mutableStateOf(false) }\n// SharedTransitionScope lays out nothing of its own: the modifier it gives goes on the layout you choose.\nSharedTransitionScope { modifier ->\n    Box(modifier = modifier.fillMaxSize().clickable { expanded = !expanded }) {\n        AnimatedVisibility(visible = !expanded) {\n            Box(\n                modifier = Modifier\n                    .sharedElement(rememberSharedContentState(key = "card"), animatedVisibilityScope = this@AnimatedVisibility)\n                    .size(80.dp)\n                    .background(Color.Magenta, RoundedCornerShape(8.dp)),\n            )\n        }\n        AnimatedVisibility(visible = expanded, modifier = Modifier.align(Alignment.Center)) {\n            Box(\n                modifier = Modifier\n                    .sharedElement(rememberSharedContentState(key = "card"), animatedVisibilityScope = this@AnimatedVisibility)\n                    .size(240.dp)\n                    .background(Color.Magenta, RoundedCornerShape(24.dp)),\n            )\n        }\n    }\n}
 doc	animated_content		SizeTransform	A `SizeTransform` (Compose's `SizeTransform(clip, sizeAnimationSpec)`): clipped unless not `clip`, each change along what `sizeAnimationSpec` gives for its sizes (Compose's defaults: clipped, a spring — `defaultSizeAnimationSpec`). Named as the trait, its builder is the trait object's (`#[named(dyn)]`).
 default	sizeAnimationSpec	{ _, _ -> spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold) }
+doc	spline_decay	SplineBasedFloatDecayAnimationSpec	new	The fling of a screen of `density`.
 doc	spec		StartOffset	Compose's `StartOffset(offsetMillis, offsetType = StartOffsetType.Delay)`.
 doc	spring_simulation	Spring	StiffnessHigh	Stiff: quick.
 doc	spring_simulation	Spring	StiffnessMedium	The default.
 doc	spring_simulation	Spring	StiffnessVeryLow	Soft: slow.
+doc	animation	TargetBasedAnimation	new	From `initialValue` to `targetValue` along `animationSpec`, from `initialVelocityVector` (`null`: still) (Compose's constructor of an `AnimationSpec`).
 doc	converter		TwoWayConverter	Compose's `TwoWayConverter(convertToVector, convertFromVector)`: a converter of two closures.
 doc	spec	AnimationConstants	UnspecifiedTime	No time (`Long.MIN_VALUE`): a frame time not known yet.
 doc	mutator	MutatePriority	UserInput	What the user does (a drag): it cancels default mutations, and they don't cancel it.
+doc	vectorized	VectorizedFloatAnimationSpec	new	The same float spec on each float.
+doc	vectorized	VectorizedKeyframesSpec	new	Keyframes of `vector to easing` at times in ms (Compose's public constructor; straight lines).
+doc	vectorized	VectorizedRepeatableSpec	new	Fewer than one iteration panics, as Compose's throws.
+doc	vectorized	VectorizedSpringSpec	new	A spring of that damping ratio and stiffness, each dimension with its own visibility threshold (`null`: floats' 0.01).
 doc	decay		abs_velocity_threshold	The speed under which it has ended.
 doc	shared_transition		alternative_target_bounds_in_transition_scope_after_removal	Where the shared element of `state` goes once the one it was going to was removed during the transition (Compose's member extension `SharedTransitionScope.SharedContentState.alternativeTargetBoundsInTransitionScopeAfterRemoval`): `targetBoundsBeforeRemoval` where that one was, in the scope of `sharedTransitionLayoutSize`; none (the default) ends its animation where it is.
 doc	suspend		animate	Animates a float from `initialValue` to `targetValue` along `animationSpec` (Compose's `animate`), calling `block` with the value and velocity each frame; done when the animation is.
@@ -318,21 +325,14 @@ param	block	runs once the old one has let go
 doc	mutator	MutatorMutex	mutate_with	`mutate` with a receiver for `block` (Compose's mutateWith).
 doc	animatable	Animatable	new	Compose's `Animatable(initialValue, typeConverter, visibilityThreshold = null, label = "Animatable")`: a default spring stops within `visibilityThreshold` of its target (`null`: the converter's floats at 0.01).
 doc	animation	DecayAnimation	new	From `initialValue` at `initialVelocityVector` along `animationSpec` (Compose's constructor).
-doc	animation	TargetBasedAnimation	new	From `initialValue` to `targetValue` along `animationSpec`, from `initialVelocityVector` (`null`: still) (Compose's constructor of an `AnimationSpec`).
 doc	converter	TwoWayConverter	new	A converter of two functions (what can be a `const`: the converters below).
-doc	decay	FloatExponentialDecaySpec	new	Compose's `FloatExponentialDecaySpec(frictionMultiplier = 1f, absVelocityThreshold = 0.1f)` (a threshold of at least 1e-7, a multiplier of at least 1e-4).
 doc	deferred_target	DeferredTargetAnimation	new	An animation of values `vectorConverter` converts (Compose's `DeferredTargetAnimation(vectorConverter)`): `DeferredTargetAnimation.new(Size.VectorConverter)`.
 doc	seekable	SeekableTransitionState	new	A state at `initialState`.
 doc	spec	StartOffset	new	An offset of `offsetMillis`, a delay or a fast-forward.
-doc	spline_decay	SplineBasedFloatDecayAnimationSpec	new	The fling of a screen of `density`.
 doc	state	AnimationState	new	Compose's `AnimationState(typeConverter, initialValue, initialVelocityVector = null, lastFrameTimeNanos = UnspecifiedTime, finishedTimeNanos = UnspecifiedTime, isRunning = false)` (a velocity of `null`: still).
 doc	transition	DeferredTransitionState	new	A state whose current and target states are `initialState`, nothing pending.
 doc	transition	MutableTransitionState	new	A state whose current and target states are `initialState`.
 doc	transition	Segment	new	A segment from `initialState` to `targetState`.
-doc	vectorized	VectorizedFloatAnimationSpec	new	The same float spec on each float.
-doc	vectorized	VectorizedKeyframesSpec	new	Keyframes of `vector to easing` at times in ms (Compose's public constructor; straight lines).
-doc	vectorized	VectorizedRepeatableSpec	new	Fewer than one iteration panics, as Compose's throws.
-doc	vectorized	VectorizedSpringSpec	new	A spring of that damping ratio and stiffness, each dimension with its own visibility threshold (`null`: floats' 0.01).
 doc	vector		new_instance	A vector of its kind, all zeros (Compose's newInstance).
 doc	spec	KeyframesWithSplineSpec	new_periodic	With a periodic bias.
 doc	state	AnimationState	of	A still state of `initialValue` (the rest of Compose's constructor's defaults).

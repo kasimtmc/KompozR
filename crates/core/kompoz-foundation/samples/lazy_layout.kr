@@ -9,20 +9,22 @@ import dev.kompozr.ui.*
 @Sample(LazyLayout, LazyLayoutPinnableItem)
 @Kompozable
 fun LazyLayoutSample() {
-    class TextItemProvider(val texts: List<String>, val pinnedItems: LazyLayoutPinnedItemList) : LazyLayoutItemProvider {
-        override val itemCount: Int
-            get() = texts.size
+    val texts = remember { (0 until 100).map { "Item $it" } }
+    val pinnedItems = remember { LazyLayoutPinnedItemList() }
+    val itemProvider = remember {
+        object : LazyLayoutItemProvider {
+            override val itemCount: Int
+                get() = texts.size
 
-        @Kompozable
-        override fun item(index: Int, key: LazyKey) {
-            // An item its content can pin, to keep it composed while it is out of view.
-            LazyLayoutPinnableItem(key, index, pinnedItems) {
-                BasicText(texts[index], Modifier.padding(8.dp))
+            @Kompozable
+            override fun item(index: Int, key: LazyKey) {
+                // An item its content can pin, to keep it composed while it is out of view.
+                LazyLayoutPinnableItem(key, index, pinnedItems) {
+                    BasicText(texts[index], Modifier.padding(8.dp))
+                }
             }
         }
     }
-    val pinnedItems = remember { LazyLayoutPinnedItemList.new() }
-    val itemProvider = remember { TextItemProvider((0 until 100).map { "Item $it" }, pinnedItems) }
     LazyLayout(itemProvider = { itemProvider }, modifier = Modifier.fillMaxSize()) { constraints ->
         // Only the items that fit are composed and measured.
         val placeables = mutableListOf<Placeable>()

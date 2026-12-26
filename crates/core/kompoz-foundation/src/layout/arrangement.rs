@@ -5,6 +5,10 @@
 //! Column's). What Compose has for both axes is generic over it, so `Arrangement::SpaceBetween` and
 //! `Arrangement::spaced_by(8.dp())` go to a Row and to a Column alike, while `Arrangement::Start` is a Row's only
 //! and `Arrangement::Top` a Column's only. Compose's `Arrangement.Absolute` is [`AbsoluteArrangement`].
+//!
+//! A value kept for both (Compose's `val a: Arrangement.HorizontalOrVertical = Arrangement.spacedBy(8.dp)`, given to a
+//! Row and a Column) is of the third axis, [`HorizontalOrVertical`]: [`HorizontalOrVerticalArrangement`] written
+//! without an axis, which converts into either (`.into()`). Only what Compose has for both axes is made of it.
 
 use super::{round, same_dp};
 use kompoz_graphics::{Density, Dp, LayoutDirection};
@@ -22,8 +26,13 @@ pub enum Horizontal {}
 /// The vertical axis: a Column's arrangements (Compose's `Arrangement.Vertical`).
 pub enum Vertical {}
 
+/// Either axis: an arrangement Compose has for both (Compose's `Arrangement.HorizontalOrVertical`), kept as such
+/// and converted into a Row's or a Column's where it goes (`From`).
+pub enum HorizontalOrVertical {}
+
 impl ArrangementAxis for Horizontal {}
 impl ArrangementAxis for Vertical {}
+impl ArrangementAxis for HorizontalOrVertical {}
 
 /// How a layout puts its children one after the other along an axis `A` (Compose's `Arrangement.Horizontal` and
 /// `Arrangement.Vertical`): given the space it has and its children's sizes, their positions, and the space it
@@ -46,10 +55,25 @@ pub type VerticalArrangement = Arrangement<Vertical>;
 
 /// An arrangement a Row and a Column alike take (Compose's `Arrangement.HorizontalOrVertical`): what Compose has
 /// for both axes (`Arrangement::Center`, `SpaceEvenly`, `SpaceBetween`, `SpaceAround`, `spaced_by(space)`), of the
-/// axis of the layout it goes to.
+/// axis of the layout it goes to; written without one, of either ([`HorizontalOrVertical`]), converting into a
+/// Row's and a Column's.
 ///
 /// Kotlin: `Arrangement.HorizontalOrVertical`
-pub type HorizontalOrVerticalArrangement<A> = Arrangement<A>;
+pub type HorizontalOrVerticalArrangement<A = HorizontalOrVertical> = Arrangement<A>;
+
+/// Kotlin: `HorizontalOrVerticalArrangement : HorizontalArrangement`
+impl From<HorizontalOrVerticalArrangement> for HorizontalArrangement {
+    fn from(a: HorizontalOrVerticalArrangement) -> HorizontalArrangement {
+        Arrangement::of(a.kind)
+    }
+}
+
+/// Kotlin: `HorizontalOrVerticalArrangement : VerticalArrangement`
+impl From<HorizontalOrVerticalArrangement> for VerticalArrangement {
+    fn from(a: HorizontalOrVerticalArrangement) -> VerticalArrangement {
+        Arrangement::of(a.kind)
+    }
+}
 
 /// A custom horizontal arrangement's function: (density, total size, sizes, layout direction, out positions).
 type ArrangeFn = Rc<dyn Fn(&Density, i32, &[i32], LayoutDirection, &mut [i32])>;
@@ -151,8 +175,9 @@ impl<A: ArrangementAxis> Arrangement<A> {
     }
 
     /// `space` between children, the group placed by `alignment` in what is left: a [`HorizontalAlignment`] for a
-    /// Row, a [`VerticalAlignment`] for a Column (Compose's `Arrangement.spacedBy(space, alignment)`).
-    /// Kotlin: `spacedBy(space: Dp, alignment: Alignment.Horizontal)`
+    /// Row, a [`VerticalAlignment`] for a Column (Compose's `Arrangement.spacedBy(space, alignment)`, whose two
+    /// overloads by the alignment's axis Kotlin calls: [`Arrangement::spaced_by_horizontal`],
+    /// [`Arrangement::spaced_by_vertical`]).
     pub fn spaced_by_aligned<L: ArrangementAlignment<Axis = A>>(space: Dp, alignment: L) -> Arrangement<A> {
         let alignment = alignment.into_spacing_alignment();
         // (a horizontal one mirrors right to left, a vertical one has no direction)
@@ -160,7 +185,9 @@ impl<A: ArrangementAxis> Arrangement<A> {
         Arrangement::of(Kind::SpacedAligned { space, rtl_mirror, alignment: Some(alignment) })
     }
 
-    /// The children next to each other, placed by `alignment` (Compose's `Arrangement.aligned(alignment)`).
+    /// The children next to each other, placed by `alignment` (Compose's `Arrangement.aligned(alignment)`, whose two
+    /// overloads by the alignment's axis Kotlin calls: [`Arrangement::aligned_horizontal`],
+    /// [`Arrangement::aligned_vertical`]).
     pub fn aligned<L: ArrangementAlignment<Axis = A>>(alignment: L) -> Arrangement<A> {
         let alignment = alignment.into_spacing_alignment();
         let rtl_mirror = matches!(alignment, SpacingAlignment::Horizontal(_));
@@ -218,6 +245,23 @@ impl<A: ArrangementAxis> Arrangement<A> {
 }
 
 impl Arrangement<Horizontal> {
+    /// `space` between a Row's children, the group placed by `alignment` in what is left (Compose's
+    /// `Arrangement.spacedBy(space, alignment: Alignment.Horizontal)`; [`Arrangement::spaced_by_aligned`] of
+    /// either axis).
+    ///
+    /// Kotlin: `spacedBy(space: Dp, alignment: Alignment.Horizontal)`
+    pub fn spaced_by_horizontal(space: Dp, alignment: HorizontalAlignment) -> HorizontalArrangement {
+        Arrangement::spaced_by_aligned(space, alignment)
+    }
+
+    /// A Row's children next to each other, placed by `alignment` (Compose's
+    /// `Arrangement.aligned(alignment: Alignment.Horizontal)`; [`Arrangement::aligned`] of either axis).
+    ///
+    /// Kotlin: `aligned(alignment: Alignment.Horizontal)`
+    pub fn aligned_horizontal(alignment: HorizontalAlignment) -> HorizontalArrangement {
+        Arrangement::aligned(alignment)
+    }
+
     /// The children at the start (the left, or the right right to left), next to each other (Compose's
     /// `Arrangement.Start`).
     pub const Start: HorizontalArrangement = Arrangement::of(Kind::Start);
@@ -250,6 +294,23 @@ impl Arrangement<Horizontal> {
 }
 
 impl Arrangement<Vertical> {
+    /// `space` between a Column's children, the group placed by `alignment` in what is left (Compose's
+    /// `Arrangement.spacedBy(space, alignment: Alignment.Vertical)`; [`Arrangement::spaced_by_aligned`] of either
+    /// axis).
+    ///
+    /// Kotlin: `spacedBy(space: Dp, alignment: Alignment.Vertical)`
+    pub fn spaced_by_vertical(space: Dp, alignment: VerticalAlignment) -> VerticalArrangement {
+        Arrangement::spaced_by_aligned(space, alignment)
+    }
+
+    /// A Column's children next to each other, placed by `alignment` (Compose's
+    /// `Arrangement.aligned(alignment: Alignment.Vertical)`; [`Arrangement::aligned`] of either axis).
+    ///
+    /// Kotlin: `aligned(alignment: Alignment.Vertical)`
+    pub fn aligned_vertical(alignment: VerticalAlignment) -> VerticalArrangement {
+        Arrangement::aligned(alignment)
+    }
+
     /// The children at the top, one under the other (Compose's `Arrangement.Top`).
     pub const Top: VerticalArrangement = Arrangement::of(Kind::Top);
 
@@ -356,14 +417,30 @@ impl AbsoluteArrangement {
     }
 
     /// `space` between children from the left (or the top), the group placed by `alignment` (Compose's
-    /// `Arrangement.Absolute.spacedBy(space, alignment)`).
-    /// Kotlin: `spacedBy(space: Dp, alignment: Alignment.Horizontal)`
+    /// `Arrangement.Absolute.spacedBy(space, alignment)`, whose two overloads by the alignment's axis Kotlin calls:
+    /// [`AbsoluteArrangement::spaced_by_horizontal`], [`AbsoluteArrangement::spaced_by_vertical`]).
     pub fn spaced_by_aligned<L: ArrangementAlignment>(space: Dp, alignment: L) -> Arrangement<L::Axis> {
         Arrangement::of(Kind::SpacedAligned {
             space,
             rtl_mirror: false,
             alignment: Some(alignment.into_spacing_alignment()),
         })
+    }
+
+    /// `space` between a Row's children from the left, the group placed by `alignment` (Compose's
+    /// `Arrangement.Absolute.spacedBy(space, alignment: Alignment.Horizontal)`).
+    ///
+    /// Kotlin: `spacedBy(space: Dp, alignment: Alignment.Horizontal)`
+    pub fn spaced_by_horizontal(space: Dp, alignment: HorizontalAlignment) -> HorizontalArrangement {
+        AbsoluteArrangement::spaced_by_aligned(space, alignment)
+    }
+
+    /// `space` between a Column's children from the top, the group placed by `alignment` (Compose's
+    /// `Arrangement.Absolute.spacedBy(space, alignment: Alignment.Vertical)`).
+    ///
+    /// Kotlin: `spacedBy(space: Dp, alignment: Alignment.Vertical)`
+    pub fn spaced_by_vertical(space: Dp, alignment: VerticalAlignment) -> VerticalArrangement {
+        AbsoluteArrangement::spaced_by_aligned(space, alignment)
     }
 
     /// The children next to each other from the left, the group placed by `alignment` (Compose's

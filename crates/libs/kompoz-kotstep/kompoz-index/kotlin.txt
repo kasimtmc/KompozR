@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_kotstep's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_kotstep
@@ -58,12 +58,43 @@ param	on_current	onCurrent	Option<StepStyle>	kotlin	null	0
 param	on_done	onDone	Option<StepStyle>	kotlin	null	0
 item	Todo	Todo	Variant		StepState		None	StepState	REACHABLE
 item	Vertical	Vertical	Variant		StepLayoutStyle		None	StepLayoutStyle	REACHABLE
+field	borderStyle	border_style		StepStyle	BorderStyle
+field	color	color		BorderStyle	Color
+field	content	content		Step	Option<Rc<dyn Fn()>>
 item	defaultCurrent	default_current	Function		LineStyle		None	LineStyle	REACHABLE
 item	defaultCurrent	default_current	Function		StepStyle		None	StepStyle	REACHABLE
 item	defaultDone	default_done	Function		LineStyle		None	LineStyle	REACHABLE
 item	defaultDone	default_done	Function		StepStyle		None	StepStyle	REACHABLE
 item	defaultTodo	default_todo	Function		LineStyle		None	LineStyle	REACHABLE
 item	defaultTodo	default_todo	Function		StepStyle		None	StepStyle	REACHABLE
+field	icon	icon		Step	Option<ImageVector>
+field	iconSize	icon_size		IconStyle	Dp
+field	iconStyle	icon_style		StepStyle	IconStyle
+field	iconTint	icon_tint		IconStyle	Color
+field	ignoreCurrentState	ignore_current_state		KotStepStyle	bool
+field	isCollapsible	is_collapsible		Step	bool
+field	itemPadding	item_padding		KotStepStyle	Dp
+field	leadingLabel	leading_label		Step	Option<Rc<dyn Fn()>>
+field	lineColor	line_color		LineStyle	Color
+field	lineLength	line_length		LineStyle	Dp
+field	linePadding	line_padding		LineStyle	PaddingValues
+field	lineStrokeCap	line_stroke_cap		LineStyle	StrokeCap
+field	lineStyle	line_style		KotStepStyle	LineStyles
+field	lineThickness	line_thickness		LineStyle	Dp
+field	lineType	line_type		LineStyle	LineType
+field	onClick	on_click		Step	Option<Rc<dyn Fn()>>
+field	onCurrent	on_current		LineStyles	LineStyle
+field	onCurrent	on_current		StepStyles	StepStyle
+field	onDone	on_done		LineStyles	LineStyle
+field	onDone	on_done		Step	Option<Rc<dyn Fn()>>
+field	onDone	on_done		StepStyles	StepStyle
+field	onTodo	on_todo		LineStyles	LineStyle
+field	onTodo	on_todo		StepStyles	StepStyle
+field	progressColor	progress_color		LineStyle	Color
+field	progressStrokeCap	progress_stroke_cap		LineStyle	StrokeCap
+field	progressType	progress_type		LineStyle	LineType
+field	shape	shape		BorderStyle	Arc<dyn Shape>
+field	showCheckMarkOnDone	show_check_mark_on_done		KotStepStyle	bool
 item	step	step	Method		KotStepScope		RefMut	()	NAMED|REACHABLE
 param	title	title	Option<String>	rust	None	0
 param	icon	icon	Option<ImageVector>	rust	None	0
@@ -73,14 +104,23 @@ param	on_click	onClick	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 param	on_done	onDone	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 param	trailing_label	trailingLabel	Option<Rc<dyn Fn()>>	rust	None	0	Fn	0	()		0	0
 param	is_collapsible	isCollapsible	bool	rust	false	0
+field	stepColor	step_color		StepStyle	Color
+field	stepLayoutStyle	step_layout_style		KotStepStyle	StepLayoutStyle
 item	stepProgressOf	step_progress_of	Function				None	f32	REACHABLE
 param	current	current	f32	none		0
 param	index	index	i32	none		0
+field	stepShape	step_shape		StepStyle	Arc<dyn Shape>
+field	stepSize	step_size		StepStyle	Dp
 item	stepStateOf	step_state_of	Function				None	StepState	REACHABLE
 param	current	current	f32	none		0
 param	index	index	i32	none		0
 param	ignore_current_state	ignoreCurrentState	bool	none		0
+field	stepStyle	step_style		KotStepStyle	StepStyles
 item	steps	steps	Method		KotStepScope		Ref	&[Step]	NAMED|REACHABLE
+field	textStyle	text_style		StepStyle	TextStyle
+field	title	title		Step	Option<String>
+field	trailingLabel	trailing_label		Step	Option<Rc<dyn Fn()>>
+field	width	width		BorderStyle	Dp
 copy	IconStyle
 copy	LineType
 copy	StepLayoutStyle

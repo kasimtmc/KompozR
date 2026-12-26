@@ -83,7 +83,7 @@ fun SelectionHandleSample() {
     Box(Modifier.fillMaxWidth().height(120.dp)) {
         Text("A selected range of text", modifier = Modifier.padding(top = 40.dp, start = 40.dp))
         SelectionHandle(
-            offsetProvider = OffsetProvider.new { start },
+            offsetProvider = OffsetProvider { start },
             isStartHandle = true,
             direction = ResolvedTextDirection.Ltr,
             handlesCrossed = false,
@@ -92,7 +92,7 @@ fun SelectionHandleSample() {
             modifier = Modifier.pointerInput(Unit) { detectDragGestures { _, drag -> start += drag } },
         )
         SelectionHandle(
-            offsetProvider = OffsetProvider.new { end },
+            offsetProvider = OffsetProvider { end },
             isStartHandle = false,
             direction = ResolvedTextDirection.Ltr,
             handlesCrossed = false,
@@ -120,7 +120,7 @@ fun HandlePopupSample() {
     var point by remember { mutableStateOf(Offset(100f, 50f)) }
     Box(Modifier.fillMaxWidth().height(160.dp).background(Color.LightGray)
             .pointerInput(Unit) { detectDragGestures { _, drag -> point += drag } }) {
-        HandlePopup(positionProvider = OffsetProvider.new { point }, handleReferencePoint = Alignment.TopCenter) {
+        HandlePopup(positionProvider = OffsetProvider { point }, handleReferencePoint = Alignment.TopCenter) {
             Box(Modifier.size(24.dp).background(Color.Blue, CircleShape))
         }
     }
@@ -134,7 +134,7 @@ fun CursorHandleSample() {
     Box(Modifier.fillMaxWidth().height(80.dp)) {
         Text("Some text with a cursor")
         CursorHandle(
-            offsetProvider = OffsetProvider.new { cursor },
+            offsetProvider = OffsetProvider { cursor },
             modifier = Modifier.pointerInput(Unit) { detectDragGestures { _, drag -> cursor += drag } },
             minTouchTargetSize = DpSize(48.dp, 48.dp),
         )

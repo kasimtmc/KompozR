@@ -1,7 +1,13 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_coil's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_coil
+item	AnimatedImagePainter	new	Function	animated	AnimatedImagePainter		None	Option<AnimatedImagePainter>	REACHABLE
+param	image	image	&ImageBitmap	none		0
+param	filter_quality	filterQuality	FilterQuality	none		0
+param	repeat_count	repeatCount	Option<i32>	none		0
+param	on_start	onStart	AnimationListener	none		0
+param	on_end	onEnd	AnimationListener	none		0
 item	AsyncImage	AsyncImage	Function	compose			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	model	model	impl Into<ImageRequest>	none		0
 param	content_description	contentDescription	Option<String>	none		0
@@ -37,8 +43,19 @@ item	Builder	Builder	Function	request	ImageRequest		None	ImageRequestBuilder	REA
 param	context	context	&PlatformContext	none		0
 item	Bytes	Bytes	Variant	request	ImageData		None	ImageData	REACHABLE
 param	0	0	Arc<[u8]>	none		0
+item	CoilSize	new	Function	request	CoilSize		None	CoilSize	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
 item	Constraints	Constraints	Variant	request	SizeResolver		None	SizeResolver	REACHABLE
 param	0	0	Rc<ConstraintsSizeResolver>	none		0
+item	CrossfadePainter	new	Function	compose	CrossfadePainter		None	CrossfadePainter	REACHABLE
+param	start	start	Option<Rc<dyn Painter>>	none		0
+param	end	end	Option<Rc<dyn Painter>>	none		0
+param	content_scale	contentScale	ContentScale	none		0
+param	duration_millis	durationMillis	i32	none		0
+param	fade_start	fadeStart	bool	none		0
+param	prefer_exact_intrinsic_size	preferExactIntrinsicSize	bool	none		0
+param	prefer_end_first_intrinsic_size	preferEndFirstIntrinsicSize	bool	none		0
 item	DISK	Disk	Variant	request	DataSource		None	DataSource	REACHABLE
 item	ENCODED_LOOP_COUNT	ENCODED_LOOP_COUNT	Constant	request	ImageRequest		None	i32	REACHABLE
 item	EXACT	Exact	Variant	request	Precision		None	Precision	REACHABLE
@@ -51,6 +68,8 @@ item	FILL	Fill	Variant	request	Scale		None	Scale	REACHABLE
 item	FIT	Fit	Variant	request	Scale		None	Scale	REACHABLE
 item	IGNORE	IGNORE	Constant	request	ExifOrientationStrategy		None	ExifOrientationStrategy	REACHABLE
 item	INEXACT	Inexact	Variant	request	Precision		None	Precision	REACHABLE
+item	Image	new	Function	request	Image		None	Image	REACHABLE
+param	bitmap	bitmap	ImageBitmap	none		0
 item	LoadFailed	LoadFailed	Variant	request	ImageError		None	ImageError	REACHABLE
 param	0	0	String	none		0
 item	Loading	Loading	Variant	compose	AsyncImagePainterState		None	AsyncImagePainterState	REACHABLE
@@ -113,20 +132,26 @@ param	0	0	SuccessResult	none		0
 item	Undefined	Undefined	Variant	request	Dimension		None	Dimension	REACHABLE
 item	Uri	Uri	Variant	request	ImageData		None	ImageData	REACHABLE
 param	0	0	Arc<str>	none		0
+field	alignment	alignment	compose	SubcomposeAsyncImageScope	Alignment
 item	allowAnimation	allow_animation	Method	loader	ImageLoaderBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
+field	allowAnimation	allow_animation	request	ImageRequest	Option<bool>
 item	allowAnimation	allow_animation	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
 item	allowHdr	allow_hdr	Method	loader	ImageLoaderBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
+field	allowHdr	allow_hdr	request	ImageRequest	Option<bool>
 item	allowHdr	allow_hdr	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
 item	allowJpegDctScaling	allow_jpeg_dct_scaling	Method	loader	ImageLoaderBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
+field	allowJpegDctScaling	allow_jpeg_dct_scaling	request	ImageRequest	Option<bool>
 item	allowJpegDctScaling	allow_jpeg_dct_scaling	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
+field	alpha	alpha	compose	SubcomposeAsyncImageScope	f32
 item	asPainter	as_painter	Method	request	Image		Ref	Rc<dyn Painter>	REACHABLE
 param	filter_quality	filterQuality	FilterQuality	none		0
+field	bitmap	bitmap	request	Image	ImageBitmap
 item	bitmapFactoryExifOrientationStrategy	bitmap_factory_exif_orientation_strategy	Method	loader	ImageLoaderBuilder		Value	Self	REACHABLE
 param	strategy	strategy	ExifOrientationStrategy	none		0
 item	bitmapFactoryExifOrientationStrategy	bitmap_factory_exif_orientation_strategy	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
@@ -134,10 +159,14 @@ param	strategy	strategy	ExifOrientationStrategy	none		0
 item	build	build	Method	loader	ImageLoaderBuilder		Value	ImageLoader	REACHABLE
 item	build	build	Method	request	ImageRequestBuilder		Value	ImageRequest	REACHABLE
 item	clearImageCache	clear_image_cache	Function	loader			None	()	REACHABLE
+field	clipToBounds	clip_to_bounds	compose	SubcomposeAsyncImageScope	bool
+field	colorFilter	color_filter	compose	SubcomposeAsyncImageScope	Option<ColorFilter>
+field	contentDescription	content_description	compose	SubcomposeAsyncImageScope	Option<String>
 item	contentOf	content_of	Function	compose			None	Rc<dyn Fn(&SubcomposeAsyncImageScope)>	REACHABLE
 param	loading	loading	Option<Rc<dyn Fn(&SubcomposeAsyncImageScope, &AsyncImagePainterState)>>	none		0	Fn	2	&SubcomposeAsyncImageScope	&AsyncImagePainterState	()	SubcomposeAsyncImageScope	0	0
 param	success	success	Option<Rc<dyn Fn(&SubcomposeAsyncImageScope, &AsyncImagePainterState)>>	none		0	Fn	2	&SubcomposeAsyncImageScope	&AsyncImagePainterState	()	SubcomposeAsyncImageScope	0	0
 param	error	error	Option<Rc<dyn Fn(&SubcomposeAsyncImageScope, &AsyncImagePainterState)>>	none		0	Fn	2	&SubcomposeAsyncImageScope	&AsyncImagePainterState	()	SubcomposeAsyncImageScope	0	0
+field	contentScale	content_scale	compose	SubcomposeAsyncImageScope	ContentScale
 item	contentScaleToScale	content_scale_to_scale	Function	compose			None	Scale	REACHABLE
 param	content_scale	contentScale	&ContentScale	none		0
 item	context	context	Method	loader	ImageLoader		Ref	&PlatformContext	REACHABLE
@@ -149,56 +178,52 @@ item	crossfade	crossfade	Method	request	ImageRequestBuilder		Value	Self	REACHABL
 param	enable	enable	bool	none		0
 item	crossfade	crossfade_millis	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	duration_millis	durationMillis	i32	none		0
+field	crossfadeMillis	crossfade_millis	request	ImageRequest	i32
 item	currentPainter	current_painter	Method	compose	AsyncImagePainter		Ref	Option<Rc<dyn Painter>>	REACHABLE
+field	data	data	request	ImageRequest	ImageData
 item	data	data	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	data	data	impl Into<ImageData>	none		0
+field	dataSource	data_source	request	SuccessResult	DataSource
 item	defaultTransform	default_transform	Function	compose			None	Rc<dyn Fn(AsyncImagePainterState) -> AsyncImagePainterState>	REACHABLE
 item	end	end	Method	compose	CrossfadePainter		Ref	Option<Rc<dyn Painter>>	REACHABLE
+field	error	error	request	ImageRequest	Option<Image>
 item	error	error	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	image	image	Option<Image>	none		0
 item	execute	execute	Method	loader	ImageLoader		Ref	ImageResult	REACHABLE|SUSPEND
 param	request	request	ImageRequest	none		0
+field	exifOrientationStrategy	exif_orientation_strategy	request	ImageRequest	Option<ExifOrientationStrategy>
+field	fallback	fallback	request	ImageRequest	Option<Image>
 item	fallback	fallback	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	image	image	Option<Image>	none		0
 item	get	get	Function	loader	SingletonImageLoader		None	ImageLoader	REACHABLE
 param	context	context	&PlatformContext	none		0
+field	height	height	request	CoilSize	Dimension
 item	height	height	Method	request	Image		Ref	i32	REACHABLE
+field	image	image	request	ErrorResult	Option<Image>
 item	image	image	Method	request	ImageResult		Ref	Option<&Image>	REACHABLE
+field	image	image	request	SuccessResult	Image
 item	imageCacheSize	image_cache_size	Function	loader			None	usize	REACHABLE
+field	imageLoader	image_loader	compose	Input	ImageLoader
 item	input	input	Method	compose	AsyncImagePainter		Ref	Option<Input>	REACHABLE
 item	isError	is_error	Method	compose	AsyncImagePainterState		Ref	bool	REACHABLE
 item	isLoading	is_loading	Method	compose	AsyncImagePainterState		Ref	bool	REACHABLE
+field	isPlaceholderCached	is_placeholder_cached	request	SuccessResult	bool
 item	isRunning	is_running	Method	animated	AnimatedImagePainter		Ref	bool	REACHABLE
 item	isSuccess	is_success	Method	compose	AsyncImagePainterState		Ref	bool	REACHABLE
 item	key	key	Method	request		MemoryCacheKey	Value	Option<String>	REACHABLE
 item	maxBitmapSize	max_bitmap_size	Method	loader	ImageLoaderBuilder		Value	Self	REACHABLE
 param	size	size	CoilSize	none		0
+field	maxBitmapSize	max_bitmap_size	request	ImageRequest	Option<CoilSize>
 item	maxBitmapSize	max_bitmap_size	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	size	size	CoilSize	none		0
+field	memoryCacheKey	memory_cache_key	request	ImageRequest	Option<String>
 item	memoryCacheKey	memory_cache_key	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	key	key	impl MemoryCacheKey	none		0
-item	new	new	Function	animated	AnimatedImagePainter		None	Option<AnimatedImagePainter>	REACHABLE
-param	image	image	&ImageBitmap	none		0
-param	filter_quality	filterQuality	FilterQuality	none		0
-param	repeat_count	repeatCount	Option<i32>	none		0
-param	on_start	onStart	AnimationListener	none		0
-param	on_end	onEnd	AnimationListener	none		0
-item	new	new	Function	compose	CrossfadePainter		None	CrossfadePainter	REACHABLE
-param	start	start	Option<Rc<dyn Painter>>	none		0
-param	end	end	Option<Rc<dyn Painter>>	none		0
-param	content_scale	contentScale	ContentScale	none		0
-param	duration_millis	durationMillis	i32	none		0
-param	fade_start	fadeStart	bool	none		0
-param	prefer_exact_intrinsic_size	preferExactIntrinsicSize	bool	none		0
-param	prefer_end_first_intrinsic_size	preferEndFirstIntrinsicSize	bool	none		0
-item	new	new	Function	request	CoilSize		None	CoilSize	REACHABLE
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-item	new	new	Function	request	Image		None	Image	REACHABLE
-param	bitmap	bitmap	ImageBitmap	none		0
 item	newBuilder	new_builder	Method	request	ImageRequest		Ref	ImageRequestBuilder	REACHABLE
+field	onAnimationEnd	on_animation_end	request	ImageRequest	AnimationListener
 item	onAnimationEnd	on_animation_end	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	callback	callback	impl Fn() + 'static	none		0	Fn	0	()		0	0
+field	onAnimationStart	on_animation_start	request	ImageRequest	AnimationListener
 item	onAnimationStart	on_animation_start	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	callback	callback	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	onStateOf	on_state_of	Function	compose			None	Option<Rc<dyn Fn(&AsyncImagePainterState)>>	REACHABLE
@@ -206,12 +231,16 @@ param	on_loading	onLoading	Option<Rc<dyn Fn(&AsyncImagePainterState)>>	none		0	F
 param	on_success	onSuccess	Option<Rc<dyn Fn(&AsyncImagePainterState)>>	none		0	Fn	1	&AsyncImagePainterState	()		0	0
 param	on_error	onError	Option<Rc<dyn Fn(&AsyncImagePainterState)>>	none		0	Fn	1	&AsyncImagePainterState	()		0	0
 item	painter	painter	Method	compose	AsyncImagePainterState		Ref	Option<Rc<dyn Painter>>	REACHABLE
+field	painter	painter	compose	SubcomposeAsyncImageScope	Rc<AsyncImagePainter>
+field	placeholder	placeholder	request	ImageRequest	Option<Image>
 item	placeholder	placeholder	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	image	image	Option<Image>	none		0
 item	precision	precision	Method	loader	ImageLoaderBuilder		Value	Self	REACHABLE
 param	precision	precision	Precision	none		0
+field	precision	precision	request	ImageRequest	Option<Precision>
 item	precision	precision	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	precision	precision	Precision	none		0
+field	preferEndFirstIntrinsicSize	prefer_end_first_intrinsic_size	request	ImageRequest	bool
 item	preferEndFirstIntrinsicSize	prefer_end_first_intrinsic_size	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
 item	rememberAsyncImagePainter	remember_async_image_painter	Function	compose			None	Rc<AsyncImagePainter>	KOMPOZABLE|NAMED|REACHABLE
@@ -232,10 +261,15 @@ param	on_state	onState	Option<Rc<dyn Fn(&AsyncImagePainterState)>>	rust	None	0	F
 param	content_scale	contentScale	ContentScale	rust	ContentScale::Fit	0
 param	filter_quality	filterQuality	FilterQuality	rust	DefaultFilterQuality	0
 item	rememberConstraintsSizeResolver	remember_constraints_size_resolver	Function	compose			None	Rc<ConstraintsSizeResolver>	KOMPOZABLE|REACHABLE
+field	repeatCount	repeat_count	request	ImageRequest	Option<i32>
 item	repeatCount	repeat_count	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	repeat_count	repeatCount	i32	none		0
+field	request	request	compose	Input	ImageRequest
+field	request	request	request	ErrorResult	ImageRequest
 item	request	request	Method	request	ImageResult		Ref	&ImageRequest	REACHABLE
+field	request	request	request	SuccessResult	ImageRequest
 item	restart	restart	Method	compose	AsyncImagePainter		Ref	()	REACHABLE
+field	scale	scale	request	ImageRequest	Option<Scale>
 item	scale	scale	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	scale	scale	Scale	none		0
 item	setConstraints	set_constraints	Method	compose	ConstraintsSizeResolver		Ref	()	REACHABLE
@@ -247,16 +281,20 @@ param	height	height	i32	none		0
 item	size	size_resolver	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	resolver	resolver	SizeResolver	none		0
 item	size	size	Method	request	SizeResolver		Ref	CoilSize	REACHABLE|SUSPEND
+field	sizeResolver	size_resolver	request	ImageRequest	Option<SizeResolver>
 item	sizeResolver	size_resolver	Method	request	ImageRequest		Ref	SizeResolver	REACHABLE
 item	start	start	Method	compose	CrossfadePainter		Ref	Option<Rc<dyn Painter>>	REACHABLE
 item	state	state	Method	compose	AsyncImagePainter		Ref	AsyncImagePainterState	REACHABLE
 item	stateFlow	state_flow	Method	compose	AsyncImagePainter		Ref	MutableState<AsyncImagePainterState>	REACHABLE
+field	throwable	throwable	request	ErrorResult	ImageError
 item	transformOf	transform_of	Function	compose			None	Rc<dyn Fn(AsyncImagePainterState) -> AsyncImagePainterState>	REACHABLE
 param	placeholder	placeholder	Option<Rc<dyn Painter>>	none		0
 param	error	error	Option<Rc<dyn Painter>>	none		0
 param	fallback	fallback	Option<Rc<dyn Painter>>	none		0
+field	useExistingImageAsPlaceholder	use_existing_image_as_placeholder	request	ImageRequest	bool
 item	useExistingImageAsPlaceholder	use_existing_image_as_placeholder	Method	request	ImageRequestBuilder		Value	Self	REACHABLE
 param	enable	enable	bool	none		0
+field	width	width	request	CoilSize	Dimension
 item	width	width	Method	request	Image		Ref	i32	REACHABLE
 item	withPainter	with_painter	Method	compose	AsyncImagePainterState		Ref	AsyncImagePainterState	REACHABLE
 param	painter	painter	Option<Rc<dyn Painter>>	none		0
@@ -407,6 +445,7 @@ outside	remember_constraints_size_resolver	compose
 outside	transform_of	compose
 module	AsyncImage	compose
 module	AsyncImagePainter	compose
+module	AsyncImagePainterState	compose
 module	AsyncImageWith	compose
 module	Image	request
 module	ImageLoader	loader

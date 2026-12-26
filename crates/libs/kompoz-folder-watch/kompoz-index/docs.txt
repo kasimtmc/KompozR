@@ -17,6 +17,7 @@ doc		FolderEvent	Removed	A file or a folder was removed (or moved out of the wat
 doc		FolderEvent	Renamed	A file or a folder was renamed, or moved within the watch.
 doc		FolderWatchError	Unsupported	The platform watches no folders (the web), or no backend was set.
 doc			coalesce	A burst's events put together: per path, what it comes to (created and changed: created; created and removed: nothing; removed and created again: changed), in the order each path first came; renames and overflows as they came (one overflow, at the end, for several).
+doc		FolderWatchOptions	debounce_ms	How long after an event the burst it starts is told (0: each batch the system gives, at once).
 doc		FolderEventSink	detached	A sink of its own, with what is sent to it read back by `take` (a backend's tests).
 doc			folder_watch_backend	The platform's folder watching, if it set one.
 doc		FolderEvent	from	Where a rename came from, as text (Kotlin's `event.from`; another event's path).
@@ -27,6 +28,7 @@ doc		FolderEventSink	is_stopped	Whether the watch was stopped (a backend's threa
 doc		FolderWatchError	of_io	The error an I/O error on `path` is.
 doc		FolderEvent	path	The path it is about as text, as Kotlin's `event.path` reads it (a rename's new one; empty for an overflow).
 doc		FolderEvent	path_ref	The path it is about (a rename's new one; none for an overflow).
+doc		FolderWatchOptions	recursive	The folders inside too, at every depth.
 doc		FolderEventSink	send	`event` happened.
 param	event	happened
 doc			set_folder_watch_backend	The platform's folder watching from now on (none: there is none); this library's installer sets it as a platform starts, a test may set its own.

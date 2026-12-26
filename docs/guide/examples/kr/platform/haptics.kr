@@ -17,13 +17,13 @@ val heartbeat = HapticPattern(
 fun Heart() {
     val haptics = LocalHapticEngine.current
     val beat = rememberHapticPlayer(heartbeat, isLooping = true)
-    var strength by remember { mutableStateOf(1f) }
+    val strength = rememberSliderState(value = 1f)
     Column {
         Button(onClick = { if (beat.isPlaying()) beat.stop() else beat.start() }) {
             Text(if (beat.isPlaying()) "Stop" else "Beat")
         }
-        Slider(value = strength, onValueChange = {
-            strength = it
+        Slider(state = strength, onValueChange = {
+            strength.value = it
             beat.intensity = it
         })
         Button(onClick = { haptics.perform(HapticEffect.Success) }) { Text("Save") }

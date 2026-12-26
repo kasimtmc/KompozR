@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_richtext's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_richtext
@@ -85,6 +85,7 @@ param	min_lines	minLines	i32	rust	1	0
 param	interaction_source	interactionSource	Option<MutableInteractionSource>	rust	None	0
 param	shape	shape	Arc<dyn Shape>	rust	TextFieldDefaults::shape()	0
 param	colors	colors	TextFieldColors	rust	TextFieldDefaults.colors()	0
+item	RichTextState	new	Function	state	RichTextState		None	RichTextState	
 item	addCodeSpan	add_code_span	Method	state	RichTextState		Ref	()	
 item	addLink	add_link	Method	state	RichTextState		Ref	()	
 param	text	text	String	none		0
@@ -163,7 +164,6 @@ item	isUnorderedList	is_unordered_list	Method	state	RichTextState		Ref	bool
 item	level	level	Method	model	HeadingStyle		Value	i32	
 item	limit	limit	Method	state	RichTextHistory		Ref	i32	
 item	listIndent	list_indent	Method	state	RichTextConfig		Ref	i32	
-item	new	new	Function	state	RichTextState		None	RichTextState	
 item	normalize	normalize	Method	model	RichModel		RefMut	()	
 item	ofLevel	of_level	Function	model	HeadingStyle		None	HeadingStyle	
 param	level	level	i32	none		0

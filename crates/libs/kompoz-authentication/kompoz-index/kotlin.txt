@@ -1,7 +1,10 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_authentication's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_authentication
+item	AuthenticationAnswer	new	Function		AuthenticationAnswer		None	AuthenticationAnswer<T>	REACHABLE
+param	otherwise	otherwise	T	none		0
+param	send	send	impl FnOnce(T) + Send + 'static	none		0	FnOnce	1	T	()		0	0
 item	AuthenticationRequest	AuthenticationRequest	Function				None	AuthenticationRequest	NAMED|REACHABLE
 param	title	title	impl Into<String>	none		0
 param	subtitle	subtitle	Option<String>	rust	None	0
@@ -33,6 +36,7 @@ item	TemporarilyUnavailable	TemporarilyUnavailable	Variant		AuthenticationAvaila
 item	Timeout	Timeout	Variant		AuthenticationFailure		None	AuthenticationFailure	REACHABLE
 item	actionId	action_id	Function	linux			None	String	REACHABLE
 param	app_id	appId	&str	none		0
+field	allowedAuthenticators	allowed_authenticators		AuthenticationRequest	AllowedAuthenticators
 item	authenticate	authenticate	Method			PlatformAuthentication	Ref	Option<Box<dyn FnOnce()>>	REACHABLE
 param	request	request	&AuthenticationRequest	none		0
 param	answer	answer	AuthenticationAnswer<AuthenticationResult>	none		0
@@ -73,6 +77,8 @@ param	allowed	allowed	AllowedAuthenticators	none		0
 param	answer	answer	AuthenticationAnswer<AuthenticationAvailability>	none		0
 item	availabilityOf	availability_of	Function	android			None	AuthenticationAvailability	
 param	code	code	i32	none		0
+field	confirmationRequired	confirmation_required		AuthenticationRequest	bool
+field	description	description		AuthenticationRequest	Option<String>
 item	failed	failed	Function		AuthenticationResult		None	AuthenticationResult	REACHABLE
 param	reason	reason	AuthenticationFailure	none		0
 param	message	message	impl Into<String>	none		0
@@ -83,16 +89,16 @@ item	isEnrolled	is_enrolled	Method		AuthenticationAvailability		Ref	bool	REACHAB
 item	isSucceeded	is_succeeded	Method		AuthenticationResult		Ref	bool	REACHABLE
 item	message	message	Method		AuthenticationRequest		Ref	String	REACHABLE
 item	message	message	Method		AuthenticationResultFailed		Ref	String	REACHABLE
-item	new	new	Function		AuthenticationAnswer		None	AuthenticationAnswer<T>	REACHABLE
-param	otherwise	otherwise	T	none		0
-param	send	send	impl FnOnce(T) + Send + 'static	none		0	FnOnce	1	T	()		0	0
+field	negativeButtonText	negative_button_text		AuthenticationRequest	Option<String>
 item	reason	reason	Method		AuthenticationResultFailed		Ref	AuthenticationFailure	REACHABLE
 item	resultOf	result_of	Function	android			None	AuthenticationResult	
 param	code	code	i32	none		0
 param	message	message	String	none		0
 item	setAuthenticationBackend	set_authentication_backend	Function				None	()	REACHABLE
 param	backend	backend	Option<Arc<dyn PlatformAuthentication>>	none		0
+field	subtitle	subtitle		AuthenticationRequest	Option<String>
 item	systemBusAddress	system_bus_address	Function	linux			None	String	REACHABLE
+field	title	title		AuthenticationRequest	String
 item	withBackend	with_backend	Function		Authenticator		None	Authenticator	REACHABLE
 param	backend	backend	Arc<dyn PlatformAuthentication>	none		0
 deref	System	PlatformAuthentication

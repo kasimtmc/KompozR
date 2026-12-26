@@ -5,6 +5,63 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Kotlin gaps the samples found, closed (stage 20)
+
+- A public type's `new` is Kotlin's constructor of it where no other function of its crate is named as the type
+  (`SaveableStateRegistry(null)`, `LazyLayoutPinnedItemList()`, `SpringSpec(…)`; a doc line still gives its
+  parameters Kotlin's names): `Type.new(…)` is gone from Kotlin. A fun interface's constructor and an anonymous
+  object of an interface outside the prelude (`OffsetProvider { … }`, `object : LazyLayoutItemProvider { … }`) name
+  it by its path.
+- A public field of a public struct (one not `#[derive(KotlinProperties)]`) is Kotlin's property of it, read as the
+  field (Markdown's `block.isTight`, `TextContextMenuAction.enabled`); writing it is an error saying to make a new
+  value. `kompoz-kotlin-index` is 1.2: a new record, `field`; 1.1 fragments are read as before.
+- Infix calls bind as Kotlin's do, looser than `+` and tighter than ranges' `in`, comparisons and `?:`:
+  `fadeIn() + slideIn() togetherWith fadeOut()` is `(fadeIn() + slideIn()) togetherWith fadeOut()`, a receiver of a
+  looser operator parenthesized in the Rust.
+- `Set` and `Map` have Kotlin's `plus` and `minus` (an element, a collection, a pair, a map, keys: `setOf(1, 2) + 3`,
+  `map - listOf("a")`, `map + mapOf(…)`), and `+=`/`-=` of a read-only collection's `var` makes a new one
+  (`KtSetExt::set_plus`, `set_minus`, …, `KtMapExt::plus_map`, `plus_pairs`, `minus_keys`).
+- A wildcard import of a package names its classes renamed for another package's (`import dev.kompozr.material3.*`
+  makes `WindowWidthSizeClass` Material 3's, as Compose's `windowsizeclass` import does); two such imports of one name
+  are an error saying to import the one meant (the adaptive samples import window-core's `WindowSizeClass`).
+- The corner shapes take Compose's overloads by parameter name and type: `RoundedCornerShape(topStart = 4.dp)`,
+  `RoundedCornerShape(50)` (percent), `RoundedCornerShape(4f)` (pixels), `RoundedCornerShape(size = 2.dp)`, four
+  `CornerSize`s, and the cut and absolute shapes alike; `CornerSize(12.dp)`, `CornerSize(4f)`, `CornerSize(percent =
+  10)`.
+- `Arrangement.spacedBy(space, alignment)` and `aligned(alignment)` are Compose's overloads by the alignment's axis
+  (`spacedBy(space: Dp, alignment: Alignment.Horizontal): Arrangement.Horizontal`, the vertical one; Rust's
+  `spaced_by_horizontal`, `spaced_by_vertical`, `aligned_horizontal`, `aligned_vertical`, the generic
+  `spaced_by_aligned` and `aligned` kept for Rust). `Arrangement.HorizontalOrVertical` is a type a `.kr` file writes
+  (`val a: Arrangement.HorizontalOrVertical = Arrangement.spacedBy(8.dp)`, given to a Row and a Column alike): Rust's
+  `HorizontalOrVerticalArrangement` without an axis, of a new axis `HorizontalOrVertical`, converting into a Row's
+  and a Column's.
+- Nested types by Compose's names: `UiMediaScope.Posture`, `UiMediaScope.PointerPrecision`,
+  `UiMediaScope.KeyboardKind`, `UiMediaScope.ViewingDistance`, `AnnotatedString.Range`, `IntervalList.Interval`
+  (their Rust names kept: the prelude's `Posture` is still material3-adaptive's, `Interval` the graphics'). An
+  import of a nested class (`import dev.kompozr.ui.UiMediaScope.KeyboardKind`) names it alone, as Kotlin's does;
+  the showcase imports the media query's three so. The index and the editors tell a crate's own renamed type from
+  another crate's of the Rust name, and a file's standard `Range` (`std::ops::Range`) from the text's.
+- kompoz-lsp's hover of a resolved call shows its overload's samples only, each marked with the overload where the
+  name has several (`For OutlinedTextField(state: TextFieldState, …)`); a name no call resolves shows every
+  overload's.
+
+### The guide's examples use no deprecated API (stage 20)
+
+- Every `#[deprecated]` of the crates that mirror Compose and AndroidX checked against their sources (material3
+  1.6.0-alpha01, material3-adaptive 1.4.0-alpha03, window-core 1.5.0, lifecycle 2.11, navigation3 1.2,
+  material-icons 1.7.8): each is one Compose deprecates too. The value-based `TextField`, `OutlinedTextField`
+  (`StringTextField`, `StringOutlinedTextField`, …), `Slider` and `RangeSlider` stay deprecated: material3 1.6
+  deprecates them for the state-based ones. Four messages are now Compose's word for word (`SwipeToDismissBoxState`'s
+  `confirmValueChange`, `enterAlwaysSearchBarScrollBehavior`'s offsets, `ViewModelStoreNavEntryDecorator`'s store
+  and its `…Defaults`).
+- The guide's text field (part 5), haptics slider and mpv seek bar (part 10) use the state-based field and slider,
+  as Compose's samples do (`rememberTextFieldState()` with `InputTransformation.maxLength(20)`,
+  `rememberSliderState()`), so an app that follows the guide builds with warnings denied; the guide's tests allow
+  no deprecated use any more.
+- `cargo xtask docs --check` refuses what would let a deprecated API's use through in the guide's examples crate
+  (`allow(deprecated)` or `expect(deprecated)` in its Rust, `@Suppress("DEPRECATION")` in its Kotlin): CI builds
+  the crate with warnings denied, so none of its examples can use one.
+
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
 - Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:

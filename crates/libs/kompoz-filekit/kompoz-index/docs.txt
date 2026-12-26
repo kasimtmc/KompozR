@@ -26,27 +26,37 @@ doc	file_dialog	FileKitType	Video	Videos.
 doc	file_dialog	FileKitTypeKind	Video	Videos.
 doc	platform_file	PlatformFile	absolute_file	It at its absolute path.
 doc	platform_file	PlatformFile	absolute_path	Its path made absolute (from the working directory); a content URI as it is.
+doc	file_dialog	FileDialogRequest	allowed_extensions	`SaveFile`'s: the extensions the dialog's filter offers (a hint).
 doc	platform_file	PlatformFile	bookmark_data	What keeps it to be opened again in a later run (FileKit's bookmark): on Android the picked URI's access is kept by the system too; elsewhere its path.
 doc	file_dialog	FileDialogResult	cancelled	Closed without a choice.
 doc	mode	FileKitPickerStateFailed	cause	Why.
+doc	platform_file	ContentFiles	children	A folder's children: each one's URI and name.
 doc	file_dialog	FileDialogResult	chosen	What was chosen.
 doc	platform_file	PlatformFile	copy_to	It copied into a folder (under its own name) or as the file `target`.
+doc	platform_file	ContentFiles	create	A new file (or folder: `true`) of that name in a folder: its URI, none if it couldn't be made.
 doc	platform_file	PlatformFile	create_directories	It made as a folder, with those it is in.
+doc	file_dialog	FileDialogRequest	default_extension	`SaveFile`'s: the extension the name is given.
 doc	platform_file	PlatformFile	delete	It deleted: a file, or a folder with all it holds (Kotlin's `delete()`); one that isn't there throws when `mustExist`.
 doc	mode		deliver	What the dialog gave, to `onResult` (errors to `onError` first, or as a WithState mode's `Failed`).
+doc	file_dialog	FileDialogRequest	directory	Where it opens (a path, or on Android a content URI); empty: where the platform likes.
 doc	platform_file	PlatformFile	extension	Its extension: `txt`; empty if it has none.
+doc	file_dialog	FileKitType	extensions	`FileKitTypeKind.File`'s extensions, without the dot; none: any file.
 doc	file_dialog	FileDialogResult	failed	Why it couldn't be shown.
 doc	dialog		file_dialogs	This UI thread's dialogs, if set.
 doc	launcher		file_picker_launcher	A launcher of the file picker, of any mode (what FileKit's `rememberFilePickerLauncher` is, its block given what the mode's result is): files of `type`, as many as `mode` says, opened in `directory`; `onResult` given what was chosen (none: closed without a choice), `onError` why the dialog couldn't be shown (then `onResult` none, or a WithState mode's `Failed`). Kotlin's `rememberFilePickerLauncher` is one of the four below, by its mode.
 sample	FilePickerLauncherSample	var picked by remember { mutableStateOf("No images picked") }\nval launcher = filePickerLauncher(FileKitType.Image, FileKitMode.Multiple(maxItems = 10), null,\n                                  FileKitDialogSettings.createDefault(), null) { files: List<PlatformFile>? ->\n    picked = files?.joinToString { it.name } ?: "No images picked"\n}\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = { launcher.launch() }) { Text("Pick up to 10 images") }\n    Text(picked)\n}
 doc	platform_file	PlatformFile	is_absolute	Whether its path is absolute (a content URI is).
 doc	platform_file		is_content_uri	Whether `path` is a `content://` URI (Android's: reached through `ContentFiles`).
+doc	platform_file	ContentFileInfo	last_modified	Milliseconds since the epoch; 0 when not known.
 doc	platform_file	PlatformFile	last_modified	When it was last changed; the epoch when not known.
 doc	launcher	PickerResultLauncher	launch	Shows the dialog; its answer goes to the launcher's block.
 doc	launcher	SaverResultLauncher	launch	Shows the save dialog: `suggestedName` (without its extension) with `defaultExtension`, the filter's `allowedExtensions`, opened in `directory`; its answer goes to the launcher's block. (All given in Rust: a `launch` of defaulted parameters would be taken for a coroutine scope's by the named calls; Kotlin's defaults are FileKit's.)
 doc	platform_file	PlatformFile	list	A folder's files and folders (a picked folder's on Android too), by their paths; none for a file.
+doc	file_dialog	FileDialogRequest	max_items	`OpenFiles`' with `multiple`: at most this many (where the platform's dialog can say so: Android's photo picker); what comes back is cut to it besides.
 doc	mode	FileKitDialogException	message	Why (Kotlin's `Throwable.message`).
+doc	platform_file	ContentFileInfo	mime_type	Empty when not known.
 doc	platform_file	PlatformFile	mime_type	Its MIME type (`text/plain`), by its extension for a path; none when not known (and for a folder).
+doc	file_dialog	FileDialogRequest	multiple	`OpenFiles`': several may be picked.
 doc	mode		multiple	None: one file; else several, at most this many where it is given.
 doc	platform_file	PlatformFile	name	Its name: `notes.txt` (a content URI's display name).
 doc	platform_file	PlatformFile	name_without_extension	Its name without its extension: `notes`.
@@ -54,9 +64,12 @@ doc	platform_file	PlatformFile	new	The file at `path` (a `file://` URI is taken 
 doc	platform_file	PlatformFile	parent	The folder it is in; none for a root, a lone name or a content URI.
 doc	platform_file	PlatformFile	path	Its path, or its URI (Android's content files).
 doc	platform_file	PlatformFile	path_str	Its path, borrowed.
+doc	platform_file	ContentFiles	persist	Its access kept after the app restarts.
 doc	filekit	FileKit	pick_files	The file picker, of a mode FileKit's coroutine API takes (`FileKitMode.Single` or `FileKitMode.Multiple(…)`): what the launcher's block would be given, one file or a list, none if closed without a choice. Kotlin's `openFilePicker` is one of the two below, by its mode.
 doc	mode		picked	What was picked as the call's result (none: closed without a choice).
 doc	mode	FileKitPickerStateProgress	processed	Those taken so far.
+doc	platform_file	ContentFiles	query	What it is; none: it isn't there.
+doc	platform_file	ContentFiles	read	Its bytes; none if it can't be read.
 doc	platform_file	PlatformFile	read_bytes	Its bytes.
 doc	platform_file	PlatformFile	read_string	Its text (UTF-8).
 doc	launcher		remember_directory_picker_launcher	A launcher of the folder picker (FileKit's `rememberDirectoryPickerLauncher`): opened in `directory`; `onResult` given the folder (none: closed without a choice).
@@ -76,16 +89,23 @@ default	type	FileKitType.File()
 sample	RememberFilePickerLauncherSample	var text by remember { mutableStateOf("") }\nvar name by remember { mutableStateOf("No file opened") }\nval scope = rememberCoroutineScope()\nval launcher = rememberFilePickerLauncher(type = FileKitType.File("txt", "md")) { file ->\n    if (file != null) scope.launch {\n        name = file.name\n        text = file.readString()\n    }\n}\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = { launcher.launch() }) { Text("Open a text file") }\n    Text(name, style = MaterialTheme.typography.titleSmall)\n    Text(text, maxLines = 10)\n}
 doc	launcher		remember_file_saver_launcher	A launcher of the save dialog (FileKit's `rememberFileSaverLauncher`): `onResult` given the file to write (none: closed without a choice); `SaverResultLauncher.launch` says the name.
 sample	RememberFileSaverLauncherSample	val note = rememberTextFieldState("Hello, KompozR!")\nval scope = rememberCoroutineScope()\nval launcher = rememberFileSaverLauncher(dialogSettings = FileKitDialogSettings(title = "Save the note")) { file ->\n    if (file != null) scope.launch { file.writeString(note.text.toString()) }\n}\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    OutlinedTextField(state = note, label = { Text("Note") }, modifier = Modifier.fillMaxWidth())\n    Button(onClick = { launcher.launch(suggestedName = "note", defaultExtension = "txt") }) { Text("Save as…") }\n}
+doc	platform_file	ContentFiles	remove	It deleted; whether it was.
 doc	platform_file	PlatformFile	resolve	A path under this folder (`"a/b.txt"`; Kotlin's `file / "a"` too). Under a picked folder on Android each part is found among its children's names; one that isn't there yet is made where it is written (or `createDirectories`).
+doc	file_dialog	FileKitMacOSSettings	resolves_aliases	None: the panel's own default.
 doc	mode	FileKitPickerStateCompleted	result	What was picked: the file, or the list.
 doc	file_dialog	FileDialogRequest	save_name	A save dialog's name: the suggested one with its default extension.
 doc	platform_file		set_content_files	The platform's way to files that aren't paths (Android's, as it starts); none: there are none.
 doc	filekit		set_download	The platform's downloads (`FileKit.download`): the web's, as it starts.
 doc	dialog		set_file_dialogs	Sets this UI thread's dialogs (the platform's, as it starts; a test's own; none: there are none, and a dialog asked for fails at once saying so).
 doc	dialog		show	`request` shown over the window of `platform` (the host the launcher or the coroutine is composed in: its `nativeWindow` or `portalParentWindow` names it), modal to it: `done` called once, from any thread, with the files chosen (none: closed without a choice) or why it couldn't be shown.
+doc	platform_file	ContentFileInfo	size	Bytes; -1 when not known.
 doc	platform_file	PlatformFile	size	Its size in bytes; -1 when not known.
+doc	file_dialog	FileDialogRequest	suggested_name	`SaveFile`'s: the name offered, without its extension.
+doc	file_dialog	FileDialogRequest	title	The dialog's title (macOS: its panel's message); none: the platform's own, or `Strings`' where it has none.
 doc	file_dialog	FileDialogRequest	title_or	The title it is shown with where the platform has none of its own: the request's, else the library's text for what it does.
 doc	mode	FileKitPickerStateStarted	total	How many files are taken.
+doc	file_dialog	FileDialogRequest	type	`OpenFiles`': what files it offers.
+doc	platform_file	ContentFiles	write	It written with these bytes (replaced, truncated); whether it was.
 doc	platform_file	PlatformFile	write	It written with `bytes`'s bytes (bytes, or another file's), made (with its folder) or replaced.
 doc	platform_file	PlatformFile	write_string	It written with `text` (UTF-8).
 type	dialog	FileDialogs	What shows FileKit's dialogs: each platform's own (this library's, set as the platform starts: the desktop portal's, zenity's or kdialog's on Linux, the common item dialogs on Windows, NSOpenPanel / NSSavePanel on macOS, the document and photo pickers on Android, the browser's pickers on the web), or a test's.

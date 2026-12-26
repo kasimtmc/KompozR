@@ -115,14 +115,16 @@ pub(crate) fn check(
 /// table, crates/core/kompoz/libraries.txt, says `by-import`), the imports that say which are the error's —
 /// "`MediaInfo` is more than one item's name in KompozR: import the one meant, `import dev.kompozr.media.engine.
 /// MediaInfo` or `import dev.kompozr.ui.MediaInfo`" —, where rustc would say only that it isn't found. A member's name
-/// is never one (`with(TextFieldDefaults) { Container(…) }`: the receiver's), nor a name one item has.
+/// is never one (`with(TextFieldDefaults) { Container(…) }`: the receiver's), nor a name one item has; one of the
+/// types' constructors (media-engine's `MediaInfo(…)`, its `new`) leaves the type's name as it is.
 fn several(name: &str, file: &File) -> Option<String> {
     if !name.starts_with(|c: char| c.is_ascii_uppercase()) {
         return None;
     }
     let imported =
         |i: &crate::ast::Import| !i.star && i.alias.as_ref().or(i.path.segments.last()).is_some_and(|n| n.name == name);
-    if file.imports.iter().any(imported) || crate::index::lookup(name).iter().any(|i| !i.owner.is_empty()) {
+    let member = |i: &crate::index::Item| !i.owner.is_empty() && i.owner != name;
+    if file.imports.iter().any(imported) || crate::index::lookup(name).iter().any(member) {
         return None;
     }
     // (the candidates and their order: [`crate::candidates`], the language server's too)
@@ -681,6 +683,7 @@ mod tests {
         .unwrap();
         ix.add(
             "kompoz-kotlin-index 1\ncrate\tkompoz_media_engine\n\
+             item\tMediaInfo\tnew\tFunction\tengine\tMediaInfo\t\tNone\tMediaInfo\tREACHABLE\n\
              package\tMediaInfo\noutside\tMediaInfo\tengine\npackage\tPcmFormat\noutside\tPcmFormat\texport\n\
              outside\tPcmFormat\tsoftware_video::sound\npackage\tContainer\noutside\tContainer\tstreaming\n\
              outside\tContainer\tsoftware_video::demux\npackage\tAlignment\noutside\tAlignment\tlayout\n",

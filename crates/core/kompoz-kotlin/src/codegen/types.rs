@@ -406,8 +406,9 @@ impl Gen<'_, '_> {
             if let Some(rust) = crate::index::rust_type(&kotlin)
                 && segs[..segs.len() - 1].iter().all(|s| s.args.is_empty())
             {
-                // ((stage 20) by its path where the prelude doesn't bring it into scope: `TextFieldBuffer.ChangeList`)
-                let i = match self.outside_path(rust, None, span) {
+                // ((stage 20) by its path where the prelude doesn't bring it into scope: `TextFieldBuffer.ChangeList`;
+                // its crate's where the prelude has another's of the Rust name, `UiMediaScope.Posture`)
+                let i = match self.outside_path(rust, crate::index::type_crate(&kotlin), span) {
                     Some(p) => p,
                     None => {
                         let i = proc_macro2::Ident::new(rust, span);

@@ -266,7 +266,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
     files.push((SAMPLES_TEST.to_string(), index.samples_test.clone()));
     files.extend(kotlin_names(root, &packages)?);
     // (the umbrella's table of libraries, catalog and prelude picks)
-    files.extend(crate::libraries::generate(root, &index.packages)?);
+    files.extend(crate::libraries::generate(root, &index.packages, &index.renamed)?);
     // (fragments the sources no longer make: a crate without API now)
     let stale_fragments: Vec<PathBuf> = packages
         .iter()
@@ -1533,6 +1533,10 @@ struct KotlinIndex {
     supers: Vec<(String, String, BTreeSet<String>)>,
     class_names: String,
     packages: BTreeSet<(String, String)>,
+    /// (stage 20) The public types Kotlin names otherwise (a doc line's name), by Rust's name: (name, crate). Rust's
+    /// prelude has them by that name, which another crate's type may have too (`Posture`, the UI's
+    /// `UiMediaScope.Posture` and material3-adaptive's).
+    renamed: BTreeSet<(String, String)>,
     /// (stage 20) The test compiling the libraries' samples ([`SAMPLES_TEST`]).
     samples_test: String,
     /// (stage 20) The composables without a sample ([`Samples::missing`]).
@@ -1559,6 +1563,12 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
             }
         }
     }
+    // ((stage 20) a renamed type's Rust name that a file has from the standard library — `Range`, the text's
+    // `AnnotatedString.Range` and `std::ops::Range` —: the standard one written by its path there)
+    let renamed: BTreeSet<String> = files.iter().flat_map(|(_, s)| renamed_type_names(&s.file.items)).collect();
+    for (_, s) in &mut files {
+        std_paths(&mut s.file, &renamed);
+    }
     // (first what every file says of futures and overloads, which the items then read)
     for (krate, s) in &files {
         scan.krate = krate.clone();
@@ -1571,11 +1581,12 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
         collect(&s.file.items, &cx, &mut scan);
     }
     let mut items = std::mem::take(&mut scan.items);
-    items.retain(|i| !NOT_KOTLIN.contains(&(i.krate.as_str(), i.rust.as_str())));
+    items.retain(|i| !NOT_KOTLIN.contains(&(i.krate.as_str(), i.owner.as_str(), i.rust.as_str())));
+    default_constructors(&mut items, &scan.bare_types);
     items.sort();
     items.dedup();
     interface_supertypes(&items, &scan.trait_impls, &mut scan.derefs);
-    let names = package_names(&items, &scan.declared, &scan.types, root)?;
+    let names = package_names(&items, &scan.declared, &scan.type_crates, root)?;
     // ((stage 20) the free functions and values, by Rust's names: those the prelude doesn't bring into scope are
     // `outside` records too)
     let free: BTreeSet<(String, String, String)> = items
@@ -1596,7 +1607,9 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
     reachable.extend(scan.type_crates.iter().map(|(krate, rust, _)| (rust.clone(), krate.clone())));
     let typed: BTreeSet<(String, String, String)> = scan.bare_types.union(&scan.renamed_types).cloned().collect();
     let outside = crate::libraries::outside_prelude(root, &reachable, &typed, &free)?;
-    let reached = crate::libraries::prelude_modules(root, &names, &scan.bare_types, &free)?;
+    // ((stage 20) the renamed types' too, by Rust's names: the UI's `Posture` (`UiMediaScope.Posture`), by its path
+    // where the prelude has material3-adaptive's)
+    let reached = crate::libraries::prelude_modules(root, &reachable, &typed, &free)?;
     // (a doc line naming a type is one Kotlin type name, dotted where it is nested: what the generator reads a
     // written type as, and what the editors show of it)
     let bad: Vec<String> = scan
@@ -1626,6 +1639,7 @@ fn kotlin_index(root: &Path, packages: &[Package]) -> Result<KotlinIndex, String
         supers,
         class_names: render_class_names(&scan.type_crates),
         packages: names,
+        renamed: scan.renamed_types.iter().map(|(name, krate, _)| (name.clone(), krate.clone())).collect(),
         samples_test: samples.test,
         unsampled: samples.missing,
     })
@@ -1790,11 +1804,21 @@ fn interface_supertypes(items: &[KItem], impls: &BTreeSet<(String, String)>, der
     }
 }
 
-/// Public items of the API crates that Kotlin doesn't call (by crate and Rust name): what Kotlin's name is another
-/// crate's item. kompoz-test's one-line `Text` (the lower crates' tests' stand-in) is Material's `Text` in Kotlin
-/// (stage 12's D9: Compose's `Text` is material3's, 14 sp outside a `MaterialTheme`). A flow's plain `collect`
-/// (WP5): Kotlin's `collect` takes a suspending collector, `collect_async` (doc-lined `collect`).
-const NOT_KOTLIN: &[(&str, &str)] = &[("kompoz_test", "Text"), ("kompoz_coroutines", "collect")];
+/// Public items of the API crates that Kotlin doesn't call (by crate, owner and Rust name): what Kotlin's name is
+/// another crate's item, or Rust's form of what Kotlin has as overloads. kompoz-test's one-line `Text` (the lower
+/// crates' tests' stand-in) is Material's `Text` in Kotlin (stage 12's D9: Compose's `Text` is material3's, 14 sp
+/// outside a `MaterialTheme`). A flow's plain `collect` (WP5): Kotlin's `collect` takes a suspending collector,
+/// `collect_async` (doc-lined `collect`), `Flow`'s and `AsFlow`'s. (stage 20) `Arrangement`'s spaced and aligned arrangements of either
+/// axis's alignment (`spaced_by_aligned<L>`, `aligned<L>`): Kotlin's are Compose's overloads by the alignment's
+/// type, `spacedBy(space, alignment: Alignment.Horizontal): Arrangement.Horizontal` and the vertical one.
+const NOT_KOTLIN: &[(&str, &str, &str)] = &[
+    ("kompoz_test", "", "Text"),
+    ("kompoz_coroutines", "Flow", "collect"),
+    ("kompoz_coroutines", "", "collect"),
+    ("kompoz_foundation", "Arrangement", "spaced_by_aligned"),
+    ("kompoz_foundation", "Arrangement", "aligned"),
+    ("kompoz_foundation", "AbsoluteArrangement", "spaced_by_aligned"),
+];
 
 /// Expands, in place, the invocations of a file's own `macro_rules!` that make items from a type's name: a macro of
 /// one arm taking `$name:ident` (`transforms!(DrawScope);`, the transforms of each drawing scope). What such a
@@ -2398,6 +2422,115 @@ fn collect(items: &[Item], cx: &Cx, scan: &mut Scan) {
     }
 }
 
+/// (stage 20) The types of `items` (their inline modules' too) Kotlin names otherwise, by a doc line's type name
+/// (``Kotlin: `AnnotatedString.Range` ``): their Rust names.
+fn renamed_type_names(items: &[Item]) -> Vec<String> {
+    let mut out = Vec::new();
+    for item in items {
+        let (attrs, ident) = match item {
+            Item::Struct(s) => (&s.attrs, &s.ident),
+            Item::Enum(e) => (&e.attrs, &e.ident),
+            Item::Trait(t) => (&t.attrs, &t.ident),
+            Item::Type(t) => (&t.attrs, &t.ident),
+            Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content {
+                    out.extend(renamed_type_names(inner));
+                }
+                continue;
+            }
+            _ => continue,
+        };
+        if kotlin_doc(attrs).is_some_and(|d| !d.contains('(') && !d.contains(' ')) {
+            out.push(unraw(ident));
+        }
+    }
+    out
+}
+
+/// (stage 20) Writes, in `file`, the types it has from the standard library (`use std::ops::Range;`, `core::`,
+/// `alloc::`) by their paths where the name is one of `renamed` (a type of the API's that Kotlin names otherwise):
+/// `Range<usize>` → `std::ops::Range<usize>`, which the index's readers tell from the text's `Range`.
+fn std_paths(file: &mut syn::File, renamed: &BTreeSet<String>) {
+    use syn::visit_mut::VisitMut;
+    fn uses(tree: &syn::UseTree, prefix: &mut Vec<String>, out: &mut BTreeMap<String, Vec<String>>) {
+        match tree {
+            syn::UseTree::Path(p) => {
+                prefix.push(p.ident.to_string());
+                uses(&p.tree, prefix, out);
+                prefix.pop();
+            }
+            syn::UseTree::Name(n) => {
+                let mut path = prefix.clone();
+                path.push(n.ident.to_string());
+                out.insert(n.ident.to_string(), path);
+            }
+            syn::UseTree::Group(g) => g.items.iter().for_each(|t| uses(t, prefix, out)),
+            _ => {}
+        }
+    }
+    let mut from_std: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for item in &file.items {
+        if let Item::Use(u) = item {
+            uses(&u.tree, &mut Vec::new(), &mut from_std);
+        }
+    }
+    from_std.retain(|name, path| {
+        renamed.contains(name) && path.first().is_some_and(|r| matches!(r.as_str(), "std" | "core" | "alloc"))
+    });
+    if from_std.is_empty() {
+        return;
+    }
+    struct Qualify<'a>(&'a BTreeMap<String, Vec<String>>);
+    impl VisitMut for Qualify<'_> {
+        fn visit_type_path_mut(&mut self, t: &mut syn::TypePath) {
+            if t.qself.is_none()
+                && t.path.leading_colon.is_none()
+                && t.path.segments.len() == 1
+                && let Some(path) = self.0.get(&t.path.segments[0].ident.to_string())
+            {
+                let last = t.path.segments[0].clone();
+                let mut segments: syn::punctuated::Punctuated<syn::PathSegment, syn::Token![::]> = path
+                    [..path.len() - 1]
+                    .iter()
+                    .map(|s| syn::PathSegment::from(syn::Ident::new(s, proc_macro2::Span::call_site())))
+                    .collect();
+                segments.push(last);
+                t.path.segments = segments;
+            }
+            syn::visit_mut::visit_type_path_mut(self, t);
+        }
+    }
+    let mut q = Qualify(&from_std);
+    for item in file.items.iter_mut().filter(|i| !matches!(i, Item::Use(_))) {
+        q.visit_item_mut(item);
+    }
+}
+
+/// (stage 20) A public type's `new` is Kotlin's constructor of it (`SaveableStateRegistry(null)`,
+/// `LazyLayoutPinnedItemList()`, `SpringSpec(…)`) where the type has no other: no function of its crate is named as
+/// the type in Kotlin (a doc line's ``Kotlin: `SaveableStateRegistry(restoredValues: SavedValue?)` `` names one, and
+/// gives its parameters Kotlin's names and defaults). `types`: the public types of the crates' Kotlin packages named as
+/// in Rust ([`Scan::bare_types`]: (name, crate, module)).
+fn default_constructors(items: &mut [KItem], types: &BTreeSet<(String, String, String)>) {
+    let named: BTreeSet<(String, String)> = items
+        .iter()
+        .filter(|i| i.kind == "Function" && i.kotlin != "new")
+        .map(|i| (i.krate.clone(), i.kotlin.clone()))
+        .collect();
+    let public: BTreeSet<(&str, &str)> = types.iter().map(|(name, krate, _)| (krate.as_str(), name.as_str())).collect();
+    for it in items.iter_mut() {
+        if it.kind == "Function"
+            && it.rust == "new"
+            && it.kotlin == "new"
+            && !it.owner.is_empty()
+            && public.contains(&(it.krate.as_str(), it.owner.as_str()))
+            && !named.contains(&(it.krate.clone(), it.owner.clone()))
+        {
+            it.kotlin = it.owner.clone();
+        }
+    }
+}
+
 /// (stage 16 KN) A public type of the crate, by Kotlin's name, in [`Scan::declared`]; the kt shims' types
 /// (`kompoz_runtime::kt`: Kotlin's, Java's and Android's own classes) aren't KompozR's package's.
 fn declare(cx: &Cx, attrs: &[Attribute], ident: &syn::Ident, scan: &mut Scan) {
@@ -2484,6 +2617,17 @@ fn properties(cx: &Cx, s: &syn::ItemStruct, scan: &mut Scan) {
     });
     let Fields::Named(fields) = &s.fields else { return };
     if !derives {
+        // ((stage 20) a struct without getters: its public fields Kotlin's properties read and written as themselves,
+        // `field` records — Markdown's `block.level`, a `TextContextMenuAction`'s `enabled`)
+        let owner = s.ident.to_string();
+        for f in fields.named.iter().filter(|f| is_pub(&f.vis) && !hidden(&f.attrs)) {
+            let name = unraw(f.ident.as_ref().expect("named"));
+            let mut it = base(cx, &camel(&name), &name, "Field", &owner);
+            it.receiver = "Ref";
+            it.ret = text(f.ty.to_token_stream());
+            note_docs(scan, &f.attrs, std::slice::from_ref(&it));
+            scan.items.push(it);
+        }
         return;
     }
     let kotlin_opt = |attrs: &[Attribute], what: &str| {
@@ -3097,6 +3241,12 @@ fn render_fragments(
 ) -> BTreeMap<String, String> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for it in items {
+        // ((stage 20) a public field: its own record, format 1.2's)
+        if it.kind == "Field" {
+            let line = Record::new("field").f(&it.kotlin).f(&it.rust).f(&it.module).f(&it.owner).f(&it.ret);
+            out.entry(it.krate.clone()).or_default().push(line.0);
+            continue;
+        }
         let mut lines = vec![
             Record::new("item")
                 .f(&it.kotlin)
@@ -3236,8 +3386,12 @@ fn render_fragments(
 struct IndexNames {
     /// (owner, Rust name) → Kotlin name (a free item's owner empty; a trait's methods aren't free items).
     items: BTreeMap<(String, String), String>,
-    /// Rust type → Kotlin's name of it.
-    types: BTreeMap<String, String>,
+    /// Rust type → (crate, Kotlin's name of it), each crate's that names it otherwise.
+    types: BTreeMap<String, Vec<(String, String)>>,
+    /// (stage 20) The public types Kotlin names as Rust does, by Rust's name: their crates.
+    bare: BTreeMap<String, BTreeSet<String>>,
+    /// (stage 20) The crate of the doc being written: whose type a name colliding with another crate's is.
+    krate: std::cell::RefCell<String>,
 }
 
 impl IndexNames {
@@ -3246,11 +3400,15 @@ impl IndexNames {
         for it in items.iter().filter(|it| it.kind != "Overload" && !(it.owner.is_empty() && !it.via.is_empty())) {
             names.entry((it.owner.clone(), it.rust.clone())).or_insert_with(|| it.kotlin.clone());
         }
-        let mut types = BTreeMap::new();
-        for (kotlin, rust) in &scan.types {
-            types.entry(rust.clone()).or_insert_with(|| kotlin.clone());
+        let mut types: BTreeMap<String, Vec<(String, String)>> = BTreeMap::new();
+        for (krate, rust, kotlin) in &scan.type_crates {
+            types.entry(rust.clone()).or_default().push((krate.clone(), kotlin.clone()));
         }
-        IndexNames { items: names, types }
+        let mut bare: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        for (name, krate, _) in &scan.bare_types {
+            bare.entry(name.clone()).or_default().insert(krate.clone());
+        }
+        IndexNames { items: names, types, bare, krate: Default::default() }
     }
 }
 
@@ -3259,8 +3417,18 @@ impl kompoz_api_index::kotlin_text::Names for IndexNames {
         self.items.get(&(owner.to_string(), rust.to_string())).cloned()
     }
 
+    /// Kotlin's name of the Rust type `rust`: the current crate's where it names it otherwise; a name another crate
+    /// has as Rust's (the material3-adaptive `Posture` beside the UI's `UiMediaScope.Posture`) stays bare.
     fn ty(&self, rust: &str) -> Option<String> {
-        self.types.get(rust).cloned()
+        let named = self.types.get(rust)?;
+        let krate = self.krate.borrow();
+        if let Some((_, k)) = named.iter().find(|(c, _)| *c == *krate) {
+            return Some(k.clone());
+        }
+        if self.bare.contains_key(rust) {
+            return None;
+        }
+        named.first().map(|(_, k)| k.clone())
     }
 }
 
@@ -3282,6 +3450,7 @@ fn render_docs(
             continue;
         }
         let none = RawDoc::default();
+        *names.krate.borrow_mut() = it.krate.clone();
         // ((stage 20) a composable's samples, the doc of an item without a comment too)
         let shown_samples = samples
             .get(&(it.krate.clone(), it.kotlin.clone()))
@@ -3316,6 +3485,7 @@ fn render_docs(
         if !krates.contains(krate) {
             continue;
         }
+        *names.krate.borrow_mut() = krate.clone();
         let doc = kotlin_text::doc(raw, &[], &names);
         if !doc.text.is_empty() {
             out.entry(krate.clone()).or_default().push(Record::new("type").f(module).f(name).f(&doc.text).0);
@@ -3396,7 +3566,7 @@ const KOTLIN_ONLY: &[(&str, &str)] = &[
 fn package_names(
     items: &[KItem],
     declared: &BTreeSet<(String, String)>,
-    types: &BTreeSet<(String, String)>,
+    types: &BTreeSet<(String, String, String)>,
     root: &Path,
 ) -> Result<BTreeSet<(String, String)>, String> {
     let mut names: BTreeSet<(String, String)> = declared.clone();
@@ -3430,7 +3600,11 @@ fn package_names(
         // (the type of an inherent item is its crate's — an impl is its type's crate's —: a type a macro makes, which
         // isn't read, is named by its members)
         if !it.owner.is_empty() && it.via.is_empty() && it.owner.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            let kotlin = types.iter().find(|(_, r)| *r == it.owner).map_or(it.owner.as_str(), |(k, _)| k.as_str());
+            // ((stage 20) the crate's own type of that name: another crate's may be named otherwise, `Interval`)
+            let kotlin = types
+                .iter()
+                .find(|(c, r, _)| *c == it.krate && *r == it.owner)
+                .map_or(it.owner.as_str(), |(_, _, k)| k.as_str());
             // (a name with KompozR's package, `dev.kompozr.vico.Fill`, is its class's: `Fill`, not `dev`)
             let kotlin =
                 kotlin.strip_prefix("dev.kompozr.").map_or(kotlin, |r| r.split_once('.').map_or(r, |(_, n)| n));

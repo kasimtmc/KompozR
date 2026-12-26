@@ -26,6 +26,12 @@
 * super Shape - ShapeEq
 * fn Stroke ddddd crates/core/kompoz-graphics/src/draw_style.rs
 * super Xyz - ColorSpace
+* fn absolute_cut_corner_shape_dp dddd crates/core/kompoz-graphics/src/shape.rs
+* fn absolute_cut_corner_shape_percent dddd crates/core/kompoz-graphics/src/shape.rs
+* fn absolute_cut_corner_shape_px dddd crates/core/kompoz-graphics/src/shape.rs
+* fn absolute_rounded_corner_shape_dp dddd crates/core/kompoz-graphics/src/shape.rs
+* fn absolute_rounded_corner_shape_percent dddd crates/core/kompoz-graphics/src/shape.rs
+* fn absolute_rounded_corner_shape_px dddd crates/core/kompoz-graphics/src/shape.rs
 * method add_group ddddddddd crates/core/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
 * method add_path rddddddddddddd crates/core/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
 * method-lambdas background 1/0:f:V1 crates/core/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
@@ -35,6 +41,9 @@
 * method copy dddd crates/core/kompoz-graphics/src/color.rs Color
 * method copy dddd crates/core/kompoz-graphics/src/constraints.rs Constraints
 * method copy dddd crates/core/kompoz-graphics/src/shape.rs CornerBasedShape
+* fn cut_corner_shape_dp dddd crates/core/kompoz-graphics/src/shape.rs
+* fn cut_corner_shape_percent dddd crates/core/kompoz-graphics/src/shape.rs
+* fn cut_corner_shape_px dddd crates/core/kompoz-graphics/src/shape.rs
 * lambdas flatten_path 3/2:place:v1 crates/core/kompoz-graphics/src/path/stroke.rs
 * method-lambdas for_each_cubic 3/2:callback:f1 crates/core/kompoz-graphics/src/material_shapes/morph.rs Morph
 * method-lambdas from_palette 4/1:palette:V1,2:tone:V1 crates/core/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColor
@@ -52,6 +61,9 @@
 * method path_async ddddddddddr crates/core/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
 * method-lambdas path_of 2/1:path_builder:f1 crates/core/kompoz-graphics/src/vector/image_vector.rs ImageVectorBuilder
 * method read_pixels rdddddd crates/core/kompoz-graphics/src/image/bitmap.rs ImageBitmap
+* fn rounded_corner_shape_dp dddd crates/core/kompoz-graphics/src/shape.rs
+* fn rounded_corner_shape_percent dddd crates/core/kompoz-graphics/src/shape.rs
+* fn rounded_corner_shape_px dddd crates/core/kompoz-graphics/src/shape.rs
 * method-lambdas second_background 1/0:f:V1 crates/core/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
 * method-lambdas shader 2/1:block:V2 crates/core/kompoz-graphics/src/brush.rs BlurRadiusSpec
 * method-lambdas shader_brush 2/0:create_shader:V1 crates/core/kompoz-graphics/src/brush.rs Brush

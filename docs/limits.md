@@ -388,6 +388,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     `i128` and `u128` have no Kotlin type: such a value keeps Rust's, and doesn't mix with `Int` and `Long` in
     arithmetic.
   - A member property's `saved { }` key is the class's simple name and the property's.
+  - (stage 20) A public field of an API struct is read as Kotlin's property, a copy of its value; it isn't
+    written (`action.enabled = false` is an error saying to make a new value): the struct is a Rust value, where
+    Kotlin would share one object.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
 
@@ -1343,7 +1346,10 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   import).
 - kompoz-lsp: (stage 20) hovers and completion show an item's documentation translated from its Rust docs by rule:
   a parameter is listed alone only where the docs give it a sentence of its own (466 parameters of KompozR's), the
-  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead);
+  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead:
+  a resolved call's overload's own, each marked with its overload where the name has several, found by translating
+  the sample under a wildcard import of the item's package, not its file's imports — a sample whose call that leaves
+  unresolved is shown for every overload);
   a default Kotlin shows other than the Rust one's translation comes from the item's `Kotlin:` doc line (882
   parameters, the foundation's lazy lists, grids and pagers among them), the others are the Rust defaults
   translated. Signature help opened after a call's completion runs in VS Code and, as Parameter Info, in RustRover

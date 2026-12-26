@@ -458,10 +458,20 @@ fn kotlin_set(attrs: &[Attribute]) -> bool {
 }
 
 /// A `#[derive(KotlinProperties)]` struct's `pub` named fields as Kotlin properties, read by reference; a
-/// `#[kotlin(set)]` one (or every one, the struct's) written through its setter ([`flags::SETTER`]).
+/// `#[kotlin(set)]` one (or every one, the struct's) written through its setter ([`flags::SETTER`]). (stage 20) Another
+/// struct's visible named fields are properties read as the fields themselves ([`flags::FIELD`]).
 fn properties(s: &syn::ItemStruct, owner: &str, module: &str, out: &mut Vec<RustItem>) {
     let Fields::Named(fields) = &s.fields else { return };
     if !derives(s, "KotlinProperties") {
+        for f in fields.named.iter().filter(|f| visible(&f.vis)) {
+            let Some(ident) = &f.ident else { continue };
+            let name = unraw(ident);
+            let mut it = base(&camel(&name), &name, Kind::Property, owner, module);
+            it.receiver = Receiver::Ref;
+            it.ret = text(f.ty.to_token_stream());
+            it.flags |= flags::FIELD;
+            out.push(it);
+        }
         return;
     }
     let all_set = kotlin_set(&s.attrs);
@@ -835,7 +845,11 @@ mod tests {
         let t = find(&items, "Place", "title", Kind::Property);
         assert_eq!((t.kotlin.as_str(), t.ret.as_str(), t.receiver), ("title", "String", Receiver::Ref));
         assert_eq!(find(&items, "Place", "visit_count", Kind::Property).kotlin, "visitCount");
-        assert!(!items.iter().any(|i| i.rust == "secret" || i.owner == "Plain" && i.kind == Kind::Property));
+        assert!(!items.iter().any(|i| i.rust == "secret"));
+        // ((stage 20) a struct without getters: its visible fields read as themselves)
+        let x = find(&items, "Plain", "x", Kind::Property);
+        assert_eq!((x.ret.as_str(), x.flags & flags::FIELD), ("i32", flags::FIELD));
+        assert_eq!(find(&items, "Place", "title", Kind::Property).flags & flags::FIELD, 0);
         find(&items, "Plain", "Plain", Kind::Value);
         assert_eq!(find(&items, "Place", "EMPTY", Kind::Constant).ret, "Place");
         assert_eq!(find(&items, "Place", "new", Kind::Function).ret, "Self");
