@@ -234,6 +234,20 @@ impl KtToString for std::borrow::Cow<'_, str> {
 }
 
 /// Kotlin's `Unit`.
+/// Java's `File.toString()` / `Path.toString()`: the path as it is written (a path that isn't UTF-8 with its
+/// unreadable bytes replaced).
+impl KtToString for std::path::Path {
+    fn kt_write(&self, out: &mut String) {
+        out.push_str(&self.to_string_lossy());
+    }
+}
+
+impl KtToString for std::path::PathBuf {
+    fn kt_write(&self, out: &mut String) {
+        self.as_path().kt_write(out);
+    }
+}
+
 impl KtToString for () {
     fn kt_write(&self, out: &mut String) {
         out.push_str("kotlin.Unit");

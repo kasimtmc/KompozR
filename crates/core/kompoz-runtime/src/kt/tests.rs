@@ -66,6 +66,10 @@ fn templates_nulls_and_collections() {
     assert_eq!(template!(("x", 1)), "(x, 1)");
     assert_eq!(template!((1, 2.0f32, 'c')), "(1, 2.0, c)");
     assert_eq!(template!(Vec::<i32>::new()), "[]");
+    // (a path as Java's File/Path writes it, alone and in a list)
+    let path = std::path::PathBuf::from("/tmp/a b.txt");
+    assert_eq!(template!("from ", path), "from /tmp/a b.txt");
+    assert_eq!(template!(vec![path.clone()]), "[/tmp/a b.txt]");
     // (a Display type of another crate: its Display, in a template; in a list through KtDisplay)
     struct Other;
     impl std::fmt::Display for Other {
