@@ -243,7 +243,9 @@ impl FileType {
             "text" if sub.starts_with("x-") || sub.starts_with("vnd.") => FileType::Code,
             "text" if matches!(sub, "html" | "css" | "javascript" | "rust" | "jsx" | "xml") => FileType::Code,
             "text" => FileType::Text,
-            "application" if has("wordprocessingml") || has("ms-word") || has("opendocument.text") => FileType::Document,
+            "application" if has("wordprocessingml") || has("ms-word") || has("opendocument.text") => {
+                FileType::Document
+            }
             "application" if has("spreadsheetml") || has("ms-excel") || has("opendocument.spreadsheet") => {
                 FileType::Spreadsheet
             }

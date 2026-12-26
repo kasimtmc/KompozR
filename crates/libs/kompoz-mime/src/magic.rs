@@ -49,8 +49,7 @@ fn binary(b: &[u8]) -> Option<&'static str> {
     if starts(b"II*\0") || starts(b"MM\0*") {
         return Some(if at(b, 8, b"CR") { "image/x-canon-cr2" } else { "image/tiff" });
     }
-    if starts(b"BM") && b.len() >= 18 && matches!(b[14], 12 | 40 | 52 | 56 | 64 | 108 | 124) && b[15..18] == [0, 0, 0]
-    {
+    if starts(b"BM") && b.len() >= 18 && matches!(b[14], 12 | 40 | 52 | 56 | 64 | 108 | 124) && b[15..18] == [0, 0, 0] {
         return Some("image/bmp");
     }
     if (starts(b"\0\0\x01\0") || starts(b"\0\0\x02\0")) && b.len() >= 6 && b[4] > 0 && b[5] == 0 {
@@ -168,7 +167,11 @@ fn binary(b: &[u8]) -> Option<&'static str> {
         return Some("application/x-rpm");
     }
     if starts(b"!<arch>\n") {
-        return Some(if at(b, 8, b"debian-binary") { "application/vnd.debian.binary-package" } else { "application/x-archive" });
+        return Some(if at(b, 8, b"debian-binary") {
+            "application/vnd.debian.binary-package"
+        } else {
+            "application/x-archive"
+        });
     }
     if starts(b"070701") || starts(b"070702") || starts(b"070707") {
         return Some("application/x-cpio");
@@ -182,7 +185,8 @@ fn binary(b: &[u8]) -> Option<&'static str> {
     // ---- executables, code
     if starts(b"\x7fELF") {
         let le = b.get(5) == Some(&1);
-        let kind = b.get(16..18).map(|t| if le { u16::from_le_bytes([t[0], t[1]]) } else { u16::from_be_bytes([t[0], t[1]]) });
+        let kind =
+            b.get(16..18).map(|t| if le { u16::from_le_bytes([t[0], t[1]]) } else { u16::from_be_bytes([t[0], t[1]]) });
         return Some(match kind {
             Some(2) => "application/x-executable",
             Some(3) => "application/x-sharedlib",
@@ -199,7 +203,11 @@ fn binary(b: &[u8]) -> Option<&'static str> {
     }
     if starts(b"\xca\xfe\xba\xbe") {
         // (a universal Mach-O binary counts its architectures, a few; a class file has its version there, 45 on)
-        return Some(if u32_be(b, 4).is_some_and(|n| n < 30) { "application/x-mach-binary" } else { "application/java-vm" });
+        return Some(if u32_be(b, 4).is_some_and(|n| n < 30) {
+            "application/x-mach-binary"
+        } else {
+            "application/java-vm"
+        });
     }
     if starts(b"\0asm") {
         return Some("application/wasm");
@@ -248,8 +256,9 @@ fn weak(b: &[u8]) -> Option<&'static str> {
 fn iso_media(b: &[u8]) -> &'static str {
     let major = &b[8..12];
     let size = (u32_be(b, 0).unwrap_or(0) as usize).clamp(16, b.len().max(16));
-    let compatible: Vec<&[u8]> = b.get(16..size.min(b.len())).map_or(Vec::new(), |c| c.chunks_exact(4).collect());
-    let has = |brand: &[u8]| major == brand || compatible.contains(&brand);
+    let compatible: Vec<&[u8; 4]> =
+        b.get(16..size.min(b.len())).map_or(Vec::new(), |c| c.as_chunks::<4>().0.iter().collect());
+    let has = |brand: &[u8; 4]| major == brand || compatible.contains(&brand);
     if has(b"avif") || has(b"avis") {
         return "image/avif";
     }
@@ -358,7 +367,8 @@ fn text(b: &[u8]) -> Option<&'static str> {
     if lower.starts_with(b"<!doctype html") || lower.starts_with(b"<html") || lower.starts_with(b"<head") {
         return Some("text/html");
     }
-    if lower.starts_with(b"<svg") || (lower.starts_with(b"<?xml") || lower.starts_with(b"<!doctype svg")) && contains(&lower, b"<svg")
+    if lower.starts_with(b"<svg")
+        || (lower.starts_with(b"<?xml") || lower.starts_with(b"<!doctype svg")) && contains(&lower, b"<svg")
     {
         return Some("image/svg+xml");
     }

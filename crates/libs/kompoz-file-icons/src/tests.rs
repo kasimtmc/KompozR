@@ -74,13 +74,8 @@ fn every_kind_has_an_icon_in_every_theme() {
     assert_eq!(FileType::entries().len(), 24);
     assert_eq!(FileType::default(), Unknown);
     for kind in FileType::entries() {
-        let icons = [
-            kind.filled_icon(),
-            kind.outlined_icon(),
-            kind.rounded_icon(),
-            kind.sharp_icon(),
-            kind.two_tone_icon(),
-        ];
+        let icons =
+            [kind.filled_icon(), kind.outlined_icon(), kind.rounded_icon(), kind.sharp_icon(), kind.two_tone_icon()];
         for icon in &icons {
             assert!(icon.default_width().0 > 0.0, "{kind:?}");
         }
@@ -93,6 +88,7 @@ fn every_kind_has_an_icon_in_every_theme() {
     assert_eq!(Email.sharp_icon(), Icons::Sharp::Email());
     assert_eq!(Apk.two_tone_icon(), Icons::TwoTone::Android());
     // (every kind's own icon)
-    let names: std::collections::HashSet<String> = FileType::entries().iter().map(|k| k.filled_icon().name().to_string()).collect();
+    let names: std::collections::HashSet<String> =
+        FileType::entries().iter().map(|k| k.filled_icon().name().to_string()).collect();
     assert_eq!(names.len(), FileType::entries().len());
 }

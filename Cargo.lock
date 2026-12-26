@@ -1857,6 +1857,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-textviewer"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-text",
+ "kompoz-ui",
+]
+
+[[package]]
 name = "kompoz-theora"
 version = "0.4.0"
 

@@ -90,7 +90,8 @@ impl MimeTypeMap {
         let url = url.split('#').next().unwrap_or("");
         let url = url.split('?').next().unwrap_or("");
         let name = url.rsplit('/').next().unwrap_or("");
-        let ok = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-' | '(' | ')' | '%' | '~' | '+' | '!');
+        let ok =
+            |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-' | '(' | ')' | '%' | '~' | '+' | '!');
         if name.is_empty() || !name.chars().all(ok) {
             return String::new();
         }

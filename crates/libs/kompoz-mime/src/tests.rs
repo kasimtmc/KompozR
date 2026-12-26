@@ -130,7 +130,10 @@ fn types_by_magic_numbers() {
     mz.resize(128, 0);
     assert_eq!(g(&mz), Some("application/x-msdownload"));
     // (a text beginning so is text)
-    assert_eq!(g(b"MZ is a name, and this is a line of text long enough to be read as a program's header if it were"), Some("text/plain"));
+    assert_eq!(
+        g(b"MZ is a name, and this is a line of text long enough to be read as a program's header if it were"),
+        Some("text/plain")
+    );
     assert_eq!(g(b"true and false are words and this text goes on"), Some("text/plain"));
     assert_eq!(g(&[0u8, 1, 2, 3, 0, 0, 7, 9]), None);
     assert_eq!(g(b""), None);
@@ -139,7 +142,10 @@ fn types_by_magic_numbers() {
 #[test]
 fn zips_told_apart() {
     let g = guess_content_type_from_bytes;
-    assert_eq!(g(&zip_of(&[("mimetype", b"application/epub+zip"), ("META-INF/container.xml", b"<x/>")])), Some("application/epub+zip"));
+    assert_eq!(
+        g(&zip_of(&[("mimetype", b"application/epub+zip"), ("META-INF/container.xml", b"<x/>")])),
+        Some("application/epub+zip")
+    );
     assert_eq!(
         g(&zip_of(&[("mimetype", b"application/vnd.oasis.opendocument.text"), ("content.xml", b"<x/>")])),
         Some("application/vnd.oasis.opendocument.text")
@@ -156,8 +162,14 @@ fn zips_told_apart() {
         g(&zip_of(&[("[Content_Types].xml", b"<x/>"), ("ppt/presentation.xml", b"<x/>")])),
         Some("application/vnd.openxmlformats-officedocument.presentationml.presentation")
     );
-    assert_eq!(g(&zip_of(&[("AndroidManifest.xml", b"\x03\0"), ("classes.dex", b"dex\n")])), Some("application/vnd.android.package-archive"));
-    assert_eq!(g(&zip_of(&[("META-INF/", b""), ("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0")])), Some("application/java-archive"));
+    assert_eq!(
+        g(&zip_of(&[("AndroidManifest.xml", b"\x03\0"), ("classes.dex", b"dex\n")])),
+        Some("application/vnd.android.package-archive")
+    );
+    assert_eq!(
+        g(&zip_of(&[("META-INF/", b""), ("META-INF/MANIFEST.MF", b"Manifest-Version: 1.0")])),
+        Some("application/java-archive")
+    );
     assert_eq!(g(&zip_of(&[("notes.txt", b"hello")])), Some("application/zip"));
 }
 

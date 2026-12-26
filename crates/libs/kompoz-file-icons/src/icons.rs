@@ -13,8 +13,8 @@ use kompoz_material_icons_core::ImageVector;
 /// A kind's icon in a theme (`$theme`: the extended set's module of it).
 macro_rules! icon {
     ($kind:expr, $theme:ident) => {{
-        use kompoz_material_icons_extended::Icons::$theme as I;
         use kompoz_material_icons_extended::Icons::AutoMirrored::$theme as M;
+        use kompoz_material_icons_extended::Icons::$theme as I;
         match $kind {
             FileType::Folder => I::Folder(),
             FileType::Image => I::Image(),
