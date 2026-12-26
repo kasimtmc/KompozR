@@ -26,6 +26,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   library), found with MinGW-w64's `g++` for the target or the `CXX` cc-rs reads. The program imports no
   `libstdc++-6.dll`, which `kompoz windows-dist` refuses to ship without. Tried with a C++ dependency (exceptions,
   `std::thread`): its imports before and after, and the program run under Wine.
+- The JetBrains plugin: Settings, Tools, KompozR applied with another server path, arguments or shadow bridge
+  restarts the open projects' servers for their open files (stopped, then started as a load starts them); only the
+  kompoz tool's path changed, nothing restarts.
 
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Settings, Tools, KompozR applied with another server (its path, its arguments, the shadow bridge or its
+  rust-analyzer) restarts the servers of the open projects cleanly: each project's clients stopped, then started
+  again for its open files as a load starts them, those outside the project's content too (a nested checkout's),
+  which the platform's own restart left without a server. Applied with only the kompoz tool's path changed, the
+  servers keep running.
 - A hover shows an API item as Android Studio does: its declaration with Kotlin's defaults
   (`contentPadding: PaddingValues = PaddingValues(0.dp)`, `state: LazyListState = rememberLazyListState()`), its
   description and its parameters' in Kotlin's names, its import, and `Rust: path` last; completion's documentation
