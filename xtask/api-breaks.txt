@@ -52,3 +52,13 @@ changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same
 changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
 changed kompoz_runtime::structural_equality_policy not a break: made a `const fn` (stage 20), callable as before and now in a `static` too (a local made with a policy)
 changed kompoz_runtime::never_equal_policy the same: a `const fn` (stage 20)
+changed **::Painter::on_draw Compose's Painter (stage 20): `onDraw` takes the DrawScope alone; the alpha, color filter and layout direction reach a painter through its `apply_*` hooks, as Compose's `applyAlpha`/`applyColorFilter`/`applyLayoutDirection`
+removed **::Painter::applies_alpha the same: Compose's `applyAlpha` hook (`apply_alpha`, returning whether the painter took it) in its place
+removed **::Painter::applies_color_filter the same: Compose's `applyColorFilter` hook (`apply_color_filter`)
+removed **::Painter::as_any the same: `as_any` is on `dyn Painter` itself, not a method each painter writes
+changed **::*Painter the same: a painter keeps what its hooks were given (a private `AppliedPaint` field), as Compose's painters do
+any **::*Painter::impl* the same: what a painter's hooks were given is kept in cells, as Compose's painters keep it in fields, so a painter is neither Sync nor Freeze (ColorPainter neither Copy nor RefUnwindSafe); KompozR draws on the UI thread
+changed **::Modifier::drop_shadow ui.graphics.shadow's Shadow (stage 20): `dropShadow` takes a `ShapeShadow` (Kotlin's `Shadow(radius: Dp, …)`, sizes in dp), not text's Shadow (in pixels)
+changed **::Modifier::inner_shadow the same: `innerShadow` takes a `ShapeShadow`
+changed **::ShadowScope::* the same: a style's `dropShadow`/`innerShadow` take ShapeShadows
+changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20): a private identity field, compared by pointer as Kotlin compares the one object
