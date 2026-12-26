@@ -378,6 +378,8 @@ impl MutablePreferences {
     }
 
     /// `pair`'s value set (Kotlin's `prefs += key to value`).
+    ///
+    /// Kotlin: `plusAssign(pair: Preferences.Pair<*>)`
     pub fn plus_assign_pair(&mut self, pair: PreferencesPair) {
         self.put(&pair.name, pair.value);
     }
@@ -478,8 +480,8 @@ impl DataStore<Preferences> {
     /// The preferences changed by `transform` as one transaction (DataStore's `edit`): `transform` given them as
     /// [`MutablePreferences`], what it leaves written atomically (nothing written if it changed nothing); the
     /// preferences given here once durable. Serialized with every other change of the store, as
-    /// [`update_data`](DataStore::update_data) (whose transform may suspend: `edit`'s twin below takes a suspending
-    /// one).
+    /// [`update_data`](DataStore::update_data) (whose transform may suspend). A failure throws, as Kotlin's (see
+    /// `update_data`); [`try_edit`](DataStore::try_edit) gives it as an error.
     ///
     /// ```text
     /// dataStore.edit { settings ->
@@ -489,8 +491,20 @@ impl DataStore<Preferences> {
     /// ```
     ///
     /// Kotlin: `edit(transform: suspend (MutablePreferences) -> Unit): Preferences`
-    pub async fn edit(&self, transform: impl FnOnce(&mut MutablePreferences)) -> Result<Preferences, DataStoreError> {
-        self.update_data(move |prefs| {
+    pub async fn edit(&self, transform: impl FnOnce(&mut MutablePreferences)) -> Preferences {
+        match self.try_edit(transform).await {
+            Ok(prefs) => prefs,
+            Err(e) => e.throw(),
+        }
+    }
+
+    /// [`edit`](DataStore::edit), its failure given as an error (as
+    /// [`try_update_data`](DataStore::try_update_data)'s).
+    pub async fn try_edit(
+        &self,
+        transform: impl FnOnce(&mut MutablePreferences),
+    ) -> Result<Preferences, DataStoreError> {
+        self.try_update_data(move |prefs| {
             let mut mutable = prefs.to_mutable_preferences();
             transform(&mut mutable);
             std::future::ready(Preferences::from(mutable))
@@ -501,10 +515,7 @@ impl DataStore<Preferences> {
     /// [`edit`](DataStore::edit) of a transform that suspends (the Kotlin syntax's, where `edit`'s lambda calls a
     /// suspending function).
     #[doc(hidden)]
-    pub async fn edit_async(
-        &self,
-        transform: impl AsyncFnOnce(&mut MutablePreferences),
-    ) -> Result<Preferences, DataStoreError> {
+    pub async fn edit_async(&self, transform: impl AsyncFnOnce(&mut MutablePreferences)) -> Preferences {
         self.update_data(move |prefs| async move {
             let mut mutable = prefs.to_mutable_preferences();
             transform(&mut mutable).await;

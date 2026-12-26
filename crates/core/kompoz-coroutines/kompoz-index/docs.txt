@@ -42,6 +42,7 @@ doc	background		background_work_in_flight	How much background work is running or
 doc	channel	Channel	cancel	Closed, and what is in it dropped: waiting senders hear false, receivers get nothing.
 doc	executor	CoroutineScope	cancel	Cancels everything launched here; nothing launched afterwards runs.
 doc	executor		cancel_current	Cancels the coroutine running now and never gives a value: what Kotlin's `throw CancellationException()` does where nothing catches it (the coroutine ends there, its destructors run; awaited by `coroutineScope`, the awaiting coroutine is cancelled too).
+doc	flow	Flow	catch	(stage 20) The values, and where the flow above throws (a panic: Kotlin's exception), `action` run with the exception in its place, emitting what it wants to the collector it is given (kotlinx's `catch { e -> emit(…) }`: Jetpack DataStore's `data.catch { if (it is IOException) emit(emptyPreferences()) else throw it }`). What the collector below throws isn't caught (kotlinx's exception transparency): it goes on as it was thrown. A cancellation isn't an exception (the coroutine's future is dropped): it isn't caught either.
 doc	scope		catch_cancellation	Runs `block` as `coroutineScope` does, catching its own cancellation (Kotlin's `try { … } catch (e: CancellationException)` around suspending code): `Err(Cancelled)` when the block was cancelled from inside — a non-suspending call under it "threw" by cancelling `currentJob`, as a fling's `scrollBy` throws when its node left — while the coroutine awaiting this goes on. Cancelled from outside, the awaiting coroutine is dropped with it, as a Kotlin catch would rethrow at its next suspension.
 doc	channel	ProducerScope	channel	The channel it sends to (Kotlin's `channel`).
 doc	channel	Channel	close	No more sends; what is in it is still received. False if it was closed already.
@@ -74,6 +75,8 @@ doc	flow	FlowCollector	emit	Hands `value` to the collector; done once it took it
 doc	flow		empty_flow	A flow of nothing (Kotlin's emptyFlow).
 doc	channel	ChannelResult	failure	A failure (Kotlin's `ChannelResult.failure()`).
 doc	flow	Flow	filter	The values `keep` says yes to.
+doc	flow	Flow	first	(stage 20) Its first value; then the producer is stopped (kotlinx's terminal `first()`: what Jetpack DataStore's `data.first()` reads one snapshot with). A flow that ends without one throws Kotlin's `NoSuchElementException: Expected at least one element.`
+doc	flow	Flow	first_or_null	(stage 20) Its first value, none if it ends without one; then the producer is stopped (kotlinx's `firstOrNull()`).
 doc	flow	Flow	flat_map_latest	For each value the flow `transform` makes of it, collected until the next value comes (the one before cancelled).
 doc	flow		flow	A flow made by a coroutine: `flow(|emit| async move { emit.emit(1).await; })`.
 doc	flow		flow_of	A flow of these values (Kotlin's flowOf).

@@ -27,8 +27,6 @@ use std::io::{Read, Write};
 pub const PREFERENCES_FILE_EXTENSION: &str = "preferences_pb";
 
 /// The format of a preferences store's file (DataStore's `PreferencesSerializer`): DataStore's protocol buffer.
-///
-/// Kotlin: `PreferencesSerializer`
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct PreferencesSerializer;
 

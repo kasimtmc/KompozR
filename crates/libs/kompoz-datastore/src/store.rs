@@ -173,13 +173,27 @@ impl<T: Clone + PartialEq + Send + Sync + 'static> DataStore<T> {
     /// The data changed by `transform` as one transaction (DataStore's `updateData`): the data now read (from the
     /// file, if it wasn't yet), `transform` run with it in this coroutine (it may suspend), its result written to
     /// the file — atomically, on a worker thread — unless it is equal to the data, then given here once it is
-    /// durable (and the data flow has it). Transactions are serialized: one waits for those before it. A failed
-    /// write leaves the data as it was ([`DataStoreError::Io`]); a panic of the transform (Kotlin's exception)
-    /// aborts the transaction and goes on to the caller. Calling it inside its own transform is an
-    /// [`IllegalState`](DataStoreError::IllegalState) error (a deadlock otherwise), as DataStore's.
+    /// durable (and the data flow has it). Transactions are serialized: one waits for those before it.
+    ///
+    /// A failure throws, as Kotlin's (a panic, the Kotlin exception — `IOException`, `CorruptionException`,
+    /// `IllegalStateException` —, its object the [`DataStoreError`]); [`try_update_data`](DataStore::try_update_data)
+    /// gives it as an error instead. A failed write leaves the data as it was; a panic of the transform (Kotlin's
+    /// exception) aborts the transaction and goes on to the caller.
     ///
     /// Kotlin: `updateData(transform: suspend (t: T) -> T): T`
-    pub async fn update_data<Fut: Future<Output = T>>(
+    pub async fn update_data<Fut: Future<Output = T>>(&self, transform: impl FnOnce(T) -> Fut) -> T {
+        match self.try_update_data(transform).await {
+            Ok(data) => data,
+            Err(e) => e.throw(),
+        }
+    }
+
+    /// [`update_data`](DataStore::update_data), its failure given as an error: [`DataStoreError::Io`] (the file
+    /// couldn't be read or written: the data is as it was), [`Corruption`](DataStoreError::Corruption) (the file
+    /// can't be read by the serializer, and the store has no corruption handler), or
+    /// [`IllegalState`](DataStoreError::IllegalState) (a second store active on the file; a call inside its own
+    /// transform, a deadlock otherwise, as DataStore's).
+    pub async fn try_update_data<Fut: Future<Output = T>>(
         &self,
         transform: impl FnOnce(T) -> Fut,
     ) -> Result<T, DataStoreError> {

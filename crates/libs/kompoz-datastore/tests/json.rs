@@ -55,7 +55,7 @@ fn structures_are_kept_as_json() {
     {
         let places = store(&file, None);
         assert_eq!(block_on(places.data().first()), Places::default());
-        block_on(places.update_data(|mut p| async move {
+        block_on(places.try_update_data(|mut p| async move {
             p.bookmarks.push("/home/ş".into());
             p
         }))
@@ -71,7 +71,7 @@ fn what_isnt_its_json_is_a_corruption() {
     let dir = folder("corrupt");
     let file = dir.join("places.json");
     std::fs::write(&file, "{not json").unwrap();
-    let e = block_on(store(&file, None).update_data(|p| async move { p })).unwrap_err();
+    let e = block_on(store(&file, None).try_update_data(|p| async move { p })).unwrap_err();
     assert!(e.is_corruption(), "{e}");
     let handler = ReplaceFileCorruptionHandler::new(|_: &CorruptionException| Places {
         bookmarks: vec!["/".into()],

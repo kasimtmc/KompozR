@@ -22,6 +22,7 @@ kompoz-coroutines/coroutines kompozable Text r crates/core/kompoz-runtime/tests/
 * method async dr crates/core/kompoz-coroutines/src/executor.rs CoroutineScope
 * method-lambdas async 2/1:coroutine:A crates/core/kompoz-coroutines/src/executor.rs CoroutineScope
 * method-lambdas await_dispose 1/0:on_dispose:F0 crates/core/kompoz-coroutines/src/compose.rs ProduceStateScope
+* method-lambdas catch 1/0:action:S2 crates/core/kompoz-coroutines/src/flow.rs Flow
 * lambdas catch_cancellation 1/0:block:s1 crates/core/kompoz-coroutines/src/scope.rs
 * method-lambdas collect 1/0:on_value:F1 crates/core/kompoz-coroutines/src/flow.rs Flow
 * method-lambdas collect 1/0:on_value:F1 crates/core/kompoz-coroutines/src/hot.rs AsFlow

@@ -104,14 +104,14 @@ fn preferences_are_kept_in_the_file_and_read_back() {
         let store = preferences_store(&file);
         assert!(data(&store).is_empty());
         assert!(!file.exists(), "a read writes nothing");
-        let edited = block_on(store.edit(|p| {
+        let edited = block_on(store.try_edit(|p| {
             p.set(&dark, true);
             p.set(&columns, 4);
         }))
         .unwrap();
         assert_eq!(edited.get(&columns), Some(4));
         let (c, r) = (columns.clone(), recent.clone());
-        let after = block_on(store.update_data(|p| async move {
+        let after = block_on(store.try_update_data(|p| async move {
             let mut m = p.to_mutable_preferences();
             m.set(&r, ["/a".to_string()].into_iter().collect());
             m.remove(&c);
@@ -145,9 +145,9 @@ fn a_file_androidx_datastore_wrote_is_read_and_changed() {
     assert_eq!(prefs.get(&float_preferences_key("zoom")), Some(1.25));
     assert_eq!(prefs.get(&byte_array_preferences_key("token")), Some(vec![0, 1, 0xfe, 0xff]));
     // An unchanged edit writes nothing; a change of the last entry keeps the bytes before it.
-    block_on(store.edit(|p| p.set(&int_preferences_key("grid_columns"), 4))).unwrap();
+    block_on(store.try_edit(|p| p.set(&int_preferences_key("grid_columns"), 4))).unwrap();
     assert_eq!(std::fs::read(&file).unwrap(), DATASTORE_WRITTEN);
-    block_on(store.edit(|p| p.set(&byte_array_preferences_key("token"), vec![7]))).unwrap();
+    block_on(store.try_edit(|p| p.set(&byte_array_preferences_key("token"), vec![7]))).unwrap();
     let bytes = std::fs::read(&file).unwrap();
     let kept = DATASTORE_WRITTEN.len() - 17;
     assert_eq!(bytes[..kept], DATASTORE_WRITTEN[..kept]);
@@ -159,9 +159,9 @@ fn a_file_has_one_store() {
     let dir = folder("one");
     let file = dir.join("one.preferences_pb");
     let first = preferences_store(&file);
-    block_on(first.edit(|p| p.set(&int_preferences_key("n"), 1))).unwrap();
+    block_on(first.try_edit(|p| p.set(&int_preferences_key("n"), 1))).unwrap();
     let second = preferences_store(&dir.join(".").join("one.preferences_pb"));
-    let e = block_on(second.edit(|p| p.set(&int_preferences_key("n"), 2))).unwrap_err();
+    let e = block_on(second.try_edit(|p| p.set(&int_preferences_key("n"), 2))).unwrap_err();
     assert!(matches!(e, DataStoreError::IllegalState(_)), "{e}");
     assert!(e.to_string().contains("There are multiple DataStores active for the same file"), "{e}");
     let t = thrown(|| data(&second));
@@ -172,7 +172,7 @@ fn a_file_has_one_store() {
     assert_eq!(data(&third).get(&int_preferences_key("n")), Some(1));
     // A clone is the same store, not a second one.
     let clone = third.clone();
-    block_on(clone.edit(|p| p.set(&int_preferences_key("n"), 3))).unwrap();
+    block_on(clone.try_edit(|p| p.set(&int_preferences_key("n"), 3))).unwrap();
     assert_eq!(data(&third).get(&int_preferences_key("n")), Some(3));
 }
 
@@ -187,7 +187,7 @@ fn concurrent_edits_are_serialized() {
             let (store, count) = (store.clone(), count.clone());
             std::thread::spawn(move || {
                 for _ in 0..20 {
-                    block_on(store.edit(|p| p.set(&count, p.get(&count).unwrap_or(0) + 1))).unwrap();
+                    block_on(store.try_edit(|p| p.set(&count, p.get(&count).unwrap_or(0) + 1))).unwrap();
                 }
             })
         })
@@ -206,8 +206,7 @@ fn concurrent_edits_are_serialized() {
                             p.set(&count, n + 1);
                             inside.fetch_sub(1, Ordering::SeqCst);
                         })
-                        .await
-                        .unwrap();
+                        .await;
                 })
             })
             .collect()
@@ -226,18 +225,18 @@ fn transactions_write_only_changes() {
     let dir = folder("unchanged");
     let file = dir.join("u.preferences_pb");
     let store = preferences_store(&file);
-    block_on(store.edit(|_| {})).unwrap();
+    block_on(store.try_edit(|_| {})).unwrap();
     assert!(!file.exists());
     let inner = store.clone();
-    let nested = block_on(store.update_data(|p| async move {
-        let e = inner.edit(|_| {}).await.unwrap_err();
+    let nested = block_on(store.try_update_data(|p| async move {
+        let e = inner.try_edit(|_| {}).await.unwrap_err();
         assert!(e.to_string().starts_with("Calling updateData inside updateData"), "{e}");
         p
     }));
     assert!(nested.is_ok());
-    let t = thrown(|| block_on(store.edit(|_| panic!("a transform's failure (expected in this test)"))));
+    let t = thrown(|| block_on(store.try_edit(|_| panic!("a transform's failure (expected in this test)"))));
     assert!(t.message().unwrap_or_default().contains("expected in this test"));
-    block_on(store.edit(|p| p.set(&int_preferences_key("after"), 1))).unwrap();
+    block_on(store.try_edit(|p| p.set(&int_preferences_key("after"), 1))).unwrap();
     assert!(file.exists());
 }
 
@@ -249,10 +248,16 @@ fn corrupted_files_fail_or_are_replaced() {
     std::fs::write(&file, [0x0a, 0x05, 0x0a]).unwrap();
     {
         let store = preferences_store(&file);
-        let e = block_on(store.edit(|p| p.set(&int_preferences_key("n"), 1))).unwrap_err();
+        let e = block_on(store.try_edit(|p| p.set(&int_preferences_key("n"), 1))).unwrap_err();
         assert!(e.is_corruption() && e.is_io_exception(), "{e}");
         let t = thrown(|| data(&store));
         assert!(t.is_a("CorruptionException") && t.is_a("IOException"), "{}", t.class_name());
+        // (Kotlin's edit and updateData throw it)
+        let t = thrown(|| block_on(store.edit(|p| p.set(&int_preferences_key("n"), 1))));
+        assert!(t.is_a("CorruptionException"), "{}", t.class_name());
+        assert!(matches!(t.downcast::<DataStoreError>(), Some(DataStoreError::Corruption(_))));
+        let t = thrown(|| block_on(store.update_data(|p| async move { p })));
+        assert!(t.is_a("IOException"), "{}", t.class_name());
         // A flow's catch { } takes it.
         let previous = std::panic::take_hook();
         std::panic::set_hook(Box::new(|_| {}));
@@ -314,7 +319,7 @@ fn migrations_run_before_the_first_read() {
         let prefs = data(&store);
         assert_eq!(prefs.get(&string_preferences_key("view")).as_deref(), Some("grid"));
         assert_eq!(cleaned.load(Ordering::SeqCst), 1);
-        block_on(store.edit(|p| p.set(&string_preferences_key("view"), "list".into()))).unwrap();
+        block_on(store.try_edit(|p| p.set(&string_preferences_key("view"), "list".into()))).unwrap();
         assert_eq!(cleaned.load(Ordering::SeqCst), 1);
     }
     let store = make(&cleaned);
@@ -327,12 +332,12 @@ fn failed_writes_leave_the_data() {
     let dir = folder("failed");
     std::fs::write(dir.join("blocker"), b"a file").unwrap();
     let store = preferences_store(&dir.join("blocker").join("s.preferences_pb"));
-    let e = block_on(store.edit(|p| p.set(&int_preferences_key("n"), 1))).unwrap_err();
+    let e = block_on(store.try_edit(|p| p.set(&int_preferences_key("n"), 1))).unwrap_err();
     assert!(matches!(e, DataStoreError::Io { .. }), "{e}");
     assert!(data(&store).is_empty());
     // The preferences factory's file needs its extension.
     let wrong = preferences_store(&dir.join("settings.json"));
-    let e = block_on(wrong.edit(|_| {})).unwrap_err();
+    let e = block_on(wrong.try_edit(|_| {})).unwrap_err();
     assert!(e.to_string().contains("does not match required extension"), "{e}");
 }
 
@@ -351,7 +356,7 @@ fn the_data_flow_follows_the_writes() {
         let (st, key) = (store.clone(), n.clone());
         let writer = scope.launch(async move {
             for v in [1, 1, 2, 3] {
-                st.edit(|p| p.set(&key, v)).await.unwrap();
+                st.try_edit(|p| p.set(&key, v)).await.unwrap();
                 kompoz_coroutines::with_background(|| std::thread::sleep(Duration::from_millis(5))).await;
             }
         });
@@ -395,7 +400,7 @@ fn a_composition_collects_the_data_as_state() {
     };
     settle(&|| shown.borrow().last() == Some(&5));
     assert_eq!(shown.borrow()[0], 0);
-    block_on(store.edit(|p| p.set(&n, 6))).unwrap();
+    block_on(store.try_edit(|p| p.set(&n, 6))).unwrap();
     settle(&|| shown.borrow().last() == Some(&6));
 }
 
@@ -427,7 +432,7 @@ fn typed_stores_use_their_serializer() {
     let f = file.clone();
     let store = DataStoreFactory::create(Text, None, Vec::new(), move || f.clone());
     assert_eq!(data(&store), "default");
-    let v = block_on(store.update_data(|s| async move { format!("{s}, edited") })).unwrap();
+    let v = block_on(store.try_update_data(|s| async move { format!("{s}, edited") })).unwrap();
     assert_eq!(v, "default, edited");
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "default, edited");
     drop(store);
