@@ -757,7 +757,7 @@ fn cargo_metadata_in(
     manifest: &Path,
     args: &[&str],
     home: Option<&Path>,
-) -> Result<json::Value, String> {
+) -> Result<json::Json, String> {
     let what = format!("cargo metadata {}", args.join(" "));
     let mut cargo = cargo(home);
     if let Some(dir) = dir {
@@ -1366,7 +1366,7 @@ pub fn locked(dir: &Path, names: &[&str]) -> Result<Vec<LockedPackage>, String> 
 /// `Cargo.lock` has it, read without the network and without writing anything (a lock file that isn't there, or
 /// isn't what the manifests ask any longer, is an error: cargo's, as it says it). Cargo runs in the manifest's
 /// folder, with the configuration the package is built with (its source replacements, its registries).
-pub fn locked_metadata(manifest: &Path) -> Result<json::Value, String> {
+pub fn locked_metadata(manifest: &Path) -> Result<json::Json, String> {
     cargo_metadata_in(manifest.parent().filter(|d| d.is_dir()), manifest, &["--locked"], cargo_home().as_deref())
 }
 

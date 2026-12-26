@@ -18,7 +18,7 @@
 //! The output is formatted by rustfmt with the workspace's settings (what `cargo fmt` would leave as it is).
 //! `--check` generates elsewhere and fails if what is committed differs (CI).
 
-use crate::xml::{self, Element};
+use kompoz_api_index::xml::{self, Element};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;

@@ -5,6 +5,58 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The language server's shutdown; the tools' gaps (stage 20)
+
+- kompoz-lsp answers `shutdown` at once (it no longer waits for the shadow project's worker or for rust-analyzer's
+  answer), refuses every request after it with `InvalidRequest` (-32600), drops the notifications and never starts
+  rust-analyzer after it. At `exit`, when the editor's connection ends, and when the server is dropped, both
+  rust-analyzers (the one behind it and the shadow project's) are told `exit`, waited for together until one
+  deadline (1.5 s) and killed if still running; the shadow's worker stops at its next step (a `cargo metadata` it
+  waits for is killed) and is waited for until the same deadline. Tests (`tests/shutdown.rs`) with a rust-analyzer
+  that never answers nor exits: `shutdown` answered within a second, the server gone within three seconds of
+  `exit` with no child left, a busy shadow alike, a request after `shutdown` refused, none started after it, the
+  editor's stream ending.
+- The showcase's Gradle project (and the one the kompoz tool makes from it) finds the library cargo-ndk built in
+  the target directory cargo reports for the crate (`cargo metadata`'s `target_directory`): an app that is a
+  member of a bigger workspace builds with Gradle without `CARGO_TARGET_DIR`, so `cargo xtask budgets` no longer
+  sets it for the tool. Tried: examples/counter's APK built with Gradle by the tool, offline, without it.
+- `kompoz_platform::build::windows_resources` links MinGW's C++ runtime into a program built for the GNU target
+  (`x86_64-pc-windows-gnu`) whose dependencies are built with C++: a copy of the toolchain's static `libstdc++.a`
+  in a folder the linker searches first (rustc passes `-lstdc++` after `-Bdynamic`, which took the DLL's import
+  library), found with MinGW-w64's `g++` for the target or the `CXX` cc-rs reads. The program imports no
+  `libstdc++-6.dll`, which `kompoz windows-dist` refuses to ship without. Tried with a C++ dependency (exceptions,
+  `std::thread`): its imports before and after, and the program run under Wine.
+- One copy of what KompozR's programs share, in `kompoz-api-index`, which the xtask and the kompoz tool both use:
+  its JSON reader (`json`: numbers kept as written, an object's members in their order; the xtask's and the tool's
+  copies, and the index's own other model, gone), the XML reader (`xml`), and behind the new `archives` feature
+  (miniz_oxide, which the macros and the language server don't build) the zip (`jar`) and PNG (`png`) readers;
+  an app's `[package.metadata.kompoz]` read by its keys (`manifest::App::read`, refusing the values a key doesn't
+  take, as `check` says) and `manifest::Opens`; the names an app's packages ship libmpv's files by
+  (`shipped::MPV_FOLDER`, `MPV_LIBRARIES`, the list's text and reading: kompoz-mpv keeps its own constants, held
+  to these by its tests, as a run-time library doesn't depend on the index); a crate's Android module as its
+  manifest declares it (`linked::android_module`, `LinkedCrate::android`, `Linked::android_modules`,
+  `GRADLE_LIST`), with the new standard key `android.project` (kompoz-platform's `:kompoz`): the showcase's
+  Gradle settings include the modules from the same keys of `cargo metadata`, no longer by a `kompoz` name prefix
+  and a special case. `JsonValue`, `parse_json` and `quote_json` are now `json::Json`, `json::parse`,
+  `json::quote`.
+- The JetBrains plugin: Settings, Tools, KompozR applied with another server path, arguments or shadow bridge
+  restarts the open projects' servers for their open files (stopped, then started as a load starts them); only the
+  kompoz tool's path changed, nothing restarts.
+- `cargo xtask versions` keeps an Android table's `project` (with the comment before it) when it writes the table
+  again from the module's build.gradle.kts: the key is the manifest's own, not the module's.
+- New standard keys for the prebuilt packages and the licences, which the kompoz tool now reads from the crates an
+  app links instead of its own tables: `[package.metadata.kompoz.prebuilt]` (`linux`, `windows`, `macos`,
+  `android`, `web`: the tool's prebuilt packages a crate needs there; `kompoz add` installs them, `kompoz dev` and
+  the packages use them), and a system library's `license` (SPDX: the app's licence report lists it) and `shipped`
+  (the prebuilt package that has it). Declared by kompoz-mpv (libmpv), kompoz-media (GStreamer), kompoz-webview
+  (WPE WebKit) and kompoz-gpu (Windows' Vulkan loader and, a new system library of its own, Mesa's lavapipe).
+  `kompoz-api-index`'s `LinkedCrate::prebuilt` and `system` (`SystemLibrary`), `Linked::prebuilt` and
+  `Linked::system_libraries` read them.
+- `cargo xtask web test`, `webview-check` and `media-check` build the apps' pages with the kompoz tool (`kompoz web
+  build`, `--threads` for the media check): one implementation of the page, the tool's. The xtask's copy (the web
+  build, the page's files, libraries.js, the threaded decoding module) is gone; the tool's threaded module now has
+  the codec libraries the app links, as the xtask's had. CI's web job installs the pinned tool before them.
+
 ### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
 
 - `Hyphens.Auto` hyphenates, as Android's Minikin does: its Knuth–Liang `Hyphenator` (`PatternHyphenator`, minimum

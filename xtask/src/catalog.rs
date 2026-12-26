@@ -20,7 +20,7 @@
 
 use crate::components_list;
 use crate::libraries::{self, Table};
-use kompoz_api_index::{JsonValue, parse_json};
+use kompoz_api_index::json::{self, Json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
@@ -442,28 +442,27 @@ fn metadata(root: &Path) -> Result<(BTreeMap<String, Package>, BTreeMap<String, 
     if !out.status.success() {
         return Err(format!("cargo metadata: {}", String::from_utf8_lossy(&out.stderr).trim()));
     }
-    let meta = parse_json(&String::from_utf8_lossy(&out.stdout))?;
+    let meta = json::parse(&String::from_utf8_lossy(&out.stdout))?;
     let mut packages = BTreeMap::new();
     let mut features = BTreeMap::new();
-    for p in meta.get("packages").map(JsonValue::items).unwrap_or_default() {
-        let name = p.get("name").and_then(JsonValue::as_str).unwrap_or_default();
-        let dir = PathBuf::from(p.get("manifest_path").and_then(JsonValue::as_str).unwrap_or_default());
+    for p in meta.get("packages").as_array() {
+        let name = p.get("name").as_str().unwrap_or_default();
+        let dir = PathBuf::from(p.get("manifest_path").as_str().unwrap_or_default());
         let dir = dir.parent().map(Path::to_path_buf).unwrap_or_default();
         // (not the tests' stand-ins for other people's packages: the catalog is of KompozR's own)
         if dir.starts_with(root.join(crate::kotlin_index::THIRD_PARTY)) {
             continue;
         }
-        let kompoz = p.get("metadata").and_then(|m| m.get("kompoz"));
-        let text = |v: Option<&JsonValue>| v.and_then(JsonValue::as_str).unwrap_or_default().to_string();
-        let texts = |v: Option<&JsonValue>| -> Vec<String> {
-            v.map(JsonValue::items).unwrap_or_default().iter().filter_map(JsonValue::as_str).map(String::from).collect()
-        };
-        let number = |v: Option<&JsonValue>| match v {
-            Some(JsonValue::Number(n)) => n.clone(),
-            Some(JsonValue::String(s)) => s.clone(),
+        let kompoz = p.get("metadata").get("kompoz");
+        let text = |v: &Json| v.as_str().unwrap_or_default().to_string();
+        let texts = |v: &Json| v.strings();
+        let number = |v: &Json| match v {
+            Json::Number(n) => n.clone(),
+            Json::String(s) => s.clone(),
             _ => String::new(),
         };
-        let android = kompoz.and_then(|k| k.get("android")).map(|a| {
+        let table = |v: &'_ Json| matches!(v, Json::Object(_));
+        let android = Some(kompoz.get("android")).filter(|a| table(a)).map(|a| {
             let module = text(a.get("module"));
             let manifest = dir.join(&module).join("src/main/AndroidManifest.xml");
             Android {
@@ -475,29 +474,23 @@ fn metadata(root: &Path) -> Result<(BTreeMap<String, Package>, BTreeMap<String, 
                 maven: texts(a.get("maven")),
             }
         });
-        let web = kompoz.and_then(|k| k.get("web")).map(|w| (text(w.get("module")), texts(w.get("files"))));
+        let web = Some(kompoz.get("web")).filter(|w| table(w)).map(|w| (text(w.get("module")), texts(w.get("files"))));
         let system = kompoz
-            .and_then(|k| k.get("system"))
-            .map(JsonValue::items)
-            .unwrap_or_default()
+            .get("system")
+            .as_array()
             .iter()
             .map(|s| System {
                 name: text(s.get("name")),
                 version: text(s.get("version")),
                 platforms: texts(s.get("platforms")),
-                required: match s.get("required") {
-                    Some(JsonValue::Bool(b)) => Some(*b),
-                    _ => None,
-                },
+                required: s.get("required").as_bool(),
                 note: text(s.get("note")),
             })
             .collect();
         let krate = name.replace('-', "_");
-        if name == UMBRELLA
-            && let Some(JsonValue::Object(map)) = p.get("features")
-        {
-            for (f, implied) in map {
-                features.insert(f.clone(), texts(Some(implied)));
+        if name == UMBRELLA {
+            for (f, implied) in p.get("features").members() {
+                features.insert(f.clone(), texts(implied));
             }
         }
         packages.insert(
@@ -506,7 +499,7 @@ fn metadata(root: &Path) -> Result<(BTreeMap<String, Package>, BTreeMap<String, 
                 krate,
                 description: text(p.get("description")),
                 dir,
-                part: text(kompoz.and_then(|k| k.get("part"))),
+                part: text(kompoz.get("part")),
                 android,
                 web,
                 system,

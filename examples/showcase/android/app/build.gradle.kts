@@ -1,3 +1,4 @@
+import java.io.ByteArrayOutputStream
 import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
@@ -89,7 +90,7 @@ abstract class CargoNdk : DefaultTask() {
             args(cargo)
             environment("ANDROID_NDK_HOME", ndkDirectory.get())
         }
-        val target = System.getenv("CARGO_TARGET_DIR")?.let(::File) ?: File(workspace.get(), "target")
+        val target = cargoTargetDirectory()
         val profileDir = if (profile.get() == "dev") "debug" else profile.get()
         val triples = mapOf(
             "arm64-v8a" to "aarch64-linux-android",
@@ -104,6 +105,26 @@ abstract class CargoNdk : DefaultTask() {
             if (!built.isFile) throw GradleException("cargo-ndk left no $built")
             built.copyTo(File(out, "$abi/$library"), overwrite = true)
         }
+    }
+
+    /**
+     * Where cargo built the library: the target directory cargo itself resolves for the crate (`cargo metadata`'s
+     * `target_directory`) — `CARGO_TARGET_DIR`, a `build.target-dir` of its configuration, or the target/ of the
+     * workspace the crate is a member of, which may be above its own folder (an app inside another workspace).
+     */
+    private fun cargoTargetDirectory(): File {
+        val metadata = ByteArrayOutputStream()
+        exec.exec {
+            workingDir = File(workspace.get())
+            executable = "cargo"
+            args("metadata", "--no-deps", "--format-version", "1", "--offline")
+            standardOutput = metadata
+        }
+        val json = metadata.toString("UTF-8")
+        val found = Regex("\"target_directory\":\"((?:[^\"\\\\]|\\\\.)*)\"").find(json)
+            ?: throw GradleException("cargo metadata named no target directory")
+        // (a JSON string: a path's backslashes, Windows', and quotes escaped)
+        return File(found.groupValues[1].replace(Regex("\\\\(.)"), "$1"))
     }
 }
 

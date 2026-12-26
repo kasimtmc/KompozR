@@ -83,7 +83,7 @@ pub fn decode(bytes: &[u8]) -> Result<Picture, String> {
 }
 
 /// CRC-32 (PNG's, gzip's), a byte at a time by its table (a module of a hundred megabytes gzipped by `web serve`).
-pub(crate) fn crc32(bytes: &[u8]) -> u32 {
+pub fn crc32(bytes: &[u8]) -> u32 {
     const TABLE: [u32; 256] = {
         let mut table = [0u32; 256];
         let mut i = 0;

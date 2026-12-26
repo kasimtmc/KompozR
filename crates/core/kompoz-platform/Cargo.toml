@@ -12,6 +12,8 @@ part = "core"
 
 [package.metadata.kompoz.android]
 module = "android"
+# (stage 20) the Gradle project the libraries' modules compile against (the others are `:<crate>`)
+project = ":kompoz"
 namespace = "dev.kompozr"
 min-sdk = 29
 compile-sdk = 36

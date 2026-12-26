@@ -16,7 +16,7 @@
 //! an app's key in a library or the other way round.
 
 use crate::compat::{Part, VersionReq};
-use crate::json::Value;
+use crate::json::Json;
 
 /// What a key holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +110,11 @@ pub const PACKAGE: &[Key] = &[
     ),
     key("android", Type::Table, "its Android module, beside its crate (Gradle's, or prebuilt)"),
     key("android.module", Type::Text, "the module's directory beside the manifest (`android`)"),
+    key(
+        "android.project",
+        Type::Text,
+        "the module's Gradle project path (`:kompoz`, kompoz-platform's); else `:` and the crate's name",
+    ),
     key("android.namespace", Type::Text, "the module's Android namespace, its Kotlin package (`dev.kompozr.media`)"),
     key("android.min-sdk", Type::Integer, "the lowest Android SDK level it runs on"),
     key("android.compile-sdk", Type::Integer, "the SDK level it is compiled against"),
@@ -124,6 +129,22 @@ pub const PACKAGE: &[Key] = &[
     key("system.files", Type::Texts, "the files loaded (`libmpv.so.2`, `libmpv-2.dll`)"),
     key("system.required", Type::Bool, "whether the package fails without it (else it says it is unavailable)"),
     key("system.note", Type::Text, "what else to know (the plugins it needs, a version's gain)"),
+    key(
+        "system.license",
+        Type::Text,
+        "its licence (SPDX): the app's licence report lists it where an app links the package",
+    ),
+    key(
+        "system.shipped",
+        Type::Text,
+        "the prebuilt package (one of `prebuilt`'s) that has it, shipped with the app where installed",
+    ),
+    key("prebuilt", Type::Table, "the kompoz tool's prebuilt packages it needs, by platform (`linux = [\"libmpv\"]`)"),
+    key("prebuilt.linux", Type::Texts, "those it needs on Linux"),
+    key("prebuilt.windows", Type::Texts, "those it needs on Windows"),
+    key("prebuilt.macos", Type::Texts, "those it needs on macOS"),
+    key("prebuilt.android", Type::Texts, "those it needs on Android"),
+    key("prebuilt.web", Type::Texts, "those it needs on the web"),
 ];
 
 /// The platforms a system library's `platforms` names.
@@ -131,19 +152,20 @@ pub const PLATFORMS: &[&str] = &["linux", "windows", "macos", "android", "web"];
 
 /// What is wrong with `table` (`[package.metadata.kompoz]` as cargo metadata gives it) of the package `name`: none
 /// when it keeps the standard. A table with `part` is a KompozR package's, else an app's.
-pub fn check(name: &str, table: &Value) -> Vec<String> {
+pub fn check(name: &str, table: &Json) -> Vec<String> {
     let mut problems = Vec::new();
-    let Value::Object(members) = table else {
-        if table != &Value::Null {
+    if !matches!(table, Json::Object(_)) {
+        if !table.is_null() {
             problems.push(format!("{name}: [package.metadata.kompoz] is {}, not a table", kind_of(table)));
         }
         return problems;
-    };
-    let package = members.contains_key("part");
+    }
+    let members = table;
+    let package = has(members, "part");
     let (keys, other) = if package { (PACKAGE, APP) } else { (APP, PACKAGE) };
     walk(name, "", members, keys, other, package, &mut problems);
     for k in keys.iter().filter(|k| k.required && !k.path.contains('.')) {
-        if !members.contains_key(k.path) {
+        if !has(members, k.path) {
             problems.push(format!("{name}: [package.metadata.kompoz] has no `{}` ({})", k.path, k.doc));
         }
     }
@@ -155,25 +177,30 @@ pub fn check(name: &str, table: &Value) -> Vec<String> {
     problems
 }
 
-fn kind_of(v: &Value) -> &'static str {
+/// Whether a table has the key (TOML has no null: a key there has a value).
+fn has(table: &Json, key: &str) -> bool {
+    table.members().iter().any(|(k, _)| k == key)
+}
+
+fn kind_of(v: &Json) -> &'static str {
     match v {
-        Value::Null => "nothing",
-        Value::Bool(_) => "true or false",
-        Value::Number(_) => "a number",
-        Value::String(_) => "a text",
-        Value::Array(_) => "an array",
-        Value::Object(_) => "a table",
+        Json::Null => "nothing",
+        Json::Bool(_) => "true or false",
+        Json::Number(_) => "a number",
+        Json::String(_) => "a text",
+        Json::Array(_) => "an array",
+        Json::Object(_) => "a table",
     }
 }
 
-fn fits(ty: Type, v: &Value) -> bool {
+fn fits(ty: Type, v: &Json) -> bool {
     match ty {
-        Type::Text => matches!(v, Value::String(_)),
-        Type::Bool => matches!(v, Value::Bool(_)),
-        Type::Integer => matches!(v, Value::Number(n) if n.parse::<u64>().is_ok()),
-        Type::Texts => matches!(v, Value::Array(a) if a.iter().all(|i| matches!(i, Value::String(_)))),
-        Type::Table => matches!(v, Value::Object(_)),
-        Type::Tables => matches!(v, Value::Array(a) if a.iter().all(|i| matches!(i, Value::Object(_)))),
+        Type::Text => matches!(v, Json::String(_)),
+        Type::Bool => matches!(v, Json::Bool(_)),
+        Type::Integer => v.as_u64().is_some(),
+        Type::Texts => matches!(v, Json::Array(a) if a.iter().all(|i| matches!(i, Json::String(_)))),
+        Type::Table => matches!(v, Json::Object(_)),
+        Type::Tables => matches!(v, Json::Array(a) if a.iter().all(|i| matches!(i, Json::Object(_)))),
     }
 }
 
@@ -181,13 +208,16 @@ fn fits(ty: Type, v: &Value) -> bool {
 fn walk(
     name: &str,
     prefix: &str,
-    members: &std::collections::BTreeMap<String, Value>,
+    members: &Json,
     keys: &[Key],
     other: &[Key],
     package: bool,
     problems: &mut Vec<String>,
 ) {
-    for (k, v) in members {
+    // (in the keys' order, as TOML's tables are read: cargo metadata may give them in another)
+    let mut sorted: Vec<&(String, Json)> = members.members().iter().collect();
+    sorted.sort_by(|a, b| a.0.cmp(&b.0));
+    for (k, v) in sorted {
         let path = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
         let Some(known) = keys.iter().find(|key| key.path == path) else {
             let whose = if package { "a KompozR package's" } else { "an app's" };
@@ -205,16 +235,16 @@ fn walk(
             continue;
         }
         match (known.ty, v) {
-            (Type::Table, Value::Object(m)) => walk(name, &path, m, keys, other, package, problems),
-            (Type::Tables, Value::Array(a)) => {
-                for t in a {
-                    if let Value::Object(m) = t {
+            (Type::Table, Json::Object(_)) => walk(name, &path, v, keys, other, package, problems),
+            (Type::Tables, Json::Array(a)) => {
+                for m in a {
+                    if matches!(m, Json::Object(_)) {
                         walk(name, &path, m, keys, other, package, problems);
                         for r in
                             keys.iter().filter(|r| r.required && r.path.strip_prefix(&format!("{path}.")).is_some())
                         {
                             let leaf = &r.path[path.len() + 1..];
-                            if !m.contains_key(leaf) {
+                            if !has(m, leaf) {
                                 problems.push(format!("{name}: a `{path}` entry has no `{leaf}` ({})", r.doc));
                             }
                         }
@@ -247,20 +277,18 @@ fn distance(a: &str, b: &str) -> usize {
     row[b.len()]
 }
 
-fn text<'a>(m: &'a std::collections::BTreeMap<String, Value>, key: &str) -> Option<&'a str> {
-    m.get(key).and_then(Value::as_str)
+fn text<'a>(m: &'a Json, key: &str) -> Option<&'a str> {
+    m.get(key).as_str()
 }
 
-fn values_of_app(name: &str, m: &std::collections::BTreeMap<String, Value>, problems: &mut Vec<String>) {
+fn values_of_app(name: &str, m: &Json, problems: &mut Vec<String>) {
     if let Some(id) = text(m, "id")
         && let Err(e) = app_id(id)
     {
         problems.push(format!("{name}: {e}"));
     }
-    for mime in m.get("mime_types").map(Value::items).unwrap_or_default().iter().filter_map(Value::as_str) {
-        let ok = mime.split_once('/').is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && !b.contains('/'))
-            && !mime.contains([';', ' ', '\n']);
-        if !ok {
+    for mime in m.get("mime_types").as_array().iter().filter_map(Json::as_str) {
+        if !is_mime_type(mime) {
             problems.push(format!("{name}: `mime_types`: {mime:?} isn't a MIME type (`type/subtype`)"));
         }
     }
@@ -274,19 +302,19 @@ fn values_of_app(name: &str, m: &std::collections::BTreeMap<String, Value>, prob
     {
         problems.push(format!("{name}: `maintainer` = {who:?}: `Name <mail@example.com>`"));
     }
-    for icon in m.get("icons").map(Value::items).unwrap_or_default().iter().filter_map(Value::as_str) {
+    for icon in m.get("icons").as_array().iter().filter_map(Json::as_str) {
         if !icon.to_ascii_lowercase().ends_with(".png") {
             problems.push(format!("{name}: `icons`: {icon:?} isn't a PNG file"));
         }
     }
-    for c in m.get("categories").map(Value::items).unwrap_or_default().iter().filter_map(Value::as_str) {
+    for c in m.get("categories").as_array().iter().filter_map(Json::as_str) {
         if c.is_empty() || c.contains([';', ' ']) {
             problems.push(format!("{name}: `categories`: {c:?} isn't a category (freedesktop's: `Utility`)"));
         }
     }
 }
 
-fn values_of_package(name: &str, m: &std::collections::BTreeMap<String, Value>, problems: &mut Vec<String>) {
+fn values_of_package(name: &str, m: &Json, problems: &mut Vec<String>) {
     let part = text(m, "part").map(Part::parse);
     if let Some(Err(e)) = &part {
         problems.push(format!("{name}: {e}"));
@@ -305,9 +333,9 @@ fn values_of_package(name: &str, m: &std::collections::BTreeMap<String, Value>, 
         }
         _ => {}
     }
-    if let Some(Value::Object(a)) = m.get("android") {
+    if let a @ Json::Object(_) = m.get("android") {
         for k in ["module", "namespace", "min-sdk", "compile-sdk"] {
-            if !a.contains_key(k) {
+            if !has(a, k) {
                 problems.push(format!("{name}: [package.metadata.kompoz.android] has no `{k}`"));
             }
         }
@@ -316,29 +344,106 @@ fn values_of_package(name: &str, m: &std::collections::BTreeMap<String, Value>, 
         {
             problems.push(format!("{name}: `android.namespace` = {ns:?} isn't a Java package name"));
         }
-        for artifact in a.get("maven").map(Value::items).unwrap_or_default().iter().filter_map(Value::as_str) {
+        for artifact in a.get("maven").as_array().iter().filter_map(Json::as_str) {
             if artifact.split(':').count() != 3 || artifact.split(':').any(str::is_empty) {
                 problems.push(format!("{name}: `android.maven`: {artifact:?} isn't `group:artifact:version`"));
             }
         }
     }
-    if let Some(Value::Object(w)) = m.get("web")
-        && !w.contains_key("module")
+    if let w @ Json::Object(_) = m.get("web")
+        && !has(w, "module")
     {
         problems.push(format!("{name}: [package.metadata.kompoz.web] has no `module`"));
     }
-    for s in m.get("system").map(Value::items).unwrap_or_default() {
-        if let Some(v) = s.get("version").and_then(Value::as_str)
+    for s in m.get("system").as_array() {
+        if let Some(v) = s.get("version").as_str()
             && let Err(e) = VersionReq::parse(v)
         {
             problems.push(format!("{name}: a `system` entry's `version` = {v:?}: {e}"));
         }
-        for p in s.get("platforms").map(Value::items).unwrap_or_default().iter().filter_map(Value::as_str) {
+        for p in s.get("platforms").as_array().iter().filter_map(Json::as_str) {
             if !PLATFORMS.contains(&p) {
                 problems.push(format!("{name}: a `system` entry's platform {p:?}: one of {}", PLATFORMS.join(", ")));
             }
         }
     }
+}
+
+/// How an app is given several files or URIs at once (`opens`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opens {
+    /// Paths (a desktop entry's `%F`).
+    Files,
+    /// URIs (`%U`).
+    Uris,
+    /// None (`opens = "nothing"`).
+    Nothing,
+}
+
+/// (stage 20) An app's table read: the values of [`APP`]'s keys as the table gives them (none where it hasn't a
+/// key: what a key's absence means is the reader's — the tool's defaults), each read by its key's path here, so a
+/// key is named once. [`App::read`] refuses the values a key doesn't take (an id that isn't reverse DNS, a MIME type
+/// without its `/`, an `opens` other than the three); [`check`] also says what else is wrong (an unknown key, a
+/// value of the wrong type).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct App {
+    pub id: Option<String>,
+    pub name: Option<String>,
+    pub summary: Option<String>,
+    pub developer: Option<String>,
+    pub maintainer: Option<String>,
+    /// None where the table names none (not an empty array).
+    pub icons: Option<Vec<String>>,
+    pub categories: Vec<String>,
+    pub mime_types: Vec<String>,
+    /// None where the table says nothing: the MIME types tell (a URI scheme's handler takes URIs).
+    pub opens: Option<Opens>,
+    pub include: Vec<String>,
+    pub licenses: Vec<String>,
+    pub authentication: Option<String>,
+    pub mpv: Option<bool>,
+}
+
+impl App {
+    /// `table` (`[package.metadata.kompoz]` as cargo metadata gives it; `Null` where the package has none) of the
+    /// package `name`.
+    pub fn read(name: &str, table: &Json) -> Result<App, String> {
+        let text = |key: &str| table.get(key).as_str().map(String::from);
+        let app = App {
+            id: text("id"),
+            name: text("name"),
+            summary: text("summary"),
+            developer: text("developer"),
+            maintainer: text("maintainer"),
+            icons: matches!(table.get("icons"), Json::Array(_)).then(|| table.get("icons").strings()),
+            categories: table.get("categories").strings(),
+            mime_types: table.get("mime_types").strings(),
+            opens: match table.get("opens").as_str() {
+                None => None,
+                Some("files") => Some(Opens::Files),
+                Some("uris") => Some(Opens::Uris),
+                Some("nothing") => Some(Opens::Nothing),
+                Some(o) => return Err(format!("{name}: `opens` = {o:?}: \"files\", \"uris\" or \"nothing\"")),
+            },
+            include: table.get("include").strings(),
+            licenses: table.get("licenses").strings(),
+            authentication: text("authentication"),
+            mpv: table.get("mpv").as_bool(),
+        };
+        if let Some(id) = &app.id {
+            app_id(id).map_err(|e| format!("{name}: {e}"))?;
+        }
+        if let Some(mime) = app.mime_types.iter().find(|m| !is_mime_type(m)) {
+            return Err(format!("{name}: `mime_types`: {mime:?} isn't a MIME type (`type/subtype`)"));
+        }
+        Ok(app)
+    }
+}
+
+/// A MIME type (`type/subtype`) or a URI scheme's (`x-scheme-handler/myapp`).
+fn is_mime_type(mime: &str) -> bool {
+    mime.split_once('/').is_some_and(|(a, b)| !a.is_empty() && !b.is_empty() && !b.contains('/'))
+        && !mime.contains([';', ' ', '\n'])
 }
 
 /// An app's id as AppStream and Flatpak take it: reverse DNS of three parts or more, letters, digits and `_` (`-`
@@ -363,6 +468,47 @@ pub fn app_id(id: &str) -> Result<(), String> {
 mod tests {
     use super::*;
     use crate::json::parse;
+
+    #[test]
+    fn an_apps_table_is_read_by_the_standards_keys() {
+        // (the keys App::read reads: a key added to APP is read there too)
+        const READ: &[&str] = &[
+            "id",
+            "name",
+            "summary",
+            "developer",
+            "maintainer",
+            "icons",
+            "categories",
+            "mime_types",
+            "opens",
+            "include",
+            "licenses",
+            "authentication",
+            "mpv",
+        ];
+        let mut read: Vec<&str> = READ.to_vec();
+        let mut standard: Vec<&str> = APP.iter().map(|k| k.path).collect();
+        read.sort();
+        standard.sort();
+        assert_eq!(read, standard);
+        let table = parse(
+            r#"{"id":"com.example.notes","name":"Notes","icons":["icon.png"],"mime_types":["x-scheme-handler/notes"],
+                "opens":"uris","include":["data"],"mpv":false}"#,
+        )
+        .unwrap();
+        let app = App::read("notes", &table).unwrap();
+        assert_eq!(app.id.as_deref(), Some("com.example.notes"));
+        assert_eq!(app.icons, Some(vec!["icon.png".to_string()]));
+        assert_eq!(app.opens, Some(Opens::Uris));
+        assert_eq!((app.include, app.mpv, app.summary), (vec!["data".to_string()], Some(false), None));
+        // Nothing given: nothing read (the reader's defaults are its own).
+        assert_eq!(App::read("notes", &Json::Null), Ok(App::default()));
+        // A value a key doesn't take.
+        for bad in [r#"{"id":"notes"}"#, r#"{"opens":"all"}"#, r#"{"mime_types":["png"]}"#] {
+            assert!(App::read("notes", &parse(bad).unwrap()).unwrap_err().starts_with("notes: "), "{bad}");
+        }
+    }
 
     #[test]
     fn an_apps_table_is_checked() {

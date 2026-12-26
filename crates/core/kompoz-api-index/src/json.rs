@@ -1,43 +1,96 @@
-//! A small JSON reader: what `cargo metadata` writes, read into [`Value`]s (no numbers' arithmetic: they stay text).
-
-use std::collections::BTreeMap;
+//! JSON read into values (RFC 8259) — what `cargo metadata` and rustdoc write, the prebuilt packages' index, the
+//! answers of the services the tasks ask — and strings quoted for the JSON the programs write (`--json` reports,
+//! the editors' answers). The one reader of KompozR's programs (the macros' index, the xtask, the kompoz tool, the
+//! language server): numbers stay as written (their text: an integer is told from a float), an object's members in
+//! their order.
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Value {
+pub enum Json {
     Null,
     Bool(bool),
+    /// As written (a valid JSON number).
     Number(String),
     String(String),
-    Array(Vec<Value>),
-    Object(BTreeMap<String, Value>),
+    Array(Vec<Json>),
+    Object(Vec<(String, Json)>),
 }
 
-impl Value {
-    /// A member of an object (none of anything else).
-    pub fn get(&self, key: &str) -> Option<&Value> {
+static NULL: Json = Json::Null;
+
+impl Json {
+    /// A member of an object (`Null` where there is none or this isn't an object).
+    pub fn get(&self, key: &str) -> &Json {
         match self {
-            Value::Object(m) => m.get(key),
-            _ => None,
+            Json::Object(members) => members.iter().find(|(k, _)| k == key).map_or(&NULL, |(_, v)| v),
+            _ => &NULL,
         }
     }
 
     pub fn as_str(&self) -> Option<&str> {
         match self {
-            Value::String(s) => Some(s),
+            Json::String(s) => Some(s),
             _ => None,
         }
     }
 
-    /// An array's elements (none of anything else).
-    pub fn items(&self) -> &[Value] {
+    pub fn as_array(&self) -> &[Json] {
         match self {
-            Value::Array(a) => a,
+            Json::Array(items) => items,
             _ => &[],
         }
     }
+
+    pub fn as_bool(&self) -> Option<bool> {
+        match self {
+            Json::Bool(b) => Some(*b),
+            _ => None,
+        }
+    }
+
+    pub fn as_f64(&self) -> Option<f64> {
+        match self {
+            Json::Number(n) => n.parse().ok(),
+            _ => None,
+        }
+    }
+
+    /// A number written as a non-negative integer (none for `1.0`, `-1`, `1e3`).
+    pub fn as_u64(&self) -> Option<u64> {
+        match self {
+            Json::Number(n) => n.parse().ok(),
+            _ => None,
+        }
+    }
+
+    pub fn is_null(&self) -> bool {
+        matches!(self, Json::Null)
+    }
+
+    /// An object's members in their order (none of anything else).
+    pub fn members(&self) -> &[(String, Json)] {
+        match self {
+            Json::Object(members) => members,
+            _ => &[],
+        }
+    }
+
+    /// An array of strings (its other items left out).
+    pub fn strings(&self) -> Vec<String> {
+        self.as_array().iter().filter_map(|v| v.as_str().map(String::from)).collect()
+    }
 }
 
-/// `s` as a JSON string, quoted (the reports the tools write as JSON).
+pub fn parse(text: &str) -> Result<Json, String> {
+    let mut p = Parser { s: text.as_bytes(), at: 0 };
+    let value = p.value()?;
+    p.space();
+    if p.at != p.s.len() {
+        return Err(format!("JSON: something after the value at {}", p.at));
+    }
+    Ok(value)
+}
+
+/// `s` as a JSON string, quoted and escaped.
 pub fn quote(s: &str) -> String {
     let mut out = String::with_capacity(s.len() + 2);
     out.push('"');
@@ -56,17 +109,6 @@ pub fn quote(s: &str) -> String {
     out
 }
 
-/// `text` read as one JSON value.
-pub fn parse(text: &str) -> Result<Value, String> {
-    let mut p = Parser { s: text.as_bytes(), at: 0 };
-    let v = p.value()?;
-    p.space();
-    if p.at != p.s.len() {
-        return Err(format!("JSON: text after the value at byte {}", p.at));
-    }
-    Ok(v)
-}
-
 struct Parser<'a> {
     s: &'a [u8],
     at: usize,
@@ -74,143 +116,154 @@ struct Parser<'a> {
 
 impl Parser<'_> {
     fn space(&mut self) {
-        while self.at < self.s.len() && matches!(self.s[self.at], b' ' | b'\n' | b'\r' | b'\t') {
+        while self.s.get(self.at).is_some_and(|c| matches!(c, b' ' | b'\t' | b'\n' | b'\r')) {
             self.at += 1;
         }
     }
 
-    fn err<T>(&self, what: &str) -> Result<T, String> {
-        Err(format!("JSON: {what} at byte {}", self.at))
+    fn error(&self, what: &str) -> String {
+        format!("JSON: {what} at {}", self.at)
     }
 
-    fn eat(&mut self, b: u8) -> bool {
-        self.space();
-        if self.s.get(self.at) == Some(&b) {
-            self.at += 1;
-            true
+    fn literal(&mut self, word: &str, value: Json) -> Result<Json, String> {
+        if self.s[self.at..].starts_with(word.as_bytes()) {
+            self.at += word.len();
+            Ok(value)
         } else {
-            false
+            Err(self.error("not a value"))
         }
     }
 
-    fn value(&mut self) -> Result<Value, String> {
+    fn value(&mut self) -> Result<Json, String> {
         self.space();
         match self.s.get(self.at) {
             Some(b'{') => {
                 self.at += 1;
-                let mut m = BTreeMap::new();
-                if self.eat(b'}') {
-                    return Ok(Value::Object(m));
+                let mut members = Vec::new();
+                self.space();
+                if self.s.get(self.at) == Some(&b'}') {
+                    self.at += 1;
+                    return Ok(Json::Object(members));
                 }
                 loop {
                     self.space();
                     let key = self.string()?;
-                    if !self.eat(b':') {
-                        return self.err("`:` expected");
+                    self.space();
+                    if self.s.get(self.at) != Some(&b':') {
+                        return Err(self.error("no ':'"));
                     }
-                    let v = self.value()?;
-                    m.insert(key, v);
-                    if self.eat(b',') {
-                        continue;
+                    self.at += 1;
+                    members.push((key, self.value()?));
+                    self.space();
+                    match self.s.get(self.at) {
+                        Some(b',') => self.at += 1,
+                        Some(b'}') => {
+                            self.at += 1;
+                            return Ok(Json::Object(members));
+                        }
+                        _ => return Err(self.error("no ',' or '}'")),
                     }
-                    if self.eat(b'}') {
-                        return Ok(Value::Object(m));
-                    }
-                    return self.err("`,` or `}` expected");
                 }
             }
             Some(b'[') => {
                 self.at += 1;
-                let mut a = Vec::new();
-                if self.eat(b']') {
-                    return Ok(Value::Array(a));
+                let mut items = Vec::new();
+                self.space();
+                if self.s.get(self.at) == Some(&b']') {
+                    self.at += 1;
+                    return Ok(Json::Array(items));
                 }
                 loop {
-                    a.push(self.value()?);
-                    if self.eat(b',') {
-                        continue;
+                    items.push(self.value()?);
+                    self.space();
+                    match self.s.get(self.at) {
+                        Some(b',') => self.at += 1,
+                        Some(b']') => {
+                            self.at += 1;
+                            return Ok(Json::Array(items));
+                        }
+                        _ => return Err(self.error("no ',' or ']'")),
                     }
-                    if self.eat(b']') {
-                        return Ok(Value::Array(a));
-                    }
-                    return self.err("`,` or `]` expected");
                 }
             }
-            Some(b'"') => Ok(Value::String(self.string()?)),
-            Some(b't') if self.s[self.at..].starts_with(b"true") => {
-                self.at += 4;
-                Ok(Value::Bool(true))
-            }
-            Some(b'f') if self.s[self.at..].starts_with(b"false") => {
-                self.at += 5;
-                Ok(Value::Bool(false))
-            }
-            Some(b'n') if self.s[self.at..].starts_with(b"null") => {
-                self.at += 4;
-                Ok(Value::Null)
-            }
+            Some(b'"') => self.string().map(Json::String),
+            Some(b't') => self.literal("true", Json::Bool(true)),
+            Some(b'f') => self.literal("false", Json::Bool(false)),
+            Some(b'n') => self.literal("null", Json::Null),
             Some(c) if *c == b'-' || c.is_ascii_digit() => {
                 let start = self.at;
-                while self.at < self.s.len()
-                    && matches!(self.s[self.at], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')
-                {
+                while self.s.get(self.at).is_some_and(|c| matches!(c, b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9')) {
                     self.at += 1;
                 }
-                Ok(Value::Number(String::from_utf8_lossy(&self.s[start..self.at]).into_owned()))
+                let text = std::str::from_utf8(&self.s[start..self.at]).map_err(|_| self.error("a number"))?;
+                match text.parse::<f64>() {
+                    Ok(_) => Ok(Json::Number(text.to_string())),
+                    Err(_) => Err(self.error("a number")),
+                }
             }
-            _ => self.err("a value expected"),
+            _ => Err(self.error("no value")),
         }
+    }
+
+    fn hex4(&mut self) -> Result<u32, String> {
+        let digits = self.s.get(self.at..self.at + 4).ok_or_else(|| self.error("a \\u escape cut short"))?;
+        let text = std::str::from_utf8(digits).map_err(|_| self.error("a \\u escape"))?;
+        self.at += 4;
+        u32::from_str_radix(text, 16).map_err(|_| self.error("a \\u escape"))
     }
 
     fn string(&mut self) -> Result<String, String> {
         if self.s.get(self.at) != Some(&b'"') {
-            return self.err("a string expected");
+            return Err(self.error("not a string"));
         }
         self.at += 1;
         let mut out = Vec::new();
         loop {
-            let Some(&c) = self.s.get(self.at) else { return self.err("an unterminated string") };
-            self.at += 1;
-            match c {
-                b'"' => break,
-                b'\\' => {
-                    let Some(&e) = self.s.get(self.at) else { return self.err("an unterminated escape") };
+            match self.s.get(self.at) {
+                None => return Err(self.error("a string not closed")),
+                Some(b'"') => {
                     self.at += 1;
-                    match e {
-                        b'"' | b'\\' | b'/' => out.push(e),
-                        b'b' => out.push(8),
-                        b'f' => out.push(12),
-                        b'n' => out.push(b'\n'),
-                        b'r' => out.push(b'\r'),
-                        b't' => out.push(b'\t'),
-                        b'u' => {
-                            let mut code = self.hex4()?;
-                            // (a surrogate pair)
-                            if (0xD800..0xDC00).contains(&code) && self.s[self.at..].starts_with(b"\\u") {
+                    return String::from_utf8(out).map_err(|_| self.error("a string not UTF-8"));
+                }
+                Some(b'\\') => {
+                    self.at += 1;
+                    let c = *self.s.get(self.at).ok_or_else(|| self.error("an escape cut short"))?;
+                    self.at += 1;
+                    let simple = match c {
+                        b'"' => Some('"'),
+                        b'\\' => Some('\\'),
+                        b'/' => Some('/'),
+                        b'b' => Some('\u{8}'),
+                        b'f' => Some('\u{c}'),
+                        b'n' => Some('\n'),
+                        b'r' => Some('\r'),
+                        b't' => Some('\t'),
+                        b'u' => None,
+                        _ => return Err(self.error("an unknown escape")),
+                    };
+                    let ch = match simple {
+                        Some(ch) => ch,
+                        None => {
+                            let high = self.hex4()?;
+                            let code = if (0xD800..0xDC00).contains(&high) && self.s[self.at..].starts_with(b"\\u") {
                                 self.at += 2;
                                 let low = self.hex4()?;
-                                code = 0x10000 + ((code - 0xD800) << 10) + (low.wrapping_sub(0xDC00) & 0x3FF);
-                            }
-                            let ch = char::from_u32(code).unwrap_or('\u{FFFD}');
-                            let mut buf = [0; 4];
-                            out.extend_from_slice(ch.encode_utf8(&mut buf).as_bytes());
+                                0x10000 + ((high - 0xD800) << 10) + (low.wrapping_sub(0xDC00) & 0x3FF)
+                            } else {
+                                high
+                            };
+                            char::from_u32(code).unwrap_or('\u{FFFD}')
                         }
-                        _ => return self.err("an unknown escape"),
-                    }
+                    };
+                    let mut buffer = [0u8; 4];
+                    out.extend_from_slice(ch.encode_utf8(&mut buffer).as_bytes());
                 }
-                _ => out.push(c),
+                Some(&c) => {
+                    out.push(c);
+                    self.at += 1;
+                }
             }
         }
-        String::from_utf8(out).or_else(|_| self.err("a string that isn't UTF-8"))
-    }
-
-    fn hex4(&mut self) -> Result<u32, String> {
-        let digits = self.s.get(self.at..self.at + 4).and_then(|d| std::str::from_utf8(d).ok());
-        let Some(code) = digits.and_then(|d| u32::from_str_radix(d, 16).ok()) else {
-            return self.err("four hex digits expected");
-        };
-        self.at += 4;
-        Ok(code)
     }
 }
 
@@ -219,13 +272,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_what_cargo_writes() {
-        let v = parse(r#"{"a": [1, -2.5e3, true, false, null], "b": {"c": "x\"y\\zé😀"}, "d": []}"#).unwrap();
-        assert_eq!(v.get("a").unwrap().items().len(), 5);
-        assert_eq!(v.get("a").unwrap().items()[1], Value::Number("-2.5e3".into()));
-        assert_eq!(v.get("b").unwrap().get("c").unwrap().as_str(), Some("x\"y\\zé😀"));
-        assert!(v.get("d").unwrap().items().is_empty());
-        assert!(parse("{\"a\": 1,}").is_err());
+    fn values_are_read() {
+        let v = parse(r#" {"a": [1, -2.5e1, true, null], "b": {"c": "x\"y\\nç😀"}, "e": []} "#).unwrap();
+        assert_eq!(v.get("a").as_array().len(), 4);
+        assert_eq!(v.get("a").as_array()[1], Json::Number("-2.5e1".into()));
+        assert_eq!(v.get("a").as_array()[1].as_f64(), Some(-25.0));
+        assert_eq!(v.get("a").as_array()[0].as_u64(), Some(1));
+        assert_eq!(v.get("a").as_array()[1].as_u64(), None);
+        assert!(v.get("a").as_array()[3].is_null());
+        assert_eq!(v.get("b").members().len(), 1);
+        assert_eq!(quote("a\"b\n\u{1}"), r#""a\"b\n\u0001""#);
+        assert_eq!(v.get("b").get("c").as_str(), Some("x\"y\\nç😀"));
+        assert_eq!(v.get("missing"), &Json::Null);
+        assert!(v.get("e").strings().is_empty());
+        assert!(parse("{\"a\": }").is_err());
         assert!(parse("[1] 2").is_err());
+        assert!(parse("{\"a\": 1,}").is_err());
+        assert!(parse("[1.2.3]").is_err());
     }
 }

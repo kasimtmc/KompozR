@@ -691,3 +691,15 @@ fn the_libraries_shipped_with_libmpv_are_the_ones_loaded() {
     assert!(crate::ffi::open_shipped(&dir.join("nothing-here/libmpv.so.2")).is_empty(), "no list: nothing");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The names an app's packages ship libmpv's files by are the packaging's (kompoz-api-index's `shipped`, which the
+/// kompoz tool writes them by), and the list reads as it writes it.
+#[test]
+fn the_shipped_files_are_named_and_read_as_the_packaging_writes_them() {
+    use kompoz_api_index::shipped;
+    assert_eq!(crate::ffi::SHIPPED_FOLDER, shipped::MPV_FOLDER);
+    assert_eq!(crate::ffi::SHIPPED_LIST, shipped::MPV_LIBRARIES);
+    let libraries = ["libavutil.so.60".to_string(), "libz.so.1".to_string()];
+    let text = shipped::libraries_text(&libraries);
+    assert_eq!(crate::ffi::shipped_names(&text).collect::<Vec<_>>(), libraries);
+}

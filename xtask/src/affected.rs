@@ -34,7 +34,7 @@
 //! `packages` (JSON arrays: `contains(fromJSON(needs.changes.outputs.jobs), 'linux')`), `cargo-args` (`--workspace`
 //! or `-p a -p b …`) and `cargo-args-no-showcase` (the same without the showcase, which the Windows job tests apart).
 
-use crate::package::json::{self, Json};
+use kompoz_api_index::json::{self, Json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::{Component, Path, PathBuf};

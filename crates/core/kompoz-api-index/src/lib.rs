@@ -131,16 +131,20 @@ pub mod discover;
 pub mod docs;
 pub mod format;
 pub mod fragment;
-mod json;
+#[cfg(feature = "archives")]
+pub mod jar;
+pub mod json;
 pub mod kotlin_text;
 pub mod libraries;
 pub mod linked;
 pub mod manifest;
 pub mod packages;
+#[cfg(feature = "archives")]
+pub mod png;
 pub mod samples;
 pub mod sha256;
-
-pub use json::{Value as JsonValue, parse as parse_json, quote as quote_json};
+pub mod shipped;
+pub mod xml;
 
 use std::borrow::Cow;
 

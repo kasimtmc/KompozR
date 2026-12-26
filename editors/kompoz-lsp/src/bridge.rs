@@ -10,14 +10,20 @@
 //! - when the server publishes a document's diagnostics, [`Bridge::diagnostics`] adds the bridge's;
 //! - a hover inside the Kotlin the generator knows nothing of goes to [`Bridge::hover`], which may answer later
 //!   through its [`Reply`];
-//! - [`Bridge::shutdown`] when the editor shuts the server down.
+//! - [`Bridge::shutdown`] when the editor shuts the server down: no more work, nothing waited for (the server
+//!   answers `shutdown` at once);
+//! - at the editor's `exit` (or its stream's end), [`Bridge::processes`] hands the bridge's child processes to the
+//!   server, which stops them with its own rust-analyzer against one deadline, then [`Bridge::join`] waits for the
+//!   bridge's threads until that deadline.
 
 use crate::doc::Doc;
 use crate::json::Json;
+use crate::process::Process;
 use crate::rpc;
 use crate::server::Event;
 use std::collections::HashMap;
 use std::sync::mpsc::Sender;
+use std::time::Instant;
 
 /// A second source of facts about the Kotlin (see the module's doc).
 pub trait Bridge {
@@ -37,8 +43,20 @@ pub trait Bridge {
         Err(reply)
     }
 
-    /// The editor shuts the server down.
+    /// The editor shuts the server down: the bridge stops its work and starts nothing more (its processes may be
+    /// told `shutdown`); it never waits here.
     fn shutdown(&mut self) {}
+
+    /// The server exits: the bridge's child processes, taken (none is started after), for the server to stop with
+    /// its own ([`crate::process::stop_all`]).
+    fn processes(&mut self) -> Vec<Process> {
+        Vec::new()
+    }
+
+    /// The server exits: the bridge's threads waited for until `deadline` (not past it).
+    fn join(&mut self, deadline: Instant) {
+        let _ = deadline;
+    }
 }
 
 /// The answer to an editor's request, given once (from any thread).

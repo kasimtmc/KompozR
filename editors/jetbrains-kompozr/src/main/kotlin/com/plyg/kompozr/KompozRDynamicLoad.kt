@@ -39,12 +39,12 @@ class KompozRDynamicLoad : DynamicPluginListener {
         if (!isThisPlugin(pluginDescriptor)) return
         KompozRTextMateBundles.unloading = false
         TextMateService.getInstance().reloadEnabledBundles()
-        lsp().loaded()
+        kompozrLspReload().loaded()
     }
 
     override fun beforePluginUnload(pluginDescriptor: IdeaPluginDescriptor, isUpdate: Boolean) {
         if (!isThisPlugin(pluginDescriptor)) return
-        lsp().unloading()
+        kompozrLspReload().unloading()
         // (its provider still registered here, and its classes loaded: it answers none from now on)
         KompozRTextMateBundles.unloading = true
         TextMateService.getInstance().reloadEnabledBundles()
@@ -52,43 +52,48 @@ class KompozRDynamicLoad : DynamicPluginListener {
 
     private fun isThisPlugin(descriptor: IdeaPluginDescriptor): Boolean =
         descriptor.pluginId == KompozRTextMateBundles.ownDescriptor()?.pluginId
-
-    private fun lsp() = KompozRLspReload<Project, VirtualFile, LspClientDescriptor>(
-        projects = { ProjectManager.getInstance().openProjects.filter { !it.isDisposed && !it.isDefault } },
-        openFiles = { project -> FileEditorManager.getInstance(project).openFiles.toList() },
-        fileOpened = { project, file, start ->
-            ProgressManager.checkCanceled()
-            provider()?.fileOpened(project, file, object : LspIntegrationProvider.LspClientStarter {
-                override fun ensureClientStarted(descriptor: LspClientDescriptor) = start(descriptor)
-            })
-        },
-        identity = { descriptor -> descriptor.roots.map { it.path } },
-        // (the provider asks for a file under a read lock, off the UI thread, as the platform asks it: started after)
-        inBackground = { project, ask, then ->
-            ReadAction.nonBlocking<List<LspClientDescriptor>> { ask() }
-                .expireWith(project)
-                .submit(AppExecutorUtil.getAppExecutorService())
-                .onSuccess { then(it) }
-        },
-        start = { project, descriptor ->
-            if (!project.isDisposed) {
-                LspClientManager.getInstance(project).ensureClientStarted(KompozRLspIntegrationProvider::class.java, descriptor)
-            }
-        },
-        // (no manager made for a project that has none: it has no clients)
-        stop = { project -> project.serviceIfCreated<LspClientManager>()?.stopClients(KompozRLspIntegrationProvider::class.java) },
-    )
-
-    // (the instance the platform registered)
-    private fun provider(): LspIntegrationProvider? =
-        LspIntegrationProvider.EP_NAME.findExtension(KompozRLspIntegrationProvider::class.java)
 }
 
+/** [KompozRLspReload] over the IDE: its open projects and files, the provider the platform registered. */
+fun kompozrLspReload() = KompozRLspReload<Project, VirtualFile, LspClientDescriptor>(
+    projects = { ProjectManager.getInstance().openProjects.filter { !it.isDisposed && !it.isDefault } },
+    openFiles = { project -> FileEditorManager.getInstance(project).openFiles.toList() },
+    fileOpened = { project, file, start ->
+        ProgressManager.checkCanceled()
+        provider()?.fileOpened(project, file, object : LspIntegrationProvider.LspClientStarter {
+            override fun ensureClientStarted(descriptor: LspClientDescriptor) = start(descriptor)
+        })
+    },
+    identity = { descriptor -> descriptor.roots.map { it.path } },
+    // (the provider asks for a file under a read lock, off the UI thread, as the platform asks it: started after)
+    inBackground = { project, ask, then ->
+        ReadAction.nonBlocking<List<LspClientDescriptor>> { ask() }
+            .expireWith(project)
+            .submit(AppExecutorUtil.getAppExecutorService())
+            .onSuccess { then(it) }
+    },
+    start = { project, descriptor ->
+        if (!project.isDisposed) {
+            LspClientManager.getInstance(project).ensureClientStarted(KompozRLspIntegrationProvider::class.java, descriptor)
+        }
+    },
+    // (no manager made for a project that has none: it has no clients)
+    stop = { project -> project.serviceIfCreated<LspClientManager>()?.stopClients(KompozRLspIntegrationProvider::class.java) },
+)
+
+// (the instance the platform registered)
+private fun provider(): LspIntegrationProvider? =
+    LspIntegrationProvider.EP_NAME.findExtension(KompozRLspIntegrationProvider::class.java)
+
 /**
- * A load's and an unload's work with the language server, over its seams (the IDE's in [KompozRDynamicLoad], the
- * tests' own): loaded, each open project's open files given to the provider ([fileOpened], in the background
- * [inBackground] gives), the clients it asks for started once each ([identity]: a client's roots); unloading, each
- * open project's clients stopped.
+ * A load's, an unload's and the settings' work with the language server, over its seams (the IDE's in
+ * [kompozrLspReload], the tests' own): loaded, each open project's open files given to the provider ([fileOpened],
+ * in the background [inBackground] gives), the clients it asks for started once each ([identity]: a client's roots);
+ * unloading, each open project's clients stopped; restarted (Settings, Tools, KompozR applied with another server
+ * or its arguments), each open project's clients stopped, then started again for its open files as a load starts
+ * them — not by the platform's `stopAndRestartClientsIfNeeded`, whose start is the same filtered pass that skips
+ * the open files outside the project's content (a `.kr` file kept without its server). The start comes after the
+ * stop: the platform starts a client asked for after a stop (its stop stamp), never one asked for before it.
  */
 class KompozRLspReload<P, F, D>(
     private val projects: () -> List<P>,
@@ -106,6 +111,13 @@ class KompozRLspReload<P, F, D>(
     }
 
     fun unloading() = projects().forEach(stop)
+
+    fun restart() {
+        for (project in projects()) {
+            stop(project)
+            inBackground(project, { clientsFor(project) }) { clients -> clients.forEach { start(project, it) } }
+        }
+    }
 
     /** The clients a project's open files ask for, each once, in the order first asked. */
     fun clientsFor(project: P): List<D> {

@@ -27,8 +27,8 @@ doc	client	MpvEventKind	PropertyChange	An observed property changed: `name` and 
 doc	client	MpvEventKind	QueueOverflow	Events were lost (the queue was full).
 doc	client	MpvEndFileReason	Quit	mpv quit.
 doc	client	MpvEndFileReason	Redirect	It was a playlist, its entries loaded in its place.
-doc	ffi		SHIPPED_FOLDER	The folder an app's own libmpv is shipped in, beside its program (`cargo xtask package linux`'s AppImage and Flatpak: `lib/<package>/mpv/`).
-doc	ffi		SHIPPED_LIST	The file listing the libraries shipped with an app's libmpv, beside it (`cargo xtask package linux` writes it).
+doc	ffi		SHIPPED_FOLDER	The folder an app's own libmpv is shipped in, beside its program (`kompoz package linux`'s AppImage and Flatpak: `lib/<package>/mpv/`): kompoz-api-index's `MPV_FOLDER`, the packaging's name (this library doesn't depend on that crate; the tests hold the two the same).
+doc	ffi		SHIPPED_LIST	The file listing the libraries shipped with an app's libmpv, beside it (`kompoz package linux` writes it): kompoz-api-index's `MPV_LIBRARIES` (held the same by the tests, as its text's reading: `shippedNames`).
 doc	client	MpvEventKind	Seek	A seek started.
 doc	client	MpvEventKind	Shutdown	mpv is quitting (its `quit` command): the instance does nothing more.
 doc	client	MpvEventKind	StartFile	A file starts loading (`id`: its playlist entry's id).

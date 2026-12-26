@@ -54,6 +54,9 @@ changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same
 changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
 changed kompoz_runtime::structural_equality_policy not a break: made a `const fn` (stage 20), callable as before and now in a `static` too (a local made with a policy)
 changed kompoz_runtime::never_equal_policy the same: a `const fn` (stage 20)
+removed kompoz_api_index::JsonValue (stage 20) one JSON model for every KompozR program: kompoz_api_index::json::Json (numbers as written, members in their order)
+removed kompoz_api_index::parse_json (stage 20) kompoz_api_index::json::parse
+changed kompoz_api_index::manifest::check (stage 20) takes the one JSON model, json::Json
 removed kompoz_graphics::**::ImageVector::from_vector_xml one reader of Android vector drawables (stage 20): kompoz-resources' `element_to_android_image_vector`, as Android's resources read them; this one folded the vector's alpha into its paths
 removed kompoz_graphics::**::ImageVector::from_vector_xml_with the same reader with color references: gone with it
 changed kompoz_animation_graphics::**::load_animated_vector_resource takes the density its drawable's px sizes are read at (stage 20: the one reader, Android's units)

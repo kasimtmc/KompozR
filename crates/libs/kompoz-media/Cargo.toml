@@ -24,6 +24,10 @@ maven = []
 module = "src/web/media.js"
 files = ["src/web/decoder-worker.js"]
 
+# (stage 20) The kompoz tool's prebuilt packages it needs, by platform (`kompoz add` installs them)
+[package.metadata.kompoz.prebuilt]
+linux = ["gstreamer-core", "gstreamer-base", "gstreamer-good"]
+
 # (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
 # `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so)
 [[package.metadata.kompoz.system]]
@@ -39,6 +43,8 @@ files = [
     "libgstallocators-1.0.so.0",
 ]
 required = false
+license = "LGPL-2.1-or-later"
+shipped = "gstreamer-core"
 note = "playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation; the media transformer's exports: an H.264 or HEVC encoder (x264 of -ugly, x265, or a hardware one) and an AAC or Opus encoder (gst-libav's avenc_aac, fdk-aac)"
 
 # (stage 20) NVIDIA's decoders' frames copied inside the GPU (loaded only where the renderer draws on an NVIDIA GPU)

@@ -140,6 +140,7 @@ web	kompoz-webview	src/web/webview.js	0
 system	kompoz-audio	libpulse	-	0	1	linux	1	libpulse.so.0	PulseAudio's client library, the sound server's (PulseAudio, or PipeWire's pulse server): without it, or without a server, no AudioTrack can be made there
 system	kompoz-gpu	Vulkan loader	-	1	2	linux	android	1	libvulkan.so.1	Vulkan 1.1; on Linux without a GPU driver Mesa's lavapipe
 system	kompoz-gpu	Vulkan loader	-	0	1	windows	1	vulkan-1.dll	Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe
+system	kompoz-gpu	Mesa's lavapipe	-	0	1	windows	1	vulkan_lvp.dll	Vulkan on the CPU where the computer has no Vulkan driver (with LLVM, zlib, Zstandard); kompoz windows-dist ships it
 system	kompoz-gpu-gles	OpenGL ES	-	1	2	linux	android	2	libEGL.so.1	libGLESv2.so.2	OpenGL ES 3.0 through EGL
 system	kompoz-media	GStreamer	>=1.22	0	1	linux	6	libgstreamer-1.0.so.0	libgstapp-1.0.so.0	libgstaudio-1.0.so.0	libgstvideo-1.0.so.0	libgstpbutils-1.0.so.0	libgstallocators-1.0.so.0	playbin3; gst-plugins-base and -good for the common formats; 1.24 for waylandsink's rotation; the media transformer's exports: an H.264 or HEVC encoder (x264 of -ugly, x265, or a hardware one) and an AAC or Opus encoder (gst-libav's avenc_aac, fdk-aac)
 system	kompoz-media	CUDA	-	0	1	linux	2	libcuda.so.1	libgstcuda-1.0.so.0	NVIDIA's driver's CUDA and gst-plugins-bad's CUDA library: NVIDIA's decoders' frames copied inside the GPU where the renderer draws on that GPU; without them they come in memory

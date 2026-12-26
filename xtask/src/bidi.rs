@@ -15,7 +15,7 @@
 
 use crate::devtools::Socket;
 use crate::drive::Drive;
-use crate::json::{self, Json, quoted};
+use kompoz_api_index::json::{self, Json, quote};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -77,7 +77,7 @@ impl Bidi {
         self.socket.send(format!(r#"{{"id":{id},"method":"{method}","params":{params}}}"#).as_bytes())?;
         loop {
             let answer = json::parse(&self.socket.receive()?)?;
-            if answer.get("id") != &Json::Number(id as f64) {
+            if answer.get("id").as_u64() != Some(id) {
                 continue;
             }
             if answer.get("type").as_str() == Some("error") {
@@ -117,8 +117,8 @@ impl Bidi {
             "script.evaluate",
             &format!(
                 r#"{{"expression":{},"target":{{"context":{}}},"awaitPromise":false}}"#,
-                quoted(&script),
-                quoted(&chrome)
+                quote(&script),
+                quote(&chrome)
             ),
         )?;
         if answer.get("type").as_str() == Some("exception") {
@@ -129,7 +129,7 @@ impl Bidi {
     }
 
     fn actions(&mut self, actions: &str) -> Result<(), String> {
-        let params = format!(r#"{{"context":{},"actions":[{actions}]}}"#, quoted(&self.content));
+        let params = format!(r#"{{"context":{},"actions":[{actions}]}}"#, quote(&self.content));
         self.call("input.performActions", &params)?;
         Ok(())
     }
@@ -165,10 +165,10 @@ impl Bidi {
                 };
                 self.with_tip(&format!(
                     "tip.setPendingCompositionString({}); {clauses} tip.flushPendingComposition();",
-                    quoted(text)
+                    quote(text)
                 ))
             }
-            Drive::Commit(text) => self.with_tip(&format!("tip.commitCompositionWith({});", quoted(text))),
+            Drive::Commit(text) => self.with_tip(&format!("tip.commitCompositionWith({});", quote(text))),
             Drive::Cancel => self.with_tip("tip.cancelComposition();"),
             Drive::Key { key, ctrl, shift, alt, meta } => {
                 let modifiers: Vec<&str> =
@@ -187,7 +187,7 @@ impl Bidi {
                     k if k.chars().count() == 1 => k.to_string(),
                     other => return Err(format!("BiDi: no key {other:?}")),
                 };
-                let step = |kind: &str, v: &str| format!(r#"{{"type":"{kind}","value":{}}}"#, quoted(v));
+                let step = |kind: &str, v: &str| format!(r#"{{"type":"{kind}","value":{}}}"#, quote(v));
                 let mut steps: Vec<String> = modifiers.iter().map(|m| step("keyDown", m)).collect();
                 steps.push(step("keyDown", &value));
                 steps.push(step("keyUp", &value));
@@ -208,7 +208,7 @@ impl Bidi {
                 let context = made.get("context").as_str().ok_or("BiDi: no new tab")?.to_string();
                 self.call(
                     "browsingContext.navigate",
-                    &format!(r#"{{"context":{},"url":{},"wait":"none"}}"#, quoted(&context), quoted(url)),
+                    &format!(r#"{{"context":{},"url":{},"wait":"none"}}"#, quote(&context), quote(url)),
                 )?;
                 Ok(())
             }
