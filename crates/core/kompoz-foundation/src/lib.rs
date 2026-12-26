@@ -56,6 +56,7 @@ pub mod on_click;
 pub mod overscroll;
 pub mod overscroll_android;
 pub mod pager;
+pub mod platform_context_menu;
 pub mod pointer_matcher;
 pub mod progress_semantics;
 pub mod relocation;
@@ -153,6 +154,9 @@ pub mod prelude {
     pub use crate::pager::{
         HorizontalPager, PageInfo, PageSize, PagerDefaults, PagerLayoutInfo, PagerSnapDistance, PagerState,
         VerticalPager, remember_pager_state,
+    };
+    pub use crate::platform_context_menu::{
+        MenuItemsBuilder, PlatformContextMenuModifiers, PlatformContextMenuRepresentation,
     };
     pub use crate::pointer_matcher::PointerMatcher;
     pub use crate::progress_semantics::ProgressSemanticsModifiers;
