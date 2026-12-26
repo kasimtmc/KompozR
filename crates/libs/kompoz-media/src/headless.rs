@@ -9,8 +9,11 @@
 //! from their headers, their position moving with the frames, a dark picture of their shape — what an app's headless
 //! runs and scripts lay out and step through as on a device. A local file that can't be played fails as ExoPlayer's
 //! would (a missing file, a folder, a file the app may not read, a file that is no media: the source's error — its
-//! `SourceError`); what isn't local (a URL) fails to open with the framework's text for it
-//! ([`Strings::video_player_unavailable`](kompoz_ui::strings::Strings), in the app's language).
+//! `SourceError`). It has no network: an http(s) URL fails as ExoPlayer's does on a device offline (its
+//! `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`: the network's error, `NetworkError`), what the platform's engines
+//! report for a server that isn't there; what is neither (a `data:` or `content:` URI) fails to open with the
+//! framework's text for it ([`Strings::video_player_unavailable`](kompoz_ui::strings::Strings), in the app's
+//! language).
 
 use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::clocked::ClockedEngine;
@@ -52,8 +55,10 @@ impl PlaybackEngine for HeadlessEngine {
         if let Some(software) = self.ours(uri) {
             return software.open(uri, listener, headers);
         }
-        // (a local file, played or refused with ExoPlayer's kind of why by the clock's engine)
-        if kompoz_media_engine::http::local_path(uri).is_some() || self.clocked.knows(uri, headers) {
+        // (a local file, played or refused with ExoPlayer's kind of why by the clock's engine; an http(s) URL refused
+        // by it as on a device offline, unless it was given that media)
+        let http = kompoz_media_engine::http::is_http(uri);
+        if kompoz_media_engine::http::local_path(uri).is_some() || http || self.clocked.knows(uri, headers) {
             self.clocked.open(uri, listener, headers)
         } else {
             HeadlessEngine::unavailable().open(uri, listener, headers)
@@ -117,8 +122,9 @@ mod tests {
     }
 
     /// A local file that can't be opened fails as ExoPlayer's FileDataSource does (Nucleus's mapping of its codes):
-    /// missing or a folder, the source's error; what isn't local, the framework's text (no engine for it). (On the
-    /// UI thread of the test below: one per process.)
+    /// missing or a folder, the source's error; an http(s) URL as on a device offline (no network here:
+    /// IO_NETWORK_CONNECTION_FAILED), the network's, in both modes; what is neither, the framework's text (no engine
+    /// for it). (On the UI thread of the test below: one per process.)
     fn what_cant_be_opened_fails_with_exoplayers_kind_of_error() {
         let missing = std::env::temp_dir().join(format!("kompoz-missing-{}.mkv", std::process::id()));
         let folder = std::env::temp_dir();
@@ -138,11 +144,23 @@ mod tests {
                 p.dispose();
             }
         }
-        let (_d, p) = opened(ExtensionRendererMode::ON, "http://127.0.0.1:9/clip.mkv");
+        for (mode, uri) in [
+            (ExtensionRendererMode::ON, "http://127.0.0.1:9/clip.mkv"),
+            (ExtensionRendererMode::OFF, "https://127.0.0.1:9/clip.webm"),
+        ] {
+            let (_d, p) = opened(mode, uri);
+            assert!(
+                matches!(p.error(), Some(VideoPlayerError::NetworkError { ref message }) if message.contains(uri)),
+                "{uri} ({mode:?}): {:?}",
+                p.error()
+            );
+            p.dispose();
+        }
+        let (_d, p) = opened(ExtensionRendererMode::ON, "content://media/external/video/1");
         let unavailable = kompoz_platform::system::app_strings().video_player_unavailable;
         assert!(
             matches!(p.error(), Some(VideoPlayerError::UnknownError { ref message }) if *message == unavailable),
-            "a URL: {:?}",
+            "neither a file nor a URL: {:?}",
             p.error()
         );
         p.dispose();

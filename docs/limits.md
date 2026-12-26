@@ -805,7 +805,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Headless (`KOMPOZ_HEADLESS=1`, kompoz-test), media no platform engine plays there play on the dispatcher's clock
   (`kompoz_media_engine::clocked`): their length, picture size and tracks from KompozR's header reader, the position
   moving with the test's clock, their frames where KompozR decodes them (VP8, VP9, AV1, Theora), else a dark frame of
-  the picture's shape. No sound is heard and no H.264, HEVC or AAC is decoded there.
+  the picture's shape. No sound is heard and no H.264, HEVC or AAC is decoded there. Nor is there a network: an
+  http(s) URL fails to open as on a device offline (ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`: a
+  `NetworkError`) unless `ClockedEngine::with_media` describes it.
 
 ## Video editing and export
 

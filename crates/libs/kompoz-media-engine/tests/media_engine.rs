@@ -1232,7 +1232,9 @@ fn video_metadata() {
 }
 
 /// (KompozR's own) Without a platform engine, media play on the clock (stage 19: `clocked`): a file there plays, one
-/// that isn't fails with a source error; a test engine installed is what `create_media_playback_state` opens through.
+/// that isn't fails with a source error; an http(s) URL it wasn't given fails as on a device offline (it fetches
+/// nothing: ExoPlayer's connection failure, the network's error); a test engine installed is what
+/// `create_media_playback_state` opens through.
 fn the_platforms_engine_or_the_clock() {
     let dispatcher = Dispatcher::new();
     dispatcher.make_main();
@@ -1241,6 +1243,13 @@ fn the_platforms_engine_or_the_clock() {
     open(&p, "a.mp4", PLAY);
     dispatcher.run_ready();
     assert!(matches!(p.error(), Some(VideoPlayerError::SourceError { .. })), "{:?}", p.error());
+    open(&p, "http://127.0.0.1:9/clip.mkv", PLAY);
+    dispatcher.run_ready();
+    assert!(
+        matches!(p.error(), Some(VideoPlayerError::NetworkError { ref message }) if message.contains("127.0.0.1:9")),
+        "a URL: {:?}",
+        p.error()
+    );
     p.dispose();
     let p = kompoz_runtime::named_args!(create_media_playback_state());
     open(&p, &format!("{}/../kompoz-media/tests/media/tone.flac", env!("CARGO_MANIFEST_DIR")), PLAY);
