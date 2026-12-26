@@ -1879,6 +1879,99 @@ pub fn PdfPages(path: String) {
 
 The engine is the platform's: on Android its own `PdfRenderer` (the library's Gradle module, `:kompoz-pdf`; a password needs Android 15); on Linux, Windows and macOS a PDF engine loaded as the app runs, never linked — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`, the system's or the app's own beside its program; `KOMPOZ_PDFIUM_LIBRARY` names a file), else Poppler's GLib API (`libpoppler-glib.so.8` with cairo: Debian's and Ubuntu's `libpoppler-glib8`, Fedora's and Arch's `poppler-glib`). `currentPdfEngine()` says which renders; where there is none `PdfRenderer.open` fails with `PdfError.Unsupported` and `pdfUnavailableReason()` says why. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` picks one. The web has none: pdf.js would be the browser's, and it isn't there offline. An engine of your own (MuPDF, a test's) is a `PdfBackend` given to `setPdfBackend`. See [what KompozR doesn't do](../../limits.md).
 
+## Audio tags
+
+The `audio-tags` library (crate kompoz-audio-tags, KompozR's own, written in Rust with no system library) reads and writes a music file's tags: FLAC (Vorbis comment, PICTURE blocks), MP3 (ID3v2.2, 2.3 and 2.4 — unsynchronisation, extended headers, compressed frames —, ID3v1 and v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` items, `covr`, freeform `----` items), Ogg Vorbis and Opus (their comment headers, `METADATA_BLOCK_PICTURE`), WAV (an `id3 ` chunk, LIST INFO) and AIFF/AIFF-C (an `ID3 ` chunk, its text chunks). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; a `Result`) gives the fields as properties — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —, `replayGain` (track and album gain and peak; an Opus file's R128 gains as ReplayGain's), `pictures()` (each a `Picture`: its `pictureType`, `mimeType`, `description` and `data`) and `frontCover()`, `durationMs` where the file says it cheaply, `format`, and `rawTags()`: every tag as the file has it. `get(key)` and `getAll(key)` read a field by its `TagKey`, several values (two artists) as several.
+
+A field's setter (`tags.title = "…"`, `null` to remove it), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (replacing the pictures of its type), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` and `removeRaw(key)` change the tags in memory; `save(path)` writes them. A save writes only what changed since the file was read: every other tag, frame, atom and comment — those this doesn't know too — and the audio stay byte for byte. Where the new tags fit the file's padding (FLAC's PADDING block, ID3v2's padding, MP4's `free` atoms, an Ogg comment header's padding) they're written in place (`SaveOutcome.InPlace`): only those bytes. Where they don't, `save(path)` writes the whole new file beside the old one, syncs it, gives it the old one's permissions and renames it over it (`SaveOutcome.Replaced`): an interruption leaves the old file whole. A file that grows gets new padding, so its next edits are made in place.
+
+<!-- example: kr/platform/audio_tags.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.tags.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+fun trackLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return "Can't read it: ${read.exceptionOrNull()}"
+    val tags = read.getOrThrow()
+    val title = tags.title ?: "Untitled"
+    val artist = tags.artist ?: "Unknown artist"
+    return "$title — $artist (${tags.durationMs ?: 0} ms)"
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
+    val tags = AudioTags.read(path).getOrThrow()
+    tags.title = title
+    tags.setPicture(Picture.frontCover(cover))
+    return tags.save(path).getOrThrow()
+}
+
+@Kompozable
+fun TrackRow(path: String, cover: ByteArray) {
+    var line by remember(path) { mutableStateOf(trackLine(path)) }
+    Column {
+        Text(line)
+        Button(onClick = {
+            retag(path, "Yeni başlık", cover)
+            line = trackLine(path)
+        }) { Text("Retitle") }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_tags.rs -->
+```rust
+use kompoz::audio_tags::Picture;
+use kompoz::prelude::*;
+
+// A music player's line of a track: its title and artist from the file's tags, and its length.
+pub fn track_line(path: &str) -> String {
+    let tags = match AudioTags::read(path) {
+        Ok(tags) => tags,
+        Err(e) => return format!("Can't read it: {e}"),
+    };
+    let title = tags.title().unwrap_or_else(|| "Untitled".into());
+    let artist = tags.artist().unwrap_or_else(|| "Unknown artist".into());
+    format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
+}
+
+// Its title changed and a front cover set: only those written, every other tag and the audio as they were.
+pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
+    let mut tags = AudioTags::read(path)?;
+    tags.set_title(Some(title.to_string()));
+    tags.set_picture(Picture::front_cover(cover));
+    tags.save(path)
+}
+
+#[kompozable]
+pub fn TrackRow(path: String, cover: Vec<u8>) {
+    let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    Column(
+        content = {
+            Text(line.clone());
+            Button(
+                on_click = {
+                    retag(&path, "Yeni başlık", cover.clone()).expect("saved");
+                    line = track_line(&path);
+                },
+                content = { Text("Retitle") },
+            );
+        },
+    );
+}
+```
+
+Reading and saving do the file's I/O where they're called: a player calls them off the UI thread (`withContext(Dispatchers.IO)`), as the example doesn't for brevity. Kotlin's `Picture` is the tags' by the import of `dev.kompozr.audio.tags`; the prelude's is Compose's (Rust: `kompoz::audio_tags::Picture`).
+
+On Android a document picked with the Storage Access Framework can't be replaced by a new file: open it with `contentResolver.openFileDescriptor(uri, "rw")` and pass its `fd` to `readFd(fd)` and `saveFd(fd)` (Rust: `save_to` over any file open to read and write, `save_fd`); the descriptor stays open and yours. Over an open file nothing is renamed, so a save that grows the tags does the safest thing each format allows. Where the tags are, or can be put, after the audio (an MP3's APEv2 and ID3v1, a WAV's or an AIFF's chunk, an MP4's `moov` — a new one appended and the old one made a `free` atom by one 4-byte write) the audio's bytes are never written (`SaveOutcome.Resized`): an interruption leaves an MP4, a WAV or an AIFF whole and playable with its old or its new tags. Where the tags must stay before the audio (a FLAC's metadata, an MP3's ID3v2 tag, an Ogg file's comment header) the audio is moved toward the end in pieces of 1 MiB from its end backwards, synced, and only then the new tags written (`SaveOutcome.Shifted`): an interruption while it moves leaves the old tags and every byte of the audio in the file, a stretch as long as the growth twice — recoverable by saving again, but it may not play cleanly past that point until then. An MP4 saved over a descriptor keeps its old `moov` as a `free` atom and its new one at the end; a save over a path writes it compactly, the chunk offsets (`stco`, `co64`) moved with it. See [what KompozR doesn't do](../../limits.md).
+
 ## Android: without an activity, and an activity made again
 
 KompozR's native side starts with the app's process, not with its activity: `KompozRuntime.ensureStarted(context)` loads the app's library and gives it its assets, files and cache, the media engines' context and a queue on the main thread. `KompozActivity` calls it, and so do `KompozApplication` (an app's `android:name` for its `<application>`, to start it with the process), `KompozService` and the notifications' receiver and job service: a notification's button pressed while the app's UI is closed runs Rust code without an activity. `android_app!(App, Content, process = on_start)` runs `on_start` once as the process starts (a place for `set_background_notification_action_handler`, `register_service`); `android::runtime::run_on_main_thread` and `spawn_on_main_thread` run work on the main thread, an activity there or not.

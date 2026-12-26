@@ -1,7 +1,7 @@
 //! The platform-services part: windows, a tray icon and a notification; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
 //! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
-//! test's own); the WebView;
+//! test's own); a music file's tags (a sample copied into the test's folder); the WebView;
 //! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
@@ -43,6 +43,7 @@ mod kotlin {
     kompoz_file!("kr/platform/file_types.kr");
     kompoz_file!("kr/platform/text_viewer.kr");
     kompoz_file!("kr/platform/pdf_pages.kr");
+    kompoz_file!("kr/platform/audio_tags.kr");
     kompoz_file!("kr/platform/webview.kr");
     kompoz_file!("kr/platform/video.kr");
     kompoz_file!("kr/platform/media_engine.kr");
@@ -52,6 +53,8 @@ mod kotlin {
     kompoz_file!("kr/platform/desktop_services.kr");
 }
 
+#[path = "../rs/platform/audio_tags.rs"]
+mod audio_tags;
 #[path = "../rs/platform/audio_track.rs"]
 mod audio_track;
 #[path = "../rs/platform/authentication.rs"]
@@ -563,6 +566,45 @@ fn pdf_pages_kotlin() {
 }
 fn pdf_pages_rust() {
     pdf_pages(|path| kompozable_lambda!(move || pdf_pages::PdfPages(path.clone())));
+}
+
+// ---- a music file's tags ---------------------------------------------------------------------------------------------
+
+/// A FLAC file of the tag library's samples (copied into a folder of the test's own) shown, retitled with a cover,
+/// shown again; its audio frames the same bytes; a file that isn't music says why.
+fn track_row<C: Content + 'static>(name: &str, content: impl Fn(String, Vec<u8>) -> C) {
+    let samples =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../crates/libs/kompoz-audio-tags/tests/data");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("guide-audio-tags").join(name);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("tone.flac");
+    let original = std::fs::read(samples.join("tone.flac")).unwrap();
+    std::fs::write(&path, &original).unwrap();
+    let cover = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
+    let rule = KompozTestRule::new(content(path.to_string_lossy().into_owned(), cover.clone()));
+    rule.on_node_with_text("Şarkı Türkçe — Işıl Ğüneş (300 ms)").assert_exists();
+    rule.on_node_with_text("Retitle").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Yeni başlık — Işıl Ğüneş (300 ms)").assert_exists();
+    let tags = AudioTags::read(&path).unwrap();
+    assert_eq!(tags.front_cover().unwrap().data, cover);
+    assert_eq!(tags.album().as_deref(), Some("Çağ"));
+    // (the FLAC frames: after the metadata blocks, the same bytes at the end of the file)
+    let saved = std::fs::read(&path).unwrap();
+    assert!(saved.ends_with(&original[original.len() - 4000..]));
+    drop(rule);
+    let not_music = dir.join("notes.txt");
+    std::fs::write(&not_music, "not music").unwrap();
+    let rule = KompozTestRule::new(content(not_music.to_string_lossy().into_owned(), cover));
+    named_args!(rule.on_node_with_text("Can't read it:", substring = true)).assert_exists();
+}
+
+fn audio_tags_kotlin() {
+    track_row("kotlin", |path, cover| kompozable_lambda!(move || kotlin::TrackRow(path.clone(), cover.clone())));
+}
+fn audio_tags_rust() {
+    track_row("rust", |path, cover| kompozable_lambda!(move || audio_tags::TrackRow(path.clone(), cover.clone())));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -1272,6 +1314,8 @@ guide_examples::checks!(
     text_viewer_rust,
     pdf_pages_kotlin,
     pdf_pages_rust,
+    audio_tags_kotlin,
+    audio_tags_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,

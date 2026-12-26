@@ -1124,6 +1124,33 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Android'in `KompozPdf`'i (`:kompoz-pdf`) ve PDF bileşenleri yalnızca başsız testlerde, bir testin motoruyla çalıştı;
   henüz bir cihazda ya da öykünücüde değil.
 
+## Ses etiketleri
+
+- `kompoz-audio-tags` şunları okumaz ve yazmaz: Ogg FLAC (reddedilir), birkaç akışı iç içe geçmiş bir Ogg dosyası
+  (okunur, yazılmaz), RF64 (4 GiB'tan büyük WAV'lar), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack ve Monkey's Audio
+  dosyaları, Lyrics3 ve bir MP3'ün sonuna eklenmiş bir ID3v2 etiketi (oldukları gibi kalırlar), MP4 bölümleri. Parçalı
+  (fragmented) bir MP4 yalnızca `moov`'u boyutunu koruyor ya da küçülüyorsa yazılır.
+- Bir MP3'ün ID3v2 etiketi kendi sürümünde yazılır (yenisi: 2.4), eşzamansızlaştırmasız, genişletilmiş başlıksız (CRC'si
+  yanlış olurdu) ve altbilgisiz; bunlara sahip bir etiket onları yitirir. ID3v1 ve APEv2 dosyada varsa güncellenir,
+  hiç eklenmez; yalnızca ilk ID3v2 etiketi okunur ve yazılır (sonrakiler olduğu gibi kalır). ID3v2.2 ve 2.3'te metin
+  sığıyorsa ISO-8859-1, değilse UTF-16 yazılır. Şifreli çerçeveler korunur, okunmaz. Bu kütüphanenin bilmediği türde
+  bir çerçeve yalnızca metin olarak ayarlanabilir (`TXXX:…`, `COMM:…`, `USLT:…`, bir `T…` ya da `W…` çerçevesi) ya da
+  kaldırılabilir.
+- Bir MP4'ün kapakları ön kapak olarak okunur ve bir resmin açıklamasını yitirir (`covr`'da ikisi de yok); APEv2 bir
+  resmin açıklamasını dosya adının yerinde tutar. ID3v2.2'nin resimleri PNG ya da JPEG olarak yazılır (üç harfli resim
+  biçimleri; başka bir tür JPEG diye yazılır).
+- Bir tanımlayıcı üzerinden kaydetmek (`saveFd`, `save_to`) bölünmez olamaz: bir FLAC'ın, bir MP3'ün ya da bir Ogg
+  dosyasının sesi taşınırken gelen bir kesinti, kaydetme yeniden yapılana dek sesin bir kesimini iki kez bırakır
+  (kılavuz her biçimin ne yaptığını söyler). Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free`
+  atomu olarak, yenisini sesin ardında tutar; dosya artık "hızlı başlangıçlı" değildir; bir yol üzerinden kaydetme onu
+  yeniden sıkı yazar. Bir yolun kaydetmesi başka katı bağları olan bir dosyanın yerine yeni bir dosya koyar: öbür
+  bağlar eski dosyayı tutar. Windows başka yerde açık bir dosyanın yerine yalnızca onu açanlar izin veriyorsa yenisini
+  koyar (`save` o zaman başarısız olur, dosyaya dokunulmaz).
+- Uzunluk (`durationMs`) dosyanın başlıklarının söylediğidir: Xing/Info ya da VBRI başlığı olmayan değişken bit hızlı
+  bir MP3 ilk çerçevesinin bit hızıyla ölçülür.
+- Yazılan dosyalar burada ffprobe/FFmpeg, `flac -t` ve `metaflac` ile denetlendi; henüz foobar2000, Mp3tag, iTunes ya da
+  bir cihazda Android'in `MediaMetadataRetriever`'ı ile değil.
+
 ## Dosya pencereleri
 
 - Windows (`IFileDialog`) ve macOS (`NSOpenPanel`/`NSSavePanel`) pencereleri yalnızca sürekli tümleştirmede
