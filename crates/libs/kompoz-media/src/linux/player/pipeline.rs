@@ -634,11 +634,11 @@ impl Shared {
             audio_sample_rate: rate,
         };
         // The tracks first, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows them (the
-        // UI thread could take the two apart, ready with no tracks yet).
-        if let Some(tracks) = self.changed_tracks() {
-            self.report(|l| l.on_tracks(tracks));
+        // UI thread could take the two apart, ready with no tracks yet); queued together, nothing comes between.
+        match self.changed_tracks() {
+            Some(tracks) => self.report(|l| l.on_tracks_and_ready(tracks, info)),
+            None => self.report(|l| l.on_ready(info)),
         }
-        self.report(|l| l.on_ready(info));
         self.flush_outbox();
     }
 

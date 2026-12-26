@@ -611,8 +611,8 @@ fn open_session(o: Opening) {
     s.video = video.clone();
     s.sound = sound.clone();
     s.listener = Some(listener.clone());
-    listener.on_tracks(tracks_of(&info, s.sound_track));
-    listener.on_ready(media);
+    // (the tracks with ready, first: ExoPlayer's onTracksChanged before STATE_READY)
+    listener.on_tracks_and_ready(tracks_of(&info, s.sound_track), media);
     #[cfg(target_family = "wasm")]
     {
         if let Some(v) = &video {

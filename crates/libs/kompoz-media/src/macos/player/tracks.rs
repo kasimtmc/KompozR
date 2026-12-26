@@ -68,7 +68,6 @@ impl Shared {
                 item.legible = Some(legible);
             }
         }
-        self.report_tracks(core);
     }
 
     /// The option of `group` the item's current selection holds.
@@ -81,14 +80,25 @@ impl Shared {
         }
     }
 
+    /// The tracks reported, when they changed since last reported.
     pub(super) fn report_tracks(&self, core: &mut Core) {
+        if let Some(tracks) = self.changed_tracks(core)
+            && !self.released.load(Ordering::Acquire)
+        {
+            self.listener.on_tracks(tracks);
+        }
+    }
+
+    /// The tracks, when they changed since last reported (taken as reported): none before the item is ready or once
+    /// it failed.
+    pub(super) fn changed_tracks(&self, core: &mut Core) -> Option<Vec<MediaTrack>> {
         if core.errored {
-            return;
+            return None;
         }
         let audio_only = self.audio_only;
-        let Some(item) = core.current.as_mut() else { return };
+        let item = core.current.as_mut()?;
         if !item.reported {
-            return;
+            return None;
         }
         let mut tracks = Vec::new();
         let same = |a: &Option<Retained<AnyObject>>, b: &AnyObject| a.as_deref().is_some_and(|a| std::ptr::eq(a, b));
@@ -199,12 +209,10 @@ impl Shared {
             }
         }
         if item.reported_tracks.as_ref() == Some(&tracks) {
-            return;
+            return None;
         }
         item.reported_tracks = Some(tracks.clone());
-        if !self.released.load(Ordering::Acquire) {
-            self.listener.on_tracks(tracks);
-        }
+        Some(tracks)
     }
 
     pub(super) fn select_track(&self, core: &mut Core, id: &str) {

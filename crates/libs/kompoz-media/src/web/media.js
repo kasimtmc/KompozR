@@ -88,9 +88,11 @@ class WebMedia {
             m.ready = true;
             const d = v.duration;
             const sound = v.mozHasAudio !== undefined ? v.mozHasAudio : v.audioTracks ? v.audioTracks.length > 0 : null;
+            // (the tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: the records
+            // are handed on in their order, so the session is never ready without them)
+            this.mediaTracks(m, rec);
             rec("ready", Number.isFinite(d) && d > 0 ? Math.round(d * 1000) : 0, this.mediaWidth(m), this.mediaHeight(m),
                 sound === null ? "" : sound ? 1 : 0, "");
-            this.mediaTracks(m, rec);
             this.mediaAudio(m);
             settle();
         };

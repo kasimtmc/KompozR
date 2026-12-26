@@ -369,9 +369,20 @@ impl Shared {
         self.duration_ms.store(item.duration_ms, Ordering::Relaxed);
         media_log(|| format!("ready {info:?}"));
         if item.transition {
+            // (ExoPlayer's order for an item played on into: onMediaItemTransition, then onTracksChanged)
             self.listener.on_item_transition(info);
+            self.prepare_tracks(core);
+            self.report_tracks(core);
         } else {
-            self.listener.on_ready(info);
+            // The tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready
+            // knows them (queued together: the UI thread never sees it ready without them).
+            self.prepare_tracks(core);
+            match self.changed_tracks(core) {
+                Some(tracks) if !self.released.load(Ordering::Acquire) => {
+                    self.listener.on_tracks_and_ready(tracks, info)
+                }
+                _ => self.listener.on_ready(info),
+            }
         }
         self.wake(core);
         // A paused player's video output gets no picture until something moves it: a seek where it is, exact, gives
@@ -386,7 +397,6 @@ impl Shared {
                     msg_send![player, seekToTime: at, toleranceBefore: CMTime::ZERO, toleranceAfter: CMTime::ZERO];
             }
         }
-        self.prepare_tracks(core);
         self.install_effects(core);
         self.consider_software(core);
     }

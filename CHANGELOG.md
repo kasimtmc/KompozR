@@ -463,7 +463,13 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   stream's start, caps and segment. The engine brings decodebin3 to its parent's state as the source is added.
 - A session reports its tracks before it is ready, as ExoPlayer's onTracksChanged comes before STATE_READY: the
   state ready knows them (GStreamer's and the clocked engine reported them after, and the UI thread could take the
-  two apart, a player with media and no tracks; KompozR's own engine already did).
+  two apart, a player with media and no tracks; KompozR's own engine already did). Every engine now does: Windows'
+  Media Foundation engine (its container's default audio track chosen as it gets ready, a change meanwhile in
+  those tracks or reported after them), macOS' AVFoundation one, Android's MediaCodec engine and ExoPlayer's
+  (its `nativeReady` tracks; a queued item's transition still before its tracks, as onMediaItemTransition before
+  onTracksChanged), the web's element (its tracks' record before ready), adaptive streams (their manifest's tracks
+  before anything is appended) and KompozR's decoding there. `SessionListener::on_tracks_and_ready` reports both,
+  queued together: nothing another thread reports comes between them.
 - kompoz-mpv: every instance starts with the app's name as its `audio-client-name` (the system's mixers list it by the
   app's name, not "mpv"); the app's own option wins.
 - docs/limits: the GStreamer packages' hardware decoders per architecture (VA-API; NVDEC `nvcodec` on x86_64 and
