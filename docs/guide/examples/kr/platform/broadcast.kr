@@ -1,0 +1,29 @@
+package guide.platform
+
+import dev.kompozr.broadcast.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+@Kompozable
+fun FlingAnswer(selected: List<String>) {
+    val context = LocalContext.current
+    val currentSelected by rememberUpdatedState(selected)
+    LifecycleResumeEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                resultCode = Activity.RESULT_OK
+                setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to currentSelected.toMutableList()))
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter("com.plyg.airlink.action.FLUNG"),
+            "com.plyg.permission.AIRLINK_API", null, ContextCompat.RECEIVER_EXPORTED,
+        )
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    Text("${selected.size} selected")
+}

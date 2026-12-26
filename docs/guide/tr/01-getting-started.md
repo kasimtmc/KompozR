@@ -85,6 +85,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `file-icons` | Bir MIME türünün, bir adın ya da bir dosyanın baytlarının dosya türü (`FileType`) ve onun Material simgesi | `mime`'ı ve `icons`'ı açar; her `icons-<tema>` o temanın simgelerini ekler |
 | `textviewer` | Büyük bir metin ya da kod dosyasını görüntüleme: parça parça okuma, satır numaraları, sözdizimi renkleri, arama | `material3`'ü açar |
 | `pdf` | PDF sayfalarını çizme: Android'in `PdfRenderer` API'si, masaüstlerinde çalışma anında yüklenen PDFium ya da Poppler | |
+| `audio-tags` | Bir müzik dosyasının etiketlerini okuma ve yazma (FLAC, MP3, MP4, Ogg Vorbis ve Opus, WAV, AIFF): alanlar, ReplayGain, kapaklar, öbür her etiket ham olarak | |
 | `hyphenation-patterns` | `Hyphens.Auto` için heceleme örüntüleri: Android'in dilleri ve hyph-utf8'in izin veren lisanslı diğer dilleri, her platformda aynı (her dil kompoz-hyphenation-patterns paketinin bir özelliği) | |
 | `preview` | Önizlemeler (`#[preview]`, `@Preview`) | |
 | `video` | Video kareleri ve çizimleri | |
@@ -97,6 +98,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `secrets` | Gizli bilgi deposu | |
 | `folder-watch` | Klasörleri izlemek | |
 | `storage-volumes` | Depolama birimleri | |
+| `broadcast` | Android'in yayın alıcıları: ekrandayken uygulamanın durumundan yanıtlanan sıralı bir yayın (masaüstlerinde ve web'de bir şey yapmaz) | |
 | `authentication` | Kimlik doğrulama istemi | |
 | `haptics` | Dokunsal geri bildirim | |
 | `camera` | Kamera | |

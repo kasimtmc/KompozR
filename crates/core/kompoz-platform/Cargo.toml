@@ -217,6 +217,7 @@ features = [
     "NSTrackingArea",
     "NSUserInterfaceValidation",
     "NSView",
+    "NSVisualEffectView",
     "NSWindow",
     "NSWorkspace",
 ]

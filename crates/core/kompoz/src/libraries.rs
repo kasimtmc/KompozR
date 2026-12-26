@@ -19,6 +19,21 @@ macro_rules! __kompoz_feature_audio {
     };
 }
 
+#[cfg(feature = "audio-tags")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_audio_tags {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "audio-tags"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_audio_tags {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `audio-tags` library (feature `audio-tags` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "authentication")]
 #[doc(hidden)]
 #[macro_export]
@@ -31,6 +46,21 @@ macro_rules! __kompoz_feature_authentication {
 macro_rules! __kompoz_feature_authentication {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `authentication` library (feature `authentication` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "broadcast")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_broadcast {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "broadcast"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_broadcast {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `broadcast` library (feature `broadcast` of `kompoz`)"));
     };
 }
 

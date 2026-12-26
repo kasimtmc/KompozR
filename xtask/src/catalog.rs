@@ -73,10 +73,17 @@ const CHAPTERS: &[(&str, &str, &str, &str)] = &[
         "İzlenen klasörler, kullanıcının klasörleri, gösterilen dosyalar, tam ekran",
     ),
     ("storage-volumes", "10-platform-services.md", "Storage volumes", "Depolama birimleri"),
+    (
+        "broadcast",
+        "10-platform-services.md",
+        "Answering a broadcast while on screen",
+        "Ekrandayken bir yayını yanıtlamak",
+    ),
     ("mime", "10-platform-services.md", "Files' types and icons", "Dosyaların türleri ve simgeleri"),
     ("file-icons", "10-platform-services.md", "Files' types and icons", "Dosyaların türleri ve simgeleri"),
     ("textviewer", "10-platform-services.md", "Viewing huge text files", "Büyük metin dosyalarını görüntüleme"),
     ("pdf", "10-platform-services.md", "PDF pages", "PDF sayfaları"),
+    ("audio-tags", "10-platform-services.md", "Audio tags", "Ses etiketleri"),
     ("hyphenation-patterns", "05-text-and-input.md", "Hyphenation patterns", "Heceleme örüntüleri"),
     (
         "authentication",

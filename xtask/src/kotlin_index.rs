@@ -108,6 +108,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-file-icons",
     "kompoz-textviewer",
     "kompoz-pdf",
+    // (stage 20: Tını's request — a music file's tags read and written)
+    "kompoz-audio-tags",
     // (stage 20 U4: decoded video frames, their colours and drawing)
     "kompoz-video",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
@@ -134,6 +136,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-datastore",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
+    // (stage 20: Android's broadcast receivers)
+    "kompoz-broadcast",
     "kompoz-authentication",
     "kompoz-haptics",
     "kompoz-camera",

@@ -129,6 +129,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_datastore", "Jetpack DataStore"),
             ("kompoz_folder_watch", ""),
             ("kompoz_storage_volumes", ""),
+            ("kompoz_broadcast", ""),
             ("kompoz_authentication", ""),
             ("kompoz_haptics", ""),
             ("kompoz_camera", ""),
@@ -141,7 +142,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
     // (stage 20: files — their MIME types, Android's MimeTypeMap's; a file type's Material icon; a huge text or code
-    // file viewed; PDF pages, Android's PdfRenderer's)
+    // file viewed; PDF pages, Android's PdfRenderer's; a music file's tags, KompozR's own)
     (
         "files",
         &[
@@ -149,6 +150,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_file_icons", ""),
             ("kompoz_textviewer", ""),
             ("kompoz_pdf", "Android's PdfRenderer"),
+            ("kompoz_audio_tags", ""),
         ],
     ),
 ];

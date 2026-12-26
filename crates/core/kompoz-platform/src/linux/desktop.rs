@@ -51,7 +51,7 @@ use super::media::MediaDevices;
 use super::pointer_settings::{self, KdeGlobals, PointerSettings};
 use super::portal::{DesktopSettings, PortalOptions, Settings};
 use super::zone_watch::ZoneWatch;
-use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowButton};
+use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowAction, WindowButton};
 use crate::system::log;
 use kompoz_graphics::Rect;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
@@ -164,6 +164,9 @@ pub struct DesktopServices {
     /// platform tells them), the mouse's settings as the app was last told them.
     kde: bool,
     kdeglobals: Option<KdeGlobals>,
+    /// (stage 20) KWin's configuration files (on KDE Plasma: what a title bar's double click does), the later over
+    /// the earlier.
+    kwinrc: Vec<std::path::PathBuf>,
     xsettings: Option<PointerSettings>,
     pointer: PointerSettings,
     a11y: Option<AtspiBridge>,
@@ -192,6 +195,7 @@ impl DesktopServices {
             known: Settings::default(),
             kde: false,
             kdeglobals: None,
+            kwinrc: Vec::new(),
             xsettings: None,
             pointer: PointerSettings::default(),
             a11y: None,
@@ -220,6 +224,10 @@ impl DesktopServices {
         };
         self.settings = Some(DesktopSettings::new(notify(|t| &t.settings), options.portal));
         self.kde = options.kdeglobals.is_some();
+        self.kwinrc = options
+            .kdeglobals
+            .as_ref()
+            .map_or_else(Vec::new, |k| k.files.iter().map(|f| f.with_file_name("kwinrc")).collect());
         self.kdeglobals = options.kdeglobals.map(|k| KdeGlobals::new(k.config_home, k.files, notify(|t| &t.settings)));
         self.pointer = self.pointer_settings();
         self.a11y = Some(AtspiBridge::new(title, notify(|t| &t.accessibility), options.atspi));
@@ -348,6 +356,25 @@ impl DesktopServices {
     fn pointer_settings_with(&self, portal: &Settings) -> PointerSettings {
         let kdeglobals = self.kdeglobals.as_ref().and_then(KdeGlobals::settings);
         PointerSettings::of_desktop(self.kde, kdeglobals, self.xsettings, portal.pointer)
+    }
+
+    /// (stage 20) What a title bar's double click does, as the desktop says (`Platform::caption_double_click`): on
+    /// KDE Plasma KWin's `[Windows]` `TitlebarDoubleClickCommand` (read as it is asked), else GNOME's
+    /// `action-double-click-titlebar` through the portal; maximizing or restoring the window where neither says.
+    pub fn caption_double_click(&self) -> Option<WindowAction> {
+        let kde = self.kde.then(|| {
+            let mut command = None;
+            for file in &self.kwinrc {
+                if let Ok(text) = std::fs::read_to_string(file)
+                    && let Some(c) = kwin_titlebar_double_click(&text)
+                {
+                    command = Some(c);
+                }
+            }
+            command
+        });
+        let gnome = self.settings.as_ref().and_then(|s| s.settings().titlebar_double_click);
+        caption_double_click_of(kde.flatten().as_deref(), gnome.as_deref())
     }
 
     /// The title bar KompozR draws, its buttons as the desktop lays them out (elsewhere Minimize, Maximize and
@@ -502,5 +529,76 @@ mod tests {
                     file://host/tmp/a%20b.txt\nfile:///bad%2\r\n";
         assert_eq!(files_in_uri_list(list), ["/home/kasim/Görüntü.png", "/tmp/a b.txt", "/bad%2"]);
         assert!(files_in_uri_list("").is_empty());
+    }
+}
+
+/// (stage 20) KWin's `[Windows]` group's `TitlebarDoubleClickCommand` in `text` (KConfig's INI); none where it isn't
+/// there.
+pub fn kwin_titlebar_double_click(text: &str) -> Option<String> {
+    let mut in_windows = false;
+    let mut found = None;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            in_windows = line == "[Windows]";
+        } else if in_windows
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim().split('[').next() == Some("TitlebarDoubleClickCommand")
+        {
+            found = Some(value.trim().to_string());
+        }
+    }
+    found
+}
+
+/// (stage 20) What a title bar's double click does, from KWin's `TitlebarDoubleClickCommand` (`kde`, on KDE Plasma)
+/// or else GNOME's `action-double-click-titlebar` (`gnome`): maximizing or restoring the window (either's maximizing,
+/// one way only too: KompozR's windows are maximized both ways), minimizing it, closing it (KDE), the window
+/// manager's menu, or nothing (`Nothing`, `none`, and what an app can't ask of a window manager: shading it,
+/// lowering it, …); maximizing or restoring it where neither says.
+pub fn caption_double_click_of(kde: Option<&str>, gnome: Option<&str>) -> Option<WindowAction> {
+    if let Some(command) = kde {
+        return match command {
+            c if c.starts_with("Maximize") => Some(WindowAction::ToggleMaximize),
+            "Minimize" => Some(WindowAction::Minimize),
+            "Close" => Some(WindowAction::Close),
+            "Window Operations Menu" => Some(WindowAction::Menu),
+            _ => None,
+        };
+    }
+    match gnome {
+        None => Some(WindowAction::ToggleMaximize),
+        Some(a) if a.starts_with("toggle-maximize") => Some(WindowAction::ToggleMaximize),
+        Some("minimize") => Some(WindowAction::Minimize),
+        Some("menu") => Some(WindowAction::Menu),
+        Some(_) => None,
+    }
+}
+
+#[cfg(test)]
+mod caption_double_click_tests {
+    use super::*;
+
+    #[test]
+    fn a_title_bars_double_click_does_what_the_desktop_says() {
+        let kwinrc =
+            "[Desktops]\nNumber=2\n\n[Windows]\nFocusPolicy=ClickToFocus\nTitlebarDoubleClickCommand=Minimize\n";
+        assert_eq!(kwin_titlebar_double_click(kwinrc).as_deref(), Some("Minimize"));
+        assert_eq!(kwin_titlebar_double_click("[Windows]\nFocusPolicy=ClickToFocus\n"), None);
+        assert_eq!(kwin_titlebar_double_click("[Other]\nTitlebarDoubleClickCommand=Close\n"), None);
+        let kde = |c| caption_double_click_of(Some(c), Some("menu"));
+        assert_eq!(kde("Maximize"), Some(WindowAction::ToggleMaximize));
+        assert_eq!(kde("Maximize (vertical only)"), Some(WindowAction::ToggleMaximize));
+        assert_eq!(kde("Minimize"), Some(WindowAction::Minimize));
+        assert_eq!(kde("Close"), Some(WindowAction::Close));
+        assert_eq!(kde("Window Operations Menu"), Some(WindowAction::Menu));
+        assert_eq!(kde("Shade"), None);
+        assert_eq!(kde("Nothing"), None);
+        let gnome = |a| caption_double_click_of(None, a);
+        assert_eq!(gnome(None), Some(WindowAction::ToggleMaximize));
+        assert_eq!(gnome(Some("toggle-maximize-vertically")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(gnome(Some("minimize")), Some(WindowAction::Minimize));
+        assert_eq!(gnome(Some("menu")), Some(WindowAction::Menu));
+        assert_eq!(gnome(Some("none")), None);
+        assert_eq!(gnome(Some("toggle-shade")), None);
     }
 }

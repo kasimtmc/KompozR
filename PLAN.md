@@ -343,8 +343,8 @@ Android'de SAF'ta dosya tanıtıcısıyla ve akışla okuma/yazma, yeniden adlan
 kısayolu. *Ses:* AndroidX'siz Android medya oturumu (platform `MediaSession`, `Notification.MediaStyle`,
 `mediaPlayback` ön plan hizmeti, kulaklık ve Bluetooth tuşları, kilit ekranı) KompozR'ın kendi MediaCodec motoru için;
 Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz geçiş (LAME/Xing gecikme ve dolgu, MP4
-iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; ses etiketi okuyucusu (ID3v2/v1, Vorbis yorumu, MP4
-atomları, APE; ReplayGain; gömülü kapak); kendi ALAC çözücümüz, AIFF/AIFF-C, DSD'den (DSF, DFF) PCM'e dönüştürme;
+iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; (ses etiketi okuyucusu yazmasıyla birlikte 20. aşamaya
+taşındı: kompoz-audio-tags); kendi ALAC çözücümüz, AIFF/AIFF-C, DSD'den (DSF, DFF) PCM'e dönüştürme;
 yeniden örneklemesiz hi-res çıkış (AAudio dosyanın hızında ve bit derinliğinde, PipeWire'a dosyanın hızı; isteğe bağlı
 USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; çalan sesin spektrum verisi; WavPack ve APE
 çözücüleri. *Doğrulama:* her eklentinin yalnız başına derlenmesi, testler ve başvuru dosyaları, gerçek cihazda ve

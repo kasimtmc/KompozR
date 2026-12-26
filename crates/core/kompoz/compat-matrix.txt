@@ -10,12 +10,14 @@ tested	kompoz-audio	0.4.0	0.4.0
 tested	kompoz-audio-player	0.3.0	0.3.0
 tested	kompoz-audio-player	0.3.0	0.4.0
 tested	kompoz-audio-player	0.4.0	0.4.0
+tested	kompoz-audio-tags	0.4.0	0.4.0
 tested	kompoz-authentication	0.3.0	0.3.0
 tested	kompoz-authentication	0.3.0	0.4.0
 tested	kompoz-authentication	0.4.0	0.4.0
 tested	kompoz-av1	0.3.0	0.3.0
 tested	kompoz-av1	0.3.0	0.4.0
 tested	kompoz-av1	0.4.0	0.4.0
+tested	kompoz-broadcast	0.4.0	0.4.0
 tested	kompoz-camera	0.3.0	0.3.0
 tested	kompoz-camera	0.3.0	0.4.0
 tested	kompoz-camera	0.4.0	0.4.0

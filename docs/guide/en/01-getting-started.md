@@ -85,6 +85,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `file-icons` | A file type (`FileType`) of a MIME type, a name or a file's bytes, and its Material icon | enables `mime`, `icons`; each `icons-<theme>` adds that theme's icons |
 | `textviewer` | A huge text or code file viewed: read in pieces, line numbers, syntax colors, search | enables `material3` |
 | `pdf` | PDF pages rendered: Android's `PdfRenderer` API, PDFium or Poppler loaded at run time on the desktops | |
+| `audio-tags` | A music file's tags read and written (FLAC, MP3, MP4, Ogg Vorbis and Opus, WAV, AIFF): fields, ReplayGain, covers, every other tag raw | |
 | `hyphenation-patterns` | Hyphenation patterns for `Hyphens.Auto`: Android's languages and hyph-utf8's permissively licensed others, the same on every platform (each language a feature of crate kompoz-hyphenation-patterns) | |
 | `preview` | Previews (`#[preview]`, `@Preview`) | |
 | `video` | Video frames and their drawing | |
@@ -97,6 +98,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `secrets` | The secret store | |
 | `folder-watch` | Watching folders | |
 | `storage-volumes` | Storage volumes | |
+| `broadcast` | Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen (nothing on the desktops and the web) | |
 | `authentication` | The authentication prompt | |
 | `haptics` | Haptics | |
 | `camera` | The camera | |

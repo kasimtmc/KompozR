@@ -9,7 +9,7 @@
 
 use super::layer_draw::{DRAW_PART, DrawPart, LayerDraw, StateOnly, draw_layer, push_outline_clip};
 use super::{ContentDrawScope, DrawModifierNode, DrawScope, GraphicsLayer};
-use crate::graphics_context::{DefaultShadowColor, Shadow};
+use crate::graphics_context::{ClipOp, DefaultShadowColor, Shadow};
 use crate::layout::{
     CompositingStrategy, DefaultCameraDistance, GraphicsLayerScope, LayerBlock, LayerOutsets, LayoutModifierNode,
     Measurable, MeasureResult, MeasureScope, TransformOrigin,
@@ -567,6 +567,20 @@ impl Modifier {
             shadow: Some(shadow),
             block: None,
             inner: false,
+            outside: false,
+        })
+    }
+
+    /// (stage 20) [`drop_shadow`](Self::drop_shadow) drawn only outside `shape` (KompozR's own: as CSS's
+    /// `box-shadow` and a window's shadow are), so that translucent content over it doesn't show it through: an
+    /// undecorated glass window's shadow.
+    pub fn drop_shadow_outside(self, shape: impl Shape + 'static, shadow: ShapeShadow) -> Modifier {
+        self.then_element(ShapeShadowElement {
+            shape: Arc::new(shape),
+            shadow: Some(shadow),
+            block: None,
+            inner: false,
+            outside: true,
         })
     }
 
@@ -583,13 +597,20 @@ impl Modifier {
             shadow: None,
             block: Some(Rc::new(block)),
             inner: false,
+            outside: false,
         })
     }
 
     /// The shadow of `shape` inside it (Compose's `Modifier.innerShadow`): its color where the outline worn away by
     /// the spread and moved isn't, blurred, cut to the outline; over what comes before, under what comes after.
     pub fn inner_shadow(self, shape: impl Shape + 'static, shadow: ShapeShadow) -> Modifier {
-        self.then_element(ShapeShadowElement { shape: Arc::new(shape), shadow: Some(shadow), block: None, inner: true })
+        self.then_element(ShapeShadowElement {
+            shape: Arc::new(shape),
+            shadow: Some(shadow),
+            block: None,
+            inner: true,
+            outside: false,
+        })
     }
 
     /// The same, set by `block` as it is drawn (Compose's innerShadow(shape) { }).
@@ -605,6 +626,7 @@ impl Modifier {
             shadow: None,
             block: Some(Rc::new(block)),
             inner: true,
+            outside: false,
         })
     }
 }
@@ -926,6 +948,8 @@ struct ShapeShadowElement {
     shadow: Option<ShapeShadow>,
     block: Option<ShadowBlock>,
     inner: bool,
+    /// (stage 20) A drop shadow drawn only outside the shape.
+    outside: bool,
 }
 
 impl PartialEq for ShapeShadowElement {
@@ -935,7 +959,11 @@ impl PartialEq for ShapeShadowElement {
             (Some(a), Some(b)) => Rc::ptr_eq(a, b),
             _ => false,
         };
-        *self.shape == *o.shape && self.shadow == o.shadow && same_block && self.inner == o.inner
+        *self.shape == *o.shape
+            && self.shadow == o.shadow
+            && same_block
+            && self.inner == o.inner
+            && self.outside == o.outside
     }
 }
 
@@ -947,6 +975,7 @@ impl ModifierNodeElement for ShapeShadowElement {
             shadow: self.shadow.clone(),
             block: self.block.clone(),
             inner: self.inner,
+            outside: self.outside,
         }
     }
     fn update(&self, node: &mut ShapeShadowNode) {
@@ -954,6 +983,7 @@ impl ModifierNodeElement for ShapeShadowElement {
         node.shadow = self.shadow.clone();
         node.block = self.block.clone();
         node.inner = self.inner;
+        node.outside = self.outside;
     }
     fn name(&self) -> &'static str {
         if self.inner { "innerShadow" } else { "dropShadow" }
@@ -967,6 +997,7 @@ pub struct ShapeShadowNode {
     shadow: Option<ShapeShadow>,
     block: Option<ShadowBlock>,
     inner: bool,
+    outside: bool,
 }
 
 impl ModifierNode for ShapeShadowNode {
@@ -986,7 +1017,13 @@ impl DrawModifierNode for ShapeShadowNode {
         };
         let rect = scope.area();
         let (direction, density) = (scope.layout_direction, scope.density);
+        if self.outside {
+            scope.canvas.push_clip_shape(rect, &*self.shape, direction, &density, ClipOp::Difference);
+        }
         scope.canvas.draw_shape_shadow(rect, &*self.shape, direction, &density, &shadow, self.inner);
+        if self.outside {
+            scope.canvas.pop_clip();
+        }
         scope.draw_content();
     }
 }

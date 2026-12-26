@@ -35,6 +35,10 @@ does; a difference that isn't listed is a bug worth reporting.
   of its own has the keyboard: wl_data_device's selection is taken from the focused client alone. With either (KDE
   Plasma, wlroots compositors) it copies in the background and with no window open too.
 - A stylus can't move a window by its title bar: its press isn't given to the compositor as the move's serial.
+- (stage 20) An undecorated window's shadow (`Window(shadow = …)`) and rounded corners were read back from what KDE
+  Plasma's kwin shows (its own run in the display tests); GNOME's Mutter, Sway and Weston were not looked at. Its
+  input region is set as the shadow's room and the rounded corners need; a click through them to the window behind
+  can't be scripted on the test compositor (the app's own script clicks inside the app) and wasn't tried by hand.
 
 ## Linux (X11)
 
@@ -42,6 +46,10 @@ does; a difference that isn't listed is a bug worth reporting.
 - The clipboard doesn't answer the `MULTIPLE` and `TIMESTAMP` targets.
 - Opening the X input method switches the process's locale for a moment (as SDL does), which is unsafe if
   another thread reads the locale at that time.
+- (stage 20) An undecorated window's shadow and rounded corners on X11 need a compositing manager (its 32-bit
+  visual) and the X Shape extension for its input; `_GTK_FRAME_EXTENTS` (the window's geometry without the shadow's
+  room) is followed by KWin, Mutter and the GTK-aware window managers, others place and snap the room with it. They
+  were tested under XWayland only, not by hand on Xorg.
 - (stage 20) A touchpad's tap-to-click double tap under Xorg may be a click: Xorg's libinput driver stamps events as
   it posts them, so the first tap's release, held back by libinput, has the next press's time, under Compose's 40 ms
   double tap minimum time. On Wayland the compositor's times are the taps' own and it is a double click.
@@ -67,7 +75,12 @@ Narrator and NVDA. The rest below has not been tried by hand.
 - Theme, accent and wallpaper changes from Settings, slideshow and per-monitor wallpapers; high contrast is
   unit-tested only.
 - Window chrome (snap layouts flyout, Mica, dark captions, transparent windows) is checked by CI tests only; with
-  `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted.
+  `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted. (stage 20) An undecorated window's
+  resize band, its title bar's buttons told to Windows (`Modifier.windowCaptionButton`: the snap layouts over the
+  app's Maximize), the shadow's room letting the pointer through and an opaque undecorated window's rounded corners
+  (Windows 11's own radius: `cornerRadius` only turns them on there) are unit-tested and checked by CI's real
+  Windows only, not by hand. A layered window (wine) hit-tests its pixels' alpha itself: there the resize band is only
+  where the window draws.
 - A transparent window is shown through DirectComposition (no frame read back where the renderer's adapter shares
   its textures; read back and uploaded where it doesn't, as on CI's lavapipe); where DirectComposition can't be had
   (wine) it is a layered window, its whole frame read back at every changed frame. Its clicks over what it doesn't
@@ -96,6 +109,10 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
 - On CI some window-state steps (minimize, full screen, activation) may be skipped by the virtual Mac; those steps
   then prove nothing.
 - A pen's tilt is read but not passed on (pointer events carry pressure only, as Compose's).
+- (stage 20) An undecorated window's shadow is macOS's own, of what the window paints: `Window(shadow = …)` turns it
+  on or off, its radius, color, offset and spread aren't followed. The resize band and the title bar's double click
+  (System Settings' `AppleActionOnDoubleClick`) were checked on CI's virtual Mac only; macOS has no window menu for
+  the right click.
 - (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
   change of it, so a change in System Settings reaches an open window with its next metrics change.
 
@@ -1069,6 +1086,31 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Android's `KompozPdf` (`:kompoz-pdf`) and the PDF composables have run in headless tests only, with a test's engine,
   not yet on a device or the emulator.
 
+## Audio tags
+
+- `kompoz-audio-tags` doesn't read or write: Ogg FLAC (refused), an Ogg file of several streams interleaved (read,
+  not written), RF64 (WAVs over 4 GiB), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack and Monkey's Audio files, Lyrics3
+  and an ID3v2 tag appended at an MP3's end (left as they are), MP4 chapters. A fragmented MP4 is written only where
+  its `moov` keeps its size or shrinks.
+- An MP3's ID3v2 tag is written in its own version (a new one: 2.4), without unsynchronisation, the extended header
+  (its CRC would be wrong) or a footer, which a tag that had them loses; ID3v1 and APEv2 are updated where the file
+  has them, never added; only the first ID3v2 tag is read and written (later ones are kept as they are). In ID3v2.2
+  and 2.3 text is written in ISO-8859-1 where it fits, else UTF-16. Encrypted frames are kept, not read. A frame of a
+  kind this doesn't know can be set only as text (`TXXX:…`, `COMM:…`, `USLT:…`, a `T…` or `W…` frame) or removed.
+- An MP4's covers read as front covers and lose a picture's description (`covr` has neither); APEv2 keeps a
+  picture's description where its file name goes. ID3v2.2's pictures are written as PNG or JPEG (its three-letter
+  image formats; another type is said to be JPEG).
+- Saving over a descriptor (`saveFd`, `save_to`) can't be atomic: an interruption while a FLAC's, an MP3's or an Ogg
+  file's audio is moved leaves a stretch of it twice until the save is made again (the guide says what each format
+  does). An MP4 saved over a descriptor keeps its old `moov` as a `free` atom, its new one after the audio, so the
+  file isn't "fast start" any more; a save over a path writes it back compactly. A path's save replaces a file with
+  other hard links by a new one: the other links keep the old file. Windows replaces a file open elsewhere only
+  where its other openers allow it (`save` then fails, the file untouched).
+- The length (`durationMs`) is what the file's headers say: a VBR MP3 without a Xing/Info or VBRI header is measured
+  from its first frame's bitrate.
+- Written files were checked with ffprobe/FFmpeg, `flac -t` and `metaflac` here; not yet against foobar2000, Mp3tag,
+  iTunes or Android's `MediaMetadataRetriever` on a device.
+
 ## File dialogs
 
 - Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.
@@ -1334,6 +1376,22 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Desktop popups and dialogs are layers of their window (not windows of their own): their `LocalWindowInfo` is the
   window's.
 
+## Broadcast receivers
+
+- Only receivers registered at run time (`registerReceiver`, `ContextCompat.registerReceiver`) while the app runs:
+  no receiver declared in the manifest, no broadcast that starts the app, and no `goAsync()` (an answer is the one
+  `onReceive` leaves as it returns). Sending broadcasts (`sendBroadcast`, `sendOrderedBroadcast`) isn't there.
+- `onReceive` runs on the UI thread: a `Handler` given to `registerReceiver` must be the main looper's
+  (`Handler(Looper.getMainLooper())`, the only `Looper` there is); a receiver registered off the UI thread isn't.
+- A result's and an intent's extras are KompozR's `Bundle` (the saved state's values): a whole number crosses as an
+  `Int` when it fits and a `Long` when not, a float as a `Double` (a `Float` Android gives comes as its decimal
+  value), a `Char` as a `String`; a list of mixed types and a `Parcelable` other than a `Bundle` (a `Uri` comes as
+  its text) aren't carried. An intent's `data` is its text (`dataString`); its component, type, clip data and
+  selector aren't read.
+- Desktops and the web have no broadcasts: registering does nothing and no receiver is called. Tried on Android only
+  in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
+  result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
+
 ## Smooth scaling
 
 - Live resizing has been measured only on Linux: in a nested KWin (Wayland and its Xwayland, 230 resizes 16 ms apart)
@@ -1409,6 +1467,48 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
   (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
   key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
+
+## Window backdrops
+
+`Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque
+one's backdrop is left out (logged once). `LocalWindowBackdrop.current.isBlurred` says whether the system blurs now.
+(stage 20) A decorated window's blur covers its content (the client area), the system's frame round it; an undecorated
+window's is the window's own shape, its `cornerRadius` (`WindowFrameStyle`'s or the parameter), never the room kept
+for its shadow, and square while it is maximized or full screen.
+
+- Wayland: ext-background-effect-v1 (`set_blur_region`) where the compositor offers it with its blur capability (KWin
+  6.5 on), else KDE's `org_kde_kwin_blur` (older KWin); the region is the window's rounded rectangle as rectangles a
+  row at a time (the corners stepped by whole logical pixels), inside the shadow's room (the window geometry); a
+  decorated window's (KWin's server-side decorations through xdg-decoration) is its whole surface, KWin's frame
+  outside it. Both are checked by the real display tests on a nested KWin (the regions' rows in the protocol's
+  traffic, the decorated window's translucent content and the compositor's frame in screenshots). The material is not the compositor's to choose: every
+  material is the compositor's one blur, its strength the user's (KWin's blur effect settings). GNOME's Mutter, Weston
+  and wlroots compositors offer neither protocol (as of this writing): the window stays just transparent. Tried by
+  hand on KWin 6.8 (ext-background-effect); KDE's own protocol only with KWin's virtual session, which no longer
+  offers it.
+- X11: KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` on the client window (its rounded region in rectangles, inside the
+  shadow's room; a decorated window's whole client area, the window manager's frame being its own), read while KWin's
+  blur effect is loaded (it announces the property on the root window; KompozR follows it coming and going). Other
+  window managers and compositors (picom's own rules aside) ignore it. Tried by hand on KWin's Xwayland; the region
+  of an undecorated and a decorated window (`_NET_FRAME_EXTENTS` round the latter) checked by the X11 display tests.
+- Windows 11 22H2 on: DWM's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` and macOS's
+  materials map to the nearest), behind the DirectComposition content of a transparent window, DWM's frame extended
+  over the client area (a thin border and DWM's shadow come with it). A decorated window keeps the standard caption,
+  its buttons and its resizing borders (the material under the caption as well, DWM's corners its default); an
+  undecorated window's corners are DWM's (round, small or square by `cornerRadius`: under 2 dp square, under 6 dp
+  small), not the exact radius, and a window opened with a backdrop has DWM's shadow, no room of KompozR's for
+  `shadow`. Acrylic shows only while the window is
+  active (DWM fills an inactive one plainly); with the transparency effects off or in high contrast DWM fills it
+  plainly too (`isBlurred` false). The glass is the window's: the pointer isn't let through it as through a
+  transparent window's empty parts. Windows 10, wine and a layered window (where DirectComposition can't be had): just
+  transparent. Tried only on CI's Windows (and wine, which refuses the attribute).
+- macOS: an NSVisualEffectView under the app's view (behind-window blending, kept active), its material the
+  backdrop's (`Blur` is `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`, `MicaAlt`
+  `underPageBackground`), an undecorated window's corners rounded by its layer (its `cornerRadius`); a titled window's
+  view fills its content under AppKit's title bar. With Reduce transparency on AppKit draws a plain color
+  (`isBlurred` false). Tried only on CI's macOS (an undecorated and a titled window). `WindowFrameStyle(resizeBand =
+  false)` keeps KompozR's band away, but AppKit still resizes a resizable window from its edges.
+- The web and Android: nothing (the window, the page or the activity stays as it is).
 
 ## Tools and editors
 

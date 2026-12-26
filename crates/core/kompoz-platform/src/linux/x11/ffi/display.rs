@@ -274,6 +274,37 @@ impl Display {
         true
     }
 
+    /// (stage 20) `window`'s input: the rectangles `rects` alone (`x, y, width, height`: the pointer elsewhere goes
+    /// to what is under the window), or (none) all of it again. Whether it could be set.
+    pub fn set_input_shape(&self, window: Window, rects: Option<&[(i32, i32, u32, u32)]>) -> bool {
+        let Some(shape) = self.x.shape.as_ref().filter(|_| self.has_shapes()) else { return false };
+        match rects {
+            Some(rects) => {
+                let mut list: Vec<XRectangle> = rects
+                    .iter()
+                    .map(|&(x, y, w, h)| XRectangle { x: x as i16, y: y as i16, width: w as u16, height: h as u16 })
+                    .collect();
+                // SAFETY: the display is open; the rectangles are a valid array of `len` of them.
+                unsafe {
+                    (shape.combine_rectangles)(
+                        self.raw,
+                        window,
+                        SHAPE_INPUT,
+                        0,
+                        0,
+                        list.as_mut_ptr(),
+                        list.len() as c_int,
+                        SHAPE_SET,
+                        UNSORTED,
+                    )
+                };
+            }
+            // SAFETY: the display is open; no mask: the default input (all of the window).
+            None => unsafe { (shape.combine_mask)(self.raw, window, SHAPE_INPUT, 0, 0, 0, SHAPE_SET) },
+        }
+        true
+    }
+
     pub fn destroy_window(&self, window: Window) {
         // SAFETY: the display is open (a window not there is an X error, ignored).
         unsafe { (self.x.x.destroy_window)(self.raw, window) };
@@ -715,6 +746,24 @@ impl Display {
     pub fn font_cursor(&self, shape: c_uint) -> Cursor {
         // SAFETY: the display is open.
         unsafe { (self.x.x.create_font_cursor)(self.raw, shape) }
+    }
+
+    /// (stage 20) A cursor showing nothing (a 1 by 1 bitmap with nothing set in its mask): a window's own, so that
+    /// the pointer is hidden over that window alone (not XFixes' hiding of it everywhere).
+    pub fn empty_cursor(&self, window: Window) -> Cursor {
+        let bits = [0u8; 1];
+        // SAFETY: the display is open, `window` its; the bitmap's data lives through the call; the pixmap freed
+        // once the cursor holds it.
+        unsafe {
+            let bitmap = (self.x.x.create_bitmap_from_data)(self.raw, window, bits.as_ptr().cast(), 1, 1);
+            if bitmap == NONE {
+                return NONE;
+            }
+            let (mut fg, mut bg) = (XColor::default(), XColor::default());
+            let cursor = (self.x.x.create_pixmap_cursor)(self.raw, bitmap, bitmap, &mut fg, &mut bg, 0, 0);
+            (self.x.x.free_pixmap)(self.raw, bitmap);
+            cursor
+        }
     }
 
     /// The desktop theme's cursor named `name` (libXcursor's); none without it.

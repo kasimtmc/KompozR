@@ -45,6 +45,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`file-icons`](#file-icons) | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
 | [`textviewer`](#textviewer) | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
 | [`pdf`](#pdf) | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
+| [`audio-tags`](#audio-tags) | `kompoz-audio-tags` | `kompoz::audio_tags` | `dev.kompozr.audio.tags` |  |
 | [`hyphenation-patterns`](#hyphenation-patterns) | `kompoz-hyphenation-patterns` | `kompoz::hyphenation_patterns` |  |  |
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
@@ -64,6 +65,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
+| [`broadcast`](#broadcast) | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
 | [`audio`](#audio) | `kompoz-audio` | `kompoz::audio` | `dev.kompozr.audio` |  |
@@ -131,7 +133,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::foundation` · Kotlin `dev.kompozr.foundation`
 - **Karşılığı:** androidx.compose.foundation
 - **`kompoz::prelude` içinde:** kendi ön yüklemesi, `kompoz_foundation::prelude`
-- **Herkese açık alt modülleri:** `basic_marquee` (`kompoz::foundation::basic_marquee`, `dev.kompozr.foundation.basic_marquee`); `basic_tooltip` (`kompoz::foundation::basic_tooltip`, `dev.kompozr.foundation.basic_tooltip`); `clickable` (`kompoz::foundation::clickable`, `dev.kompozr.foundation.clickable`); `clip_scrollable_container` (`kompoz::foundation::clip_scrollable_container`, `dev.kompozr.foundation.clip_scrollable_container`); `content` (`kompoz::foundation::content`, `dev.kompozr.foundation.content`); `context_menu` (`kompoz::foundation::context_menu`, `dev.kompozr.foundation.context_menu`); `draganddrop` (`kompoz::foundation::draganddrop`, `dev.kompozr.foundation.draganddrop`); `external_surface` (`kompoz::foundation::external_surface`, `dev.kompozr.foundation.external_surface`); `focusable` (`kompoz::foundation::focusable`, `dev.kompozr.foundation.focusable`); `focused_bounds` (`kompoz::foundation::focused_bounds`, `dev.kompozr.foundation.focused_bounds`); `gesture_node` (`kompoz::foundation::gesture_node`, `dev.kompozr.foundation.gesture_node`); `gestures` (`kompoz::foundation::gestures`, `dev.kompozr.foundation.gestures`); `hoverable` (`kompoz::foundation::hoverable`, `dev.kompozr.foundation.hoverable`); `indication` (`kompoz::foundation::indication`, `dev.kompozr.foundation.indication`); `interaction` (`kompoz::foundation::interaction`, `dev.kompozr.foundation.interaction`); `layout` (`kompoz::foundation::layout`, `dev.kompozr.foundation.layout`); `lazy` (`kompoz::foundation::lazy`, `dev.kompozr.foundation.lazy`); `magnifier` (`kompoz::foundation::magnifier`, `dev.kompozr.foundation.magnifier`); `on_click` (`kompoz::foundation::on_click`, `dev.kompozr.foundation.on_click`); `overscroll` (`kompoz::foundation::overscroll`, `dev.kompozr.foundation.overscroll`); `overscroll_android` (`kompoz::foundation::overscroll_android`, `dev.kompozr.foundation.overscroll_android`); `pager` (`kompoz::foundation::pager`, `dev.kompozr.foundation.pager`); `pointer_matcher` (`kompoz::foundation::pointer_matcher`, `dev.kompozr.foundation.pointer_matcher`); `progress_semantics` (`kompoz::foundation::progress_semantics`, Kotlin'de adları paketin adlarıdır); `relocation` (`kompoz::foundation::relocation`, `dev.kompozr.foundation.relocation`); `scroll` (`kompoz::foundation::scroll`, `dev.kompozr.foundation.scroll`); `scrollable_area` (`kompoz::foundation::scrollable_area`, `dev.kompozr.foundation.scrollable_area`); `scrollbar` (`kompoz::foundation::scrollbar`, `dev.kompozr.foundation.scrollbar`); `selection` (`kompoz::foundation::selection`, Kotlin'de adları paketin adlarıdır); `style` (`kompoz::foundation::style`, `dev.kompozr.foundation.style`); `text` (`kompoz::foundation::text`, `dev.kompozr.foundation.text`); `tooltip_area` (`kompoz::foundation::tooltip_area`, `dev.kompozr.foundation.tooltip_area`); `v2` (`kompoz::foundation::v2`, `dev.kompozr.foundation.v2`); `window` (`kompoz::foundation::window`, Kotlin'de adları paketin adlarıdır)
+- **Herkese açık alt modülleri:** `basic_marquee` (`kompoz::foundation::basic_marquee`, `dev.kompozr.foundation.basic_marquee`); `basic_tooltip` (`kompoz::foundation::basic_tooltip`, `dev.kompozr.foundation.basic_tooltip`); `clickable` (`kompoz::foundation::clickable`, `dev.kompozr.foundation.clickable`); `clip_scrollable_container` (`kompoz::foundation::clip_scrollable_container`, `dev.kompozr.foundation.clip_scrollable_container`); `content` (`kompoz::foundation::content`, `dev.kompozr.foundation.content`); `context_menu` (`kompoz::foundation::context_menu`, `dev.kompozr.foundation.context_menu`); `draganddrop` (`kompoz::foundation::draganddrop`, `dev.kompozr.foundation.draganddrop`); `external_surface` (`kompoz::foundation::external_surface`, `dev.kompozr.foundation.external_surface`); `focusable` (`kompoz::foundation::focusable`, `dev.kompozr.foundation.focusable`); `focused_bounds` (`kompoz::foundation::focused_bounds`, `dev.kompozr.foundation.focused_bounds`); `gesture_node` (`kompoz::foundation::gesture_node`, `dev.kompozr.foundation.gesture_node`); `gestures` (`kompoz::foundation::gestures`, `dev.kompozr.foundation.gestures`); `hoverable` (`kompoz::foundation::hoverable`, `dev.kompozr.foundation.hoverable`); `indication` (`kompoz::foundation::indication`, `dev.kompozr.foundation.indication`); `interaction` (`kompoz::foundation::interaction`, `dev.kompozr.foundation.interaction`); `layout` (`kompoz::foundation::layout`, `dev.kompozr.foundation.layout`); `lazy` (`kompoz::foundation::lazy`, `dev.kompozr.foundation.lazy`); `magnifier` (`kompoz::foundation::magnifier`, `dev.kompozr.foundation.magnifier`); `on_click` (`kompoz::foundation::on_click`, `dev.kompozr.foundation.on_click`); `overscroll` (`kompoz::foundation::overscroll`, `dev.kompozr.foundation.overscroll`); `overscroll_android` (`kompoz::foundation::overscroll_android`, `dev.kompozr.foundation.overscroll_android`); `pager` (`kompoz::foundation::pager`, `dev.kompozr.foundation.pager`); `pointer_matcher` (`kompoz::foundation::pointer_matcher`, `dev.kompozr.foundation.pointer_matcher`); `progress_semantics` (`kompoz::foundation::progress_semantics`, Kotlin'de adları paketin adlarıdır); `relocation` (`kompoz::foundation::relocation`, `dev.kompozr.foundation.relocation`); `scroll` (`kompoz::foundation::scroll`, `dev.kompozr.foundation.scroll`); `scrollable_area` (`kompoz::foundation::scrollable_area`, `dev.kompozr.foundation.scrollable_area`); `scrollbar` (`kompoz::foundation::scrollbar`, `dev.kompozr.foundation.scrollbar`); `selection` (`kompoz::foundation::selection`, Kotlin'de adları paketin adlarıdır); `style` (`kompoz::foundation::style`, `dev.kompozr.foundation.style`); `text` (`kompoz::foundation::text`, `dev.kompozr.foundation.text`); `tooltip_area` (`kompoz::foundation::tooltip_area`, `dev.kompozr.foundation.tooltip_area`); `v2` (`kompoz::foundation::v2`, `dev.kompozr.foundation.v2`); `window` (`kompoz::foundation::window`, `dev.kompozr.foundation.window`)
 
 ### kompoz-animation
 
@@ -685,6 +687,18 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
   - PDFium (Linux, Windows, macOS; isteğe bağlı): Chrome's PDF engine (its C API, fpdfview.h): the system's, the app's own beside its program, or KOMPOZ_PDFIUM_LIBRARY's; without it or Poppler, PdfRenderer::open says PDF rendering is unavailable
   - Poppler GLib `>=0.18` (Linux, Windows, macOS; isteğe bağlı): Poppler's GLib API drawing into cairo (Debian/Ubuntu: libpoppler-glib8; Fedora: poppler-glib; Arch: poppler-glib): used where PDFium isn't there
 
+### `audio-tags`
+
+- **Rehber:** [10. Platform hizmetleri: Ses etiketleri](guide/tr/10-platform-services.md#ses-etiketleri)
+
+#### kompoz-audio-tags
+
+*KompozR's audio tags: a music file's tags read and written (title, artist, album, track and disc, date, genre, comment, composer, ReplayGain, embedded cover pictures, every other tag raw) in FLAC, MP3 (ID3v2.2/2.3/2.4, ID3v1, APEv2), MP4/M4A, Ogg Vorbis and Opus, WAV and AIFF; only the changed fields written, the rest and the audio kept byte for byte, in place within the file's padding or by a safe rewrite; over a path, a file descriptor or any Read + Write + Seek*
+
+- Rust `kompoz::audio_tags` · Kotlin `dev.kompozr.audio.tags`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `AudioTags`, `PictureType`, `ReplayGain`, `SaveOutcome`, `TagError`, `TagKey`
+
 ### `hyphenation-patterns`
 
 - **Rehber:** [5. Metin ve giriş: Heceleme örüntüleri](guide/tr/05-text-and-input.md#heceleme-örüntüleri)
@@ -1010,6 +1024,19 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** şu adlar: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
 - **Android:** Gradle modülü `:kompoz-storage-volumes` (`android/`); ad alanı `dev.kompozr.storage.volumes`; en düşük SDK 29; derlendiği SDK 36
+
+### `broadcast`
+
+- **Rehber:** [10. Platform hizmetleri: Ekrandayken bir yayını yanıtlamak](guide/tr/10-platform-services.md#ekrandayken-bir-yayını-yanıtlamak)
+
+#### kompoz-broadcast
+
+*Android's broadcast receivers (BroadcastReceiver, IntentFilter, Intent, ContextCompat.registerReceiver, an ordered broadcast's result) for KompozR apps, a KompozR library installing its own backend: Context.registerReceiver on Android, its receiver answering synchronously from the app's state on the UI thread; nothing is delivered on the desktops and the web*
+
+- Rust `kompoz::broadcast` · Kotlin `dev.kompozr.broadcast`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `BroadcastReceiver`, `BroadcastReceiverCallbacks`, `ContextCompat`, `ContextReceivers`, `Handler`, `Intent`, `IntentFilter`, `Looper`
+- **Android:** Gradle modülü `:kompoz-broadcast` (`android/`); ad alanı `dev.kompozr.broadcast`; en düşük SDK 29; derlendiği SDK 36; izinleri `${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
 
 ### `authentication`
 

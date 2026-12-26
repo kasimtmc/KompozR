@@ -62,6 +62,7 @@ library mime mime kompoz_mime
 library file-icons file-icons kompoz_file_icons
 library textviewer textviewer kompoz_textviewer
 library pdf pdf kompoz_pdf
+library audio-tags audio-tags kompoz_audio_tags
 library hyphenation-patterns hyphenation-patterns kompoz_hyphenation_patterns
 library preview preview kompoz_preview
 library mpv mpv kompoz_mpv
@@ -81,6 +82,7 @@ library secrets secrets kompoz_secrets
 library datastore datastore kompoz_datastore
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
+library broadcast broadcast kompoz_broadcast
 library authentication authentication kompoz_authentication
 library haptics haptics kompoz_haptics
 library audio audio kompoz_audio
@@ -138,6 +140,9 @@ pick MediaPlaybackState kompoz_media_engine MediaPlaybackState
 pick NavigationBackHandler kompoz_navigationevent NavigationBackHandler
 pick Node kompoz_runtime Node
 pick Path kompoz_ui draw::vector::Path
+# (Compose's `androidx.compose.ui.graphics.Picture`; audio-tags' is a music file's embedded picture, named by its
+# package's import, `dev.kompozr.audio.tags.Picture`)
+pick Picture kompoz_ui draw::Picture
 # (material3-adaptive's `Posture`; the UI's is Compose's nested `UiMediaScope.Posture`, Rust's prelude having
 # the adaptive one by the name)
 pick Posture kompoz_material3_adaptive Posture

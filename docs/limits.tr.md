@@ -37,6 +37,11 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   penceresinde klavye varken kopyalayabilir: wl_data_device'ın seçimini yalnızca odaktaki istemci belirleyebilir.
   Bunlardan biri varsa (KDE Plasma, wlroots birleştiricileri) arka planda ve hiçbir pencere açık değilken de kopyalar.
 - Kalem bir pencereyi başlık çubuğundan taşıyamaz: basışı, taşımanın sıra numarası olarak birleştiriciye verilmez.
+- (aşama 20) Çerçevesiz bir pencerenin gölgesi (`Window(shadow = …)`) ve yuvarlak köşeleri, KDE Plasma'nın kwin'inin
+  gösterdiğinden geri okundu (görüntü testlerinde kendine ait bir kwin ile); GNOME'un Mutter'ına, Sway'e ve Weston'a
+  bakılmadı. Girdi bölgesi gölgenin yerinin ve yuvarlak köşelerin gerektirdiği gibi ayarlanır; bunların üstünden
+  arkadaki pencereye bir tıklama test birleştiricisinde betiklenemez (uygulamanın kendi betiği uygulamanın içine
+  tıklar) ve elle denenmedi.
 
 ## Linux (X11)
 
@@ -44,6 +49,10 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 - Pano, `MULTIPLE` ve `TIMESTAMP` hedeflerini yanıtlamaz.
 - X giriş yöntemi açılırken sürecin yerel ayarı bir anlığına değiştirilir (SDL'nin yaptığı gibi); o sırada başka
   bir iş parçacığı yerel ayarı okursa bu güvenli değildir.
+- (aşama 20) Çerçevesiz bir pencerenin X11'deki gölgesi ve yuvarlak köşeleri bir birleştirme yöneticisi (onun 32 bitlik
+  görseli) ve girdisi için X Shape uzantısı ister; `_GTK_FRAME_EXTENTS`'i (pencerenin gölge yeri olmadan geometrisi)
+  KWin, Mutter ve GTK'yi bilen pencere yöneticileri izler, ötekiler gölgenin yerini de pencereyle birlikte yerleştirir
+  ve yaslar. Yalnızca XWayland altında sınandı, Xorg'da elle denenmedi.
 - (aşama 20) Xorg altında bir dokunmatik yüzeyin dokunarak tıklamayla çift dokunuşu bir tıklama olabilir: Xorg'un
   libinput sürücüsü olaylara gönderdiği anın zamanını verir, libinput'un beklettiği ilk dokunuşun bırakılışı sonraki
   basılışın zamanını alır, Compose'un 40 ms'lik çift dokunma alt süresinin altında kalır. Wayland'de bileşikçinin
@@ -71,7 +80,12 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
   denenmedi; yüksek karşıtlık yalnızca birim testleriyle sınandı.
 - Pencere çerçevesi (yerleşim düzenleri açılır penceresi, Mica, koyu başlık çubukları, saydam pencereler)
   yalnızca sürekli tümleştirme testleriyle sınandı; `KOMPOZ_DECORATIONS=kompoz` ile Windows 10'un ince üst
-  kenarlığı çizilmez.
+  kenarlığı çizilmez. (aşama 20) Çerçevesiz bir pencerenin boyutlandırma şeridi, başlık çubuğu düğmelerinin Windows'a
+  bildirilmesi (`Modifier.windowCaptionButton`: uygulamanın Büyüt düğmesinin üstünde yaslama düzenleri), gölge yerinin
+  işaretçiyi geçirmesi ve opak çerçevesiz bir pencerenin yuvarlak köşeleri (Windows 11'in kendi yarıçapı:
+  `cornerRadius` orada yalnızca onları açar) birim testleriyle ve sürekli tümleştirmenin gerçek Windows'unda sınandı,
+  elle denenmedi. Katmanlı bir pencere (wine) piksellerinin alfasıyla isabeti kendisi sınar: orada boyutlandırma şeridi
+  yalnızca pencerenin çizdiği yerdedir.
 - Saydam bir pencere DirectComposition üzerinden gösterilir (çizicinin bağdaştırıcısı dokularını paylaşıyorsa hiçbir
   kare geri okunmaz; paylaşmıyorsa, sürekli tümleştirmenin lavapipe'ındaki gibi, geri okunup yüklenir);
   DirectComposition'ın olmadığı yerde (wine) katmanlı bir penceredir ve değişen her karede karenin tamamı geri okunur.
@@ -103,6 +117,10 @@ hiç çalışmadı.
 - Sürekli tümleştirmede bazı pencere durumu adımları (simge durumuna küçültme, tam ekran, etkinleştirme) sanal
   Mac'te atlanabilir; o adımlar o zaman bir şey kanıtlamaz.
 - Kalemin eğimi okunur ama iletilmez (işaretçi olayları Compose'daki gibi yalnızca basıncı taşır).
+- (aşama 20) Çerçevesiz bir pencerenin gölgesi macOS'un kendisinindir, pencerenin çizdiğinden çıkarılır:
+  `Window(shadow = …)` onu açar ya da kapatır; yarıçapı, rengi, kayması ve yayılması izlenmez. Boyutlandırma şeridi ve
+  başlık çubuğunda çift tıklama (Sistem Ayarları'nın `AppleActionOnDoubleClick`'i) yalnızca sürekli tümleştirmenin
+  sanal Mac'inde sınandı; macOS'ta sağ tıklama için pencere menüsü yoktur.
 - (aşama 20) Çift tıklama süresi (`NSEvent.doubleClickInterval`) ölçüler güncellenirken okunur: AppKit onun
   değiştiğini bildirmez, Sistem Ayarları'ndaki bir değişiklik açık bir pencereye sonraki ölçü değişikliğiyle ulaşır.
 
@@ -1124,6 +1142,33 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Android'in `KompozPdf`'i (`:kompoz-pdf`) ve PDF bileşenleri yalnızca başsız testlerde, bir testin motoruyla çalıştı;
   henüz bir cihazda ya da öykünücüde değil.
 
+## Ses etiketleri
+
+- `kompoz-audio-tags` şunları okumaz ve yazmaz: Ogg FLAC (reddedilir), birkaç akışı iç içe geçmiş bir Ogg dosyası
+  (okunur, yazılmaz), RF64 (4 GiB'tan büyük WAV'lar), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack ve Monkey's Audio
+  dosyaları, Lyrics3 ve bir MP3'ün sonuna eklenmiş bir ID3v2 etiketi (oldukları gibi kalırlar), MP4 bölümleri. Parçalı
+  (fragmented) bir MP4 yalnızca `moov`'u boyutunu koruyor ya da küçülüyorsa yazılır.
+- Bir MP3'ün ID3v2 etiketi kendi sürümünde yazılır (yenisi: 2.4), eşzamansızlaştırmasız, genişletilmiş başlıksız (CRC'si
+  yanlış olurdu) ve altbilgisiz; bunlara sahip bir etiket onları yitirir. ID3v1 ve APEv2 dosyada varsa güncellenir,
+  hiç eklenmez; yalnızca ilk ID3v2 etiketi okunur ve yazılır (sonrakiler olduğu gibi kalır). ID3v2.2 ve 2.3'te metin
+  sığıyorsa ISO-8859-1, değilse UTF-16 yazılır. Şifreli çerçeveler korunur, okunmaz. Bu kütüphanenin bilmediği türde
+  bir çerçeve yalnızca metin olarak ayarlanabilir (`TXXX:…`, `COMM:…`, `USLT:…`, bir `T…` ya da `W…` çerçevesi) ya da
+  kaldırılabilir.
+- Bir MP4'ün kapakları ön kapak olarak okunur ve bir resmin açıklamasını yitirir (`covr`'da ikisi de yok); APEv2 bir
+  resmin açıklamasını dosya adının yerinde tutar. ID3v2.2'nin resimleri PNG ya da JPEG olarak yazılır (üç harfli resim
+  biçimleri; başka bir tür JPEG diye yazılır).
+- Bir tanımlayıcı üzerinden kaydetmek (`saveFd`, `save_to`) bölünmez olamaz: bir FLAC'ın, bir MP3'ün ya da bir Ogg
+  dosyasının sesi taşınırken gelen bir kesinti, kaydetme yeniden yapılana dek sesin bir kesimini iki kez bırakır
+  (kılavuz her biçimin ne yaptığını söyler). Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free`
+  atomu olarak, yenisini sesin ardında tutar; dosya artık "hızlı başlangıçlı" değildir; bir yol üzerinden kaydetme onu
+  yeniden sıkı yazar. Bir yolun kaydetmesi başka katı bağları olan bir dosyanın yerine yeni bir dosya koyar: öbür
+  bağlar eski dosyayı tutar. Windows başka yerde açık bir dosyanın yerine yalnızca onu açanlar izin veriyorsa yenisini
+  koyar (`save` o zaman başarısız olur, dosyaya dokunulmaz).
+- Uzunluk (`durationMs`) dosyanın başlıklarının söylediğidir: Xing/Info ya da VBRI başlığı olmayan değişken bit hızlı
+  bir MP3 ilk çerçevesinin bit hızıyla ölçülür.
+- Yazılan dosyalar burada ffprobe/FFmpeg, `flac -t` ve `metaflac` ile denetlendi; henüz foobar2000, Mp3tag, iTunes ya da
+  bir cihazda Android'in `MediaMetadataRetriever`'ı ile değil.
+
 ## Dosya pencereleri
 
 - Windows (`IFileDialog`) ve macOS (`NSOpenPanel`/`NSSavePanel`) pencereleri yalnızca sürekli tümleştirmede
@@ -1402,6 +1447,22 @@ Android telefon).
 - Masaüstünde açılır pencereler ve iletişim kutuları penceresinin katmanlarıdır (kendi pencereleri değil): onların
   `LocalWindowInfo`'su pencereninkidir.
 
+## Yayın alıcıları
+
+- Yalnızca uygulama çalışırken çalışma zamanında kaydedilen alıcılar (`registerReceiver`,
+  `ContextCompat.registerReceiver`): manifestte bildirilen alıcı, uygulamayı başlatan yayın ve `goAsync()` yok (yanıt,
+  `onReceive`'in dönerken bıraktığıdır). Yayın göndermek (`sendBroadcast`, `sendOrderedBroadcast`) yok.
+- `onReceive` UI iş parçacığında çalışır: `registerReceiver`'a verilen bir `Handler` ana döngünün olmalıdır
+  (`Handler(Looper.getMainLooper())`, var olan tek `Looper`); UI iş parçacığı dışında kaydedilen bir alıcı kaydedilmez.
+- Bir sonucun ve bir intent'in ekleri KompozR'ın `Bundle`'ıdır (kaydedilen durumun değerleri): bir tam sayı sığıyorsa
+  `Int`, sığmıyorsa `Long` olarak, bir kayan noktalı sayı `Double` olarak (Android'in verdiği bir `Float` ondalık
+  değeriyle gelir), bir `Char` `String` olarak geçer; türleri karışık bir liste ve `Bundle` dışındaki bir `Parcelable`
+  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); bileşeni, türü, klip
+  verisi ve seçicisi okunmaz.
+- Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Android'de yalnızca öykünücüde
+  denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
+  uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
+
 ## Akıcı ölçekleme
 
 - Canlı boyutlandırma yalnızca Linux'ta ölçüldü: iç içe bir KWin'de (Wayland ve Xwayland'i, 16 ms arayla 230
@@ -1482,6 +1543,50 @@ Android telefon).
   elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,
   varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
   yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
+
+## Pencere arka planları
+
+`Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;
+opak bir pencerenin arka planı bırakılır (bir kez günlüğe yazılır). `LocalWindowBackdrop.current.isBlurred` sistemin
+şu an bulanıklaştırıp bulanıklaştırmadığını söyler. (stage 20) Çerçeveli bir pencerenin bulanıklığı içeriğini (istemci
+alanını) kaplar, çevresindeki çerçeve sistemindir; çerçevesiz bir pencereninki pencerenin kendi şekli, `cornerRadius`'u
+(`WindowFrameStyle`'ınki ya da parametre), gölgesi için ayrılan yer hiçbir zaman değil; büyütülmüş ya da tam ekranken
+köşeleri düzdür.
+
+- Wayland: bileşikleyici bulanıklık yeteneğiyle sunuyorsa ext-background-effect-v1 (`set_blur_region`; KWin 6.5 ve
+  sonrası), yoksa KDE'nin `org_kde_kwin_blur`'ı (eski KWin); bölge, gölgenin yerinin içinde (pencere geometrisi)
+  pencerenin yuvarlak dikdörtgeninin satır satır dikdörtgenleridir (köşeler tam mantıksal piksellerle basamaklanır);
+  çerçeveli bir pencereninki (xdg-decoration üzerinden KWin'in sunucu taraflı süslemeleri) bütün yüzeyidir, KWin'in
+  çerçevesi onun dışındadır. İkisi de iç içe bir KWin'de gerçek ekran testleriyle denetlenir (protokol trafiğinde
+  bölgelerin satırları, ekran görüntülerinde çerçeveli pencerenin yarı saydam içeriği ve bileşikleyicinin çerçevesi). Malzemeyi bileşikleyici seçmez: her malzeme
+  bileşikleyicinin tek bulanıklığıdır, gücü kullanıcınındır (KWin'in bulanıklık efektinin ayarları). GNOME'un
+  Mutter'ı, Weston ve wlroots bileşikleyicileri (bu yazıldığında) iki protokolü de sunmaz: pencere yalnızca saydam
+  kalır. KWin 6.8'de elle denendi (ext-background-effect); KDE'nin kendi protokolü yalnızca onu artık sunmayan
+  KWin'in sanal oturumuyla.
+- X11: istemci penceresinde KWin'in `_KDE_NET_WM_BLUR_BEHIND_REGION`'ı (gölgenin yerinin içinde yuvarlak bölgesi
+  dikdörtgenlerle; çerçeveli bir pencerenin bütün istemci alanı, çerçeve pencere yöneticisinindir); KWin'in bulanıklık
+  efekti yüklüyken okunur (efekt özelliği kök pencerede duyurur; KompozR onun gelip gidişini izler). Öteki pencere
+  yöneticileri ve bileşikleyiciler (picom'un kendi kuralları dışında) onu yok sayar. KWin'in Xwayland'inde elle
+  denendi; çerçevesiz ve çerçeveli bir pencerenin bölgesi (ikincisinin çevresinde `_NET_FRAME_EXTENTS`) X11 ekran
+  testleriyle denetlenir.
+- Windows 11 22H2 ve sonrası: saydam bir pencerenin DirectComposition içeriğinin arkasında DWM'nin sistem arka planı
+  (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` ve macOS'un malzemeleri en yakınına eşlenir), DWM'nin
+  çerçevesi istemci alanına genişletilmiş olarak (onunla ince bir kenarlık ve DWM'nin gölgesi gelir). Çerçeveli bir
+  pencere standart başlık çubuğunu, düğmelerini ve boyutlandırma kenarlıklarını korur (malzeme başlık çubuğunun altında
+  da sürer, köşeler DWM'nin varsayılanıdır); çerçevesiz bir pencerenin köşeleri DWM'nindir (`cornerRadius`'a göre
+  yuvarlak, küçük ya da kare: 2 dp'nin altı kare, 6 dp'nin altı küçük), tam yarıçap değil; arka planla açılan bir
+  pencerenin DWM'nin gölgesi olur, KompozR `shadow` için yer ayırmaz. Acrylic yalnızca pencere etkinken görünür (DWM etkin olmayanı düz doldurur); saydamlık efektleri kapalıyken ya
+  da yüksek karşıtlıkta DWM onu yine düz doldurur (`isBlurred` yanlış). Cam pencerenindir: işaretçi, saydam bir
+  pencerenin boş yerlerinden geçtiği gibi ondan geçmez. Windows 10, wine ve katmanlı bir pencere (DirectComposition'ın
+  olmadığı yerde): yalnızca saydam. Yalnızca CI'nın Windows'unda (ve özniteliği reddeden wine'da) denendi.
+- macOS: uygulamanın görünümünün altında bir NSVisualEffectView (pencerenin arkasıyla karışan, hep etkin tutulan);
+  malzemesi arka planınkidir (`Blur` `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`,
+  `MicaAlt` `underPageBackground`), çerçevesiz bir pencerenin köşeleri katmanıyla (`cornerRadius`'uyla) yuvarlanır;
+  başlıklı bir pencerenin görünümü içeriğini AppKit'in başlık çubuğunun altında doldurur. Saydamlığı azalt açıkken
+  AppKit düz bir renk çizer (`isBlurred` yanlış). Yalnızca CI'nın macOS'unda denendi (çerçevesiz ve başlıklı bir
+  pencere). `WindowFrameStyle(resizeBand = false)` KompozR'ın şeridini kaldırır, ama AppKit boyutlandırılabilir bir
+  pencereyi kenarlarından yine boyutlandırır.
+- Web ve Android: hiçbir şey (pencere, sayfa ya da etkinlik olduğu gibi kalır).
 
 ## Araçlar ve düzenleyiciler
 

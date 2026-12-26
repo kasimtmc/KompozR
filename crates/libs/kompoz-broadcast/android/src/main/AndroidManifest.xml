@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- KompozR's broadcast receivers (KompozBroadcasts): no component of their own (each receiver is registered at run
+     time). Before Android 13 a receiver registered as not exported is given this signature permission, as androidx's
+     ContextCompat gives it (the same name: the two merge into one where an app has both), so that only the app's own
+     broadcasts reach it. The permissions of the broadcasts an app answers (Konrul's com.plyg.permission.AIRLINK_API)
+     are the app's own to declare. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission
+        android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" />
+</manifest>
