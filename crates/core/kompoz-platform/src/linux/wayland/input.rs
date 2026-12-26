@@ -470,7 +470,17 @@ impl WaylandPlatform {
     pub(super) fn on_pointer(&mut self, e: WlPointerEvent) {
         let window = self.win.window.as_ref().map(|w| w.surface.id());
         let on_window = |id| window.is_some_and(|w| w == id);
-        let time = sys::monotonic_now();
+        // (stage 20) Each event at the compositor's time for it (a touchpad's tap held back by libinput as long apart
+        // from the next as the fingers were: see event_time); the wheel's frame at its axis events', an entering
+        // (no time of its own) as it is read.
+        let now = sys::monotonic_now();
+        let time = match &e {
+            WlPointerEvent::Motion { time, .. }
+            | WlPointerEvent::Button { time, .. }
+            | WlPointerEvent::Axis { time, .. } => self.event_clock.stamped(*time, now),
+            WlPointerEvent::Enter { .. } => self.event_clock.unstamped(now),
+            _ => self.event_clock.latest(now),
+        };
         let modifiers = self.keyboard.modifiers();
         match e {
             WlPointerEvent::Enter { serial, surface, surface_x, surface_y } => {
@@ -658,7 +668,13 @@ impl WaylandPlatform {
     /// A finger's event: on the window's surface the app's; one put down on an edge resizes
     /// the window by it (nothing more of it is the app's); a cancel lifts them all.
     pub(super) fn on_touch(&mut self, e: WlTouchEvent) {
-        let time = sys::monotonic_now();
+        let now = sys::monotonic_now();
+        let time = match &e {
+            WlTouchEvent::Down { time, .. } | WlTouchEvent::Up { time, .. } | WlTouchEvent::Motion { time, .. } => {
+                self.event_clock.stamped(*time, now)
+            }
+            _ => self.event_clock.latest(now),
+        };
         match e {
             WlTouchEvent::Down { serial, surface, id, x, y, .. } => {
                 self.last_serial = serial;

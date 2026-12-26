@@ -366,6 +366,45 @@ fn combined_clickable_long_and_double_clicks() {
     assert!(taken(&log).is_empty());
 }
 
+/// (stage 20) A touchpad's double tap as libinput's tap-to-click sends it (KDE Plasma, Wayland): the first tap's
+/// press sent as its finger lifts, at the finger's touch time; its release held back for the tap-and-drag time, sent
+/// as the second tap ends with the second press right behind it; the second release held back again. At their own
+/// times (the compositor's, as the platform gives them) a double click; at the times they were read (what Linux's
+/// platforms gave before) the second press is no later than the first release, under the double tap minimum time,
+/// and the two taps are a click (a third tap would have been the double click, with the second).
+fn a_touchpads_double_tap_held_back_by_libinput_is_a_double_click() {
+    let log = new_log();
+    let l = log.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (a, c) = (l.clone(), l.clone());
+        let double: Callback = Rc::new(move || push(&c, "double"));
+        Box(modifier = Modifier
+            .size(100.dp())
+            .combined_clickable(on_double_click = Some(double), on_click = move || push(&a, "click")));
+    }));
+    let p = at(50.0, 50.0);
+    for own_times in [true, false] {
+        rule.wait_for_idle();
+        let t0 = rule.main_clock().current_time();
+        // Each event read `read` ms on, at its own time `sent` (or as read).
+        let button = |pressed: bool, sent: i64, read: i64| {
+            let now = rule.main_clock().current_time();
+            if t0 + read > now {
+                rule.main_clock().advance_time_by(t0 + read - now);
+            }
+            let at = if own_times { t0 + sent } else { t0 + read };
+            rule.host().mouse_button(p, at * 1_000_000, PointerButton::Primary, pressed);
+        };
+        // A finger down at 0, up at 100; the next down at 220, up at 320 (180 ms of tap-and-drag time each).
+        button(true, 0, 100);
+        button(false, 100, 320);
+        button(true, 220, 320);
+        button(false, 320, 500);
+        rule.main_clock().advance_time_by(400);
+        assert_eq!(taken(&log), if own_times { ["double"] } else { ["click"] }, "own times: {own_times}");
+    }
+}
+
 fn combined_clickable_without_a_double_click_clicks_at_once_and_keys_long_click() {
     // No double click: a click comes with the release. A key held for the long press timeout is a long click (no
     // click); two key clicks in time are a double click; accessibility has a long click action with its label.
@@ -2073,6 +2112,7 @@ tests!(
     presses_move_out_cancel_and_disabled_takes_none,
     a_press_taken_in_the_final_pass_is_cancelled,
     combined_clickable_long_and_double_clicks,
+    a_touchpads_double_tap_held_back_by_libinput_is_a_double_click,
     combined_clickable_without_a_double_click_clicks_at_once_and_keys_long_click,
     platform_services_open_links_and_long_clicks_are_felt,
     the_view_configuration_times_a_long_click,

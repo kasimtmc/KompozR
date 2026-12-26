@@ -788,6 +788,8 @@ pub struct WaylandPlatform {
     wheel: Wheel,
     pinch: Pinch,
     touches: BTreeMap<i32, (f64, f64)>,
+    /// (stage 20) The compositor's times of the pointer's and the fingers' events on the platform's clock.
+    event_clock: crate::linux::event_time::EventClock,
     /// What is dragged over the window (an offer) and where; whether it is the app's own drag coming back.
     drag: Option<ObjectId>,
     drag_x: f64,
@@ -867,6 +869,7 @@ impl WaylandPlatform {
             wheel: Wheel::default(),
             pinch: Pinch::default(),
             touches: BTreeMap::new(),
+            event_clock: Default::default(),
             drag: None,
             drag_x: 0.0,
             drag_y: 0.0,

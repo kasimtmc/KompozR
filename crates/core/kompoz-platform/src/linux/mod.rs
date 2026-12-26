@@ -10,6 +10,7 @@ pub mod atspi;
 pub mod dbusmenu;
 pub mod desktop;
 pub mod event_loop;
+pub(crate) mod event_time;
 pub mod global_menu;
 pub mod media;
 pub mod portal;
