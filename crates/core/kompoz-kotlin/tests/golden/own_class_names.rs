@@ -203,6 +203,23 @@ impl<T: ::core::clone::Clone + 'static + ::kompoz::runtime::kt::KtToString + ::c
     }
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+pub fn nested_from_outside() -> HolderSlot<i32> {
+    #[allow(unused_imports)]
+    use ::kompoz::runtime::kt::ext::*;
+    ::kompoz::runtime::named_args!(types(HolderSlot(r)), { HolderSlot(1) })
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
+pub fn nested_written() -> HolderSlot<i64> {
+    #[allow(unused_imports)]
+    use ::kompoz::runtime::kt::ext::*;
+    ::kompoz::runtime::named_args!(types(HolderSlot(r)), {
+        {
+            let __kz_made: HolderSlot<i64> = HolderSlot(2_i64);
+            __kz_made
+        }
+    })
+}
+#[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
 #[allow(dead_code)]
 #[derive(:: core :: clone :: Clone, :: core :: cmp :: PartialEq)]
 pub struct Encoder {

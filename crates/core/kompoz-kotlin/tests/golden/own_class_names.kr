@@ -8,6 +8,11 @@ class Holder {
     fun named() = Slot(value = "k")
 }
 
+// (outside its outer class, by its outer's name: of the type argument its argument tells, or the one written)
+fun nestedFromOutside() = Holder.Slot(1)
+
+fun nestedWritten() = Holder.Slot<Long>(2L)
+
 data class Encoder(val count: Int)
 
 fun topLevel() = Encoder(3)

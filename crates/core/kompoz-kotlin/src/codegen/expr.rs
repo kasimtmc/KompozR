@@ -3521,7 +3521,25 @@ impl Gen<'_, '_> {
             if let Some(c) = self.user_type_expr(callee)
                 && matches!(c.shape, super::class::Shape::Data | super::class::Shape::Plain)
             {
-                return Ty::named(&c.rust);
+                // ((stage 20) a generic one's of its type arguments: written — `Holder.Slot<Int>(1)` —, else told by
+                // its constructor's arguments as its own name's call tells them — `Holder.Slot(1)` a `HolderSlot<Int>`)
+                if c.type_params.is_empty() {
+                    return Ty::named(&c.rust);
+                }
+                if let Some(t) = self.written_constructor_ty(callee, type_args) {
+                    return t;
+                }
+                let n_args = args.len() + usize::from(trailing.is_some());
+                let ctors: Vec<&'static index::Item> =
+                    free_functions(&name.name).filter(|i| i.krate.is_empty() && i.rust == c.rust).collect();
+                let ctor = ctors
+                    .iter()
+                    .find(|i| i.params.len() == n_args)
+                    .or_else(|| ctors.iter().find(|i| i.params.len() >= n_args && i.required() <= n_args));
+                return match ctor {
+                    Some(i) => self.generic_ret(i, type_args, args, trailing),
+                    None => Ty::named(&c.rust),
+                };
             }
             if let Some(rust) = self.user_object_ty(receiver, &name.name) {
                 return self.member_ty(&Ty::named(&rust), &name.name, true);
