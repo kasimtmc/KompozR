@@ -869,6 +869,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-file-icons"
+version = "0.4.0"
+dependencies = [
+ "kompoz-material-icons-core",
+ "kompoz-material-icons-extended",
+ "kompoz-mime",
+]
+
+[[package]]
 name = "kompoz-filekit"
 version = "0.4.0"
 dependencies = [

@@ -1,0 +1,30 @@
+[package]
+name = "kompoz-file-icons"
+description = "KompozR's file icons: what kind of file a MIME type, a name or a file's bytes are (FileType: a folder, an image, a video, a PDF, an archive, code, a spreadsheet, an APK, a font…) and its Material icon in each of Material's themes, over the extended Material icons"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[features]
+default = ["filled", "outlined", "rounded", "sharp", "two-tone"]
+# A Material theme's icons (`FileType::filled_icon`…): the extended set's theme and its auto-mirrored icons (as the
+# umbrella's `icons-<theme>` features: each of those enables this crate's of the same theme)
+filled = ["kompoz-material-icons-extended/filled", "kompoz-material-icons-extended/auto-mirrored"]
+outlined = ["kompoz-material-icons-extended/outlined", "kompoz-material-icons-extended/auto-mirrored"]
+rounded = ["kompoz-material-icons-extended/rounded", "kompoz-material-icons-extended/auto-mirrored"]
+sharp = ["kompoz-material-icons-extended/sharp", "kompoz-material-icons-extended/auto-mirrored"]
+two-tone = ["kompoz-material-icons-extended/two-tone", "kompoz-material-icons-extended/auto-mirrored"]
+
+[dependencies]
+kompoz-material-icons-core = { path = "../kompoz-material-icons-core", version = "0.4.0", default-features = false }
+kompoz-material-icons-extended = { path = "../kompoz-material-icons-extended", version = "0.4.0", default-features = false }
+kompoz-mime = { path = "../kompoz-mime", version = "0.4.0" }
