@@ -47,6 +47,11 @@ pub fn reduce_motion() -> bool {
     NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()
 }
 
+/// (stage 20) Accessibility's Reduce transparency on: AppKit's visual effect views show a plain color, no blur.
+pub fn reduce_transparency() -> bool {
+    NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceTransparency()
+}
+
 /// The languages the user prefers (System Settings > Language & Region, "tr-TR" …) and the system's time zone, to
 /// the runtime's environment (what KompozR's locale and zones read where the environment says nothing).
 pub fn publish_locale() {
