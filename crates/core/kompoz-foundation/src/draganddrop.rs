@@ -44,6 +44,10 @@ impl Modifier {
     /// The layout is a source of drags (Compose's `Modifier.dragAndDropSource(transferData)`): a mouse's primary
     /// drag past the touch slop, or a finger's long press, starts one carrying what `transfer_data` gives for
     /// where it started (none: no drag), shown under the pointer as the layout looks (its drag shadow).
+    ///
+    /// With a clickable on the same node, as Compose's: the mouse's clicks stay the clickable's in either order (its
+    /// drag detector consumes nothing before the slop); a finger's press is the inner one's, consumed there — the
+    /// source first, a finger clicks and long clicks; the source last, its long press drags and its taps click nothing.
     fn drag_and_drop_source(
         self,
         transfer_data: impl Fn(Offset) -> Option<DragAndDropTransferData> + 'static,

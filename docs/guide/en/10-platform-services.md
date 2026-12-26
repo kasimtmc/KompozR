@@ -625,6 +625,8 @@ pub fn FruitBasket() {
 }
 ```
 
+A source and a clickable can share a node, as in Compose: the mouse's clicks, double clicks and long clicks are the clickable's whichever comes first in the chain, and only a drag past the touch slop starts a drag. A finger's press goes to the inner of the two, which consumes it (Compose's clickable and the source's long-press detector both want it unconsumed): with the source first (`Modifier.dragAndDropSource { … }.combinedClickable(…)`) a finger clicks, double clicks and long clicks and the mouse drags; with the source last a finger's long press drags and its taps click nothing.
+
 ## File dialogs
 
 FileKit's API (`kompoz-filekit`) opens the system's own dialogs: the XDG portal's file chooser on Linux, `IFileOpenDialog` on Windows, `NSOpenPanel`/`NSSavePanel` on macOS, the Storage Access Framework on Android, the browser's pickers on the web. A `PlatformFile` reads and writes what was chosen.

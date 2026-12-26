@@ -5,6 +5,17 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A mouse's drag step by step in scripts; a drag source's clicks (stage 20)
+
+- Scripts drive the mouse's primary button a command at a time: `mdown x y` (the mouse moved there, then pressed),
+  `mmove x y`, `mup x y`, each with modifier keys as the mouse's other commands (`mdown ctrl 40 20`), so `wait` and
+  `shot` go in the middle of a mouse's drag — a drop target's highlight under it, which `mdrag`'s drag in one step
+  never showed.
+- `Modifier.dragAndDropSource` on the same node as `clickable`/`combinedClickable` is tested and documented as
+  Compose's: the mouse's clicks, double clicks and long clicks stay the clickable's in either order, only a drag past
+  the touch slop dragging; a finger's press is the inner modifier's (both want it unconsumed): the source first, a
+  finger clicks, double clicks and long clicks; the source last, its long press drags and its taps click nothing.
+
 ### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
 
 - `Hyphens.Auto` hyphenates, as Android's Minikin does: its Knuth–Liang `Hyphenator` (`PatternHyphenator`, minimum
