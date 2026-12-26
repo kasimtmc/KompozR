@@ -52,3 +52,5 @@ changed kompoz_foundation::**::Arrangement::spaced_by the same alias of the same
 changed kompoz_foundation::**::AbsoluteArrangement::spaced_by the same alias of the same type
 changed kompoz_runtime::structural_equality_policy not a break: made a `const fn` (stage 20), callable as before and now in a `static` too (a local made with a policy)
 changed kompoz_runtime::never_equal_policy the same: a `const fn` (stage 20)
+changed kompoz_runtime::**::SimpleDateFormat::format not a break for its callers: a `Date` is still taken (stage 20: `impl Into<Date>`, a `SystemTime` and epoch milliseconds too)
+changed kompoz_filekit::ContentFiles::persist (stage 20) a persist says why the system didn't keep a grant (`Result<(), String>`): a picked folder's bookmark logs it, never swallows it

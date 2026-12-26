@@ -61,6 +61,7 @@ mod runtime {
 mod ui {
     use kompoz::prelude::*;
     kompoz_file!("../kompoz-ui/samples/back_handlers.kr");
+    kompoz_file!("../kompoz-ui/samples/dates.kr");
     kompoz_file!("../kompoz-ui/samples/drawing.kr");
     kompoz_file!("../kompoz-ui/samples/layouts.kr");
     kompoz_file!("../kompoz-ui/samples/permissions.kr");
