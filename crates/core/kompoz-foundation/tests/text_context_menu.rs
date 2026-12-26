@@ -396,8 +396,8 @@ fn touch_selection_shows_the_apps_items_in_the_platforms_floating_toolbar() {
             KompozitionLocalProvider(&[LocalTextToolbar.provides_unequal(t)], move || {
                 let s = s.clone();
                 SelectionContainer(
-                    modifier = Modifier.append_text_context_menu_components(
-                        move |scope: &mut TextContextMenuBuilderScope| {
+                    modifier =
+                        Modifier.append_text_context_menu_components(move |scope: &mut TextContextMenuBuilderScope| {
                             let s = s.clone();
                             scope.separator();
                             named_args!(scope.item(
@@ -408,8 +408,7 @@ fn touch_selection_shows_the_apps_items_in_the_platforms_floating_toolbar() {
                                     session.close();
                                 },
                             ));
-                        },
-                    ),
+                        }),
                     content = || BasicText("seçilir metin", modifier = Modifier.test_tag("metin"), style = style()),
                 );
             });

@@ -346,9 +346,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 ## Metin ve metin girişi
 
 - Compose 1.12'nin yeni metin bağlam menüsü her platformda varsayılan olarak kapalıdır (Compose for desktop'ın
-  varsayılanı; Compose'un Android varsayılanı açıktır). Varsayılan araç çubuğu, yalnızca standart öğeleri (kes,
-  kopyala, yapıştır, tümünü seç, otomatik doldur) gösteren ana makinenin metin araç çubuğudur: uygulamanın kendi
-  öğeleri açılır menüde ya da `LocalTextContextMenuToolbarProvider` olarak verdiği kendi araç çubuğunda görünür.
+  varsayılanı; Compose'un Android varsayılanı açıktır). (aşama 20) Android'de varsayılan araç çubuğu, menünün etkin
+  her öğesini, uygulamanın kendi öğelerini de gösteren yüzen araç çubuğudur ("Platformun kendi bağlam menüleri"ne
+  bakın); web'de yalnızca standart öğeleri (kes, kopyala, yapıştır, tümünü seç, otomatik doldur) gösteren sayfanın
+  metin araç çubuğudur: uygulamanın kendi öğeleri orada açılır menüde ya da `LocalTextContextMenuToolbarProvider`
+  olarak verdiği kendi araç çubuğunda görünür. Öğelerin baştaki simgeleri Android'in araç çubuğunda gösterilmez
+  (sırasında yazıları gösterir).
 - Akıllı seçim her platformda KompozR'ın kendisinindir: URL'leri, e-posta adreslerini ve telefon numaralarını bulur,
   Android'in TextClassifier varlıklarını (adresler, tarihler, uçuş numaraları) bulmaz ve menüde bir varlığın
   eylemlerini (ara, haritada aç) sunmaz.
@@ -1592,6 +1595,33 @@ köşeleri düzdür.
   pencere). `WindowFrameStyle(resizeBand = false)` KompozR'ın şeridini kaldırır, ama AppKit boyutlandırılabilir bir
   pencereyi kenarlarından yine boyutlandırır.
 - Web ve Android: hiçbir şey (pencere, sayfa ya da etkinlik olduğu gibi kalır).
+
+## Platformun kendi bağlam menüleri
+
+`Modifier.platformContextMenu`, `PlatformContextMenu` ve `PlatformContextMenuRepresentation` KompozR'ın kendisinindir
+(Compose'da yok).
+
+- Linux'ta ve web'de gösterilecek platforma ait bir menü yoktur: `show` hayır der ve değiştirici `fallback`'ini çağırır
+  (bir masaüstü portalı ya da bir araç takımının menüsü masaüstününkini değil kendi görünüşünü çizerdi; orada dürüst
+  olan uygulamanın kendi menüsüdür). Başsız platform onları yalnızca `KOMPOZ_HEADLESS_CONTEXT_MENUS` öyle derse
+  gösterir.
+- Windows: pencerenin bir açılır menüsü (`TrackPopupMenuEx`), Windows'un menüleri gibi kipli (gösterilirken uygulama
+  bir zamanlayıcıyla adım atmayı sürdürür); koyu teması sistemin temasını uxtheme'in belgelenmemiş
+  `SetPreferredAppMode`/`FlushMenuThemes` işlevleriyle izler (Windows 10 1903'ten itibaren; öncekiler açık). Radyo
+  öğeleri Windows'un noktasını gösterir, simgeler pencerenin DPI'sının küçük simge boyutunda bit eşlemlerdir. CI'ın
+  Windows testi gösterip kapatır; elle denenmedi.
+- macOS: görünümde açılan bir `NSMenu` (`popUpMenuPositioningItem:atLocation:inView:`), kipli (uygulama menünün izleme
+  kipinde bir zamanlayıcıyla adım atar). CI'ın macOS ekran testi denetler (gösterilir, uygulama adım atar, uygulama
+  kapatır); bir öğenin seçilmesi yalnızca elle.
+- Android: yüzen araç çubuğu (yüzen bir `ActionMode`, Android 6'dan itibaren). Alt menüsü yoktur: araç çubuğu bir alt
+  menünün öğelerini onun yerinde, ötekilerin arasında listeler; işaret göstermez (bir onay kutusu ya da radyo öğesi
+  orada düz bir öğedir) ve devre dışı öğeleri dışarıda bırakır; simgeler araç çubuğunun gösterdiği gibi görünür. Yeri, Android'in yerleştirdiği
+  gibi çapanın üstüdür (yer yoksa altı). Menü olarak ekranın başka bir yerine dokunulduğunda (o dokunuş dışarıda
+  bırakılır) ya da geri tuşuna basıldığında kapanır; metin seçiminin araç çubuğu kalır. Android'in kendi metin işleme
+  eylemleri (`ACTION_PROCESS_TEXT`: Çevir, başka uygulamaların öğeleri) bir metnin araç çubuğuna eklenmez. Yalnızca
+  derleme denetimleriyle denendi; liderin cihaz adımları bir telefonda denetler.
+- Kısayolların yazıları Windows'un ve macOS'un menülerinde görünür (orada tuş eşdeğerleri olarak), Android'in araç
+  çubuğunda görünmez; anımsatıcı harfler yalnızca Windows'un menüsünde.
 
 ## Araçlar ve düzenleyiciler
 

@@ -20,8 +20,9 @@ import kotlin.math.floor
 /**
  * (stage 20) The platform's own context menu of a KompozR app (kompoz-ui's PlatformContextMenu): Android's floating
  * toolbar (a floating ActionMode) over a rect of the view, with the app's items — in the row while there is room,
- * or behind its overflow button as each says; checks, icons (shown in the overflow panel: the row shows texts),
- * submenus (the toolbar lists their items in place); the text actions labelled with the system's own strings — and
+ * or behind its overflow button as each says; icons as the toolbar shows them; submenus' items listed in their
+ * place (the toolbar has no submenus); disabled items and checks left out by the toolbar (checkable items marked for
+ * it all the same); the text actions labelled with the system's own strings — and
  * the item picked told back to the app as the menu closes ([KompozView.contextMenuClosed]), however it closes. As a
  * menu it closes as the screen is touched elsewhere (that gesture left out: a press outside a menu closes it, as a
  * PopupMenu's) or as back is pressed; as a text selection's toolbar (`floating`) it stays while the selection is

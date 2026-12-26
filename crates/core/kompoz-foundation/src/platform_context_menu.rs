@@ -27,10 +27,11 @@ use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
 
-/// What a [`platform_context_menu`](PlatformContextMenuModifiers::platform_context_menu)'s builder is.
+/// (stage 20, KompozR's own; Compose has none) What a
+/// [`platform_context_menu`](PlatformContextMenuModifiers::platform_context_menu)'s builder is.
 pub type MenuItemsBuilder = Rc<dyn Fn(&MenuScope)>;
 
-/// The platform's own context menu modifiers (KompozR's own).
+/// The platform's own context menu modifiers (KompozR's own; Compose has none).
 #[named(trait PlatformContextMenuModifiers)]
 impl Modifier {
     /// Opens the platform's own context menu for this part of the app (KompozR's own; Compose has none): on a

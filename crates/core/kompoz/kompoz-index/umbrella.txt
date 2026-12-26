@@ -2905,6 +2905,7 @@ catalog	LocalPinnableContainer	kompoz_ui
 catalog	LocalPizza	kompoz_material_icons_extended
 catalog	LocalPlatform	kompoz_ui
 catalog	LocalPlatformContext	kompoz_coil
+catalog	LocalPlatformContextMenu	kompoz_ui
 catalog	LocalPlay	kompoz_material_icons_extended
 catalog	LocalPolice	kompoz_material_icons_extended
 catalog	LocalPostOffice	kompoz_material_icons_extended
@@ -3154,7 +3155,10 @@ catalog	MenuGroupShapes	kompoz_material3
 catalog	MenuItem	kompoz_ui
 catalog	MenuItemColors	kompoz_material3
 catalog	MenuItemKind	kompoz_ui
+catalog	MenuItemPlacement	kompoz_ui
+catalog	MenuItemRole	kompoz_ui
 catalog	MenuItemShapes	kompoz_material3
+catalog	MenuItemsBuilder	kompoz_foundation
 catalog	MenuOpen	kompoz_material_icons_extended
 catalog	MenuPositionCandidates	kompoz_material3
 catalog	MenuPositionScope	kompoz_material3
@@ -3877,6 +3881,11 @@ catalog	PlatformBroadcastReceivers	kompoz_broadcast
 catalog	PlatformCallbacks	kompoz_ui
 catalog	PlatformCamera	kompoz_camera
 catalog	PlatformContext	kompoz_coil
+catalog	PlatformContextMenu	kompoz_ui
+catalog	PlatformContextMenuNode	kompoz_foundation
+catalog	PlatformContextMenuRepresentation	kompoz_foundation
+catalog	PlatformContextMenuRequest	kompoz_ui
+catalog	PlatformContextMenuStyle	kompoz_ui
 catalog	PlatformDragAndDrop	kompoz_ui
 catalog	PlatformFile	kompoz_filekit
 catalog	PlatformFileArgs	kompoz_filekit
@@ -6925,6 +6934,7 @@ catalog	closeBridge	kompoz_media_engine
 catalog	closeLoopback	kompoz_media_engine
 catalog	closeNode	kompoz_jewel
 catalog	closeRequested	kompoz_ui
+catalog	closed	kompoz_ui
 catalog	closestAnchor	kompoz_foundation
 catalog	coalesce	kompoz_folder_watch
 catalog	code	kompoz_audio_tags
@@ -7629,6 +7639,7 @@ catalog	dismiss	kompoz_material3
 catalog	dismiss	kompoz_sonner
 catalog	dismiss	kompoz_ui
 catalog	dismissAll	kompoz_sonner
+catalog	dismissContextMenu	kompoz_ui
 catalog	dismissDirection	kompoz_material3
 catalog	dispatch	kompoz_webview
 catalog	dispatchOnBackCancelled	kompoz_navigationevent
@@ -9608,6 +9619,7 @@ catalog	isShiftPressed	kompoz_ui
 catalog	isShowing	kompoz_material3
 catalog	isShowingTextSubstitution	kompoz_ui
 catalog	isShown	kompoz_storage_volumes
+catalog	isShown	kompoz_ui
 catalog	isSilent	kompoz_haptics
 catalog	isSimple	kompoz_graphics
 catalog	isSingleDirection	kompoz_text
@@ -10210,6 +10222,7 @@ catalog	menuBarKeys	kompoz_ui
 catalog	menuBarMenus	kompoz_ui
 catalog	menuBarPreviewKey	kompoz_ui
 catalog	menuBarVersion	kompoz_ui
+catalog	menuItems	kompoz_ui
 catalog	merge	kompoz_foundation
 catalog	merge	kompoz_text
 catalog	merge	kompoz_ui
@@ -11150,6 +11163,9 @@ catalog	planeSize	kompoz_graphics
 catalog	planes	kompoz_graphics
 catalog	planesFit	kompoz_video
 catalog	platformAutoOrder	kompoz_gpu
+catalog	platformContextMenu	kompoz_foundation
+catalog	platformContextMenu	kompoz_ui
+catalog	platformContextMenuClosed	kompoz_ui
 catalog	platformDefaultKeyMapping	kompoz_foundation
 catalog	platformDragEnded	kompoz_ui
 catalog	platformFile	kompoz_filekit
@@ -13119,8 +13135,10 @@ catalog	show	kompoz_ui
 catalog	showAgain	kompoz_media_engine
 catalog	showCharacterPalette	kompoz_foundation
 catalog	showCharacterPalette	kompoz_ui
+catalog	showContextMenu	kompoz_ui
 catalog	showCursorHandle	kompoz_foundation
 catalog	showFloatingToolbar	kompoz_foundation
+catalog	showFloatingToolbar	kompoz_ui
 catalog	showInFolder	kompoz_ui
 catalog	showKeyboardOnFocusOrDefault	kompoz_foundation
 catalog	showMenu	kompoz_ui
@@ -14251,6 +14269,7 @@ catalog	withContextBackground	kompoz_coroutines
 catalog	withCreated	kompoz_lifecycle
 catalog	withDefaultService	kompoz_secrets
 catalog	withDismissAction	kompoz_material3
+catalog	withEnabled	kompoz_ui
 catalog	withExact	kompoz_graphics
 catalog	withExif	kompoz_graphics
 catalog	withExtraStore	kompoz_vico
@@ -14261,6 +14280,7 @@ catalog	withGainmap	kompoz_graphics
 catalog	withGainmapContents	kompoz_graphics
 catalog	withHistorical	kompoz_ui
 catalog	withIccProfile	kompoz_graphics
+catalog	withIcon	kompoz_ui
 catalog	withInfiniteAnimationFrameMillis	kompoz_animation
 catalog	withInfiniteAnimationFrameNanos	kompoz_animation
 catalog	withInterval	kompoz_foundation
@@ -14279,7 +14299,9 @@ catalog	withMotionFrameOfReferencePlacement	kompoz_ui
 catalog	withNestedScrollInput	kompoz_ui
 catalog	withNoObservations	kompoz_runtime
 catalog	withPainter	kompoz_coil
+catalog	withPlacement	kompoz_ui
 catalog	withResumed	kompoz_lifecycle
+catalog	withRole	kompoz_ui
 catalog	withSave	kompoz_ui
 catalog	withSaveLayer	kompoz_ui
 catalog	withSensitive	kompoz_ui

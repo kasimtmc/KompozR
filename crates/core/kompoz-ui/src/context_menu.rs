@@ -23,7 +23,7 @@ use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::rc::Rc;
 
-/// (stage 20, KompozR's own) How the platform shows a context menu.
+/// (stage 20, KompozR's own; Compose has none) How the platform shows a context menu.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
 pub enum PlatformContextMenuStyle {
     /// A menu at the anchor, closed by a pick or a press outside it (Windows' popup menu, macOS's context menu,
@@ -35,7 +35,7 @@ pub enum PlatformContextMenuStyle {
     FloatingToolbar,
 }
 
-/// (stage 20) A context menu as the platform is handed it ([`PlatformCallbacks::show_context_menu`]): its number
+/// (stage 20, KompozR's own; Compose has none) A context menu as the platform is handed it ([`PlatformCallbacks::show_context_menu`]): its number
 /// (the one the platform tells back as it closes, the same while a floating toolbar is shown again), its anchor (px
 /// in the window: a point's zero-size rectangle, or a part's bounds), its items and its style.
 #[derive(Clone, Copy, Debug)]

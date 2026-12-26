@@ -824,6 +824,8 @@ param	value	value	f32	none		0
 item	Plain	Plain	Variant	text::basic_text	BasicTextValue		None	BasicTextValue	
 param	0	0	String	none		0
 item	PlainText	PlainText	Constant	content	MediaType		None	MediaType	REACHABLE
+item	PlatformContextMenuRepresentation	new	Function	platform_context_menu	PlatformContextMenuRepresentation		None	PlatformContextMenuRepresentation	REACHABLE
+param	fallback	fallback	Rc<dyn ContextMenuRepresentation>	none		0
 item	PointerMatcher	new	Function	pointer_matcher	PointerMatcher		None	PointerMatcher	REACHABLE
 param	matches	matches	impl Fn(&PointerEvent) -> bool + 'static	none		0	Fn	1	&PointerEvent	bool		0	0
 item	PositionalThreshold	PositionalThreshold	Function	gestures::anchored_draggable	AnchoredDraggableDefaults		None	Rc<dyn Fn(f32) -> f32>	
@@ -2399,6 +2401,7 @@ item	externalPaddingVertical	external_padding_vertical	Method	style::scope		Exte
 param	value	value	Dp	none		0
 field	fadeAnimationSpec	fade_animation_spec	text::text_transition	TextTransition	Option<Arc<dyn FiniteAnimationSpec<f32>>>
 item	fadeAnimationSpec	fade_animation_spec	Function	text::text_transition	TextTransitionDefaults		None	Arc<dyn FiniteAnimationSpec<f32>>	
+field	fallback	fallback	platform_context_menu	PlatformContextMenuRepresentation	Rc<dyn ContextMenuRepresentation>
 item	fillHeight	fill_height	Method	style::scope		SizeScopeExt	Ref	()	
 item	fillMaxColumnWidth	fill_max_column_width	Method	layout::flow_layout	Modifier	FlowLayoutScopeModifiers	Value	Modifier	NAMED
 param	fraction	fraction	f32	rust	1.0	0
@@ -3792,6 +3795,10 @@ param	index	index	usize	none		0
 item	placeablesCount	placeables_count	Method	lazy::layout::prefetch		PrefetchResultScope	Ref	i32	
 field	placeholder	placeholder	text::inline_content	InlineTextContent	Placeholder
 item	placeholders	placeholders	Method	text::text_delegate	TextDelegate		Ref	&[AnnotatedRange<Placeholder>]	REACHABLE
+item	platformContextMenu	platform_context_menu	Method	platform_context_menu	Modifier	PlatformContextMenuModifiers	Value	Modifier	NAMED|REACHABLE
+param	enabled	enabled	bool	rust	true	0
+param	fallback	fallback	Option<Rc<dyn Fn(Offset)>>	rust	None	0	Fn	1	Offset	()		0	0
+param	items	items	impl Fn(&MenuScope) + 'static	none		0	Fn	1	&MenuScope	()	MenuScope	0	0
 item	platformDefaultKeyMapping	platform_default_key_mapping	Function	text::key_mapping			None	Rc<dyn KeyMapping>	
 field	platformImeOptions	platform_ime_options	text::keyboard_options	KeyboardOptions	Option<PlatformImeOptions>
 item	platformSpecificTextInputSession	platform_specific_text_input_session	Function	text::input::internal::text_input_session			None	SessionFuture	REACHABLE|SUSPEND
@@ -5765,6 +5772,11 @@ deref	PasswordInputTransformationRef	TransformInput
 deref	PinnedItem	KtClassOf
 deref	PinnedItemRef	PinnedItem
 deref	PivotBringIntoViewSpec	BringIntoViewSpec
+deref	PlatformContextMenuElement	ModifierNodeElement
+deref	PlatformContextMenuNode	GlobalPositionAwareModifierNode
+deref	PlatformContextMenuNode	KeyInputModifierNode
+deref	PlatformContextMenuNode	ModifierNode
+deref	PlatformContextMenuRepresentation	ContextMenuRepresentation
 deref	PointerEvent	PointerEventTransforms
 deref	PointerInputScope	PointerInputScopeGestures
 deref	PointerInputScope	PointerInputScopeMatchedDrags
@@ -6100,6 +6112,7 @@ alias	KeyboardAction	Rc<dyn Fn(&dyn KeyboardActionScope)>
 alias	KeyboardModifiersTest	Rc<dyn Fn(&PointerKeyboardModifiers) -> bool>
 alias	LayoutCoordinatesProvider	Rc<dyn Fn() -> Option<LayoutCoordinates>>
 alias	LeadingIcon	Rc<dyn Fn(kompoz_graphics::Color)>
+alias	MenuItemsBuilder	Rc<dyn Fn(&MenuScope)>
 alias	NotifyImeListener	Rc<dyn Fn(&TextFieldCharSequence, &TextFieldCharSequence, bool)>
 alias	OffsetFn	Rc<dyn Fn(&Density) -> IntOffset>
 alias	OnDragStarted	Rc<dyn Fn(CoroutineScope, Offset) -> LocalFuture<'static, ()>>
@@ -6550,6 +6563,7 @@ package	MaxSizeScope
 package	MaxSizeScopeExt
 package	MaxSupportedElevation
 package	MediaType
+package	MenuItemsBuilder
 package	MinSizeScope
 package	MinSizeScopeExt
 package	MouseSelectionObserver
@@ -6593,6 +6607,8 @@ package	PagerState
 package	PerformFling
 package	PinnedItemRef
 package	PlacedAnnotation
+package	PlatformContextMenuNode
+package	PlatformContextMenuRepresentation
 package	PlatformTransferableContent
 package	PointerEventTransforms
 package	PointerInputScopeGestures
@@ -7579,6 +7595,7 @@ package	placeCursorAtNearestOffset
 package	placeCursorBeforeCharAt
 package	placeablesCount
 package	placeholders
+package	platformContextMenu
 package	platformDefaultKeyMapping
 package	platformSpecificTextInputSession
 package	platformTransferableContent
@@ -8157,6 +8174,7 @@ outside	PagerSnapDistanceCalculator	pager
 outside	PinnedItem	lazy::layout
 outside	PinnedItemRef	lazy::layout
 outside	PlacedAnnotation	text::input
+outside	PlatformContextMenuNode	platform_context_menu
 outside	PrefetchHandle	lazy::layout
 outside	PrefetchRequestScope	lazy::layout
 outside	PrefetchResultScope	lazy::layout
@@ -8570,6 +8588,7 @@ module	MaxSizeScope	style
 module	MaxSizeScopeExt	style
 module	MaxSupportedElevation	clip_scrollable_container
 module	MediaType	content
+module	MenuItemsBuilder	platform_context_menu
 module	MinSizeScope	style
 module	MinSizeScopeExt	style
 module	MutableInteractionSource	interaction
@@ -8595,6 +8614,7 @@ module	PagerLayoutInfo	pager
 module	PagerSnapDistance	pager
 module	PagerState	pager
 module	PerformFling	overscroll
+module	PlatformContextMenuRepresentation	platform_context_menu
 module	PlatformTransferableContent	content
 module	PointerEventTransforms	gestures
 module	PointerInputScopeGestures	gestures

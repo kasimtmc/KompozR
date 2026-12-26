@@ -5,6 +5,40 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The platform's own context menus: Windows' popup menu, macOS's NSMenu, Android's floating toolbar (stage 20)
+
+- `Modifier.platformContextMenu(enabled, fallback, items)` (KompozR's own; Compose has none) opens the platform's
+  own context menu for a part of the app on a secondary click, a long press of a finger or a stylus (seen before the
+  part's own clicks: the rest of the gesture taken), and the Menu key or Shift+F10 while it has the focus. Its items
+  are Compose Desktop's `MenuScope` items (texts, icons, checks, separators, submenus); where the platform has no
+  menu of its own (Linux, the web) `fallback` is called with the place, in the part's coordinates.
+- kompoz-ui's `PlatformContextMenu` and `LocalPlatformContextMenu`: `show(anchor, items, onDismiss)` (whether the
+  platform showed it), `showFloatingToolbar` (a text selection's: moved as it is shown again), `dismiss`,
+  `isShown`; the item picked runs its click, then `onDismiss`, on the UI thread; one menu at a time.
+  `PlatformCallbacks::show_context_menu`/`dismiss_context_menu` and `KompozHost::platform_context_menu_closed` carry
+  it; the app core shows it after the app's step (`Platform::show_context_menu`), so a modal menu never runs inside
+  a frame, and delivers `Event::ContextMenuClosed { id, picked }`.
+- `MenuItem` gains `placement` (`MenuItemPlacement::Action`/`Overflow`: Android's toolbar row or its overflow) and
+  `role` (`MenuItemRole`: cut, copy, paste, select all, autofill, which Android labels itself), constructors for plain
+  code (`MenuItem::item`, `checkbox`, `separator`, `submenu`, `with_*`) and `menu_items { … }`; `MenuScope`'s
+  `Item`, `CheckboxItem` and `RadioButtonItem` take `placement`.
+- Windows: `TrackPopupMenuEx` at the anchor (posted to run out of the app's frame, the app stepped by a timer while
+  it shows), submenus, checks, radio items, disabled items, icons at the DPI's small icon size, shortcuts' texts;
+  dark in the system's dark theme (uxtheme's `SetPreferredAppMode`). macOS: an `NSMenu` popped up at the anchor in
+  the view (the app stepped in its tracking mode), `cancelTracking` to dismiss it. Android: KompozView's
+  `KompozContextMenu`, a floating `ActionMode` over the anchor with the app's items (overflow, icons, the system's
+  strings for the text actions), closed by a pick, a touch elsewhere (left out) or back as a menu; kept as a text
+  toolbar. The headless platform shows them when `KOMPOZ_HEADLESS_CONTEXT_MENUS` is `menu`, `toolbar` or `both`.
+- `PlatformContextMenuRepresentation(fallback)` shows `ContextMenuArea`s' menus as the platform's own.
+- A text's touch selection toolbar on Android now shows every enabled item of its context menu, the app's own
+  (`appendTextContextMenuComponents`) too, in the floating toolbar, as Compose's Android provider does; the web's
+  page toolbar keeps the five standard items.
+- Tests: kompoz-ui's menu with a fake platform (items handed over, a submenu's pick routed, dismiss and replace told
+  once, a toolbar shown again kept, no menus: no); foundation's modifier (each way of opening, the anchor in the
+  window, the fallback's offset, F10 alone not), the representation (shown, picked, shown again; the drawn fallback)
+  and the toolbar with the app's items; the app core on the headless platform; Android's flattened items; a Windows
+  test of the popup menu's items, shown and cancelled by `WM_CANCELMODE` (CI); a macOS display test (CI).
+
 ### Scripts wait for the background work: a video's picture at the same frame on a loaded machine (stage 20)
 
 - A script in virtual time holds its next frame, in real time, while background work is in flight

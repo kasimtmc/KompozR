@@ -878,6 +878,10 @@ pub mod prelude {
     pub use kompoz_ui::window::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
     // (stage 20) KompozR's own: an undecorated window's own frame (rounded corners, shadow, backdrop, resize band)
     pub use kompoz_ui::window::WindowFrameStyle;
+    // (stage 20) KompozR's own: the platform's own context menu (Modifier.platform_context_menu is foundation's
+    // prelude's), its items' place in Android's floating toolbar and their text actions
+    pub use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenu, PlatformContextMenuStyle};
+    pub use kompoz_ui::window::{MenuItem, MenuItemPlacement, MenuItemRole, menu_items};
     // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
     // kompoz-haptics)
     #[cfg(feature = "haptics")]

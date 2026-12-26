@@ -59,7 +59,7 @@ pub enum MenuItemPlacement {
     Overflow,
 }
 
-/// (stage 20, KompozR's own) What a menu item is to the platform when it is one of the text actions the platform
+/// (stage 20, KompozR's own; Compose has none) What a menu item is to the platform when it is one of the text actions the platform
 /// has texts of its own for: Android's floating text toolbar labels it with the system's string
 /// (`android.R.string.copy`, in the system's language) instead of the item's text. Set by the text context menus;
 /// none for an app's own items.
@@ -84,9 +84,9 @@ pub struct MenuItem {
     pub shortcut: Option<KeyShortcut>,
     /// A submenu's items.
     pub items: Vec<MenuItem>,
-    /// (stage 20) Where it goes in Android's floating toolbar (the platform's own context menu there).
+    /// (stage 20, KompozR's own) Where it goes in Android's floating toolbar (the platform's own context menu there).
     pub placement: MenuItemPlacement,
-    /// (stage 20) The text action it is, where the platform labels those itself.
+    /// (stage 20, KompozR's own) The text action it is, where the platform labels those itself.
     pub role: Option<MenuItemRole>,
     on_click: Option<Rc<dyn Fn()>>,
     on_checked_change: Option<Rc<dyn Fn(bool)>>,
@@ -109,7 +109,7 @@ impl MenuItem {
         }
     }
 
-    /// (stage 20) An item showing `text`, `on_click` as it is clicked: what [`MenuScope::Item`] adds, for plain code
+    /// (stage 20, KompozR's own; Compose has none) An item showing `text`, `on_click` as it is clicked: what [`MenuScope::Item`] adds, for plain code
     /// (the items handed to the platform's own context menu, [`PlatformContextMenu::show`]).
     ///
     /// [`PlatformContextMenu::show`]: crate::context_menu::PlatformContextMenu::show
@@ -119,7 +119,7 @@ impl MenuItem {
         item
     }
 
-    /// (stage 20) An item checked or not, `on_checked_change` with what a click toggles it to: what
+    /// (stage 20, KompozR's own; Compose has none) An item checked or not, `on_checked_change` with what a click toggles it to: what
     /// [`MenuScope::CheckboxItem`] adds, for plain code.
     pub fn checkbox(text: impl Into<String>, checked: bool, on_checked_change: impl Fn(bool) + 'static) -> MenuItem {
         let mut item = MenuItem::new(MenuItemKind::Checkbox { checked }, text.into());
@@ -127,37 +127,37 @@ impl MenuItem {
         item
     }
 
-    /// (stage 20) A line between items: what [`MenuScope::Separator`] adds, for plain code.
+    /// (stage 20, KompozR's own; Compose has none) A line between items: what [`MenuScope::Separator`] adds, for plain code.
     pub fn separator() -> MenuItem {
         MenuItem::new(MenuItemKind::Separator, String::new())
     }
 
-    /// (stage 20) A submenu of `items`: what [`MenuScope::Menu`] adds, for plain code.
+    /// (stage 20, KompozR's own; Compose has none) A submenu of `items`: what [`MenuScope::Menu`] adds, for plain code.
     pub fn submenu(text: impl Into<String>, items: Vec<MenuItem>) -> MenuItem {
         let mut item = MenuItem::new(MenuItemKind::Menu, text.into());
         item.items = items;
         item
     }
 
-    /// (stage 20) The same, enabled or not.
+    /// (stage 20, KompozR's own; Compose has none) The same, enabled or not.
     pub fn with_enabled(mut self, enabled: bool) -> MenuItem {
         self.enabled = enabled;
         self
     }
 
-    /// (stage 20) The same, `icon` beside its text.
+    /// (stage 20, KompozR's own; Compose has none) The same, `icon` beside its text.
     pub fn with_icon(mut self, icon: Rc<dyn Painter>) -> MenuItem {
         self.icon = Some(icon);
         self
     }
 
-    /// (stage 20) The same, placed in Android's floating toolbar as `placement` says.
+    /// (stage 20, KompozR's own; Compose has none) The same, placed in Android's floating toolbar as `placement` says.
     pub fn with_placement(mut self, placement: MenuItemPlacement) -> MenuItem {
         self.placement = placement;
         self
     }
 
-    /// (stage 20) The same, the text action `role` to the platform.
+    /// (stage 20, KompozR's own; Compose has none) The same, the text action `role` to the platform.
     pub fn with_role(mut self, role: MenuItemRole) -> MenuItem {
         self.role = Some(role);
         self
@@ -280,7 +280,7 @@ impl MenuBarScope {
     }
 }
 
-/// (stage 20, KompozR's own) The items `content` makes in a menu's scope ([`MenuScope::Item`], `Separator`, `Menu`…):
+/// (stage 20, KompozR's own; Compose has none) The items `content` makes in a menu's scope ([`MenuScope::Item`], `Separator`, `Menu`…):
 /// a list for the platform's own context menu ([`PlatformContextMenu::show`]).
 ///
 /// [`PlatformContextMenu::show`]: crate::context_menu::PlatformContextMenu::show

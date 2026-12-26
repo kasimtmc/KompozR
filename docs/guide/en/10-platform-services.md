@@ -820,6 +820,144 @@ pub fn CopiedTexts() {
 }
 ```
 
+## The system's own context menu
+
+`Modifier.platformContextMenu` (KompozR's own; Compose has none) opens the platform's own context menu for a part
+of the app — a file's row, a picture — where the platform opens its menus: a secondary click (the mouse's right
+button), a long press of a finger or a stylus, the Menu key or Shift+F10 while the part or something in it has the
+focus. Its items are Compose Desktop's menu items, built in a `MenuScope` as a tray icon's are: `Item`,
+`CheckboxItem`, `RadioButtonItem`, `Separator` and `Menu` (a submenu), with icons, enabled states and checks. Each
+platform shows them its own way:
+
+- Windows: a popup menu (`TrackPopupMenuEx`) at the pointer, in the system's light or dark theme, with submenus,
+  checks, disabled items, icons and shortcuts' texts;
+- macOS: an `NSMenu` popped up at the pointer in the window;
+- Android: the floating toolbar (a floating `ActionMode`) over the place, its items in the row while there is room
+  and the others behind its overflow button (`placement = MenuItemPlacement.Overflow` puts one there at once);
+  touching elsewhere or pressing back closes it.
+
+Where the platform has no menu of its own — Linux, the web — `fallback` is called with the place the menu was asked
+for, in the part's coordinates (the pointer, or the part's bottom left for the keys), and the app shows its own: a
+`DropdownMenu`, say. An item picked runs its click, on the UI thread, after the menu closed.
+
+<!-- example: kr/platform/context_menu.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file's row with the system's own context menu: a right click, a long press, the Menu key or Shift+F10 open it
+// (Windows' popup menu, macOS's menu, Android's floating toolbar). Where the platform has none (Linux, the web)
+// the app's own dropdown opens instead.
+@Kompozable
+fun FileActions(name: String) {
+    var last by remember { mutableStateOf("nothing yet") }
+    var hidden by remember { mutableStateOf(false) }
+    var ownMenu by remember { mutableStateOf(false) }
+    Box(
+        Modifier.fillMaxWidth().padding(8.dp).platformContextMenu(fallback = { ownMenu = true }) {
+            Item("Open", onClick = { last = "opened" })
+            CheckboxItem("Hidden", checked = hidden, onCheckedChange = { hidden = it })
+            Menu("Sort") {
+                Item("By name", onClick = { last = "sorted by name" })
+                Item("By date", onClick = { last = "sorted by date" })
+            }
+            Separator()
+            // (behind the overflow button of Android's floating toolbar)
+            Item("Delete", placement = MenuItemPlacement.Overflow, onClick = { last = "deleted" })
+        },
+    ) {
+        Text("$name: $last")
+        DropdownMenu(expanded = ownMenu, onDismissRequest = { ownMenu = false }) {
+            DropdownMenuItem(text = { Text("Open") }, onClick = {
+                last = "opened"
+                ownMenu = false
+            })
+            DropdownMenuItem(text = { Text("Delete") }, onClick = {
+                last = "deleted"
+                ownMenu = false
+            })
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/context_menu.rs -->
+```rust
+use kompoz::prelude::*;
+use std::rc::Rc;
+
+// A file's row with the system's own context menu: a right click, a long press, the Menu key or Shift+F10 open it
+// (Windows' popup menu, macOS's menu, Android's floating toolbar). Where the platform has none (Linux, the web)
+// the app's own dropdown opens instead.
+#[kompozable]
+pub fn FileActions(name: String) {
+    let mut last = remember(mutable_state_of("nothing yet".to_string()));
+    let mut hidden = remember(mutable_state_of(false));
+    let own_menu = remember(mutable_state_of(false));
+    let open_own_menu = own_menu.clone();
+    Box(
+        modifier = Modifier.fill_max_width().padding(8.dp()).platform_context_menu(
+            fallback = Some(Rc::new(move |_: Offset| open_own_menu.set(true)) as Rc<dyn Fn(Offset)>),
+            items = |menu: &MenuScope| {
+                menu.Item(text = "Open".to_string(), on_click = last = "opened".to_string());
+                menu.CheckboxItem(text = "Hidden".to_string(), checked = hidden, on_checked_change = |it| hidden = it);
+                menu.Menu(
+                    text = "Sort".to_string(),
+                    content = |sort: &MenuScope| {
+                        sort.Item(text = "By name".to_string(), on_click = last = "sorted by name".to_string());
+                        sort.Item(text = "By date".to_string(), on_click = last = "sorted by date".to_string());
+                    },
+                );
+                menu.Separator();
+                // (behind the overflow button of Android's floating toolbar)
+                menu.Item(
+                    text = "Delete".to_string(),
+                    placement = MenuItemPlacement::Overflow,
+                    on_click = last = "deleted".to_string(),
+                );
+            },
+        ),
+        content = {
+            Text(format!("{name}: {last}"));
+            DropdownMenu(
+                expanded = own_menu.get(),
+                on_dismiss_request = { own_menu.set(false) },
+                content = {
+                    DropdownMenuItem(
+                        text = { Text("Open") },
+                        on_click = {
+                            last = "opened".to_string();
+                            own_menu.set(false);
+                        },
+                    );
+                    DropdownMenuItem(
+                        text = { Text("Delete") },
+                        on_click = {
+                            last = "deleted".to_string();
+                            own_menu.set(false);
+                        },
+                    );
+                },
+            );
+        },
+    );
+}
+```
+
+Without the modifier, `LocalPlatformContextMenu.current.show(anchor, items, onDismiss)` shows a menu of `MenuItem`s
+(`menuItems { … }` builds them in a `MenuScope`) at an anchor in the window's pixels, and says whether the platform
+showed it. `PlatformContextMenuRepresentation(fallback)` provided to `LocalContextMenuRepresentation` shows every
+`ContextMenuArea`'s menu as the platform's own, falling back to KompozR's drawn one where there is none.
+
+A text's touch selection shows its toolbar the same way: on Android every enabled item of the text's context menu
+goes into the floating toolbar — the app's own too, added with `appendTextContextMenuComponents` (Compose 1.8's),
+separated by groups —, cut, copy, paste, select all and autofill labelled with the system's own strings. On the web
+the page's toolbar keeps those five; the app's items show in the right click's dropdown there.
+
 ## Drag and drop
 
 `Modifier.dragAndDropSource` and `Modifier.dragAndDropTarget` are Compose's, between apps too: text, files and images dragged in from the system's file manager or browser, and out of the app, on Wayland, X11 (XDND), Windows (OLE), macOS, Android and the web. `contentReceiver` takes what is dropped or pasted into a text field.
