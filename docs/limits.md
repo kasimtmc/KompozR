@@ -424,12 +424,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   and `-good`, which `kompoz add media` fetches after a yes; x86_64, aarch64 and ARMv7), which `kompoz dev` runs the
   app with and `kompoz package linux` ships in the .tar.gz, the AppImage and the Flatpak. An app run with the
   packages has their plugins alone, never the system's (another build's), and they are GStreamer's LGPL parts only:
-  H.264, H.265, AAC and AC-3 are decoded by `gstreamer-libav`, MPEG-TS and VA-API's decoders are `gstreamer-bad`'s,
-  and those two come only with the WebView's package or installed by name (`kompoz packages install`) — and are
+  H.264, H.265, AAC and AC-3 are decoded by `gstreamer-libav` (FFmpeg linked into its plugin), MPEG-TS and the
+  hardware decoders are `gstreamer-bad`'s — VA-API's on x86_64, aarch64 and ARMv7; NVIDIA's NVDEC (`nvcodec`, which
+  loads the driver's CUDA and NVDEC libraries at run time) on x86_64 and aarch64; the V4L2 stateless decoders
+  (`v4l2codecs`: the video blocks of Rockchip's, Allwinner's, NXP's i.MX 8 and the Raspberry Pi 5's HEVC) on aarch64
+  and ARMv7 —, and those two come only with the WebView's package or installed by name (`kompoz packages install`) — and are
   shipped only where a library of the app's needs them, so an app of `media` alone plays, from the packages, what
   KompozR decodes itself (AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) and no H.264 or AAC. The packages have no
-  waylandsink and no X video sink (a native layer's video is drawn as content with them), no gst-plugins-ugly, and
-  none of the software H.264, HEVC and AAC encoders an export looks for (x264, OpenH264, x265, fdk-aac, FFmpeg's).
+  waylandsink and no X video sink (a native layer's video is drawn as content with them), no hardware decoders but
+  those three (no V4L2 stateful decoders — gst-plugins-good's `v4l2`, the Raspberry Pi 4's H.264 —, no Intel's
+  `qsv`), no gst-plugins-ugly, and none of the software H.264, HEVC and AAC encoders an export looks for (x264, OpenH264, x265, fdk-aac, FFmpeg's).
   Android's is KompozR's own MediaCodec engine (the `media` library's: no AndroidX, no Media3), or
   Media3's ExoPlayer (1.11) where the app adds the `media-exoplayer` library (kompoz-media-exoplayer, its
   `:kompoz-media-exoplayer` Gradle module): "Android has two engines" below. Windows' is Media Foundation's media engine (frame-server mode; Windows N needs its Media Feature

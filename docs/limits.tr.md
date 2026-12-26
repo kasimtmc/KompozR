@@ -453,12 +453,16 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   ARMv7): `kompoz dev` uygulamayı onlarla çalıştırır, `kompoz package linux` onları .tar.gz'ye, AppImage'a ve
   Flatpak'a koyar. Paketlerle çalışan bir uygulama yalnızca onların eklentilerini görür, sisteminkileri (başka bir
   derlemenin) hiç görmez; paketler de GStreamer'ın yalnızca LGPL parçalarıdır: H.264, H.265, AAC ve AC-3'ü
-  `gstreamer-libav` çözer, MPEG-TS ile VA-API'nin çözücüleri `gstreamer-bad`'dedir ve bu ikisi yalnızca WebView'ın
+  `gstreamer-libav` çözer (FFmpeg onun eklentisine bağlanmıştır), MPEG-TS ile donanım çözücüleri `gstreamer-bad`'dedir
+  — VA-API'ninkiler x86_64, aarch64 ve ARMv7'de; NVIDIA'nın NVDEC'i (`nvcodec`; sürücünün CUDA ve NVDEC
+  kitaplıklarını çalışırken yükler) x86_64 ve aarch64'te; V4L2'nin durumsuz çözücüleri (`v4l2codecs`: Rockchip'in,
+  Allwinner'ın, NXP i.MX 8'in video birimleri ve Raspberry Pi 5'in HEVC'si) aarch64 ve ARMv7'de — ve bu ikisi yalnızca WebView'ın
   paketiyle ya da adıyla kurulunca (`kompoz packages install`) gelir — pakete de ancak uygulamanın bir kütüphanesi
   onlara gerek duyuyorsa konur; bu yüzden yalnızca `media` kullanan bir uygulama, paketlerle, KompozR'ın kendi
   çözdüklerini (AV1, VP9, VP8, Theora, Opus, Vorbis, FLAC, MP3) oynatır, H.264 ya da AAC oynatmaz. Paketlerde
-  waylandsink de bir X video çıkışı da yoktur (yerel katmandaki video onlarla içerik olarak çizilir),
-  gst-plugins-ugly yoktur, bir dışa aktarımın aradığı yazılım H.264, HEVC ve AAC kodlayıcılarının (x264, OpenH264,
+  waylandsink de bir X video çıkışı da yoktur (yerel katmandaki video onlarla içerik olarak çizilir), bu üçünden
+  başka donanım çözücüsü yoktur (V4L2'nin durumlu çözücüleri — gst-plugins-good'un `v4l2`'si, Raspberry Pi 4'ün
+  H.264'ü — yok, Intel'in `qsv`'si yok), gst-plugins-ugly yoktur, bir dışa aktarımın aradığı yazılım H.264, HEVC ve AAC kodlayıcılarının (x264, OpenH264,
   x265, fdk-aac, FFmpeg'inki) hiçbiri yoktur. Android'inki KompozR'ın kendi MediaCodec motorudur (`media`
   kütüphanesininki: AndroidX yok, Media3 yok),
   ya da uygulama `media-exoplayer` kütüphanesini eklediğinde (kompoz-media-exoplayer, `:kompoz-media-exoplayer` Gradle
