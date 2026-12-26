@@ -116,7 +116,7 @@ fn info_fields(b: &[u8]) -> Vec<([u8; 4], Vec<u8>)> {
     while at + 8 <= b.len() {
         let id = [b[at], b[at + 1], b[at + 2], b[at + 3]];
         let n = u32::from_le_bytes([b[at + 4], b[at + 5], b[at + 6], b[at + 7]]) as usize;
-        let Some(v) = b.get(at + 8..at + 8 + n) else { break };
+        let Some(v) = text::span(b, at + 8, n) else { break };
         out.push((id, v.to_vec()));
         at += 8 + n + (n & 1);
     }

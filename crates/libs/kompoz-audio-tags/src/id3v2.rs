@@ -20,16 +20,16 @@ pub(crate) const NEW_PADDING: usize = 2048;
 /// A frame: its id, its flags (2.3's and 2.4's) and its body as stored (unsynchronised by the tag aside).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Frame {
-    pub id: String,
-    pub flags: [u8; 2],
-    pub body: Vec<u8>,
+    pub(crate) id: String,
+    pub(crate) flags: [u8; 2],
+    pub(crate) body: Vec<u8>,
 }
 
 /// A tag: its version (2, 3 or 4) and frames.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Tag {
-    pub version: u8,
-    pub frames: Vec<Frame>,
+    pub(crate) version: u8,
+    pub(crate) frames: Vec<Frame>,
 }
 
 fn synchsafe(b: &[u8]) -> u32 {
@@ -83,12 +83,12 @@ fn frame_id_ok(id: &[u8]) -> bool {
 
 impl Tag {
     /// A new, empty tag (2.4).
-    pub fn new() -> Tag {
+    pub(crate) fn new() -> Tag {
         Tag { version: 4, frames: Vec::new() }
     }
 
     /// The tag in `b` (from its header; more bytes after it are left).
-    pub fn parse(b: &[u8]) -> Result<Tag> {
+    pub(crate) fn parse(b: &[u8]) -> Result<Tag> {
         let len = tag_len(b).ok_or_else(|| TagError::malformed("not an ID3v2 tag"))?;
         let version = b[3];
         if !(2..=4).contains(&version) {
@@ -110,7 +110,7 @@ impl Tag {
             let n = if version == 4 {
                 synchsafe(&body[..4]) as usize
             } else {
-                4 + u32::from_be_bytes([body[0], body[1], body[2], body[3]]) as usize
+                (u32::from_be_bytes([body[0], body[1], body[2], body[3]]) as usize).saturating_add(4)
             };
             at = n.min(body.len());
         }
@@ -143,7 +143,7 @@ impl Tag {
 
     /// The tag's bytes, header first, padded to `len` bytes where it fits in them, else with
     /// [`NEW_PADDING`]'s room (`len`: none for no padding but that).
-    pub fn to_bytes(&self, len: Option<u64>) -> Result<Vec<u8>> {
+    pub(crate) fn to_bytes(&self, len: Option<u64>) -> Result<Vec<u8>> {
         let mut frames = Vec::new();
         for f in &self.frames {
             let id = f.id.as_bytes();
@@ -231,7 +231,7 @@ impl Tag {
             .map(|(i, _)| *i)
     }
 
-    pub fn fields(&self) -> Fields {
+    pub(crate) fn fields(&self) -> Fields {
         let mut f = Fields::new();
         for (key, id) in [
             (TagKey::Title, "TIT2"),
@@ -311,11 +311,11 @@ impl Tag {
         }
     }
 
-    pub fn pictures(&self) -> Vec<Picture> {
+    pub(crate) fn pictures(&self) -> Vec<Picture> {
         self.contents(self.id("APIC")).iter().filter_map(|c| picture(self.version, c)).collect()
     }
 
-    pub fn raw(&self) -> Vec<RawTag> {
+    pub(crate) fn raw(&self) -> Vec<RawTag> {
         self.frames
             .iter()
             .map(|f| {
@@ -486,7 +486,7 @@ impl Tag {
     }
 
     /// The edits made to the tag.
-    pub fn apply(&mut self, edits: &Edits) -> Result<()> {
+    pub(crate) fn apply(&mut self, edits: &Edits) -> Result<()> {
         let current = self.fields();
         for (key, values) in &edits.fields {
             match key {

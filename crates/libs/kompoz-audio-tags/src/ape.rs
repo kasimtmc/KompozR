@@ -9,9 +9,9 @@ use crate::text;
 /// An item: its flags, key and value as stored.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Item {
-    pub flags: u32,
-    pub key: String,
-    pub value: Vec<u8>,
+    pub(crate) flags: u32,
+    pub(crate) key: String,
+    pub(crate) value: Vec<u8>,
 }
 
 impl Item {
@@ -30,7 +30,7 @@ impl Item {
 /// A tag's items.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Tag {
-    pub items: Vec<Item>,
+    pub(crate) items: Vec<Item>,
 }
 
 /// Where an APE tag ends at `end` (its footer's last byte there): its start (its header's, where it has one) and
@@ -51,7 +51,7 @@ pub(crate) fn locate(footer: &[u8], end: u64) -> Option<(u64, u32, u32, u32)> {
 
 impl Tag {
     /// The items of `items` (the bytes between the header and the footer), `count` of them.
-    pub fn parse(items: &[u8], count: u32) -> Tag {
+    pub(crate) fn parse(items: &[u8], count: u32) -> Tag {
         let mut out = Vec::new();
         let mut at = 0usize;
         for _ in 0..count {
@@ -69,7 +69,7 @@ impl Tag {
     }
 
     /// The tag's bytes: header, items, footer (APEv2).
-    pub fn to_bytes(&self) -> Vec<u8> {
+    pub(crate) fn to_bytes(&self) -> Vec<u8> {
         let mut items = Vec::new();
         for i in &self.items {
             items.extend_from_slice(&(i.value.len() as u32).to_le_bytes());
@@ -109,7 +109,7 @@ impl Tag {
             .unwrap_or_default()
     }
 
-    pub fn fields(&self) -> Fields {
+    pub(crate) fn fields(&self) -> Fields {
         let mut f = Fields::new();
         for key in TagKey::ALL {
             if matches!(key, TagKey::TrackNumber | TagKey::TrackTotal | TagKey::DiscNumber | TagKey::DiscTotal) {
@@ -128,7 +128,7 @@ impl Tag {
         f
     }
 
-    pub fn pictures(&self) -> Vec<Picture> {
+    pub(crate) fn pictures(&self) -> Vec<Picture> {
         self.items
             .iter()
             .filter(|i| !i.is_text())
@@ -147,7 +147,7 @@ impl Tag {
             .collect()
     }
 
-    pub fn raw(&self) -> Vec<RawTag> {
+    pub(crate) fn raw(&self) -> Vec<RawTag> {
         self.items
             .iter()
             .map(|i| RawTag {
@@ -180,7 +180,7 @@ impl Tag {
         }
     }
 
-    pub fn apply(&mut self, edits: &Edits) {
+    pub(crate) fn apply(&mut self, edits: &Edits) {
         let current = self.fields();
         for (key, values) in &edits.fields {
             if matches!(key, TagKey::TrackNumber | TagKey::TrackTotal | TagKey::DiscNumber | TagKey::DiscTotal) {
@@ -237,7 +237,7 @@ impl Tag {
 
     /// The raw items set (as text) or removed, for a file whose own tag APEv2 is not (an MP3's: the edits go to
     /// its ID3v2; an item of the same key here would be read first by some players).
-    pub fn apply_raw(&mut self, edits: &Edits) {
+    pub(crate) fn apply_raw(&mut self, edits: &Edits) {
         for (key, values) in edits.raw_last() {
             if self.items.iter().any(|i| i.key.eq_ignore_ascii_case(&key)) {
                 self.set(&[&key], &key, &values);

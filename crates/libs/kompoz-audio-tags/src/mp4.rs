@@ -41,7 +41,7 @@ fn children(b: &[u8], from: usize, to: usize) -> Vec<Atom> {
             1 => break,
             n => (n, 8),
         };
-        if len < header || at as u64 + len > to as u64 {
+        if len < header || len > (to - at) as u64 {
             break;
         }
         out.push(Atom { kind, start: at as u64, header, end: at as u64 + len, open_ended: size == 0 });
@@ -60,10 +60,10 @@ fn top_level(src: &mut Src<'_>) -> Result<Vec<Atom>> {
         let kind = [h[4], h[5], h[6], h[7]];
         let (len, header) = match size {
             0 => (src.len - at, 8),
-            1 => (u64::from_be_bytes(src.read(at + 8, 8)?.try_into().unwrap_or([0; 8])), 16),
+            1 => (u64::from_be_bytes(src.read_up_to(at + 8, 8)?.try_into().unwrap_or([0; 8])), 16),
             n => (n, 8),
         };
-        if len < header || at + len > src.len {
+        if len < header || len > src.len - at {
             // (after the moov, what is cut short is left out: the rest of a write that was interrupted, which
             // a player ignores; a save writes over it)
             if out.iter().any(|a: &Atom| &a.kind == b"moov") {
@@ -630,7 +630,7 @@ fn move_offsets(b: &[u8], boundary: u64, delta: i64) -> Result<Vec<u8>> {
                 let wide = &a.kind == b"co64";
                 let n = u32::from_be_bytes([p[4], p[5], p[6], p[7]]) as usize;
                 let w = if wide { 8 } else { 4 };
-                if p.len() < 8 + n * w {
+                if (p.len() - 8) / w < n {
                     return Err(TagError::malformed("a chunk offset table ends early"));
                 }
                 let mut offsets = Vec::with_capacity(n);

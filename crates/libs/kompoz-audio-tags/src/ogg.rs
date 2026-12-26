@@ -203,7 +203,7 @@ fn duration(src: &mut Src<'_>, h: &Headers) -> Result<Option<i64>> {
             let g = i64::from_le_bytes(tail[i + 6..i + 14].try_into().unwrap_or([0xFF; 8]));
             if serial == h.serial && g >= 0 {
                 let samples = (g as u64).saturating_sub(skip);
-                return Ok(i64::try_from(samples * 1000 / rate).ok());
+                return Ok(i64::try_from(u128::from(samples) * 1000 / u128::from(rate)).ok());
             }
         }
         if i == 0 {

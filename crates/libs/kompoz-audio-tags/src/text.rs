@@ -1,6 +1,11 @@
 //! Text encodings the tags use (ISO-8859-1, UTF-16 with or without its byte order mark, UTF-8), base64 (an Ogg
 //! picture's), ID3v1's genres, a picture's type from its bytes and its size.
 
+/// `n` bytes of `b` at `at`, if it has them (a length read from a file never overflows the sum).
+pub(crate) fn span(b: &[u8], at: usize, n: usize) -> Option<&[u8]> {
+    b.get(at..at.checked_add(n)?)
+}
+
 /// ISO-8859-1's text: each byte its code point.
 pub(crate) fn latin1(bytes: &[u8]) -> String {
     bytes.iter().map(|&b| b as char).collect()

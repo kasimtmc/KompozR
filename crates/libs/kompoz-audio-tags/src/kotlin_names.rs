@@ -2,3 +2,109 @@
 //! an entry's name, as Kotlin writes an enum class's (`RepeatMode.ALL` → `ALL`), for what takes a value's
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`) —, and the names of its
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
+
+const _: () = {
+    use crate::model::TagKey;
+    impl ::kompoz_runtime::kt::KtToString for TagKey {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Title => "Title",
+                Self::Artist => "Artist",
+                Self::Album => "Album",
+                Self::AlbumArtist => "AlbumArtist",
+                Self::TrackNumber => "TrackNumber",
+                Self::TrackTotal => "TrackTotal",
+                Self::DiscNumber => "DiscNumber",
+                Self::DiscTotal => "DiscTotal",
+                Self::Date => "Date",
+                Self::Genre => "Genre",
+                Self::Comment => "Comment",
+                Self::Composer => "Composer",
+                Self::ReplayGainTrackGain => "ReplayGainTrackGain",
+                Self::ReplayGainTrackPeak => "ReplayGainTrackPeak",
+                Self::ReplayGainAlbumGain => "ReplayGainAlbumGain",
+                Self::ReplayGainAlbumPeak => "ReplayGainAlbumPeak",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::model::PictureType;
+    impl ::kompoz_runtime::kt::KtToString for PictureType {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Other => "Other",
+                Self::FileIcon => "FileIcon",
+                Self::OtherFileIcon => "OtherFileIcon",
+                Self::FrontCover => "FrontCover",
+                Self::BackCover => "BackCover",
+                Self::LeafletPage => "LeafletPage",
+                Self::Media => "Media",
+                Self::LeadArtist => "LeadArtist",
+                Self::Artist => "Artist",
+                Self::Conductor => "Conductor",
+                Self::Band => "Band",
+                Self::Composer => "Composer",
+                Self::Lyricist => "Lyricist",
+                Self::RecordingLocation => "RecordingLocation",
+                Self::DuringRecording => "DuringRecording",
+                Self::DuringPerformance => "DuringPerformance",
+                Self::MovieScreenCapture => "MovieScreenCapture",
+                Self::BrightColouredFish => "BrightColouredFish",
+                Self::Illustration => "Illustration",
+                Self::BandLogo => "BandLogo",
+                Self::PublisherLogo => "PublisherLogo",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::model::AudioFormat;
+    impl ::kompoz_runtime::kt::KtToString for AudioFormat {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Flac => "Flac",
+                Self::Mp3 => "Mp3",
+                Self::Mp4 => "Mp4",
+                Self::OggVorbis => "OggVorbis",
+                Self::OggOpus => "OggOpus",
+                Self::Wav => "Wav",
+                Self::Aiff => "Aiff",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::model::TagFormat;
+    impl ::kompoz_runtime::kt::KtToString for TagFormat {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Id3v2 => "Id3v2",
+                Self::Id3v1 => "Id3v1",
+                Self::Ape => "Ape",
+                Self::VorbisComment => "VorbisComment",
+                Self::Mp4 => "Mp4",
+                Self::RiffInfo => "RiffInfo",
+                Self::AiffText => "AiffText",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::model::SaveOutcome;
+    impl ::kompoz_runtime::kt::KtToString for SaveOutcome {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Unchanged => "Unchanged",
+                Self::InPlace => "InPlace",
+                Self::Resized => "Resized",
+                Self::Replaced => "Replaced",
+                Self::Shifted => "Shifted",
+            });
+        }
+    }
+};

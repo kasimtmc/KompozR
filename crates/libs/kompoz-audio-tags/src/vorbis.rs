@@ -8,8 +8,8 @@ use crate::text;
 /// A Vorbis comment list: its vendor string and its comments, each `NAME=value` as stored (its bytes kept).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Comments {
-    pub vendor: Vec<u8>,
-    pub entries: Vec<Vec<u8>>,
+    pub(crate) vendor: Vec<u8>,
+    pub(crate) entries: Vec<Vec<u8>>,
 }
 
 /// The field name of a comment (before its `=`), uppercased; none where it has no `=`.
@@ -24,14 +24,14 @@ fn value_of(entry: &[u8]) -> &[u8] {
 
 impl Comments {
     /// A comment list's bytes (from its vendor length, little-endian), and where it ends.
-    pub fn parse(b: &[u8]) -> Result<(Comments, usize)> {
+    pub(crate) fn parse(b: &[u8]) -> Result<(Comments, usize)> {
         let bad = || TagError::malformed("a Vorbis comment list ends early");
         let u32_at = |at: usize| -> Result<usize> {
-            let s = b.get(at..at + 4).ok_or_else(bad)?;
+            let s = text::span(b, at, 4).ok_or_else(bad)?;
             Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]) as usize)
         };
         let vlen = u32_at(0)?;
-        let vendor = b.get(4..4 + vlen).ok_or_else(bad)?.to_vec();
+        let vendor = text::span(b, 4, vlen).ok_or_else(bad)?.to_vec();
         let mut at = 4 + vlen;
         let count = u32_at(at)?;
         at += 4;
@@ -43,13 +43,13 @@ impl Comments {
         for _ in 0..count {
             let n = u32_at(at)?;
             at += 4;
-            entries.push(b.get(at..at + n).ok_or_else(bad)?.to_vec());
+            entries.push(text::span(b, at, n).ok_or_else(bad)?.to_vec());
             at += n;
         }
         Ok((Comments { vendor, entries }, at))
     }
 
-    pub fn to_bytes(&self) -> Vec<u8> {
+    pub(crate) fn to_bytes(&self) -> Vec<u8> {
         let mut out = Vec::new();
         out.extend_from_slice(&(self.vendor.len() as u32).to_le_bytes());
         out.extend_from_slice(&self.vendor);
@@ -62,14 +62,14 @@ impl Comments {
     }
 
     /// The values of a field, whatever its case.
-    pub fn values(&self, name: &str) -> Vec<String> {
+    pub(crate) fn values(&self, name: &str) -> Vec<String> {
         self.entries.iter().filter(|e| name_of(e).is_some_and(|n| n == name)).map(|e| text::utf8(value_of(e))).collect()
     }
 
     /// The fields' values, as the keys name them (their other names read where the usual one is missing:
     /// `ALBUM ARTIST`, `TOTALTRACKS`, `YEAR`, `DESCRIPTION`, a `TRACKNUMBER` of `3/12`); `opus`: Opus' R128 gains
     /// read as ReplayGain's (+5 dB: R128's -23 LUFS against ReplayGain's 89 dB).
-    pub fn fields(&self, opus: bool) -> Fields {
+    pub(crate) fn fields(&self, opus: bool) -> Fields {
         let mut f = Fields::new();
         let first = |names: &[&str]| names.iter().map(|n| self.values(n)).find(|v| !v.is_empty()).unwrap_or_default();
         for key in TagKey::ALL {
@@ -109,7 +109,7 @@ impl Comments {
     }
 
     /// The comments as raw tags.
-    pub fn raw(&self) -> Vec<RawTag> {
+    pub(crate) fn raw(&self) -> Vec<RawTag> {
         self.entries
             .iter()
             .map(|e| {
@@ -126,7 +126,7 @@ impl Comments {
 
     /// Every field named one of `names` replaced by `values` (as `name`), where the first of them was (else at the
     /// end); the others kept as they are.
-    pub fn replace(&mut self, names: &[&str], name: &str, values: &[String]) {
+    pub(crate) fn replace(&mut self, names: &[&str], name: &str, values: &[String]) {
         let pos = self.entries.iter().position(|e| name_of(e).is_some_and(|n| names.contains(&n.as_str())));
         let new: Vec<Vec<u8>> = values.iter().map(|v| format!("{name}={v}").into_bytes()).collect();
         // (the same values already: nothing changes, not even their order among the others)
@@ -143,7 +143,7 @@ impl Comments {
     }
 
     /// The edits made to the comments (pictures aside: the caller's), `opus` for Opus' R128 gains.
-    pub fn apply(&mut self, edits: &Edits, opus: bool) {
+    pub(crate) fn apply(&mut self, edits: &Edits, opus: bool) {
         let current = self.fields(opus);
         for (key, values) in &edits.fields {
             match key {
@@ -204,26 +204,22 @@ fn names(key: TagKey) -> Vec<&'static str> {
 pub(crate) fn parse_picture(b: &[u8]) -> Result<Picture> {
     let bad = || TagError::malformed("a FLAC picture block ends early");
     let mut at = 0usize;
-    let mut u32_next = || -> Result<usize> {
-        let s = b.get(at..at + 4).ok_or_else(bad)?;
-        at += 4;
-        Ok(u32::from_be_bytes([s[0], s[1], s[2], s[3]]) as usize)
+    // (the next n bytes, and the next big-endian u32)
+    let mut take = |n: usize| -> Result<&[u8]> {
+        let s = text::span(b, at, n).ok_or_else(bad)?;
+        at += n;
+        Ok(s)
     };
-    let picture_type = PictureType::from_code(u32_next()? as u32);
-    let mlen = u32_next()?;
-    let mime = b.get(at..at + mlen).ok_or_else(bad)?;
-    at += mlen;
-    let s = b.get(at..at + 4).ok_or_else(bad)?;
-    let dlen = u32::from_be_bytes([s[0], s[1], s[2], s[3]]) as usize;
-    at += 4;
-    let desc = b.get(at..at + dlen).ok_or_else(bad)?;
-    at += dlen;
+    let be = |s: &[u8]| u32::from_be_bytes([s[0], s[1], s[2], s[3]]);
+    let picture_type = PictureType::from_code(be(take(4)?));
+    let mlen = be(take(4)?) as usize;
+    let mime = take(mlen)?;
+    let dlen = be(take(4)?) as usize;
+    let desc = take(dlen)?;
     // (width, height, depth, colours)
-    at += 16;
-    let s = b.get(at..at + 4).ok_or_else(bad)?;
-    let n = u32::from_be_bytes([s[0], s[1], s[2], s[3]]) as usize;
-    at += 4;
-    let data = b.get(at..at + n).ok_or_else(bad)?.to_vec();
+    take(16)?;
+    let n = be(take(4)?) as usize;
+    let data = take(n)?.to_vec();
     let mut mime_type = text::latin1(mime);
     if mime_type.is_empty() || mime_type == "-->" {
         mime_type = text::picture_mime(&data).unwrap_or_default().to_string();

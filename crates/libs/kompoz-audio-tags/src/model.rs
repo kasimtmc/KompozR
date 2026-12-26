@@ -322,24 +322,24 @@ pub enum SaveOutcome {
 /// tags set or removed.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Edits {
-    pub fields: BTreeMap<TagKey, Vec<String>>,
-    pub pictures: Option<Vec<Picture>>,
+    pub(crate) fields: BTreeMap<TagKey, Vec<String>>,
+    pub(crate) pictures: Option<Vec<Picture>>,
     /// (in the order they were made: a key's last one counts)
-    pub raw: Vec<(String, Vec<String>)>,
+    pub(crate) raw: Vec<(String, Vec<String>)>,
 }
 
 impl Edits {
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.fields.is_empty() && self.pictures.is_none() && self.raw.is_empty()
     }
 
     /// The new values of the field, if it is changed (empty: removed).
-    pub fn field(&self, key: TagKey) -> Option<&[String]> {
+    pub(crate) fn field(&self, key: TagKey) -> Option<&[String]> {
         self.fields.get(&key).map(Vec::as_slice)
     }
 
     /// The raw keys set or removed, each once with its last values (in the order first set).
-    pub fn raw_last(&self) -> Vec<(String, Vec<String>)> {
+    pub(crate) fn raw_last(&self) -> Vec<(String, Vec<String>)> {
         let mut out: Vec<(String, Vec<String>)> = Vec::new();
         for (k, v) in &self.raw {
             if let Some(e) = out.iter_mut().find(|(x, _)| x == k) {

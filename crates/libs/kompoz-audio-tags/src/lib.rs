@@ -63,11 +63,11 @@ pub(crate) enum Mode {
 /// What a format's reader found.
 #[derive(Clone, Debug)]
 pub(crate) struct Parsed {
-    pub format: AudioFormat,
-    pub fields: Fields,
-    pub pictures: Vec<Picture>,
-    pub raw: Vec<RawTag>,
-    pub duration_ms: Option<i64>,
+    pub(crate) format: AudioFormat,
+    pub(crate) fields: Fields,
+    pub(crate) pictures: Vec<Picture>,
+    pub(crate) raw: Vec<RawTag>,
+    pub(crate) duration_ms: Option<i64>,
 }
 
 impl Parsed {

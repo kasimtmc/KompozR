@@ -78,17 +78,17 @@ impl<T: Read + Seek + ?Sized> ReadSeek for T {}
 /// before anything is allocated for it).
 pub(crate) struct Src<'a> {
     r: &'a mut dyn ReadSeek,
-    pub len: u64,
+    pub(crate) len: u64,
 }
 
 impl<'a> Src<'a> {
-    pub fn new(r: &'a mut dyn ReadSeek) -> Result<Src<'a>> {
+    pub(crate) fn new(r: &'a mut dyn ReadSeek) -> Result<Src<'a>> {
         let len = r.seek(SeekFrom::End(0))?;
         Ok(Src { r, len })
     }
 
     /// `n` bytes at `at`; a malformed file's error where they are past its end.
-    pub fn read(&mut self, at: u64, n: u64) -> Result<Vec<u8>> {
+    pub(crate) fn read(&mut self, at: u64, n: u64) -> Result<Vec<u8>> {
         if at.checked_add(n).is_none_or(|end| end > self.len) {
             return Err(TagError::malformed(format!("{n} bytes at {at} are past its end ({})", self.len)));
         }
@@ -100,7 +100,7 @@ impl<'a> Src<'a> {
     }
 
     /// Up to `n` bytes at `at` (fewer at the end).
-    pub fn read_up_to(&mut self, at: u64, n: u64) -> Result<Vec<u8>> {
+    pub(crate) fn read_up_to(&mut self, at: u64, n: u64) -> Result<Vec<u8>> {
         if at >= self.len {
             return Ok(Vec::new());
         }
@@ -123,11 +123,11 @@ pub(crate) enum Seg {
 /// The whole new file, piece by piece.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Plan {
-    pub segs: Vec<Seg>,
+    pub(crate) segs: Vec<Seg>,
 }
 
 impl Plan {
-    pub fn data(&mut self, bytes: Vec<u8>) {
+    pub(crate) fn data(&mut self, bytes: Vec<u8>) {
         if bytes.is_empty() {
             return;
         }
@@ -138,7 +138,7 @@ impl Plan {
         }
     }
 
-    pub fn copy(&mut self, from: u64, len: u64) {
+    pub(crate) fn copy(&mut self, from: u64, len: u64) {
         if len == 0 {
             return;
         }
@@ -153,7 +153,7 @@ impl Plan {
 
     /// Metadata the new file keeps as it is: copied where it stays in place, else as new bytes (metadata moved
     /// within the metadata is written, never copied: only the audio is moved).
-    pub fn keep(&mut self, src: &mut Src<'_>, from: u64, len: u64) -> Result<()> {
+    pub(crate) fn keep(&mut self, src: &mut Src<'_>, from: u64, len: u64) -> Result<()> {
         if from == self.len() {
             self.copy(from, len);
         } else {
@@ -162,7 +162,7 @@ impl Plan {
         Ok(())
     }
 
-    pub fn renumber(&mut self, from: u64, len: u64, serial: u32, delta: u32) {
+    pub(crate) fn renumber(&mut self, from: u64, len: u64, serial: u32, delta: u32) {
         if delta == 0 {
             self.copy(from, len);
         } else if len > 0 {
@@ -170,7 +170,7 @@ impl Plan {
         }
     }
 
-    pub fn len(&self) -> u64 {
+    pub(crate) fn len(&self) -> u64 {
         self.segs
             .iter()
             .map(|s| match s {
@@ -181,7 +181,7 @@ impl Plan {
     }
 
     /// Whether every copied piece stays where it was (only new bytes written).
-    pub fn copies_in_place(&self) -> bool {
+    pub(crate) fn copies_in_place(&self) -> bool {
         let mut at = 0u64;
         for s in &self.segs {
             match s {
@@ -378,14 +378,14 @@ pub(crate) fn save_path(path: &Path, make: impl FnOnce(&mut Src<'_>) -> Result<P
         (plan, in_place)
     };
     if in_place {
-        drop(file);
         let mut f = std::fs::OpenOptions::new().read(true).write(true).open(&path)?;
         return apply_in_file(&mut f, &plan);
     }
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let (temp, mut out) = temp_file(dir, &name)?;
-    let written = (|| -> Result<()> {
+    // (the closure owns both files: they're closed as it returns, before the rename)
+    let written = (move || -> Result<()> {
         let mut src = Src::new(&mut file)?;
         let mut w = io::BufWriter::with_capacity(CHUNK, &mut out);
         write_new(&plan, &mut src, &mut w)?;
@@ -402,8 +402,6 @@ pub(crate) fn save_path(path: &Path, make: impl FnOnce(&mut Src<'_>) -> Result<P
         }
         Ok(())
     })();
-    drop(out);
-    drop(file);
     let renamed = written.and_then(|()| std::fs::rename(&temp, &path).map_err(TagError::from));
     if let Err(e) = renamed {
         let _ = std::fs::remove_file(&temp);

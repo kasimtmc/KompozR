@@ -7,7 +7,7 @@ use crate::text;
 /// The tag's fields as read.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Tag {
-    pub bytes: [u8; 128],
+    pub(crate) bytes: [u8; 128],
 }
 
 fn field(b: &[u8]) -> String {
@@ -15,7 +15,7 @@ fn field(b: &[u8]) -> String {
 }
 
 impl Tag {
-    pub fn parse(b: &[u8]) -> Option<Tag> {
+    pub(crate) fn parse(b: &[u8]) -> Option<Tag> {
         if b.len() != 128 || &b[..3] != b"TAG" {
             return None;
         }
@@ -28,7 +28,7 @@ impl Tag {
         (self.bytes[125] == 0 && self.bytes[126] != 0).then_some(self.bytes[126])
     }
 
-    pub fn fields(&self) -> Fields {
+    pub(crate) fn fields(&self) -> Fields {
         let b = &self.bytes;
         let mut f = Fields::new();
         add(&mut f, TagKey::Title, field(&b[3..33]));
@@ -46,7 +46,7 @@ impl Tag {
         f
     }
 
-    pub fn raw(&self) -> Vec<RawTag> {
+    pub(crate) fn raw(&self) -> Vec<RawTag> {
         let b = &self.bytes;
         let mut out = Vec::new();
         let mut push = |key: &str, range: std::ops::Range<usize>, value: String| {
@@ -78,7 +78,7 @@ impl Tag {
     }
 
     /// The edits made to the fields it has (the first value of each, cut to its room).
-    pub fn apply(&mut self, edits: &Edits) {
+    pub(crate) fn apply(&mut self, edits: &Edits) {
         let first = |k: TagKey| edits.field(k).map(|v| v.first().cloned().unwrap_or_default());
         if let Some(v) = first(TagKey::Title) {
             self.put(3..33, &v);

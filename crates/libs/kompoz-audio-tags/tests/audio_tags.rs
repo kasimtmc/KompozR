@@ -259,13 +259,12 @@ fn every_sample_is_read() {
         assert_eq!(t.artist().as_deref(), Some("Işıl Ğüneş"), "{name}");
         let d = t.duration_ms().unwrap_or_else(|| panic!("{name}: its length"));
         assert!((250..=400).contains(&d), "{name}: {d} ms");
+        // (the WAV sample's tags are a LIST INFO chunk's, which has no album artist, composer or disc)
+        assert_eq!(t.album().as_deref(), Some("Çağ"), "{name}");
+        assert_eq!(t.track_number(), Some(3), "{name}");
+        assert_eq!(t.year(), Some(1987), "{name}");
+        assert_eq!(t.genre().as_deref(), Some("Türk Sanat Müziği"), "{name}");
         if *format != AudioFormat::Wav {
-            assert_eq!(t.album().as_deref(), Some("Çağ"), "{name}");
-            assert_eq!(t.track_number(), Some(3), "{name}");
-            assert_eq!(t.year(), Some(1987), "{name}");
-            assert_eq!(t.genre().as_deref(), Some("Türk Sanat Müziği"), "{name}");
-        }
-        if !matches!(format, AudioFormat::Wav) {
             assert_eq!(t.track_total(), Some(12), "{name}");
             assert_eq!(t.album_artist().as_deref(), Some("Öykü"), "{name}");
             assert_eq!(t.composer().as_deref(), Some("Ümit"), "{name}");
@@ -658,10 +657,19 @@ fn several_values_are_kept_as_several() {
         let mut c = Cursor::new(sample(name));
         t.save_to(&mut c).unwrap();
         let after = AudioTags::read_bytes(c.get_ref()).unwrap();
-        if name.ends_with(".wav") || name.ends_with(".aiff") || name.ends_with(".mp3") || name.ends_with(".m4a") {
-            // (read from the format's own tag first)
-        }
         assert_eq!(after.get_all(TagKey::Artist), vec!["Bir", "İki"], "{name}");
         assert_eq!(after.artist().as_deref(), Some("Bir; İki"), "{name}");
     }
+}
+
+/// The fuzzer's finds, each a file that once made a panic.
+#[test]
+fn broken_files_the_fuzzer_found_are_read_without_a_panic() {
+    // (an Opus stream whose last page's granule position is past what milliseconds of it fit in 64 bits)
+    let mut opus = sample("tone.opus");
+    let last = opus.windows(4).rposition(|w| w == b"OggS").unwrap();
+    opus[last + 6..last + 14].copy_from_slice(&i64::MAX.to_le_bytes());
+    let t = AudioTags::read_bytes(&opus).unwrap();
+    assert_eq!(t.title().as_deref(), Some("Şarkı Türkçe"));
+    assert!(t.duration_ms().is_some_and(|d| d > 0));
 }
