@@ -12,11 +12,17 @@
 //! browser's `Intl` zone), with the zones' data where the system has no TZif files (the web's embedded database).
 //! Without a platform's word: Windows' own calls (`GetUserDefaultLocaleName`, `GetDynamicTimeZoneInformation`),
 //! Android's system properties and its tzdata bundle, the Unix files elsewhere.
+//!
+//! (stage 20) The user's 12/24-hour clock likewise ([`system_24_hour_format`], [`set_system_24_hour_format`]:
+//! Android's `TIME_12_24`, macOS's, GNOME's `clock-format`; Windows' time format asked). The languages, the zone and
+//! the clock are one observable state for what writes dates and times ([`observe_system_formats`]): a composition
+//! that read any of them is composed again as one changes ([`system_formats_changed`]).
 
 use std::borrow::Cow;
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::RwLock;
+use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{OnceLock, RwLock};
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 static VARS: RwLock<Vec<(String, String)>> = RwLock::new(Vec::new());
@@ -105,9 +111,13 @@ pub fn system_languages() -> Vec<String> {
 
 /// The languages the user prefers, as the platform knows them (Android's `LocaleList`, the browser's own language
 /// then its `navigator.languages`, macOS's `preferredLanguages`), from now on (when it starts and when the user changes
-/// them); none to ask the system again.
+/// them); none to ask the system again. Java's default locale is the system's again ([`JavaLocale::get_default`]
+/// (crate::kt::JavaLocale::get_default), unless one was set), and those reading it hear of the change
+/// ([`observe_system_formats`]).
 pub fn set_system_languages(languages: Option<Vec<String>>) {
     *LANGUAGES.write().unwrap_or_else(|e| e.into_inner()) = languages.map(given_languages);
+    crate::kt::forget_system_locale();
+    system_formats_changed();
 }
 
 /// The tags a platform gave, the empty ones left out.
@@ -129,6 +139,7 @@ static ZONE_DATABASE: RwLock<Option<TimeZoneDatabase>> = RwLock::new(None);
 pub fn set_system_time_zone(id: Option<String>) {
     *ZONE_ID.write().unwrap_or_else(|e| e.into_inner()) = id.filter(|id| !id.is_empty());
     crate::kt::forget_system_time_zone();
+    system_formats_changed();
 }
 
 /// The zone database zones are looked up in first from now on (the web's, embedded: it has no zoneinfo files);
@@ -136,6 +147,80 @@ pub fn set_system_time_zone(id: Option<String>) {
 pub fn set_time_zone_database(database: Option<TimeZoneDatabase>) {
     *ZONE_DATABASE.write().unwrap_or_else(|e| e.into_inner()) = database;
     crate::kt::forget_system_time_zone();
+    system_formats_changed();
+}
+
+// ---- The clock: 12 or 24 hours ------------------------------------------------------------------------------------
+
+/// What the platform said of the user's clock: 0 not said, 1 12-hour, 2 24-hour.
+static HOUR_FORMAT: AtomicU8 = AtomicU8::new(0);
+
+/// Held by the crate's tests that set the clock and by those that write times by it.
+#[cfg(test)]
+pub(crate) static HOUR_FORMAT_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Whether the user chose a 24-hour clock (`Some(true)`) or a 12-hour one (`Some(false)`) for the whole system;
+/// none: the system has no such choice, or it follows the language (the locale's own clock then). The platform's
+/// word ([`set_system_24_hour_format`]: Android's `Settings.System.TIME_12_24`, macOS's, GNOME's `clock-format`),
+/// else the system's own where it is asked without one (Windows' time format, `LOCALE_STIMEFORMAT`). Read in a
+/// composition, it is heard to change ([`observe_system_formats`]).
+pub fn system_24_hour_format() -> Option<bool> {
+    observe_system_formats();
+    match HOUR_FORMAT.load(Ordering::Relaxed) {
+        1 => Some(false),
+        2 => Some(true),
+        _ => own::hour_24(),
+    }
+}
+
+/// Whether a time pattern's hours are a 24-hour clock's: `H` or `k` outside quotes (ICU's, Java's and Windows'
+/// letters: `HH:mm`, `H 'h' mm`; not `h:mm a`, `K:mm`, `h 'H' mm`).
+pub fn is_24_hour_pattern(pattern: &str) -> bool {
+    let mut quoted = false;
+    pattern.chars().any(|c| {
+        if c == '\'' {
+            quoted = !quoted;
+        }
+        !quoted && matches!(c, 'H' | 'k')
+    })
+}
+
+/// The user's clock as the platform knows it, from now on (when it starts and when the user changes it); none: it
+/// says nothing (the language's clock, or the system's own word where it has one: Windows asked again). Readers
+/// hear of it when it changes (always with none: the system's own word may have).
+pub fn set_system_24_hour_format(hour_24: Option<bool>) {
+    let said = match hour_24 {
+        None => 0,
+        Some(false) => 1,
+        Some(true) => 2,
+    };
+    if HOUR_FORMAT.swap(said, Ordering::Relaxed) != said || said == 0 {
+        system_formats_changed();
+    }
+}
+
+// ---- Changes ------------------------------------------------------------------------------------------------------
+
+/// How many times the system's languages, time zone or clock changed (a snapshot state: its readers are told).
+fn formats_state() -> &'static crate::MutableState<u64> {
+    static STATE: OnceLock<crate::MutableState<u64>> = OnceLock::new();
+    STATE.get_or_init(|| crate::MutableState::new(0u64, crate::structural_equality_policy()))
+}
+
+/// Reads what changes as the system's languages, time zone or 12/24-hour clock do: a composition (or a snapshot
+/// observer) reading it is told when one changes, and reads them again. The getters of those read it themselves
+/// ([`system_24_hour_format`], [`JavaLocale::get_default`](crate::kt::JavaLocale::get_default),
+/// [`TimeZone::get_default`](crate::kt::TimeZone::get_default)): what formats dates with them in a composition
+/// formats them again.
+pub fn observe_system_formats() {
+    formats_state().get();
+}
+
+/// The system's languages, time zone or clock changed: those reading them are told (a write to a snapshot state,
+/// global: the UI thread recomposes its readers at its next frame).
+pub fn system_formats_changed() {
+    let state = formats_state();
+    state.set(state.peek().wrapping_add(1));
 }
 
 /// What [`set_system_time_zone`] said.
@@ -171,6 +256,20 @@ mod own {
         // (`x-IV-mathan`, the invariant locale's, names no language)
         if tag.is_empty() || tag.starts_with("x-") { Vec::new() } else { vec![tag] }
     }
+
+    /// Whether the user's time format (Settings > Time & language > Region, `LOCALE_STIMEFORMAT` of the user's
+    /// locale: `HH:mm:ss`, `h:mm:ss tt`) has a 24-hour clock (`H`); none if Windows doesn't say.
+    pub(super) fn hour_24() -> Option<bool> {
+        use windows_sys::Win32::Globalization::{GetLocaleInfoEx, LOCALE_STIMEFORMAT};
+        let mut format = [0u16; 80];
+        // SAFETY: a null locale name is the user's default locale (LOCALE_NAME_USER_DEFAULT); `format` is that many
+        // writable UTF-16 units, its length passed; the call returns how many it wrote, its 0 counted, 0 on failure.
+        let n = unsafe { GetLocaleInfoEx(std::ptr::null(), LOCALE_STIMEFORMAT, format.as_mut_ptr(), 80) };
+        if n <= 1 {
+            return None;
+        }
+        Some(super::is_24_hour_pattern(&String::from_utf16_lossy(&format[..n as usize - 1])))
+    }
 }
 
 #[cfg(not(windows))]
@@ -178,6 +277,11 @@ mod own {
     /// None here: Linux says it in the environment; Android, the web and macOS through their platforms.
     pub(super) fn languages() -> Vec<String> {
         Vec::new()
+    }
+
+    /// None here: Android, macOS and GNOME say it through their platforms.
+    pub(super) fn hour_24() -> Option<bool> {
+        None
     }
 }
 
@@ -210,6 +314,37 @@ mod tests {
         let tags = own::languages();
         assert_eq!(tags.len(), 1);
         assert!(tags[0].parse::<icu_locale_core::Locale>().is_ok(), "{tags:?}");
+    }
+
+    #[test]
+    fn patterns_say_their_clocks() {
+        assert!(is_24_hour_pattern("HH:mm:ss"));
+        assert!(is_24_hour_pattern("H 'h' mm"));
+        assert!(is_24_hour_pattern("kk:mm"));
+        assert!(!is_24_hour_pattern("h:mm:ss tt"));
+        assert!(!is_24_hour_pattern("h 'H' mm"));
+        assert!(!is_24_hour_pattern("K:mm a"));
+    }
+
+    #[test]
+    #[cfg(windows)]
+    fn windows_says_the_users_clock() {
+        assert!(own::hour_24().is_some());
+    }
+
+    #[test]
+    fn the_platform_says_the_clock_and_readers_hear_of_changes() {
+        // (the only test setting it: the tests writing times hold the lock meanwhile)
+        let _clock = HOUR_FORMAT_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let changes = || formats_state().peek();
+        let before = changes();
+        set_system_24_hour_format(Some(true));
+        assert_eq!(system_24_hour_format(), Some(true));
+        set_system_24_hour_format(Some(false));
+        assert_eq!(system_24_hour_format(), Some(false));
+        set_system_24_hour_format(None);
+        assert_eq!(system_24_hour_format(), own::hour_24());
+        assert!(changes().wrapping_sub(before) >= 3);
     }
 
     #[test]

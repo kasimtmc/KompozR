@@ -140,6 +140,36 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   line numbers, scrolling to a line, search and its matches, a file that can't be opened); PDF over a test's engine
   and over the system's (Poppler here), pixels checked; the composables over both.
 
+### Dates and times in the user's language, zone and clock; a picked folder's access kept (stage 20)
+
+- `java.text.DateFormat` (Rust: `kompoz::runtime::kt::DateFormat`): `date_instance`, `time_instance`,
+  `date_time_instance` (and their `_for(…, locale)` forms, `instance()`) with `SHORT`, `MEDIUM`, `LONG`, `FULL`,
+  writing CLDR 48's patterns through ICU4X (`tr`: `26.12.2026 05:21`; `en-US`: `Dec 26, 2026, 5:21 AM`); short and
+  medium times follow the user's 12/24-hour clock as Android's do. `DateTimePatternGenerator.getBestPattern`.
+  `format` takes a `SystemTime`, a `Date` or epoch milliseconds; `cldr_to_java_pattern`.
+- Android's `android.text.format.DateFormat` (Rust: `kompoz::ui::text_format::AndroidDateFormat`):
+  `is24HourFormat`, `getBestDateTimePattern`, `getDateFormat`/`getMediumDateFormat`/`getLongDateFormat`/
+  `getTimeFormat`, `format`; and `DateUtils`: `formatDateTime` by Android's flags (its skeletons, the year when it
+  isn't this year's, abbreviated hours on the hour), `getRelativeTimeSpanString` (all three forms: "5 minutes ago",
+  "In 3 hours", "Yesterday", "Evvelsi gün", a date a week or more away, weeks), `formatSameDayTime`, `isToday`.
+  The relative times are CLDR's in every locale ICU has, generated from ICU's data by `cargo xtask
+  cldr-relative-time` (`relative_l10n.txt`), with ICU4X's plural rules and digits.
+- In a composition: `remember_date_format(date_style, time_style)` and `relative_time_span_string(…)` write again as
+  the app's language, the system's time zone or its clock change.
+- The system's time zone and clock followed on every platform: Android's `ACTION_TIME_CHANGED` and
+  `Settings.System.TIME_12_24`; macOS's current locale's hours (its "24-hour time"); GNOME's `clock-format` through
+  the settings portal and `/etc/localtime` watched with inotify on Linux (a zone asked for is checked again at most
+  once a second anyway, its `TZif` file's transitions and POSIX footer read); Windows' time format, asked again on
+  `intl`; the page's zone read again as it is shown or focused on the web.
+- kompoz-filekit: a folder picked on Android keeps its access for later runs — `bookmark_data()` persists the grant
+  of the folder's tree URI (a folder picker grants the tree, not its document URI; before, Android refused and the
+  error was swallowed); a grant that can't be kept is logged. `ContentFiles.persist` returns a `Result`.
+- Tests: the styles' CLDR patterns in several locales, a zone's daylight time from a TZif fixture (New York's 2006
+  and 2007 transitions, its footer after them), skeletons, Android's flags and relative spans in English, Turkish,
+  German and Russian (plural forms), Turkish capitals, the composition made again as the language and the clock
+  change, the zone watcher, the portal's clock; the filekit emulator check now asserts the picked folder's tree grant
+  is persisted (`dumpsys activity permissions`) after the app ends.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

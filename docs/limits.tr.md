@@ -428,6 +428,12 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     gerekir (Rust'ın varsayılanı).
   - Java'nın tarih sınıfları ICU4X üzerinde çalışır: saat dilimlerinin kısa adları CLDR'ninkidir, `Y` yıl olarak
     okunur, `SimpleDateFormat()` yoktur.
+  - (20. aşama) Bir iskeletin en iyi kalıbı (`getBestDateTimePattern`, `DateUtils.formatDateTime`), alanları için
+    ICU4X'in tek bir uzunluktaki kalıbıdır; uzunluğa ayın genişliği karar verir (sayıyla kısa, kısaltmayla orta, tam
+    adıyla uzun): genişlikleri karışık ya da ICU4X'in alan kümelerinde yeri olmayan alanlı (çeyrek, yılın haftası)
+    bir iskelet ICU'nun kendi en iyi kalıbından ayrılabilir (Almanca `yMMMd`, `d. MMM y` değil `dd.MM.y`'dir;
+    ikincisi kalıp olarak yazılır). Göreli zamanların verisi ICU'nunkidir (CLDR 48), sistemden okunmaz, platforma
+    üretilerek gömülüdür.
   - Android dışında Android'in arayüzleri: `Build.VERSION.SDK_INT` 36'dır, aygıtın adları `Build.UNKNOWN`'dur,
     uygulama tek bir etkinliktir.
   - Android kaynak kimlikleri bir `Res`'in kendi kimlikleridir.

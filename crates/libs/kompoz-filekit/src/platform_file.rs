@@ -43,8 +43,9 @@ pub struct ContentFiles {
     pub create: Arc<dyn Fn(&str, &str, bool) -> Option<String> + Send + Sync>,
     /// It deleted; whether it was.
     pub remove: Arc<dyn Fn(&str) -> bool + Send + Sync>,
-    /// Its access kept after the app restarts.
-    pub persist: Arc<dyn Fn(&str) + Send + Sync>,
+    /// Its access kept after the app restarts (a folder's: its tree's, which the picker's grant is on); why not if
+    /// it can't be.
+    pub persist: Arc<dyn Fn(&str) -> Result<(), String> + Send + Sync>,
 }
 
 static CONTENT_FILES: Mutex<Option<ContentFiles>> = Mutex::new(None);
@@ -383,12 +384,18 @@ impl PlatformFile {
     }
 
     /// What keeps it to be opened again in a later run (FileKit's bookmark): on Android the picked URI's access is
-    /// kept by the system too; elsewhere its path.
+    /// kept by the system too (`takePersistableUriPermission`; a picked folder's on its tree, where the folder
+    /// picker's grant is); elsewhere its path. Where the access can't be kept (a photo picker's file, a page's), the
+    /// bookmark is still its URI and why is logged (FileKit's would throw).
     pub fn bookmark_data(&self) -> Vec<u8> {
         if is_content_uri(&self.path)
             && let Some(c) = content()
+            && let Err(why) = (c.persist)(&self.path)
         {
-            (c.persist)(&self.path);
+            kompoz_platform_sys::system::log(&format!(
+                "kompoz: filekit: the access to {} isn't kept for later runs: {why}",
+                self.path
+            ));
         }
         self.path.as_bytes().to_vec()
     }

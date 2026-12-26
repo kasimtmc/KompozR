@@ -4,7 +4,7 @@
 
 KompozR'ın bütün oluşturulabilir işlevleri, değiştiricileri ve durum işlevleri; Compose'daki gibi gruplanmış, paket ve modüle göre. Adlar Kotlin'deki gibi, Compose'un belgelerinde yazıldığı gibidir; Rust'ta işlev adı aynıdır, parametre, yöntem ve değiştirici adları ise alt çizgilidir (`fillMaxSize` → `fill_max_size`). Bu dosyayı `cargo xtask components-list` API dizininden yazar (sürekli tümleştirme denetler), yani paketlerde ne varsa odur. English: [components.md](components.md).
 
-Toplam: 347 oluşturulabilirler, 259 değiştiriciler, 184 durum ve etkiler.
+Toplam: 347 oluşturulabilirler, 259 değiştiriciler, 186 durum ve etkiler.
 
 ## runtime
 
@@ -52,6 +52,7 @@ Toplam: 347 oluşturulabilirler, 259 değiştiriciler, 184 durum ve etkiler.
 - *media_query*: `derivedMediaQuery`
 - *permissions*: `rememberMultiplePermissionsState`, `rememberPermissionState`
 - *text*: `rememberTextMeasurer`
+- *text_format*: `relativeTimeSpanString`, `rememberDateFormat`
 - *window*: `rememberComponentRectPositionProvider`, `rememberCursorPositionProvider`, `rememberPopupPositionProviderAtPosition`, `rememberWindowState`
 
 ## foundation

@@ -74,6 +74,7 @@ item	DAY_OF_WEEK	DAY_OF_WEEK	Constant	kt::java_util	Calendar		None	CalendarField
 item	DAY_OF_WEEK_IN_MONTH	DAY_OF_WEEK_IN_MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	DAY_OF_YEAR	DAY_OF_YEAR	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	DECEMBER	DECEMBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	DEFAULT	DEFAULT	Constant	kt::java_text	SimpleDateFormat		None	i32	REACHABLE
 item	DEFAULT_CLOSURE_ID	DEFAULT_CLOSURE_ID	Value	private			None	Option<u64>	
 item	DEVICE	DEVICE	Function	kt::android_os	Build		None	String	REACHABLE
 item	DONUT	DONUT	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
@@ -82,6 +83,27 @@ item	DST_OFFSET	DST_OFFSET	Constant	kt::java_util	Calendar		None	CalendarField	R
 item	Date	new	Function	kt::java_util	Date		None	Date	REACHABLE
 item	Date	of_millis	Function	kt::java_util	Date		None	Date	REACHABLE
 param	date	date	i64	none		0
+item	DateFormat.getDateInstance	date_instance	Function	kt::java_text	SimpleDateFormat		None	DateFormat	REACHABLE
+param	style	style	i32	kotlin	DateFormat.DEFAULT	0
+item	DateFormat.getDateInstance	date_instance_for	Function	kt::java_text	SimpleDateFormat		None	DateFormat	REACHABLE
+param	style	style	i32	none		0
+param	locale	aLocale	JavaLocale	none		0
+item	DateFormat.getDateTimeInstance	date_time_instance	Function	kt::java_text	SimpleDateFormat		None	DateFormat	REACHABLE
+param	date_style	dateStyle	i32	kotlin	DateFormat.DEFAULT	0
+param	time_style	timeStyle	i32	kotlin	DateFormat.DEFAULT	0
+item	DateFormat.getDateTimeInstance	date_time_instance_for	Function	kt::java_text	SimpleDateFormat		None	DateFormat	REACHABLE
+param	date_style	dateStyle	i32	none		0
+param	time_style	timeStyle	i32	none		0
+param	locale	aLocale	JavaLocale	none		0
+item	DateFormat.getInstance	instance	Function	kt::java_text	SimpleDateFormat		None	DateFormat	REACHABLE
+item	DateFormat.getTimeInstance	time_instance	Function	kt::java_text	SimpleDateFormat		None	DateFormat	REACHABLE
+param	style	style	i32	kotlin	DateFormat.DEFAULT	0
+item	DateFormat.getTimeInstance	time_instance_for	Function	kt::java_text	SimpleDateFormat		None	DateFormat	REACHABLE
+param	style	style	i32	none		0
+param	locale	aLocale	JavaLocale	none		0
+item	DateTimePatternGenerator.getInstance	instance	Function	kt::java_text	DateTimePatternGenerator		None	DateTimePatternGenerator	REACHABLE
+item	DateTimePatternGenerator.getInstance	instance_for	Function	kt::java_text	DateTimePatternGenerator		None	DateTimePatternGenerator	REACHABLE
+param	locale	uLocale	JavaLocale	none		0
 item	DayOfWeek.of	of	Function	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
 param	day_of_week	dayOfWeek	i32	none		0
 item	Decoder	new	Function	serialization	Decoder		None	Decoder	
@@ -120,6 +142,7 @@ item	FRENCH	FRENCH	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	FRIDAY	FRIDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
 item	FRIDAY	FRIDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	FROYO	FROYO	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	FULL	FULL	Constant	kt::java_text	SimpleDateFormat		None	i32	REACHABLE
 item	Failure	Failure	Variant	snapshot	SnapshotApplyResult		None	SnapshotApplyResult	
 item	Float	Float	Variant	saved_value	SerialKind		None	SerialKind	
 item	FloatArray	FloatArray	Function	kt::collections			None	Vec<f32>	REACHABLE
@@ -210,6 +233,7 @@ param	context	context	&KompozitionLocalContext	none		0
 param	content	content	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
 item	LOLLIPOP	LOLLIPOP	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	LOLLIPOP_MR1	LOLLIPOP_MR1	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
+item	LONG	LONG	Constant	kt::java_text	SimpleDateFormat		None	i32	REACHABLE
 item	LONG	LONG	Constant	serialization	PrimitiveKind		None	SerialKind	
 item	LinkedHashMap	LinkedHashMap	Function	kt::collections			None	MutableMap<K, V>	REACHABLE|TURBOFISH
 item	LinkedHashSet	LinkedHashSet	Function	kt::collections			None	MutableSet<T>	REACHABLE|TURBOFISH
@@ -249,6 +273,7 @@ item	M	M	Constant	kt::android_os	BuildVersionCodes		None	i32	REACHABLE
 item	MANUFACTURER	MANUFACTURER	Function	kt::android_os	Build		None	String	REACHABLE
 item	MARCH	MARCH	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	MAY	MAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	MEDIUM	MEDIUM	Constant	kt::java_text	SimpleDateFormat		None	i32	REACHABLE
 item	MICROSECONDS	MICROSECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
 item	MILLISECOND	MILLISECOND	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	MILLISECONDS	MILLISECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
@@ -354,6 +379,7 @@ item	SECOND	SECOND	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
 item	SECONDS	SECONDS	Variant	kt::duration	DurationUnit		None	DurationUnit	REACHABLE
 item	SECURITY_PATCH	SECURITY_PATCH	Function	kt::android_os	BuildVersion		None	String	REACHABLE
 item	SEPTEMBER	SEPTEMBER	Constant	kt::java_util	Calendar		None	i32	REACHABLE
+item	SHORT	SHORT	Constant	kt::java_text	SimpleDateFormat		None	i32	REACHABLE
 item	SHORT	SHORT	Constant	serialization	PrimitiveKind		None	SerialKind	
 item	SIMPLIFIED_CHINESE	SIMPLIFIED_CHINESE	Constant	kt::java_util	JavaLocale		None	JavaLocale	REACHABLE
 item	STRING	STRING	Constant	serialization	PrimitiveKind		None	SerialKind	
@@ -609,6 +635,8 @@ param	size	size	i32	none		0
 item	class	class	Function	saved_value	SerialDescriptor		None	SerialDescriptor	
 param	serial_name	serialName	impl Into<String>	none		0
 param	fields	fields	Vec<SerialElement>	none		0
+item	cldrToJavaPattern	cldr_to_java_pattern	Function	kt::java_text			None	String	REACHABLE
+param	pattern	pattern	&str	none		0
 item	clear	clear	Method	collections	SnapshotStateList		Ref	()	
 item	clear	clear	Method	collections	SnapshotStateMap		Ref	()	
 item	clear	clear	Method	kt::collections	KtMap		RefMut	()	REACHABLE
@@ -994,7 +1022,7 @@ item	forEachIndexed	for_each_indexed	Method	kt::string		KtStr	Ref	()	ASYNC_TWIN|
 param	action	action	impl FnMut(i32, char)	none		0	FnMut	2	i32	char	()		0	0
 item	forState	for_state	Method	saveable	Saver		Ref	Saver<MutableState<T>>	
 item	format	format	Method	kt::java_text	SimpleDateFormat		Ref	String	REACHABLE
-param	date	date	Date	none		0
+param	date	date	impl Into<Date>	none		0
 item	format	format	Method	kt::string		KtStr	Ref	String	REACHABLE
 param	args	args	&[&dyn KtToString]	none		1
 item	frameTimeNanos	frame_time_nanos	Function	remember			None	i64	
@@ -1060,6 +1088,8 @@ item	getActualMaximum	get_actual_maximum	Method	kt::java_util	Calendar		Ref	i32	
 param	field	field	impl Into<CalendarField>	none		0
 item	getActualMinimum	get_actual_minimum	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
 param	field	field	impl Into<CalendarField>	none		0
+item	getBestPattern	get_best_pattern	Method	kt::java_text	DateTimePatternGenerator		Ref	String	REACHABLE
+param	skeleton	skeleton	&str	none		0
 item	getMaximum	get_maximum	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
 param	field	field	impl Into<CalendarField>	none		0
 item	getMinimum	get_minimum	Method	kt::java_util	Calendar		Ref	i32	REACHABLE
@@ -1167,6 +1197,8 @@ item	intoValue	into_value	Method	remember	Memoized		Value	T
 item	invalidateAll	invalidate_all	Method	composer::composition	Composition		Ref	()	
 item	invalidateFrameScopes	invalidate_frame_scopes	Method	composer::composition	Composition		Ref	()	
 param	frame_time_nanos	frameTimeNanos	i64	none		0
+item	is24HourPattern	is_24_hour_pattern	Function	environment			None	bool	REACHABLE
+param	pattern	pattern	&str	none		0
 item	isAfter	is_after	Method	kt::java_time	Instant		Ref	bool	REACHABLE
 param	other	other	Instant	none		0
 item	isAfter	is_after	Method	kt::java_time	LocalDate		Ref	bool	REACHABLE
@@ -1584,6 +1616,7 @@ item	observeReads	observe_reads	Method	state_observer	SnapshotStateObserver		Ref
 param	scope	scope	T	none		0
 param	on_value_changed_for_scope	onValueChangedForScope	Rc<dyn Fn(&T)>	none		0	Fn	1	&T	()		0	0
 param	block	block	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
+item	observeSystemFormats	observe_system_formats	Function	environment			None	()	REACHABLE
 item	of	of	Function	kt::duration	Duration		None	Duration	REACHABLE
 param	value	value	f64	none		0
 param	unit	unit	DurationUnit	none		0
@@ -2055,6 +2088,8 @@ item	setPausableContentWithReuse	set_pausable_content_with_reuse	Method	composer
 param	content	content	impl Content + 'static	none		0	Fn	0	()		0	0
 item	setSource	set_source	Function	clock			None	()	REACHABLE
 param	clocks	clocks	ClockSource	none		0
+item	setSystem24HourFormat	set_system_24_hour_format	Function	environment			None	()	REACHABLE
+param	hour_24	hour24	Option<bool>	none		0
 item	setSystemLanguages	set_system_languages	Function	environment			None	()	REACHABLE
 param	languages	languages	Option<Vec<String>>	none		0
 item	setSystemTimeZone	set_system_time_zone	Function	environment			None	()	REACHABLE
@@ -2179,6 +2214,8 @@ param	missing_delimiter_value	missingDelimiterValue	Option<&str>	kotlin	null	0
 item	sum	sum	Method	kt::collections		KtList	Ref	Self::Item	REACHABLE
 item	sumOf	sum_of	Method	kt::collections		KtList	Ref	R	ASYNC_TWIN|REACHABLE
 param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R		0	0
+item	system24HourFormat	system_24_hour_format	Function	environment			None	Option<bool>	REACHABLE
+item	systemFormatsChanged	system_formats_changed	Function	environment			None	()	REACHABLE
 item	systemLanguages	system_languages	Function	environment			None	Vec<String>	REACHABLE
 item	take	take	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
 param	n	n	i32	none		0
@@ -2509,11 +2546,13 @@ type	Build.VERSION_CODES	BuildVersionCodes
 type	Parcelable.Creator	ParcelableCreator
 type	PrimitiveKind	PrimitiveKind
 type	SaveableStateRegistry.Entry	SaveableStateRegistryEntry
+type	android.icu.text.DateTimePatternGenerator	DateTimePatternGenerator
 type	android.os.Build	Build
 type	android.os.LocaleList	AndroidLocaleList
 type	android.os.Parcel	Parcel
 type	java.io.File	JavaFile
 type	java.lang.System	JavaSystem
+type	java.text.DateFormat	DateFormat
 type	java.util.Locale	JavaLocale
 type	java.util.UUID	UUID
 type	kotlin.time.Duration	Duration
@@ -2742,6 +2781,7 @@ fn-bounds	kt::range		until	1	T	KtRangeBound
 fn-bounds	kt::android_os	Parcel	write_parcelable	1	T	Parcelable
 fn-bounds	kt::collections		zip	1	O	KtIterable
 alias	ApplyObserver	Arc<dyn Fn(&[StateKey]) + Send + Sync>
+alias	DateFormat	SimpleDateFormat
 alias	OnChangedExecutor	Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>
 alias	PausableComposition	Composition
 alias	ReadObserver	Arc<dyn Fn(StateKey) + Send + Sync>
@@ -3011,6 +3051,7 @@ package	intoSaver
 package	intoValue
 package	invalidateAll
 package	invalidateFrameScopes
+package	is24HourPattern
 package	isAlive
 package	isApplied
 package	isCancelled
@@ -3055,6 +3096,7 @@ package	neverEqualPolicy
 package	notifyChanges
 package	nullable
 package	observeReads
+package	observeSystemFormats
 package	onAbandoned
 package	onContentEnteredComposition
 package	onContentExitComposition
@@ -3131,6 +3173,7 @@ package	setGlobalWriteObserver
 package	setPausableContent
 package	setPausableContentWithReuse
 package	setSource
+package	setSystem24HourFormat
 package	setSystemLanguages
 package	setSystemTimeZone
 package	setTempDir
@@ -3145,6 +3188,8 @@ package	staticKompozitionLocalOf
 package	stats
 package	stop
 package	structuralEqualityPolicy
+package	system24HourFormat
+package	systemFormatsChanged
 package	systemLanguages
 package	take
 package	tempDir
@@ -3214,18 +3259,23 @@ outside	enabled	timing
 outside	end_to_marker	__private
 outside	eq_by	__private
 outside	flag	environment
+outside	is_24_hour_pattern	environment
 outside	memo_id	__private
 outside	memoized	__private
 outside	monotonic_nanos	clock
+outside	observe_system_formats	environment
 outside	same_id	__private
 outside	set_enabled	timing
 outside	set_source	clock
+outside	set_system_24_hour_format	environment
 outside	set_system_languages	environment
 outside	set_system_time_zone	environment
 outside	set_temp_dir	environment
 outside	set_time_zone_database	environment
 outside	set_vars	environment
 outside	start	timing
+outside	system_24_hour_format	environment
+outside	system_formats_changed	environment
 outside	system_languages	environment
 outside	take	timing
 outside	temp_dir	environment

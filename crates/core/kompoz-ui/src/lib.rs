@@ -55,6 +55,7 @@ pub mod spatial;
 pub mod state;
 pub mod strings;
 pub mod text;
+pub mod text_format;
 pub mod text_input;
 // (WP4a: tooling preview)
 pub mod tooling;

@@ -1,8 +1,10 @@
 package dev.kompozr
 
 import android.app.Activity
+import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.provider.Settings
 import android.view.Display
 import java.util.TimeZone
 
@@ -85,4 +87,15 @@ internal object KompozConfiguration {
 
     /** The system's time zone's id ("Europe/Istanbul"). */
     fun timeZone(): ByteArray = TimeZone.getDefault().id.toByteArray()
+
+    /**
+     * The user's clock (`Settings.System.TIME_12_24`, what `DateFormat.is24HourFormat` reads first): 1 a 24-hour
+     * one, 0 a 12-hour one, -1 not chosen (the language's clock).
+     */
+    fun hourFormat(context: Context): Int =
+        when (Settings.System.getString(context.contentResolver, Settings.System.TIME_12_24)) {
+            "24" -> 1
+            "12" -> 0
+            else -> -1
+        }
 }

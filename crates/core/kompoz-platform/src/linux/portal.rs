@@ -2,8 +2,9 @@
 //! which GNOME and KDE fill in): the accent color (`org.freedesktop.appearance` `accent-color`, `(ddd)`), the light
 //! or dark preference (`color-scheme`, `u`: 0 none, 1 dark, 2 light), GNOME's window buttons
 //! (`org.gnome.desktop.wm.preferences` `button-layout`, `s`), and the system's text size
-//! (`org.gnome.desktop.interface` `text-scaling-factor`, `d`: the font scale), and (stage 20) the mouse's settings
-//! GSettings keeps (`org.gnome.desktop.peripherals.mouse` `double-click` and `drag-threshold`, `i`;
+//! (`org.gnome.desktop.interface` `text-scaling-factor`, `d`: the font scale), GNOME's clock (`clock-format`,
+//! `s`: `24h` or `12h`), and (stage 20) the mouse's settings GSettings keeps
+//! (`org.gnome.desktop.peripherals.mouse` `double-click` and `drag-threshold`, `i`;
 //! `org.gnome.desktop.interface` `cursor-blink`, `b`, and `cursor-blink-time`, `i`: see
 //! [`pointer_settings`](super::pointer_settings)). Each is read once (`ReadOne`, else an
 //! older portal's `Read`) and followed as it changes (`SettingChanged`), on a thread of its own with its own
@@ -37,6 +38,7 @@ const CURSOR_BLINK_TIME: &str = "cursor-blink-time";
 const MOUSE: &str = "org.gnome.desktop.peripherals.mouse";
 const DOUBLE_CLICK: &str = "double-click";
 const DRAG_THRESHOLD: &str = "drag-threshold";
+const CLOCK: &str = "clock-format";
 
 /// How long the portal is waited for, a value.
 const READ_TIMEOUT: Duration = Duration::from_secs(1);
@@ -54,6 +56,8 @@ pub struct Settings {
     pub text_scaling_factor: Option<f32>,
     /// (stage 20) The mouse's settings GSettings keeps.
     pub pointer: PointerSettings,
+    /// The user's clock: a 24-hour one (GNOME's `24h`), a 12-hour one (`12h`).
+    pub clock_24: Option<bool>,
 }
 
 /// Where the portal is, and what is read of it.
@@ -169,6 +173,7 @@ fn run(shared: &Shared, mut bus: Connection, stop: &OwnedFd) {
     {
         read_now(shared, &mut bus, namespace, key);
     }
+    read_now(shared, &mut bus, INTERFACE, CLOCK);
     while shared.running.load(Ordering::SeqCst) {
         match bus.read(None, Some(stop.as_fd())) {
             Ok(Some(m)) if m.is_signal(SETTINGS, "SettingChanged") => {
@@ -229,6 +234,10 @@ fn take(shared: &Shared, namespace: &str, key: &str, value: &Value) {
             None => return,
         },
         _ if pointer_setting(&mut settings.pointer, namespace, key, value) => {}
+        (INTERFACE, CLOCK) => match value.as_str() {
+            Some(format) => settings.clock_24 = clock_24(format),
+            None => return,
+        },
         _ => return,
     }
     let changed = *settings != before;
@@ -264,6 +273,15 @@ pub fn accent_in(value: &Value) -> Option<Option<Color>> {
     Some(Some(Color::new(rgb[0] as f32, rgb[1] as f32, rgb[2] as f32, 1.0)))
 }
 
+/// Whether GNOME's `clock-format` is a 24-hour clock (none: neither it knows).
+pub fn clock_24(format: &str) -> Option<bool> {
+    match format {
+        "24h" => Some(true),
+        "12h" => Some(false),
+        _ => None,
+    }
+}
+
 /// Whether a `color-scheme` value prefers dark (none: no preference).
 pub fn scheme_dark(scheme: u32) -> Option<bool> {
     match scheme {
@@ -290,6 +308,7 @@ mod tests {
         assert_eq!(accent_in(&Value::Uint32(1)), None);
         assert_eq!(accent_in(&Value::Struct(vec![Value::Double(1.0), Value::Double(1.0)])), None);
         assert_eq!((scheme_dark(0), scheme_dark(1), scheme_dark(2)), (None, Some(true), Some(false)));
+        assert_eq!((clock_24("24h"), clock_24("12h"), clock_24("")), (Some(true), Some(false), None));
     }
 
     #[test]

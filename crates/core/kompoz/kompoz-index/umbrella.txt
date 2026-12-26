@@ -1179,6 +1179,7 @@ catalog	DataThresholding	kompoz_material_icons_extended
 catalog	DataUsage	kompoz_material_icons_extended
 catalog	Dataset	kompoz_material_icons_extended
 catalog	DatasetLinked	kompoz_material_icons_extended
+catalog	DateFormat	kompoz_ui
 catalog	DatePicker	kompoz_material3
 catalog	DatePickerColors	kompoz_material3
 catalog	DatePickerDefaults	kompoz_material3
@@ -1195,6 +1196,7 @@ catalog	DateRangePickerHeadline	kompoz_material3
 catalog	DateRangePickerState	kompoz_material3
 catalog	DateRangePickerStateJavaTime	kompoz_material3
 catalog	DateRangePickerTitle	kompoz_material3
+catalog	DateUtils	kompoz_ui
 catalog	DciP3	kompoz_graphics
 catalog	DeadKeyCombiner	kompoz_foundation
 catalog	Deblur	kompoz_material_icons_extended
@@ -9110,6 +9112,7 @@ catalog	is	kompoz_navigation3
 catalog	is	kompoz_navigationevent
 catalog	is	kompoz_ui
 catalog	is1d	kompoz_ui
+catalog	is24HourPattern	kompoz_runtime
 catalog	is24hour	kompoz_material3
 catalog	isAbove	kompoz_material3
 catalog	isAbsolute	kompoz_filekit
@@ -10410,6 +10413,7 @@ catalog	numerator	kompoz_lifecycle
 catalog	objectPath	kompoz_single_instance
 catalog	observeReads	kompoz_runtime
 catalog	observeReads	kompoz_ui
+catalog	observeSystemFormats	kompoz_runtime
 catalog	observerCount	kompoz_lifecycle
 catalog	observesRemeasure	kompoz_ui
 catalog	obtainAnchorBounds	kompoz_material3
@@ -11467,6 +11471,7 @@ catalog	relativeLineTo	kompoz_graphics
 catalog	relativeMoveTo	kompoz_graphics
 catalog	relativeQuadraticTo	kompoz_graphics
 catalog	relativeTemperature	kompoz_graphics
+catalog	relativeTimeSpanString	kompoz_ui
 catalog	relativeToHlg	kompoz_video
 catalog	relativeToPq	kompoz_video
 catalog	release	kompoz_audio
@@ -11506,6 +11511,7 @@ catalog	rememberContainedSearchBarState	kompoz_material3
 catalog	rememberCoroutineScope	kompoz_coroutines
 catalog	rememberCursorPositionProvider	kompoz_ui
 catalog	rememberDataTableState	kompoz_datatable
+catalog	rememberDateFormat	kompoz_ui
 catalog	rememberDatePickerState	kompoz_material3
 catalog	rememberDateRangePickerState	kompoz_material3
 catalog	rememberDecoratedNavEntries	kompoz_navigation3
@@ -12761,6 +12767,7 @@ catalog	setSubtitle	kompoz_lifecycle
 catalog	setSubtitleBackgroundColor	kompoz_media_player
 catalog	setSubtitleTextStyle	kompoz_media_player
 catalog	setSubtitlesEnabled	kompoz_media_player
+catalog	setSystem24HourFormat	kompoz_runtime
 catalog	setSystemDarkTheme	kompoz_ui
 catalog	setSystemInsets	kompoz_ui
 catalog	setSystemLanguages	kompoz_runtime
@@ -13283,10 +13290,12 @@ catalog	syncSelection	kompoz_foundation
 catalog	syncTo	kompoz_foundation
 catalog	synthesizesStyle	kompoz_text
 catalog	synthesizesWeight	kompoz_text
+catalog	system24HourFormat	kompoz_runtime
 catalog	systemBarsPadding	kompoz_foundation
 catalog	systemBusAddress	kompoz_authentication
 catalog	systemDarkTheme	kompoz_ui
 catalog	systemEnvironment	kompoz_resources
+catalog	systemFormatsChanged	kompoz_runtime
 catalog	systemGestureExclusion	kompoz_ui
 catalog	systemGestureExclusionWith	kompoz_ui
 catalog	systemGesturesPadding	kompoz_foundation

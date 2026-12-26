@@ -509,8 +509,10 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas record_with 3/2:block:f1 crates/core/kompoz-ui/src/draw/graphics_layer.rs DrawScope
 * kompozable register rrrr crates/core/kompoz-ui/src/back.rs
 * method-lambdas register_on_layout_rect_changed 3/2:callback:F1 crates/core/kompoz-ui/src/spatial.rs NodeCx
+* kompozable relative_time_span_string rrrr crates/core/kompoz-ui/src/text_format/mod.rs
 * kompozable remember_component_rect_position_provider ddd crates/core/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_cursor_position_provider ddd crates/core/kompoz-ui/src/window/desktop_popup.rs
+* kompozable remember_date_format rr crates/core/kompoz-ui/src/text_format/mod.rs
 * kompozable remember_graphics_layer - crates/core/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_multiple_permissions_state rd crates/core/kompoz-ui/src/permissions.rs
 * lambdas remember_multiple_permissions_state 2/1:on_permissions_result:F1 crates/core/kompoz-ui/src/permissions.rs

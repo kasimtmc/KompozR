@@ -190,6 +190,20 @@ pub fn read_languages() {
     }
 }
 
+/// The page's time zone read again as the system's (`Intl.DateTimeFormat().resolvedOptions().timeZone`), told
+/// only if it is another than last read: when the glue starts, and as the page comes back or the languages change
+/// (a browser has no event for its zone: a laptop carried to another one finds it then).
+pub fn read_time_zone() {
+    static LAST: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+    // SAFETY: the import holds its answer (a zone's id) as the result and returns its length.
+    let Some(zone) = take_string(unsafe { page_time_zone() }).filter(|z| !z.is_empty()) else { return };
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    if *last != zone {
+        *last = zone.clone();
+        kompoz_runtime::environment::set_system_time_zone(Some(zone));
+    }
+}
+
 /// Starts the glue's part of the runtime (once; later calls do nothing): the page's clocks, its query string as
 /// the environment, the browser's languages and time zone, the embedded time zone database, and a panic hook
 /// writing panics to the console (the web's std writes nowhere). The web platform calls it first thing; so do the tests run in a browser.
@@ -199,10 +213,7 @@ pub fn start() {
         kompoz_runtime::clock::set_source(kompoz_runtime::clock::ClockSource { monotonic_millis, unix_millis });
         kompoz_runtime::environment::set_vars(query_variables());
         read_languages();
-        // SAFETY: the import holds its answer (a zone's id) as the result and returns its length.
-        if let Some(zone) = take_string(unsafe { page_time_zone() }).filter(|z| !z.is_empty()) {
-            kompoz_runtime::environment::set_system_time_zone(Some(zone));
-        }
+        read_time_zone();
         // The zones' rules: the bundle embedded (the web has no zoneinfo files).
         static TZDATA: &[u8] = include_bytes!("../tzdata/tzdata");
         kompoz_runtime::environment::set_time_zone_database(Some(Box::new(|id: &str| {

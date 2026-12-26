@@ -2,10 +2,11 @@
 //! `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
 //! buttons as the desktop lays them out, and the desktop's services ([`DesktopServices`]), each on a thread of its
 //! own that wakes the platform's loop: the accent color, the light or dark preference, GNOME's window buttons and
-//! the system's text size (the settings portal: [`portal`](super::portal)), (stage 20) the mouse's settings — the
-//! double click time, the drag threshold, the cursor's blink — as the view configuration (GSettings' through the
-//! portal, KDE's kdeglobals followed, X11's XSETTINGS as its platform tells them:
-//! [`pointer_settings`](super::pointer_settings)), the screen readers (AT-SPI: [`atspi`](super::atspi)), the windows' menu bars
+//! the system's text size and GNOME's clock (the settings portal: [`portal`](super::portal)), the system's time zone
+//! ([`zone_watch`](super::zone_watch)), (stage 20) the mouse's settings — the double click time, the drag threshold,
+//! the cursor's blink — as the view configuration (GSettings' through the portal, KDE's kdeglobals followed, X11's
+//! XSETTINGS as its platform tells them: [`pointer_settings`](super::pointer_settings)), the screen readers (AT-SPI:
+//! [`atspi`](super::atspi)), the windows' menu bars
 //! on a global menu ([`global_menu`](super::global_menu)); (stage 20 WP4c: the tray icons are the KompozR library
 //! kompoz-tray's; stage 20 U2: the wallpaper's colors the library kompoz-wallpaper-colors')
 //! the screen saver held off over D-Bus,
@@ -49,6 +50,7 @@ use super::global_menu::GlobalMenu;
 use super::media::MediaDevices;
 use super::pointer_settings::{self, KdeGlobals, PointerSettings};
 use super::portal::{DesktopSettings, PortalOptions, Settings};
+use super::zone_watch::ZoneWatch;
 use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowButton};
 use crate::system::log;
 use kompoz_graphics::Rect;
@@ -134,6 +136,7 @@ struct Told {
     settings: AtomicBool,
     accessibility: AtomicBool,
     menus: AtomicBool,
+    zone: AtomicBool,
 }
 
 /// A window's tree as the screen readers were last given it: whether the window has the focus, whether its tree
@@ -170,6 +173,8 @@ pub struct DesktopServices {
     /// The session bus connection holding the screen saver off (closing it lets it go).
     screen_saver: Option<Connection>,
     media: MediaDevices,
+    /// `/etc`'s zone files watched.
+    zone_watch: Option<ZoneWatch>,
 }
 
 impl Default for DesktopServices {
@@ -194,6 +199,7 @@ impl DesktopServices {
             global_menu: None,
             screen_saver: None,
             media: MediaDevices::default(),
+            zone_watch: None,
         }
     }
 
@@ -218,6 +224,7 @@ impl DesktopServices {
         self.pointer = self.pointer_settings();
         self.a11y = Some(AtspiBridge::new(title, notify(|t| &t.accessibility), options.atspi));
         self.global_menu = Some(GlobalMenu::new(notify(|t| &t.menus), options.global_menu));
+        self.zone_watch = ZoneWatch::new(std::path::Path::new("/etc"), notify(|t| &t.zone));
     }
 
     /// What they told since, as events for the app core: AccentChanged when the accent color changed,
@@ -241,8 +248,16 @@ impl DesktopServices {
             {
                 events.push(Event::MetricsChanged);
             }
+            // (GNOME's clock: what the app's times are written by, heard by what shows them)
+            if now.clock_24 != self.known.clock_24 {
+                kompoz_runtime::environment::set_system_24_hour_format(now.clock_24);
+            }
             self.known = now;
             self.pointer = pointer;
+        }
+        if self.told.zone.swap(false, Ordering::SeqCst) {
+            // (found again as the system has it now; what shows times hears of it)
+            kompoz_runtime::environment::set_system_time_zone(None);
         }
         if self.told.accessibility.swap(false, Ordering::SeqCst) {
             events.push(Event::AccessibilityRequest);
@@ -454,6 +469,7 @@ impl DesktopServices {
         self.a11y = None;
         self.settings = None;
         self.kdeglobals = None;
+        self.zone_watch = None;
     }
 }
 

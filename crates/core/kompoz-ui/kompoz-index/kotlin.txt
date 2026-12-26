@@ -277,6 +277,7 @@ item	Cut	Cut	Constant	input::key	Key		None	Key
 item	CutText	CutText	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	CutText	CutText	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
 item	D	D	Constant	input::key	Key		None	Key	
+item	DAY_IN_MILLIS	DAY_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	DEFAULT_LINES	DEFAULT_LINES	Constant	platform	WheelScrollAmount		None	f32	REACHABLE
 item	DENSITY_DEFAULT	DENSITY_DEFAULT	Constant	configuration	DisplayMetrics		None	i32	REACHABLE
 item	DENSITY_DPI_UNDEFINED	DENSITY_DPI_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
@@ -285,7 +286,45 @@ item	Date	Date	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Date	Date	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	Date	Date	Variant	semantics::properties	FillableData		None	FillableData	
 param	0	0	i64	none		0
+item	DateFormat.format	format	Function	text_format	AndroidDateFormat		None	String	REACHABLE
+param	in_format	inFormat	&str	none		0
+param	in_time_in_millis	inTimeInMillis	i64	none		0
+item	DateFormat.getBestDateTimePattern	best_date_time_pattern	Function	text_format	AndroidDateFormat		None	String	REACHABLE
+param	locale	locale	&JavaLocale	none		0
+param	skeleton	skeleton	&str	none		0
+item	DateFormat.getDateFormat	date_format	Function	text_format	AndroidDateFormat		None	DateFormat	REACHABLE
+param	context	context	&Context	none		0
+item	DateFormat.getLongDateFormat	long_date_format	Function	text_format	AndroidDateFormat		None	DateFormat	REACHABLE
+param	context	context	&Context	none		0
+item	DateFormat.getMediumDateFormat	medium_date_format	Function	text_format	AndroidDateFormat		None	DateFormat	REACHABLE
+param	context	context	&Context	none		0
+item	DateFormat.getTimeFormat	time_format	Function	text_format	AndroidDateFormat		None	DateFormat	REACHABLE
+param	context	context	&Context	none		0
+item	DateFormat.is24HourFormat	is_24_hour_format	Function	text_format	AndroidDateFormat		None	bool	REACHABLE
+param	context	context	&Context	none		0
 item	DateTime	DateTime	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
+item	DateUtils.formatDateTime	format_date_time	Function	text_format	DateUtils		None	String	REACHABLE
+param	context	context	Option<&Context>	none		0
+param	millis	millis	i64	none		0
+param	flags	flags	i32	none		0
+item	DateUtils.formatSameDayTime	format_same_day_time	Function	text_format	DateUtils		None	String	REACHABLE
+param	then	then	i64	none		0
+param	now	now	i64	none		0
+param	date_style	dateStyle	i32	none		0
+param	time_style	timeStyle	i32	none		0
+item	DateUtils.getRelativeTimeSpanString	relative_time_span_string	Function	text_format	DateUtils		None	String	REACHABLE
+param	start_time	startTime	i64	none		0
+item	DateUtils.getRelativeTimeSpanString	relative_time_span_string_from	Function	text_format	DateUtils		None	String	REACHABLE
+param	time	time	i64	none		0
+param	now	now	i64	none		0
+param	min_resolution	minResolution	i64	none		0
+item	DateUtils.getRelativeTimeSpanString	relative_time_span_string_with_flags	Function	text_format	DateUtils		None	String	REACHABLE
+param	time	time	i64	none		0
+param	now	now	i64	none		0
+param	min_resolution	minResolution	i64	none		0
+param	flags	flags	i32	none		0
+item	DateUtils.isToday	is_today	Function	text_format	DateUtils		None	bool	REACHABLE
+param	when	when	i64	none		0
 item	Decimal	Decimal	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	DecimalPassword	DecimalPassword	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	DecimalPasswordSigned	DecimalPasswordSigned	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
@@ -423,6 +462,26 @@ item	F7	F7	Constant	input::key	Key		None	Key
 item	F8	F8	Constant	input::key	Key		None	Key	
 item	F9	F9	Constant	input::key	Key		None	Key	
 item	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	FONT_WEIGHT_ADJUSTMENT_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
+item	FORMAT_12HOUR	FORMAT_12HOUR	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_24HOUR	FORMAT_24HOUR	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_ABBREV_ALL	FORMAT_ABBREV_ALL	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_ABBREV_MONTH	FORMAT_ABBREV_MONTH	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_ABBREV_RELATIVE	FORMAT_ABBREV_RELATIVE	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_ABBREV_TIME	FORMAT_ABBREV_TIME	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_ABBREV_WEEKDAY	FORMAT_ABBREV_WEEKDAY	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_CAP_AMPM	FORMAT_CAP_AMPM	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_CAP_MIDNIGHT	FORMAT_CAP_MIDNIGHT	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_CAP_NOON	FORMAT_CAP_NOON	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_NO_MIDNIGHT	FORMAT_NO_MIDNIGHT	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_NO_MONTH_DAY	FORMAT_NO_MONTH_DAY	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_NO_NOON	FORMAT_NO_NOON	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_NO_YEAR	FORMAT_NO_YEAR	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_NUMERIC_DATE	FORMAT_NUMERIC_DATE	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_SHOW_DATE	FORMAT_SHOW_DATE	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_SHOW_TIME	FORMAT_SHOW_TIME	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_SHOW_WEEKDAY	FORMAT_SHOW_WEEKDAY	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_SHOW_YEAR	FORMAT_SHOW_YEAR	Constant	text_format	DateUtils		None	i32	REACHABLE
+item	FORMAT_UTC	FORMAT_UTC	Constant	text_format	DateUtils		None	i32	REACHABLE
 item	Failed	Failed	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
 item	FakePermissions	new	Function	permissions	FakePermissions		None	FakePermissions	REACHABLE
@@ -503,6 +562,7 @@ item	H	H	Constant	input::key	Key		None	Key
 item	HARDKEYBOARDHIDDEN_NO	HARDKEYBOARDHIDDEN_NO	Constant	configuration	Configuration		None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_UNDEFINED	HARDKEYBOARDHIDDEN_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	HARDKEYBOARDHIDDEN_YES	HARDKEYBOARDHIDDEN_YES	Constant	configuration	Configuration		None	i32	REACHABLE
+item	HOUR_IN_MILLIS	HOUR_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	HalfOpened	HalfOpened	Variant	window_layout	FoldingFeatureState		None	FoldingFeatureState	REACHABLE
 item	Hand	Hand	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	HandedOver	HandedOver	Variant	single_instance	Claim		None	Claim	REACHABLE
@@ -720,6 +780,7 @@ item	MIMETYPE_IMAGE_PNG	MIMETYPE_IMAGE_PNG	Value	clipboard			None	&str	REACHABLE
 item	MIMETYPE_TEXT_HTML	MIMETYPE_TEXT_HTML	Value	clipboard			None	&str	REACHABLE
 item	MIMETYPE_TEXT_PLAIN	MIMETYPE_TEXT_PLAIN	Value	clipboard			None	&str	REACHABLE
 item	MIMETYPE_TEXT_URILIST	MIMETYPE_TEXT_URILIST	Value	clipboard			None	&str	REACHABLE
+item	MINUTE_IN_MILLIS	MINUTE_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	MNC_ZERO	MNC_ZERO	Constant	configuration	Configuration		None	i32	REACHABLE
 item	Main	Main	Variant	input::pointer	PointerEventPass		None	PointerEventPass	
 item	MandatorySystemGestures	MandatorySystemGestures	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
@@ -1109,6 +1170,7 @@ item	SCREENLAYOUT_SIZE_XLARGE	SCREENLAYOUT_SIZE_XLARGE	Constant	configuration	Co
 item	SCREENLAYOUT_UNDEFINED	SCREENLAYOUT_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	SCREEN_HEIGHT_DP_UNDEFINED	SCREEN_HEIGHT_DP_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	SCREEN_WIDTH_DP_UNDEFINED	SCREEN_WIDTH_DP_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
+item	SECOND_IN_MILLIS	SECOND_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	SEND_SMS	SEND_SMS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	SMALLEST_SCREEN_WIDTH_DP_UNDEFINED	SMALLEST_SCREEN_WIDTH_DP_UNDEFINED	Constant	configuration	Configuration		None	i32	REACHABLE
 item	ScaleChange	ScaleChange	Variant	input::pointer	PointerEventType		None	PointerEventType	
@@ -1392,6 +1454,7 @@ item	VolumeDown	VolumeDown	Constant	input::key	Key		None	Key
 item	VolumeMute	VolumeMute	Constant	input::key	Key		None	Key	
 item	VolumeUp	VolumeUp	Constant	input::key	Key		None	Key	
 item	W	W	Constant	input::key	Key		None	Key	
+item	WEEK_IN_MILLIS	WEEK_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	WRITE_CALENDAR	WRITE_CALENDAR	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	WRITE_CONTACTS	WRITE_CONTACTS	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	WRITE_EXTERNAL_STORAGE	WRITE_EXTERNAL_STORAGE	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
@@ -1456,6 +1519,7 @@ item	X11	X11	Variant	platform	NativeLayerHandle		None	NativeLayerHandle	REACHABL
 param	window	window	u64	none		0
 item	Y	Y	Variant	input::indirect	IndirectPointerEventPrimaryDirectionalMotionAxis		None	IndirectPointerEventPrimaryDirectionalMotionAxis	
 item	Y	Y	Constant	input::key	Key		None	Key	
+item	YEAR_IN_MILLIS	YEAR_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	Yen	Yen	Constant	input::key	Key		None	Key	
 item	Z	Z	Constant	input::key	Key		None	Key	
 item	ZenkakuHankaru	ZenkakuHankaru	Constant	input::key	Key		None	Key	
@@ -2894,6 +2958,11 @@ param	f	f	impl FnMut(&'static str, String)	none		0	FnMut	2	&'static str	String	(
 item	forLanguage	for_language	Function	strings	Strings		None	Strings	REACHABLE
 param	language	language	&str	none		0
 item	forceRemeasure	force_remeasure	Method	node::layout_node	LayoutNode		Ref	()	
+item	formatDateTimeFor	format_date_time_for	Function	text_format	DateUtils		None	String	REACHABLE
+param	locale	locale	&JavaLocale	none		0
+param	zone	zone	&TimeZone	none		0
+param	millis	millis	i64	none		0
+param	flags	flags	i32	none		0
 field	fraction	fraction	layout::window_insets_rulers	WindowInsetsAnimation	f32
 field	fraction	fraction	platform	InsetsAnimation	f32
 item	fractionVisibleIn	fraction_visible_in	Method	spatial	RelativeLayoutBounds		Ref	f32	REACHABLE
@@ -4557,6 +4626,18 @@ param	throttle_millis	throttleMillis	i64	none		0
 param	debounce_millis	debounceMillis	i64	none		0
 param	callback	callback	impl Fn(&RelativeLayoutBounds) + 'static	none		0	Fn	1	&RelativeLayoutBounds	()		0	0
 item	relaidOutCount	relaid_out_count	Method	host	KompozHost		Ref	u64	REACHABLE
+item	relativeTimeSpanString	relative_time_span_string	Function	text_format			None	String	KOMPOZABLE|REACHABLE
+param	time	time	i64	none		0
+param	now	now	i64	none		0
+param	min_resolution	minResolution	i64	kotlin	DateUtils.MINUTE_IN_MILLIS	0
+param	flags	flags	i32	kotlin	DateUtils.FORMAT_ABBREV_MONTH	0
+item	relativeTimeSpanStringFor	relative_time_span_string_for	Function	text_format	DateUtils		None	String	REACHABLE
+param	locale	locale	&JavaLocale	none		0
+param	zone	zone	&TimeZone	none		0
+param	time	time	i64	none		0
+param	now	now	i64	none		0
+param	min_resolution	minResolution	i64	none		0
+param	flags	flags	i32	none		0
 item	release	release	Method	draw::bitmap		BitmapRenderer	Ref	()	
 item	release	release	Method	draw::graphics_layer	GraphicsLayer		Ref	()	
 item	release	release	Method	layout::pinnable	PinnedHandle		Ref	()	
@@ -4573,6 +4654,9 @@ item	rememberCursorPositionProvider	remember_cursor_position_provider	Function	w
 param	offset	offset	DpOffset	rust	DpOffset::Zero	0
 param	alignment	alignment	Alignment	rust	Alignment::BottomEnd	0
 param	window_margin	windowMargin	Dp	rust	Dp(4.0)	0
+item	rememberDateFormat	remember_date_format	Function	text_format			None	DateFormat	KOMPOZABLE|REACHABLE
+param	date_style	dateStyle	Option<i32>	kotlin	DateFormat.MEDIUM	0
+param	time_style	timeStyle	Option<i32>	kotlin	DateFormat.SHORT	0
 item	rememberGraphicsLayer	remember_graphics_layer	Function	draw::graphics_layer			None	GraphicsLayer	KOMPOZABLE
 item	rememberMultiplePermissionsState	remember_multiple_permissions_state	Function	permissions			None	MultiplePermissionsState	KOMPOZABLE|NAMED|REACHABLE
 param	permissions	permissions	Vec<String>	none		0
@@ -6327,6 +6411,8 @@ type	WindowManager.LayoutParams	WindowManagerLayoutParams
 type	android.content.Context	Context
 type	android.content.res.Configuration	Configuration
 type	android.content.res.Resources	Resources
+type	android.text.format.DateFormat	AndroidDateFormat
+type	android.text.format.DateUtils	DateUtils
 type	android.util.DisplayMetrics	DisplayMetrics
 generics	AccessibilityAction	1	F
 generics	CollectionPreviewParameterProvider	1	T
@@ -6606,6 +6692,8 @@ package	Context
 package	CoreSemanticsModifierNode
 package	CornerRadii
 package	CustomAccessibilityAction
+package	DateFormat
+package	DateUtils
 package	DeepLinks
 package	DefaultAccessibilityManager
 package	DefaultAlpha
@@ -7955,12 +8043,14 @@ package	recordWith
 package	rectOutline
 package	registerOnLayoutRectChanged
 package	relaidOutCount
+package	relativeTimeSpanString
 package	release
 package	releaseFocus
 package	releaseKeepAlive
 package	remeasureSync
 package	rememberComponentRectPositionProvider
 package	rememberCursorPositionProvider
+package	rememberDateFormat
 package	rememberGraphicsLayer
 package	rememberMultiplePermissionsState
 package	rememberPermissionState
@@ -8461,6 +8551,7 @@ outside	AccessibilityNode	semantics
 outside	AccessibilityServices	platform
 outside	ActionFn	semantics
 outside	AlignmentOffsetPositionProvider	window
+outside	AndroidDateFormat	text_format
 outside	AnyElement	modifier
 outside	AppIconListener	window::app_icon
 outside	AppIconSource	window::app_icon
@@ -8500,6 +8591,7 @@ outside	ContentDrawScope	draw
 outside	ContentType	semantics
 outside	CoreSemanticsModifierNode	semantics
 outside	CornerRadii	graphics_context
+outside	DateUtils	text_format
 outside	DeepLinks	platform
 outside	DefaultAccessibilityManager	platform
 outside	DefaultBlendMode	draw
@@ -8845,8 +8937,10 @@ outside	pending_draws	draw
 outside	permission_provider	permissions
 outside	permissions_backend	permissions
 outside	primary_clip_changed	clipboard_watch
+outside	relative_time_span_string	text_format
 outside	remember_component_rect_position_provider	window
 outside	remember_cursor_position_provider	window
+outside	remember_date_format	text_format
 outside	remember_graphics_layer	draw
 outside	remember_popup_position_provider_at_position	window
 outside	remember_text_measurer	text

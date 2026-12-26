@@ -24,6 +24,11 @@ kompoz-navigationevent = { path = "../kompoz-navigationevent", version = "0.4.0"
 kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
 kompoz-text = { path = "../kompoz-text", version = "0.4.0" }
 parking_lot.workspace = true
+# (stage 20) DateUtils' relative times: CLDR's plural rules and digits (the runtime's ICU4X has them already: its
+# date formats' crates).
+icu_decimal = "2.4.0"
+icu_locale_core = "2.4.0"
+icu_plurals = "2.4.0"
 
 [dev-dependencies]
 kompoz-foundation = { path = "../kompoz-foundation" }

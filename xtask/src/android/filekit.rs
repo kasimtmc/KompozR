@@ -5,8 +5,10 @@
 //! files). As its log says a dialog is shown ("ready: save", "ready: open <name>", "ready: folder"), the picker is
 //! answered as a user would, through UI Automator (its buttons found by their texts, tapped; its list scrolled to an
 //! entry not on the screen): the file saved in
-//! Downloads, opened again from there, a folder of Downloads made for the check picked (and its access allowed). Its
-//! log is followed until the check says "passed" or "FAILED".
+//! Downloads, opened again from there, a folder of Downloads made for the check picked (and its access allowed), its
+//! bookmark taken. Its log is followed until the check says "passed" or "FAILED"; then, the app ended, the system's
+//! URI grants (`dumpsys activity permissions`) must hold the folder's tree grant persisted (a bookmark kept for later
+//! runs: the grant a folder picker gives is on the tree's URI, not the folder's document URI).
 
 use super::{Options, POLL_DEADLINE, UiNode, adb, adb_output, adb_output_within, dump_ui, quoted, ui_nodes};
 use std::path::Path;
@@ -180,6 +182,35 @@ fn answer(o: &Options, dialog: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// The system's URI grants as `dumpsys activity permissions` lists them (the app's ended by then: its persisted
+/// ones are the system's to keep).
+fn persisted_grants(o: &Options) -> Result<String, String> {
+    let _ = adb(o, &["shell", "am", "force-stop", PACKAGE]);
+    let out = adb_output(o, &["shell", "dumpsys", "activity", "permissions"], None)?;
+    Ok(String::from_utf8_lossy(&out).into_owned())
+}
+
+/// The persisted flags of the grant on the check's folder's tree (`…/tree/primary%3ADownload%2Fkompoz-filekit-check
+/// [prefix]`, its flags on a line below: `persistable=0x3 persisted=0x3`); none if there is no such grant.
+fn folder_grant(grants: &str) -> Option<u32> {
+    let mut lines = grants.lines();
+    while let Some(line) = lines.next() {
+        let tree = line.contains("/tree/") && !line.contains("/document/");
+        if !(tree && line.contains(&format!("%2F{FOLDER}"))) {
+            continue;
+        }
+        // (its flags on this line or the next few, before the next grant)
+        for l in std::iter::once(line).chain(lines.clone().take(4)) {
+            if let Some(at) = l.find("persisted=0x") {
+                let hex: String = l[at + "persisted=0x".len()..].chars().take_while(char::is_ascii_hexdigit).collect();
+                return u32::from_str_radix(&hex, 16).ok();
+            }
+        }
+        return Some(0);
+    }
+    None
+}
+
 pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
     super::ci::boot(o)?;
     super::ci::prepare(o)?;
@@ -220,6 +251,19 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
             for line in log.lines().filter(|l| l.contains("filekit check")) {
                 println!("{line}");
             }
+            // The picked folder's bookmark kept its access: the system holds the tree's grant persisted, after the
+            // app ended (what a later run opens the folder by).
+            let result = result.and_then(|()| {
+                let grants = persisted_grants(o)?;
+                match folder_grant(&grants) {
+                    Some(flags) if flags != 0 => {
+                        println!("filekit-check: the folder's tree grant is persisted (0x{flags:x})");
+                        Ok(())
+                    }
+                    Some(_) => Err("the folder's tree grant isn't persisted (persisted=0x0)".to_string()),
+                    None => Err(format!("no grant of the folder's tree among the system's:\n{grants}")),
+                }
+            });
             break result.map_err(|e| format!("{e}; its log:\n{log}"));
         }
         let shown = dialogs(&log);
@@ -262,7 +306,24 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{dialogs, scrolled_list, verdict};
+    use super::{dialogs, folder_grant, scrolled_list, verdict};
+
+    /// `dumpsys activity permissions` with the check's folder picked (Android 15's form; the Xiaomi phone of the
+    /// report had the tree's grant with `persisted=0x0`: the document's URI was what was asked to be kept).
+    #[test]
+    fn the_folders_tree_grant_is_found_with_its_persisted_flags() {
+        let kept = "ACTIVITY MANAGER URI PERMISSIONS (dumpsys activity permissions)\n  Granted Uri Permissions:\n  \
+                    * UID 10190 holds:\n    UriPermission{5d3f3a1 0 content://com.android.externalstorage.documents/\
+                    tree/primary%3ADownload%2Fkompoz-filekit-check [prefix]}\n      mode=0x3 owned=[]\n      \
+                    persistable=0x3 persisted=0x3\n";
+        assert_eq!(folder_grant(kept), Some(3));
+        let lost = kept.replace("persisted=0x3", "persisted=0x0");
+        assert_eq!(folder_grant(&lost), Some(0));
+        // (a document's grant inside the tree isn't the tree's)
+        let document = kept.replace("check [prefix]", "check/document/primary%3ADownload%2Fkompoz-filekit-check");
+        assert_eq!(folder_grant(&document), None);
+        assert_eq!(folder_grant("  Granted Uri Permissions:\n"), None);
+    }
     use crate::android::ui_nodes;
 
     /// CI's emulator in landscape (run 51749051221, attempt 3; cut): the open dialog at Downloads, one row of its

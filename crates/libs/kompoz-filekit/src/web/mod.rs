@@ -119,7 +119,7 @@ pub(crate) fn content_files(store: Store, page: Arc<dyn Page>) -> ContentFiles {
             removed
         }),
         // (the page keeps nothing past its own life)
-        persist: Arc::new(|_| {}),
+        persist: Arc::new(|_| Err("a page keeps no file past its own life".into())),
     }
 }
 
