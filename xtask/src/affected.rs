@@ -438,6 +438,8 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Carries(Android),
             Covers::Packages(Android, ANDROID_APPS),
             Covers::Packages(Linux, &["xtask"]),
+            // (stage 20: kompoz-audio's device test run on the emulator's AAudio, `android audio-check`)
+            Covers::Packages(Android, &["kompoz-audio"]),
         ],
     },
     // Windows in four jobs side by side: clippy; the workspace's tests in three shards (the showcase's headless
