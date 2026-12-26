@@ -150,6 +150,9 @@ jobs:
       - run: cargo xtask publish --dry-run
       # (the web's time zone database against the runner's zoneinfo: skipped where its version is another)
       - run: cargo xtask tzdata --check
+      # (stage 20) kompoz-hyphenation-patterns' .hyb files, languages, features and notices as its sources make them
+      # (mk_hyb_file.py's conversion, each file read back and compared with its patterns)
+      - run: cargo xtask hyphen-patterns --check
       # The other generators' output as their sources make it: the Wayland protocols' bindings (from the XML in the
       # repository) and what is converted from Compose's published sources — material3's tokens and texts, the
       # adaptive layout's texts, Compose ui's accessibility texts, the material icons. Those sources (pinned

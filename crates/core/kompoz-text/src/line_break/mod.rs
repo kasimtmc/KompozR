@@ -6,8 +6,8 @@
 //! grapheme cluster boundaries; whitespace at a line's end hangs past it (it never makes a line overflow); tabs
 //! go to their stops (and make every strategy `Simple`, as minikin's optimal breaker takes no tabs); justified
 //! text may also squeeze its spaces by a third; a [`Hyphenator`] may hyphenate words (`Hyphens.Auto`: by default
-//! the [`HyphenatorMap`] of the platform's patterns, Knuth–Liang as minikin's [`PatternHyphenator`]). Text that
-//! doesn't wrap is broken with an infinite width.
+//! the [`HyphenatorMap`] of the app's, the program's and the platform's patterns, Knuth–Liang as minikin's
+//! [`PatternHyphenator`]). Text that doesn't wrap is broken with an infinite width.
 //!
 //! What the text measures comes from a [`LineMeasure`] (the paragraph's shaped advances), so this works the same
 //! on any font backend. Offsets are UTF-8 bytes.
@@ -17,12 +17,16 @@ mod apple;
 mod greedy;
 mod hyphenation;
 mod hyphenator_map;
+mod linked_patterns;
 mod opportunities;
 mod optimal;
 mod patterns;
 
 pub use hyphenation::{EndHyphenEdit, HyphenationType, Hyphenator, StartHyphenEdit, hyphenator, set_hyphenator};
 pub use hyphenator_map::{HyphenatorMap, SharedHyphenator};
+#[doc(hidden)]
+pub use linked_patterns::__private;
+pub use linked_patterns::{HyphenationPatterns, add_patterns, linked_patterns};
 pub use opportunities::{BreakOpportunity, break_opportunities};
 pub use patterns::{HyphenationLocale, PatternError, PatternHyphenator};
 

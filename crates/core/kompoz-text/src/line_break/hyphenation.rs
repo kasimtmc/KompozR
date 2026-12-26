@@ -1,6 +1,7 @@
 //! The hyphenation hook (minikin's Hyphenator, HyphenationType and hyphen edits): what breaking a word at a
 //! hyphenation point does to the two lines, and what hyphenates `Hyphens.Auto` text on a thread — the
-//! [`HyphenatorMap::system`](super::HyphenatorMap::system) of the platform's patterns unless another is installed.
+//! [`HyphenatorMap::system`](super::HyphenatorMap::system) of the app's, the program's and the platform's patterns
+//! unless another is installed.
 
 use crate::intl::Locale;
 

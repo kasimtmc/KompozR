@@ -134,13 +134,15 @@ doc	visual_transformation	VisualTransformation	new	One showing what `filter` mak
 doc	word_boundary	WordIterator	new	The word boundaries of `text` in `locale`.
 doc	segment		ZERO_WIDTH_JOINER	ZERO WIDTH JOINER: joins emoji into one (a family).
 doc	range	TextRange	Zero	A caret at 0.
-doc	line_break::hyphenator_map	HyphenatorMap	add	Gives the locales of `languageTag` (and those falling back to it) `hyphenator`, over the platform's (patterns an app ships for a platform that has none, as Windows and the web).
+doc	line_break::hyphenator_map	HyphenatorMap	add	Gives the locales of `languageTag` (and those falling back to it) `hyphenator`, over the program's and the platform's (patterns an app ships for a platform that has none, as Windows and the web).
 doc	line_break::hyphenator_map	HyphenatorMap	add_alias	Makes `from` (a language tag) hyphenate as `to` does.
 doc	annotated_string	AnnotatedStringBuilder	add_bullet	A bullet drawn before the paragraph starting at `start` (Compose's addBullet(bullet, start, end)): no paragraph style of its own, so the range must start a paragraph (after a line break, or a paragraph style's start) and its paragraph leave room for it, for it to show (see `withBulletList`).
 doc	annotated_string	AnnotatedStringBuilder	add_bullet_indented	A bullet on `start .. end` with a paragraph style indenting it by `indentation` (its first and other lines), which should fit the bullet and its padding (Compose's addBullet(bullet, indentation, start, end)).
 doc	annotated_string	AnnotatedStringBuilder	add_link	A link on `start .. end`.
+doc	line_break::linked_patterns		add_patterns	Adds a language's patterns explicitly (a library's `register()`): where the program has no linked section. A tag already there keeps the patterns it had.
 doc	annotated_string	AnnotatedStringBuilder	add_string_annotation	A string annotation: `tag`'s item `annotation` on `start .. end`.
 doc	annotated_string	AnnotatedStringBuilder	add_style	A span or paragraph style on `start .. end`.
+doc	line_break::linked_patterns	HyphenationPatterns	aliases	The tags (lower case) that hyphenate as this one where nothing else says how (`sr` for `sh-cyrl`).
 doc	span_style	TextForegroundStyle	alpha	A brush's alpha, a color's own, NaN for nothing.
 doc	multi_paragraph	MultiParagraphIntrinsics	annotated_string	The text it measured.
 doc	annotated_string	AnnotatedString	annotations	All its annotations, in their order.
@@ -269,6 +271,7 @@ doc	html	AnnotatedString	from_html_with	Styled text from HTML (Compose's Annotat
 doc	line_break::patterns	PatternHyphenator	from_hyb	From a minikin `.hyb` file (what Android's `/system/usr/hyphen-data/hyph-*.hyb` are; AOSP's `mkHybFile.py` makes them from TeX patterns).
 doc	line_break::patterns	PatternHyphenator	from_libhyphen	From a libhyphen dictionary (`hyph_*.dic`, LibreOffice's and Hunspell's: its encoding on the first line, UTF-8 or ISO 8859-1; `LEFTHYPHENMIN` and the other directives, which minikin doesn't read, left out; both levels of a `NEXTLEVEL` dictionary taken; libhyphen's non-standard patterns, `c1k/k=k,1,1`, which minikin can't do, left out).
 doc	font::family	GenericFontFamily	from_name	The one of a CSS name.
+doc	line_break::patterns	PatternHyphenator	from_static_hyb	(stage 20) From a minikin `.hyb` file the program carries (`include_bytes!`: what kompoz-hyphenation-patterns embeds), read where it is, not copied.
 doc	intl	LocaleList	from_tags	The locales of comma separated language tags (Compose's LocaleList(languageTags)).
 doc	line_break::patterns	PatternHyphenator	from_tex	From TeX patterns as hyph-utf8 gives them (`hyph-*.pat.txt`: patterns such as `.ach4` or `a1b`, white space between them, `%` comments), the words it hyphenates otherwise (`hyph-*.hyp.txt`: `as-so-ciate`; made patterns as `mkHybFile.py` makes them), and their alphabet (`hyph-*.chr.txt`: a line per letter, its lower case form first, then the forms that map to it; None: the patterns' letters, their other cases mapped to them).
 doc	editing_buffer	EditingBuffer	from_text	Plain `text` with `selection`.
@@ -363,6 +366,7 @@ doc	multi_paragraph	MultiParagraph	height	Its pieces' heights together.
 doc	paragraph	Paragraph	height	Its height: its lines' (and the padding a line height style adds above the first and below the last).
 doc	bidi	BidiLine	horizontal	Where a caret at `offset` goes, px from the left edge of the line's runs laid side by side (its trailing whitespace included: on the right in a left-to-right paragraph, on the left in a right-to-left one), as Android's getPrimaryHorizontal (`primary`: where text of the paragraph's direction would be inserted) and getSecondaryHorizontal (where text of the other direction would). `width` measures a piece of one run as it is laid out (`run.range.start .. offset`, or a whole run; tabs reaching their stops).
 param	width	measures a piece of one run as it is laid out (`run.range.start .. offset`, or a whole run; tabs reaching their stops)
+doc	line_break::linked_patterns	HyphenationPatterns	hyb	The patterns: a minikin `.hyb` file (what AOSP's `mkHybFile.py` makes; `cargo xtask hyphen-patterns`).
 doc	line_break::hyphenation		hyphenate	The points inside `word` where it may break, byte offsets (between 0 and its length, on character boundaries) with what breaking there does; `DontBreak` points are left out or ignored.
 doc	line_break::patterns	PatternHyphenator	hyphenate_word	What breaking `word` before each of its characters does (minikin's Hyphenator::hyphenate): the patterns' points if every letter is in their alphabet (and the word is long enough for the minimums and short enough for minikin), else breaks after its hyphens and soft hyphens; the first character is never a point.
 doc	line_break::hyphenation		hyphenator	The hyphenator of this thread: the one installed, else the system's map.
@@ -441,6 +445,7 @@ doc	paragraph	Paragraph	line_count	How many lines it has.
 doc	paragraph_style	ParagraphStyle	line_height	From a line's baseline to the next's: sp, or em of the paragraph's font size.
 doc	shape	FontMetrics	line_height	A line's height: ascent, descent and leading.
 doc	link	LinkAnnotation	link_interaction_listener	Who is told of clicks.
+doc	line_break::linked_patterns		linked_patterns	The patterns of the program: the linked ones (in the linker's order), then those added; a tag once (the first).
 doc	font::collection		load_font_file	The bytes of a font file, mapped into memory (as fontique maps the system's): None if it can't be read. Any thread may call it.
 doc	bidi		locale_is_rtl	Whether `locale`'s script is written right to left (ICU's ULocale.isRightToLeft, what Android's TextUtils.getLayoutDirectionFromLocale asks): by its script subtag, else by the script its language is likely written in (`ar`, `fa`, `he`, `ur`… right to left; `pa-PK`, `az-IR`, `uz-AF` in Arabic letters too).
 doc	bidi	BidiLine	logical_runs	Its runs in logical order.
@@ -479,7 +484,9 @@ doc	line_break		min_intrinsic_width	The narrowest a paragraph can be laid out wi
 doc	multi_paragraph	MultiParagraphIntrinsics	min_intrinsic_width	The widest piece's min intrinsic width.
 doc	paragraph	Paragraph	min_intrinsic_width	The narrowest it can be without breaking inside a piece between line break opportunities.
 doc	paragraph::intrinsics	ParagraphIntrinsics	min_intrinsic_width	The narrowest it can be laid out without breaking inside its pieces (Compose's minIntrinsicWidth, Android's LayoutIntrinsics): of the ten longest stretches between line break opportunities (by UTF-16 length, as Java's strings count), the widest as laid out on its own — its trailing whitespace and first line indent included.
+doc	line_break::linked_patterns	HyphenationPatterns	min_prefix	The fewest characters a hyphenated word keeps before its first point.
 doc	line_break::patterns	PatternHyphenator	min_prefix	The fewest characters a hyphenated word keeps before its first point.
+doc	line_break::linked_patterns	HyphenationPatterns	min_suffix	The fewest characters a hyphenated word keeps after its last point.
 doc	line_break::patterns	PatternHyphenator	min_suffix	The fewest characters a hyphenated word keeps after its last point.
 doc	bidi		mirrored_char	The character `c` is drawn as in right-to-left text (Unicode's Bidi_Mirroring_Glyph: `)` for `(`, `»` for `«`), if it has one. Shapers mirror right-to-left runs themselves (HarfBuzz's `rtlm`); this is for what draws characters without one.
 doc	annotated_string	Range	moved	The same item and tag on another range.
@@ -617,6 +624,7 @@ doc	font::collection	FontCollection	system	A collection of the system's fonts (a
 doc	font::resolver_impl	FontFamilyResolverImpl	system	The thread's resolver over the system's fonts (fontconfig's on Linux, through fontique; scanned when text is first resolved), or only `KOMPOZ_FONTS`' (`FontCollection.ofEnvironment`): what a host lays text out with unless told otherwise (Compose's `createFontFamilyResolver(context)`).
 doc	line_break::hyphenator_map	HyphenatorMap	system	The map `Hyphens.Auto` hyphenates with unless a thread installs another hyphenator (`setHyphenator`).
 doc	font::variation	FontVariationSetting	tag	The axis' tag as bytes.
+doc	line_break::linked_patterns	HyphenationPatterns	tag	The language's tag as the table has it, in lower case (`en-us`, `de-1996`, `tr`, `und-ethi`).
 doc	font::feature	FontFeature	tag_str	The tag as text.
 doc	annotated_string	Range	tagged	Tagged.
 doc	style	BaselineShift	take_or_else	This, or `block`'s where unspecified (Compose's takeOrElse).
@@ -682,7 +690,7 @@ doc	annotated_string	AnnotatedStringBuilder	with_tts_annotation	What `block` app
 doc	annotated_string	AnnotatedStringBuilder	with_url_annotation	What `block` appends with a URL annotation (Compose's withAnnotation(urlAnnotation)).
 doc	font::font	Font	with_weight_and_style	The same for another weight and style (its axes as they were).
 doc	line_break::patterns	PatternHyphenator	without_patterns	No patterns: words broken after their hyphens and soft hyphens only (and Catalan's `l·l`), as minikin's hyphenators of Catalan and Polish and its hyphenator of languages it has no patterns for.
-doc	line_break::hyphenator_map	HyphenatorMap	without_platform_patterns	Android's table without the platform's patterns: only what is added has patterns.
+doc	line_break::hyphenator_map	HyphenatorMap	without_platform_patterns	Android's table without the platform's patterns: only what is added (and what the program carries) has patterns.
 doc	word_boundary		word_boundary	The word around `offset` in `text` (Compose's getWordBoundary); see `WordIterator`.
 doc	word_boundary	WordIterator	word_boundary	The word at `offset` (Compose's Paragraph.getWordBoundary): its start and end, a collapsed range at `offset` in spaces.
 doc	segment		word_breaks	The word boundaries of `text` (UAX #29, with dictionaries and models for Thai, Lao, Khmer, Burmese and Chinese and Japanese words), tailored for `locale`: 0, each boundary, the length.
@@ -757,8 +765,9 @@ type	line_break::hyphenation	EndHyphenEdit	What a line ending at a hyphenation p
 type	line_break::hyphenation	HyphenationType	What breaking a word at one of its points does (minikin's HyphenationType).
 type	line_break::hyphenation	Hyphenator	Finds where words may be hyphenated (minikin's Hyphenator): what `Hyphens.Auto` breaks words with. Line breaking asks it for each word (its leading opening punctuation and quotes and its trailing spaces and punctuation left out, as minikin's WordBreaker does; words in email addresses and URLs, and words over 45 characters, aren't hyphenated) and tries its points when the word doesn't fit.
 type	line_break::hyphenation	StartHyphenEdit	What a line starting at a hyphenation point gets at its start (minikin's StartHyphenEdit).
-type	line_break::hyphenator_map	HyphenatorMap	The hyphenation of each locale (minikin's HyphenatorMap): what the app added, then Android's table of languages and aliases with the platform's patterns; a locale is looked up by its tag from the most specific down to its language, then its script (`und-Deva`), and gets a hyphenator without patterns where none is found.
+type	line_break::hyphenator_map	HyphenatorMap	The hyphenation of each locale (minikin's HyphenatorMap): what the app added, then Android's table of languages and aliases with the patterns the program carries (stage 20) or else the platform's; a locale is looked up by its tag from the most specific down to its language, then its script (`und-Deva`), and gets a hyphenator without patterns where none is found.
 type	line_break::hyphenator_map	SharedHyphenator	A hyphenator the map may share between threads.
+type	line_break::linked_patterns	HyphenationPatterns	One language's patterns as a program carries them: what `hyphenationPatterns` registers.
 type	line_break::opportunities	BreakOpportunity	A place a line may, or must, break: before the character at `offset` (the text's length for its end).
 type	line_break::patterns	HyphenationLocale	Languages whose hyphenation minikin treats apart (minikin's HyphenationLocale): Catalan's `l·l` broken as `l-` `l`, a hard hyphen repeated on the next line in Polish, Slovenian and Portuguese.
 type	line_break::patterns	PatternError	Why pattern data couldn't be read.

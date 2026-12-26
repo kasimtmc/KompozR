@@ -569,6 +569,8 @@ item	addLink	add_link	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	
 param	link	link	LinkAnnotation	none		0
 param	start	start	usize	none		0
 param	end	end	usize	none		0
+item	addPatterns	add_patterns	Function	line_break::linked_patterns			None	()	
+param	patterns	patterns	&'static HyphenationPatterns	none		0
 item	addStringAnnotation	add_string_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
 param	tag	tag	impl Into<String>	none		0
 param	annotation	annotation	impl Into<String>	none		0
@@ -588,6 +590,7 @@ param	start	start	usize	none		0
 param	end	end	usize	none		0
 field	advance	advance	font::platform	PlatformGlyphMetrics	f32
 field	advance	advance	shape	ShapedRun	f32
+field	aliases	aliases	line_break::linked_patterns	HyphenationPatterns	&'static [&'static str]
 field	alignment	alignment	style::line_height_style	LineHeightStyle	LineHeightStyleAlignment
 field	alpha	alpha	bullet	Bullet	f32
 item	alpha	alpha	Property	span_style	SpanStyle		Ref	f32	REACHABLE
@@ -983,6 +986,11 @@ param	min_suffix	minSuffix	usize	none		0
 param	locale	locale	HyphenationLocale	none		0
 item	fromName	from_name	Function	font::family	GenericFontFamily		None	Option<GenericFontFamily>	
 param	name	name	&str	none		0
+item	fromStaticHyb	from_static_hyb	Function	line_break::patterns	PatternHyphenator		None	Result<PatternHyphenator, PatternError>	
+param	data	data	&'static [u8]	none		0
+param	min_prefix	minPrefix	usize	none		0
+param	min_suffix	minSuffix	usize	none		0
+param	locale	locale	HyphenationLocale	none		0
 item	fromTags	from_tags	Function	intl	LocaleList		None	LocaleList	REACHABLE
 param	language_tags	languageTags	&str	none		0
 item	fromTex	from_tex	Function	line_break::patterns	PatternHyphenator		None	Result<PatternHyphenator, PatternError>	
@@ -1233,6 +1241,7 @@ param	offset	offset	usize	none		0
 param	primary	primary	bool	none		0
 param	width	width	impl FnMut(std::ops::Range<usize>) -> f32	none		0	FnMut	1	std::ops::Range<usize>	f32		0	0
 field	hoveredStyle	hovered_style	link	TextLinkStyles	Option<SpanStyle>
+field	hyb	hyb	line_break::linked_patterns	HyphenationPatterns	&'static [u8]
 item	hyphenate	hyphenate	Method	line_break::hyphenation		Hyphenator	Ref	Vec<(usize, HyphenationType)>	
 param	word	word	&str	none		0
 param	locale	locale	&Locale	none		0
@@ -1440,6 +1449,7 @@ item	lineHeightStyle	line_height_style	Property	text_style	TextStyle		Ref	Option
 field	linear	linear	shape	ShapeRequest	bool
 field	linearity	linearity	style	TextMotion	Linearity
 item	linkInteractionListener	link_interaction_listener	Method	link	LinkAnnotation		Ref	Option<&LinkInteractionListener>	REACHABLE
+item	linkedPatterns	linked_patterns	Function	line_break::linked_patterns			None	Vec<&'static HyphenationPatterns>	
 item	loadFontFile	load_font_file	Function	font::collection			None	Option<FontBytes>	
 param	path	path	&Path	none		0
 field	loadingStrategy	loading_strategy	font::font	Font	FontLoadingStrategy
@@ -1545,7 +1555,9 @@ item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraph
 item	minIntrinsicWidth	min_intrinsic_width	Method	multi_paragraph	MultiParagraphIntrinsics		Ref	f32	REACHABLE
 item	minIntrinsicWidth	min_intrinsic_width	Method	paragraph	Paragraph		Ref	f32	REACHABLE
 item	minIntrinsicWidth	min_intrinsic_width	Method	paragraph::intrinsics	ParagraphIntrinsics		Ref	f32	
+field	minPrefix	min_prefix	line_break::linked_patterns	HyphenationPatterns	usize
 item	minPrefix	min_prefix	Method	line_break::patterns	PatternHyphenator		Ref	usize	
+field	minSuffix	min_suffix	line_break::linked_patterns	HyphenationPatterns	usize
 item	minSuffix	min_suffix	Method	line_break::patterns	PatternHyphenator		Ref	usize	
 item	mirroredChar	mirrored_char	Function	bidi			None	Option<char>	REACHABLE
 param	c	c	char	none		0
@@ -1946,6 +1958,7 @@ field	tabStops	tab_stops	line_break	LineBreakParams	TabStops
 field	tag	tag	annotated_string	Range	String
 field	tag	tag	font::feature	FontFeature	[u8; 4]
 item	tag	tag	Method	font::variation	FontVariationSetting		Ref	[u8; 4]	
+field	tag	tag	line_break::linked_patterns	HyphenationPatterns	&'static str
 item	tagStr	tag_str	Method	font::feature	FontFeature		Ref	&str	REACHABLE
 item	tagged	tagged	Function	annotated_string	Range		None	Range<T>	REACHABLE
 param	item	item	T	none		0
@@ -2171,6 +2184,7 @@ deref	FixedState	StateSource
 deref	FontFamilyResolver	KtClassOf
 deref	FontFamilyResolverImpl	FontFamilyResolver
 deref	HarfrustBackend	FontBackend
+deref	HybBytes	[u8]
 deref	HyphenatorMap	Hyphenator
 deref	Locale	Saveable
 deref	LocaleList	Saveable
@@ -2331,6 +2345,7 @@ package	GlyphRun
 package	GlyphSynthesis
 package	HarfrustBackend
 package	HyphenationLocale
+package	HyphenationPatterns
 package	HyphenationType
 package	Hyphenator
 package	HyphenatorMap
@@ -2420,6 +2435,7 @@ package	add
 package	addAlias
 package	addBullet
 package	addLink
+package	addPatterns
 package	addStringAnnotation
 package	addStyle
 package	addTtsAnnotation
@@ -2637,6 +2653,7 @@ package	line
 package	lineCount
 package	lineHeight
 package	linkInteractionListener
+package	linkedPatterns
 package	loadFontFile
 package	localeIsRtl
 package	logicalRuns
@@ -2821,6 +2838,7 @@ outside	FontMatcher	font
 outside	FontRun	shape
 outside	FontRunRequest	shape
 outside	HyphenationLocale	line_break
+outside	HyphenationPatterns	line_break
 outside	HyphenationType	line_break
 outside	Hyphenator	line_break
 outside	Linearity	style
@@ -2846,6 +2864,7 @@ outside	WordBreak	style::line_break
 outside	WordKind	segment
 outside	WordSegment	segment
 outside	ZERO_WIDTH_JOINER	segment
+outside	add_patterns	line_break
 outside	capitalize	intl
 outside	code_point_at	segment
 outside	code_point_before	segment
@@ -2892,6 +2911,7 @@ outside	lerp_text_geometric_transform	style
 outside	lerp_text_indent	style
 outside	letter_spacing_sides	shape
 outside	level_direction	bidi
+outside	linked_patterns	line_break
 outside	load_font_file	font
 outside	locale_is_rtl	bidi
 outside	measure	font::platform

@@ -66,7 +66,26 @@ pub fn Headline(author: String, title: String) {
 
 Bağlantılar (`withLink`, `LinkAnnotation`), satır içi içerik, metni kendiniz çizmek için `TextMeasurer`, kendiliğinden boyutlanan metin ve `SelectionContainer` da vardır.
 
-Madde imli listeler bir AnnotatedString'in paragraflarıdır (`withBulletList`, `withBulletListItem`, bir `Bullet`'ın biçimi, boyutu ve fırçası) ve Android'in çizdiği gibi çizilir. `Hyphens.Auto`, sözcükleri metnin yerel ayarının Knuth–Liang örüntüleriyle, Android'in Minikin'i gibi hecelerinden böler: Android'in kendi örüntüleri, Linux dağıtımlarının kurduğu heceleme sözlükleri (libhyphen'inkiler, `hyphen-*` paketleri), macOS ve iOS'ta CoreFoundation'ınkiler ya da bir uygulamanın verdiği örüntüler (`PatternHyphenator::from_tex`, `HyphenatorMap::system().add`).
+Madde imli listeler bir AnnotatedString'in paragraflarıdır (`withBulletList`, `withBulletListItem`, bir `Bullet`'ın biçimi, boyutu ve fırçası) ve Android'in çizdiği gibi çizilir. `Hyphens.Auto`, sözcükleri metnin yerel ayarının Knuth–Liang örüntüleriyle, Android'in Minikin'i gibi hecelerinden böler (bkz. [Heceleme örüntüleri](#heceleme-örüntüleri)).
+
+## Heceleme örüntüleri
+
+`Hyphens.Auto` (`LineBreak.Paragraph` ya da `Heading` ile), satıra sığmayan bir sözcüğü metnin yerel ayarının Knuth–Liang örüntülerinin verdiği noktalardan, Android'in Minikin'i gibi ve Android'in dil tablosuyla böler: her dilin bir noktadan önce ve sonra bıraktığı en az harf (İngilizcede iki ve üç), takma adları (`en` İngiliz İngilizcesi, `de` 1996 yazımı, `no` Bokmål gibi, bir yazının dilleri o yazının ana dili gibi hecelenir); bir yerel ayar en ayrıntılı etiketinden aşağı doğru aranır. Örüntülerin nereden geldiği, ilk bulunan geçerlidir:
+
+1. **Uygulamanın verdikleri**: `HyphenatorMap::system().add("tr", hyphenator)`; minikin `.hyb` dosyasından (`from_hyb`), TeX örüntülerinden (`from_tex`) ya da bir libhyphen sözlüğünden (`from_libhyphen`) okunan bir `PatternHyphenator`; `add_alias("la", "la-x-classic")` bir dili başka bir dil gibi heceletir.
+2. **`hyphenation-patterns` kütüphanesi** (kompoz-hyphenation-patterns paketi), uygulamada varsa: programın içinde taşınan, her yerde aynı olan 71 dilin örüntüleri — Android'in dilleri Android'in kendi dosyalarından (AOSP'nin `external/hyphenation-patterns`'ı), TeX'in hyph-utf8'indeki diğer diller de lisansları izin veriyorsa: Türkçe, Rusça, İsveççe, Esperanto, İzlandaca, Kazakça, Sırp-Hırvatça (iki yazıda Sırpça ve Boşnakça), Yukarı Sorbca, Oksitanca, Romanşça, Eski ve politonik Yunanca, Pinyin ve dahası. Her dil, etiketiyle adlanan bir özelliktir (`en-us`, `de-1996`, `tr`, …): şemsiyenin `hyphenation-patterns` özelliği hepsini getirir; yalnızca bazılarını taşımak için paketi kendiniz `default-features = false` ve o dillerle ekleyin ve `main.rs`'te bir kez `kompoz::text::link_hyphenation_patterns!(kompoz_hyphenation_patterns);` ile bağlayın. Hepsi birlikte 1,6 MB'tır; dillerin çoğu birkaç kilobayttır (Türkçe 1,1 KB, Fransızca 8 KB, Amerikan İngilizcesi 58 KB, Almanca 118 KB).
+3. **Platformunkiler**: Android'in kendi örüntüleri (`/system/usr/hyphen-data`); Linux'ta ve BSD'lerde kurulu dillerin heceleme sözlükleri (libhyphen'inkiler, `hyphen-*` paketleri); macOS ve iOS'ta CoreFoundation'ın hecelemesi. Windows'ta ve webde hiç yoktur: oralarda yalnızca ilk ikisi heceler.
+
+Hiçbiri olmayan bir yerel ayarda sözcükler yalnızca tirelerinden ve yumuşak tirelerinden sonra bölünür.
+
+```toml
+[dependencies]
+kompoz = { version = "0.4", features = ["material3"] }
+# Yalnızca Türkçe ve Amerikan İngilizcesi (şemsiyenin `hyphenation-patterns` özelliği her dili getirirdi)
+kompoz-hyphenation-patterns = { version = "0.4", default-features = false, features = ["tr", "en-us"] }
+```
+
+**Lisanslar.** Kütüphane yalnızca lisansı KompozR'ınkiyle uyumlu örüntüleri taşır: MIT, BSD, LaTeX Project Public License, Unicode veri lisansı, FSF'nin her şeye izin veren lisansı, Unlicense ve yazarlarının izin veren kendi koşulları. Macarca, Ermenice ve Letonca dışarıda bırakıldı (yalnızca GPL, LGPL ya da MPL), Rumence (lisans belirtilmemiş) ve hyph-utf8'in Fince örüntüleri de (yalnızca dağıtım izni; MIT lisanslı "okul" Fincesi, `fi-x-school`, vardır); Android'in Rusçası (LGPL) ve İsveççesi (MPL) yerine hyph-utf8'inkiler kullanıldı. Katalanca, Android'in hecelediği gibi kuralla hecelenir. Her dilin bildirimi paketin `THIRD-PARTY-NOTICES.txt` dosyasındadır: örüntüleri dağıtan bir uygulama bu dosyayı diğer bildirimleriyle birlikte dağıtır. `cargo xtask hyphen-patterns` veriyi örüntülerin kaynaklarından, AOSP'nin Android'inkini yaptığı gibi üretir (`--check` yeniden üretip karşılaştırır).
 
 ## Akıcı değişen metin
 

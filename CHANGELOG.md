@@ -57,6 +57,27 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   build, the page's files, libraries.js, the threaded decoding module) is gone; the tool's threaded module now has
   the codec libraries the app links, as the xtask's had. CI's web job installs the pinned tool before them.
 
+### Hyphenation patterns: a KompozR library (stage 20)
+
+- `kompoz-hyphenation-patterns` (the umbrella's feature `hyphenation-patterns`; not built unless an app adds it):
+  71 languages' hyphenation patterns carried in the program, so `Hyphens.Auto` hyphenates the same on every platform,
+  Windows and the web too. Android's languages are the files Android ships (AOSP's `external/hyphenation-patterns`)
+  with Android's fewest letters before and after a point; Russian and Swedish (whose Android files are LGPL and MPL)
+  and the other languages of hyph-utf8 whose licences are permissive — Turkish, Esperanto, Icelandic, Kazakh,
+  Serbo-Croatian (Serbian, Bosnian), Upper Sorbian, Occitan, Romansh, Ancient and polytonic Greek, Pinyin and more —
+  are hyph-utf8's. Nothing under the GPL, the LGPL or the MPL alone: Hungarian, Armenian, Latvian and Romanian are
+  left out. Each language is a feature named by its tag (`all`, the default, every one); the data is 1.6 MB in all,
+  most languages a few kilobytes. The patterns' notices are in the crate's `THIRD-PARTY-NOTICES.txt`.
+- The libraries' patterns are found by `HyphenatorMap` through a linked section (`hyphenation_patterns!`,
+  `link_hyphenation_patterns!`, `add_patterns` where there is none): after what the app adds, before the platform's;
+  their aliases (`sr` → Serbo-Croatian in Cyrillic, `sr-Latn` and `bs` → in Latin, `ku` → Kurmanji) beside Android's.
+  `PatternHyphenator::from_static_hyb` reads a `.hyb` the program carries without copying it.
+- `cargo xtask hyphen-patterns [--check]` makes the `.hyb` files as AOSP's `mk_hyb_file.py` makes Android's (a port:
+  the same trie, packing, alphabet and pattern tables), reads each back and compares it with its patterns, and writes
+  the crate's languages, features and notices; `--import` copies the sources from AOSP and hyph-utf8.
+- `HyphenatorMap`'s table is Android 16's: Greek, Dutch, Polish, Russian and Ukrainian hyphenate with patterns (Polish
+  no longer by rule alone), the Indic languages keep two letters on each side.
+
 ### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
 
 - `Hyphens.Auto` hyphenates, as Android's Minikin does: its Knuth–Liang `Hyphenator` (`PatternHyphenator`, minimum
@@ -64,8 +85,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   hyphens) and `HyphenatorMap` with Android's languages and aliases (a locale's language, script, region and their
   fallbacks). The patterns are the platform's: Android's `.hyb` files, the libhyphen dictionaries Linux
   distributions install (UTF-8 and ISO 8859 ones), CoreFoundation's hyphenation on macOS and iOS; an app can add
-  TeX patterns (`PatternHyphenator::from_tex`) or libhyphen ones for any language. KompozR bundles no pattern data:
-  Windows and the web hyphenate only with patterns an app gives.
+  TeX patterns (`PatternHyphenator::from_tex`) or libhyphen ones for any language, or carry the `hyphenation-patterns`
+  library's (below).
 - Bulleted lists in an AnnotatedString (Compose's `Bullet`, `withBulletList`, `withBulletListItem`, `addBullet`,
   `pushBullet`), nested lists indented by both indentations, drawn as Android's CustomBulletSpan (a shape, size,
   padding, brush, alpha and draw style); `fromHtml`'s `<ul>`/`<li>` are bullets.

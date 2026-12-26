@@ -315,9 +315,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   has them; on Windows and macOS this has not been compared with Compose Multiplatform.
 - A pen's tilt, rotation and a touch's contact size are not passed on on any platform (Compose carries pressure
   only).
-- `Hyphens.Auto` hyphenates with the platform's patterns: none on Windows and the web, and on Linux only the languages
-  whose hyphenation dictionaries (`hyphen-*` packages) are installed, unless the app gives patterns; KompozR bundles no
-  pattern data.
+- The `hyphenation-patterns` library has no Hungarian, Armenian or Latvian patterns (their licences are GPL, LGPL or
+  MPL only), no Romanian (no licence given) and no Finnish but hyph-utf8's "school" Finnish (`fi-x-school`); where the
+  platform has none either (Windows, the web, Linux without their `hyphen-*` dictionaries) those languages are
+  hyphenated only by patterns the app gives. Its Russian and Swedish are hyph-utf8's, not Android's (LGPL and MPL),
+  so a few words break otherwise than on Android.
 
 ## Runtime
 

@@ -117,7 +117,19 @@ impl PatternHyphenator {
         min_suffix: usize,
         locale: HyphenationLocale,
     ) -> Result<PatternHyphenator, PatternError> {
-        let hyb = Hyb::new(data.into())?;
+        let hyb = Hyb::new(HybBytes::Shared(data.into()))?;
+        Ok(PatternHyphenator { patterns: Some(Patterns::Hyb(Arc::new(hyb))), min_prefix, min_suffix, locale })
+    }
+
+    /// (stage 20) From a minikin `.hyb` file the program carries (`include_bytes!`: what kompoz-hyphenation-patterns
+    /// embeds), read where it is, not copied.
+    pub fn from_static_hyb(
+        data: &'static [u8],
+        min_prefix: usize,
+        min_suffix: usize,
+        locale: HyphenationLocale,
+    ) -> Result<PatternHyphenator, PatternError> {
+        let hyb = Hyb::new(HybBytes::Static(data))?;
         Ok(PatternHyphenator { patterns: Some(Patterns::Hyb(Arc::new(hyb))), min_prefix, min_suffix, locale })
     }
 
@@ -551,16 +563,32 @@ fn exception_pattern(word: &str) -> String {
 
 /// A `.hyb` file (minikin's Header, AlphabetTable0/1, Trie and Pattern tables, little-endian u32s).
 struct Hyb {
-    data: Arc<[u8]>,
+    data: HybBytes,
     alphabet: usize,
     trie: usize,
     pattern: usize,
 }
 
+/// A `.hyb` file's bytes: read from a file (shared), or carried by the program.
+enum HybBytes {
+    Shared(Arc<[u8]>),
+    Static(&'static [u8]),
+}
+
+impl std::ops::Deref for HybBytes {
+    type Target = [u8];
+    fn deref(&self) -> &[u8] {
+        match self {
+            HybBytes::Shared(data) => data,
+            HybBytes::Static(data) => data,
+        }
+    }
+}
+
 const HYB_MAGIC: u32 = 0x62ad_7968;
 
 impl Hyb {
-    fn new(data: Arc<[u8]>) -> Result<Hyb, PatternError> {
+    fn new(data: HybBytes) -> Result<Hyb, PatternError> {
         let bad = |why: &str| PatternError::BadHyb(why.to_string());
         let u32_at = |at: usize| -> Result<u32, PatternError> {
             data.get(at..at + 4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).ok_or_else(|| bad("too short"))

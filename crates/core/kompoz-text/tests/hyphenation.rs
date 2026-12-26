@@ -143,7 +143,7 @@ fn words_the_patterns_cant_take_break_after_hyphens() {
 }
 
 /// Android's table: a locale's tag from the most specific down; English to American or British English, German
-/// to its 1996 orthography; Catalan and Polish by rules; a locale of no table language without patterns.
+/// to its 1996 orthography; Catalan by rules; a locale of no table language without patterns.
 #[test]
 fn locales_find_their_hyphenation_as_android_s() {
     let map = HyphenatorMap::without_platform_patterns();
@@ -156,6 +156,8 @@ fn locales_find_their_hyphenation_as_android_s() {
     assert_eq!(shown(&map, "hyphenation", "en-AU"), "hy-phenation");
     assert_eq!(shown(&map, "hyphenation", "en"), "hy-phenation");
     assert_eq!(shown(&map, "hyphenation", "tr"), "hyphenation");
+    // (Polish has patterns since Android 16: a word with a hyphen is broken after it, the hyphen repeated)
+    map.add("pl", Arc::new(PatternHyphenator::from_tex("a1b", "", None, 2, 2, HyphenationLocale::Polish).unwrap()));
     assert_eq!(shown(&map, "biało-czerwony", "pl-PL"), "biało--czerwony");
     assert_eq!(
         map.hyphenate("biało-czerwony", &Locale::new("pl-PL"))[0].1,

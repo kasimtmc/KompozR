@@ -30,6 +30,7 @@ crate	kompoz-gpu	0.4.0	core	-	-
 crate	kompoz-gpu-gles	0.4.0	library	gles	0.4.0
 crate	kompoz-graphics	0.4.0	core	-	-
 crate	kompoz-haptics	0.4.0	library	haptics	0.4.0
+crate	kompoz-hyphenation-patterns	0.4.0	library	hyphenation-patterns	0.4.0
 crate	kompoz-jewel	0.4.0	library	jewel	0.4.0
 crate	kompoz-kotlin	0.4.0	core	-	-
 crate	kompoz-kotlin-macro	0.4.0	core	-	-

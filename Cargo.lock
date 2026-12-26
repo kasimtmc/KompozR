@@ -635,6 +635,7 @@ dependencies = [
  "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-haptics",
+ "kompoz-hyphenation-patterns",
  "kompoz-jewel",
  "kompoz-kotlin-macro",
  "kompoz-kotstep",
@@ -1030,6 +1031,13 @@ dependencies = [
  "kompoz-test-runner",
  "kompoz-ui",
  "objc2-app-kit",
+]
+
+[[package]]
+name = "kompoz-hyphenation-patterns"
+version = "0.4.0"
+dependencies = [
+ "kompoz-text",
 ]
 
 [[package]]
@@ -1973,6 +1981,7 @@ dependencies = [
  "icu_segmenter",
  "kompoz-coroutines",
  "kompoz-graphics",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "objc2-core-foundation",
  "read-fonts 0.47.0",

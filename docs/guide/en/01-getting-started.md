@@ -85,6 +85,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `file-icons` | A file type (`FileType`) of a MIME type, a name or a file's bytes, and its Material icon | enables `mime`, `icons`; each `icons-<theme>` adds that theme's icons |
 | `textviewer` | A huge text or code file viewed: read in pieces, line numbers, syntax colors, search | enables `material3` |
 | `pdf` | PDF pages rendered: Android's `PdfRenderer` API, PDFium or Poppler loaded at run time on the desktops | |
+| `hyphenation-patterns` | Hyphenation patterns for `Hyphens.Auto`: Android's languages and hyph-utf8's permissively licensed others, the same on every platform (each language a feature of crate kompoz-hyphenation-patterns) | |
 | `preview` | Previews (`#[preview]`, `@Preview`) | |
 | `video` | Video frames and their drawing | |
 | `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |

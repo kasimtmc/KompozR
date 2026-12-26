@@ -51,6 +51,7 @@ tested	kompoz-gpu-gles	0.4.0	0.4.0
 tested	kompoz-haptics	0.3.0	0.3.0
 tested	kompoz-haptics	0.3.0	0.4.0
 tested	kompoz-haptics	0.4.0	0.4.0
+tested	kompoz-hyphenation-patterns	0.4.0	0.4.0
 tested	kompoz-jewel	0.3.0	0.3.0
 tested	kompoz-jewel	0.3.0	0.4.0
 tested	kompoz-jewel	0.4.0	0.4.0
