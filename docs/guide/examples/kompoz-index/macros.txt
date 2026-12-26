@@ -31,6 +31,7 @@ guide-examples/resources kompozable FileRow rrr docs/guide/examples/rs/resources
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs
+guide-examples/platform kompozable GlassPanel r docs/guide/examples/rs/platform/backdrop.rs
 guide-examples/text_input kompozable Headline rr docs/guide/examples/rs/text_input/styled.rs
 guide-examples/platform kompozable Heart - docs/guide/examples/rs/platform/haptics.rs
 guide-examples/platform kompozable Inbox r docs/guide/examples/rs/platform/desktop_services.rs

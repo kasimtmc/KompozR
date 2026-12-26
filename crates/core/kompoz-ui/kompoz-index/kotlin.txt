@@ -8772,7 +8772,6 @@ outside	LocalInspectionMode	platform
 outside	LocalPinnableContainer	layout
 outside	LocalStrings	strings
 outside	LocalUiMediaScope	media_query
-outside	LocalWindowBackdrop	window::backdrop
 outside	LocalWindowBehavior	window
 outside	LocalWindowRegistry	window::application
 outside	MIMETYPE_IMAGE_PNG	clipboard
@@ -8933,9 +8932,6 @@ outside	VerticalRuler	layout
 outside	ViewConfiguration	platform
 outside	ViewingDistance	media_query
 outside	WheelScrollAmount	platform
-outside	WindowBackdrop	window::backdrop
-outside	WindowBackdropInfo	window::backdrop
-outside	WindowBackdropMaterial	window::backdrop
 outside	WindowBehavior	window
 outside	WindowContent	window::application
 outside	WindowControlNode	activity_window
@@ -9142,6 +9138,7 @@ module	LocalTextToolbar	platform
 module	LocalUriHandler	platform
 module	LocalViewConfiguration	platform
 module	LocalWallpaperTonalPalette	platform
+module	LocalWindowBackdrop	window::backdrop
 module	LocalWindowFullscreen	window::fullscreen
 module	LocalWindowInfo	platform
 module	LookaheadScope	layout
@@ -9204,6 +9201,9 @@ module	TransformOrigin	layout
 module	UserDirectory	user_dirs
 module	VectorPainter	draw::painter
 module	VerticalAlignment	alignment
+module	WindowBackdrop	window::backdrop
+module	WindowBackdropInfo	window::backdrop
+module	WindowBackdropMaterial	window::backdrop
 module	WindowFullscreen	window::fullscreen
 module	WindowManagerLayoutParams	activity_window
 module	WindowPlacement	window::application
