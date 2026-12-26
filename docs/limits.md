@@ -42,6 +42,9 @@ does; a difference that isn't listed is a bug worth reporting.
 - The clipboard doesn't answer the `MULTIPLE` and `TIMESTAMP` targets.
 - Opening the X input method switches the process's locale for a moment (as SDL does), which is unsafe if
   another thread reads the locale at that time.
+- (stage 20) A touchpad's tap-to-click double tap under Xorg may be a click: Xorg's libinput driver stamps events as
+  it posts them, so the first tap's release, held back by libinput, has the next press's time, under Compose's 40 ms
+  double tap minimum time. On Wayland the compositor's times are the taps' own and it is a double click.
 
 ## Windows
 
@@ -86,6 +89,8 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
 - On CI some window-state steps (minimize, full screen, activation) may be skipped by the virtual Mac; those steps
   then prove nothing.
 - A pen's tilt is read but not passed on (pointer events carry pressure only, as Compose's).
+- (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
+  change of it, so a change in System Settings reaches an open window with its next metrics change.
 
 ## Android
 

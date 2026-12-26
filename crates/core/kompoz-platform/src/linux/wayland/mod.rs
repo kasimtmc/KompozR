@@ -788,6 +788,8 @@ pub struct WaylandPlatform {
     wheel: Wheel,
     pinch: Pinch,
     touches: BTreeMap<i32, (f64, f64)>,
+    /// (stage 20) The compositor's times of the pointer's and the fingers' events on the platform's clock.
+    event_clock: crate::linux::event_time::EventClock,
     /// What is dragged over the window (an offer) and where; whether it is the app's own drag coming back.
     drag: Option<ObjectId>,
     drag_x: f64,
@@ -867,6 +869,7 @@ impl WaylandPlatform {
             wheel: Wheel::default(),
             pinch: Pinch::default(),
             touches: BTreeMap::new(),
+            event_clock: Default::default(),
             drag: None,
             drag_x: 0.0,
             drag_y: 0.0,
@@ -1708,6 +1711,12 @@ impl Platform for WaylandPlatform {
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         self.desktop.handled(self.win.id, host, event);
         self.start_outgoing_drag(); // (one the host asked for as it handled the event)
+    }
+
+    /// (stage 20) The mouse's settings (the desktop's: kdeglobals', GSettings' through the portal) as the view
+    /// configuration at the host's density.
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        host.set_view_configuration(self.desktop.view_configuration(host.density().density));
     }
 
     fn take_drop_entry(&mut self) -> Option<ClipEntry> {

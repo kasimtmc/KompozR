@@ -47,6 +47,7 @@ use self::keyboard::X11Keyboard;
 use self::selection::{Clipboard, IncrReader, part_size};
 use super::desktop::{DesktopServices, open_uri};
 use super::event_loop::{EventLoop, Waker};
+use super::pointer_settings;
 use super::sys::{self, PollFd};
 use crate::app::{
     AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, MouseButton, Platform, TrayImage,
@@ -266,6 +267,8 @@ atoms! {
     INCR = c"INCR",
     TEXT = c"TEXT",
     RESOURCE_MANAGER = c"RESOURCE_MANAGER",
+    MANAGER = c"MANAGER",
+    _XSETTINGS_SETTINGS = c"_XSETTINGS_SETTINGS",
     KOMPOZ_SELECTION = c"KOMPOZ_SELECTION",
     XdndAware = c"XdndAware",
     XdndEnter = c"XdndEnter",
@@ -1002,6 +1005,9 @@ pub struct X11Platform {
     /// A drag of the app's own out to other apps.
     outgoing: Option<OutgoingDrag>,
     desktop: DesktopServices,
+    /// (stage 20) The XSETTINGS manager's selection (`_XSETTINGS_S<screen>`) and its owner followed (none: none).
+    xsettings_selection: Atom,
+    xsettings_owner: Window,
 }
 
 impl X11Platform {
@@ -1014,7 +1020,9 @@ impl X11Platform {
         let display = Rc::new(Display::open()?);
         let atoms = Atoms::intern(&display);
         let root = display.root();
-        display.select_input(root, ffi::PROPERTY_CHANGE_MASK); // (the desktop's resources: Xft.dpi)
+        // (the desktop's resources: Xft.dpi; an XSETTINGS manager's coming: its MANAGER message)
+        display.select_input(root, ffi::PROPERTY_CHANGE_MASK | ffi::STRUCTURE_NOTIFY_MASK);
+        let xsettings_selection = display.intern_atom(&format!("_XSETTINGS_S{}", display.screen()));
         display.xi_select_events(root, ffi::XI_ALL_DEVICES, &[ffi::XI_HIERARCHY_CHANGED]);
         let input = Input::new(Devices::new(&display.xi_devices()));
         display.set_detectable_auto_repeat(); // (a held key's repeats come as presses alone)
@@ -1066,8 +1074,11 @@ impl X11Platform {
             pointer: None,
             outgoing: None,
             desktop: DesktopServices::new(),
+            xsettings_selection,
+            xsettings_owner: NONE,
         };
         platform.dpi_scale = platform.desktop_scale();
+        platform.follow_xsettings();
         Ok(platform)
     }
 
@@ -1173,6 +1184,29 @@ impl X11Platform {
     fn desktop_scale(&self) -> f64 {
         let resources = self.display().property(self.display().root(), self.shared.atoms.RESOURCE_MANAGER, false);
         metrics::xft_dpi_scale(&resources.map(|p| String::from_utf8_lossy(&p.bytes).into_owned()).unwrap_or_default())
+    }
+
+    /// (stage 20) The XSETTINGS manager (its selection's owner) followed — its settings' changes, its going — and
+    /// its mouse settings told to the desktop's services: whether they changed.
+    fn follow_xsettings(&mut self) -> bool {
+        let d = self.shared.display.clone();
+        let owner = d.selection_owner(self.xsettings_selection);
+        if owner != self.xsettings_owner {
+            self.xsettings_owner = owner;
+            if owner != NONE {
+                d.select_input(owner, ffi::STRUCTURE_NOTIFY_MASK | ffi::PROPERTY_CHANGE_MASK);
+            }
+        }
+        self.read_xsettings()
+    }
+
+    /// The XSETTINGS manager's settings read again: whether its mouse settings changed.
+    fn read_xsettings(&mut self) -> bool {
+        let read = (self.xsettings_owner != NONE)
+            .then(|| self.display().property(self.xsettings_owner, self.shared.atoms._XSETTINGS_SETTINGS, false))
+            .flatten()
+            .and_then(|p| pointer_settings::parse_xsettings(&p.bytes));
+        self.desktop.set_xsettings(read)
     }
 
     // ---- The loop ----
@@ -1333,13 +1367,31 @@ impl X11Platform {
                         self.dpi_scale = s;
                         self.routed.push_back((Route::All, Event::MetricsChanged));
                     }
+                } else if window == self.xsettings_owner && window != NONE && atom == a._XSETTINGS_SETTINGS {
+                    if self.read_xsettings() {
+                        self.routed.push_back((Route::All, Event::MetricsChanged));
+                    }
                 } else if window == self.window() && atom == a._NET_WM_STATE {
                     self.wm_state_changed();
                 } else if state == ffi::PROPERTY_DELETE && !self.send_next_drag_part(window, atom) {
                     self.shared.send_next_part(window, atom);
                 }
             }
+            Decoded::ClientMessage { message_type, data, .. }
+                if message_type == a.MANAGER && data[1] as Atom == self.xsettings_selection =>
+            {
+                // (an XSETTINGS manager took the selection)
+                if self.follow_xsettings() {
+                    self.routed.push_back((Route::All, Event::MetricsChanged));
+                }
+            }
             Decoded::ClientMessage { message_type, data, .. } => self.message(message_type, data),
+            Decoded::Destroy { window } if window == self.xsettings_owner && window != NONE => {
+                self.xsettings_owner = NONE;
+                if self.follow_xsettings() {
+                    self.routed.push_back((Route::All, Event::MetricsChanged));
+                }
+            }
             Decoded::SelectionRequest { requestor, selection, target, property, time } => {
                 if selection == a.XdndSelection && self.answer_drag_selection(requestor, target, property, time) {
                     return;
@@ -1351,7 +1403,7 @@ impl X11Platform {
                     self.shared.clipboard.borrow_mut().owned = false;
                 }
             }
-            Decoded::SelectionNotify { .. } | Decoded::Other => {}
+            Decoded::SelectionNotify { .. } | Decoded::Destroy { .. } | Decoded::Other => {}
         }
     }
 
@@ -2023,6 +2075,12 @@ impl Platform for X11Platform {
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         self.desktop.handled(self.win.id, host, event);
         self.start_outgoing_drag(); // (one the host asked for as it handled the event)
+    }
+
+    /// (stage 20) The mouse's settings (the desktop's: XSETTINGS', kdeglobals', GSettings') as the view
+    /// configuration at the host's density.
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        host.set_view_configuration(self.desktop.view_configuration(host.density().density));
     }
 
     /// The drop's finish sent to its source: taken (with the action the window took it with) or refused.

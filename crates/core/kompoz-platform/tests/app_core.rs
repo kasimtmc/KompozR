@@ -34,7 +34,7 @@ use kompoz_ui::clipboard_watch::ClipboardChangedEffect;
 use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget};
 use kompoz_ui::input::*;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState};
+use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState, ViewConfiguration};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowPlacement};
@@ -90,6 +90,9 @@ struct TestPlatform {
     /// closed), in order.
     presenting: Option<PresentThread>,
     presents: Log,
+    /// (stage 20) The system's double click time it sets as the view configuration's double tap timeout (none:
+    /// Compose's).
+    double_click_ms: Option<u64>,
 }
 
 /// A picture-in-picture window as the test's log has it.
@@ -121,6 +124,7 @@ impl TestPlatform {
             system_clipboard: false,
             presenting: None,
             presents: new_log(),
+            double_click_ms: None,
         }
     }
 }
@@ -228,6 +232,12 @@ impl Platform for TestPlatform {
     }
     fn composed(&mut self, host: &KompozHost, redraw: bool, frame_time: i64) {
         self.inner.composed(host, redraw, frame_time);
+    }
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        if let Some(ms) = self.double_click_ms {
+            let double_tap_timeout = std::time::Duration::from_millis(ms);
+            host.set_view_configuration(ViewConfiguration { double_tap_timeout, ..ViewConfiguration::default() });
+        }
     }
 }
 
@@ -1456,6 +1466,51 @@ fn a_scripts_mouse_holds_its_modifiers() {
     );
 }
 
+#[kompozable]
+fn DoubleClickable(log: Log) {
+    let (single, double) = (log.clone(), log.clone());
+    Box(
+        modifier = Modifier.fill_max_size().background(Color::White).combined_clickable(
+            on_double_click = Some(Rc::new(move || push(&double, "double"))),
+            on_click = move || push(&single, "click"),
+        ),
+        content = || {},
+    );
+}
+
+/// The double clicks a script's clicks on a double-clickable make: the log of clicks and double clicks.
+fn double_clicks(script: &str, double_click_ms: Option<u64>) -> Vec<String> {
+    let log = new_log();
+    let l = log.clone();
+    let content = kompozable_lambda!(move || DoubleClickable(l.clone()));
+    let mut platform = TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]);
+    platform.double_click_ms = double_click_ms;
+    let mut core = started(platform, 200.0, 200.0, content);
+    run(&mut core);
+    drop(core);
+    taken(&log)
+}
+
+/// (stage 20) A double-clickable's single click in a script: after the double tap's timeout a click, in virtual time
+/// and in real time (`realtime`); in real time two clicks a sleep apart are as far apart on the gestures' clock
+/// (each command at the time it runs — one in `realtime`'s own step too —, not at the last frame's: the first was
+/// at the virtual clock's time, seconds before the second, its timeout run out as the clock jumped); two clicks
+/// 350 ms apart a double click where the system's double click time (the view configuration the platform sets) is
+/// longer than that, Compose's 300 ms not.
+fn a_scripts_clicks_on_a_double_clickable() {
+    assert_eq!(double_clicks("wait 3;click 70 70;wait 30;quit", None), ["click"], "virtual time");
+    assert_eq!(double_clicks("wait 3;realtime;click 70 70;wait 40;quit", None), ["click"], "real time");
+    assert_eq!(double_clicks("wait 3;realtime;click 70 70;sleep 600;quit", None), ["click"], "real time, idle");
+    let script = "wait 3;realtime;click 70 70;sleep 100;click 70 70;sleep 600;quit";
+    assert_eq!(double_clicks(script, None), ["double"], "real time, 100 ms apart");
+    let script = "wait 3;realtime;click 70 70;sleep 500;click 70 70;sleep 600;quit";
+    assert_eq!(double_clicks(script, None), ["click", "click"], "real time, 500 ms apart");
+    // 350 ms apart (21 frames of 16.7 ms): Compose's 300 ms timeout passed, the system's 400 not.
+    let script = "wait 3;click 70 70;wait 21;click 70 70;wait 40;quit";
+    assert_eq!(double_clicks(script, None), ["click", "click"], "Compose's 300 ms");
+    assert_eq!(double_clicks(script, Some(400)), ["double"], "the system's 400 ms");
+}
+
 /// (stage 20) A script fills the clipboard as another app would (`clipfiles`, `cliptext`, `cliphtml`, `clipclear`):
 /// the content reads what a file manager's copy, a text's, a page's would leave, and is told each change while it
 /// follows the clipboard; on a platform whose clipboard is the system's each is an error in the log and nothing is
@@ -1676,6 +1731,7 @@ fn main() {
         ("a_scripts_click_changes_the_shot", a_scripts_click_changes_the_shot),
         ("a_resize_gives_the_window_its_size", a_resize_gives_the_window_its_size),
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
+        ("a_scripts_clicks_on_a_double_clickable", a_scripts_clicks_on_a_double_clickable),
         (
             "a_scripts_select_all_then_typing_replaces_a_fields_text",
             a_scripts_select_all_then_typing_replaces_a_fields_text,

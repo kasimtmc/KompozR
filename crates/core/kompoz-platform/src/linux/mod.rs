@@ -10,8 +10,10 @@ pub mod atspi;
 pub mod dbusmenu;
 pub mod desktop;
 pub mod event_loop;
+pub(crate) mod event_time;
 pub mod global_menu;
 pub mod media;
+pub mod pointer_settings;
 pub mod portal;
 pub mod shell;
 pub use crate::transfer; // (shared with Windows: the crate's own)

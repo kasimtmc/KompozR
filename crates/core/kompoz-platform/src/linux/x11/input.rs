@@ -8,6 +8,7 @@ use super::ffi::{
     XI_SLAVE_POINTER, XI_TOUCH_BEGIN, XI_TOUCH_END, XiDevice, XiEvent,
 };
 use crate::app::{Event, HeldButtons, MouseButton};
+use crate::linux::event_time::EventClock;
 use kompoz_ui::input::KeyModifiers;
 use std::collections::HashMap;
 
@@ -100,11 +101,13 @@ pub struct Input {
     pub devices: Devices,
     pinch_scale: f64,
     held: HeldButtons,
+    /// (stage 20) The X server's times of the events on the platform's clock.
+    clock: EventClock,
 }
 
 impl Input {
     pub fn new(devices: Devices) -> Input {
-        Input { devices, pinch_scale: 1.0, held: HeldButtons::default() }
+        Input { devices, pinch_scale: 1.0, held: HeldButtons::default(), clock: EventClock::default() }
     }
 
     /// The press let go as far as the app knows, the platform telling its release itself (the window manager's
@@ -113,9 +116,15 @@ impl Input {
         self.held.let_go()
     }
 
-    /// The events `e` is (at `now` on the platform's clock); for a hierarchy change, the devices are asked again by
-    /// the caller (`devices_changed`) and [`Event::DevicesChanged`] follows.
+    /// The events `e` is (read at `now` on the platform's clock; each at the X server's time for it there, as
+    /// [`EventClock`] places it); for a hierarchy change, the devices are asked again by the caller
+    /// (`devices_changed`) and [`Event::DevicesChanged`] follows.
     pub fn events(&mut self, e: &XiEvent, now: i64) -> Vec<Event> {
+        let now = match e {
+            XiEvent::Device(d) => self.clock.stamped(d.time as u32, now),
+            &XiEvent::Crossing { time, .. } => self.clock.stamped(time as u32, now),
+            _ => self.clock.latest(now),
+        };
         match e {
             XiEvent::Hierarchy | XiEvent::Other => Vec::new(),
             &XiEvent::Pinch { evtype, x, y, scale, delta_angle, .. } => {
@@ -306,6 +315,22 @@ mod tests {
         assert!(input.events(&device(XI_BUTTON_RELEASE, 4, 0, vec![]), 1).is_empty());
         assert!(press(&mut input, 4, XI_POINTER_EMULATED).is_empty());
         assert!(press(&mut input, 1, XI_POINTER_EMULATED).is_empty());
+        // (stage 20) Each at the server's time for it, its spacing kept however late it was read: a touchpad's tap
+        // released (held back by libinput's tap-and-drag time) and the next tap's press, read at once.
+        let mut input = Input::new(touchpad());
+        let at = |i: &mut Input, evtype, time: u32, now: i64| {
+            let XiEvent::Device(mut d) = device(evtype, 1, 0, vec![]) else { unreachable!() };
+            d.time = time.into();
+            match i.events(&XiEvent::Device(d), now)[..] {
+                [Event::MouseDown { time, .. } | Event::MouseUp { time, .. }] => time,
+                ref e => panic!("{e:?}"),
+            }
+        };
+        const MS: i64 = 1_000_000;
+        assert_eq!(at(&mut input, XI_BUTTON_PRESS, 1_000, 9_000 * MS), 9_000 * MS);
+        let release = at(&mut input, XI_BUTTON_RELEASE, 1_100, 9_300 * MS);
+        let second = at(&mut input, XI_BUTTON_PRESS, 1_220, 9_300 * MS);
+        assert_eq!((release, second - release), (9_100 * MS, 120 * MS));
     }
 
     #[test]
@@ -319,7 +344,8 @@ mod tests {
             XiEvent::Crossing { enter: true, source: 11, x: 4.0, y: 5.0, mode: XI_NOTIFY_UNGRAB, mods: 1, time: 0 };
         assert_eq!(
             input.events(&enter, 4),
-            [Event::MouseMove { x: 4.0, y: 5.0, modifiers: KeyModifiers::Shift, time: 4 }]
+            [Event::MouseMove { x: 4.0, y: 5.0, modifiers: KeyModifiers::Shift, time: 3 }],
+            "at the server's time for it (the touches', read a little later)"
         );
         let grabbed =
             XiEvent::Crossing { enter: false, source: 11, x: 0.0, y: 0.0, mode: XI_NOTIFY_GRAB, mods: 0, time: 0 };
