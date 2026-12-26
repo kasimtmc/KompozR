@@ -250,6 +250,16 @@ pub struct PointerInputChange {
     /// Where it is in the window.
     pub(crate) original_event_position: Offset,
     consumed: Rc<Cell<bool>>,
+    /// (stage 20) Who took a press's long press, shared as its consumption is.
+    long_press: Rc<Cell<LongPressClaim>>,
+}
+
+/// Who took a press's long press ([`PointerInputChange::claim_long_press`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum LongPressClaim {
+    None,
+    Handler,
+    Menu,
 }
 
 impl PointerInputChange {
@@ -282,6 +292,7 @@ impl PointerInputChange {
             historical: Rc::new(Vec::new()),
             original_event_position: position,
             consumed: Rc::new(Cell::new(is_initially_consumed)),
+            long_press: Rc::new(Cell::new(LongPressClaim::None)),
         }
     }
 
@@ -310,6 +321,41 @@ impl PointerInputChange {
     /// Takes it: the other handlers (and scrolling, clicks) see it taken (Compose's `consume`).
     pub fn consume(&self) {
         self.consumed.set(true);
+    }
+
+    /// (stage 20, KompozR's own; Compose has none) A long-press handler's (a long click, `detectTapGestures`'
+    /// `onLongPress`, a drag after a long press, a text's selection) taking the press's long press, as its down is
+    /// seen in the main pass (a child's handlers before its parent's, a node's later modifiers before its earlier
+    /// ones): whether it acts on it — not when a context menu inside it took it first
+    /// ([`claim_long_press_for_menu`](Self::claim_long_press_for_menu)). Handlers of this kind don't keep each other
+    /// from it: they act on it as in Compose.
+    pub fn claim_long_press(&self) -> bool {
+        match self.long_press.get() {
+            LongPressClaim::Menu => false,
+            LongPressClaim::None | LongPressClaim::Handler => {
+                self.long_press.set(LongPressClaim::Handler);
+                true
+            }
+        }
+    }
+
+    /// (stage 20, KompozR's own; Compose has none) A context menu's taking the press's long press, as its down is
+    /// seen in the main pass: whether it opens on it — only if nothing inside took it (a long-press handler or a
+    /// menu), so the innermost opens and a long click inside wins. The press itself stays unconsumed, for the click
+    /// of a parent (consuming it would take that too).
+    pub fn claim_long_press_for_menu(&self) -> bool {
+        match self.long_press.get() {
+            LongPressClaim::None => {
+                self.long_press.set(LongPressClaim::Menu);
+                true
+            }
+            LongPressClaim::Handler | LongPressClaim::Menu => false,
+        }
+    }
+
+    /// (stage 20, KompozR's own; Compose has none) Whether a handler or a menu took this press's long press.
+    pub fn is_long_press_claimed(&self) -> bool {
+        self.long_press.get() != LongPressClaim::None
     }
 
     /// Whether it is the same change as `other` (a copy of it: consumption shared).
