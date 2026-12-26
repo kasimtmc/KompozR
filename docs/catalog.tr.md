@@ -45,6 +45,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`file-icons`](#file-icons) | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
 | [`textviewer`](#textviewer) | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
 | [`pdf`](#pdf) | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
+| [`audio-tags`](#audio-tags) | `kompoz-audio-tags` | `kompoz::audio_tags` | `dev.kompozr.audio.tags` |  |
 | [`hyphenation-patterns`](#hyphenation-patterns) | `kompoz-hyphenation-patterns` | `kompoz::hyphenation_patterns` |  |  |
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
@@ -685,6 +686,18 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Sistem kütüphaneleri:**
   - PDFium (Linux, Windows, macOS; isteğe bağlı): Chrome's PDF engine (its C API, fpdfview.h): the system's, the app's own beside its program, or KOMPOZ_PDFIUM_LIBRARY's; without it or Poppler, PdfRenderer::open says PDF rendering is unavailable
   - Poppler GLib `>=0.18` (Linux, Windows, macOS; isteğe bağlı): Poppler's GLib API drawing into cairo (Debian/Ubuntu: libpoppler-glib8; Fedora: poppler-glib; Arch: poppler-glib): used where PDFium isn't there
+
+### `audio-tags`
+
+- **Rehber:** [10. Platform hizmetleri: Ses etiketleri](guide/tr/10-platform-services.md#ses-etiketleri)
+
+#### kompoz-audio-tags
+
+*KompozR's audio tags: a music file's tags read and written (title, artist, album, track and disc, date, genre, comment, composer, ReplayGain, embedded cover pictures, every other tag raw) in FLAC, MP3 (ID3v2.2/2.3/2.4, ID3v1, APEv2), MP4/M4A, Ogg Vorbis and Opus, WAV and AIFF; only the changed fields written, the rest and the audio kept byte for byte, in place within the file's padding or by a safe rewrite; over a path, a file descriptor or any Read + Write + Seek*
+
+- Rust `kompoz::audio_tags` · Kotlin `dev.kompozr.audio.tags`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `AudioTags`, `PictureType`, `ReplayGain`, `SaveOutcome`, `TagError`, `TagKey`
 
 ### `hyphenation-patterns`
 

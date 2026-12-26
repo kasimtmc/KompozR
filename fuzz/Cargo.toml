@@ -31,6 +31,7 @@ codecs = [
     "dep:kompoz-flac",
 ]
 media = [
+    "dep:kompoz-audio-tags",
     "dep:kompoz-media-engine",
     "dep:kompoz-media-codec",
     "dep:kompoz-media-codec-vorbis",
@@ -60,6 +61,8 @@ kompoz-vorbis = { path = "../crates/libs/kompoz-vorbis", optional = true }
 kompoz-mp3 = { path = "../crates/libs/kompoz-mp3", optional = true }
 kompoz-flac = { path = "../crates/libs/kompoz-flac", optional = true }
 kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", optional = true }
+# (stage 20: a music file's tags read and written)
+kompoz-audio-tags = { path = "../crates/libs/kompoz-audio-tags", optional = true }
 # (the demuxers time Ogg's Vorbis and FLAC packets with their codec libraries: linked by media_demux's `link_codecs!`)
 kompoz-media-codec = { path = "../crates/libs/kompoz-media-codec", optional = true }
 kompoz-media-codec-vorbis = { path = "../crates/libs/kompoz-media-codec-vorbis", optional = true }
@@ -228,6 +231,14 @@ bench = false
 [[bin]]
 name = "manifests"
 path = "fuzz_targets/manifests.rs"
+required-features = ["media"]
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audio_tags"
+path = "fuzz_targets/audio_tags.rs"
 required-features = ["media"]
 test = false
 doc = false

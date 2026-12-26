@@ -76,6 +76,8 @@ pub use kompoz_navigationevent::NavigationBackHandler;
 pub use kompoz_runtime::Node;
 #[allow(deprecated)]
 pub use kompoz_ui::draw::vector::Path;
+#[allow(deprecated)]
+pub use kompoz_ui::draw::Picture;
 #[cfg(feature = "material3-adaptive")]
 #[allow(deprecated)]
 pub use kompoz_material3_adaptive::Posture;

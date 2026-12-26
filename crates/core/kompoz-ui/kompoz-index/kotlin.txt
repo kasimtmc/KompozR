@@ -8813,7 +8813,6 @@ outside	ParentDataModifierNode	layout
 outside	PausedPrecomposition	layout
 outside	PermissionAnswer	permissions
 outside	PermissionProvider	permissions
-outside	Picture	draw
 outside	PinnableContainer	layout
 outside	PinnableContainerRef	layout
 outside	PinnedHandle	layout

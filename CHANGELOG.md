@@ -35,6 +35,35 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   changed live and taken back, the glass hit-tested (CI); macOS's view and its content's answer (CI). The guide's
   window section (en, tr) with a glass panel in Kotlin and Rust; the limits per platform.
 
+### A music file's tags read and written: a KompozR library (stage 20)
+
+- New KompozR library kompoz-audio-tags (umbrella feature `audio-tags`, in `full`; KompozR's own, in Rust, its one
+  dependency miniz_oxide for ID3v2's compressed frames), Tını's request: a music file's tags read and written in
+  FLAC (Vorbis comment, PICTURE), MP3 (ID3v2.2/2.3/2.4 with unsynchronisation, extended headers, compressed and
+  grouped frames, iTunes' plain 2.4 sizes; ID3v1/v1.1; APEv2), MP4 (`ilst` items, `trkn`/`disk`, `covr`, freeform
+  `----:com.apple.iTunes:` items), Ogg Vorbis and Opus (comment headers, `METADATA_BLOCK_PICTURE`, Opus' R128 gains),
+  WAV (`id3 ` chunk, LIST INFO) and AIFF/AIFF-C (`ID3 ` chunk, NAME/AUTH/ANNO). `AudioTags.read(path)` /
+  `readBytes` / `readFd` (Rust `read_from` too): the fields as properties (title, artist, album, album artist, track
+  and disc numbers and totals, date and year, genre, comment, composer), `replayGain`, `pictures()` / `frontCover()`,
+  `durationMs` from the headers, `rawTags()` (every tag as the file has it), `get` / `getAll` by `TagKey`; setters,
+  `setAll`, `setReplayGain`, `setPicture` / `removePictures` / `removeAllPictures`, `setRaw` / `removeRaw`;
+  `save(path)` / `saveFd(fd)` (Rust `save_to` over any `TagFile`: `File`, `Cursor`) giving a `SaveOutcome`.
+- A save writes only what changed since the file was read: every other tag, frame, atom and comment (those it
+  doesn't know too) and the audio stay byte for byte. Within the file's padding (FLAC PADDING, ID3v2 padding, MP4
+  `free`, an Ogg comment header's) it writes in place; else over a path a new file beside the old one, synced,
+  permissions and owner copied, renamed over it; over an open file (Android's `"rw"` descriptor) the audio's bytes
+  untouched where the tags can go after it (APEv2/ID3v1, a WAV's or AIFF's chunk, an MP4's new `moov` appended and
+  the old one made `free`), else the audio moved toward the end from its end backwards before the new tags are
+  written (the guide and the docs say exactly what an interruption leaves). MP4's `stco`/`co64` offsets are moved
+  (`stco` widened to `co64` where needed); Ogg pages are renumbered and their checksums made again. A file that
+  grows gets new padding for the next edits.
+- Tests: samples of every format made with ffmpeg, flac and opusenc (`tests/data/make-samples.sh`, Turkish text)
+  read; round trips over memory, a path and a descriptor; unknown tags kept byte for byte through later saves;
+  in-place saves; growth over a path and an open file; a write failing at every 40th of its bytes, the audio checked
+  in the file each time; the output checked with ffprobe, `flac -t`, `metaflac` and `opusinfo` here. A fuzz target
+  (`audio_tags`, group `media`) reads, edits and writes any input; the guide's example (Kotlin and Rust) retitles a
+  FLAC and sets its cover.
+
 ### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 
 - Windows: a transparent window's clicks go through where it draws nothing by the drawings' shapes, no longer by

@@ -1069,6 +1069,31 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Android's `KompozPdf` (`:kompoz-pdf`) and the PDF composables have run in headless tests only, with a test's engine,
   not yet on a device or the emulator.
 
+## Audio tags
+
+- `kompoz-audio-tags` doesn't read or write: Ogg FLAC (refused), an Ogg file of several streams interleaved (read,
+  not written), RF64 (WAVs over 4 GiB), Matroska/WebM, WMA/ASF, DSF/DFF, WavPack and Monkey's Audio files, Lyrics3
+  and an ID3v2 tag appended at an MP3's end (left as they are), MP4 chapters. A fragmented MP4 is written only where
+  its `moov` keeps its size or shrinks.
+- An MP3's ID3v2 tag is written in its own version (a new one: 2.4), without unsynchronisation, the extended header
+  (its CRC would be wrong) or a footer, which a tag that had them loses; ID3v1 and APEv2 are updated where the file
+  has them, never added; only the first ID3v2 tag is read and written (later ones are kept as they are). In ID3v2.2
+  and 2.3 text is written in ISO-8859-1 where it fits, else UTF-16. Encrypted frames are kept, not read. A frame of a
+  kind this doesn't know can be set only as text (`TXXX:…`, `COMM:…`, `USLT:…`, a `T…` or `W…` frame) or removed.
+- An MP4's covers read as front covers and lose a picture's description (`covr` has neither); APEv2 keeps a
+  picture's description where its file name goes. ID3v2.2's pictures are written as PNG or JPEG (its three-letter
+  image formats; another type is said to be JPEG).
+- Saving over a descriptor (`saveFd`, `save_to`) can't be atomic: an interruption while a FLAC's, an MP3's or an Ogg
+  file's audio is moved leaves a stretch of it twice until the save is made again (the guide says what each format
+  does). An MP4 saved over a descriptor keeps its old `moov` as a `free` atom, its new one after the audio, so the
+  file isn't "fast start" any more; a save over a path writes it back compactly. A path's save replaces a file with
+  other hard links by a new one: the other links keep the old file. Windows replaces a file open elsewhere only
+  where its other openers allow it (`save` then fails, the file untouched).
+- The length (`durationMs`) is what the file's headers say: a VBR MP3 without a Xing/Info or VBRI header is measured
+  from its first frame's bitrate.
+- Written files were checked with ffprobe/FFmpeg, `flac -t` and `metaflac` here; not yet against foobar2000, Mp3tag,
+  iTunes or Android's `MediaMetadataRetriever` on a device.
+
 ## File dialogs
 
 - Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.
