@@ -235,45 +235,6 @@ pub use storage::*;
 pub use text::*;
 pub use text_fields::*;
 
-/// The images section's Painter of its own (an `object : Painter()`): four rings in the wheel's
-/// colors, 56 × 56 px by itself. Rust: Compose's `override fun DrawScope.onDraw()` has no alpha and color filter, which
-/// KompozR's `Painter::on_draw` is given.
-#[derive(Clone, Default)]
-pub struct RingsPainter {}
-
-#[allow(non_snake_case)]
-pub fn RingsPainter() -> RingsPainter {
-    RingsPainter {}
-}
-
-impl kompoz::ui::draw::Painter for RingsPainter {
-    fn intrinsic_size(&self) -> kompoz::graphics::Size {
-        kompoz::graphics::Size::new(56.0, 56.0)
-    }
-    fn on_draw(
-        &self,
-        scope: &mut kompoz::ui::draw::DrawScope<'_>,
-        _alpha: f32,
-        _color_filter: Option<&kompoz::graphics::ColorFilter>,
-    ) {
-        let size = scope.size();
-        for i in 0..4 {
-            scope.draw_circle_with(
-                hue_color(i * 5),
-                size.width / 2.0 - i as f32 * 7.0,
-                kompoz::graphics::Offset::new(size.width / 2.0, size.height / 2.0),
-                1.0,
-                kompoz::ui::draw::Fill,
-                None,
-                kompoz::ui::draw::DefaultBlendMode,
-            );
-        }
-    }
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-}
-
 /// A VectorConfig that turns a group (`Turn`): its rotation `degrees`, every other value the
 /// group's own.
 pub struct Turn {

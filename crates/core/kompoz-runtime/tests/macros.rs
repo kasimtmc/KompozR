@@ -1,5 +1,7 @@
 //! `#[kompozable]`, `#[named]` and `kompozable_lambda!`: named and defaulted arguments, trailing closures, methods,
-//! generics, skipping, and how closures capture (the stage 0 samples, now on the real runtime).
+//! generics, skipping, and how closures capture (the stage 0 samples, now on the real runtime); (stage 20) a trailing
+//! closure to the last parameter taking one, `None` as the parameter's own, nullable lambdas memoized, positional
+//! calls of what isn't a builder coerced.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -1308,6 +1310,125 @@ fn a_default_reads_the_earlier_parameters_by_their_names() {
     assert_eq!(rule.names(), ["a a!", "b c", "5 10 x"]);
 }
 
+// ---- (stage 20) Trailing closures, `None`, nullable lambdas and positional calls ---------------------------------
+
+/// A composable whose last parameter taking a closure isn't its last (Compose's `DropdownMenuItem(text, onClick,
+/// modifier, …)`): Kotlin's trailing lambda goes to a parameter of a function type, `on_click`.
+#[kompozable]
+fn MenuItem(
+    text: impl Fn(),
+    on_click: impl Fn() + 'static,
+    #[default(Modifier)] modifier: Modifier,
+    #[default(true)] enabled: bool,
+) {
+    let _ = (modifier, enabled);
+    text();
+    CLICKS.with(|c| c.borrow_mut().push(Rc::new(on_click)));
+}
+
+#[named]
+fn scaled_by(#[default(1)] base: i32, f: impl Fn(i32) -> i32, #[default(0)] extra: i32) -> i32 {
+    f(base) + extra
+}
+
+fn a_trailing_closure_goes_to_the_last_parameter_taking_one() {
+    clear_clicks();
+    let clicked = Rc::new(Cell::new(0));
+    let c = clicked.clone();
+    let rule = Rule::new(kompozable_lambda!(move || {
+        let c = c.clone();
+        MenuItem(|| Label("öğe"), move || c.set(c.get() + 1));
+        MenuItem(|| Label("kapalı"), || {}, enabled = false);
+    }));
+    assert_eq!(rule.names(), ["öğe", "kapalı"]);
+    click(0);
+    assert_eq!(clicked.get(), 1);
+    assert_eq!(named_args!(scaled_by(5, |x| x * 2)), 10);
+    assert_eq!(named_args!(scaled_by(5, |x| x * 2, 1)), 11);
+    assert_eq!(named_args!(scaled_by(f = |x| x + 1)), 2);
+}
+
+#[named]
+fn bordered(#[default(Some(Some(1)))] border: Option<Option<i32>>) -> Option<Option<i32>> {
+    border
+}
+
+/// `None` given for an `Option<T>` parameter is the parameter's own: an `Option<Option<T>>`'s outer one (named,
+/// positional, `Option::None`), `Some(None)` the inner one.
+fn none_is_the_parameters_own() {
+    let rule = Rule::new(kompozable_lambda!(|| {
+        Iconed("a", border = None);
+        Iconed("b", None, None);
+        Iconed("c", border = Some(None));
+        Iconed("d", icon = Option::None, border = Some(Some(2)));
+        Label(format!("{:?} {:?} {:?}", bordered(border = None), bordered(None), bordered()));
+    }));
+    assert_eq!(
+        rule.names(),
+        ["a - None", "b - None", "c - Some(None)", "d - Some(Some(2))", "None None Some(Some(1))"]
+    );
+    assert_eq!(named_args!(bordered(border = None)), None);
+}
+
+/// A child taking a nullable lambda (Kotlin's `(() -> Int)?`): noted each time it runs.
+#[kompozable]
+fn Nullable(name: &'static str, on: Option<Rc<dyn Fn() -> i32>>) {
+    CHILD_RUNS.with(|r| r.borrow_mut().push(format!("{name} {}", on.map_or(0, |f| f()))));
+}
+
+/// A closure given in `Some(Rc::new(…))` to a call is memoized by what it captures (Compose remembers a nullable
+/// lambda as any other): the child taking it is skipped while that stays the same.
+fn a_closure_in_a_some_is_memoized_by_what_it_captures() {
+    CHILD_RUNS.with(|r| r.borrow_mut().clear());
+    let tick = mutable_state_of(0);
+    let step = mutable_state_of(1);
+    let (t, s) = (tick.clone(), step.clone());
+    let rule = Rule::new(kompozable_lambda!(move || {
+        Label(format!("tick {t}"));
+        let step = s.get();
+        Nullable("some", Some(Rc::new(move || step)));
+        Nullable("named", on = Some(Rc::new(|| step * 2)));
+        Nullable("none", None);
+        // one inside a content lambda, capturing what that lambda captured (wrapped there with its clones)
+        let name = String::from("nested");
+        Boxed(move || {
+            Nullable("nested", Some(Rc::new(move || name.len() as i32 + step)));
+        });
+    }));
+    assert_eq!(child_runs(), ["some 1", "named 2", "none 0", "nested 7"]);
+    tick.set(1);
+    rule.wait_for_idle();
+    assert!(rule.has("tick 1"));
+    assert_eq!(child_runs(), ["some 1", "named 2", "none 0", "nested 7"]);
+    step.set(3);
+    rule.wait_for_idle();
+    assert_eq!(child_runs(), ["some 1", "named 2", "none 0", "nested 7", "some 3", "named 6", "nested 9"]);
+}
+
+/// PascalCase callables that aren't composables, called positionally through `Probe`: a plain function, a tuple
+/// struct.
+fn Summed(on: Option<Rc<dyn Fn() -> i32>>, label: &str) -> String {
+    format!("{label} {}", on.map_or(0, |f| f()))
+}
+
+struct Wrapped(Option<Rc<dyn Fn() -> i32>>);
+
+fn Applied(f: fn(i32) -> i32, n: i32) -> i32 {
+    f(n)
+}
+
+/// A positional call of what isn't a builder takes each argument as the parameter's type, as a plain call does:
+/// `Some(Rc::new(…))` coerces to an `Option<Rc<dyn Fn()>>`, a `&String` to a `&str`, a closure to a function pointer.
+fn a_positional_call_of_what_isnt_a_builder_coerces_its_arguments() {
+    let rule = Rule::new(kompozable_lambda!(|| {
+        let name = String::from("toplam");
+        Label(Summed(Some(Rc::new(|| 2)), &name));
+        let w = Wrapped(Some(Rc::new(|| 3)));
+        Label(format!("{} {}", w.0.map_or(0, |f| f()), Applied(|v| v + 1, 4)));
+    }));
+    assert_eq!(rule.names(), ["toplam 2", "3 5"]);
+}
+
 tests!(
     a_default_reads_the_earlier_parameters_by_their_names,
     method_calls_by_name_keep_the_plain_method_of_a_typed_receiver_of_another_type,
@@ -1337,4 +1458,8 @@ tests!(
     what_a_some_holds_coerces_to_the_parameters_type,
     a_keyword_parameter_is_captured_and_passed_on_raw,
     a_closure_calling_a_local_of_a_block_has_its_identity,
+    a_trailing_closure_goes_to_the_last_parameter_taking_one,
+    none_is_the_parameters_own,
+    a_closure_in_a_some_is_memoized_by_what_it_captures,
+    a_positional_call_of_what_isnt_a_builder_coerces_its_arguments,
 );

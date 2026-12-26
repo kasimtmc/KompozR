@@ -343,6 +343,7 @@ catalog	AppShortcut	kompoz_material_icons_extended
 catalog	AppbarContent	kompoz_material3
 catalog	ApplicationControl	kompoz_ui
 catalog	ApplicationScope	kompoz_ui
+catalog	AppliedPaint	kompoz_ui
 catalog	ApplyObserver	kompoz_runtime
 catalog	ApproachIntrinsicMeasureScope	kompoz_ui
 catalog	ApproachLayoutModifierNode	kompoz_ui
@@ -720,7 +721,6 @@ catalog	CallMissedOutgoing	kompoz_material_icons_extended
 catalog	CallReceived	kompoz_material_icons_extended
 catalog	CallSplit	kompoz_material_icons_extended
 catalog	CallToAction	kompoz_material_icons_extended
-catalog	CallWith	kompoz_runtime
 catalog	Callback	kompoz_foundation
 catalog	Cam16	kompoz_graphics
 catalog	Camera	kompoz_camera
@@ -4035,7 +4035,6 @@ catalog	PullToRefreshDefaults	kompoz_material3
 catalog	PullToRefreshState	kompoz_material3
 catalog	PulsingLinearProgressIndicator	kompoz_motion
 catalog	PunchClock	kompoz_material_icons_extended
-catalog	Push	kompoz_runtime
 catalog	PushPin	kompoz_material_icons_extended
 catalog	PxInsets	kompoz_vico
 catalog	QrBackground	kompoz_qr
@@ -4622,6 +4621,7 @@ catalog	ShapeFunction	kompoz_qr
 catalog	ShapeLine	kompoz_material_icons_extended
 catalog	ShapeRequest	kompoz_text
 catalog	ShapeScope	kompoz_foundation
+catalog	ShapeShadow	kompoz_graphics
 catalog	ShapeShadowNode	kompoz_ui
 catalog	ShapedGlyph	kompoz_text
 catalog	ShapedRun	kompoz_text
@@ -6160,8 +6160,6 @@ catalog	appendTextContextMenuComponents	kompoz_foundation
 catalog	appendTo	kompoz_text
 catalog	application	kompoz_platform
 catalog	applicationScope	kompoz_ui
-catalog	appliesAlpha	kompoz_ui
-catalog	appliesColorFilter	kompoz_ui
 catalog	appliesTo	kompoz_resources
 catalog	apply	kompoz_foundation
 catalog	apply	kompoz_graphics
@@ -6170,13 +6168,16 @@ catalog	apply	kompoz_runtime
 catalog	apply	kompoz_text
 catalog	apply	kompoz_ui
 catalog	apply	kompoz_video
+catalog	applyAlpha	kompoz_ui
 catalog	applyBrush	kompoz_graphics
+catalog	applyColorFilter	kompoz_ui
 catalog	applyColors	kompoz_video
 catalog	applyCompositionDecoration	kompoz_foundation
 catalog	applyExifOrientation	kompoz_graphics
 catalog	applyFocusProperties	kompoz_ui
 catalog	applyImage	kompoz_graphics
 catalog	applyImeEditCommand	kompoz_foundation
+catalog	applyLayoutDirection	kompoz_ui
 catalog	applyMediaInfo	kompoz_media_engine
 catalog	applyMediaInfo	kompoz_media_hls
 catalog	applySegmentIndex	kompoz_media_engine
@@ -6632,7 +6633,6 @@ catalog	calculateVelocityMax	kompoz_ui
 catalog	calculateWindowSizeClass	kompoz_material3
 catalog	calculateZoom	kompoz_foundation
 catalog	call	kompoz_runtime
-catalog	callWith	kompoz_runtime
 catalog	callbacks	kompoz_ui
 catalog	camToColor	kompoz_graphics
 catalog	camera	kompoz_camera
@@ -9667,7 +9667,6 @@ catalog	kindOf	kompoz_storage_volumes
 catalog	knows	kompoz_media_engine
 catalog	kompozable	kompoz_navigation
 catalog	kompozitionLocalOf	kompoz_runtime
-catalog	kompozitionLocalOfWithPolicy	kompoz_runtime
 catalog	kompozitionLocalWithComputedDefaultOf	kompoz_runtime
 catalog	kotlinClass	kompoz_datastore
 catalog	kotlinSimpleName	kompoz_lifecycle
@@ -9783,6 +9782,7 @@ catalog	length	kompoz_vico
 catalog	lerp	kompoz_graphics
 catalog	lerpBaselineShift	kompoz_text
 catalog	lerpBrush	kompoz_graphics
+catalog	lerpBrushNullable	kompoz_graphics
 catalog	lerpCornerRadius	kompoz_graphics
 catalog	lerpCornerSize	kompoz_graphics
 catalog	lerpDp	kompoz_graphics
@@ -9795,6 +9795,7 @@ catalog	lerpRect	kompoz_graphics
 catalog	lerpScaleFactor	kompoz_graphics
 catalog	lerpShadow	kompoz_graphics
 catalog	lerpShape	kompoz_graphics
+catalog	lerpShapeShadow	kompoz_graphics
 catalog	lerpSize	kompoz_graphics
 catalog	lerpSpanStyle	kompoz_text
 catalog	lerpTextForegroundStyle	kompoz_text
@@ -10085,6 +10086,7 @@ catalog	mediaTracks	kompoz_media_engine
 catalog	mediumContainerSize	kompoz_material3
 catalog	mediumTopAppBarColors	kompoz_material3
 catalog	memoId	kompoz_runtime
+catalog	memoValue	kompoz_runtime
 catalog	memoized	kompoz_runtime
 catalog	memoryCacheKey	kompoz_coil
 catalog	menu	kompoz_tray
@@ -11293,7 +11295,6 @@ catalog	punctuationBeginning	kompoz_text
 catalog	punctuationEnd	kompoz_text
 catalog	push	kompoz_media_engine
 catalog	push	kompoz_navigation
-catalog	push	kompoz_runtime
 catalog	pushAntiAlias	kompoz_ui
 catalog	pushBlendMode	kompoz_ui
 catalog	pushBullet	kompoz_text
@@ -13663,6 +13664,7 @@ catalog	translationY	kompoz_foundation
 catalog	translationY	kompoz_ui
 catalog	transmuxAudio	kompoz_media_transformer
 catalog	transmuxVideo	kompoz_media_transformer
+catalog	transparentCopy	kompoz_graphics
 catalog	traversalIndex	kompoz_ui
 catalog	traverseAncestorGestures	kompoz_foundation
 catalog	traverseAncestors	kompoz_ui

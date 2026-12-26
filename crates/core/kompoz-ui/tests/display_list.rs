@@ -1700,18 +1700,19 @@ fn display_list_replays_drop_and_inner_shadows() {
         let s = s.clone();
         Column(modifier = Modifier.padding(20.dp()), move || {
             let r12 = RoundedCornerShape(12.0f32);
-            let drop = Modifier.size_wh(80.dp(), 40.dp()).drop_shadow(r12.clone(), s.clone());
+            let drop = Modifier.size_wh(80.dp(), 40.dp()).drop_shadow(r12.clone(), common::dp_shadow(&s));
             Box(modifier = drop.background_with(RED, r12));
             let hard = Shadow::new(Color::Black, at(1.0, 2.0), 4.0, 0.0);
             let inner = Modifier
                 .size_wh(80.dp(), 40.dp())
                 .background_with(GREEN, RectangleShape)
-                .inner_shadow(CircleShape, hard);
+                .inner_shadow(CircleShape, common::dp_shadow(&hard));
             Box(
                 modifier = inner,
                 content = || Box(modifier = Modifier.size(10.dp()).background_with(BLUE, RectangleShape)),
             );
-            Box(modifier = Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), s.clone()));
+            Box(modifier =
+                Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), common::dp_shadow(&s)));
         });
     }));
     let direct = rule.draw();
@@ -1731,7 +1732,8 @@ fn display_list_keeps_brushed_shadows_whole() {
         kompozable_lambda!(move || {
             let brush = Brush::linear_gradient(&[t.get(), BLUE], Offset::Zero, Offset::Infinite, TileMode::Clamp);
             let shadow = Shadow { offset: at(3.0, 4.0), blur_radius: 6.0, brush: Some(brush), ..Shadow::default() };
-            Box(modifier = moved(Modifier, 20, 20).size(40.dp()).drop_shadow(RectangleShape, shadow));
+            Box(modifier =
+                moved(Modifier, 20, 20).size(40.dp()).drop_shadow(RectangleShape, common::dp_shadow(&shadow)));
         }),
         IntSize::new(400, 400),
     );

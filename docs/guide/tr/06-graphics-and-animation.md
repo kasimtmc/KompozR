@@ -73,6 +73,8 @@ pub fn Gauge(fraction: f32) {
 
 `graphicsLayer` (saydamlık, ölçek, döndürme, kırpma, gölgeler, çizim efektleri), `Path` ve işlemleri, `ImageVector` ve Android'in vektör çizimleri, `ImageBitmap` (PNG, JPEG, WebP, GIF, BMP) ve renk uzayları Compose'daki gibi vardır.
 
+Kendi ressamınız Compose'daki gibi yazılır: `object : Painter() { override val intrinsicSize … ; override fun DrawScope.onDraw() { … } }`; saydamlığı, renk süzgecini ya da yerleşim yönünü kendisi uyguluyorsa `applyAlpha`, `applyColorFilter` ve `applyLayoutDirection` da ezilir (`true` döndürerek); bıraktıkları için `draw` onu bir katmana koyar. Rust'ta bu `Painter` özelliğidir (`intrinsic_size`, `on_draw`, `apply_…` kancaları; `AppliedPaint` bir ressamın aldıklarını tutar). `Modifier.dropShadow` ve `innerShadow`, `ui.graphics.shadow`'un dp cinsinden `Shadow(radius = 8.dp, spread = …, offset = DpOffset(…), color = …)`'unu (Rust'ta `ShapeShadow`) ya da onu piksel olarak kuran bir bloğu alır.
+
 ## Resimler: çözme, ekran dışında çizme, kaydetme
 
 Resimler gösterildikleri boyutta çözülür: `ImageRequestSize` (ve Coil'in istek boyutu) büyük bir fotoğrafın ikinin kuvvetleriyle küçültülerek çözülmesini sağlar; ekrana gidenin bir dokuya sığması için varsayılan olarak her yönde en çok 4096 px (Coil'in `maxBitmapSize`'ı). Bir fotoğrafı tam boyutunda düzenlemek için bunu isteyin: Rust'ta `ImageRequestSize::original()` (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory'nin `inSampleSize = 1`'i), bir Coil isteğinde ya da yükleyicisinde `maxBitmapSize(Size.ORIGINAL)`. `decode_image_oriented` bir kamera fotoğrafını EXIF yönünün dediği gibi dik çevirir.

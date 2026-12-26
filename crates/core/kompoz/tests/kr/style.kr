@@ -12,7 +12,7 @@ val CardBase: Style = Style {
     shape(RoundedCornerShape(8.dp))
     background(Color.Magenta)
     contentPadding(horizontal = 8.dp, vertical = 4.dp)
-    dropShadow(Shadow.None)
+    dropShadow(Shadow(radius = 2.dp, color = Color.Black))
     // (a Density's members: the scope is one)
     translationX(4.dp.toPx())
 }

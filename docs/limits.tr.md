@@ -343,10 +343,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
   `RetainedValuesStore` kurmaz: KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), bu
   yüzden arasında saklanacak bir şey yoktur; kökün deposu unutkan depodur.
-- Kotlin yazımında, `RetainObserver` uygulayan bir değerin `retain { … }`'i geri çağrılarını almaz (bir
-  `RememberObserver`'ın `remember { … }`'i almadığı gibi): `retainObserver { … }` alır (Rust'taki `retain_observer`).
-  Üst düzeyde `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` orada bir iş parçacığı yereli olur,
-  `static` olmaz (Rust'ta olabilir).
 
 ## Gezinme
 
@@ -366,10 +362,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Rust yazımı
 
-- `Some(Rc::new(…))` içinde verilen bir kapanış belleğe alınmaz: onu alan bir oluşturulabilir işlev atlanmaz (Compose
-  boş olabilen lambdaları belleğe alır). Kapanışı onu alan bir parametreye adıyla verin.
-- Kurucu olmayan bir işleve sırayla verilen bağımsız değişkenler parametrelerinin türlerine dönüştürülmez; bir
-  `Option<Option<T>>` parametresine verilen `None` belirsizdir.
 - Kotlin'in lambda biçimleri (`content = { … }`, `on_click = n += 1`, `it`, `remember(mutable_state_of(0))`),
   Rust'ın dilbilgisinin izin vermediği yerde yoktur: `{ v -> … }` (rustc oradaki `->`'yu hiçbir makro çalışmadan
   reddeder: `|v| …` ya da `it`), bir çağrının ardından bir blok, `Row { … }` (bir yapı değişmezi: `Row(content = { …
@@ -446,6 +438,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   - (aşama 20) Arayüzün bir yapısının açık bir alanı Kotlin'in özelliği olarak, değerinin bir kopyası olarak okunur;
     ona yazılmaz (`action.enabled = false`, değerle yeni bir tane yapmayı söyleyen bir hatadır): yapı bir Rust
     değeridir, Kotlin ise tek bir nesneyi paylaşırdı.
+  - (aşama 20) Compose'un iki `Shadow` sınıfı KompozR'ın `Shadow`'u (metninki, piksel olarak) ve `ShapeShadow`'udur
+    (`ui.graphics.shadow`'unki, dp olarak; `dropShadow`, `innerShadow` ve bir stilin gölgelerinin aldığı).
+    `Shadow(radius = …)` ve `Shadow(radius = …, brush = …)` ikincisini, başka her `Shadow(…)` birincisini yapar;
+    `Shadow` diye yazılan bir tür metninkidir, bu yüzden ikincisinin bir değişkeni `ShapeShadow` diye yazılır ya da
+    türü çıkarıma bırakılır.
   - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
     kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
     kopyasını görür.

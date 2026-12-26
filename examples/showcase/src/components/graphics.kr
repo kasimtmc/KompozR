@@ -352,10 +352,18 @@ fun ImagesSection() {
             Box(modifier = Modifier.size(64.dp, 40.dp).clip(RoundedCornerShape(8.dp))
                     .paint(BrushPainter(Brush.horizontalGradient(listOf(cs.primary, cs.tertiary))), sizeToIntrinsics = false),
                 contentAlignment = Alignment.Center) { Text("paint", color = cs.onPrimary, style = typography.labelLarge) }
-            // (a Painter of one's own: Compose's `object : Painter() { override fun DrawScope.onDraw() }`, in Rust in
-            // lib.rs — KompozR's Painter draws with the alpha and color filter it is given, which Kotlin's override
-            // can't name)
-            val rings = remember { RingsPainter() }
+            // (a Painter of one's own: four rings in the wheel's colors, 56 × 56 px by itself; the image's alpha
+            // drawn through a layer, as the painter doesn't apply it itself)
+            val rings = remember {
+                object : Painter() {
+                    override val intrinsicSize: Size get() = Size(56f, 56f)
+                    override fun DrawScope.onDraw() {
+                        for (i in 0 until 4) {
+                            drawCircle(hueColor(i * 5), radius = size.width / 2 - i * 7f, center = Offset(size.width / 2, size.height / 2))
+                        }
+                    }
+                }
+            }
             Image(painter = rings, contentDescription = "Painter", alignment = Alignment.Center, contentScale = ContentScale.Fit, alpha = 0.8f)
         }
     }
@@ -453,7 +461,7 @@ fun MaterialShapesSection() {
 fun ShapesSection() {
     val cs = MaterialTheme.colorScheme
     val typography = MaterialTheme.typography
-    val px = LocalDensity.current.density  // (a shadow's sizes are in pixels)
+    val px = LocalDensity.current.density  // (a shadow block's sizes are in pixels; a Shadow's in dp)
     var taps by remember { mutableStateOf(0) }
     Section("Şekiller (OutlineShape)") {
         // dropShadow / innerShadow: a soft shadow under a card, a glow (spread) in a gradient
@@ -461,7 +469,7 @@ fun ShapesSection() {
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             Box(modifier = Modifier
                     .size(88.dp, 64.dp)
-                    .dropShadow(RoundedCornerShape(16.dp), Shadow(color = Color(0f, 0f, 0f, 0.35f), offset = Offset(0f, 6 * px), blurRadius = 10 * px))
+                    .dropShadow(RoundedCornerShape(16.dp), Shadow(radius = 10.dp, color = Color(0f, 0f, 0f, 0.35f), offset = DpOffset(0.dp, 6.dp)))
                     .background(cs.surface, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center) { Text("dropShadow", style = typography.labelSmall) }
             Box(modifier = Modifier
@@ -477,7 +485,7 @@ fun ShapesSection() {
             Box(modifier = Modifier
                     .size(88.dp, 64.dp)
                     .background(cs.surfaceContainerHigh, RoundedCornerShape(16.dp))
-                    .innerShadow(RoundedCornerShape(16.dp), Shadow(color = Color(0f, 0f, 0f, 0.45f), offset = Offset(2 * px, 4 * px), blurRadius = 6 * px)),
+                    .innerShadow(RoundedCornerShape(16.dp), Shadow(radius = 6.dp, color = Color(0f, 0f, 0f, 0.45f), offset = DpOffset(2.dp, 4.dp))),
                 contentAlignment = Alignment.Center) { Text("innerShadow", style = typography.labelSmall) }
         }
         // The same shadows following an outline shape: a glow round a heart, a well in a cookie.
@@ -492,12 +500,12 @@ fun ShapesSection() {
                     .background(cs.tertiary, MaterialShapes.Heart.toShape()))
             Box(modifier = Modifier
                     .size(72.dp)
-                    .dropShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(color = Color(0f, 0f, 0f, 0.4f), offset = Offset(0f, 6 * px), blurRadius = 8 * px))
+                    .dropShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(radius = 8.dp, color = Color(0f, 0f, 0f, 0.4f), offset = DpOffset(0.dp, 6.dp)))
                     .background(cs.surface, MaterialShapes.Cookie9Sided.toShape()))
             Box(modifier = Modifier
                     .size(72.dp)
                     .background(cs.surfaceContainerHigh, MaterialShapes.Cookie9Sided.toShape())
-                    .innerShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(color = Color(0f, 0f, 0f, 0.5f), offset = Offset(2 * px, 4 * px), blurRadius = 6 * px)))
+                    .innerShadow(MaterialShapes.Cookie9Sided.toShape(), Shadow(radius = 6.dp, color = Color(0f, 0f, 0f, 0.5f), offset = DpOffset(2.dp, 4.dp))))
         }
         // shadow(elevation, shape, clip, ambientColor, spotColor): a tinted shadow, the content
         // clipped to the shape; BorderStroke with a brush: a gradient border.

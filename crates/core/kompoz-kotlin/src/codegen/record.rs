@@ -52,6 +52,13 @@ impl Gen<'_, '_> {
         }
     }
 
+    /// (stage 20) The local `name` (of the innermost scope) smart-cast to the API enum's variant `variant`.
+    pub(crate) fn set_local_variant(&mut self, name: &str, variant: Option<&'static crate::index::Item>) {
+        if let Some(l) = self.scopes.last_mut().and_then(|s| s.get_mut(name)) {
+            l.variant = variant;
+        }
+    }
+
     /// `loc`'s type, `ty` (none recorded for one the generator couldn't tell).
     pub(crate) fn record_type(&mut self, loc: Loc, ty: &Ty) {
         if !self.recording() || *ty == Ty::Unknown {

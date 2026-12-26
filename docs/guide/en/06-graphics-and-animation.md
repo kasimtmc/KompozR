@@ -73,6 +73,8 @@ pub fn Gauge(fraction: f32) {
 
 `graphicsLayer` (alpha, scale, rotation, clips, shadows, render effects), `Path` and its operations, `ImageVector` and Android's vector drawables, `ImageBitmap` (PNG, JPEG, WebP, GIF, BMP) and color spaces are there as in Compose.
 
+A painter of your own is written as Compose's: `object : Painter() { override val intrinsicSize … ; override fun DrawScope.onDraw() { … } }`, and `applyAlpha`, `applyColorFilter` and `applyLayoutDirection` overridden where it draws those itself (returning `true`); what it leaves, `draw` puts it in a layer for. In Rust it is the `Painter` trait (`intrinsic_size`, `on_draw`, the `apply_…` hooks; `AppliedPaint` keeps what a painter took). `Modifier.dropShadow` and `innerShadow` take `ui.graphics.shadow`'s `Shadow(radius = 8.dp, spread = …, offset = DpOffset(…), color = …)` in dp (Rust's `ShapeShadow`), or a block setting it in pixels.
+
 ## Images: decoding, drawing offscreen, saving
 
 Images are decoded at the size they are shown at: `ImageRequestSize` (and Coil's request size) lets a big photo be decoded smaller, by a power of two, and at most 4096 px each way by default — Coil's `maxBitmapSize` — so that what goes to the screen fits a texture. To edit a photo at its full size, ask for it: `ImageRequestSize::original()` in Rust (`decode_image(bytes, ImageRequestSize::original())`, BitmapFactory's `inSampleSize = 1`), `maxBitmapSize(Size.ORIGINAL)` on a Coil request or loader. `decode_image_oriented` turns a camera's photo upright as its EXIF orientation says.

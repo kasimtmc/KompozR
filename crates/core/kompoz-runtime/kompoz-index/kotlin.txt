@@ -489,6 +489,7 @@ param	x	x	N	none		0
 item	absolutePath	absolute_path	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
 item	absoluteValue	absolute_value	Method	kt::duration	Duration		Ref	Duration	REACHABLE
 item	absoluteValue	absolute_value	Method	kt::math		KtFloat	Value	Self	REACHABLE
+item	absoluteValue	absolute_value	Method	kt::math		KtInteger	Value	Self	REACHABLE
 item	acos	acos	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
 item	add	add	Method	collections	SnapshotStateList		Ref	()	
@@ -603,8 +604,6 @@ param	when	when	Date	none		0
 item	call	call	Method	movable	MovableContent		Ref	()	
 item	call	call	Method	movable	MovableContentOf		Ref	()	
 param	p	p	P	none		0
-item	callWith	call_with	Method	private		CallWith	Value	Self::Output	
-param	a	a	A	none		0
 item	canBeSaved	can_be_saved	Method	saveable	SaveableStateRegistry		Ref	bool	
 param	value	value	&SavedValue	none		0
 item	cancel	cancel	Method	context	PausedComposition		Ref	()	
@@ -1298,10 +1297,10 @@ item	keys	keys	Method	kt::mutable	MapView		Ref	SetView<K>	REACHABLE
 item	keys	keys	Method	kt::mutable	MutableMap		Ref	SetView<K>	REACHABLE
 field	kind	kind	saved_value	SerialDescriptor	SerialKind
 item	kompozitionLocalOf	kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
-param	default	default	fn() -> T	none		0	Fn	0	T		0	0
-item	kompozitionLocalOfWithPolicy	kompozition_local_of_with_policy	Function	local			None	KompozitionLocal<T>	CONST
+param	default	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
+item	kompozitionLocalOf	kompozition_local_of_with_policy	Function	local			None	KompozitionLocal<T>	CONST
 param	policy	policy	SnapshotMutationPolicy<T>	none		0
-param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+param	default	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
 item	kompozitionLocalWithComputedDefaultOf	kompozition_local_with_computed_default_of	Function	local			None	KompozitionLocal<T>	CONST
 param	compute	compute	fn(&KompozitionLocalAccessorScope) -> T	none		0	Fn	1	&KompozitionLocalAccessorScope	T	KompozitionLocalAccessorScope	0	0
 item	kotlinNames	kotlin_names	Method	kt::object	KtRuntimeClass		Ref	Option<KtClassNames>	REACHABLE
@@ -1314,6 +1313,8 @@ param	id	id	std::any::TypeId	none		0
 item	ktAnyClassOf	kt_any_class_of	Function	kt::object			None	()	REACHABLE|TURBOFISH
 item	ktApiClassNames	kt_api_class_names	Function	kt::object			None	KtClassNames	REACHABLE
 param	rust_name	rustName	&'static str	none		0
+item	ktApiRenamed	kt_api_renamed	Function	kt::object			None	()	REACHABLE
+param	table	table	&'static [(&'static str, &'static str, &'static str)]	none		0
 item	ktAs	kt_as	Method	kt::cast		KtAs	Ref	T	REACHABLE
 item	ktAs	kt_as	Method	kt::object	dyn KtObject		Ref	Option<T>	REACHABLE|TURBOFISH
 item	ktAsObject	kt_as_object	Function	kt::object			None	Option<T>	REACHABLE|TURBOFISH
@@ -1475,6 +1476,9 @@ param	selector	selector	impl FnMut(Self::Item) -> R	none		0	FnMut	1	Self::Item	R
 item	maxOrNull	max_or_null	Method	kt::collections		KtList	Ref	Option<Self::Item>	REACHABLE
 item	memoId	memo_id	Function	private			None	Option<u64>	
 param	keys	keys	K	none		0
+item	memoValue	memo_value	Function	private			None	T	
+param	keys	keys	K	none		0
+param	value	value	T	none		0
 item	memoized	memoized	Function	private			None	Memoized<T>	
 param	value	value	T	none		0
 param	id	id	Option<u64>	none		0
@@ -1738,8 +1742,6 @@ item	providesDefault	provides_default	Method	local	KompozitionLocal		Ref	Provide
 param	value	value	T	none		0
 item	providesUnequal	provides_unequal	Method	local	KompozitionLocal		Ref	ProvidedValue	
 param	value	value	T	none		0
-item	push	push	Method	private		Push	Value	Self::Out	
-param	v	v	V	none		0
 item	put	put	Method	collections	SnapshotStateMap		Ref	Option<V>	
 param	key	key	K	none		0
 param	value	value	V	none		0
@@ -2127,6 +2129,7 @@ param	random	random	&Random	none		0
 item	sign	sign	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
 item	sign	sign	Method	kt::math		KtFloat	Value	Self	REACHABLE
+item	sign	sign	Method	kt::math		KtInteger	Value	i32	REACHABLE
 field	simple	simple	kt::object	KtClassNames	Option<&'static str>
 item	simpleRustName	simple_rust_name	Method	kt::object	KtRuntimeClass		Ref	&'static str	REACHABLE
 item	sin	sin	Function	kt::math			None	F	REACHABLE
@@ -2186,7 +2189,7 @@ param	ignore_case	ignoreCase	bool	kotlin	false	0
 item	stateChanged	state_changed	Function	snapshot			None	()	
 param	key	key	StateKey	none		0
 item	staticKompozitionLocalOf	static_kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
-param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+param	default	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
 item	stats	stats	Method	composer::composition	Composition		Ref	RecompositionStats	
 item	step	step	Function	kt::range			None	KtProgression<T>	REACHABLE
 param	progression	progression	KtProgression<T>	none		0
@@ -2510,6 +2513,7 @@ deref	ManagedRetainedValuesStore	RetainedValuesStore
 deref	MutableSnapshot	Snapshot
 deref	MutableState	Saveable
 deref	MutableState	StateSource
+deref	Option	Instance
 deref	Option	Saveable
 deref	Parcel	Saveable
 deref	Parcelable	KtClassOf
@@ -2559,7 +2563,6 @@ type	kotlin.time.Duration	Duration
 generics	ArgOr	1	T
 generics	ByInstance	1	T
 generics	ByValue	1	T
-generics	CallWith	1	A
 generics	Captured	1	E
 generics	DerivedState	1	T
 generics	EqFallback	1	T
@@ -2617,7 +2620,6 @@ generics	OnCancel	1	F
 generics	ParcelableCreator	1	T
 generics	Positional	2	F	A
 generics	Probe	1	T
-generics	Push	1	V
 generics	Ref	1	T
 generics	Saver	1	T
 generics	Set	1	T
@@ -2708,6 +2710,7 @@ fn-bounds	kt::collections		max_of	1	R	PartialOrd
 fn-bounds	kt::math		max_of	1	T	PartialOrd
 fn-bounds	kt::collections		max_of_or_null	1	R	PartialOrd
 fn-bounds	private		memo_id	1	K	Keys
+fn-bounds	private		memo_value	2	K	Keys	T	Clone
 fn-bounds	kt::math		min	1	T	PartialOrd
 fn-bounds	kt::collections		min_by	1	R	PartialOrd
 fn-bounds	kt::collections		min_by_or_null	1	R	PartialOrd
@@ -2826,7 +2829,6 @@ package	ApplyObserver
 package	ArgOr
 package	ByInstance
 package	ByValue
-package	CallWith
 package	Capture
 package	ClockSource
 package	Composition
@@ -2898,7 +2900,6 @@ package	PrimitiveSerialDescriptor
 package	Probe
 package	ProvideSaveableStateRegistry
 package	ProvidedValue
-package	Push
 package	ReadObserver
 package	ReadOnlyKompozable
 package	RecompositionStats
@@ -2964,7 +2965,6 @@ package	asSharedState
 package	asState
 package	asStr
 package	call
-package	callWith
 package	canBeSaved
 package	cancel
 package	capture
@@ -3068,13 +3068,13 @@ package	isPrimitive
 package	isRetainingExitedValues
 package	key
 package	kompozitionLocalOf
-package	kompozitionLocalOfWithPolicy
 package	kompozitionLocalWithComputedDefaultOf
 package	len
 package	listSaver
 package	locals
 package	mapSaver
 package	memoId
+package	memoValue
 package	memoized
 package	monotonicNanos
 package	movableContentOf
@@ -3123,7 +3123,6 @@ package	provides
 package	providesComputed
 package	providesDefault
 package	providesUnequal
-package	push
 package	put
 package	putAll
 package	readOnly
@@ -3215,7 +3214,6 @@ outside	AccessError	tls
 outside	ArgOr	__private
 outside	ByInstance	__private
 outside	ByValue	__private
-outside	CallWith	__private
 outside	Capture	__private
 outside	ClockSource	clock
 outside	DEFAULT_CLOSURE_ID	__private
@@ -3240,7 +3238,6 @@ outside	NamedCall	__private
 outside	Part	timing
 outside	Positional	__private
 outside	Probe	__private
-outside	Push	__private
 outside	Required	__private
 outside	Set	__private
 outside	TimeZoneDatabase	environment
@@ -3261,6 +3258,7 @@ outside	eq_by	__private
 outside	flag	environment
 outside	is_24_hour_pattern	environment
 outside	memo_id	__private
+outside	memo_value	__private
 outside	memoized	__private
 outside	monotonic_nanos	clock
 outside	observe_system_formats	environment

@@ -670,12 +670,34 @@ pub trait SuspendingBuilderStyle: BuilderStyle {}
 impl SuspendingBuilderStyle for SpanStyle {}
 
 impl AnnotatedStringBuilder {
+    /// An empty one (Compose's `AnnotatedString.Builder()`).
+    ///
+    /// Kotlin: `AnnotatedString.Builder()`
     pub fn new() -> AnnotatedStringBuilder {
         AnnotatedStringBuilder::default()
     }
-    /// Room for `capacity` bytes of text.
+    /// Room for `capacity` bytes of text (Compose's `AnnotatedString.Builder(capacity)`).
+    ///
+    /// Kotlin: `AnnotatedString.Builder(capacity: Int)`
     pub fn with_capacity(capacity: usize) -> AnnotatedStringBuilder {
         AnnotatedStringBuilder { text: String::with_capacity(capacity), ..Default::default() }
+    }
+    /// One holding `text` already (Compose's `AnnotatedString.Builder(text: String)`).
+    ///
+    /// Kotlin: `AnnotatedString.Builder(text: String)`
+    pub fn of_text(text: &str) -> AnnotatedStringBuilder {
+        let mut b = AnnotatedStringBuilder::new();
+        b.append(text);
+        b
+    }
+    /// One holding an annotated string already, with its annotations (Compose's
+    /// `AnnotatedString.Builder(text: AnnotatedString)`).
+    ///
+    /// Kotlin: `AnnotatedString.Builder(text: AnnotatedString)`
+    pub fn of_annotated(text: &AnnotatedString) -> AnnotatedStringBuilder {
+        let mut b = AnnotatedStringBuilder::new();
+        b.append(text);
+        b
     }
 
     /// The text so far's length (bytes): where what is appended next starts.

@@ -11,9 +11,8 @@ use kompoz_graphics::{
     MAX_IMAGE_DIMENSION, Offset, Path, PathFillType, PathOperation, Shape, Size,
 };
 use kompoz_runtime::{kompozable, named, remember_keyed};
-use kompoz_ui::draw::{Canvas, DrawScope, Painter};
+use kompoz_ui::draw::{AppliedPaint, Canvas, DrawScope, Painter};
 use kompoz_ui::graphics_context::ClipOp;
-use std::any::Any;
 use std::cell::RefCell;
 use std::fmt;
 use std::rc::Rc;
@@ -24,6 +23,7 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct QrCodePainter {
     inner: Rc<Inner>,
+    paint: AppliedPaint,
 }
 
 struct Inner {
@@ -63,6 +63,7 @@ impl QrCodePainter {
         };
         QrCodePainter {
             inner: Rc::new(Inner { data, options, matrix, code_size, code_at, error, kept: RefCell::new(None) }),
+            paint: AppliedPaint::default(),
         }
     }
 
@@ -107,7 +108,7 @@ impl Painter for QrCodePainter {
         }
     }
 
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
         let size = scope.size();
         if self.inner.matrix.is_none() || !(size.width > 0.0 && size.height > 0.0) {
             return;
@@ -147,24 +148,20 @@ impl Painter for QrCodePainter {
             IntSize::new(w, h),
             IntOffset::Zero,
             dst,
-            alpha,
+            self.paint.alpha(),
             Fill,
-            color_filter.copied(),
+            self.paint.color_filter(),
             BlendMode::SrcOver,
             FilterQuality::Low,
         );
     }
 
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
 
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
 
     fn painter_eq(&self, other: &dyn Painter) -> bool {

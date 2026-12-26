@@ -438,13 +438,14 @@ doc	state	MutableState	key	Who its readers are recorded under.
 doc	kt::mutable	MapView	keys	Its keys, a live view (Kotlin's `keys: Set<K>`).
 doc	kt::mutable	MutableMap	keys	(stage 16 K3) Its keys, a live view (Kotlin's `MutableMap.keys`: removing a key removes its entry).
 doc	local		kompozition_local_of	Compose's `compositionLocalOf { default }`: a dynamic local.
-doc	local		kompozition_local_of_with_policy	Compose's `compositionLocalOf(policy) { default }`.
+doc	local		kompozition_local_of_with_policy	Compose's `compositionLocalOf(policy) { default }`: a dynamic local whose provided values are told apart by `policy`.
 doc	local		kompozition_local_with_computed_default_of	Compose's `compositionLocalWithComputedDefaultOf { compute }`: a dynamic local whose default is worked out from other locals where it is read.
 doc	kt::object	KtRuntimeClass	kotlin_names	Kotlin's names of the class: those the Kotlin syntax said for a class of its own (`ktClassNamed`), none for an object expression's own class (Rust's `__Kz…`, which Kotlin doesn't name); `null` for a class of Rust's (the API's), whose names are its Rust type's.
 doc	kt::object	KtRuntimeClass	kotlin_names_of_any	(stage 18) Kotlin's names of the class whatever wrote it: `kotlinNames`'s for a class of the Kotlin syntax, else the API's or Kotlin's own (`ktApiClassNames`).
 doc	kt::object		kt_any_class	The registered `equals`/`toString()`/`hashCode()` of the class of type `id` (`ktAnyClassOf`).
 doc	kt::object		kt_any_class_of	Says what Kotlin's `==`, `toString()` and `hashCode()` of `T`'s values are when they are held as `Any` (`Rc<dyn KtObject>`, whose own `==` knows only Kotlin's standard types and identity).
 doc	kt::object		kt_api_class_names	(stage 18) Kotlin's names of a type of the API's or of Kotlin's own, from Rust's name of it (`rustName`, `typeName`'s): Kotlin's `KClass.simpleName` and `qualifiedName`.\n\n- Kotlin's own types are theirs: `i32` is `kotlin.Int`, a `String` `kotlin.String`.\n- A KompozR crate's type is in that crate's package (`dev.kompozr.<crate>`, every public name of the crate in it, as the Kotlin syntax imports them): `RoundedCornerShape` is `dev.kompozr.graphics.RoundedCornerShape`; one Kotlin names otherwise (a doc line ``Kotlin: `Arrangement.Absolute```) by that name, nested in its package (`dev.kompozr.foundation.Arrangement.Absolute`, simple name `Absolute`), or whole where it is the JVM's (`java.util.Locale`); the kt shims, Kotlin's standard library, in `kotlin`.\n- Any other type keeps Rust's names: its path's last segment, and its path.\n\nA generic type's names are without its arguments, as Kotlin's are.
+doc	kt::object		kt_api_renamed	(stage 20) Says Kotlin's names of a library's types that Kotlin names otherwise than Rust — (crate, Rust's name, Kotlin's: `("kompoz_coil", "AsyncImagePainterState", "AsyncImagePainter.State")`) —, what `ktApiClassNames` gives for them from then on. The libraries' index fragments carry them (each its own: no table names every library); the Kotlin syntax says those of the libraries a crate depends on where it asks a value's class (`class`). Saying a table again costs a lookup of its address.
 doc	kt::cast		kt_as	It as a `T` (Kotlin's `x as T`): a ClassCastException if it isn't one.
 doc	kt::object	dyn KtObject	kt_as	It as a `T`, if it is one (Kotlin's `x as? T`: a clone of it, Kotlin's reference being the object's; (stage 17 K9) a user's class's object as its open class's or interface's shared object, `ktObjectCasts`).
 doc	kt::object		kt_as_object	A value of Kotlin's `Any` cast (`Rc<dyn KtObject>` as a `T`: Kotlin's `x as? T`).
@@ -490,6 +491,7 @@ doc	kt::regex	Regex	matches_at	Whether a match starts at `index` exactly (Kotlin
 doc	kt::math		max	`kotlin.math`'s `max(a, b)`: as `maxOf`.
 doc	kt::math		max_of	Kotlin's `maxOf(a, b)`: the greater (a NaN wins, as Java's `Math.max`; on a tie the first).
 doc	private		memo_id	The identity of a closure passed where it is kept (a restartable composable's closure parameter, a `#[memoized]` one): the same as at the last composition of this place while `keys` are the same, a new one when they change (or can't be compared); none outside a composition.
+doc	private		memo_value	(stage 20) An argument written `Some(Rc.new(<closure>))` (`Arc`'s too) given to a rewritten call, memoized by what the closure captures (`keys`): the `Option` kept from the last composition of this place while they are the same (one `Rc`, which a composable taking it compares by instance: Compose's remembered nullable lambda), `value` when they change, or outside a composition.
 doc	private		memoized	A `#[memoized]` parameter as its body sees it.
 doc	kt::throwable	Throwable	message	Kotlin's `message`.
 doc	kt::math		min	`kotlin.math`'s `min(a, b)`: as `minOf`.
@@ -939,6 +941,7 @@ type	kt::java_util	TimeZone	A time zone (Java's `java.util.TimeZone`): an IANA z
 type	kt::java_util	UUID	A universally unique identifier, 128 bits (Java's `java.util.UUID`): a random one, or one read from its text. Its text is Java's: five groups of hex digits, `8-4-4-4-12`, lowercase.
 type	kt::math	KtAbs	Kotlin's `abs(x)` of any number (an `Int`'s smallest stays itself, as Kotlin's).
 type	kt::math	KtFloat	`kotlin.math` on a `Float` or a `Double` (the same type back), and Kotlin's rounding.
+type	kt::math	KtInteger	`kotlin.math`'s properties of an `Int` or a `Long`: its sign (an `Int`, -1, 0 or 1, for both) and its absolute value (the same type; the smallest one stays itself, as Kotlin's).
 type	kt::math	KtNumber	Kotlin's conversions and bounds of a number.
 type	kt::math	KtSum	What a sum adds: an integer wraps on overflow, as Kotlin's.
 type	kt::mutable	ListView	Kotlin's read-only `List<T>` (`Collection<T>`, `Iterable<T>`) as Kotlin holds one — a reference to the caller's object, never a copy: a read-only one's elements, the mutable list itself (read as it is when read, changed through `asMutable`: `list is MutableList`), or a view of another object (a `MutableMap`'s `values`: what it is when read). The Kotlin syntax's `List<T>` parameters, results and properties holding one.
@@ -1014,8 +1017,8 @@ type	private	Keys	What a closure's identity is kept by: one key per value it cap
 type	private	Kompozable	The marker type of a PascalCase composable (its name a constant of it), which hands out its builder.
 type	private	Named	A composable's builder, for a call with named arguments.
 type	private	NamedCall	What a call with named arguments opens: a composable's builder. Anything else called with named arguments (what `ViaFn` hands on) isn't one, and `named` reports it.
-type	private	Positional	A call of a plain function, tuple struct or enum variant: the arguments in order.
-type	private	Probe	`(&&Probe(f)).kzBuilder()`: the builder of a composable's marker, or a positional call of anything else callable (a function, `#[named]` ones taking the parameters without a default; a tuple struct; a variant).
+type	private	Positional	A call of a plain function, tuple struct or enum variant of `N` arguments: the arguments in order, `A` those given so far. (stage 20) Each setter takes the callee's parameter's type (`F: FnOnce(A1, …, AN)` names them), so an argument coerces to it as in a plain call: `Some(Rc.new(|| …))` to an `Option<Rc<dyn Fn()>>`, `&String` to `&str`, a closure to a function pointer.
+type	private	Probe	`(&&Probe<_, N>(f)).kzBuilder()`: the builder of a composable's marker, or a positional call of anything else callable (a function, `#[named]` ones taking the parameters without a default; a tuple struct; a variant) with the `N` arguments the call gives — (stage 20) each taken as the callee's parameter's type, so it coerces as in a call written plainly.
 type	private	Set	An argument that was given.
 type	private	Unequal	What can't be compared (a value with neither, one the macros can't see): never the same, so the closure is a new one each time.
 type	private	Unset	A parameter with a default that wasn't given.

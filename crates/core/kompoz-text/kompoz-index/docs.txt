@@ -3,6 +3,10 @@ kompoz-docs-index 1.1
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_text
 doc	annotated_string	AnnotatedString	new	Plain text.
+doc	annotated_string	AnnotatedStringBuilder	new	An empty one (Compose's `AnnotatedString.Builder()`).
+doc	annotated_string	AnnotatedStringBuilder	of_annotated	One holding an annotated string already, with its annotations (Compose's `AnnotatedString.Builder(text: AnnotatedString)`).
+doc	annotated_string	AnnotatedStringBuilder	of_text	One holding `text` already (Compose's `AnnotatedString.Builder(text: String)`).
+doc	annotated_string	AnnotatedStringBuilder	with_capacity	Room for `capacity` bytes of text (Compose's `AnnotatedString.Builder(capacity)`).
 doc	font::font	FontSource	Asset	The app's own asset, by its path (read through the asset loader the font resolver is given).
 doc	edit_command	EditCommand	Backspace	The composition deleted, else the selection, else the grapheme cluster before the caret (Compose's BackspaceCommand).
 doc	line_break::patterns	PatternError	BadHyb	A `.hyb` file that isn't one (its magic number, a table's version, an offset out of the file).
@@ -664,7 +668,6 @@ doc	line_break		width_with_hyphens	How wide `text[range]` is with hyphen edits a
 doc	annotated_string	AnnotatedStringBuilder	with_annotation	What `block` appends annotated with `tag`'s `annotation` (Compose's withAnnotation(tag, annotation)).
 doc	annotated_string	AnnotatedStringBuilder	with_bullet_list	A bullet list (Compose's withBulletList): what `block` appends in a paragraph indented by `indentation`, its items (`BulletScope.withBulletListItem`) drawn with `bullet` unless they give their own. A list inside another is indented by both lists' indentations (their units must be the same, or it panics as Compose's does).
 doc	annotated_string	BulletScope	with_bullet_list_item	A bullet list's item (Compose's withBulletListItem): what `block` appends, a paragraph of its own indented as its list says, drawn with `bullet` (None: its list's).
-doc	annotated_string	AnnotatedStringBuilder	with_capacity	Room for `capacity` bytes of text.
 doc	bidi	BidiParagraph	with_direction	`text` analysed as a paragraph going `direction`.
 doc	platform_style	PlatformTextStyle	with_emoji_support_match	Compose's PlatformTextStyle(emojiSupportMatch).
 doc	span_style	SpanStyle	with_foreground	The same painted by `foreground` (its color, brush and alpha fields set as it says).

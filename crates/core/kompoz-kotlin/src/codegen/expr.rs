@@ -761,6 +761,32 @@ impl Gen<'_, '_> {
     /// (stage 16 K6) The pattern of an API enum's variant a Kotlin type names — a case of a sealed type the API has as
     /// an enum (`DragData.Text`: `DragData::Text { .. }`, whatever the variant holds) —; none for another type.
     pub(crate) fn api_variant_pattern(&self, ty: &Type, span: proc_macro2::Span) -> Option<TokenStream> {
+        let item = self.api_variant(ty)?;
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        Some(quote_spanned!(span=> #e::#v { .. }))
+    }
+
+    /// (stage 20) A value smart-cast to an API enum's variant (a local narrowed by `is`, see
+    /// [`Gen::api_variant_pattern`]): its field `name` by its Kotlin name (`command.text` of an
+    /// `EditCommand.CommitText`), the variant's field bound by a `match` and cloned, of the field's type.
+    pub(crate) fn variant_field(&mut self, receiver: &Expr, name: &Ident, loc: Loc) -> Option<Out> {
+        let ExprKind::Name(n) = &receiver.kind else { return None };
+        let local = self.local(&n.name)?;
+        let item = local.variant?;
+        let p = item.params.iter().find(|p| p.kotlin == name.name)?;
+        let span = self.span(loc);
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        let f = ident(p.rust, span);
+        let value = ident(&local.rust, span);
+        let ts = quote_spanned!(span=> match &#value {
+            #e::#v { #f, .. } => ::core::clone::Clone::clone(#f),
+            _ => ::core::unreachable!(),
+        });
+        Some(Out::plain(ts, Ty::from_rust(p.ty)))
+    }
+
+    /// (stage 20) The API enum's variant a Kotlin type names (see [`Gen::api_variant_pattern`]).
+    pub(crate) fn api_variant(&self, ty: &Type) -> Option<&'static crate::index::Item> {
         let TypeKind::Named(segs) = &ty.kind else { return None };
         let [outer @ .., last] = segs.as_slice() else { return None };
         if outer.is_empty() {
@@ -780,9 +806,7 @@ impl Gen<'_, '_> {
         let owner = crate::index::rust_type(&kotlin)
             .map(str::to_string)
             .unwrap_or_else(|| super::last_segment(&kotlin).to_string());
-        let item = lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)?;
-        let (e, v) = (ident(&owner, span), ident(item.rust, span));
-        Some(quote_spanned!(span=> #e::#v { .. }))
+        lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)
     }
 
     /// `x as T` / `x as? T`: through kt's `KtAs` (a value of `T` itself, or a shared trait object's crate saying which
@@ -1443,6 +1467,10 @@ impl Gen<'_, '_> {
             let ty = Ty::named(if name.name == "dp" { "Dp" } else { "TextUnit" });
             return Out::plain(quote_spanned!(span=> #n.#m()), ty);
         }
+        // ((stage 20) a local smart-cast to an API enum's variant: its field)
+        if !safe && let Some(out) = self.variant_field(receiver, name, loc) {
+            return out;
+        }
         let recv = self.expr(receiver);
         let recv = super::call::int_receiver(receiver, recv, span);
         if safe {
@@ -1996,7 +2024,8 @@ impl Gen<'_, '_> {
             && !ty.is_nullable()
             && ty.owner().and_then(|o| self.user_class_rust(o)).is_some_and(|c| c.is_dyn())
         {
-            return Out::plain(quote_spanned!(span=> KClass::of_runtime_class((#v).__kz_class())), kclass);
+            let renamed = self.api_renamed(&ty, span);
+            return Out::plain(quote_spanned!(span=> { #renamed KClass::of_runtime_class((#v).__kz_class()) }), kclass);
         }
         let lent = if matches!(r.kind, ExprKind::This { .. }) && v.to_string() == "self" {
             quote_spanned!(span=> #v)
@@ -2005,7 +2034,31 @@ impl Gen<'_, '_> {
         } else {
             quote_spanned!(span=> &#v)
         };
-        Out::plain(quote_spanned!(span=> KClass::of_value(#lent)), kclass)
+        let renamed = self.api_renamed(&ty, span);
+        Out::plain(quote_spanned!(span=> { #renamed KClass::of_value(#lent) }), kclass)
+    }
+
+    /// (stage 20) The libraries' names of their types Kotlin names otherwise than Rust (each library's own, its
+    /// fragment's `type` records, of the libraries the crate depends on; the runtime's own it has), said to the
+    /// runtime before the class of a value of type `ty` is asked (`kt_api_renamed`): those its class can be — the
+    /// type's own; an interface's (`Arc<dyn Shape>`), the types implementing it; Kotlin's `Any` (or a type not known),
+    /// every one —; none where no library has one.
+    fn api_renamed(&self, ty: &Ty, span: proc_macro2::Span) -> TokenStream {
+        let held = super::hierarchy::api_shared(ty)
+            .or_else(|| super::hierarchy::api_boxed(ty))
+            .or_else(|| ty.owner().map(str::to_string))
+            .filter(|h| h != "KtObject" && h != "Any");
+        let rows: Vec<TokenStream> = index::TYPE_CRATES
+            .iter()
+            .filter(|(_, krate, _)| *krate != "kompoz_runtime")
+            .filter(|(_, _, rust)| held.as_deref().is_none_or(|h| *rust == h || index::deref_chain(rust).contains(&h)))
+            .map(|(kotlin, krate, rust)| quote_spanned!(span=> (#krate, #rust, #kotlin)))
+            .collect();
+        if rows.is_empty() {
+            return quote!();
+        }
+        let kt = self.kt(span);
+        quote_spanned!(span=> #kt::kt_api_renamed(&[#(#rows),*]);)
     }
 
     /// (stage 16 K3) The type argument of a call of a generic class's constructor of one type parameter: written

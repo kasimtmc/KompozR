@@ -74,3 +74,13 @@ any kompoz_media_engine::software_video::SoftwareVideoDecoder::impl* the same: i
 any kompoz_media_engine::software_video::sound::SoundDecoder::impl* the same: it holds its codec library's decoder (`Box<dyn kompoz_media_codec::SoundDecoder>`, Send)
 changed kompoz_runtime::**::SimpleDateFormat::format not a break for its callers: a `Date` is still taken (stage 20: `impl Into<Date>`, a `SystemTime` and epoch milliseconds too)
 changed kompoz_filekit::ContentFiles::persist (stage 20) a persist says why the system didn't keep a grant (`Result<(), String>`): a picked folder's bookmark logs it, never swallows it
+changed **::Painter::on_draw Compose's Painter (stage 20): `onDraw` takes the DrawScope alone; the alpha, color filter and layout direction reach a painter through its `apply_*` hooks, as Compose's `applyAlpha`/`applyColorFilter`/`applyLayoutDirection`
+removed **::Painter::applies_alpha the same: Compose's `applyAlpha` hook (`apply_alpha`, returning whether the painter took it) in its place
+removed **::Painter::applies_color_filter the same: Compose's `applyColorFilter` hook (`apply_color_filter`)
+removed **::Painter::as_any the same: `as_any` is on `dyn Painter` itself, not a method each painter writes
+changed **::*Painter the same: a painter keeps what its hooks were given (a private `AppliedPaint` field), as Compose's painters do
+any **::*Painter::impl* the same: what a painter's hooks were given is kept in cells, as Compose's painters keep it in fields, so a painter is neither Sync nor Freeze (ColorPainter neither Copy nor RefUnwindSafe); KompozR draws on the UI thread
+changed **::Modifier::drop_shadow ui.graphics.shadow's Shadow (stage 20): `dropShadow` takes a `ShapeShadow` (Kotlin's `Shadow(radius: Dp, …)`, sizes in dp), not text's Shadow (in pixels)
+changed **::Modifier::inner_shadow the same: `innerShadow` takes a `ShapeShadow`
+changed **::ShadowScope::* the same: a style's `dropShadow`/`innerShadow` take ShapeShadows
+changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20): a private identity field, compared by pointer as Kotlin compares the one object

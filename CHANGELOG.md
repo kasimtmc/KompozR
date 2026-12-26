@@ -170,6 +170,79 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   change, the zone watcher, the portal's clock; the filekit emulator check now asserts the picked folder's tree grant
   is persisted (`dumpsys activity permissions`) after the app ends.
 
+### Compose's Painter; ui.graphics.shadow's Shadow; the Kotlin and Rust syntaxes' last gaps; each library's own class names; nothing run at macro time (stage 20)
+
+- `Painter` has Compose's shape: `intrinsic_size`, `on_draw(&self, &mut DrawScope)` and the hooks `apply_alpha`,
+  `apply_color_filter` and `apply_layout_direction` (each `-> bool`, `false` by default), which the provided `draw`
+  offers the alpha, the color filter and the layout direction to before it makes a layer for what the painter didn't
+  take, as Compose's `Painter.draw` does. A Kotlin `object : Painter()` or class overriding `DrawScope.onDraw()`,
+  `applyAlpha`, `applyColorFilter` or `applyLayoutDirection` implements the trait whole. `AppliedPaint` keeps what a
+  painter took; the built-in painters (bitmap, color, brush, vector, Coil's, the QR code's, SVG's) take their alpha
+  and filter through it. `ColorPainter` is no longer `Copy`. The showcase's rings painter is Kotlin again, and the
+  sample app's GraphicsForms runs whole in kotlin_material_sources.rs.
+- Compose's `androidx.compose.ui.graphics.shadow.Shadow` is `ShapeShadow` (radius, spread, offset in dp; a color or
+  a brush, an alpha, a blend mode; a solid brush its color, the alpha within 0..1): `Shadow(radius = …)` and
+  `Shadow(radius = …, brush = …)` in Kotlin, `ShapeShadow(…)`/`shape_shadow_of_brush(…)` in Rust,
+  `lerp_shape_shadow`. `Modifier.dropShadow`, `innerShadow` and a style's `dropShadow`/`innerShadow` take it (they
+  took text's pixel `Shadow`), turned into pixels at the density where they draw. `lerp_brush_nullable` is Compose's
+  `Interpolatable.lerp` of two brushes either missing.
+- Int's and Long's `sign` and `absoluteValue` in Kotlin (kt's `KtInteger`).
+- `AnnotatedString.Builder()`, `AnnotatedString.Builder(capacity)`, `AnnotatedString.Builder(text: String)` and
+  `AnnotatedString.Builder(text: AnnotatedString)` (Rust's `new`, `with_capacity`, `of_text`, `of_annotated`): a
+  nested type's constructor called by `Owner.Nested(…)` gives the local its type, its members known.
+- An indexed array field's element has its type (`ColorMatrix().values[1].toInt()`).
+- A `Set` where an `Iterable` or a `Collection` is taken, of the same elements or narrower ones (`Set<Dog>` as
+  `Iterable<Animal>`): its elements in a list, each made the wider type.
+- A value smart-cast to a case the API has as an enum's variant (`is EditCommand.CommitText` in a `when` or an
+  `if`) reads the variant's fields as its properties (`command.text`, `command.newCursorPosition`).
+- `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` is a `static`, as the policy is a `const fn`'s call
+  (a const function's arguments may be such calls themselves); `kompozitionLocalOf(policy, defaultFactory)` and
+  the locals' `defaultFactory` parameters have Compose's names.
+- `retain { … }` (and `retain(keys) { … }`) of a value implementing `RetainObserver` — a class of the file or an
+  API type — is `retain_observer` (`retain_observer_keyed`): it is told its callbacks, as Compose's `retain` tells
+  them.
+- ScrollForms' `try { … } finally { … }` is written as the sample writes it, and AppShellForms' desktop `MenuBar`
+  (`CheckboxItem`, `RadioButtonItem`, `Item` with key shortcuts) runs in its Kotlin test.
+- `remember_view_model_store_nav_entry_decorator_removing` is `#[deprecated]` with Compose's message.
+- A lambda given to a local of a function type taking a function (`label("ad") { "-$it" }` of a
+  `(String, (Int) -> String) -> Unit`) is typed as that parameter and shared as its closure holds it.
+- A call of an API function with a single type parameter and its type argument written (`spring<Float>()`,
+  `mutableStateListOf<Int>()`) is typed by it, whatever its result's type is.
+- `KeyframesSpec` and `KeyframesWithSplineSpec` are `Clone`: a clone is the same spec, equal to it (Kotlin's
+  reference to the one object, which a lambda capturing it holds); another spec, even of the same keyframes, isn't.
+- A last unnamed closure (or async block) of a call goes where Kotlin's trailing lambda goes: the last parameter when
+  that may take a function (an `impl Trait`, a generic parameter, a function pointer: `Layout`'s measure policy),
+  else the last parameter taking a closure as written (`DropdownMenuItem(|| Text("a"), || pick())` gives `on_click`,
+  the parameters after it left to their defaults). The API index's `fn`/`kompozable`/`method` lines say where it
+  goes when that is before the last parameter (`rrddddddd:1`).
+- An argument written `None` is the parameter's own (`__kz_none_x`): an `Option<Option<T>>`'s outer `None`, which
+  was ambiguous; `Some(None)` the inner one.
+- A closure given in `Some(Rc::new(…))` (`Arc::new` too) to a call is remembered by what it captures, as Compose
+  remembers a nullable lambda: the `Option` is the same one while the captures are, and a composable taking an
+  `Option` of a shared handle compares it by instance, so it is skipped. The closure captures clones of what it
+  uses, as other closures given to calls do.
+- A positional call of what isn't a builder (a plain PascalCase function, a tuple struct, a variant) takes each
+  argument as the callee's parameter's type, as a plain call does: `Some(Rc::new(|| …))` coerces to an
+  `Option<Rc<dyn Fn()>>`, a `&String` to a `&str`, a closure to a function pointer.
+- The names a value's `::class` gives an API type Kotlin names otherwise than Rust (`ImageVector.Builder`,
+  `AsyncImagePainter.State`) come from each library's own index fragment: the Kotlin syntax hands the runtime those
+  of the libraries a crate depends on where it asks a value's class (`kt::kt_api_renamed`); kompoz-runtime's table
+  holds only its own types and names no other crate.
+- The macros' fragments are found from the files cargo reads — Cargo.lock, the manifests (members, path and
+  workspace dependencies, `[patch]`), cargo's config (`[patch]`, vendored directory sources) and the downloaded
+  packages —, running nothing: no `cargo metadata` in the compiler's process. A library compiled as a dependency
+  (a downloaded or vendored package) reads the app's lock file, found from the compiler's output directory.
+- `Icons::Filled::Alarm()` (an extended icon) without the `icons-filled` feature fails with "an extended icon of
+  `Icons::Filled` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)", as the Kotlin syntax's
+  `Icons.Filled.Alarm` does (`Icons::AutoMirrored::Filled` too): the umbrella has a placeholder of each extended
+  filled icon's name then, generated from the extended set's data.
+- Tests: trailing closures to a parameter before the last (a composable's, a function's), `None` for an
+  `Option<Option<T>>` (named, positional, a function's), a nullable lambda memoized (its child skipped until a
+  capture changes), positional calls of a function and a tuple struct coerced; a renamed API class's `::class`
+  names; the resolve from lock files, manifests, globs, vendored sources and a downloaded package's app lock; the
+  index's `:N` and the trailing position of signatures; the missing-icon-theme probe of `cargo xtask features` with
+  Rust's extended icons.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

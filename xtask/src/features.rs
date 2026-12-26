@@ -188,9 +188,10 @@ fn missing_feature(root: &Path) -> Result<(), String> {
 
 /// The messages of a missing icon theme, from a crate of its own depending on `kompoz` with `icons` (the core set's
 /// filled icons): Kotlin's `Icons.Outlined.Search` (`icons-outlined`) and `Icons.Filled.Alarm` (an extended icon,
-/// `icons-filled`), Rust's `Icons::Outlined::Search()` (its theme's placeholder's deprecation, denied); none for the
-/// core set's `Icons.Filled.Add` nor Kotlin's `List`, and the crate builds with the themes' features (no false
-/// positive).
+/// `icons-filled`), Rust's `Icons::Outlined::Search()` (its theme's placeholder's deprecation, denied) and (stage 20)
+/// `Icons::Filled::Alarm`, `Icons::AutoMirrored::Filled::Article` (extended icons: their placeholders', denied); none
+/// for the core set's `Icons.Filled.Add` nor Kotlin's `List`, and the crate builds with the themes' features (no
+/// false positive: Rust's core icon `Icons::Filled::Add()` beside the extended ones).
 fn missing_icon_theme(root: &Path) -> Result<(), String> {
     let probe = Probe::write(
         root,
@@ -200,7 +201,9 @@ fn missing_icon_theme(root: &Path) -> Result<(), String> {
         "fun icons(): List<ImageVector> = listOf(Icons.Outlined.Search, Icons.Filled.Alarm, Icons.Filled.Add)\n    \
          fun sizes(): Int = List(3) { it }.size",
         "fn main() {\n    let _ = (icons(), sizes());\n}",
-        "let _search = Icons::Outlined::Search();",
+        "let _search = Icons::Outlined::Search();\n    \
+         let _icons: [ImageVector; 3] = [Icons::Filled::Alarm(), Icons::AutoMirrored::Filled::Article(), \
+         Icons::Filled::Add()];",
     )?;
     probe.fails_with(
         "the crate with `icons` only",
@@ -209,6 +212,9 @@ fn missing_icon_theme(root: &Path) -> Result<(), String> {
             "`Icons.Outlined.Search` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)",
             "`Icons.Filled.Alarm` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)",
             "`Icons::Outlined` needs the `icons-outlined` library (feature `icons-outlined` of `kompoz`)",
+            "an extended icon of `Icons::Filled` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)",
+            "an extended icon of `Icons::AutoMirrored::Filled` needs the `icons-filled` library (feature \
+             `icons-filled` of `kompoz`)",
         ],
         &["`Icons.Filled.Add` needs", "`List` needs"],
     )?;
