@@ -752,6 +752,22 @@ impl Hwnd {
         }
     }
 
+    /// (stage 20) Its extended styles alone changed (what needs no frame recomputed: WS_EX_TRANSPARENT's, as a
+    /// transparent window lets the pointer through or takes it again).
+    pub fn set_ex_style(self, ex_style: WINDOW_EX_STYLE) {
+        // SAFETY: see the module's notes on handles.
+        unsafe { SetWindowLongPtrW(self.raw(), GWL_EXSTYLE, ex_style.0 as isize) };
+    }
+
+    /// (stage 20) A layered window's alpha for all of it (`SetLayeredWindowAttributes` with LWA_ALPHA): 255 shows its
+    /// content as it is drawn (a window made layered only for WS_EX_TRANSPARENT's hit testing).
+    pub fn set_layered_alpha(self, alpha: u8) {
+        use ::windows::Win32::Foundation::COLORREF;
+        use ::windows::Win32::UI::WindowsAndMessaging::{LWA_ALPHA, SetLayeredWindowAttributes};
+        // SAFETY: see the module's notes on handles.
+        let _ = unsafe { SetLayeredWindowAttributes(self.raw(), COLORREF(0), alpha, LWA_ALPHA) };
+    }
+
     /// The window's size with its frame for a client area of `width` × `height` at `dpi`, with its styles.
     pub fn frame_size(self, width: i32, height: i32, dpi: u32) -> (i32, i32) {
         frame_size(self.style(), self.ex_style(), width, height, dpi)

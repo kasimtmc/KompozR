@@ -23,6 +23,9 @@ pub const HTBOTTOM: isize = 15;
 pub const HTBOTTOMLEFT: isize = 16;
 pub const HTBOTTOMRIGHT: isize = 17;
 pub const HTCLOSE: isize = 20;
+/// (stage 20) The window lets the pointer through at the point: to the window under it (Windows passes it on to the
+/// same thread's windows; a window of another thread or program gets it once the window is `WS_EX_TRANSPARENT`).
+pub const HTTRANSPARENT: isize = -1;
 
 /// How thick the edges an undecorated resizable window is resized by are (Compose Desktop's
 /// `WindowDecorationDefaults.ResizerThickness`).
@@ -145,6 +148,16 @@ pub fn is_button(hit: isize) -> bool {
     matches!(hit, HTMINBUTTON | HTMAXBUTTON | HTCLOSE)
 }
 
+/// (stage 20) Whether a transparent window shown through DirectComposition lets the pointer through to what is
+/// behind it, as a layered window does where its pixels are fully transparent (Windows hit-tests a layered window's
+/// pixels; DirectComposition's content it doesn't): the cursor is over the window (`over`), its last frame paints
+/// nothing there (`paints`: [`DisplayFrame::paints_at`](kompoz_ui::DisplayFrame::paints_at); none: no frame drawn
+/// yet), and no mouse button is held (a press on what it paints keeps the mouse through a drag across what it
+/// doesn't, as the mouse is captured).
+pub fn lets_through(over: bool, paints: Option<bool>, held: bool) -> bool {
+    over && !held && paints != Some(true)
+}
+
 /// WM_SIZING's edges (WMSZ_*): which of the window's edges the user drags.
 pub const WMSZ_LEFT: usize = 1;
 pub const WMSZ_RIGHT: usize = 2;
@@ -228,6 +241,33 @@ mod tests {
             maximized,
             style: TitleBarStyle::Windows,
         }
+    }
+
+    /// (stage 20) A transparent window shown through DirectComposition: the clicks over what its last frame paints
+    /// are its own, those over what it doesn't the window's behind it, as a layered window's — but not while a
+    /// press of its own holds the mouse, nor once the cursor left it.
+    #[test]
+    fn a_transparent_window_lets_the_pointer_through_where_it_paints_nothing() {
+        use kompoz_graphics::{Color, Offset, Rect, Size};
+        use kompoz_ui::display_list::DisplayList;
+        use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext};
+        let mut list = DisplayList::new();
+        list.begin(Size::new(300.0, 200.0));
+        list.begin_node(1);
+        list.push_translation(Offset::new(50.0, 50.0));
+        list.fill_round_rect(Rect::new(0.0, 0.0, 100.0, 60.0), CornerRadii::all(12.0), Color::White);
+        list.pop_translation();
+        list.end_node();
+        list.end();
+        let frame = list.frame();
+        // (a pixel's center, as WM_NCHITTEST's point is a pixel)
+        let at = |x: i32, y: i32| Some(frame.paints_at(x as f32 + 0.5, y as f32 + 0.5));
+        assert!(!lets_through(true, at(100, 80), false), "on the card");
+        assert!(lets_through(true, at(10, 10), false), "beside it");
+        assert!(lets_through(true, at(250, 150), false));
+        assert!(!lets_through(true, at(10, 10), true), "a press of its own holds the mouse");
+        assert!(!lets_through(false, at(10, 10), false), "the cursor elsewhere: nothing to let through");
+        assert!(lets_through(true, None, false), "nothing drawn yet");
     }
 
     #[test]

@@ -943,6 +943,47 @@ fn display_list_keeps_unchanged_nodes_of_a_host() {
 
 // ---- Replay and cover ------------------------------------------------------------------------------------------
 
+fn display_list_tells_where_a_frame_paints() {
+    // (stage 20) What a transparent window's clicks go by on Windows: where a command that draws can touch (its
+    // area through translations and clips), the frame paints; elsewhere nothing, and neither in a fully transparent
+    // layer. Its frame taken for another thread tells the same.
+    let mut list = DisplayList::new();
+    list.begin(Size::new(400.0, 300.0));
+    list.begin_node(1);
+    list.push_translation(at(100.0, 50.0));
+    list.fill_round_rect(rect(0.0, 0.0, 80.0, 40.0), CornerRadii::all(8.0), BLUE); // 100..180, 50..90
+    list.push_clip(rect(0.0, 100.0, 50.0, 20.0));
+    list.fill_round_rect(rect(0.0, 100.0, 200.0, 100.0), CornerRadii::Zero, Color::Red); // clipped: 100..150, 150..170
+    list.pop_clip();
+    list.pop_translation();
+    list.push_layer(rect(300.0, 0.0, 100.0, 100.0), CornerRadii::Zero, 0.0, LayerTransform::Identity);
+    list.fill_round_rect(rect(300.0, 0.0, 100.0, 100.0), CornerRadii::Zero, Color::Black); // in an invisible layer
+    list.pop_layer();
+    list.push_layer(rect(0.0, 250.0, 50.0, 50.0), CornerRadii::Zero, 0.3, LayerTransform::Identity);
+    list.fill_round_rect(rect(0.0, 250.0, 50.0, 50.0), CornerRadii::Zero, Color::Black); // a translucent layer's
+    list.pop_layer();
+    // (a transparent fill draws nothing: not recorded)
+    list.fill_round_rect(rect(200.0, 200.0, 50.0, 50.0), CornerRadii::Zero, Color::Transparent);
+    list.end_node();
+    list.end();
+    let frame = list.frame();
+    for (x, y, paints) in [
+        (140.5, 70.5, true),
+        (100.5, 50.5, true), // a round corner's box
+        (60.5, 70.5, false),
+        (120.5, 160.5, true),
+        (220.5, 160.5, false), // clipped away
+        (120.5, 190.5, false),
+        (350.5, 50.5, false), // an invisible layer's
+        (25.5, 275.5, true),
+        (225.5, 225.5, false),
+        (5.5, 5.5, false),
+    ] {
+        assert_eq!(list.paints_at(x, y), paints, "({x}, {y})");
+        assert_eq!(frame.paints_at(x, y), paints, "({x}, {y}): the frame");
+    }
+}
+
 fn display_list_leaves_out_what_an_opaque_rect_hides() {
     // An opaque rect square to the screen that covers all of
     // an area hides what came before it there: replayed with it, that is left out (its state isn't). One that lets
@@ -1896,6 +1937,7 @@ tests!(
     display_list_kept_nodes_recheck_quick_rejects_and_culls,
     display_list_keeps_a_node_moved_again_and_again,
     display_list_keeps_unchanged_nodes_of_a_host,
+    display_list_tells_where_a_frame_paints,
     display_list_leaves_out_what_an_opaque_rect_hides,
     display_list_replays_every_kind_as_drawn,
     display_list_translations_are_replayed,

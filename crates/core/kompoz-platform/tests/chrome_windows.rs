@@ -6,6 +6,9 @@
 //! - (stage 20, Windows only) the transparent window on the screen as DWM composes it: shown through DirectComposition
 //!   (no redirection surface, not layered), its red square red and, where it draws nothing, what is behind it (the
 //!   screen's pixel there the same as just above the window);
+//! - (stage 20, Windows only) the real mouse's click where the transparent window draws nothing reaches the window
+//!   behind it, another program's (this test's own window under it), as a layered window's transparent pixels let
+//!   it; a click on its red square stays its own;
 //! - `KOMPOZ_DECORATIONS=kompoz`: KompozR's title bar in Windows' style over the main window and a `Window` (the
 //!   system's colors), the menu bar drawn below it, its Close button the `Window`'s close request.
 //!
@@ -223,6 +226,10 @@ mod on_windows {
             std::thread::sleep(Duration::from_millis(100));
         };
         std::thread::sleep(Duration::from_secs(3));
+        // (the mouse off it: where it draws nothing it lets the pointer through, WS_EX_LAYERED | WS_EX_TRANSPARENT,
+        // a_click_where_the_transparent_window_draws_nothing_reaches_the_window_behind's)
+        mouse_to(0, 0);
+        std::thread::sleep(Duration::from_millis(300));
         // SAFETY: queries of the window.
         let (ex, rect) = unsafe {
             let mut rect = RECT::default();
@@ -240,6 +247,189 @@ mod on_windows {
         assert!(near(square, [255, 0, 0]), "the square on the screen: {square:?}");
         assert!(rect.top >= 4, "the window's top {}", rect.top);
         assert!(near(clear, behind), "what the window doesn't draw shows what is behind: {clear:?}, {behind:?}");
+    }
+
+    /// The real mouse moved to (`x`, `y`), screen px (SendInput: as a hand moves it, the windows under it hit-tested).
+    fn mouse_to(x: i32, y: i32) {
+        mouse_input(windows::Win32::UI::Input::KeyboardAndMouse::MOUSEEVENTF_MOVE, Some((x, y)));
+    }
+
+    /// The real mouse's input (SendInput): `flags`, moved first to `to` (screen px) if given — absolute, on the
+    /// virtual desktop, whose 0..65535 span its width and height.
+    fn mouse_input(flags: windows::Win32::UI::Input::KeyboardAndMouse::MOUSE_EVENT_FLAGS, to: Option<(i32, i32)>) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{
+            INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT,
+            SendInput,
+        };
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+        };
+        let (mut dx, mut dy, mut flags) = (0, 0, flags);
+        if let Some((x, y)) = to {
+            // SAFETY: queries of the screens' metrics.
+            let (vx, vy, vw, vh) = unsafe {
+                (
+                    GetSystemMetrics(SM_XVIRTUALSCREEN),
+                    GetSystemMetrics(SM_YVIRTUALSCREEN),
+                    GetSystemMetrics(SM_CXVIRTUALSCREEN).max(1),
+                    GetSystemMetrics(SM_CYVIRTUALSCREEN).max(1),
+                )
+            };
+            // (Rounded up: the system maps it back down to the pixel.)
+            let scale =
+                |v: i32, origin: i32, span: i32| (((v - origin) as i64 * 65536 + span as i64 - 1) / span as i64) as i32;
+            (dx, dy) = (scale(x, vx, vw), scale(y, vy, vh));
+            flags |= MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK;
+        }
+        let input = INPUT {
+            r#type: INPUT_MOUSE,
+            Anonymous: INPUT_0 { mi: MOUSEINPUT { dx, dy, dwFlags: flags, ..Default::default() } },
+        };
+        // SAFETY: an input of the system's, its size told.
+        let sent = unsafe { SendInput(&[input], std::mem::size_of::<INPUT>() as i32) };
+        assert_eq!(sent, 1, "SendInput: {:?}", windows::core::Error::from_thread());
+    }
+
+    /// The presses the window behind got (its procedure's count).
+    static BEHIND_PRESSES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    extern "system" fn behind_procedure(
+        hwnd: windows::Win32::Foundation::HWND,
+        message: u32,
+        w: windows::Win32::Foundation::WPARAM,
+        l: windows::Win32::Foundation::LPARAM,
+    ) -> windows::Win32::Foundation::LRESULT {
+        use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_LBUTTONDOWN};
+        if message == WM_LBUTTONDOWN {
+            BEHIND_PRESSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+        // SAFETY: the message as it came.
+        unsafe { DefWindowProcW(hwnd, message, w, l) }
+    }
+
+    /// This test's messages handled for `ms` (its window behind the app's gets its clicks).
+    fn pump_for(ms: u64) {
+        use windows::Win32::UI::WindowsAndMessaging::{
+            DispatchMessageW, MSG, PM_REMOVE, PeekMessageW, TranslateMessage,
+        };
+        let end = Instant::now() + Duration::from_millis(ms);
+        while Instant::now() < end {
+            let mut msg = MSG::default();
+            // SAFETY: this thread's queue; the message dispatched to its window's procedure.
+            while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+                // SAFETY: see above.
+                unsafe {
+                    let _ = TranslateMessage(&msg);
+                    DispatchMessageW(&msg);
+                }
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// (stage 20) The real mouse's clicks over the transparent window: where it draws nothing they reach the window
+    /// behind it — another program's, this test's own, made under it first — as a layered window's fully
+    /// transparent pixels let them (it lets the pointer through: WS_EX_LAYERED | WS_EX_TRANSPARENT, so Windows'
+    /// hit test passes it by, as WindowFromPoint shows); on its red square they stay its own.
+    pub fn a_click_where_the_transparent_window_draws_nothing_reaches_the_window_behind() {
+        use std::sync::atomic::Ordering;
+        use windows::Win32::Foundation::{POINT, RECT};
+        use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+        use windows::Win32::UI::Input::KeyboardAndMouse::{MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, FindWindowW, GWL_EXSTYLE, GetWindowLongW, GetWindowRect, RegisterClassW,
+            WINDOW_EX_STYLE, WNDCLASSW, WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE, WindowFromPoint,
+        };
+        if under_wine() {
+            println!("  (under wine: no DirectComposition, the window layered: Windows hit-tests its pixels itself)");
+            return;
+        }
+        // The window behind: this process's, where the app's "Saydam" opens (420, 40 px at scale 1; 200 × 150).
+        // SAFETY: a class of this process's with its procedure; its window made, shown, and destroyed at the end.
+        let behind = unsafe {
+            let instance = GetModuleHandleW(None).expect("the module");
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(behind_procedure),
+                hInstance: instance.into(),
+                lpszClassName: windows_core::w!("KompozChromeBehind"),
+                ..Default::default()
+            };
+            RegisterClassW(&class);
+            CreateWindowExW(
+                WINDOW_EX_STYLE(0),
+                windows_core::w!("KompozChromeBehind"),
+                windows_core::w!("Arkada"),
+                WS_POPUP | WS_VISIBLE,
+                380,
+                10,
+                300,
+                220,
+                None,
+                None,
+                Some(instance.into()),
+                None,
+            )
+            .expect("the window behind")
+        };
+        pump_for(300);
+        let dir = dir_of("chrome-windows-through");
+        let child = start_app(&dir, "wait 40;sleep 9000;quit", &[]);
+        let deadline = Instant::now() + Duration::from_secs(90);
+        // SAFETY: a lookup of a top-level window by its title.
+        let window = loop {
+            if let Ok(h) = unsafe { FindWindowW(None, windows_core::w!("Saydam")) }
+                && !h.is_invalid()
+            {
+                break h;
+            }
+            assert!(Instant::now() < deadline, "no window titled Saydam");
+            pump_for(100);
+        };
+        pump_for(3000);
+        // SAFETY: queries of the window.
+        let rect = unsafe {
+            let mut rect = RECT::default();
+            let _ = GetWindowRect(window, &mut rect);
+            rect
+        };
+        // SAFETY: queries of the app's window, of the window at a point.
+        let ex = || unsafe { GetWindowLongW(window, GWL_EXSTYLE) } as u32;
+        let through = WS_EX_LAYERED.0 | WS_EX_TRANSPARENT.0;
+        let clear = (rect.left + 100, rect.top + 20);
+        let square = (rect.left + 30, rect.top + 70);
+        // SAFETY: see above.
+        let at = |(x, y): (i32, i32)| unsafe { WindowFromPoint(POINT { x, y }) };
+        // A click on its red square: its own.
+        mouse_to(square.0, square.1);
+        pump_for(300);
+        let on_square = (at(square), ex());
+        mouse_input(MOUSEEVENTF_LEFTDOWN, None);
+        mouse_input(MOUSEEVENTF_LEFTUP, None);
+        pump_for(500);
+        let square_presses = BEHIND_PRESSES.load(Ordering::SeqCst);
+        // A click where it draws nothing: the window behind's.
+        mouse_to(clear.0, clear.1);
+        pump_for(300);
+        let on_clear = (at(clear), ex());
+        mouse_input(MOUSEEVENTF_LEFTDOWN, None);
+        mouse_input(MOUSEEVENTF_LEFTUP, None);
+        pump_for(500);
+        let clear_presses = BEHIND_PRESSES.load(Ordering::SeqCst) - square_presses;
+        // Back over its square: the pointer taken again (the timer following the cursor while it lets it through).
+        mouse_to(square.0, square.1);
+        pump_for(300);
+        let back = (at(square), ex());
+        mouse_to(0, 0);
+        let log = finish(child);
+        println!("{log}");
+        // SAFETY: this thread's window.
+        let _ = unsafe { DestroyWindow(behind) };
+        assert_eq!(on_square, (window, on_square.1 & !through), "over its square: its own ({:#x})", on_square.1);
+        assert_eq!(square_presses, 0, "a click on its square reached the window behind");
+        assert_eq!(on_clear.0, behind, "where it draws nothing the window behind is under the mouse");
+        assert_eq!(on_clear.1 & through, through, "it lets the pointer through: {:#x}", on_clear.1);
+        assert_eq!(clear_presses, 1, "the click where it draws nothing reached the window behind");
+        assert_eq!(back, (window, back.1 & !through), "taken again over its square ({:#x})", back.1);
     }
 
     pub fn kompozr_s_own_frame() {
@@ -284,6 +474,10 @@ fn main() -> std::process::ExitCode {
         ("the_systems_frame", on_windows::the_systems_frame),
         ("kompozr_s_own_frame", on_windows::kompozr_s_own_frame),
         ("the_transparent_window_shows_what_is_behind", on_windows::the_transparent_window_shows_what_is_behind),
+        (
+            "a_click_where_the_transparent_window_draws_nothing_reaches_the_window_behind",
+            on_windows::a_click_where_the_transparent_window_draws_nothing_reaches_the_window_behind,
+        ),
     ];
     let outcome = kompoz_test_runner::Runner::new().run(tests);
     if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }

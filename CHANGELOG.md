@@ -5,7 +5,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
-### The wallpaper's color scheme library; `WallpaperColors` is Android's (stage 20)
+### The wallpaper's color scheme library; `WallpaperColors` is Android's; clicks through a transparent window on Windows (stage 20)
 
 - The library of the wallpaper's colors is `kompoz-wallpaper-color-scheme` (umbrella feature `wallpaper-color-scheme`,
   `kompoz::wallpaper_color_scheme`; Kotlin `dev.kompozr.wallpaper.color.scheme`, its Gradle module
@@ -17,6 +17,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   import while two items had the name). The three color scheme paths are as they were: the baseline,
   `dynamic_*_color_scheme` (the system's accent) and `wallpaper_*_color_scheme` (the wallpaper's, else the accent's,
   else the baseline).
+- Windows: a transparent window shown through DirectComposition passes the clicks over what it doesn't draw to the
+  window behind it, any program's, as a layered window does (and other platforms' transparent windows): where its
+  last frame paints nothing (`DisplayFrame::paints_at`, `DisplayList::paints_at`: no drawing's box there, a fully
+  transparent layer's left out), WM_NCHITTEST answers HTTRANSPARENT (the same thread's windows) and the window
+  becomes WS_EX_LAYERED | WS_EX_TRANSPARENT (Windows' hit test passes it by: another program's window gets the
+  click), a timer following the cursor until it is over what the window paints again or leaves it; a press of its
+  own keeps the mouse; what a new frame paints under a resting cursor is followed too. The platforms are told each
+  frame recorded (`Platform::frame_recorded`). Before, the DirectComposition window took every click over it.
+- Tests: where a frame paints (translations, clips, invisible and translucent layers), the hit test's decision, the
+  window's answers with no frame, a frame painting part of it and a press held (unit tests on Windows), and
+  `chrome_windows`' real mouse clicking through the window to the test's own window behind it, its square's click
+  its own (CI's real Windows; skipped under wine, where the window is layered).
 
 ### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
 
@@ -107,7 +119,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   surface, its frames in a premultiplied composition swapchain, the device making no swapchain of its own): no frame
   is read back where the renderer's adapter shares its textures (a layered window read the whole frame back at every
   changed frame), and it can have native layers like a normal window. It is layered only where DirectComposition
-  can't be had (wine). It takes the clicks over what it doesn't draw too.
+  can't be had (wine).
 - Metal: the pipeline archive's file records the keys of the pipelines compiled into it; a pipeline recorded there
   that Metal doesn't find in the archive read back (a fragment function specialized by constants) no longer makes a
   new archive and the file written again at every start. `KOMPOZ_GPU_TRACE=1` counts the pipelines taken from the

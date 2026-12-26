@@ -12,7 +12,9 @@
 //! through DirectComposition (stage 20): made without a redirection surface, its frames in a premultiplied
 //! composition swapchain (Windows' Vulkan drivers present win32 swapchains opaque, Direct3D 11's flip model too), its
 //! title bar KompozR's where it is decorated ([`super::native_layer`]); where DirectComposition can't be had (wine)
-//! it is layered, its frames' pixels read back and shown by `UpdateLayeredWindow`.
+//! it is layered, its frames' pixels read back and shown by `UpdateLayeredWindow`. Where its last frame paints
+//! nothing it lets the pointer through to the window behind it, any program's, as a layered window's transparent
+//! pixels do (WM_NCHITTEST's HTTRANSPARENT, WS_EX_LAYERED | WS_EX_TRANSPARENT while the cursor is there).
 //!
 //! Win32 calls a window's procedure from inside the calls that change it (`SetWindowPos`, `ShowWindow`,
 //! `DestroyWindow`) and from inside Windows' own loops (resizing, moving, the system menu): the procedure touches
@@ -63,6 +65,12 @@ const CLASS: &str = "KompozWindow";
 /// own (Windows' least period: 10 ms).
 const MODAL_TIMER: usize = 1;
 const MODAL_TIMER_MS: u32 = 10;
+
+/// (stage 20) The timer that follows the cursor while a transparent window lets the pointer through (no mouse
+/// message of its own comes then: it is WS_EX_TRANSPARENT), to take it again where it paints, or as the cursor
+/// leaves it: about a frame's time.
+const THROUGH_TIMER: usize = 3;
+const THROUGH_TIMER_MS: u32 = 16;
 
 /// The largest a window gets (Windows' own limit for a window's coordinates).
 const MAX_SIZE: i32 = 32_767;
@@ -539,6 +547,10 @@ pub struct WindowState {
     panel: Cell<Option<WindowPopup>>,
     /// What a layered window shows (its frames' pixels), kept between frames.
     surface: RefCell<Option<LayeredSurface>>,
+    /// (stage 20) A transparent window shown through DirectComposition: its last frame (where it paints), and
+    /// whether it lets the pointer through to what is behind it now (WS_EX_LAYERED | WS_EX_TRANSPARENT).
+    drawn: RefCell<Option<kompoz_ui::DisplayFrame>>,
+    through: Cell<bool>,
     /// `KOMPOZ_SCALE`: px per dp instead of the DPI's.
     scale_override: Cell<Option<f64>>,
     /// WM_NCMOUSELEAVE asked for (the pointer over KompozR's caption).
@@ -608,6 +620,8 @@ impl WindowState {
             composition: Default::default(),
             panel: Cell::new(None),
             surface: RefCell::new(None),
+            drawn: RefCell::new(None),
+            through: Cell::new(false),
             scale_override: Cell::new(None),
             tracking_nc_leave: Cell::new(false),
             menus: RefCell::new(None),
@@ -769,6 +783,47 @@ impl WindowState {
             if resizing && self.popup() { (frame::RESIZER_THICKNESS.0 as f64 * scale).round() as i32 } else { 0 };
         let f = HitFrame { width, height, scale: scale as f32, top_band, resizer, title_bar: bar.as_ref() };
         frame::hit(&f, x, y)
+    }
+
+    /// (stage 20) Whether its last frame paints at (x, y), client px, a pixel's center (none: no frame drawn yet).
+    fn paints_at(&self, x: i32, y: i32) -> Option<bool> {
+        self.drawn.borrow().as_ref().map(|f| f.paints_at(x as f32 + 0.5, y as f32 + 0.5))
+    }
+
+    /// (stage 20) A transparent window shown through DirectComposition lets the pointer through where the cursor is
+    /// over what it doesn't paint ([`frame::lets_through`]), or takes it: asked as a frame is recorded (what it
+    /// paints under a resting cursor changed) and by the timer while it lets through.
+    fn follow_cursor(&self, hwnd: Hwnd) {
+        if self.transparency.get() != Transparency::Composed || hwnd.is_none() {
+            return;
+        }
+        let at = sys::cursor_position().filter(|_| hwnd.is_visible()).and_then(|(sx, sy)| {
+            let r = hwnd.window_rect();
+            (sx >= r.left && sx < r.right && sy >= r.top && sy < r.bottom).then(|| hwnd.screen_to_client(sx, sy))
+        });
+        let held = self.buttons.get() != 0;
+        let through = at.is_some_and(|(x, y)| frame::lets_through(true, self.paints_at(x, y), held));
+        self.let_through(hwnd, through);
+    }
+
+    /// (stage 20) The pointer let through to the windows under it, any program's, or taken again: Windows' own
+    /// pass-through, WS_EX_LAYERED | WS_EX_TRANSPARENT (WM_NCHITTEST's HTTRANSPARENT reaches only this thread's
+    /// windows; a layered window's alpha 255 shows the DirectComposition content as it is). While it lets through,
+    /// no mouse message of its own comes: a timer follows the cursor.
+    fn let_through(&self, hwnd: Hwnd, on: bool) {
+        if hwnd.is_none() || self.through.replace(on) == on {
+            return;
+        }
+        let bits = wm::WS_EX_LAYERED.0 | wm::WS_EX_TRANSPARENT.0;
+        let ex = hwnd.ex_style().0;
+        if on {
+            hwnd.set_ex_style(wm::WINDOW_EX_STYLE(ex | bits));
+            hwnd.set_layered_alpha(255);
+            hwnd.set_timer(THROUGH_TIMER, THROUGH_TIMER_MS);
+        } else {
+            hwnd.set_ex_style(wm::WINDOW_EX_STYLE(ex & !bits));
+            hwnd.kill_timer(THROUGH_TIMER);
+        }
     }
 
     /// DWM's look of the window as its frame has it: the system's caption in the system's theme (`caption`); KompozR's
@@ -1023,6 +1078,7 @@ impl WindowState {
             self.pip.set(Some(saved));
         } else {
             self.set_fullscreen(hwnd, false);
+            self.let_through(hwnd, false);
             let maximized = hwnd.is_maximized();
             if maximized || hwnd.is_minimized() {
                 hwnd.show(wm::SW_RESTORE);
@@ -1067,6 +1123,8 @@ impl WindowState {
             if self.windowed.get().is_some() {
                 return;
             }
+            // (its styles kept to go back to: not the pointer's pass-through's, which follows the cursor)
+            self.let_through(hwnd, false);
             if hwnd.is_maximized() {
                 hwnd.show(wm::SW_RESTORE);
             }
@@ -1152,6 +1210,19 @@ impl WindowHandler for WindowState {
                 );
                 m.set_calc_rect(sys::Rect { left: r[0], top: r[1], right: r[2], bottom: r[3] });
                 Some(0)
+            }
+            // (stage 20) A transparent window shown through DirectComposition: the pointer let through where its last
+            // frame paints nothing, as a layered window's fully transparent pixels let it through (Windows hit-tests
+            // those, not DirectComposition's content); its frame's answer where it paints.
+            wm::WM_NCHITTEST if self.transparency.get() == Transparency::Composed => {
+                let (sx, sy) = point_of(l);
+                let (x, y) = hwnd.screen_to_client(sx, sy);
+                if frame::lets_through(true, self.paints_at(x, y), self.buttons.get() != 0) {
+                    self.let_through(hwnd, true);
+                    return Some(frame::HTTRANSPARENT);
+                }
+                self.let_through(hwnd, false);
+                framed.then(|| self.hit(hwnd, x, y))
             }
             wm::WM_NCHITTEST if framed => {
                 // (The system's borders around KompozR's own frame first: Windows' answer for them.)
@@ -1259,6 +1330,10 @@ impl WindowHandler for WindowState {
             }
             wm::WM_TIMER if w == MODAL_TIMER => {
                 shared.step(StepKind::Frame);
+                Some(0)
+            }
+            wm::WM_TIMER if w == THROUGH_TIMER => {
+                self.follow_cursor(hwnd);
                 Some(0)
             }
             wm::WM_PAINT => {
@@ -1736,6 +1811,9 @@ impl Platform for Win32Window {
             true if super::native_layer::available() => Transparency::Composed,
             true => Transparency::Layered,
         });
+        // (nothing drawn in it yet, nothing let through: a window opened again starts afresh)
+        state.drawn.borrow_mut().take();
+        state.through.set(false);
         state.panel.set(spec.popup);
         state.resizable.set(spec.resizable);
         state
@@ -2137,6 +2215,17 @@ impl Platform for Win32Window {
         sys::dwm_flush();
     }
 
+    /// (stage 20) A transparent window shown through DirectComposition keeps its frame to answer where it paints
+    /// (WM_NCHITTEST: the pointer let through elsewhere), and lets the pointer through or takes it as what the
+    /// frame paints under the cursor changed.
+    fn frame_recorded(&mut self, frame: &kompoz_ui::DisplayFrame) {
+        if self.state.transparency.get() != Transparency::Composed {
+            return;
+        }
+        *self.state.drawn.borrow_mut() = Some(frame.clone());
+        self.state.follow_cursor(self.hwnd());
+    }
+
     /// One more frame publishes the tree to UI Automation (it changed, or a client wants it); a touchpad's gesture
     /// runs DirectManipulation's update manager on each.
     fn wants_frames(&self) -> bool {
@@ -2347,6 +2436,19 @@ mod tests {
         hwnd.send(wm::WM_NCHITTEST, 0, screen_at(hwnd, x, y))
     }
 
+    /// (stage 20) A `width` × `height` px frame that paints its top, down to `bottom` px, and nothing below.
+    fn painted(width: i32, height: i32, bottom: f32) -> kompoz_ui::DisplayFrame {
+        use kompoz_ui::display_list::DisplayList;
+        use kompoz_ui::graphics_context::{CornerRadii, GraphicsContext};
+        let mut list = DisplayList::new();
+        list.begin(kompoz_graphics::Size::new(width as f32, height as f32));
+        list.begin_node(1);
+        list.fill_round_rect(Rect::new(0.0, 0.0, width as f32, bottom), CornerRadii::Zero, Color::White);
+        list.end_node();
+        list.end();
+        list.frame()
+    }
+
     /// The events of the real mouse left out (under wine, the host's: its moves and leaving).
     fn without_the_real_mouse(events: Vec<Event>, sent: &[(f32, f32)]) -> Vec<Event> {
         events
@@ -2488,10 +2590,36 @@ mod tests {
         let (cw, ch) = hwnd.client_size();
         assert_eq!((hwnd.window_rect().width(), hwnd.window_rect().height()), (cw, ch));
         let edge = (8.0 * w.scale()).round() as i32;
+        let through = wm::WS_EX_LAYERED.0 | wm::WS_EX_TRANSPARENT.0;
+        if composed {
+            // (stage 20) Nothing drawn yet: the pointer let through, to any program's window under it
+            // (WS_EX_TRANSPARENT), as a layered window's transparent pixels let it.
+            assert_eq!(hit_at(hwnd, cw / 2, ch / 2), frame::HTTRANSPARENT);
+            assert_eq!(hwnd.ex_style().0 & through, through);
+            // A frame painting its top two thirds: its frame's answers there, the pointer let through below.
+            w.frame_recorded(&painted(cw, ch, (ch * 2 / 3) as f32));
+        }
         assert_eq!(hit_at(hwnd, cw / 2, 1), HTTOP);
         assert_eq!(hit_at(hwnd, edge + 20, edge + 2), HTCAPTION);
         assert_eq!(hit_at(hwnd, cw - edge - 2, edge + 2), HTCLOSE);
         assert_eq!(hit_at(hwnd, cw / 2, ch / 2), HTCLIENT);
+        if composed {
+            assert_eq!(hwnd.ex_style().0 & through, 0, "taken again over what it paints");
+            // (below what it paints, inside its resizing edges)
+            let low = ch - edge - 10;
+            assert_eq!(hit_at(hwnd, cw / 2, low), frame::HTTRANSPARENT);
+            assert_eq!(hwnd.ex_style().0 & through, through);
+            // (a press of its own holds the mouse: the window's still, though it paints nothing there)
+            w.state.buttons.set(1);
+            assert_eq!(hit_at(hwnd, cw / 2, low), HTCLIENT);
+            assert_eq!(hwnd.ex_style().0 & through, 0);
+            w.state.buttons.set(0);
+            // (its styles for full screen kept without the pass-through's bits, which follow the cursor)
+            assert_eq!(hit_at(hwnd, cw / 2, low), frame::HTTRANSPARENT);
+            w.state.set_fullscreen(hwnd, true);
+            assert!(w.state.windowed.get().is_some_and(|(_, ex, _)| ex & through == 0));
+            w.state.set_fullscreen(hwnd, false);
+        }
         if composed {
             w.close_window();
             assert!(!w.state.composition.whole(), "the window's tree let go of as it closes");

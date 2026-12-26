@@ -70,8 +70,10 @@ Narrator and NVDA. The rest below has not been tried by hand.
   `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted.
 - A transparent window is shown through DirectComposition (no frame read back where the renderer's adapter shares
   its textures; read back and uploaded where it doesn't, as on CI's lavapipe); where DirectComposition can't be had
-  (wine) it is a layered window, its whole frame read back at every changed frame. Unlike a layered window, it takes
-  the clicks over what it doesn't draw too (they don't go to the window behind it).
+  (wine) it is a layered window, its whole frame read back at every changed frame. Its clicks over what it doesn't
+  draw go to the window behind it, as a layered window's do; what counts as drawn is each drawing's box (a rounded
+  card's corners take the clicks, a layered window's transparent pixels there don't). The real mouse's click through
+  it to another program's window is checked by CI's real Windows only.
 - Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.

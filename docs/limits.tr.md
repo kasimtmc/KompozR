@@ -75,7 +75,10 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
 - Saydam bir pencere DirectComposition üzerinden gösterilir (çizicinin bağdaştırıcısı dokularını paylaşıyorsa hiçbir
   kare geri okunmaz; paylaşmıyorsa, sürekli tümleştirmenin lavapipe'ındaki gibi, geri okunup yüklenir);
   DirectComposition'ın olmadığı yerde (wine) katmanlı bir penceredir ve değişen her karede karenin tamamı geri okunur.
-  Katmanlı pencereden farklı olarak, çizmediği yerlerdeki tıklamaları da alır (arkasındaki pencereye gitmezler).
+  Çizmediği yerlerdeki tıklamalar, katmanlı pencerede olduğu gibi arkasındaki pencereye gider; çizilmiş sayılan yer
+  her çizimin kutusudur (yuvarlak köşeli bir kartın köşeleri tıklamaları alır, katmanlı pencerenin oradaki saydam
+  pikselleri almaz). Gerçek farenin tıklamasının onun içinden başka bir programın penceresine geçişi yalnızca sürekli
+  tümleştirmenin gerçek Windows'unda sınanır.
 - Gerçek bildirim alanındaki simgeler, bildirim balonları ve bildirim merkezi, Explorer'ın yeniden başlaması,
   odak yardımı, ekran başına DPI değişimleri ve çok ekranlı çalışma alanları elle denenmedi.
 - Yanında gönderilen lavapipe'ın yetkili bir süreçte doğrudan yüklenmesi yalnızca sürekli tümleştirmede çalıştı.

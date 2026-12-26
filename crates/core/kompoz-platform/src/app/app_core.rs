@@ -2175,6 +2175,7 @@ impl<P: Platform> AppCore<P> {
             counts: self.flags.profile && ui.redraw,
             ui,
         };
+        self.platform.frame_recorded(&job.frame);
         // (Shown with this frame: the render thread tells if it couldn't be.)
         self.show_frame = false;
         // (What it reads back comes later: an app ending waits for its screenshots.)
