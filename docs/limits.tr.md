@@ -270,8 +270,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Bellek önbelleği yerel bir dosyanın değiştiğini, resmi yeniden gösterilirken görür, gösterilip dururken değil;
   yalnız zamanından ve boyutundan anlar, `content://` olanınkini de sağlayıcısında böyle bir sütun varsa. Uygulamanın
   varlıklarına ve http(s) adreslerine bakılmaz.
-- SVG resimleri (kaynakların `.svg`'leri): `text`, `image` ve `foreignObject` öğeleri çizilmez; `filter`, `mask`,
-  `pattern` ve `marker` okunmaz (değiştirecekleri şey onlarsız çizilir).
+- SVG resimleri (kaynakların `.svg`'leri): `feImage`, `feDiffuseLighting`, `feSpecularLighting`,
+  `feConvolveMatrix` ve `feDisplacementMap` süzgeç adımları atlanır (süzgeç onlarsız sürer); bir süzgeç bölgesinin
+  pikselleri üzerinde CPU'da yapılır, çizildiği yer için GPU'dan bir kez geri okunarak. Işınsal bir geçişin odak
+  noktası alınmaz. Yazı bir parça bir satırda soldan sağa dizilir; `textLength`, `lengthAdjust`, `baseline-shift` ve
+  süslemeler yoktur. Bir `foreignObject`'in XHTML'i yazısı olarak çizilir, bir blok bir paragraf, CSS'siz. Bir
+  işaretçinin özellikleri kendisininkidir, atalarınınkiler devralınmaz. Kaynakların dışındaki bir resim dosyası (bir
+  http(s) adresi) okunmaz.
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
   okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,

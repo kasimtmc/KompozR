@@ -251,8 +251,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The memory cache sees that a local file changed when an image of it is shown anew, not while it stays shown, and
   only by its time and size; a `content://` one only where its provider has such a column; the app's assets and
   http(s) URLs aren't looked at.
-- SVG pictures (resources' `.svg`): `text`, `image` and `foreignObject` elements are not drawn, and `filter`, `mask`,
-  `pattern` and `marker` are not read (what they would change is drawn without them).
+- SVG pictures (resources' `.svg`): the filter primitives `feImage`, `feDiffuseLighting`, `feSpecularLighting`,
+  `feConvolveMatrix` and `feDisplacementMap` are left out (a filter goes on without them), and a filter is done on
+  the CPU over the region's pixels, read back from the GPU once for where it is drawn. A radial gradient's focal
+  point isn't taken. Text is laid out left to right on one line a chunk, without `textLength`, `lengthAdjust`,
+  `baseline-shift` or decorations; a `foreignObject`'s XHTML is drawn as its text, a paragraph a block, without
+  CSS. A marker's properties are its own and its ancestors' aren't inherited. An image file outside the resources
+  (an http(s) URL) isn't read.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
 - Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
   one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A

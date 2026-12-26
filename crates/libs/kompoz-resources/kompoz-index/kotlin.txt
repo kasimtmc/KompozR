@@ -295,7 +295,9 @@ item	withMessage	with_message	Function	reader	MissingResourceException		None	Mis
 param	path	path	impl Into<String>	none		0
 param	message	message	&str	none		0
 deref	DefaultResourceReader	ResourceReader
+deref	Raster	GraphicsContext
 deref	Recorder	GraphicsContext
+deref	Renderer	BitmapRenderer
 deref	ResourceReader	KtClassOf
 deref	ResourceReaderRef	dyn ResourceReader
 deref	SvgPainter	Painter

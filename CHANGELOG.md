@@ -5,7 +5,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
-### Graphics: one vector drawable reader, paths the same kept or not, images decoded smaller as they come (stage 20)
+### Graphics: SVG text, images, filters, masks, patterns and markers; one vector drawable reader; paths the same kept or not; images decoded smaller as they come (stage 20)
+
+- SVG pictures draw what Skia's SVG module leaves out or never had: text (`text`, `tspan` with its x, y, dx, dy and
+  rotate lists, `textPath`; text-anchor, fonts, letter and word spacing, fills and strokes of colors, gradients and
+  patterns; blanks collapsed unless `xml:space="preserve"`), images (`data:` URLs, base64 or not, and files beside
+  the SVG read by its resource reader; pictures and SVGs of their own, fitted as `preserveAspectRatio` says), a
+  `foreignObject`'s SVG and its XHTML's text, a paragraph a block, masks (luminance or alpha, their units and rects),
+  patterns (their tile drawn once at the pixels it covers, repeated; `href`, viewBox and content units), markers
+  (start, mid and end at a path's vertices, `orient` auto and auto-start-reverse, `markerUnits`, viewBox, clipped
+  unless overflow is visible) and filters: their region and primitives' subregions, named results, and
+  `feGaussianBlur`, `feOffset`, `feColorMatrix`, `feFlood`, `feComposite` (arithmetic too), `feMerge`, `feBlend`
+  (all sixteen modes), `feDropShadow`, `feComponentTransfer`, `feMorphology`, `feTile` and `feTurbulence`, done in
+  linearRGB or sRGB as `color-interpolation-filters` says, each filtered picture kept for where it is drawn.
 
 - One reader of Android vector drawables: an animated vector's drawable (animation-graphics' `AnimatedImageVector`,
   `animatedVectorResource`) is read by kompoz-resources' reader, the one `painterResource` and

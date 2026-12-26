@@ -14,7 +14,7 @@ use std::any::Any;
 use std::cell::RefCell;
 use std::fmt;
 
-pub(crate) use dom::SvgDom;
+pub(crate) use dom::{SvgDom, percent_decoded};
 
 /// An SVG that can't be read (Skia's SVGDOM gives no root: its XML, or a root that isn't `<svg>`).
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -118,6 +118,19 @@ impl SvgPainter {
             density,
             cache: RefCell::new(DrawCache { image: None, config: ImageBitmapConfig::Argb8888, size: IntSize::Zero }),
         })
+    }
+}
+
+impl SvgPainter {
+    /// The files its `image` elements show (hrefs that aren't `data:` URLs), as written: relative to the SVG's own
+    /// path, for the one who read it to read.
+    pub(crate) fn image_files(&self) -> Vec<String> {
+        self.dom.image_files()
+    }
+
+    /// Its images whose href is `href` shown from `bytes` (a picture, or an SVG of its own).
+    pub(crate) fn set_image_file(&mut self, href: &str, bytes: &[u8]) {
+        self.dom.set_image_file(href, bytes);
     }
 }
 
