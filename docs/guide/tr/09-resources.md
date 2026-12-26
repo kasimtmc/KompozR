@@ -79,3 +79,55 @@ pub fn Inbox(name: String, unread: i32) {
 ```
 
 Dizgiler arayüzün dilini izler (sistemin dilini ya da uygulama kendisininkini koyduysa `LocalStrings`'inkini); biçimleme bağımsız değişkenleri Android'deki gibidir (`%1$s`, `%1$d`), çoğullar her dilin kurallarına göre seçilir. Android için yazılmış kod için Android'in biçimi, `R.string.welcome` ve `stringResource(id = …)`, de çalışır. `Res.getUri("files/…")` bir dosyanın adresini verir: `AsyncImage` (Coil 3'ünki, `kompoz-coil`'de) ya da bir WebView için.
+
+## Tarihler ve saatler
+
+Tarihler ve saatler Android'in yazdığı gibi yazılır: uygulamanın dilinde (dizgilerinin dili), sistemin saat diliminde ve kullanıcının 12/24 saat seçimiyle. `java.text.DateFormat` (`DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale)`; Rust: `DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::SHORT, locale).format(time)`), Android'in `DateFormat`'ı (`is24HourFormat`, `getBestDateTimePattern`, `getTimeFormat`; Rust: `AndroidDateFormat`) ve `DateUtils` (bayraklarıyla `formatDateTime`, `getRelativeTimeSpanString`: "5 dakika önce", "Dün") vardır. Kalıplar CLDR'ınkidir (Türkçede `26.12.2026 05:21`, Amerikan İngilizcesinde `Dec 26, 2026, 5:21 AM`); göreli zamanlar da öyle, ICU'nun bildiği her dilde. Bir kompozisyonda `rememberDateFormat` ve `relativeTimeSpanString`, uygulamanın dili, sistemin saat dilimi ya da saat biçimi değişince yeniden yazar; kompozisyon dışında düz işlevler öntanımlı dili ve dilimi kullanır.
+
+<!-- example: kr/resources/dates.kr -->
+```kotlin
+package guide.resources
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.DateUtils
+import dev.kompozr.ui.rememberDateFormat
+import dev.kompozr.ui.relativeTimeSpanString
+import java.text.DateFormat
+
+@Kompozable
+fun FileRow(name: String, modified: Long, now: Long) {
+    // A date and time in the app's language, the system's time zone and its clock: made again as they change.
+    val format = rememberDateFormat(DateFormat.MEDIUM, DateFormat.SHORT)
+    Column {
+        Text(name)
+        Text(format.format(modified))
+        // "5 minutes ago", "Yesterday", or the date a week or more away.
+        Text(relativeTimeSpanString(modified, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_MONTH))
+    }
+}
+```
+
+<!-- example: rs/resources/dates.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::runtime::kt::DateFormat;
+use kompoz::ui::text_format::{DateUtils, relative_time_span_string, remember_date_format};
+
+#[kompozable]
+pub fn FileRow(name: String, modified: i64, now: i64) {
+    // A date and time in the app's language, the system's time zone and its clock: made again as they change.
+    let format = remember_date_format(Some(DateFormat::MEDIUM), Some(DateFormat::SHORT));
+    Column(
+        content = {
+            Text(name.clone());
+            Text(format.format(modified));
+            // "5 minutes ago", "Yesterday", or the date a week or more away.
+            Text(relative_time_span_string(modified, now, DateUtils::MINUTE_IN_MILLIS, DateUtils::FORMAT_ABBREV_MONTH));
+        },
+    );
+}
+```
+
+Saat dilimi her platformda sistemin dilimidir (Android'inki, macOS'unki, web sayfasınınki, `TZ`, yoksa yaz saati kurallarıyla `/etc/localtime`, Windows'unki) ve değiştikçe izlenir; saat biçimi, sistemde bunun için bir seçim varsa kullanıcınınkidir (Android'in ayarı, macOS'un "24 saat", GNOME'un `clock-format`'ı, Windows'un saat biçimi), yoksa dilinki.

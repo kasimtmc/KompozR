@@ -74,12 +74,19 @@ pub mod string;
 pub mod text;
 // (stage 14 WPB: Kotlin's exceptions on unwinding)
 pub mod throwable;
+// (stage 20) CLDR's date and time patterns of styles and skeletons (java.text.DateFormat, Android's DateFormat/DateUtils).
+mod date_patterns;
 // (stage 14 WPD) the system's time zones, for java.util's and java.time's
 mod zoneinfo;
 
 /// The system's zone is to be read again ([`crate::environment::set_system_time_zone`]).
 pub(crate) fn forget_system_time_zone() {
     java_util::TimeZone::forget_system_zone();
+}
+
+/// The system's languages are to be read again ([`crate::environment::set_system_languages`]).
+pub(crate) fn forget_system_locale() {
+    java_util::JavaLocale::forget_system_locale();
 }
 
 #[cfg(test)]
@@ -110,7 +117,7 @@ pub use delegate::{
 pub use duration::{Duration, DurationUnit};
 pub use format::format;
 pub use java_io::JavaFile;
-pub use java_text::SimpleDateFormat;
+pub use java_text::{DateFormat, DateTimePatternGenerator, SimpleDateFormat};
 pub use java_time::{DayOfWeek, Instant, LocalDate, YearMonth, ZoneId, ZonedDateTime};
 pub use java_util::{Calendar, CalendarField, Date, JavaLocale, JavaSystem, TimeZone, UUID};
 pub use math::{

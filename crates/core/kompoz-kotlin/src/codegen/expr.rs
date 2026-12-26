@@ -1659,7 +1659,16 @@ impl Gen<'_, '_> {
             let mi = ident(item.rust, self.span(name.loc));
             // ((stage 17 K8) a type of another crate than the one its name means here — the player's
             // `RepeatMode.ALL`, the prelude's `RepeatMode` the animations' —: by its path)
-            let qi = self.crate_qualified(q, item.krate, qspan).unwrap_or(qi);
+            let aliased = !item.owner.is_empty() && item.owner != q;
+            let qi = if aliased && item.krate == "kompoz_runtime" && item.module.starts_with("kt") {
+                // ((stage 20) a Java type's constant through an alias of its type, `kt::`'s: `DateFormat.SHORT`
+                // (`SimpleDateFormat`'s), by its owner's path)
+                let kt = self.kt(qspan);
+                let owner = ident(item.owner, qspan);
+                quote_spanned!(span=> #kt::#owner)
+            } else {
+                self.crate_qualified(q, item.krate, qspan).unwrap_or(qi)
+            };
             // ((stage 19) a text constant, `Manifest.permission.CAMERA`'s `&'static str`: Kotlin's `String`, taken
             // as a literal is — made one where a `String` goes)
             if item.ret == "&'static str" || item.ret == "&str" {

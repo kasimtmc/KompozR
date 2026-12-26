@@ -17,7 +17,8 @@ use objc2_app_kit::{
     NSColor, NSColorSpace, NSCursor, NSImage, NSScreen, NSWorkspace,
 };
 use objc2_foundation::{
-    NSArray, NSBundle, NSData, NSDictionary, NSLocale, NSObjectProtocol, NSSize, NSString, NSTimeZone, NSURL,
+    NSArray, NSBundle, NSData, NSDateFormatter, NSDictionary, NSLocale, NSObjectProtocol, NSSize, NSString, NSTimeZone,
+    NSURL,
 };
 use std::path::PathBuf;
 
@@ -54,6 +55,15 @@ pub fn publish_locale() {
     NSTimeZone::resetSystemTimeZone();
     let zone = NSTimeZone::systemTimeZone().name().to_string();
     kompoz_runtime::environment::set_system_time_zone(Some(zone));
+    // The user's clock: the hours of the current locale's best pattern for "j" (System Settings' "24-hour time"
+    // makes it `HH`; changing it posts NSCurrentLocaleDidChangeNotification, which publishes again).
+    let pattern = NSDateFormatter::dateFormatFromTemplate_options_locale(
+        &NSString::from_str("j"),
+        0,
+        Some(&NSLocale::currentLocale()),
+    );
+    let hour_24 = pattern.map(|p| kompoz_runtime::environment::is_24_hour_pattern(&p.to_string()));
+    kompoz_runtime::environment::set_system_24_hour_format(hour_24);
 }
 
 /// The system's cursor for `icon` (a closed hand for moving; the wait cursor is the system's own to show). (The

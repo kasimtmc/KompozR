@@ -302,6 +302,7 @@ impl Running {
         kompoz_runtime::environment::set_system_languages(Some(configuration.languages.clone()));
         let zone = configuration.time_zone.clone();
         kompoz_runtime::environment::set_system_time_zone((!zone.is_empty()).then_some(zone));
+        kompoz_runtime::environment::set_system_24_hour_format(configuration.hour_24);
         *self.shared.configuration.borrow_mut() = configuration;
         self.deliver(Event::MetricsChanged);
     }

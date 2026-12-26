@@ -33,6 +33,8 @@
 //!                                the Counter's and the showcase's scripted shots in a headless browser against
 //!                                their headless native runs' (web.rs)
 //! cargo xtask tzdata [--check]   the web's time zone database from /usr/share/zoneinfo (tzdata.rs)
+//! cargo xtask cldr-relative-time [--check]  CLDR's relative times ("5 minutes ago") from the system's ICU data, for
+//!                                 kompoz-ui's DateUtils (cldr_relative_time.rs)
 //! cargo xtask new | package | windows-dist | dev | check | preview | web build|serve …
 //!                                the app-facing commands: run by the kompoz tool (its own repository, pinned in
 //!                                xtask/kompoz-tool.toml), each as `kompoz <command>` takes it, on this workspace's
@@ -121,6 +123,7 @@ mod budget_history;
 mod budgets;
 mod catalog;
 mod ci_times;
+mod cldr_relative_time;
 mod compat;
 mod components_list;
 mod compose_l10n;
@@ -168,7 +171,7 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xta
                      budgets [--check | --size [--update] | --apk [--update]] | cargo xtask affected [--base <ref> | --files <path>… | --full] [--json] [--github-output <file>] | cargo xtask components-list [--check] | cargo xtask catalog [--check] | cargo xtask android-packages [--check] | cargo xtask web-gpu-test [-p <package>] [--firefox|--webkit] [--gpu] [--release] \
                      [names…] | cargo xtask android build|install|shots|compare|a11y|ci-emulator|… (cargo xtask \
                      android for its usage) | cargo xtask web test [--firefox|--webkit] [--gpu] [--release] [apps…] \
-                     | cargo xtask tzdata [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \
+                     | cargo xtask tzdata [--check] | cargo xtask cldr-relative-time [--check] | cargo xtask new|package|windows-dist|dev|check|preview|web \
                      build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
                      install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
                      [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>] | cargo xtask fuzz list | run … | --check (cargo \
@@ -200,6 +203,8 @@ fn main() -> ExitCode {
         ["android", rest @ ..] => android::run(&workspace(), rest),
         ["web", verb @ ("build" | "serve"), rest @ ..] => tool::run(&workspace(), "web", &[&[*verb], rest].concat()),
         ["web", rest @ ..] => web::run(&workspace(), rest),
+        ["cldr-relative-time"] => cldr_relative_time::run(&workspace(), false),
+        ["cldr-relative-time", "--check"] => cldr_relative_time::run(&workspace(), true),
         ["tzdata"] => tzdata::run(&workspace(), false),
         ["tzdata", "--check"] => tzdata::run(&workspace(), true),
         ["windows-dist", rest @ ..] => tool::run(&workspace(), "windows-dist", rest),

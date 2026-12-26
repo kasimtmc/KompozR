@@ -112,11 +112,11 @@ open class KompozActivity : Activity() {
             override fun onDisplayRemoved(displayId: Int) {}
             override fun onDisplayChanged(displayId: Int) = configurationChanged()
         }.also { displays.registerDisplayListener(it, Handler(Looper.getMainLooper())) }
-        // The time zone changes without one too.
+        // The time zone changes without one too, and the user's 12/24-hour clock (told by ACTION_TIME_CHANGED).
         timeZoneReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = configurationChanged()
         }.also {
-            val filter = IntentFilter(Intent.ACTION_TIMEZONE_CHANGED)
+            val filter = IntentFilter(Intent.ACTION_TIMEZONE_CHANGED).apply { addAction(Intent.ACTION_TIME_CHANGED) }
             if (Build.VERSION.SDK_INT >= 33) registerReceiver(it, filter, RECEIVER_NOT_EXPORTED)
             else registerReceiver(it, filter)
         }
@@ -134,6 +134,7 @@ open class KompozActivity : Activity() {
             KompozConfiguration.values(this),
             KompozConfiguration.languages(resources.configuration),
             KompozConfiguration.timeZone(),
+            KompozConfiguration.hourFormat(this),
         )
     }
 
@@ -310,7 +311,12 @@ open class KompozActivity : Activity() {
 
     private external fun nativeNewIntent(link: ByteArray?)
 
-    private external fun nativeConfiguration(values: FloatArray, languages: ByteArray, timeZone: ByteArray)
+    private external fun nativeConfiguration(
+        values: FloatArray,
+        languages: ByteArray,
+        timeZone: ByteArray,
+        hourFormat: Int,
+    )
 
     private external fun nativeLifecycle(event: Int)
 

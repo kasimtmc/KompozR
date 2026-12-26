@@ -2,7 +2,8 @@
 //! which GNOME and KDE fill in): the accent color (`org.freedesktop.appearance` `accent-color`, `(ddd)`), the light
 //! or dark preference (`color-scheme`, `u`: 0 none, 1 dark, 2 light), GNOME's window buttons
 //! (`org.gnome.desktop.wm.preferences` `button-layout`, `s`), and the system's text size
-//! (`org.gnome.desktop.interface` `text-scaling-factor`, `d`: the font scale). Each is read once (`ReadOne`, else an
+//! (`org.gnome.desktop.interface` `text-scaling-factor`, `d`: the font scale) and GNOME's clock (`clock-format`,
+//! `s`: `24h` or `12h`). Each is read once (`ReadOne`, else an
 //! older portal's `Read`) and followed as it changes (`SettingChanged`), on a thread of its own with its own
 //! connection to the session bus; it notifies as a value changes.
 //!
@@ -28,6 +29,7 @@ const WM: &str = "org.gnome.desktop.wm.preferences";
 const LAYOUT: &str = "button-layout";
 const INTERFACE: &str = "org.gnome.desktop.interface";
 const TEXT_SCALE: &str = "text-scaling-factor";
+const CLOCK: &str = "clock-format";
 
 /// How long the portal is waited for, a value.
 const READ_TIMEOUT: Duration = Duration::from_secs(1);
@@ -43,6 +45,8 @@ pub struct Settings {
     pub button_layout: Option<String>,
     /// The system's text size (1: as designed).
     pub text_scaling_factor: Option<f32>,
+    /// The user's clock: a 24-hour one (GNOME's `24h`), a 12-hour one (`12h`).
+    pub clock_24: Option<bool>,
 }
 
 /// Where the portal is, and what is read of it.
@@ -153,6 +157,7 @@ fn run(shared: &Shared, mut bus: Connection, stop: &OwnedFd) {
     read_now(shared, &mut bus, APPEARANCE, SCHEME);
     read_now(shared, &mut bus, WM, LAYOUT);
     read_now(shared, &mut bus, INTERFACE, TEXT_SCALE);
+    read_now(shared, &mut bus, INTERFACE, CLOCK);
     while shared.running.load(Ordering::SeqCst) {
         match bus.read(None, Some(stop.as_fd())) {
             Ok(Some(m)) if m.is_signal(SETTINGS, "SettingChanged") => {
@@ -212,6 +217,10 @@ fn take(shared: &Shared, namespace: &str, key: &str, value: &Value) {
             Some(factor) => settings.text_scaling_factor = (factor > 0.0).then_some(factor as f32),
             None => return,
         },
+        (INTERFACE, CLOCK) => match value.as_str() {
+            Some(format) => settings.clock_24 = clock_24(format),
+            None => return,
+        },
         _ => return,
     }
     let changed = *settings != before;
@@ -231,6 +240,15 @@ pub fn accent_in(value: &Value) -> Option<Option<Color>> {
         return Some(None);
     }
     Some(Some(Color::new(rgb[0] as f32, rgb[1] as f32, rgb[2] as f32, 1.0)))
+}
+
+/// Whether GNOME's `clock-format` is a 24-hour clock (none: neither it knows).
+pub fn clock_24(format: &str) -> Option<bool> {
+    match format {
+        "24h" => Some(true),
+        "12h" => Some(false),
+        _ => None,
+    }
 }
 
 /// Whether a `color-scheme` value prefers dark (none: no preference).
@@ -259,5 +277,6 @@ mod tests {
         assert_eq!(accent_in(&Value::Uint32(1)), None);
         assert_eq!(accent_in(&Value::Struct(vec![Value::Double(1.0), Value::Double(1.0)])), None);
         assert_eq!((scheme_dark(0), scheme_dark(1), scheme_dark(2)), (None, Some(true), Some(false)));
+        assert_eq!((clock_24("24h"), clock_24("12h"), clock_24("")), (Some(true), Some(false), None));
     }
 }

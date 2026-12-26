@@ -25,6 +25,7 @@ guide-examples/state kompozable Counter - docs/guide/examples/rs/state/counter.r
 guide-examples/tools kompozable CountsPreview r docs/guide/examples/rs/tools/preview.rs
 guide-examples/platform kompozable DrawnWith - docs/guide/examples/rs/platform/gpu_backend.rs
 guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
+guide-examples/resources kompozable FileRow rrr docs/guide/examples/rs/resources/dates.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs

@@ -511,6 +511,26 @@ fn strings_and_right_to_left_languages() {
     assert_eq!(rule.host().strings(), Strings::turkish());
 }
 
+fn date_formats_follow_the_apps_language_and_the_users_clock() {
+    // rememberDateFormat: the app's language's patterns, made again as it or the system's clock changes.
+    use kompoz_runtime::kt::DateFormat;
+    use kompoz_ui::text_format::remember_date_format;
+    let log = new_log();
+    let l = log.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        push(&l, remember_date_format(Some(DateFormat::SHORT), Some(DateFormat::SHORT)).to_pattern())
+    }));
+    rule.host().set_strings(Strings::for_language("tr"));
+    rule.wait_for_idle();
+    kompoz_runtime::environment::set_system_24_hour_format(Some(false));
+    rule.wait_for_idle();
+    kompoz_runtime::environment::set_system_24_hour_format(None);
+    rule.wait_for_idle();
+    let patterns = taken(&log);
+    assert_eq!(patterns.len(), 4, "{patterns:?}");
+    assert_eq!(&patterns[1..], ["d.MM.y HH:mm", "d.MM.y h:mm\u{202f}a", "d.MM.y HH:mm"]);
+}
+
 fn accessibility_inspection_and_the_screen() {
     // Compose's LocalAccessibilityManager (the desktop's: timeouts as they are), LocalInspectionMode (off unless
     // provided), a layout's position on the screen (the window's position added), a node's required density and
@@ -865,6 +885,7 @@ tests!(
     zooms_and_pinches_are_scale_events,
     drags_from_outside_reach_the_targets_under_them,
     strings_and_right_to_left_languages,
+    date_formats_follow_the_apps_language_and_the_users_clock,
     accessibility_inspection_and_the_screen,
     palettes_reach_their_locals,
     the_media_scope_follows_the_window_and_the_device,

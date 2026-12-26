@@ -1294,6 +1294,18 @@ pub(crate) fn is_value_object(name: &str) -> bool {
 /// The index's items owned by a type of Rust name `owner` (its associated functions, constants, entries); a function
 /// Kotlin names qualified (`TextFieldLineLimits.MultiLine(…)`, Rust's `multi_line`: a doc line's name) too.
 pub(crate) fn associated(owner: &str, kotlin: &str) -> Vec<&'static Item> {
+    // ((stage 20) an alias of a type is that type: `DateFormat.SHORT`, `DateFormat` being `SimpleDateFormat`)
+    if let Some(target) = crate::index::alias(owner).filter(|t| t.chars().all(|c| c.is_alphanumeric() || c == '_'))
+        && target != owner
+    {
+        let own = associated_of(owner, kotlin);
+        return if own.is_empty() { associated_of(target, kotlin) } else { own };
+    }
+    associated_of(owner, kotlin)
+}
+
+/// [`associated`]'s, of the type `owner` itself.
+fn associated_of(owner: &str, kotlin: &str) -> Vec<&'static Item> {
     // (an interface's companion is the trait object's own items, `impl dyn TextAutoSize`: owner `dyn TextAutoSize`,
     // its doc lines naming it `TextAutoSize.StepBased`)
     let named = owner.strip_prefix("dyn ").unwrap_or(owner);

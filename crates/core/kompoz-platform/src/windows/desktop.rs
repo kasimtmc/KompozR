@@ -13,7 +13,8 @@
 //! font scale, high contrast the media (`UiMediaScope::high_contrast`), the animations the motion duration scale (0
 //! when off: they end at once), the mouse's and the caret's the view configuration, the accent the dynamic tonal
 //! palette (as Linux's portal accent); "intl" the language read again (the
-//! metrics; Windows' `GetUserDefaultLocaleName` is asked each time), WM_TIMECHANGE the system's time zone forgotten
+//! metrics; Windows' `GetUserDefaultLocaleName` is asked each time) and the user's 12/24-hour clock (its time
+//! format asked again), WM_TIMECHANGE the system's time zone forgotten
 //! (read again as it is next asked). `KOMPOZ_NO_DESKTOP_ACCENT`: no accent (shots the same on every machine).
 
 #![allow(unsafe_code)]
@@ -383,8 +384,12 @@ impl Desktop {
     }
 
     /// WM_SETTINGCHANGE (`name` its area's): all read again (Windows says which parameter or area changed only now
-    /// and then; reading is cheap); "intl" the metrics (the language).
+    /// and then; reading is cheap); "intl" the metrics (the language) and the user's clock (its time format, asked
+    /// again as it is next read: what shows times hears of it).
     pub(super) fn setting_changed(&self, name: Option<&str>) -> Changes {
+        if name == Some("intl") {
+            kompoz_runtime::environment::set_system_24_hour_format(None);
+        }
         let mut changes = self.read_again();
         changes.metrics |= self.following.get() && name == Some("intl");
         changes

@@ -86,7 +86,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
                     c"(Ldev/kompozr/KompozView;Landroid/content/res/AssetManager;[B[B[B[B)V",
                     native_create as *mut c_void,
                 ),
-                native(c"nativeConfiguration", c"([F[B[B)V", native_configuration as *mut c_void),
+                native(c"nativeConfiguration", c"([F[B[BI)V", native_configuration as *mut c_void),
                 native(c"nativeLifecycle", c"(I)V", native_lifecycle as *mut c_void),
                 native(c"nativeSaveState", c"()[B", native_save_state as *mut c_void),
                 native(c"nativeDestroy", c"(Z)V", native_destroy as *mut c_void),
@@ -150,14 +150,15 @@ extern "system" fn native_create(
     })
 }
 
-/// `nativeConfiguration(values, languages, timeZone)`: the display's and the system's configuration, as it starts
-/// and as it changes.
+/// `nativeConfiguration(values, languages, timeZone, hourFormat)`: the display's and the system's configuration, as
+/// it starts and as it changes.
 extern "system" fn native_configuration(
     raw: *mut JNIEnv,
     activity: JObject,
     values: JObject,
     languages: JObject,
     time_zone: JObject,
+    hour_format: jint,
 ) {
     guard("nativeConfiguration", (), || {
         // SAFETY: a native method's env.
@@ -166,6 +167,7 @@ extern "system" fn native_configuration(
             &env.floats(values),
             &env.utf8(languages).unwrap_or_default(),
             &env.utf8(time_zone).unwrap_or_default(),
+            hour_format,
         );
         with_activity(&env, activity, |app| app.configure(configuration));
     })

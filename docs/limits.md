@@ -380,6 +380,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     class objects), and a `delay` in it holds its worker.
   - Exceptions and non-local jumps unwind: the program needs `panic = "unwind"` (Rust's default).
   - Java's date classes run on ICU4X: CLDR's short zone names, `Y` reads as the year, no `SimpleDateFormat()`.
+  - (stage 20) A skeleton's best pattern (`getBestDateTimePattern`, `DateUtils.formatDateTime`) is ICU4X's for its
+    fields at one length, the month's width deciding it (numeric short, abbreviated medium, full long): a skeleton
+    mixing widths, or with fields ICU4X's field sets have no place for (a quarter, a week of the year), may differ
+    from ICU's own best pattern (German `yMMMd` is `dd.MM.y`, not `d. MMM y`; the latter is written as a pattern).
+    The relative times' data is ICU's (CLDR 48), generated into the framework, not read from the system.
   - Android's APIs off Android: `Build.VERSION.SDK_INT` is 36, the device's names are `Build.UNKNOWN`, the app is
     one activity.
   - Android resource ids are a `Res`'s own.
