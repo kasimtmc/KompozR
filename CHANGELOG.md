@@ -41,6 +41,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `remember_view_model_store_nav_entry_decorator_removing` is `#[deprecated]` with Compose's message.
 - A lambda given to a local of a function type taking a function (`label("ad") { "-$it" }` of a
   `(String, (Int) -> String) -> Unit`) is typed as that parameter and shared as its closure holds it.
+- A call of an API function with a single type parameter and its type argument written (`spring<Float>()`,
+  `mutableStateListOf<Int>()`) is typed by it, whatever its result's type is.
 - `KeyframesSpec` and `KeyframesWithSplineSpec` are `Clone`: a clone is the same spec, equal to it (Kotlin's
   reference to the one object, which a lambda capturing it holds); another spec, even of the same keyframes, isn't.
 - A last unnamed closure (or async block) of a call goes where Kotlin's trailing lambda goes: the last parameter when
