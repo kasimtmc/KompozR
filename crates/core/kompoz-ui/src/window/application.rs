@@ -24,6 +24,7 @@
 //!
 //! On Android and the web, which give an app one window, a `Window` isn't shown (the platforms report one window).
 
+use super::backdrop::WindowBackdrop;
 use super::menu::{MenuBarScope, MenuItem, MenuItemKind, item_at, same_items, shortcut_item};
 use crate::alignment::Alignment;
 use crate::draw::Painter;
@@ -344,6 +345,8 @@ pub struct WindowProperties {
     pub always_on_top: bool,
     /// A tray icon's panel ([`WindowPopup`]; none: a window of its own). Read as it opens.
     pub popup: Option<WindowPopup>,
+    /// (stage 20) What the system draws behind the transparent window ([`WindowBackdrop`], KompozR's).
+    pub backdrop: WindowBackdrop,
 }
 
 impl PartialEq for WindowProperties {
@@ -363,6 +366,7 @@ impl PartialEq for WindowProperties {
             && self.focusable == o.focusable
             && self.always_on_top == o.always_on_top
             && self.popup == o.popup
+            && self.backdrop == o.backdrop
     }
 }
 
@@ -379,6 +383,7 @@ impl fmt::Debug for WindowProperties {
             .field("focusable", &self.focusable)
             .field("always_on_top", &self.always_on_top)
             .field("popup", &self.popup)
+            .field("backdrop", &self.backdrop)
             .finish()
     }
 }
@@ -396,6 +401,7 @@ impl Default for WindowProperties {
             focusable: true,
             always_on_top: false,
             popup: None,
+            backdrop: WindowBackdrop::None,
         }
     }
 }
@@ -805,6 +811,9 @@ impl KompozWindow {
 /// Alt+Tab's, at the sizes of the window's DPI).
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
+/// (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content
+/// leaves it translucent ([`WindowBackdrop`]: a material, a corner radius; what the system did, followed live:
+/// [`LocalWindowBackdrop`](super::LocalWindowBackdrop)); nothing where the platform can't.
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
 /// [`FrameWindowScope::MenuBar`].
 #[kompozable]
@@ -821,6 +830,7 @@ pub fn Window(
     #[default(true)] focusable: bool,
     #[default(false)] always_on_top: bool,
     #[default(None)] popup: Option<WindowPopup>,
+    #[default(WindowBackdrop::None)] backdrop: WindowBackdrop,
     #[default(|_: &KeyEvent| false)] on_preview_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     #[default(|_: &KeyEvent| false)] on_key_event: impl Fn(&KeyEvent) -> bool + 'static,
     content: impl Fn(&FrameWindowScope) + 'static,
@@ -837,6 +847,7 @@ pub fn Window(
         focusable,
         always_on_top,
         popup,
+        backdrop,
     };
     let content: WindowContent = Rc::new(content);
     let locals = current_kompozition_local_context();

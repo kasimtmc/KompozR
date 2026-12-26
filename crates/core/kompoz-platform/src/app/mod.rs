@@ -11,6 +11,8 @@
 
 mod app_core;
 mod app_icon;
+// (stage 20: a transparent window's backdrop as each platform asks for it)
+pub mod backdrop;
 mod content_min;
 // (stage 16 T1: hot restart's side in the app, `cargo xtask dev`)
 mod dev;
@@ -59,7 +61,9 @@ use kompoz_runtime::Content;
 use kompoz_runtime::kompozable_block;
 use kompoz_ui::draw::Painter;
 use kompoz_ui::input::KeyEvent;
-use kompoz_ui::window::{ApplicationScope, FrameWindowScope, SingleWindowApplicationScope, Window, WindowState};
+use kompoz_ui::window::{
+    ApplicationScope, FrameWindowScope, SingleWindowApplicationScope, Window, WindowBackdrop, WindowState,
+};
 use std::process::ExitCode;
 use std::rc::Rc;
 
@@ -396,6 +400,7 @@ pub fn single_window_content(
     enabled: bool,
     focusable: bool,
     always_on_top: bool,
+    backdrop: WindowBackdrop,
     on_preview_key_event: Rc<dyn Fn(&KeyEvent) -> bool>,
     on_key_event: Rc<dyn Fn(&KeyEvent) -> bool>,
     content: Rc<dyn Fn(&SingleWindowApplicationScope)>,
@@ -417,6 +422,7 @@ pub fn single_window_content(
                 enabled = enabled,
                 focusable = focusable,
                 always_on_top = always_on_top,
+                backdrop = backdrop,
                 on_preview_key_event = move |e: &KeyEvent| preview(e),
                 on_key_event = move |e: &KeyEvent| after(e),
                 content = move |frame: &FrameWindowScope| {
