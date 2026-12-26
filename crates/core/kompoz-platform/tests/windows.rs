@@ -834,8 +834,7 @@ fn a_realtime_scripts_click_in_a_window_is_a_click() {
             }),
         );
         run(AppContent::Application(Rc::new(content)), script, &[]);
-        let seen = seen.borrow().clone();
-        seen
+        seen.take()
     };
     assert_eq!(clicks("wait 3; click 70 70; wait 30; quit"), ["click"], "virtual time");
     assert_eq!(clicks("wait 3; realtime; click 70 70; wait 40; quit"), ["click"], "real time");

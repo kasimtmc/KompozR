@@ -5,6 +5,35 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Double clicks: the system's double click time, a touchpad's double tap, scripts in real time (stage 20)
+
+- Linux follows the desktop's mouse settings as the view configuration (`Platform::metrics_updated`), live: KDE
+  Plasma's kdeglobals `[KDE]` `DoubleClickInterval`, `StartDragDist` and `CursorBlinkRate` (followed with inotify as
+  KConfig writes the file anew; Qt's defaults for a key not set), GSettings' `org.gnome.desktop.peripherals.mouse`
+  `double-click` and `drag-threshold` and `org.gnome.desktop.interface` `cursor-blink`/`cursor-blink-time` through
+  the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`,
+  `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` (its property, its MANAGER message, its window's
+  destruction followed). Where none says, 400 ms (GTK's, GNOME's, Qt's and KDE's default): before, Compose's fixed
+  300 ms made two clicks 350 ms apart two clicks on a desktop set to 400. macOS reads `NSEvent.doubleClickInterval`.
+  `DesktopServices` gives `pointer()`, `view_configuration(scale)` and `set_xsettings`; `DesktopOptions` has
+  `kdeglobals` (`KdeGlobalsOptions`); `linux::pointer_settings` holds the parsers.
+- Linux's pointer and touch events carry the compositor's (`wl_pointer`/`wl_touch` `time`) or the X server's (XI2)
+  own time, placed on the monotonic clock by the smallest delay seen, as Compose takes AWT's `MouseEvent.when`. A
+  touchpad's tap-to-click double tap on Wayland was a click (libinput sends the first tap's release held back, with
+  the second press right behind it: read as they arrived, under Compose's 40 ms double tap minimum time); the third
+  tap made the double click.
+- Scripts: each command's input is at the time it runs (not the last frame's): after `realtime` the clicks of an app
+  of windows' window, and the one in `realtime`'s own step, came at the virtual clock's time, the double tap's timeout
+  running out as the clock jumped (two clicks 100 ms apart were two clicks). A window the app's script hands commands
+  to goes on in real time with it (`AppCore::set_script_real_time`, `script_real_time`).
+- Tests: the kdeglobals, XSETTINGS (both byte orders) and portal parsers, the sources' order, the view configuration
+  they make, kdeglobals followed as it is moved in, the desktop services' metrics and view configuration (portal,
+  XSETTINGS, kdeglobals), an XSETTINGS manager's coming, change and going on a display (the desktop's manager only
+  read where there is one); the event clock (spacing kept, the smallest delay, the wrap) and XI2's times; a
+  touchpad's libinput-timed double tap a double click at its own times, a click at arrival times; headless scripts'
+  clicks on a double-clickable in virtual and real time, an app of windows' too, and two clicks 350 ms apart a double
+  click with a 400 ms setting reaching the view configuration.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

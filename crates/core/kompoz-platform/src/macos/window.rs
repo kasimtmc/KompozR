@@ -30,7 +30,7 @@ use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
+use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState, ViewConfiguration};
 use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
@@ -1470,6 +1470,25 @@ impl Platform for MacWindow {
 
     fn attach(&mut self, _: &KompozHost) -> Rc<dyn PlatformCallbacks> {
         Rc::new(MacCallbacks { shared: self.shared.clone(), state: self.state.clone() })
+    }
+
+    /// (stage 20) The system's double click time (`NSEvent.doubleClickInterval`: System Settings > Accessibility >
+    /// Pointer Control's double-click speed) as the double tap's timeout, read with each metrics update (AppKit
+    /// tells no change of it); the rest Compose's at the host's density.
+    fn metrics_updated(&mut self, host: &KompozHost) {
+        let base = ViewConfiguration::for_density(host.density());
+        let seconds = NSEvent::doubleClickInterval();
+        let ms = if seconds.is_finite() && seconds > 0.0 {
+            (seconds * 1000.0).round().clamp(1.0, 5000.0) as u64
+        } else {
+            500
+        };
+        let double_tap = std::time::Duration::from_millis(ms);
+        host.set_view_configuration(ViewConfiguration {
+            double_tap_timeout: double_tap,
+            double_tap_min_time: base.double_tap_min_time.min(double_tap),
+            ..base
+        });
     }
 
     /// The accent's palette (the dynamic colors' seed) from the start.
