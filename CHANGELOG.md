@@ -16,6 +16,16 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   that never answers nor exits: `shutdown` answered within a second, the server gone within three seconds of
   `exit` with no child left, a busy shadow alike, a request after `shutdown` refused, none started after it, the
   editor's stream ending.
+- The showcase's Gradle project (and the one the kompoz tool makes from it) finds the library cargo-ndk built in
+  the target directory cargo reports for the crate (`cargo metadata`'s `target_directory`): an app that is a
+  member of a bigger workspace builds with Gradle without `CARGO_TARGET_DIR`, so `cargo xtask budgets` no longer
+  sets it for the tool. Tried: examples/counter's APK built with Gradle by the tool, offline, without it.
+- `kompoz_platform::build::windows_resources` links MinGW's C++ runtime into a program built for the GNU target
+  (`x86_64-pc-windows-gnu`) whose dependencies are built with C++: a copy of the toolchain's static `libstdc++.a`
+  in a folder the linker searches first (rustc passes `-lstdc++` after `-Bdynamic`, which took the DLL's import
+  library), found with MinGW-w64's `g++` for the target or the `CXX` cc-rs reads. The program imports no
+  `libstdc++-6.dll`, which `kompoz windows-dist` refuses to ship without. Tried with a C++ dependency (exceptions,
+  `std::thread`): its imports before and after, and the program run under Wine.
 
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
