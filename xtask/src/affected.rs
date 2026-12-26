@@ -192,6 +192,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     // (the umbrella: its Kotlin desktop test's shortcuts, macOS' own)
     ("kompoz", &[Macos]),
     ("kompoz-authentication", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-audio-tags", &[Linux, Macos, Android]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
     ("kompoz-broadcast", &[Android]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
