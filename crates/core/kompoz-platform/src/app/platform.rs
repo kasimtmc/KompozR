@@ -372,6 +372,13 @@ pub trait Platform {
     fn frame_done(&mut self, drawn: bool) {
         let _ = drawn;
     }
+    /// (stage 20) The frame just recorded for the window, handed to the render thread with this call: what the
+    /// window paints, for a platform that asks where that is (Windows' transparent window shown through
+    /// DirectComposition passes the pointer's clicks over what it doesn't paint to the window behind, as a layered
+    /// window does).
+    fn frame_recorded(&mut self, frame: &kompoz_ui::DisplayFrame) {
+        let _ = frame;
+    }
 
     fn wants_frames(&self) -> bool {
         false

@@ -620,6 +620,11 @@ impl DisplayFrame {
         cover_before(&self.commands, self.commands.len(), area, self.viewport)
     }
 
+    /// Whether it paints at (`x`, `y`), px (see [`DisplayList::paints_at`]).
+    pub fn paints_at(&self, x: f32, y: f32) -> bool {
+        paints_at(&self.commands, x, y)
+    }
+
     /// Draws it into `canvas`: what touches `area`, or everything.
     pub fn replay(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>) {
         replay_commands(&self.commands, canvas, area, 0);
@@ -1464,6 +1469,16 @@ impl DisplayList {
         cover_before(&self.frame, self.frame.len(), area, self.frame_viewport)
     }
 
+    /// (stage 20) Whether the last recorded frame paints at (`x`, `y`), px: a command that draws (not a layer's,
+    /// clip's or transform's push) can touch that point — its area, its bounds through the transforms around it cut
+    /// by their clips and padded for anti-aliasing, holds it —, unless it is in a layer drawn fully transparent
+    /// (alpha 0). Nothing drawn there: what is behind the window shows (a transparent window's undrawn places,
+    /// which pass the pointer's clicks to the window behind as a layered window's do). A shape's area is its box: a
+    /// round corner's outside counts as painted.
+    pub fn paints_at(&self, x: f32, y: f32) -> bool {
+        paints_at(&self.frame, x, y)
+    }
+
     /// Draws the last recorded frame into `canvas`: what touches `area`, or everything.
     pub fn replay(&self, canvas: &mut dyn GraphicsContext, area: Option<Rect>) {
         self.replay_from(canvas, area, 0);
@@ -1906,6 +1921,24 @@ fn cover_before(commands: &[Command], limit: usize, area: Rect, screen: Size) ->
         }
     }
     cover
+}
+
+/// Whether any of `commands` (a frame's) paints at (`x`, `y`), px (see [`DisplayList::paints_at`]): a fully
+/// transparent layer's commands are passed over whole.
+fn paints_at(commands: &[Command], x: f32, y: f32) -> bool {
+    let mut i = 0;
+    while let Some(c) = commands.get(i) {
+        if c.kind == Kind::PushLayer && c.f2 <= 0.0 {
+            i = (c.end as usize).max(i + 1);
+            continue;
+        }
+        let b = c.bounds;
+        if c.paints() && b.left <= x && x < b.right && b.top <= y && y < b.bottom {
+            return true;
+        }
+        i += 1;
+    }
+    false
 }
 
 /// `commands` (a frame's) drawn into `canvas`: what touches `area`, or everything; what comes before command `hidden`

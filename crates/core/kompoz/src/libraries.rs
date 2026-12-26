@@ -994,18 +994,18 @@ macro_rules! __kompoz_feature_video {
     };
 }
 
-#[cfg(feature = "wallpaper-colors")]
+#[cfg(feature = "wallpaper-color-scheme")]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __kompoz_feature_wallpaper_colors {
+macro_rules! __kompoz_feature_wallpaper_color_scheme {
     ($name:literal) => {};
 }
-#[cfg(not(feature = "wallpaper-colors"))]
+#[cfg(not(feature = "wallpaper-color-scheme"))]
 #[doc(hidden)]
 #[macro_export]
-macro_rules! __kompoz_feature_wallpaper_colors {
+macro_rules! __kompoz_feature_wallpaper_color_scheme {
     ($name:literal) => {
-        ::core::compile_error!(::core::concat!("`", $name, "` needs the `wallpaper-colors` library (feature `wallpaper-colors` of `kompoz`)"));
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `wallpaper-color-scheme` library (feature `wallpaper-color-scheme` of `kompoz`)"));
     };
 }
 

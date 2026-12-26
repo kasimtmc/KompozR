@@ -540,7 +540,7 @@ impl Platform for AndroidPlatform {
     }
 
     /// The fingers on the screen counted (the app is busy while there are); the palettes read again as the
-    /// system's colours change (the wallpaper's: stage 20 U2, the library kompoz-wallpaper-colors'); the performance hints' session closed in the background.
+    /// system's colours change (the wallpaper's: stage 20 U2, the library kompoz-wallpaper-color-scheme'); the performance hints' session closed in the background.
     fn handled(&mut self, host: &KompozHost, event: &Event) {
         match event {
             Event::TouchDown { .. } => self.told.fingers += 1,

@@ -1,6 +1,6 @@
-// KompozR's wallpaper colors on Android (kompoz-wallpaper-colors's Android half): KompozWallpaperColors, the
+// KompozR's wallpaper colors on Android (kompoz-wallpaper-color-scheme's Android half): KompozWallpaperColorScheme, the
 // wallpaper's colors as WallpaperManager picks them, followed. A module of its own beside the crate, so that an app
-// without them carries none of it: an app's Gradle project includes it as `:kompoz-wallpaper-colors` (what
+// without them carries none of it: an app's Gradle project includes it as `:kompoz-wallpaper-color-scheme` (what
 // `cargo xtask new --android` writes). (The system's own colors, Android 12's, are the core's.)
 
 plugins {
@@ -8,7 +8,7 @@ plugins {
 }
 
 android {
-    namespace = "dev.kompozr.wallpaper.colors"
+    namespace = "dev.kompozr.wallpaper.color.scheme"
     compileSdk {
         version = release(36)
     }

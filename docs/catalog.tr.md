@@ -71,7 +71,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`single-instance`](#single-instance) | `kompoz-single-instance` | `kompoz::single_instance` | `dev.kompozr.single.instance` |  |
 | [`notifications`](#notifications) | `kompoz-notifications` | `kompoz::notifications` | `dev.kompozr.notifications` |  |
 | [`tray`](#tray) | `kompoz-tray` | `kompoz::tray` | `dev.kompozr.tray` | `notifications` |
-| [`wallpaper-colors`](#wallpaper-colors) | `kompoz-wallpaper-colors` | `kompoz::wallpaper_colors` | `dev.kompozr.wallpaper.colors` |  |
+| [`wallpaper-color-scheme`](#wallpaper-color-scheme) | `kompoz-wallpaper-color-scheme` | `kompoz::wallpaper_color_scheme` | `dev.kompozr.wallpaper.color.scheme` |  |
 | [`pip`](#pip) | `kompoz-pip` | `kompoz::pip` | `dev.kompozr.pip` |  |
 | [`gles`](#gles) | `kompoz-gpu-gles` | `kompoz::gles` |  |  |
 
@@ -1109,17 +1109,17 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **`kompoz::prelude` içinde:** şu adlar: `Tray`, `TrayAction`, `TrayState`, `is_tray_supported`, `remember_tray_state`
 - **Herkese açık alt modülleri:** `linux` (`kompoz::tray::linux`, `dev.kompozr.tray.linux`; yalnızca şu koşulda: `target_os = "linux"`)
 
-### `wallpaper-colors`
+### `wallpaper-color-scheme`
 
-#### kompoz-wallpaper-colors
+#### kompoz-wallpaper-color-scheme
 
 *The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change*
 
-- Rust `kompoz::wallpaper_colors` · Kotlin `dev.kompozr.wallpaper.colors`
+- Rust `kompoz::wallpaper_color_scheme` · Kotlin `dev.kompozr.wallpaper.color.scheme`
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
-- **Herkese açık alt modülleri:** `linux` (`kompoz::wallpaper_colors::linux`, `dev.kompozr.wallpaper.colors.linux`; yalnızca şu koşulda: `target_os = "linux"`); `palette` (`kompoz::wallpaper_colors::palette`, `dev.kompozr.wallpaper.colors.palette`)
-- **Android:** Gradle modülü `:kompoz-wallpaper-colors` (`android/`); ad alanı `dev.kompozr.wallpaper.colors`; en düşük SDK 29; derlendiği SDK 36
+- **Herkese açık alt modülleri:** `linux` (`kompoz::wallpaper_color_scheme::linux`, `dev.kompozr.wallpaper.color.scheme.linux`; yalnızca şu koşulda: `target_os = "linux"`); `palette` (`kompoz::wallpaper_color_scheme::palette`, `dev.kompozr.wallpaper.color.scheme.palette`)
+- **Android:** Gradle modülü `:kompoz-wallpaper-color-scheme` (`android/`); ad alanı `dev.kompozr.wallpaper.color.scheme`; en düşük SDK 29; derlendiği SDK 36
 
 ### `pip`
 

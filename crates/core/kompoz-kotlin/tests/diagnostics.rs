@@ -605,3 +605,20 @@ fun edit(command: EditCommand): String = when (command) {
     assert!(rust.contains("fnapply_alpha(&self,alpha:f32)->bool"), "{rust}");
     assert!(rust.contains("EditCommand::CommitText{text,..}=>"), "{rust}");
 }
+
+/// (stage 20) `WallpaperColors` written bare is Android's `android.app.WallpaperColors`, graphics'
+/// `material_color::wallpaper::WallpaperColors`, as on Android: the wallpaper-color-scheme library's Linux watch is
+/// `WallpaperColorScheme`, so no import has to say which (it was a `by-import` name while the library's was
+/// `WallpaperColors` too).
+#[test]
+fn wallpaper_colors_bare_is_androids() {
+    let text = "\
+fun seed(colors: WallpaperColors): Color = colors.primaryColor
+fun hints(): Int = WallpaperColors.HINT_SUPPORTS_DARK_TEXT
+";
+    let (d, rust) = diagnose_at(text, 1);
+    assert!(d.is_empty(), "{d:#?}");
+    let rust = rust.replace(' ', "");
+    assert!(rust.contains("material_color::wallpaper::WallpaperColors"), "{rust}");
+    assert!(!rust.contains("wallpaper_color_scheme"), "{rust}");
+}

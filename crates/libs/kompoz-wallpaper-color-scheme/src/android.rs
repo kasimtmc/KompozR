@@ -1,6 +1,6 @@
 //! The wallpaper's colors on Android: `WallpaperManager`'s (primary, secondary, tertiary), read by this library's
-//! Kotlin half (`dev.kompozr.wallpaper.colors.KompozWallpaperColors`, its Gradle module :kompoz-wallpaper-colors),
-//! which follows them with the manager's colors-changed listener and calls back (`nativeChanged`); the palettes seeded
+//! Kotlin half (`dev.kompozr.wallpaper.color.scheme.KompozWallpaperColorScheme`, its Gradle module
+//! :kompoz-wallpaper-color-scheme), which follows them with the manager's colors-changed listener and calls back (`nativeChanged`); the palettes seeded
 //! from the first colorful enough (plain Rust, tested on every host). (Stage 20 U2: the core's KompozServices' until
 //! then; the core keeps following the system's own colors, Android 12's, as `LocalDynamicTonalPalette`.)
 
@@ -9,7 +9,7 @@ use kompoz_graphics::material_color::hct::Hct;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_graphics::material_color::wallpaper::GOOGLE_BLUE;
 
-/// The palettes made from the wallpaper's colours (`WallpaperColors`' primary, secondary, tertiary; 0: none):
+/// The palettes made from the wallpaper's colours (Android's `WallpaperColors`' primary, secondary, tertiary; 0: none):
 /// from the first colourful enough to seed one (chroma 5 or more), else Google blue's. None without
 /// colours.
 pub fn wallpaper_palette(colors: &[i32]) -> Option<DynamicTonalPalette> {
@@ -35,7 +35,7 @@ mod java {
     use std::ffi::c_void;
     use std::sync::Mutex;
 
-    /// KompozWallpaperColors' class and its static methods.
+    /// KompozWallpaperColorScheme's class and its static methods.
     struct Java {
         class: Global,
         colors: MethodId,
@@ -50,11 +50,11 @@ mod java {
     /// What the listener's call wakes (the watch's notify), while there is a watch.
     static NOTIFY: Mutex<Option<Notify>> = Mutex::new(None);
 
-    /// KompozWallpaperColors found and its native registered (JNI_OnLoad); logged if it isn't there (no wallpaper
+    /// KompozWallpaperColorScheme found and its native registered (JNI_OnLoad); logged if it isn't there (no wallpaper
     /// colors then).
     pub(crate) fn load(env: &Env<'_>) {
         let found = (|| {
-            let class = env.find_class(c"dev/kompozr/wallpaper/colors/KompozWallpaperColors")?;
+            let class = env.find_class(c"dev/kompozr/wallpaper/color/scheme/KompozWallpaperColorScheme")?;
             let java = Java {
                 colors: env.static_method(&class, c"colors", c"()[I")?,
                 follow: env.static_method(&class, c"follow", c"(Z)V")?,
@@ -66,7 +66,7 @@ mod java {
         match found {
             Some(java) => JAVA.with(|j| drop(j.set(java))),
             None => log_error(
-                "kompoz: KompozWallpaperColors isn't there (its module, :kompoz-wallpaper-colors): no wallpaper colors",
+                "kompoz: KompozWallpaperColorScheme isn't there (its module, :kompoz-wallpaper-color-scheme): no wallpaper colors",
             ),
         }
     }
@@ -119,7 +119,7 @@ mod java {
 
     /// `nativeChanged()`: the wallpaper's colors changed (on the main thread).
     extern "system" fn native_changed(_raw: *mut JNIEnv, _this: JObject) {
-        guard("KompozWallpaperColors.nativeChanged", (), || {
+        guard("KompozWallpaperColorScheme.nativeChanged", (), || {
             let notify = NOTIFY.lock().unwrap_or_else(|e| e.into_inner()).clone();
             if let Some(notify) = notify {
                 notify();

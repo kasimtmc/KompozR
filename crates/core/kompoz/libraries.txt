@@ -88,7 +88,7 @@ library camera camera kompoz_camera
 library single-instance single-instance kompoz_single_instance
 library notifications notifications kompoz_notifications
 library tray tray kompoz_tray
-library wallpaper-colors wallpaper-colors kompoz_wallpaper_colors
+library wallpaper-color-scheme wallpaper-color-scheme kompoz_wallpaper_color_scheme
 library pip pip kompoz_pip
 library gles gles kompoz_gpu_gles
 
@@ -200,10 +200,9 @@ by-import MediaInfo
 by-import PcmFormat
 by-import SoundDecoder
 by-import VideoDecoder
-# (Android's `android.app.WallpaperColors` is graphics' `material_color::wallpaper::WallpaperColors`, the value Material's
-# wallpaper color schemes read; the wallpaper-colors library's is its Linux watcher, `linux::WallpaperColors`. The prelude
-# has neither: by `import dev.kompozr.graphics.material_color.wallpaper.WallpaperColors` or the library's)
-by-import WallpaperColors
+# (`WallpaperColors` needs no line: Android's `android.app.WallpaperColors`, graphics'
+# `material_color::wallpaper::WallpaperColors`, is the one item of that name, written bare as on Android; the
+# wallpaper-color-scheme library's Linux watch is `linux::WallpaperColorScheme`, stage 20)
 
 # icon-theme <Kotlin theme> <feature> [core]
 # (stage 20: Material's icon themes, `Icons.Outlined` and `Icons.AutoMirrored.Outlined`, and the umbrella's feature

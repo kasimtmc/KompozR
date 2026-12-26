@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- KompozR's wallpaper colors (KompozWallpaperColors), merged into the app's manifest: no permission (the wallpaper's
+<!-- KompozR's wallpaper colors (KompozWallpaperColorScheme), merged into the app's manifest: no permission (the wallpaper's
      colors are anyone's to read). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" />

@@ -1922,19 +1922,19 @@ pub static LocalHdrCapabilities: KompozitionLocal<HdrCapabilities> = Kompozition
 pub static LocalDynamicTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
 /// Palettes made from the wallpaper's own colors where they are read: what a wallpaper color scheme reads (Material
 /// 3's, its baseline without them); none where they aren't. (stage 20 U2) The core's hook: the KompozR library
-/// kompoz-wallpaper-colors reads the wallpaper and sets them ([`set_wallpaper_tonal_palette`]); without it, none.
+/// kompoz-wallpaper-color-scheme reads the wallpaper and sets them ([`set_wallpaper_tonal_palette`]); without it, none.
 pub static LocalWallpaperTonalPalette: KompozitionLocal<Option<DynamicTonalPalette>> = KompozitionLocal::new(|| None);
 
 kompoz_runtime::tls::thread_local! {
-    /// The wallpaper's palettes as kompoz-wallpaper-colors last set them on this (UI) thread: what every host's root
-    /// provides as [`LocalWallpaperTonalPalette`].
+    /// The wallpaper's palettes as kompoz-wallpaper-color-scheme last set them on this (UI) thread: what every host's
+    /// root provides as [`LocalWallpaperTonalPalette`].
     static WALLPAPER_PALETTE: MutableState<Option<DynamicTonalPalette>> = mutable_state_of(None);
-    /// What hears the system's theme change (a library's: kompoz-wallpaper-colors' dark picture).
+    /// What hears the system's theme change (a library's: kompoz-wallpaper-color-scheme' dark picture).
     static THEME_HOOKS: std::cell::RefCell<Vec<fn(SystemTheme)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// (stage 20 U2) The wallpaper's palettes every host of this (UI) thread provides as [`LocalWallpaperTonalPalette`]
-/// from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-colors sets as the wallpaper is
+/// from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-color-scheme sets as the wallpaper is
 /// read and changes. What reads them is composed again.
 pub fn set_wallpaper_tonal_palette(palette: Option<DynamicTonalPalette>) {
     WALLPAPER_PALETTE.with(|p| {
@@ -1951,7 +1951,7 @@ pub fn wallpaper_tonal_palette() -> Option<DynamicTonalPalette> {
 }
 
 /// (stage 20 U2) `hook` hears the system's theme as a platform tells it a different one (on the UI thread; the same
-/// hook again: kept once): a KompozR library's (kompoz-wallpaper-colors reads a wallpaper's picture for the dark
+/// hook again: kept once): a KompozR library's (kompoz-wallpaper-color-scheme reads a wallpaper's picture for the dark
 /// theme).
 pub fn on_system_theme_changed(hook: fn(SystemTheme)) {
     THEME_HOOKS.with(|h| {

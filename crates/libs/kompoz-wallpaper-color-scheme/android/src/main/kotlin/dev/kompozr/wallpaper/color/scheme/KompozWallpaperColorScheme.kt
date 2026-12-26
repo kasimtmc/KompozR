@@ -1,4 +1,4 @@
-package dev.kompozr.wallpaper.colors
+package dev.kompozr.wallpaper.color.scheme
 
 import android.app.WallpaperManager
 import android.os.Handler
@@ -6,13 +6,13 @@ import android.os.Looper
 import dev.kompozr.KompozRuntime
 
 /**
- * The wallpaper's colors for KompozR's wallpaper palettes (kompoz-wallpaper-colors; its Rust `android` module, the
- * native side, makes the palettes): the colors WallpaperManager picked from the wallpaper (primary, secondary,
+ * The wallpaper's colors for KompozR's wallpaper palettes (kompoz-wallpaper-color-scheme; its Rust `android` module,
+ * the native side, makes the palettes): the colors WallpaperManager picked from the wallpaper (primary, secondary,
  * tertiary), and its listener calling back as they change. Called by name, on the UI thread. (Stage 20: the core's
  * KompozServices' until then; the system's own colors, Android 12's, stay the core's.)
  */
 @Suppress("unused") // (the app's)
-internal object KompozWallpaperColors {
+internal object KompozWallpaperColorScheme {
     private var listener: WallpaperManager.OnColorsChangedListener? = null
 
     private fun manager(): WallpaperManager? = KompozRuntime.applicationContext?.let {

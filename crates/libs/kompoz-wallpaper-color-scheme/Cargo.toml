@@ -1,5 +1,5 @@
 [package]
-name = "kompoz-wallpaper-colors"
+name = "kompoz-wallpaper-color-scheme"
 description = "The wallpaper's own colors as Material palettes (what Material 3's wallpaper color schemes read), a KompozR library installing its own backends: Android's WallpaperManager, the Linux desktops' wallpaper (KDE Plasma, GNOME, Cinnamon, MATE, Xfce) and Windows' (each monitor's), followed as they change"
 version = "0.4.0"
 edition.workspace = true
@@ -13,7 +13,7 @@ core = "0.4.0"
 
 [package.metadata.kompoz.android]
 module = "android"
-namespace = "dev.kompozr.wallpaper.colors"
+namespace = "dev.kompozr.wallpaper.color.scheme"
 min-sdk = 29
 compile-sdk = 36
 maven = []

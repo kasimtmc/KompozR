@@ -5,7 +5,7 @@
 //! the screen readers' AT-SPI bridge ([`atspi`]), a microphone and a camera ([`media`]), the system's time zone
 //! followed ([`zone_watch`]); the images' HTTP client, libcurl ([`curl`]). (The media player's engine, GStreamer, and the media
 //! controls, MPRIS, are the media libraries' since stage 20: kompoz-media, kompoz-media-control; the wallpaper's colors the
-//! library kompoz-wallpaper-colors'.)
+//! library kompoz-wallpaper-color-scheme'.)
 
 pub mod atspi;
 pub mod dbusmenu;

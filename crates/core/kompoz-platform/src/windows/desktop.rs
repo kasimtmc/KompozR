@@ -4,8 +4,8 @@
 //! ([`settings`](super::settings) makes them the app's) and followed as they change — a thread of its own waits on
 //! the registry's keys (`RegNotifyChangeKeyValue`: the theme's, DWM's, the accent's, the text size's, the desktop's)
 //! and tells the platform's own window, which also hears the system's broadcasts (WM_SETTINGCHANGE,
-//! WM_DWMCOLORIZATIONCOLORCHANGED). (Stage 20 U2: the wallpaper's colors are the library kompoz-wallpaper-colors'.)
-//! The registry rather
+//! WM_DWMCOLORIZATIONCOLORCHANGED). (Stage 20 U2: the wallpaper's colors are the library
+//! kompoz-wallpaper-color-scheme'.) The registry rather
 //! than WinRT's UISettings (the stage's decision: no WinRT runtime to activate, the same keys Windows' own frames
 //! read, and wine has them).
 //!

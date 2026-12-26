@@ -195,7 +195,7 @@ birimleri), `kompoz-authentication` (kimlik doğrulama istemi), `kompoz-haptics`
 `kompoz-camera` (kamera; `kompoz-qr` onu kullanır), `kompoz-single-instance` (bir masaüstü uygulamasının
 açılışlarının birbirini bulması), `kompoz-notifications` (uygulamanın bildirimleri ve uzun işleri, aşağıda),
 `kompoz-tray` (masaüstlerinin tepsi simgeleri, `Tray` ve `rememberTrayState`, bildirimleriyle birlikte),
-`kompoz-wallpaper-colors` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
+`kompoz-wallpaper-color-scheme` (Material 3'ün duvar kâğıdı renk şemalarının okuduğu, duvar kâğıdının kendi renkleri),
 `kompoz-pip` (etkinliğin resim içinde resmi, aşağıda) ve `kompoz-audio` (yazıldıkça çalan ses, Android'in
 `AudioTrack`'i). Şemsiye hepsini bağlar (`kompoz::secrets`, `kompoz::haptics`, `kompoz::camera`, …;
 `kompoz::ui::haptics` gibi eski yollar da durur); doğrudan crate'lerle çalışan bir uygulama eklediklerini bağlar:
@@ -227,8 +227,8 @@ aygıtta kamera olup olmadığı (medya sorgusununki), tek örnek isteği ve ça
 API'si (kompoz-lifecycle'ınki: uygulamanın çağırdığı; işi `kompoz-pip` yapar).
 
 20. aşamanın U2 adımından beri sistemin görünüşünden ve pencerelerinden iki parça daha çekirdekten çıktı. Duvar
-kâğıdının kendi renkleri `kompoz-wallpaper-colors`'tır (`wallpaper-colors` özelliği): Android'in WallpaperManager'ı
-(Gradle modülü `:kompoz-wallpaper-colors`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
+kâğıdının kendi renkleri `kompoz-wallpaper-color-scheme`'tır (`wallpaper-color-scheme` özelliği): Android'in
+WallpaperManager'ı (Gradle modülü `:kompoz-wallpaper-color-scheme`), Linux masaüstlerinin duvar kâğıdı (KDE Plasma'nın ayar dosyası, GNOME
 ailesinin ayarları) ve Windows'unki (her ekranınki), değiştikçe izlenir. Çekirdek, kütüphanenin ayarladığı
 `LocalWallpaperTonalPalette`'i tutar (`kompoz_ui::platform::set_wallpaper_tonal_palette`); kütüphane yoksa `None`
 kalır ve Material 3'ün `wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()`'sı vurgu renginin şemalarına

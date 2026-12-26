@@ -8,7 +8,7 @@
 //! XSETTINGS as its platform tells them: [`pointer_settings`](super::pointer_settings)), the screen readers (AT-SPI:
 //! [`atspi`](super::atspi)), the windows' menu bars
 //! on a global menu ([`global_menu`](super::global_menu)); (stage 20 WP4c: the tray icons are the KompozR library
-//! kompoz-tray's; stage 20 U2: the wallpaper's colors the library kompoz-wallpaper-colors')
+//! kompoz-tray's; stage 20 U2: the wallpaper's colors the library kompoz-wallpaper-color-scheme')
 //! the screen saver held off over D-Bus,
 //! a microphone and a camera ([`media`](super::media)).
 //!

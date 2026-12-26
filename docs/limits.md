@@ -70,8 +70,10 @@ Narrator and NVDA. The rest below has not been tried by hand.
   `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted.
 - A transparent window is shown through DirectComposition (no frame read back where the renderer's adapter shares
   its textures; read back and uploaded where it doesn't, as on CI's lavapipe); where DirectComposition can't be had
-  (wine) it is a layered window, its whole frame read back at every changed frame. Unlike a layered window, it takes
-  the clicks over what it doesn't draw too (they don't go to the window behind it).
+  (wine) it is a layered window, its whole frame read back at every changed frame. Its clicks over what it doesn't
+  draw go to the window behind it, as a layered window's do; what counts as drawn is each drawing's box (a rounded
+  card's corners take the clicks, a layered window's transparent pixels there don't). The real mouse's click through
+  it to another program's window is checked by CI's real Windows only.
 - Tray icons in the real notification area, toasts and the notification center, Explorer restarts, focus assist,
   per-monitor DPI changes and multi-monitor work areas have not been tried by hand.
 - Loading the shipped lavapipe directly in an elevated process is only exercised on CI.
@@ -101,8 +103,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 - Not tried on a device: a real autofill service, live translation, content capture, the long-screenshot UI, ADPF,
   frame-rate vote categories, drags from and to other apps. (Stage 20, 2026-12-25: the showcase's colors from the
-  phone's real wallpaper (`kompoz-wallpaper-colors`) and its video in picture-in-picture (`kompoz-pip`) were tried on
-  it.)
+  phone's real wallpaper (`kompoz-wallpaper-color-scheme`) and its video in picture-in-picture (`kompoz-pip`) were
+  tried on it.)
 - Stylus handwriting and stylus gestures (API 34+) are untested on any device: the phone has no stylus and the
   emulator can't simulate one.
 - (stage 20) A device whose Vulkan driver is missing or on the broken-driver list draws through OpenGL ES 3 where
@@ -865,8 +867,8 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   own; desktops have no window brightness or orientation.
 - (stage 20 U2) Picture-in-picture, on every platform, needs the `pip` library (kompoz-pip); without it
   `enterPictureInPictureMode` returns false and `maxNumPictureInPictureActions` is 0. The wallpaper's own colors
-  (`wallpaperLightColorScheme` …) need the `wallpaper-colors` library (kompoz-wallpaper-colors); without it they are
-  the accent's schemes (`dynamicLightColorScheme` …), Material's baseline where there is no accent either. (The system's own colors, Android 12's and the accent, are the core's.)
+  (`wallpaperLightColorScheme` …) need the `wallpaper-color-scheme` library (kompoz-wallpaper-color-scheme); without
+  it they are the accent's schemes (`dynamicLightColorScheme` …), Material's baseline where there is no accent either. (The system's own colors, Android 12's and the accent, are the core's.)
 - (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
   - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
     window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized
