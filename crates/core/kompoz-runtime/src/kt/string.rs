@@ -322,22 +322,35 @@ fn check_radix(radix: i32) -> u32 {
     radix as u32
 }
 
-/// Java's `Double.parseDouble` (and so Kotlin's `toDouble()`): what is at most a control or a space around it is let
-/// be; `NaN`, `Infinity` with a sign, or a decimal number (digits, a point, an exponent) with an optional `f`, `F`,
-/// `d` or `D` after it. (Hexadecimal floats, which Java also reads, are not read.)
-fn parse_java_float(s: &str) -> Option<f64> {
+/// Java's `Double.parseDouble` (and so Kotlin's `toDouble()`), or with `single` its `Float.parseFloat` (the value
+/// rounded once, to a float's precision, returned as the exact `f64` of that float): what is at most a control or a
+/// space around it is let be; after an optional sign, `NaN`, `Infinity`, a decimal number (digits, a point, an
+/// exponent) or a hexadecimal one (`0x1.8p1`: hex digits, a point, a binary exponent that must be there), each
+/// number with an optional `f`, `F`, `d` or `D` after it.
+fn parse_java_float(s: &str, single: bool) -> Option<f64> {
     let t = s.trim_matches(|c: char| c <= ' ');
-    let (sign, body) = match t.as_bytes().first() {
-        Some(b'-') => (-1.0, &t[1..]),
-        Some(b'+') => (1.0, &t[1..]),
-        _ => (1.0, t),
+    let (negative, body) = match t.as_bytes().first() {
+        Some(b'-') => (true, &t[1..]),
+        Some(b'+') => (false, &t[1..]),
+        _ => (false, t),
     };
-    match body {
+    let magnitude = match body {
         "NaN" => return Some(f64::NAN),
-        "Infinity" => return Some(sign * f64::INFINITY),
-        _ => {}
-    }
-    let body = body.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(body);
+        "Infinity" => f64::INFINITY,
+        _ => {
+            let body = body.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(body);
+            match body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+                Some(hex) => parse_hex_float(hex, single)?,
+                None => parse_decimal_float(body, single)?,
+            }
+        }
+    };
+    Some(if negative { -magnitude } else { magnitude })
+}
+
+/// A decimal number without its sign: digits, a point, digits (one at least, before or after it), an optional
+/// exponent (`e` or `E`, a sign, digits).
+fn parse_decimal_float(body: &str, single: bool) -> Option<f64> {
     let bytes = body.as_bytes();
     let mut i = 0;
     let digits = |i: &mut usize| {
@@ -368,7 +381,101 @@ fn parse_java_float(s: &str) -> Option<f64> {
     if i != bytes.len() {
         return None;
     }
-    body.parse::<f64>().ok().map(|v| sign * v)
+    // (Rust's reading rounds once to the nearest, ties to even, as Java's.)
+    if single { body.parse::<f32>().ok().map(f64::from) } else { body.parse::<f64>().ok() }
+}
+
+/// A hexadecimal number after its `0x` (Java's HexFloatingPointLiteral): hex digits, a point, hex digits (one at
+/// least), then `p` or `P` and a decimal binary exponent with an optional sign; rounded once to the nearest double
+/// (or float), ties to even, through the subnormals.
+fn parse_hex_float(hex: &str, single: bool) -> Option<f64> {
+    let (mantissa, exponent) = hex.split_once(['p', 'P'])?;
+    let exponent_digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+    if exponent_digits.is_empty() || !exponent_digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    // (an exponent past a million is past any double's range either way: capped, it reads the same)
+    let mut binary_exponent: i64 = 0;
+    for b in exponent_digits.bytes() {
+        binary_exponent = (binary_exponent * 10 + i64::from(b - b'0')).min(1 << 20);
+    }
+    if exponent.starts_with('-') {
+        binary_exponent = -binary_exponent;
+    }
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    if whole.len() + fraction.len() == 0 {
+        return None;
+    }
+    // The digits' value as `bits × 2^scale`, `bits` kept under 2^64 (what does not fit only marks `sticky`).
+    let (mut bits, mut scale, mut sticky) = (0u64, binary_exponent, false);
+    for (k, c) in whole.chars().chain(fraction.chars()).enumerate() {
+        let d = c.to_digit(16)? as u64;
+        if bits >> 60 == 0 {
+            bits = bits << 4 | d;
+            if k >= whole.len() {
+                scale -= 4;
+            }
+        } else {
+            sticky |= d != 0;
+            if k < whole.len() {
+                scale += 4;
+            }
+        }
+    }
+    Some(round_binary(bits, scale, sticky, single))
+}
+
+/// `bits × 2^scale` (and a bit below them if `sticky`) rounded to the nearest double (or float, as its exact
+/// double), ties to even: infinity past the largest, the subnormals' fewer digits below the smallest normal.
+fn round_binary(bits: u64, scale: i64, sticky: bool, single: bool) -> f64 {
+    if bits == 0 {
+        return 0.0;
+    }
+    let (precision, min_exponent, max_exponent): (i64, i64, i64) =
+        if single { (24, -126, 127) } else { (53, -1022, 1023) };
+    let length = 64 - i64::from(bits.leading_zeros());
+    let top = scale + length - 1;
+    // How many digits the result keeps (fewer for a subnormal) and so how many of the value's are dropped.
+    let keep = if top < min_exponent { precision - (min_exponent - top) } else { precision };
+    let dropped = length - keep;
+    if dropped > length + 1 {
+        // (under half the smallest subnormal)
+        return 0.0;
+    }
+    let (mut kept, low) = if dropped <= 0 {
+        (bits << -dropped, scale + dropped)
+    } else {
+        let wide = u128::from(bits);
+        let kept = wide >> dropped;
+        let rest = wide & ((1u128 << dropped) - 1);
+        let half = 1u128 << (dropped - 1);
+        let up = rest > half || (rest == half && (sticky || kept & 1 == 1));
+        (kept as u64 + u64::from(up), scale + dropped)
+    };
+    if kept == 0 {
+        return 0.0;
+    }
+    if low + 63 - i64::from(kept.leading_zeros()) > max_exponent {
+        return f64::INFINITY;
+    }
+    // `kept` has at most 53 digits (an exact double); times a power of two it stays exact, being representable.
+    let mut value = kept as f64;
+    let mut k = low;
+    while k < -1022 {
+        value *= power_of_two(-1022);
+        k += 1022;
+    }
+    while k > 1023 {
+        value *= power_of_two(1023);
+        k -= 1023;
+    }
+    value * power_of_two(k)
+    // (the loops run at most once: `low` is at least -1074 and, with no overflow, at most 1023)
+}
+
+/// 2^k for a normal exponent `k` (-1022..=1023), built from its bits.
+fn power_of_two(k: i64) -> f64 {
+    f64::from_bits(((k + 1023) as u64) << 52)
 }
 
 #[track_caller]
@@ -855,14 +962,7 @@ pub trait KtStr: AsRef<str> {
     /// Kotlin: `toFloatOrNull(): Float?`
     fn to_float_or_null(&self) -> Option<f32> {
         // (read as a float itself: one rounding, as Java's parseFloat)
-        parse_java_float(self.as_ref())?;
-        let t = self.as_ref().trim_matches(|c: char| c <= ' ');
-        let t = t.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(t);
-        match t.trim_start_matches(['+', '-']) {
-            "NaN" => Some(f32::NAN),
-            "Infinity" => Some(if t.starts_with('-') { f32::NEG_INFINITY } else { f32::INFINITY }),
-            _ => t.parse::<f32>().ok(),
-        }
+        parse_java_float(self.as_ref(), true).map(|v| v as f32)
     }
     /// Kotlin: `toDouble(): Double`
     #[track_caller]
@@ -871,7 +971,7 @@ pub trait KtStr: AsRef<str> {
     }
     /// Kotlin: `toDoubleOrNull(): Double?`
     fn to_double_or_null(&self) -> Option<f64> {
-        parse_java_float(self.as_ref())
+        parse_java_float(self.as_ref(), false)
     }
     /// Kotlin: `toBoolean(): Boolean`
     fn to_boolean(&self) -> bool {

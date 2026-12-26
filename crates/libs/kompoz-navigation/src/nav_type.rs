@@ -12,6 +12,7 @@ use crate::java;
 use crate::saved_state::{SavedState, contains, is_null, put};
 use crate::uri;
 use kompoz_runtime::SavedValue;
+use kompoz_runtime::kt::KtStr;
 use std::any::{Any, TypeId};
 use std::fmt;
 use std::marker::PhantomData;
@@ -446,38 +447,16 @@ fn parse_long(value: &str, radix: u32) -> Result<i64, NavTypeError> {
     i64::from_str_radix(value, radix).map_err(|_| number_error(value))
 }
 
-/// Java's `Double.parseDouble`: around it whitespace, a trailing `f`/`F`/`d`/`D`, `NaN` and `Infinity`.
-pub(crate) fn parse_java_double(value: &str) -> Result<f64, NavTypeError> {
-    let t = value.trim_matches(|c: char| c <= ' ');
-    let (sign, body) = match t.strip_prefix('-') {
-        Some(b) => (-1.0, b),
-        None => (1.0, t.strip_prefix('+').unwrap_or(t)),
-    };
-    match body {
-        "NaN" => return Ok(f64::NAN),
-        "Infinity" => return Ok(sign * f64::INFINITY),
-        _ => {}
-    }
-    let body = body.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(body);
-    let ok = !body.is_empty()
-        && body.chars().all(|c| c.is_ascii_digit() || matches!(c, '.' | 'e' | 'E' | '+' | '-'))
-        && body.chars().any(|c| c.is_ascii_digit());
-    if !ok {
-        return Err(number_error(value));
-    }
-    body.parse::<f64>().map(|d| sign * d).map_err(|_| number_error(value))
+/// Kotlin's `String.toDouble()` (Java's `Double.parseDouble`): around it whitespace, a trailing `f`/`F`/`d`/`D`,
+/// `NaN`, `Infinity` and hexadecimal floats (`0x1.8p1`).
+fn parse_java_double(value: &str) -> Result<f64, NavTypeError> {
+    KtStr::to_double_or_null(&value).ok_or_else(|| number_error(value))
 }
 
+/// Kotlin's `String.toFloat()` (Java's `Float.parseFloat`, rounding once to a float's precision), as
+/// [`parse_java_double`] reads.
 fn parse_java_float(value: &str) -> Result<f32, NavTypeError> {
-    // (parsed as a float, as Java's Float.parseFloat rounds once)
-    let t = value.trim_matches(|c: char| c <= ' ');
-    parse_java_double(value)?;
-    let body = t.strip_suffix(['f', 'F', 'd', 'D']).unwrap_or(t);
-    match body.trim_start_matches(['+', '-']) {
-        "NaN" => Ok(f32::NAN),
-        "Infinity" => Ok(if body.starts_with('-') { f32::NEG_INFINITY } else { f32::INFINITY }),
-        _ => body.parse::<f32>().map_err(|_| number_error(value)),
-    }
+    KtStr::to_float_or_null(&value).ok_or_else(|| number_error(value))
 }
 
 fn parse_bool(value: &str) -> Result<bool, NavTypeError> {
@@ -1134,5 +1113,24 @@ mod tests {
         assert_eq!(NavType::infer_from_value("1.5"), NavType::FloatType);
         assert_eq!(NavType::infer_from_value_type(Some(&true)), NavType::BoolType);
         assert_ne!(NavType::IntType, NavType::LongType);
+    }
+
+    #[test]
+    fn floats_and_doubles_read_java_hexadecimal_floats() {
+        // Compose's FloatType / DoubleType read with Kotlin's toFloat()/toDouble(): Java's parseFloat/parseDouble.
+        assert_eq!(NavType::FloatType.parse_value::<f32>("0x1.8p1"), Ok(Some(3.0)));
+        assert_eq!(NavType::FloatType.parse_value::<f32>("-0X.8P-1f"), Ok(Some(-0.25)));
+        assert_eq!(NavType::DoubleType.parse_value::<f64>("0x1.8p1"), Ok(Some(3.0)));
+        assert_eq!(NavType::DoubleNullableType.parse_value::<f64>("0x1p-1074"), Ok(Some(f64::from_bits(1))));
+        // Rounded once to a float: 1 + 2⁻²⁴ is a tie, to the even 1.0.
+        assert_eq!(NavType::FloatType.parse_value::<f32>("0x1.000001p0"), Ok(Some(1.0)));
+        assert_eq!(NavType::FloatListType.parse_value::<Vec<f32>>("0x1p1"), Ok(Some(vec![2.0])));
+        assert_eq!(
+            NavType::FloatType.parse_value::<f32>("0x1.8"),
+            Err(NavTypeError("For input string: \"0x1.8\"".into()))
+        );
+        assert!(NavType::DoubleType.parse_value::<f64>("+-1.0").is_err());
+        // A default value's text of a hexadecimal float is a float's, as Compose infers it.
+        assert_eq!(NavType::infer_from_value("0x1.8p1"), NavType::FloatType);
     }
 }
