@@ -35,7 +35,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   unit tests in `kompoz-macros`; `kompoz-material3`'s time picker tests are split by topic into one test program's
   modules, and `cargo xtask kotlin-index` finds a declared test target without a `path` as Cargo does (its
   `<name>/main.rs` too).
-- CI: `kompoz-media-engine` is linted without its codecs and with each alone (a lint without codecs failed);
+- CI: `kompoz-media-engine`'s library is linted without its features too (its tests turn them all on);
   `kompoz-single-instance`'s headless handover runs in the gpu job (lavapipe), and `cargo xtask affected` knows it.
 - serde 1.0.229 (yanked) → 1.0.230 in Cargo.lock.
 
