@@ -28,6 +28,10 @@ opus = ["dep:kompoz-opus"]
 vorbis = ["dep:kompoz-vorbis"]
 flac = ["dep:kompoz-flac"]
 mp3 = ["dep:kompoz-mp3"]
+# (stage 20) A file FileKit picked, opened by the player (`open_file(PlatformFile)`): where the app has FileKit — the
+# umbrella's `filekit` with `media` turns it on —, so that an app of media alone carries no file dialogs (on Android
+# no `:kompoz-filekit` module).
+filekit = ["dep:kompoz-filekit"]
 
 [dependencies]
 kompoz-thread = { path = "../kompoz-thread", version = "0.4.0" }
@@ -39,7 +43,7 @@ kompoz-vorbis = { path = "../kompoz-vorbis", version = "0.4.0", optional = true 
 kompoz-flac = { path = "../kompoz-flac", version = "0.4.0", optional = true }
 kompoz-mp3 = { path = "../kompoz-mp3", version = "0.4.0", optional = true }
 kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
-kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0" }
+kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0", optional = true }
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
@@ -47,7 +51,7 @@ parking_lot = { workspace = true }
 
 # (the unit tests decode with every one of KompozR's own decoders)
 [dev-dependencies]
-kompoz-media-engine = { path = ".", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
+kompoz-media-engine = { path = ".", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3", "filekit"] }
 kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # Nucleus's media-engine tests (PlayerContractTest, PlaylistContractTest, VideoPlayerErrorTest, VideoMetadataTest,

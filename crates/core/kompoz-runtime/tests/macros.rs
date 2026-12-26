@@ -120,6 +120,18 @@ impl Steps {
         self.done.push(format!("{name}x{times}"));
         self
     }
+    /// (stage 20) A method under a `#[cfg]` that is off, of a type that isn't there (an optional dependency's):
+    /// nothing made for it (its builder, its entry point) is compiled.
+    #[cfg(any())]
+    fn add_missing(&mut self, file: NotHere, #[default(1)] times: i32) -> &mut Steps {
+        self
+    }
+    /// One under a `#[cfg]` that is on: as any.
+    #[cfg(all())]
+    fn add_twice(&mut self, name: &str, #[default(2)] times: i32) -> &mut Steps {
+        self.done.push(format!("{name}x{times}"));
+        self
+    }
 }
 
 /// What comes before `separator` (an output borrowing the only reference given).
@@ -262,12 +274,12 @@ fn methods_and_factories_take_named_arguments() {
     steps.add("plain").add("again");
     let rule = Rule::new(kompozable_lambda!(|| {
         let mut steps = Steps::default();
-        steps.add("a", times = 2).add(name = "b").add("c");
+        steps.add("a", times = 2).add(name = "b").add("c").add_twice("d").add_twice("e", times = 3);
         Label(steps.done.join(" "));
         Label(first_word("x-y", separator = '-').to_string());
     }));
     assert_eq!(steps.done, ["plainx1", "againx1"]);
-    assert_eq!(rule.names(), ["ax2 bx1 cx1", "x"]);
+    assert_eq!(rule.names(), ["ax2 bx1 cx1 dx2 ex3", "x"]);
     assert_eq!(first_word("hello world"), "hello");
 }
 
@@ -297,6 +309,15 @@ mod layout_modifiers {
         /// Without a default: a plain trait method.
         fn wrap_content(mut self) -> Modifier {
             self = self.then("wrapContent".into());
+            self
+        }
+        /// (stage 20) Under a `#[cfg]` that is off, of a type that isn't there: not in the trait, no builder.
+        #[cfg(any())]
+        fn missing(self, file: NotHere, #[default(1)] times: i32) -> Modifier {
+            self
+        }
+        #[cfg(any())]
+        fn missing_plain(self, file: NotHere) -> Modifier {
             self
         }
     }

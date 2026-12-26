@@ -88,9 +88,10 @@ colorpicker = ["dep:kompoz-colorpicker"]
 qr = ["dep:kompoz-qr", "camera", "material3", "icons"]
 scaling = ["dep:kompoz-scaling", "material3", "material3-adaptive", "icons"]
 motion = ["dep:kompoz-motion", "material3"]
-# WebView, FileKit (file dialogs, PlatformFile), previews (@Preview)
+# WebView, FileKit (file dialogs, PlatformFile; with `media`, the player's `openFile(PlatformFile)`), previews
+# (@Preview)
 webview = ["dep:kompoz-webview"]
-filekit = ["dep:kompoz-filekit"]
+filekit = ["dep:kompoz-filekit", "kompoz-media-engine?/filekit", "kompoz-media-player?/filekit"]
 preview = ["dep:kompoz-preview"]
 # Video frames and their drawing (the media engine's, mpv's and the transformer's)
 video = ["dep:kompoz-video"]
@@ -100,7 +101,7 @@ mpv = ["dep:kompoz-mpv", "video"]
 # own engine on the NDK's MediaCodec: no AndroidX, no Media3)
 media = [
     "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-player", "dep:kompoz-audio-player",
-    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "filekit", "audio",
+    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "audio",
 ]
 # The media engine's software decoders, one by one (AV1 needs nasm to build its assembly); `media-codecs` all of them
 media-codecs = [

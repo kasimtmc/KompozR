@@ -351,6 +351,7 @@ doc	sound::ts		layout	How the packets of a file starting with `head` lie (a kilo
 doc	export	YuvLayout	len	The bytes a picture takes.
 doc	audio	AudioEffects	level_db	The RMS level of the last buffer processed, in dBFS (`SILENCE_DB` at the least); none before any.
 doc	test_engine	TestSession	listener	Where it reports: what the test calls to make it report.
+doc	http		local_file_error	Why a local file can't be played as it is opened, by ExoPlayer's mapping (its `FileDataSource`'s `PlaybackException` codes, which Nucleus's Android engine classifies): missing or a folder (`ERROR_CODE_IO_FILE_NOT_FOUND`) and not to be read by the app (`ERROR_CODE_IO_NO_PERMISSION`) are the source's (`SessionErrorKind.Source`); any other failure to open it (`ERROR_CODE_IO_UNSPECIFIED`) is unknown. None: it opens.
 doc	http		local_path	The file a `file:` URI or a plain path names (none for a URL of another scheme).
 doc	probe	ProbedVideo	log_curve	The log encoding its camera's metadata names.
 doc	state	MediaPlaybackState	loop	Whether the current item starts over at its end (`repeatMode() == RepeatMode.ONE`).
@@ -448,7 +449,7 @@ doc	state	MediaPlaybackState	open_asset	Opens a file bundled with the applicatio
 doc	export		open_audio	The sound track of `uri`; none if it has none.
 doc	software_video::demux	VideoDemuxer	open_bytes	A file's bytes.
 doc	software_video::demux	VideoDemuxer	open_file	A file at `path`.
-doc	state	MediaPlaybackState	open_file	Opens a local file picked with FileKit.
+doc	state	MediaPlaybackState	open_file	Opens a local file picked with FileKit. (stage 20) Where the app has FileKit (the crate's `filekit` feature, the umbrella's `filekit` library beside `media`).
 doc	software_video::demux	VideoDemuxer	open_sound	The file read through `source` for its sound track `track` (`SoundStream.id`): its packets, every one a key frame, their times where the container says (`UNKNOWN_US` where not).
 doc	software_video::sound::output		open_sound_device	Opens a device for `format`: `opener`'s (an engine's own), else the platform's, else a `NullDevice`.
 doc	state	MediaPlaybackState	open_uri	Opens `uri` (a URL, a file path or a `file:` URI), playing at once or paused at its start.

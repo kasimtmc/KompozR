@@ -721,6 +721,8 @@ item	len	len	Method	export	YuvLayout		Ref	usize	REACHABLE
 item	len	len	Method	probe::input	Input		Ref	u64	
 item	levelDb	level_db	Method	audio	AudioEffects		Ref	Option<f32>	REACHABLE
 item	listener	listener	Method	test_engine	TestSession		Ref	SessionListener	REACHABLE
+item	localFileError	local_file_error	Function	http			None	Option<(crate::engine::SessionErrorKind, String)>	REACHABLE
+param	path	path	&std::path::Path	none		0
 item	localPath	local_path	Function	http			None	Option<std::path::PathBuf>	REACHABLE
 param	uri	uri	&str	none		0
 item	logCurve	log_curve	Property	probe	ProbedVideo		Ref	Option<LogCurve>	REACHABLE
@@ -2053,6 +2055,7 @@ package	layout
 package	len
 package	levelDb
 package	listener
+package	localFileError
 package	localPath
 package	look
 package	loop
@@ -2520,6 +2523,7 @@ outside	id3_text_frames	mp4
 outside	id_of	downloads
 outside	init_segment	mp4
 outside	init_tracks	mp4
+outside	local_file_error	http
 outside	local_path	http
 outside	loopback_url	loopback
 outside	make_playback_engine	engine

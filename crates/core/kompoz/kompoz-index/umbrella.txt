@@ -9662,6 +9662,7 @@ catalog	loading	kompoz_webview
 catalog	loadingState	kompoz_webview
 catalog	localBoundingBoxOf	kompoz_ui
 catalog	localCoverPath	kompoz_media_control
+catalog	localFileError	kompoz_media_engine
 catalog	localLookaheadPositionOf	kompoz_ui
 catalog	localPath	kompoz_media_engine
 catalog	localPath	kompoz_video
