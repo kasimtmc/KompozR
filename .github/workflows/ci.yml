@@ -667,13 +667,16 @@ jobs:
           - name: runtime
             run: cargo miri test -p kompoz-runtime --lib --test runtime --test macros
           # The decoders' own tests: AV1's DisjointMut and aligned buffers, VP8/VP9's scoped workers, the JPEG
-          # decoder's SSE2 code against the plain code, the sound decoders' transforms; the core count (its tests
-          # write their /proc and /sys trees in a temporary directory: no isolation).
+          # decoder's SSE2 code against the plain code and (stage 20) its NEON code too, interpreted for 64-bit Arm
+          # (Miri builds that target's standard library from rust-src; the two saturating narrows it lacks are
+          # written as they are defined there), the sound decoders' transforms; the core count (its tests write their
+          # /proc and /sys trees in a temporary directory: no isolation).
           - name: decoders
             run: |
               cargo miri test -p kompoz-av1 --lib
               cargo miri test -p kompoz-vpx --lib
               cargo miri test -p kompoz-graphics --lib jpeg::simd
+              cargo miri test -p kompoz-graphics --lib --target aarch64-unknown-linux-gnu jpeg::simd
               cargo miri test -p kompoz-vorbis --lib
               cargo miri test -p kompoz-mp3 --lib
               cargo miri test -p kompoz-flac --lib
