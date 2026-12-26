@@ -250,6 +250,9 @@ impl SoftwareVideoDecoder {
     }
 
     /// The frames still inside the decoder, at the stream's end.
+    // (the signature is the same whatever codecs are built: only AV1 and VP9 hold frames back to push here, so
+    // without them `out` is only sliced and clippy would ask for a slice)
+    #[cfg_attr(not(any(feature = "av1", feature = "vpx")), allow(clippy::ptr_arg))]
     pub fn drain(&mut self, out: &mut Vec<DecodedFrame>) {
         let from = out.len();
         match &mut self.inner {

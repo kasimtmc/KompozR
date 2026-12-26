@@ -190,6 +190,16 @@ jobs:
       # bringing kompoz-pip in, so kompoz-platform's `picture-in-picture` off), the umbrella with no features.
       - name: The core without the libraries
         run: cargo clippy -p kompoz-platform -p kompoz-ui -p kompoz
+      # (stage 20) kompoz-media-engine's library without its codecs, then with each alone: its tests and the
+      # workspace's other builds have every codec (its dev-dependency on itself), so only these see what code the
+      # codecs' cfgs leave behind (a warning there fails, as RUSTFLAGS says).
+      - name: kompoz-media-engine without its codecs, and with each alone
+        if: contains(fromJSON(needs.changes.outputs.packages), 'kompoz-media-engine')
+        run: |
+          cargo clippy -p kompoz-media-engine
+          for codec in av1 vpx theora opus vorbis flac mp3; do
+            cargo clippy -p kompoz-media-engine --features "$codec"
+          done
       # (stage 20) kompoz-audio's real stream: a PulseAudio of the job's own with a null sink (what is played goes
       # nowhere), which its device test plays silence and a quiet tone into (KOMPOZ_AUDIO_SINK names it,
       # KOMPOZ_AUDIO_REQUIRED makes a missing output a failure).
