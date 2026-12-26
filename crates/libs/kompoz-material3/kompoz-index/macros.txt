@@ -817,6 +817,7 @@ kompoz-material3/controls lambdas Room 2/1:content:F0 crates/libs/kompoz-materia
 kompoz-material3/swipe_pull kompozable Rows rr crates/libs/kompoz-material3/tests/swipe_pull.rs
 kompoz-material3/top_app_bars kompozable Rows rr crates/libs/kompoz-material3/tests/top_app_bars.rs
 kompoz-material3/bottom_app_bars kompozable SampleButtons - crates/libs/kompoz-material3/tests/bottom_app_bars.rs
+kompoz-material3/time_picker kompozable SampleConfirm rrrrr crates/libs/kompoz-material3/tests/time_picker/samples.rs
 kompoz-material3/floating_toolbar kompozable SampleIcon r crates/libs/kompoz-material3/tests/floating_toolbar.rs
 kompoz-material3/search_bar kompozable SampleLeadingIcon rr crates/libs/kompoz-material3/tests/search_bar.rs
 kompoz-material3/bottom_app_bars kompozable SampleList r crates/libs/kompoz-material3/tests/bottom_app_bars.rs
@@ -824,6 +825,7 @@ kompoz-material3/scaffold kompozable SampleList r crates/libs/kompoz-material3/t
 kompoz-material3/top_app_bars kompozable SampleList rr crates/libs/kompoz-material3/tests/top_app_bars.rs
 kompoz-material3/navigation_rail kompozable SampleRailHeader r crates/libs/kompoz-material3/tests/navigation_rail.rs
 kompoz-material3/floating_toolbar kompozable SampleRow r crates/libs/kompoz-material3/tests/floating_toolbar.rs
+kompoz-material3/time_picker kompozable SampleScaffold rr crates/libs/kompoz-material3/tests/time_picker/samples.rs
 kompoz-material3/search_bar kompozable SampleSearchResults r crates/libs/kompoz-material3/tests/search_bar.rs
 kompoz-material3/search_bar kompozable SampleSideIcon rrrrr crates/libs/kompoz-material3/tests/search_bar.rs
 kompoz-material3/button_groups kompozable SampleToggle rrrrrr crates/libs/kompoz-material3/tests/button_groups.rs
@@ -1168,6 +1170,8 @@ kompoz-material3/floating_toolbar kompozable TrailingContent - crates/libs/kompo
 * kompozable TriStateCheckbox rrdddd crates/libs/kompoz-material3/src/checkbox.rs
 kompoz-material3/date_picker kompozable Turkish r crates/libs/kompoz-material3/tests/date_picker.rs
 kompoz-material3/date_picker lambdas Turkish 1/0:content:F0 crates/libs/kompoz-material3/tests/date_picker.rs
+kompoz-material3/time_picker kompozable Turkish r crates/libs/kompoz-material3/tests/time_picker/helpers.rs
+kompoz-material3/time_picker lambdas Turkish 1/0:content:F0 crates/libs/kompoz-material3/tests/time_picker/helpers.rs
 kompoz-material3/lists kompozable TwoLineListItem - crates/libs/kompoz-material3/tests/lists.rs
 * kompozable TwoRowsTopAppBar rdddddddddd crates/libs/kompoz-material3/src/app_bar.rs
 * lambdas TwoRowsTopAppBar 11/0:title:F1,3:navigation_icon:F0,4:actions:F0 crates/libs/kompoz-material3/src/app_bar.rs
