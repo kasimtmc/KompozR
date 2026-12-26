@@ -180,7 +180,7 @@ fn draw(svg: &str, w: f32, h: f32) -> Recorder {
     draw_dom(&dom, w, h)
 }
 
-thread_local! {
+kompoz_runtime::tls::thread_local! {
     /// The tests' fonts (one resolver, so filtered pictures stay kept from one drawing to the next).
     static FONTS: std::rc::Rc<dyn kompoz_text::FontFamilyResolver> = kompoz_ui::platform::fake_resolver();
 }
