@@ -71,7 +71,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 *KompozR's composition runtime: snapshots, the group tree, scopes and smart recomposition, remember, effects, composition locals; Kotlin's standard library for the Kotlin syntax, the environment, clocks and thread-locals every crate shares*
 
 - Rust `kompoz::runtime` · Kotlin `dev.kompozr.runtime`
-- **Counterpart:** androidx.compose.runtime (+ runtime-saveable)
+- **Counterpart:** androidx.compose.runtime (+ runtime-saveable, runtime-retain)
 - **In `kompoz::prelude`:** every name of its root
 - **Public submodules:** `clock` (`kompoz::runtime::clock`, `dev.kompozr.runtime.clock`); `environment` (`kompoz::runtime::environment`, `dev.kompozr.runtime.environment`); `kt` (`kompoz::runtime::kt`, `dev.kompozr.runtime.kt`); `timing` (`kompoz::runtime::timing`, `dev.kompozr.runtime.timing`); `tls` (`kompoz::runtime::tls`, `dev.kompozr.runtime.tls`)
 

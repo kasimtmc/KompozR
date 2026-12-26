@@ -218,6 +218,13 @@ param	month	month	i32	none		0
 param	day_of_month	dayOfMonth	i32	none		0
 item	LocalDate.ofEpochDay	of_epoch_day	Function	kt::java_time	LocalDate		None	LocalDate	REACHABLE
 param	epoch_day	epochDay	i64	none		0
+item	LocalRetainedValuesStore	LocalRetainedValuesStore	Value	retain			None	KompozitionLocal<Rc<dyn RetainedValuesStore>>	
+item	LocalRetainedValuesStoreProvider	LocalRetainedValuesStoreProvider	Function	retain			None	()	INLINE|KOMPOZABLE
+param	store	store	Rc<dyn RetainedValuesStore>	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
+item	LocalRetainedValuesStoreProvider	LocalRetainedValuesStoreProvider	Method	retain	RetainedValuesStoreRegistry		Ref	()	
+param	key	key	&str	none		0
+param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
 item	LocalSaveableStateRegistry	LocalSaveableStateRegistry	Value	saveable			None	KompozitionLocal<Option<SaveableStateRegistry>>	
 item	Long	Long	Variant	saved_value	SerialKind		None	SerialKind	
 item	LongArray	LongArray	Function	kt::collections			None	Vec<i64>	REACHABLE
@@ -238,6 +245,7 @@ item	MODEL	MODEL	Function	kt::android_os	Build		None	String	REACHABLE
 item	MONDAY	MONDAY	Variant	kt::java_time	DayOfWeek		None	DayOfWeek	REACHABLE
 item	MONDAY	MONDAY	Constant	kt::java_util	Calendar		None	i32	REACHABLE
 item	MONTH	MONTH	Constant	kt::java_util	Calendar		None	CalendarField	REACHABLE
+item	ManagedRetainedValuesStore	new	Function	retain	ManagedRetainedValuesStore		None	ManagedRetainedValuesStore	
 item	Map	Map	Variant	saved_value	SavedValue		None	SavedValue	
 param	0	0	Arc<BTreeMap<String, SavedValue>>	none		0
 item	Map	Map	Variant	saved_value	SerialKind		None	SerialKind	
@@ -302,6 +310,10 @@ item	Regex.escapeReplacement	escape_replacement	Function	kt::regex	Regex		None	S
 param	literal	literal	&str	none		0
 item	Regex.fromLiteral	from_literal	Function	kt::regex	Regex		None	Regex	REACHABLE
 param	literal	literal	&str	none		0
+item	RetainedEffect	RetainedEffect	Function	retain			None	()	INLINE|KOMPOZABLE
+param	keys	keys	K	none		0
+param	effect	effect	impl FnOnce() -> RetainedEffectResult + 'static	none		0	FnOnce	0	RetainedEffectResult		0	0
+item	RetainedValuesStoreRegistry	new	Function	retain	RetainedValuesStoreRegistry		None	RetainedValuesStoreRegistry	
 item	ReusableContent	ReusableContent	Function	context			None	()	INLINE|KOMPOZABLE
 param	key	key	K	none		0
 param	content	content	impl FnOnce()	none		0	FnOnce	0	()		0	0
@@ -569,6 +581,10 @@ item	clear	clear	Method	kt::mutable	MutableSet		Ref	()	REACHABLE
 item	clear	clear	Method	state_observer	SnapshotStateObserver		Ref	()	
 param	scope	scope	&T	none		0
 item	clearAll	clear_all	Method	state_observer	SnapshotStateObserver		Ref	()	
+item	clearChild	clear_child	Method	retain	RetainedValuesStoreRegistry		Ref	()	
+param	key	key	&str	none		0
+item	clearChildren	clear_children	Method	retain	RetainedValuesStoreRegistry		Ref	()	
+param	predicate	predicate	impl Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
 item	clearIf	clear_if	Method	state_observer	SnapshotStateObserver		Ref	()	
 param	predicate	predicate	impl Fn(&dyn Any) -> bool	none		0	Fn	1	&dyn Any	bool		0	0
 item	clone	copy	Method	kt::java_util	Calendar		Ref	Calendar	REACHABLE
@@ -598,6 +614,9 @@ item	component4	component4	Method	kt::collections		KtComponent4	Ref	Self::C4	REA
 item	component5	component5	Method	kt::collections		KtComponent5	Ref	Self::C5	REACHABLE
 item	compose	compose	Method	composer::composition		Content	Ref	()	
 item	compositeKeyHash	composite_key_hash	Method	context	CompositionContext		Ref	u64	
+item	consumeExitedValueOrDefault	consume_exited_value_or_default	Method	retain		RetainedValuesStore	Ref	Option<RetainedValue>	
+param	key	key	&RetainKey	none		0
+param	default_value	defaultValue	Option<RetainedValue>	none		0
 item	consumeRestored	consume_restored	Method	saveable	SaveableStateRegistry		Ref	Option<SavedValue>	
 param	key	key	&str	none		0
 item	contains	contains	Method	kt::collections		KtList	Ref	bool	REACHABLE
@@ -702,7 +721,10 @@ item	deserialize	deserialize	Method	serialization	KSerializer		Ref	T
 param	decoder	decoder	&Decoder	none		0
 item	digitToInt	digit_to_int	Method	kt::string		KtChar	Value	i32	REACHABLE
 item	digitToIntOrNull	digit_to_int_or_null	Method	kt::string		KtChar	Value	Option<i32>	REACHABLE
+item	disableRetainingExitedValues	disable_retaining_exited_values	Method	retain	ManagedRetainedValuesStore		Ref	()	
 item	dispose	dispose	Method	composer::composition	Composition		Ref	()	
+item	dispose	dispose	Method	retain	ManagedRetainedValuesStore		Ref	()	
+item	dispose	dispose	Method	retain	RetainedValuesStoreRegistry		Ref	()	
 item	dispose	dispose	Method	snapshot	ObserverHandle		Value	()	
 item	dispose	dispose	Method	snapshot	Snapshot		Ref	()	
 item	distinct	distinct	Method	kt::collections		KtList	Ref	Vec<Self::Item>	REACHABLE
@@ -745,6 +767,7 @@ item	emptyArray	empty_array	Function	kt::collections			None	Vec<T>	REACHABLE|TUR
 item	emptyList	empty_list	Function	kt::collections			None	Vec<T>	REACHABLE|TURBOFISH
 item	emptyMap	empty_map	Function	kt::collections			None	KtMap<K, V>	REACHABLE|TURBOFISH
 item	emptySet	empty_set	Function	kt::collections			None	KtSet<T>	REACHABLE|TURBOFISH
+item	enableRetainingExitedValues	enable_retaining_exited_values	Method	retain	ManagedRetainedValuesStore		Ref	()	
 item	enabled	enabled	Function	timing			None	bool	REACHABLE
 item	encode	encode	Method	saved_value	SavedValue		Ref	Vec<u8>	
 item	encodeBoolean	encode_boolean	Method	serialization	Encoder		Ref	()	
@@ -1090,6 +1113,7 @@ item	infix fun matches	matches	Method	kt::regex	Regex		Ref	bool	REACHABLE
 param	input	input	&str	none		0
 item	init	init	Method	kt::object	KtVal		Ref	()	REACHABLE
 param	value	value	T	none		0
+item	instance	instance	Function	retain	ForgetfulRetainedValuesStore		None	Rc<dyn RetainedValuesStore>	
 item	intArrayOf	int_array_of	Function	kt::collections			None	Vec<i32>	REACHABLE
 param	elements	elements	I	none		1
 item	intoSaver	into_saver	Method	serialization		IntoSaver	Value	Saver<T>	
@@ -1168,6 +1192,7 @@ item	isOpenEnd	is_open_end	Method	kt::range	KtProgression		Ref	bool	REACHABLE
 item	isPositive	is_positive	Method	kt::duration	Duration		Ref	bool	REACHABLE
 item	isPrimitive	is_primitive	Method	saved_value	SerialKind		Value	bool	
 item	isRange	is_range	Method	kt::range	KtProgression		Ref	bool	REACHABLE
+item	isRetainingExitedValues	is_retaining_exited_values	Method	retain	ManagedRetainedValuesStore		Ref	bool	
 item	isSet	is_set	Method	kt::java_util	Calendar		Ref	bool	REACHABLE
 param	field	field	impl Into<CalendarField>	none		0
 item	isSuccess	is_success	Method	kt::result		KtResult	Ref	bool	REACHABLE
@@ -1452,7 +1477,7 @@ item	nano	nano	Method	kt::java_time	Instant		Ref	i32	REACHABLE
 item	nano	nano	Method	kt::java_time	ZonedDateTime		Ref	i32	REACHABLE
 item	nanoTime	nano_time	Function	kt::java_util	JavaSystem		None	i64	REACHABLE
 item	nanoseconds	nanoseconds	Method	kt::math		KtNumber	Value	Duration	REACHABLE
-item	neverEqualPolicy	never_equal_policy	Function	state			None	SnapshotMutationPolicy<T>	TURBOFISH
+item	neverEqualPolicy	never_equal_policy	Function	state			None	SnapshotMutationPolicy<T>	CONST|TURBOFISH
 item	new	new	Function	collections	SnapshotStateList		None	Self	
 param	items	items	Vec<T>	none		0
 item	new	new	Function	collections	SnapshotStateMap		None	Self	
@@ -1578,15 +1603,24 @@ item	ofWhole	of_whole	Function	kt::duration	Duration		None	Duration	REACHABLE
 param	value	value	i64	none		0
 param	unit	unit	DurationUnit	none		0
 item	onAbandoned	on_abandoned	Method	composer		RememberObserver	Ref	()	
+item	onContentEnteredComposition	on_content_entered_composition	Method	retain		RetainedValuesStore	Ref	()	
+item	onContentExitComposition	on_content_exit_composition	Method	retain		RetainedValuesStore	Ref	()	
 item	onDeactivate	on_deactivate	Method	composer		Node	Ref	()	
 item	onDispose	on_dispose	Function	remember			None	DisposableEffectResult	
 param	cleanup	cleanup	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
 item	onEach	on_each	Method	kt::collections		KtList	Ref	Vec<Self::Item>	ASYNC_TWIN|REACHABLE
 param	action	action	impl FnMut(Self::Item)	none		0	FnMut	1	Self::Item	()		0	0
+item	onEnteredComposition	on_entered_composition	Method	retain		RetainObserver	Ref	()	
+item	onExitedComposition	on_exited_composition	Method	retain		RetainObserver	Ref	()	
 item	onForgotten	on_forgotten	Method	composer		RememberObserver	Ref	()	
 item	onRelease	on_release	Method	composer		Node	Ref	()	
 item	onRemembered	on_remembered	Method	composer		RememberObserver	Ref	()	
+item	onRetained	on_retained	Method	retain		RetainObserver	Ref	()	
+item	onRetire	on_retire	Function	retain			None	RetainedEffectResult	
+param	on_retired_effect	onRetiredEffect	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
+item	onRetired	on_retired	Method	retain		RetainObserver	Ref	()	
 item	onReuse	on_reuse	Method	composer		Node	Ref	()	
+item	onUnused	on_unused	Method	retain		RetainObserver	Ref	()	
 item	openEnd	open_end	Function	kt::range	KtProgression		None	KtProgression<T>	REACHABLE
 param	start	start	T	none		0
 param	end_exclusive	endExclusive	T	none		0
@@ -1844,6 +1878,11 @@ item	resume	resume	Method	context	PausedComposition		Ref	bool
 param	should_pause	shouldPause	impl ShouldPauseCallback + 'static	none		0	Fn	0	bool		0	0
 item	retain	retain	Method	collections	SnapshotStateList		Ref	()	
 param	keep	keep	impl FnMut(&T) -> bool	none		0	FnMut	1	&T	bool		0	0
+item	retain	retain	Function	retain			None	T	
+param	calculation	calculation	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	retain	retain_keyed	Function	retain			None	T	
+param	keys	keys	K	none		1
+param	calculation	calculation	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
 item	retainAll	retain_all	Method	kt::collections		KtMutableList	RefMut	bool	REACHABLE
 param	predicate	predicate	impl FnMut(Self::Item) -> bool	none		0	FnMut	1	Self::Item	bool		0	0
 item	retainAll	retain_all	Method	kt::collections	SnapshotStateList		Ref	bool	REACHABLE
@@ -1852,6 +1891,16 @@ item	retainAll	retain_all	Method	kt::mutable	MutableList		Ref	bool	REACHABLE
 param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
 item	retainAll	retain_all	Method	kt::mutable	MutableSet		Ref	bool	REACHABLE
 param	predicate	predicate	impl FnMut(T) -> bool	none		0	FnMut	1	T	bool		0	0
+item	retainManagedRetainedValuesStore	retain_managed_retained_values_store	Function	retain			None	Rc<ManagedRetainedValuesStore>	
+item	retainObserver	retain_observer	Function	retain			None	Rc<T>	
+param	calculation	calculation	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	retainObserver	retain_observer	Method	retain	RetainedValue		Ref	Option<&Rc<dyn RetainObserver>>	
+item	retainObserverKeyed	retain_observer_keyed	Function	retain			None	Rc<T>	
+param	keys	keys	K	none		0
+param	calculation	calculation	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	retainRetainedValuesStoreRegistry	retain_retained_values_store_registry	Function	retain			None	Rc<RetainedValuesStoreRegistry>	
+item	retire	retire	Method	retain	RetainedEffectResult		Value	()	
+item	retire	retire	Method	retain	RetainedValue		Ref	()	
 item	reverse	reverse	Method	kt::collections		KtMutableList	RefMut	()	REACHABLE
 item	reverse	reverse	Method	kt::collections	SnapshotStateList		Ref	()	REACHABLE
 item	reverse	reverse	Method	kt::mutable	MutableList		Ref	()	REACHABLE
@@ -1896,6 +1945,9 @@ item	save	save	Method	saveable	SaveableStateRegistry		Ref	SavedValue
 item	save	save	Method	saveable	Saver		Ref	SavedValue	
 param	value	value	&T	none		0
 item	save	save	Method	saved_value		Saveable	Ref	SavedValue	
+item	saveExitingValue	save_exiting_value	Method	retain		RetainedValuesStore	Ref	()	
+param	key	key	RetainKey	none		0
+param	value	value	RetainedValue	none		0
 item	saveParcelable	save_parcelable	Function	kt::android_os			None	SavedValue	REACHABLE
 param	value	value	&T	none		0
 item	saver	saver	Method	serialization	KSerializer		Ref	Saver<T>	
@@ -2090,7 +2142,7 @@ item	step	step	Method	kt::range	KtProgression		Ref	i64	REACHABLE
 item	stepBy	step_by	Method	kt::range	KtProgression		Value	KtProgression<T>	REACHABLE
 param	step	step	i64	none		0
 item	stop	stop	Method	state_observer	SnapshotStateObserver		Ref	()	
-item	structuralEqualityPolicy	structural_equality_policy	Function	state			None	SnapshotMutationPolicy<T>	TURBOFISH
+item	structuralEqualityPolicy	structural_equality_policy	Function	state			None	SnapshotMutationPolicy<T>	CONST|TURBOFISH
 item	substring	substring	Method	kt::string		KtStr	Ref	String	REACHABLE
 param	start_index	startIndex	i32	none		0
 param	end_index	endIndex	Option<i32>	kotlin	null	0
@@ -2263,6 +2315,7 @@ item	value	value	Method	kt::range	IndexedValue		Ref	T	REACHABLE
 item	value	value	Method	kt::regex	MatchResult		Ref	String	REACHABLE
 item	value	value	Method	kt::regex	RegexOption		Value	i32	REACHABLE
 item	value	value	Method	remember	Memoized		Ref	&T	
+item	value	value	Method	retain	RetainedValue		Ref	&Rc<dyn Any>	
 item	value	value	Method	state	MutableState		Ref	T	
 item	value	value	Method	state	State		Ref	T	
 item	valueRef	value_ref	Method	kt::delegate	KtLazy		Ref	&T	REACHABLE
@@ -2378,6 +2431,7 @@ deref	AutoCloseable	KtClassOf
 deref	ByInstance	Key
 deref	ByValue	Key
 deref	DerivedState	StateSource
+deref	ForgetfulRetainedValuesStore	RetainedValuesStore
 deref	IdKey	Key
 deref	KSerializer	IntoSaver
 deref	KSerializerImpl	KtClassOf
@@ -2391,6 +2445,7 @@ deref	KtObject	KtClassOf
 deref	KtShared	Saveable
 deref	KtStep	KtRangeBound
 deref	KtThreadBound	T
+deref	ManagedRetainedValuesStore	RetainedValuesStore
 deref	MutableSnapshot	Snapshot
 deref	MutableState	Saveable
 deref	MutableState	StateSource
@@ -2400,6 +2455,13 @@ deref	Parcelable	KtClassOf
 deref	ParcelableCreator	KtClassOf
 deref	Rc	Instance
 deref	RememberObserver	KtClassOf
+deref	RetainContentPresenceIndicator	RememberObserver
+deref	RetainObserver	KtClassOf
+deref	RetainedEffectImpl	RetainObserver
+deref	RetainedManagedStore	RetainObserver
+deref	RetainedRegistry	RetainObserver
+deref	RetainedValueHolder	RememberObserver
+deref	RetainedValuesStore	KtClassOf
 deref	SaveableStateHolder	Saveable
 deref	SavedValue	Saveable
 deref	Saver	IntoSaver
@@ -2507,6 +2569,7 @@ generics	StateSource	1	T
 generics	StateViaConfined	1	T
 generics	StateViaShared	1	T
 fn-bounds	remember		DisposableEffect	1	K	PartialEq
+fn-bounds	retain		RetainedEffect	1	K	PartialEq
 fn-bounds	context		ReusableContent	1	K	PartialEq
 fn-bounds	kt::math		abs	1	N	KtAbs
 fn-bounds	kt::math		acos	1	F	KtFloat
@@ -2625,6 +2688,10 @@ fn-bounds	saveable		remember_saveable_state	1	T	PartialEq + Clone + Send + Sync
 fn-bounds	saveable		remember_saveable_with	1	T	Clone
 fn-bounds	saveable		remember_saveable_keyed	2	K	PartialEq + Clone	T	Saveable + Clone
 fn-bounds	saveable		remember_saveable_keyed_with	2	K	PartialEq + Clone	T	Clone
+fn-bounds	retain		retain	1	T	Clone
+fn-bounds	retain		retain_keyed	2	K	PartialEq	T	Clone
+fn-bounds	retain		retain_observer	1	T	RetainObserver
+fn-bounds	retain		retain_observer_keyed	2	K	PartialEq	T	RetainObserver
 fn-bounds	kt::math		round	1	F	KtFloat
 fn-bounds	kt::android_os		save_parcelable	1	T	Parcelable
 fn-bounds	saveable		serializer	1	T	Saveable
@@ -2713,6 +2780,7 @@ package	EqProbe
 package	EqViaInstance
 package	EqViaPartialEq
 package	ExplicitGroupsKompozable
+package	ForgetfulRetainedValuesStore
 package	IdKey
 package	Immutable
 package	ImplArg
@@ -2739,7 +2807,10 @@ package	KompozitionLocalContext
 package	KompozitionLocalProvider
 package	KompozitionLocalProviderContext
 package	LocalKey
+package	LocalRetainedValuesStore
+package	LocalRetainedValuesStoreProvider
 package	LocalSaveableStateRegistry
+package	ManagedRetainedValuesStore
 package	Marker
 package	Memoized
 package	MovableContent
@@ -2769,6 +2840,13 @@ package	ReadOnlyKompozable
 package	RecompositionStats
 package	RememberObserver
 package	Required
+package	RetainKey
+package	RetainObserver
+package	RetainedEffect
+package	RetainedEffectResult
+package	RetainedValue
+package	RetainedValuesStore
+package	RetainedValuesStoreRegistry
 package	ReusableComposition
 package	ReusableContent
 package	ReusableContentHost
@@ -2832,11 +2910,14 @@ package	checkedSub
 package	children
 package	clear
 package	clearAll
+package	clearChild
+package	clearChildren
 package	clearIf
 package	component1
 package	component2
 package	compose
 package	compositeKeyHash
+package	consumeExitedValueOrDefault
 package	consumeRestored
 package	containsKey
 package	content
@@ -2864,6 +2945,7 @@ package	derivedStateOfWithPolicy
 package	describe
 package	descriptor
 package	deserialize
+package	disableRetainingExitedValues
 package	dispose
 package	downgrade
 package	durationSince
@@ -2872,6 +2954,7 @@ package	elementDescriptor
 package	elementIndex
 package	elementName
 package	emit
+package	enableRetainingExitedValues
 package	enabled
 package	encode
 package	encodeBoolean
@@ -2917,6 +3000,7 @@ package	isElementOptional
 package	isEmpty
 package	isNull
 package	isPrimitive
+package	isRetainingExitedValues
 package	key
 package	kompozitionLocalOf
 package	kompozitionLocalOfWithPolicy
@@ -2948,12 +3032,20 @@ package	notifyChanges
 package	nullable
 package	observeReads
 package	onAbandoned
+package	onContentEnteredComposition
+package	onContentExitComposition
 package	onDeactivate
 package	onDispose
+package	onEnteredComposition
+package	onExitedComposition
 package	onForgotten
 package	onRelease
 package	onRemembered
+package	onRetained
+package	onRetire
+package	onRetired
 package	onReuse
+package	onUnused
 package	or
 package	pausableContent
 package	pausableContentWithReuse
@@ -2991,11 +3083,17 @@ package	restartable
 package	restore
 package	resume
 package	retain
+package	retainManagedRetainedValuesStore
+package	retainObserver
+package	retainObserverKeyed
+package	retainRetainedValuesStoreRegistry
+package	retire
 package	same
 package	sameId
 package	sameInstance
 package	saturatingDurationSince
 package	save
+package	saveExitingValue
 package	saver
 package	scoped
 package	serialize

@@ -53,6 +53,7 @@ mod runtime {
     use kompoz::prelude::*;
     kompoz_file!("../kompoz-runtime/samples/effects.kr");
     kompoz_file!("../kompoz-runtime/samples/locals.kr");
+    kompoz_file!("../kompoz-runtime/samples/retain.kr");
     kompoz_file!("../kompoz-runtime/samples/reusable_content.kr");
     kompoz_file!("../kompoz-runtime/samples/saveable.kr");
 }

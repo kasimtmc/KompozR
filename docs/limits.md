@@ -297,12 +297,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Runtime
 
-- `retain { }` (Compose's retained values, kept across a configuration change without saving them) is not ported.
-- Scopes invalidated together are recomposed outermost first, by their depth, not in the slot table's order as
-  Compose does; what is composed is the same.
 - `Channel.CONFLATED` is not there (`Channel(capacity, onBufferOverflow)` is).
-- `compositionLocalOf(policy) { … }` can't be a `static` in Rust (its policy functions aren't `const fn`), unlike
-  `compositionLocalOf { … }`.
+- No platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a configuration
+  change: KompozR's activity is kept across configuration changes (`configChanges`), so there is nothing to retain
+  across; the root's store is the forgetful one.
+- In the Kotlin syntax, `retain { … }` of a value implementing `RetainObserver` isn't told its callbacks (as
+  `remember { … }` of a `RememberObserver` isn't): `retainObserver { … }` is (Rust's `retain_observer`). A top-level
+  `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` is a thread-local there, not a `static` (in Rust it
+  can be one).
 
 ## Navigation
 
@@ -318,7 +320,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Android code's, its `PendingIntent` made from `androidIntentUri`'s intent (`Intent.parseUri`). The app's activity
   needs an intent filter for its links' scheme (the showcase's has `kompoz`; `kompoz new --android`'s has none until
   the app adds its own).
-- A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
 
 ## Rust syntax
 

@@ -424,6 +424,9 @@ impl Default for ManagedRetainedValuesStore {
 }
 
 impl ManagedRetainedValuesStore {
+    /// A store retaining exited values (enabled), its content not composed yet.
+    ///
+    /// Kotlin: `ManagedRetainedValuesStore()`
     pub fn new() -> ManagedRetainedValuesStore {
         ManagedRetainedValuesStore {
             is_enabled: Cell::new(true),
@@ -558,6 +561,9 @@ pub struct RetainedValuesStoreRegistry {
 }
 
 impl RetainedValuesStoreRegistry {
+    /// A registry with no store yet.
+    ///
+    /// Kotlin: `RetainedValuesStoreRegistry()`
     pub fn new() -> RetainedValuesStoreRegistry {
         RetainedValuesStoreRegistry::default()
     }

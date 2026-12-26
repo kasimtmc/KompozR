@@ -5,6 +5,35 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
+
+- Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told
+  `RetainObserver`'s callbacks through `retain_observer`/`retain_observer_keyed`) keep a value as `remember` does and
+  also while its content is away, if its `RetainedValuesStore` retains then, giving the same object back when the
+  content returns. `RetainedValuesStore`, `ForgetfulRetainedValuesStore` (the default `LocalRetainedValuesStore`),
+  `ManagedRetainedValuesStore` (enable/disable retaining, `dispose`), `LocalRetainedValuesStoreProvider`,
+  `retainManagedRetainedValuesStore`, `RetainedValuesStoreRegistry` (a store per key, `clearChild`,
+  `clearChildren`, `dispose`) and `retainRetainedValuesStoreRegistry`, `RetainedEffect` with `onRetire`, as Compose
+  1.12's: a value's place is its call's composite key, its type and its keys; a provider's store is told its content
+  entered at the end of the frame (the root composition's recomposer runs frame-end callbacks, Compose's
+  `scheduleFrameEndCallback`) and that it is about to exit before its values exit. Samples in kompoz-runtime's
+  `samples/retain.kr`.
+- The recomposer restarts invalid scopes in the slot table's order (Compose's invalidations sorted by location): a
+  deep scope called early before a shallow one called after it, an outer scope before those inside it; a scope
+  invalidated behind the pass runs after the ones ahead.
+- `structural_equality_policy` and `never_equal_policy` are `const fn`s: a local made with a policy
+  (`kompozition_local_of_with_policy(structural_equality_policy(), …)`) can be a `static`.
+- Kotlin's `String.toDouble()`/`toFloat()` (and `…OrNull`) and `NavType`'s float and double arguments read Java's
+  hexadecimal floats (`0x1.8p1`), rounded once to the nearest double or float as Java's `parseDouble`/`parseFloat`
+  (through the subnormals); a second sign (`+-1`) is refused.
+- Alignments are written as Compose's `toString()` (`Debug` and Kotlin's text): `Horizontal(bias=-1.0)`,
+  `Vertical(bias=1.0)`, `BiasAlignment(horizontalBias=-1.0, verticalBias=-1.0)`, `BiasAbsoluteAlignment(…)`.
+- The semantics' reading order works out each node's bounds in the window once, not in every comparison.
+- Tests: retained values under the forgetful, managed and registry stores, keys, two values of a type at one place,
+  a store changing under a value, a cancelled composition's unused value, `RetainedEffect`; restart order (by slot
+  table, behind the pass); static locals of both policies; hexadecimal floats' rounding, range ends and refusals;
+  alignments' text; the reading order's rows on bounds given once.
+
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
 - Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:
