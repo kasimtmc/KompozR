@@ -14,10 +14,9 @@
 //! - `action`: picture-in-picture's window tapped, its menu's action pressed ("Play video": the app's `on_click`);
 //! - `back`, `back2`: the activity started again (out of picture-in-picture); between them the app enters it itself.
 
-use super::{Options, adb, adb_output, quoted, sdk};
+use super::{Options, adb, adb_output, quoted};
 use crate::png;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 const PACKAGE: &str = "dev.kompozr.showcase.videowindow";
@@ -28,24 +27,6 @@ const PICTURE: [u8; 3] = [255, 0, 255];
 const CONTROLS: [u8; 3] = [0, 0xC0, 0];
 const EMBEDDED: [u8; 3] = [0, 255, 255];
 const BACKGROUND: [u8; 3] = [0x20, 0x30, 0x40];
-
-/// The videowindow app's debug APK for the device's ABI (or `--abi`'s).
-fn build(workspace: &Path, o: &Options, abi: &str) -> Result<PathBuf, String> {
-    let project = super::project(workspace);
-    let gradlew = project.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
-    let abis = if o.abis.is_empty() { abi.to_string() } else { o.abis.join(",") };
-    let status = Command::new(&gradlew)
-        .current_dir(&project)
-        .args(["--offline", "--no-daemon", "assembleDebug", "-Pkompozr.crate=videowindow"])
-        .arg(format!("-Pkompozr.abis={abis}"))
-        .env("ANDROID_HOME", sdk())
-        .status()
-        .map_err(|e| format!("{}: {e}", gradlew.display()))?;
-    if !status.success() {
-        return Err(format!("gradle: {status}"));
-    }
-    Ok(project.join("app/build/outputs/apk/debug/app-debug.apk"))
-}
 
 /// `command` run by `sh` as the app, its output.
 fn run_as(o: &Options, command: &str) -> Result<Vec<u8>, String> {
@@ -325,7 +306,7 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         String::from_utf8_lossy(&adb_output(o, &["shell", "getprop ro.product.cpu.abi"], None)?).trim().to_string();
     let apk = match &o.apk {
         Some(apk) => apk.clone(),
-        None => build(workspace, o, &abi)?,
+        None => super::build_hosted(workspace, o, &abi, "videowindow")?,
     };
     if let Some(out) = &o.out {
         let _ = std::fs::create_dir_all(out);
