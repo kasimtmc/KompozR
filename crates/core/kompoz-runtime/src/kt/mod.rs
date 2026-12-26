@@ -98,7 +98,7 @@ pub use android_os::{
 pub use cast::{KtAs, kt_same_type};
 pub use closeable::AutoCloseable;
 pub use collections::{
-    Array, ArrayList, BooleanArray, BooleanArray_init, ByteArray, ByteArray_init, CharArray, CharArray_init,
+    Array, ArrayList, ArrayListArgs, BooleanArray, BooleanArray_init, ByteArray, ByteArray_init, CharArray, CharArray_init,
     DoubleArray, DoubleArray_init, FloatArray, FloatArray_init, HashMap, HashSet, IntArray, IntArray_init,
     KtComponent3, KtComponent4, KtComponent5, KtComponents, KtIterable, KtList, KtListOfLists, KtListOfNullable, KtMap,
     KtMapEntry, KtMapExt, KtMapLike, KtMutableList, KtPair, KtSet, KtSetExt, KtTriple, LinkedHashMap, LinkedHashSet,

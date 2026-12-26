@@ -30,11 +30,43 @@ pub fn mutable_list_of<I: IntoIterator>(elements: I) -> MutableList<I::Item> {
 pub fn array_list_of<I: IntoIterator>(elements: I) -> MutableList<I::Item> {
     mutable_list_of(elements)
 }
-/// Kotlin's `ArrayList()`: a new empty [`MutableList`].
-/// Kotlin: `ArrayList(): ArrayList<E>`
+/// Kotlin's (`java.util.ArrayList`'s) overloaded constructors, as their arguments: `()` an empty list, an `Int` an
+/// empty one of that initial capacity, a collection (lent) a new list of its elements.
+pub trait ArrayListArgs<T> {
+    fn array_list(self) -> MutableList<T>;
+}
+
+/// Kotlin: `ArrayList()`
+impl<T> ArrayListArgs<T> for () {
+    fn array_list(self) -> MutableList<T> {
+        MutableList::new()
+    }
+}
+
+/// Kotlin: `ArrayList(initialCapacity: Int)`
+impl<T> ArrayListArgs<T> for i32 {
+    /// Java's `IllegalArgumentException` for a negative capacity (`Illegal Capacity: -1`).
+    fn array_list(self) -> MutableList<T> {
+        if self < 0 {
+            panic_kt("IllegalArgumentException", &format!("Illegal Capacity: {self}"));
+        }
+        MutableList::from_vec(Vec::with_capacity(self as usize))
+    }
+}
+
+/// Kotlin: `ArrayList(elements: Collection<E>)`
+impl<T, C: KtIterable<Item = T> + ?Sized> ArrayListArgs<T> for &C {
+    fn array_list(self) -> MutableList<T> {
+        MutableList::from_vec(self.kt_iter().collect())
+    }
+}
+
+/// Kotlin's `ArrayList()`, `ArrayList(initialCapacity)` and `ArrayList(elements)` (Java's copy constructor): a new
+/// [`MutableList`] — empty, empty with room for that many, or of the collection's elements (a copy: changing one list
+/// leaves the other as it was).
 #[allow(non_snake_case)]
-pub fn ArrayList<T>() -> MutableList<T> {
-    MutableList::new()
+pub fn ArrayList<T>(args: impl ArrayListArgs<T>) -> MutableList<T> {
+    args.array_list()
 }
 /// Kotlin's `listOfNotNull(a, b)`: the elements that aren't null.
 /// Kotlin: `listOfNotNull(vararg elements: T?): List<T>`

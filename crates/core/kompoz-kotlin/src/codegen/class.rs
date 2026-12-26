@@ -583,6 +583,30 @@ impl Gen<'_, '_> {
         })
     }
 
+    /// (stage 20) Whether the user's class a one-segment name is hides the API's functions and constructors of that
+    /// name where the generator is, as Kotlin's scopes order them: a local class (the innermost scope), a nested
+    /// class where its own name is seen (its outer class's scope, before every import: `Slot(2.5)` in the class
+    /// nesting `data class Slot<T>`, not kompoz-runtime's `linked::Slot`), a top-level class the text declares
+    /// (its package's, before the default imports the prelude's names are) unless the file imports the API's type
+    /// of that name by its package.
+    pub(crate) fn user_class_hides_api(&self, kotlin: &str) -> bool {
+        if kotlin.contains('.') {
+            return false;
+        }
+        if overlay::local_class(kotlin).is_some() {
+            return true;
+        }
+        let Some(c) = self.user_class(kotlin) else { return false };
+        if c.kotlin.contains('.') {
+            return self.nested_seen(c);
+        }
+        // (one this text declares: another `kompoz!`'s classes, which the module's reading sees too, may be in another
+        // Rust module)
+        self.classes.decls.iter().any(|d| d.own && d.info.rust == c.rust)
+            && !self.file.crate_imports.contains_key(kotlin)
+            && !self.file.outside_imports.contains_key(kotlin)
+    }
+
     /// (stage 16 K3) Kotlin's names of the user's class `rust` (`KClass.simpleName`, `qualifiedName`): an object
     /// expression's none, a local class's (and what it holds) its own name only, another's its name and the file's
     /// package with its outer classes'.

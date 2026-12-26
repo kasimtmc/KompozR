@@ -368,6 +368,23 @@ fn collection_functions() {
 }
 
 #[test]
+fn array_list_constructors_are_javas() {
+    // `ArrayList()`, `ArrayList(16)`, `ArrayList(elements)`: a new object each, a copy of the elements given.
+    let empty: MutableList<String> = ArrayList(());
+    assert!(empty.is_empty());
+    let sized: MutableList<i32> = ArrayList(16);
+    assert!(sized.is_empty());
+    let xs = mutable_list_of([1, 2]);
+    let copy = ArrayList(&xs);
+    copy.add(3);
+    assert!(!copy.same(&xs));
+    assert_eq!((xs.to_vec(), copy.to_vec()), (vec![1, 2], vec![1, 2, 3]));
+    assert_eq!(ArrayList(&vec!["a"]).to_vec(), ["a"]);
+    assert_eq!(ArrayList(&set_of([2, 1, 2])).to_vec(), [2, 1]);
+    assert_eq!(thrown(|| drop(ArrayList::<i32>(-1))), "IllegalArgumentException: Illegal Capacity: -1");
+}
+
+#[test]
 fn mutable_collections_are_one_object_shared() {
     // A function given the list changes the caller's; two holders see one object; `==` the elements, `same` the object.
     fn drop_first(xs: MutableList<i32>) -> i32 {

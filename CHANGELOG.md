@@ -5,6 +5,23 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The program's own class names before the API's; Java's `ArrayList` constructors (stage 20)
+
+- Kotlin syntax: a class name the program declares is what Kotlin's scopes make it even where the API has a type
+  of the same name — a nested class in its outer class (before every import), a local class in its function, a
+  top-level class in its text (unless the file imports the API's type by its package). kompoz-runtime's `linked`
+  registries put `Slot` into the API, and `fun slot() = Slot(2.5)` in a class nesting `data class Slot<T>` called
+  `linked::Slot::new` (the umbrella's `kotlin_hierarchy` test no longer built); the call and its type are the
+  user's class's again. Tests: the `own_class_names` golden (nested, local and top-level classes named as API
+  types), the umbrella's Kotlin tests.
+- Kotlin syntax: Java's `ArrayList` has its three constructors — `ArrayList()`, `ArrayList(initialCapacity)` (a
+  negative capacity throws `IllegalArgumentException: Illegal Capacity: -1`, as Java's) and `ArrayList(elements)`,
+  a new `MutableList` of a collection's elements (a list, a mutable list, a set: a copy) —, typed by a written type
+  argument (`ArrayList<String>()`), a declared type or the collection copied. In the runtime `kt::ArrayList` takes
+  `impl ArrayListArgs<T>` (`()`, an `i32`, a lent collection) as Kotlin's overloads; an overloaded kt function is
+  called by its path. Tests: the runtime's constructors, the `array_list_constructors` golden, the umbrella's
+  `kotlin_collections_live` (a copy left alone, the capacity's exception caught in Kotlin).
+
 ### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 
 - Windows: a transparent window's clicks go through where it draws nothing by the drawings' shapes, no longer by

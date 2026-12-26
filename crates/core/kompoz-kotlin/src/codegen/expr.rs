@@ -3591,6 +3591,17 @@ impl Gen<'_, '_> {
                             Ty::Named("MutableSet".into(), vec![elem])
                         };
                     }
+                    // ((stage 20) Java's `ArrayList`'s constructors: of its type argument where written, else of the
+                    // collection it copies — `ArrayList(names)` a `MutableList<String>` —, an empty one's or one of a
+                    // capacity's told where it is used)
+                    "ArrayList" if !self.user_class_hides_api("ArrayList") => {
+                        let elem = match (type_args, args) {
+                            ([TypeArg::Type { ty, .. }], _) => self.ty_of(ty),
+                            ([], [a]) if a.name.is_none() && !a.spread => self.peek_ty(&a.value).non_null().element(),
+                            _ => Ty::Unknown,
+                        };
+                        return Ty::Named("MutableList".into(), vec![elem]);
+                    }
                     "listOf" | "arrayOf" | "mutableListOf" | "arrayListOf" => {
                         // ((stage 14 FINAL-T) its type argument where written: `listOf<Screen>(…)`)
                         let elem = if let [TypeArg::Type { ty, .. }] = type_args {
@@ -3642,8 +3653,17 @@ impl Gen<'_, '_> {
                     _ => {}
                 }
                 let n_args = args.len() + usize::from(trailing.is_some());
+                // ((stage 20) the user's class of the name where Kotlin's name means it — `Slot(2.5)` in the class
+                // that nests `Slot` — hides the API's functions and constructors of that name: kompoz-runtime's
+                // `linked::Slot` isn't what it makes)
+                let own_class = self.user_class_hides_api(&n.name);
+                let seen = |i: &&crate::index::Item| !own_class || i.krate.is_empty();
                 let named = |i: &&crate::index::Item| {
-                    args.iter().filter_map(|a| a.name.as_ref()).all(|a| i.params.iter().any(|p| p.answers_to(&a.name)))
+                    seen(i)
+                        && args
+                            .iter()
+                            .filter_map(|a| a.name.as_ref())
+                            .all(|a| i.params.iter().any(|p| p.answers_to(&a.name)))
                 };
                 // (a type's constructor: its result, generic or not — `StyleStateKey(false)` a
                 // `StyleStateKey<Boolean>`; before a function of that name the arguments are too few for — `Path()`,
@@ -3671,11 +3691,14 @@ impl Gen<'_, '_> {
                     .or_else(constructor)
                     .or_else(|| free_functions(&n.name).find(|i| i.params.len() >= n_args && named(i)))
                     .or_else(|| free_functions(&n.name).find(named))
-                    .or_else(|| free_functions(&n.name).next())
+                    .or_else(|| free_functions(&n.name).find(seen))
                     // (a generic type's `new`, Kotlin's constructor of it: `MutableStateFlow(listOf(…))`)
                     .or_else(|| {
                         lookup("new").iter().find(|i| {
-                            i.kind == Kind::Function && i.owner == n.name.as_str() && i.params.len() == n_args
+                            i.kind == Kind::Function
+                                && i.owner == n.name.as_str()
+                                && i.params.len() == n_args
+                                && seen(&i)
                         })
                     })
                     .map(|i| self.generic_ret(i, type_args, args, trailing))

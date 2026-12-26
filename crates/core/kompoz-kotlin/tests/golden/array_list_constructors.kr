@@ -1,0 +1,19 @@
+// Java's `ArrayList` constructors as Kotlin calls them: empty (its type argument written or told by where it goes),
+// of an initial capacity, a copy of a collection (a list, a mutable list, a set); `arrayListOf`.
+
+fun copies(names: List<String>, set: Set<Int>): String {
+    val empty = ArrayList<String>()
+    empty.add("a")
+    val typed: ArrayList<Int> = ArrayList()
+    typed.add(1)
+    val sized = ArrayList<String>(16)
+    sized.add("b")
+    val copy = ArrayList(names)
+    copy.add("c")
+    val again = ArrayList(copy)
+    again.removeAt(0)
+    val ofSet = ArrayList(set)
+    val made = arrayListOf(1, 2)
+    made.addAll(ofSet)
+    return "$empty $typed $sized $copy $again $ofSet $made ${names.size}"
+}
