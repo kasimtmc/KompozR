@@ -1368,15 +1368,20 @@ fn a_closure_in_a_some_is_memoized_by_what_it_captures() {
         Nullable("some", Some(Rc::new(move || step)));
         Nullable("named", on = Some(Rc::new(|| step * 2)));
         Nullable("none", None);
+        // one inside a content lambda, capturing what that lambda captured (wrapped there with its clones)
+        let name = String::from("nested");
+        Boxed(move || {
+            Nullable("nested", Some(Rc::new(move || name.len() as i32 + step)));
+        });
     }));
-    assert_eq!(child_runs(), ["some 1", "named 2", "none 0"]);
+    assert_eq!(child_runs(), ["some 1", "named 2", "none 0", "nested 7"]);
     tick.set(1);
     rule.wait_for_idle();
     assert!(rule.has("tick 1"));
-    assert_eq!(child_runs(), ["some 1", "named 2", "none 0"]);
+    assert_eq!(child_runs(), ["some 1", "named 2", "none 0", "nested 7"]);
     step.set(3);
     rule.wait_for_idle();
-    assert_eq!(child_runs(), ["some 1", "named 2", "none 0", "some 3", "named 6"]);
+    assert_eq!(child_runs(), ["some 1", "named 2", "none 0", "nested 7", "some 3", "named 6", "nested 9"]);
 }
 
 /// PascalCase callables that aren't composables, called positionally through `Probe`: a plain function, a tuple

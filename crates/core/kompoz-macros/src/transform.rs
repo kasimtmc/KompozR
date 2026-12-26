@@ -733,8 +733,11 @@ impl Transformer {
                         Some(v) => v,
                         None => a,
                     };
-                    if let Some(names) = wrap {
-                        let c = shared_closure_in_some_mut(v).expect("a closure in a `Some`");
+                    // (the closure as visiting left it: one already wrapped — a `move` one inside another closure,
+                    // given its clones there — is kept so)
+                    if let Some(names) = wrap
+                        && let Some(c) = shared_closure_in_some_mut(v)
+                    {
                         make_move(c);
                         let taken = std::mem::replace(c, parse_quote!(()));
                         *c = self.wrap(taken, &names);
