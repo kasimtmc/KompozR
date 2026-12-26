@@ -107,7 +107,7 @@ mod tests {
             if label == "|" {
                 scope.separator();
             } else {
-                scope.item(label.into(), label, |_: &dyn TextContextMenuSession| {});
+                scope.item(label, label, |_: &dyn TextContextMenuSession| {});
             }
         }
         scope.add_filter(Rc::new(|c| c.key() != TextContextMenuKey::from("c")));
