@@ -25,3 +25,7 @@ icu_segmenter = "2.4.0"
 read-fonts = "0.47.0"
 skrifa = "0.50.0"
 unicode-bidi = "0.3.18"
+
+# (CoreFoundation's hyphenation: Hyphens.Auto's patterns on macOS and iOS)
+[target.'cfg(target_vendor = "apple")'.dependencies]
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFBase", "CFLocale", "CFString"] }

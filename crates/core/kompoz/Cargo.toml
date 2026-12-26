@@ -25,9 +25,12 @@ full = [
     "markdown", "richtext", "chiptextfield", "placeholder", "shimmer", "sonner", "unstyled", "reorderable",
     "splitpane", "jewel", "datatable", "zoomable", "ratingbar", "kotstep", "fluent", "colorpicker", "qr", "scaling",
     "motion", "icons", "icons-filled", "icons-outlined", "icons-rounded", "icons-sharp", "icons-twotone", "webview",
-    "filekit", "preview", "video", "mpv", "media", "media-codecs", "media-exoplayer", "media-streaming",
-    "media-control", "secrets", "folder-watch", "storage-volumes", "authentication", "haptics", "camera",
-    "single-instance", "notifications", "tray", "wallpaper-colors", "pip", "gles", "audio",
+    "filekit", "preview", "video", "mpv", "media", "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora",
+    "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3", "media-codecs",
+    "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
+    "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-colors", "pip",
+    "gles", "audio", "datastore", "datastore-serde", "mime",
+    "file-icons", "textviewer", "pdf",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -43,23 +46,23 @@ material3-adaptive = ["dep:kompoz-material3-adaptive", "dep:kompoz-material3-ada
 icons = ["dep:kompoz-material-icons-core", "kompoz-material-icons-core/filled", "kompoz-material-icons-core/auto-mirrored"]
 icons-filled = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/filled",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/filled",
 ]
 icons-outlined = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/outlined",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/outlined",
 ]
 icons-rounded = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/rounded",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/rounded",
 ]
 icons-sharp = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/sharp",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/sharp",
 ]
 icons-twotone = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/two-tone",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/two-tone",
 ]
 # Navigation (NavHost) and Navigation 3
 navigation = ["dep:kompoz-navigation"]
@@ -88,9 +91,16 @@ colorpicker = ["dep:kompoz-colorpicker"]
 qr = ["dep:kompoz-qr", "camera", "material3", "icons"]
 scaling = ["dep:kompoz-scaling", "material3", "material3-adaptive", "icons"]
 motion = ["dep:kompoz-motion", "material3"]
-# WebView, FileKit (file dialogs, PlatformFile), previews (@Preview)
+# WebView, FileKit (file dialogs, PlatformFile; with `media`, the player's `openFile(PlatformFile)`), previews
+# (@Preview)
 webview = ["dep:kompoz-webview"]
-filekit = ["dep:kompoz-filekit"]
+filekit = ["dep:kompoz-filekit", "mime", "kompoz-media-engine?/filekit", "kompoz-media-player?/filekit"]
+# (stage 20) Files' MIME types (Android's MimeTypeMap, URLConnection's guesses by name and by bytes); a file type's
+# Material icon (its themes the icons-<theme> features'); a huge text or code file viewed; PDF pages rendered
+mime = ["dep:kompoz-mime"]
+file-icons = ["dep:kompoz-file-icons", "mime", "icons"]
+textviewer = ["dep:kompoz-textviewer", "material3"]
+pdf = ["dep:kompoz-pdf"]
 preview = ["dep:kompoz-preview"]
 # Video frames and their drawing (the media engine's, mpv's and the transformer's)
 video = ["dep:kompoz-video"]
@@ -99,21 +109,22 @@ mpv = ["dep:kompoz-mpv", "video"]
 # Media: the engine over each platform's own, the player, audio, effects and the transformer (on Android KompozR's
 # own engine on the NDK's MediaCodec: no AndroidX, no Media3)
 media = [
-    "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-player", "dep:kompoz-audio-player",
-    "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "filekit", "audio",
+    "dep:kompoz-media", "dep:kompoz-media-engine", "dep:kompoz-media-codec", "dep:kompoz-media-player",
+    "dep:kompoz-audio-player", "dep:kompoz-media-effect", "dep:kompoz-media-transformer", "video", "audio",
 ]
-# The media engine's software decoders, one by one (AV1 needs nasm to build its assembly); `media-codecs` all of them
+# The media engine's own decoders, each codec family a codec library of its own (stage 20, the media-codecs unit):
+# what plays where the platform has no decoder (AV1 needs nasm to build its assembly); `media-codecs` all of them
 media-codecs = [
     "media-codecs-av1", "media-codecs-vpx", "media-codecs-theora", "media-codecs-opus", "media-codecs-vorbis",
     "media-codecs-flac", "media-codecs-mp3",
 ]
-media-codecs-av1 = ["media", "kompoz-media-engine/av1"]
-media-codecs-vpx = ["media", "kompoz-media-engine/vpx"]
-media-codecs-theora = ["media", "kompoz-media-engine/theora"]
-media-codecs-opus = ["media", "kompoz-media-engine/opus"]
-media-codecs-vorbis = ["media", "kompoz-media-engine/vorbis"]
-media-codecs-flac = ["media", "kompoz-media-engine/flac"]
-media-codecs-mp3 = ["media", "kompoz-media-engine/mp3"]
+media-codecs-av1 = ["dep:kompoz-media-codec-av1", "media"]
+media-codecs-vpx = ["dep:kompoz-media-codec-vpx", "media"]
+media-codecs-theora = ["dep:kompoz-media-codec-theora", "media"]
+media-codecs-opus = ["dep:kompoz-media-codec-opus", "media"]
+media-codecs-vorbis = ["dep:kompoz-media-codec-vorbis", "media"]
+media-codecs-flac = ["dep:kompoz-media-codec-flac", "media"]
+media-codecs-mp3 = ["dep:kompoz-media-codec-mp3", "media"]
 # Media3's ExoPlayer as Android's media engine (stage 20: out of `media`; its adaptive streams, downloads and disk
 # cache), registered over KompozR's own MediaCodec engine; nothing elsewhere
 media-exoplayer = ["dep:kompoz-media-exoplayer", "media"]
@@ -129,6 +140,10 @@ folder-watch = ["dep:kompoz-folder-watch"]
 storage-volumes = ["dep:kompoz-storage-volumes"]
 authentication = ["dep:kompoz-authentication"]
 haptics = ["dep:kompoz-haptics"]
+# (stage 20) The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed DataStore<T>);
+# `datastore-serde` its JSON serializer of serde's types (serde, serde_json)
+datastore = ["dep:kompoz-datastore"]
+datastore-serde = ["datastore", "kompoz-datastore/serde"]
 # (stage 20) Sound played as it is written: Android's AudioTrack (streaming), AudioFormat, AudioAttributes
 audio = ["dep:kompoz-audio"]
 camera = ["dep:kompoz-camera"]
@@ -212,12 +227,25 @@ kompoz-motion = { path = "../../libs/kompoz-motion", version = "0.4.0", optional
 # Compose's @Preview)
 kompoz-webview = { path = "../../libs/kompoz-webview", version = "0.4.0", optional = true }
 kompoz-filekit = { path = "../../libs/kompoz-filekit", version = "0.4.0", optional = true }
+# (stage 20: Raf's requests — MIME types, file icons, a text viewer, PDF pages)
+kompoz-mime = { path = "../../libs/kompoz-mime", version = "0.4.0", optional = true }
+kompoz-file-icons = { path = "../../libs/kompoz-file-icons", version = "0.4.0", optional = true, default-features = false }
+kompoz-textviewer = { path = "../../libs/kompoz-textviewer", version = "0.4.0", optional = true }
+kompoz-pdf = { path = "../../libs/kompoz-pdf", version = "0.4.0", optional = true }
 kompoz-preview = { path = "../../libs/kompoz-preview", version = "0.4.0", optional = true }
-# (stage 17: Nucleus's media-engine and media-player: playback, the video player; the engine's software decoders are
-# the `media-codecs-*` features)
+# (stage 17: Nucleus's media-engine and media-player: playback, the video player)
 kompoz-video = { path = "../../libs/kompoz-video", version = "0.4.0", optional = true }
 kompoz-media = { path = "../../libs/kompoz-media", version = "0.4.0", optional = true }
 kompoz-media-engine = { path = "../../libs/kompoz-media-engine", version = "0.4.0", optional = true }
+# (stage 20, the media-codecs unit: the codecs' contract, and the engine's own decoders, one codec library each)
+kompoz-media-codec = { path = "../../libs/kompoz-media-codec", version = "0.4.0", optional = true }
+kompoz-media-codec-av1 = { path = "../../libs/kompoz-media-codec-av1", version = "0.4.0", optional = true }
+kompoz-media-codec-vpx = { path = "../../libs/kompoz-media-codec-vpx", version = "0.4.0", optional = true }
+kompoz-media-codec-theora = { path = "../../libs/kompoz-media-codec-theora", version = "0.4.0", optional = true }
+kompoz-media-codec-opus = { path = "../../libs/kompoz-media-codec-opus", version = "0.4.0", optional = true }
+kompoz-media-codec-vorbis = { path = "../../libs/kompoz-media-codec-vorbis", version = "0.4.0", optional = true }
+kompoz-media-codec-flac = { path = "../../libs/kompoz-media-codec-flac", version = "0.4.0", optional = true }
+kompoz-media-codec-mp3 = { path = "../../libs/kompoz-media-codec-mp3", version = "0.4.0", optional = true }
 kompoz-media-player = { path = "../../libs/kompoz-media-player", version = "0.4.0", optional = true }
 # (stage 20: Media3's ExoPlayer, Android's engine where the app adds it, out of kompoz-media)
 kompoz-media-exoplayer = { path = "../../libs/kompoz-media-exoplayer", version = "0.4.0", optional = true }
@@ -237,6 +265,7 @@ kompoz-media-transformer = { path = "../../libs/kompoz-media-transformer", versi
 kompoz-mpv = { path = "../../libs/kompoz-mpv", version = "0.4.0", optional = true }
 # (stage 20 WP4: the system services, each a KompozR library)
 kompoz-secrets = { path = "../../libs/kompoz-secrets", version = "0.4.0", optional = true }
+kompoz-datastore = { path = "../../libs/kompoz-datastore", version = "0.4.0", optional = true }
 kompoz-folder-watch = { path = "../../libs/kompoz-folder-watch", version = "0.4.0", optional = true }
 kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version = "0.4.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.4.0", optional = true }

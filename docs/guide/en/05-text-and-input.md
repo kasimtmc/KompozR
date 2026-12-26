@@ -66,6 +66,8 @@ pub fn Headline(author: String, title: String) {
 
 Links (`withLink`, `LinkAnnotation`), inline content, `TextMeasurer` for drawing text yourself, auto-sized text and `SelectionContainer` are there too.
 
+Bulleted lists are paragraphs of an AnnotatedString (`withBulletList`, `withBulletListItem`, a `Bullet`'s shape, size and brush), drawn as Android draws them. `Hyphens.Auto` hyphenates words with the Knuth–Liang patterns of the text's locale, as Android's Minikin does: Android's own patterns, the hyphenation dictionaries Linux distributions install (libhyphen's, `hyphen-*` packages), CoreFoundation's on macOS and iOS, or patterns an app gives (`PatternHyphenator::from_tex`, `HyphenatorMap::system().add`).
+
 ## Text that changes smoothly
 
 A text that keeps changing can wrap to another line and back, and then everything below it jumps. `SmoothText { … }` (KompozR's own; Compose has none) makes every text inside it glide to its new height instead, and what is below it moves with it: around the app's content for the whole app, around a screen or a single text for just those. `SmoothText(TextTransitionDefaults.crossfade())` also fades the old words out as the new ones come in; it suits a text that changes now and then (a status), not one that changes every frame (a count following a scroll), which a fade would keep half shown.
@@ -187,6 +189,8 @@ pub fn NameField() {
 ```
 
 Input goes through each platform's own input method: Wayland's text-input, X11's XIM, Windows' TSF and IMM, macOS's NSTextInputClient, Android's InputConnection, the web's composition events; Android's software keyboard and its IME actions, `KeyboardOptions` and `KeyboardActions`, `BasicSecureTextField` for passwords, input transformations and output transformations.
+
+A right click in a text field or a `SelectionContainer` opens its text context menu (cut, copy, paste, select all). With `KompozFoundationFlags::set_is_new_context_menu_enabled(true)` it is Compose 1.12's new text context menu: an app adds its own items with `Modifier.appendTextContextMenuComponents { item(...) }`, takes items away with `Modifier.filterTextContextMenuComponents`, and can show the menu itself by providing `LocalTextContextMenuDropdownProvider` or `LocalTextContextMenuToolbarProvider`. A double click or a long press on a URL, an email address or a phone number selects all of it (smart selection, `KompozFoundationFlags::is_smart_selection_enabled`).
 
 ## How typed text arrives
 

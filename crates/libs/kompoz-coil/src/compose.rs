@@ -16,7 +16,7 @@ use kompoz_runtime::{
     KompozitionLocal, MutableState, RememberObserver, kompozable, mutable_confined_state_of_with_policy,
     never_equal_policy, remember, remember_keyed,
 };
-use kompoz_ui::draw::{ContentDrawScope, DrawModifierNode, DrawScope, Painter};
+use kompoz_ui::draw::{AppliedPaint, ContentDrawScope, DrawModifierNode, DrawScope, Painter};
 use kompoz_ui::layout::{
     IntrinsicMeasurable, IntrinsicMeasureScope, LayoutModifierNode, Measurable, MeasureResult, MeasureScope,
     layout_into,
@@ -25,7 +25,6 @@ use kompoz_ui::modifier::{ModifierNode, ModifierNodeElement, NodeCx};
 use kompoz_ui::platform::LocalPlatform;
 use kompoz_ui::semantics::{Role, SemanticsConfiguration, SemanticsModifierNode};
 use kompoz_ui::{Alignment, Constraints, MeasurePolicy, Modifier, node_capabilities};
-use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::fmt;
 use std::future::Future;
@@ -255,6 +254,7 @@ pub struct CrossfadePainter {
     start_time: Cell<Option<f64>>,
     is_done: Cell<bool>,
     invalidate_tick: MutableState<i32>,
+    paint: AppliedPaint,
 }
 
 impl CrossfadePainter {
@@ -294,6 +294,7 @@ impl CrossfadePainter {
             start_time: Cell::new(None),
             is_done: Cell::new(false),
             invalidate_tick: mutable_confined_state_of_with_policy(0, never_equal_policy()),
+            paint: AppliedPaint::default(),
         }
     }
     pub fn start(&self) -> Option<Rc<dyn Painter>> {
@@ -338,7 +339,9 @@ impl Painter for CrossfadePainter {
     fn intrinsic_size(&self) -> Size {
         self.intrinsic_size
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, max_alpha: f32, color_filter: Option<&ColorFilter>) {
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
+        let (max_alpha, color_filter) = (self.paint.alpha(), self.paint.color_filter());
+        let color_filter = color_filter.as_ref();
         let _ = self.invalidate_tick.get(); // (read: the draw comes again when it ticks)
         if self.is_done.get() {
             self.draw_painter(scope, &self.end, max_alpha, color_filter);
@@ -365,14 +368,11 @@ impl Painter for CrossfadePainter {
             self.invalidate_tick.set(self.invalidate_tick.peek() + 1);
         }
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
 }
 
@@ -423,6 +423,7 @@ pub struct AsyncImagePainter {
     pub(crate) filter_quality: Cell<FilterQuality>,
     input: RefCell<Option<Input>>,
     this: RefCell<std::rc::Weak<AsyncImagePainter>>,
+    paint: AppliedPaint,
 }
 
 impl AsyncImagePainter {
@@ -439,6 +440,7 @@ impl AsyncImagePainter {
             filter_quality: Cell::new(DefaultFilterQuality),
             input: RefCell::new(Some(input)),
             this: RefCell::new(std::rc::Weak::new()),
+            paint: AppliedPaint::default(),
         });
         *painter.this.borrow_mut() = Rc::downgrade(&painter);
         painter
@@ -599,20 +601,17 @@ impl Painter for AsyncImagePainter {
     fn intrinsic_size(&self) -> Size {
         self.painter.get().map_or(Size::Unspecified, |p| p.intrinsic_size())
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
         if let Some(p) = self.painter.get() {
             let size = scope.size();
-            p.draw(scope, size, alpha, color_filter);
+            p.draw(scope, size, self.paint.alpha(), self.paint.color_filter().as_ref());
         }
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
 }
 

@@ -14,7 +14,6 @@ mod ivf;
 mod matroska;
 mod mp4;
 mod mpa;
-#[cfg(feature = "theora")]
 mod ogg;
 mod ogg_sound;
 mod wav;
@@ -234,10 +233,7 @@ impl VideoDemuxer {
             (Box::new(r), i)
         } else if head.starts_with(b"OggS") {
             let streams = ogg_sound::streams(&mut source);
-            #[cfg(feature = "theora")]
             let video = if sound.is_none() { ogg::Ogg::open(&mut source) } else { None };
-            #[cfg(not(feature = "theora"))]
-            let video: Option<(ogg_sound::OggSound, Demuxed)> = None;
             match video {
                 Some((r, mut i)) => {
                     i.sound = streams.into_iter().map(|s| s.stream).collect();

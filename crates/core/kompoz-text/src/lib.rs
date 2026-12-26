@@ -28,6 +28,7 @@
 
 pub mod annotated_string;
 pub mod bidi;
+pub mod bullet;
 pub mod draw;
 mod edit_command;
 mod edit_processor;
@@ -59,10 +60,11 @@ mod visual_transformation;
 pub mod word_boundary;
 
 pub use annotated_string::{
-    AnnotatedString, AnnotatedStringBuilder, Annotation, BuilderAppend, BuilderStyle, INLINE_CONTENT_TAG, Range,
-    SuspendingBuilderStyle, build_annotated_string, build_annotated_string_async,
+    AnnotatedString, AnnotatedStringBuilder, Annotation, BuilderAppend, BuilderStyle, BulletScope, INLINE_CONTENT_TAG,
+    Range, SuspendingBuilderStyle, build_annotated_string, build_annotated_string_async,
 };
 pub use bidi::{BidiLine, BidiParagraph, BidiRun};
+pub use bullet::Bullet;
 pub use draw::{Glyph, GlyphColorKind, GlyphRun, GlyphSynthesis, TextDraw, TextRunStyle};
 pub use font::{
     DeviceFontFamilyName, Font, FontCollection, FontFamily, FontFamilyResolver, FontFamilyResolverImpl, FontFeature,
@@ -75,7 +77,8 @@ pub use input::{
 };
 pub use intl::{Locale, LocaleList};
 pub use line_break::{
-    BreakOpportunity, BrokenLine, LineBreakParams, LineMeasure, LineWidths, TabStops, break_lines, break_opportunities,
+    BreakOpportunity, BrokenLine, HyphenatorMap, LineBreakParams, LineMeasure, LineWidths, PatternHyphenator, TabStops,
+    break_lines, break_opportunities,
 };
 pub use link::{LinkAnnotation, LinkInteractionListener, TextLinkStyles, TtsAnnotation, UrlAnnotation};
 pub use multi_paragraph::{MultiParagraph, MultiParagraphIntrinsics, ParagraphInfo, ParagraphIntrinsicInfo};

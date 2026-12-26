@@ -732,6 +732,11 @@ pub trait FrameSink: Send {
     fn show_pixels(&mut self, width: i32, height: i32, rgba: &[u8]);
     /// The swapchain presented again (frames back to it, after the sink's): what the sink showed let go of.
     fn swapchain_presented(&mut self) {}
+    /// (stage 20) Every frame goes to it, from the device's start: the window has no swapchain of the device's
+    /// (Windows' transparent window, shown through DirectComposition alone). Asked as the device is made.
+    fn only(&mut self) -> bool {
+        false
+    }
 }
 
 /// (stage 18) A buffer of another API's a device draws into ([`Device::import_target`]): a native video layer's.

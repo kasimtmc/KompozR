@@ -98,7 +98,12 @@ wallpaperplugin=org.kde.image
 Image=file:///usr/share/wallpapers/Next/
 PreviewImage=/ignored.png
 ";
-        let read = |config: &str, activity: &str, dark: bool| kde_wallpaper_from_config(config, activity, dark, &dirs);
+        // Every picture is there but those under /missing (a moved or deleted file); /usr/share/wallpapers/* are
+        // packages (directories), their pictures listed by `dirs`.
+        let is_file = |path: &str| !path.starts_with("/missing") && !path.starts_with("/usr/share/wallpapers/");
+        let read = |config: &str, activity: &str, dark: bool| {
+            kde_wallpaper_from_config(config, activity, dark, &dirs, &is_file)
+        };
         // The first screen's desktop in the current activity; a package: its biggest picture, images_dark when dark.
         assert_eq!(
             read(config, "current", false).as_deref(),
@@ -125,20 +130,42 @@ PreviewImage=/ignored.png
         let slideshow = "[Containments][5]\nlastScreen=0\nwallpaperplugin=org.kde.slideshow\n\
                          [Containments][5][Wallpaper][org.kde.image][General]\nImage=/x.png\n";
         assert_eq!(read(slideshow, "", false), None);
+        // The best desktop's picture isn't there (moved or deleted): the next best desktop's that is.
+        let moved = "[Containments][43]\nactivityId=current\nlastScreen=0\nlocation=0\nwallpaperplugin=org.kde.image\n\
+                     [Containments][43][Wallpaper][org.kde.image][General]\nImage=file:///missing/moved.jpg\n\
+                     [Containments][44]\nactivityId=other\nlastScreen=0\nlocation=0\nwallpaperplugin=org.kde.image\n\
+                     [Containments][44][Wallpaper][org.kde.image][General]\nImage=/there.jpg\n";
+        assert_eq!(read(moved, "current", false).as_deref(), Some("/there.jpg"));
+        // A package without pictures is passed over the same way.
+        let empty_package = moved.replace("file:///missing/moved.jpg", "/usr/share/wallpapers/Empty/");
+        assert_eq!(read(&empty_package, "current", false).as_deref(), Some("/there.jpg"));
+        // No desktop's picture is there (a panel's that is never counts: Plasma doesn't show it): none, for the
+        // caller's fallback (Plasma's default).
+        let all_moved = "[Containments][23]\nlastScreen=0\nlocation=4\nplugin=org.kde.panel\nwallpaperplugin=org.kde.image\n\
+                         [Containments][23][Wallpaper][org.kde.image][General]\nImage=/usr/share/wallpapers/Next/\n\
+                         [Containments][43]\nlastScreen=0\nlocation=0\nwallpaperplugin=org.kde.image\n\
+                         [Containments][43][Wallpaper][org.kde.image][General]\nImage=file:///missing/moved.jpg\n\
+                         [Containments][88]\nlastScreen=1\nlocation=0\nwallpaperplugin=org.kde.image\n\
+                         [Containments][88][Wallpaper][org.kde.image][General]\nImage=file:///missing/moved.jpg\n";
+        assert_eq!(read(all_moved, "", false), None);
     }
 
     /// A KDE config showing `image` on the first screen's desktop, written into `home` as KConfig writes one
     /// (another file renamed over it).
     fn write_kde_config(home: &Path, image: &str) {
-        let tmp = home.join("tmp-appletsrc");
-        std::fs::write(
-            &tmp,
-            format!(
+        write_kde_config_text(
+            home,
+            &format!(
                 "[Containments][9]\nlastScreen=0\nlocation=0\nwallpaperplugin=org.kde.image\n\n\
                  [Containments][9][Wallpaper][org.kde.image][General]\nImage={image}\n"
             ),
-        )
-        .unwrap();
+        );
+    }
+
+    /// A KDE config of this text, written into `home` as KConfig writes one.
+    fn write_kde_config_text(home: &Path, text: &str) {
+        let tmp = home.join("tmp-appletsrc");
+        std::fs::write(&tmp, text).unwrap();
         std::fs::rename(&tmp, home.join("plasma-org.kde.plasma.desktop-appletsrc")).unwrap();
     }
 
@@ -190,8 +217,23 @@ PreviewImage=/ignored.png
         write_config(blue2.to_str().unwrap());
         std::thread::sleep(Duration::from_millis(1200));
         assert_eq!(notified.load(Ordering::SeqCst), 0);
-        // A picture that isn't there: none.
-        write_config(home.join("no-such-picture.png").to_str().unwrap());
+        // The first screen's desktop's picture isn't there (moved or deleted): the other desktop's, which is.
+        write_kde_config_text(
+            &home,
+            &format!(
+                "[Containments][43]\nlastScreen=0\nlocation=0\nwallpaperplugin=org.kde.image\n\
+                 [Containments][43][Wallpaper][org.kde.image][General]\nImage={}\n\
+                 [Containments][88]\nlastScreen=1\nlocation=0\nwallpaperplugin=org.kde.image\n\
+                 [Containments][88][Wallpaper][org.kde.image][General]\nImage={}\n",
+                home.join("no-such-picture.jpg").display(),
+                red.display()
+            ),
+        );
+        assert!(wait_for(&hue_near(0xD32F2F)));
+        // A file that isn't a picture: none.
+        let not_a_picture = home.join("not-a-picture.png");
+        std::fs::write(&not_a_picture, "not a picture").unwrap();
+        write_config(not_a_picture.to_str().unwrap());
         assert!(wait_for(&|| colors.palette().is_none()));
         // Off: nothing.
         let off = WallpaperOptions { config_home: home.clone(), desktop: "KDE".into(), enabled: false };

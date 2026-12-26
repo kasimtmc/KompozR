@@ -826,6 +826,74 @@ fn flows_produce_on_demand_and_operators_shape_them() {
     assert_eq!(*log.borrow(), ["make 1", "take 1", "make 2", "take 2", "make 3", "take 3"]);
 }
 
+/// (stage 20) kotlinx's `first()`, `firstOrNull()` and `catch { }` (what Jetpack DataStore's reads use).
+fn flows_give_their_first_value_and_catch_what_they_throw() {
+    let rule = CoRule::new(kompozable_lambda!(|| {}));
+    let scope = CoroutineScope::new(&rule.dispatcher);
+    let alive = Rc::new(Cell::new(0));
+    let endless = numbers(&alive, 1);
+    let log = new_log();
+    let l = log.clone();
+    scope.launch(async move {
+        // (the endless producer stopped after its first value)
+        push(&l, format!("first {}", endless.first().await));
+        push(&l, format!("or null {:?}", empty_flow::<i32>().first_or_null().await));
+        push(&l, format!("second {:?}", flow_of([7, 8]).first_or_null().await));
+        let empty = kompoz_runtime::kt::catching_async(empty_flow::<i32>().first()).await;
+        push(&l, format!("empty {}", empty.unwrap_err()));
+    });
+    rule.dispatcher.run_ready();
+    assert_eq!(
+        *log.borrow(),
+        ["first 1", "or null None", "second Some(7)", "empty NoSuchElementException: Expected at least one element."]
+    );
+    assert_eq!(alive.get(), 0);
+    // An exception of the flow above: its values so far, then what the action emits in its place.
+    let failing = flow(|emit| async move {
+        emit.emit(1).await;
+        emit.emit(2).await;
+        kompoz_runtime::kt::throw(kompoz_runtime::kt::exception("IOException", Some("disk".into()), None));
+    });
+    let log = new_log();
+    let l = log.clone();
+    let f = failing.clone();
+    scope.launch(async move {
+        let l2 = l.clone();
+        f.catch(move |emit, e| {
+            let l2 = l2.clone();
+            async move {
+                push(&l2, format!("caught {e} (an IOException: {})", e.is_a("IOException")));
+                emit.emit(-1).await;
+            }
+        })
+        .collect(move |v| push(&l, v.to_string()))
+        .await;
+    });
+    rule.dispatcher.run_ready();
+    assert_eq!(*log.borrow(), ["1", "2", "caught IOException: disk (an IOException: true)", "-1"]);
+    // What the collector below throws passes the catch as it was: the coroutine fails with it.
+    let caught = Rc::new(Cell::new(false));
+    let c = caught.clone();
+    let outcome = Rc::new(RefCell::new(None));
+    let o = outcome.clone();
+    scope.launch(async move {
+        let collecting = flow_of([1, 2])
+            .catch(move |_, _| {
+                c.set(true);
+                async {}
+            })
+            .collect(|v| {
+                if v == 2 {
+                    kompoz_runtime::kt::throw(kompoz_runtime::kt::exception("IllegalStateException", None, None));
+                }
+            });
+        *o.borrow_mut() = Some(kompoz_runtime::kt::catching_async(collecting).await.map_err(|e| e.to_string()));
+    });
+    rule.dispatcher.run_ready();
+    assert!(!caught.get());
+    assert_eq!(*outcome.borrow(), Some(Err("IllegalStateException".to_string())));
+}
+
 fn flow_collection_stops_with_its_coroutine() {
     let alive = Rc::new(Cell::new(0));
     let ticks = numbers(&alive, 0);
@@ -2154,6 +2222,7 @@ tests!(
     snapshot_flow_reports_each_new_value,
     state_flow_is_collected_as_state,
     flows_produce_on_demand_and_operators_shape_them,
+    flows_give_their_first_value_and_catch_what_they_throw,
     flow_collection_stops_with_its_coroutine,
     flows_combine_debounce_and_follow_the_latest_into_a_state_flow,
     shared_flows_hand_every_value_to_every_collector,

@@ -303,20 +303,37 @@ class KompozFiles : Activity() {
             false
         }
 
-        /** Its access kept after the app restarts (bookmarkData): read and write where it was given both. */
+        /**
+         * Its access kept after the app restarts (bookmarkData): read and write where it was given both, read alone
+         * otherwise. A folder's (a tree's document, `…/tree/X/document/X`, or one inside it) is its tree's: the
+         * grant the folder picker gave is on the tree's URI (a prefix grant), the one to take. Null when kept; why
+         * not otherwise (a URI whose grant can't be kept: a photo picker's, one given without
+         * FLAG_GRANT_PERSISTABLE_URI_PERMISSION).
+         */
         @JvmStatic
-        fun persist(uri: String) {
-            val r = resolver() ?: return
-            val u = Uri.parse(uri)
-            try {
-                r.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-            } catch (e: SecurityException) {
+        fun persist(uri: String): String? {
+            val r = resolver() ?: return "no content resolver"
+            return try {
+                val u = grantedUri(Uri.parse(uri))
                 try {
+                    r.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                } catch (e: SecurityException) {
                     r.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                } catch (ignored: SecurityException) {
-                    // (one that can't be kept: a photo picker's)
                 }
+                null
+            } catch (e: Exception) {
+                Log.w("kompoz", "can't keep the access to $uri: $e")
+                "$e"
             }
         }
+
+        /** The URI a picker's grant of `uri` is on: a tree's document's is the tree's (`…/tree/X`). */
+        @JvmStatic
+        fun grantedUri(uri: Uri): Uri =
+            if (DocumentsContract.isTreeUri(uri)) {
+                DocumentsContract.buildTreeDocumentUri(uri.authority, DocumentsContract.getTreeDocumentId(uri))
+            } else {
+                uri
+            }
     }
 }

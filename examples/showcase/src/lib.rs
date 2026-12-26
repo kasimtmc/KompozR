@@ -18,6 +18,7 @@
 use kompoz::foundation::interaction::{
     DragInteraction, FocusInteraction, HoverInteraction, InteractionSource, PressInteraction,
 };
+pub mod datastore_check;
 pub mod media_check;
 pub mod shots;
 
@@ -233,45 +234,6 @@ pub use state::*;
 pub use storage::*;
 pub use text::*;
 pub use text_fields::*;
-
-/// The images section's Painter of its own (an `object : Painter()`): four rings in the wheel's
-/// colors, 56 × 56 px by itself. Rust: Compose's `override fun DrawScope.onDraw()` has no alpha and color filter, which
-/// KompozR's `Painter::on_draw` is given.
-#[derive(Clone, Default)]
-pub struct RingsPainter {}
-
-#[allow(non_snake_case)]
-pub fn RingsPainter() -> RingsPainter {
-    RingsPainter {}
-}
-
-impl kompoz::ui::draw::Painter for RingsPainter {
-    fn intrinsic_size(&self) -> kompoz::graphics::Size {
-        kompoz::graphics::Size::new(56.0, 56.0)
-    }
-    fn on_draw(
-        &self,
-        scope: &mut kompoz::ui::draw::DrawScope<'_>,
-        _alpha: f32,
-        _color_filter: Option<&kompoz::graphics::ColorFilter>,
-    ) {
-        let size = scope.size();
-        for i in 0..4 {
-            scope.draw_circle_with(
-                hue_color(i * 5),
-                size.width / 2.0 - i as f32 * 7.0,
-                kompoz::graphics::Offset::new(size.width / 2.0, size.height / 2.0),
-                1.0,
-                kompoz::ui::draw::Fill,
-                None,
-                kompoz::ui::draw::DefaultBlendMode,
-            );
-        }
-    }
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-}
 
 /// A VectorConfig that turns a group (`Turn`): its rotation `degrees`, every other value the
 /// group's own.
@@ -541,9 +503,12 @@ pub const WINDOW_HEIGHT: f32 = 900.0;
 /// The showcase in a desktop window (`singleWindowApplication`'s content): its menu bar the window's.
 #[kompoz::kompozable]
 pub fn ShowcaseWindow(window: kompoz::ui::window::FrameWindowScope) {
-    // (`KOMPOZ_MEDIA_CHECK=1`: the media engine's check instead, media_check.rs)
+    // (`KOMPOZ_MEDIA_CHECK=1`: the media engine's check instead, media_check.rs; `KOMPOZ_DATASTORE_CHECK=1`
+    // kompoz-datastore's, datastore_check.rs)
     if media_check::asked() {
         media_check::MediaCheck();
+    } else if datastore_check::asked() {
+        datastore_check::DataStoreCheck();
     } else {
         ShowcaseApp(window = Some(window));
     }
@@ -552,9 +517,12 @@ pub fn ShowcaseWindow(window: kompoz::ui::window::FrameWindowScope) {
 /// The showcase where the app is the screen's (a phone: no window of its own, no menu bar).
 #[kompoz::kompozable]
 pub fn ShowcaseOnPhone() {
-    // (a file `kompoz-media-check` in the app's files: the media engine's check instead, media_check.rs)
+    // (a file `kompoz-media-check` in the app's files: the media engine's check instead, media_check.rs; a file
+    // `kompoz-datastore-check` kompoz-datastore's, datastore_check.rs)
     if media_check::asked() {
         media_check::MediaCheck();
+    } else if datastore_check::asked() {
+        datastore_check::DataStoreCheck();
     } else {
         ShowcaseApp();
     }

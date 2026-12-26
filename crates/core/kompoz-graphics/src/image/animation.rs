@@ -238,18 +238,19 @@ impl Source {
     }
 }
 
-/// A GIF's or an animated WebP's first frame, over transparent; none for another file, or a broken one.
-pub(super) fn decode_first_frame(b: &[u8]) -> Option<RgbaImage> {
-    let source = Source::parse(b, true)?;
-    let mut canvas = source.canvas();
-    let (width, height) = source.size();
-    guarded(|| source.draw(b, 0, &mut canvas).then_some(()))?;
-    Some(RgbaImage { width: width as i32, height: height as i32, rgba: canvas })
+/// A GIF's first frame over transparent, 1/`sample` the size (asked of its canvas's width and height), as the frame
+/// drawn on a transparent canvas (as its frames are) then [`scale_down`](super::scale_down) make it, to the bit; but
+/// its rows scaled down as they are decoded, the canvas never in memory. None for another file, or a broken one.
+pub(super) fn gif_first_frame_sampled(b: &[u8], sample: &mut dyn FnMut(i32, i32) -> i32) -> Option<RgbaImage> {
+    let gif = Gif::parse(b, true)?;
+    let sample = sample(gif.width as i32, gif.height as i32).max(1) as usize;
+    guarded(|| gif.first_frame_sampled(b, sample))
 }
 
 /// An animated WebP's first frame over transparent, 1/`sample` the size (asked of its canvas's width and height), as
-/// [`decode_first_frame`] then [`scale_down`](super::scale_down) make it, to the bit; but its rows scaled down as
-/// they are decoded, the canvas never in memory. None for another file, or a broken one.
+/// the frame drawn on a transparent canvas (as its frames are) then [`scale_down`](super::scale_down) make it, to the
+/// bit; but its rows scaled down as they are decoded, the canvas never in memory. None for another file, or a broken
+/// one.
 pub(super) fn webp_first_frame_sampled(b: &[u8], sample: &mut dyn FnMut(i32, i32) -> i32) -> Option<RgbaImage> {
     let webp = WebP::parse(b, true)?;
     let (w, h) = (webp.width as usize, webp.height as usize);

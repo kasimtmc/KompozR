@@ -48,6 +48,10 @@
 //!     behind the app's controls and an embedded one on the screen's pixels, the brightness, opaque again without
 //!     them, landscape and immersive, picture-in-picture entered by itself as HOME is pressed, its action pressed in
 //!     its menu, left and entered again —, its log followed to its verdict
+//! cargo xtask android audio-check [--serial <emulator>] [--out <dir>] [--wav <file>]
+//!     kompoz-audio's output on AAudio (audio.rs): its real-output test built for the emulator's ABI and run there
+//!     (an AAudio stream opened, its callback pulling the track's frames at the device's pace); with --wav, the
+//!     emulator's sound card captured to that file (QEMU_AUDIO_DRV=wav), the test's tone looked for in it
 //! cargo xtask android bridges [--out <dir>] [--online]
 //!     KompozR's prebuilt Android bridges (bridges.rs): each module's AAR and the libraries they use, dexed, laid out
 //!     for the kompoz tool's build without Gradle (target/android-bridges)
@@ -57,6 +61,10 @@
 //! cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] [--out <dir>]
 //!     the showcase's APK's R classes checked at run time (resources.rs): every bridge package's resources and
 //!     strings, in every locale, as the app's code reads them (KompozResourcesCheck's verdict in its log)
+//! cargo xtask android datastore-check [--serial <device>] [--apk <apk>] [--out <dir>]
+//!     kompoz-datastore checked (datastore.rs): a preferences file androidx DataStore wrote put in the showcase app's
+//!     DataStore folder, the app run with its DataStore check asked for (the file read, edits from many coroutines),
+//!     its log followed to its verdict, the file read back: DataStore's bytes, the check's preferences after them
 //! cargo xtask android foreground [--serial <device>]
 //!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
 //!     phone (not an emulator) checks first, so the user's own apps are never interrupted
@@ -71,8 +79,10 @@
 //! Gradle runs offline without a daemon (`--offline --no-daemon`: everything it needs is in ~/.gradle). The SDK is
 //! `ANDROID_HOME`'s (else ~/Android/Sdk), adb its platform-tools' one.
 
+mod audio;
 mod bridges;
 mod ci;
+mod datastore;
 mod filekit;
 pub(crate) mod media;
 mod phone;
@@ -136,10 +146,15 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             phone::guard(&options)?;
             resources::run(workspace, &options)
         }
+        "datastore-check" => {
+            phone::guard(&options)?;
+            datastore::run(workspace, &options)
+        }
         "window-check" => {
             phone::guard(&options)?;
             window::run(workspace, &options)
         }
+        "audio-check" => audio::run(workspace, &options, options.wav.as_deref()),
         "foreground" => phone::foreground(&options),
         "latency" => {
             phone::guard(&options)?;
@@ -167,9 +182,11 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android media-check [--serial <device>] [--apk <apk>] [--out <dir>] [--engine \
                      exoplayer|mediacodec] | \
                      cargo xtask android window-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android audio-check [--serial <emulator>] [--out <dir>] [--wav <file>] | \
                      cargo xtask android bridges [--out <dir>] [--online] | \
                      cargo xtask android unit-tests [--online] [--max-workers <n>] | \
                      cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] | \
+                     cargo xtask android datastore-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
                      [--serial <device>] [--runs <n>]";
@@ -196,6 +213,8 @@ struct Options {
     runs: usize,
     /// media-check: the engine the check runs (stage 17 V8: `exoplayer`, `mediacodec`; none: the app's default).
     engine: Option<String>,
+    /// audio-check: the emulator's sound card's capture (QEMU_AUDIO_DRV=wav's file), looked into for the test's tone.
+    wav: Option<PathBuf>,
     free: Vec<String>,
 }
 
@@ -221,6 +240,7 @@ impl Options {
                 "--headless" => o.headless = true,
                 "--apk" => o.apk = Some(PathBuf::from(value()?)),
                 "--bridges" => o.bridges = Some(PathBuf::from(value()?)),
+                "--wav" => o.wav = Some(PathBuf::from(value()?)),
                 "--engine" => {
                     let v = value()?;
                     if !matches!(v.as_str(), "exoplayer" | "mediacodec") {
@@ -282,6 +302,62 @@ fn build(workspace: &Path, o: &Options) -> Result<PathBuf, String> {
     };
     println!("{}", apk.display());
     Ok(apk)
+}
+
+/// A check app the showcase's Gradle project hosts (`-Pkompozr.crate=<krate>`: examples/webview, filekit,
+/// videowindow): its debug APK for `abi` (or `--abi`'s), built, then its merged manifest checked to ask for the
+/// permissions of the KompozR modules its crate links alone — as a real app's — not the showcase's own
+/// (app/src/showcase/AndroidManifest.xml, merged only into the showcase).
+fn build_hosted(workspace: &Path, o: &Options, abi: &str, krate: &str) -> Result<PathBuf, String> {
+    let project = project(workspace);
+    let gradlew = project.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
+    let abis = if o.abis.is_empty() { abi.to_string() } else { o.abis.join(",") };
+    let status = Command::new(&gradlew)
+        .current_dir(&project)
+        .args(["--offline", "--no-daemon", "assembleDebug", &format!("-Pkompozr.crate={krate}")])
+        .arg(format!("-Pkompozr.abis={abis}"))
+        .env("ANDROID_HOME", sdk())
+        .status()
+        .map_err(|e| format!("{}: {e}", gradlew.display()))?;
+    if !status.success() {
+        return Err(format!("gradle: {status}"));
+    }
+    let report_path = project.join("app/build/outputs/logs/manifest-merger-debug-report.txt");
+    let report = std::fs::read_to_string(&report_path).map_err(|e| format!("{}: {e}", report_path.display()))?;
+    let own = app_own_permissions(&report);
+    if !own.is_empty() {
+        return Err(format!(
+            "{krate}'s app asks for permissions of the app project's own manifests, not its modules': {}",
+            own.join(", ")
+        ));
+    }
+    Ok(project.join("app/build/outputs/apk/debug/app-debug.apk"))
+}
+
+/// The permissions a manifest merger report (AGP's `manifest-merger-<variant>-report.txt`) says the app project's
+/// own manifests (`app/src/…`) added, rather than a module's: each `uses-permission#<name>` block whose `ADDED from`
+/// or `MERGED from` lines name one of them.
+fn app_own_permissions(report: &str) -> Vec<String> {
+    let mut own = Vec::new();
+    let mut current: Option<&str> = None;
+    for line in report.lines() {
+        if line.starts_with(char::is_whitespace) || line.is_empty() {
+            continue;
+        }
+        if let Some(source) = line.strip_prefix("ADDED from ").or_else(|| line.strip_prefix("MERGED from ")) {
+            let source = source.replace('\\', "/");
+            if let Some(name) = current
+                && !source.starts_with('[')
+                && source.contains("/app/src/")
+                && !own.iter().any(|o| o == name)
+            {
+                own.push(name.to_string());
+            }
+            continue;
+        }
+        current = line.strip_prefix("uses-permission#").or_else(|| line.strip_prefix("uses-permission-sdk-23#"));
+    }
+    own
 }
 
 /// The debug keystore Gradle signs debug builds with (`$ANDROID_USER_HOME`, else ~/.android).
@@ -877,8 +953,8 @@ fn compare(a: &Path, b: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        ANR_WAIT, UiNode, apksigner_args, keytool_args, newest_build_tools, not_responding_title, option_file,
-        probe_report, quoted, ui_nodes, ui_summary, zipalign_args,
+        ANR_WAIT, UiNode, apksigner_args, app_own_permissions, keytool_args, newest_build_tools, not_responding_title,
+        option_file, probe_report, quoted, ui_nodes, ui_summary, zipalign_args,
     };
     use std::path::Path;
 
@@ -1006,5 +1082,27 @@ mod tests {
         assert_eq!(option_file("KOMPOZ_SCALE"), "kompoz-scale");
         assert_eq!(quoted("wait 30; shot a.png"), "'wait 30; shot a.png'");
         assert_eq!(quoted("it's"), "'it'\\''s'");
+    }
+
+    /// A hosted check app's permissions are its modules' alone: one the app project's own manifests add (the
+    /// showcase's microphone, under app/src/) is found; a module's (`[:kompoz-camera]`) and a non-permission aren't.
+    #[test]
+    fn the_app_projects_own_permissions_are_found_in_the_merger_report() {
+        let report = "\
+-- Merging decision tree log ---
+manifest
+ADDED from /w/examples/showcase/android/app/src/main/AndroidManifest.xml:2:1-90:12
+uses-permission#android.permission.CAMERA
+ADDED from [:kompoz-camera] /w/crates/libs/kompoz-camera/android/build/intermediates/merged_manifest/debug/processDebugManifest/AndroidManifest.xml:5:5-65
+\tandroid:name
+\t\tADDED from /w/examples/showcase/android/app/src/main/AndroidManifest.xml:5:22-62
+uses-permission#android.permission.RECORD_AUDIO
+ADDED from C:\\w\\examples\\showcase\\android\\app\\src\\showcase\\AndroidManifest.xml:4:5-71
+application
+ADDED from /w/examples/showcase/android/app/src/main/AndroidManifest.xml:30:5-88:19
+";
+        assert_eq!(app_own_permissions(report), ["android.permission.RECORD_AUDIO"]);
+        let modules_only = report.replace("RECORD_AUDIO\nADDED from C:", "RECORD_AUDIO\nMERGED from [:kompoz-x] C:");
+        assert!(app_own_permissions(&modules_only).is_empty());
     }
 }

@@ -2270,12 +2270,16 @@ fn drop_and_inner_shadows_of_shapes() {
         let s = s.clone();
         Column(modifier = Modifier.padding(20.dp()), move || {
             let r12 = RoundedCornerShape(12.0f32);
-            let drop = Modifier.size_wh(80.dp(), 40.dp()).drop_shadow(r12.clone(), s.clone());
+            let drop = Modifier.size_wh(80.dp(), 40.dp()).drop_shadow(r12.clone(), common::dp_shadow(&s));
             Box(modifier = drop.background_with(RED, r12));
             let hard = Shadow::new(Color::Black, at(1.0, 2.0), 4.0, 0.0);
-            let inner = Modifier.size_wh(80.dp(), 40.dp()).background(GREEN).inner_shadow(CircleShape, hard);
+            let inner = Modifier
+                .size_wh(80.dp(), 40.dp())
+                .background(GREEN)
+                .inner_shadow(CircleShape, common::dp_shadow(&hard));
             Box(modifier = inner, content = || Box(modifier = Modifier.size(10.dp()).background(BLUE)));
-            Box(modifier = Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), s.clone()));
+            Box(modifier =
+                Modifier.size(30.dp()).drop_shadow(MaterialShapes::Heart().to_shape(0), common::dp_shadow(&s)));
         });
     }));
     let c = rule.draw();
@@ -2306,7 +2310,7 @@ fn a_changed_shadow_is_a_changed_modifier() {
     let (b, s) = (blur.clone(), spread.clone());
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         let shadow = Shadow::new(Color::Black, Offset::Zero, b.get(), s.get());
-        Text("gölgeli", modifier = Modifier.drop_shadow(RectangleShape, shadow));
+        Text("gölgeli", modifier = Modifier.drop_shadow(RectangleShape, common::dp_shadow(&shadow)));
     }));
     let drawn = || rule.draw().shadows.first().map(|s| s.shadow.clone()).unwrap_or_default();
     assert_eq!(drawn().blur_radius, 2.0);
@@ -2324,9 +2328,9 @@ fn drop_shadows_take_brushes_alphas_and_blend_modes() {
         kompozable_lambda!(move || {
             let m = moved(Modifier, 20, 20).size(40.dp());
             let m = if inner {
-                m.inner_shadow(RectangleShape, shadow.clone())
+                m.inner_shadow(RectangleShape, common::dp_shadow(&shadow))
             } else {
-                m.drop_shadow(RectangleShape, shadow.clone())
+                m.drop_shadow(RectangleShape, common::dp_shadow(&shadow))
             };
             Box(modifier = m);
         })
@@ -2434,6 +2438,71 @@ fn a_painter_draws_itself_into_a_draw_scope() {
     assert_eq!(c.layer_bounds.len(), 1);
     assert!(same_rect(c.layer_bounds[0], at.left + 30.0, at.top, 10.0, 10.0) && near(c.layer_alphas[0], 0.5));
     assert!(c.rect_colors.contains(&RED) && !c.rect_colors.contains(&GREEN));
+}
+
+/// A painter of the test's own, as Compose's subclasses are written: `onDraw` and the `apply…` hooks, each told what
+/// it was given; the alpha and the color filter taken (`true`) or left to `draw`'s layer.
+struct Hooked {
+    takes: bool,
+    seen: Rc<std::cell::RefCell<Vec<String>>>,
+}
+
+impl Painter for Hooked {
+    fn intrinsic_size(&self) -> Size {
+        sz(10.0, 10.0)
+    }
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
+        self.seen.borrow_mut().push(format!("draw {}", scope.size().width));
+        scope.draw_rect(RED);
+    }
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.seen.borrow_mut().push(format!("alpha {alpha}"));
+        self.takes
+    }
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.seen.borrow_mut().push(format!("filter {}", color_filter.is_some()));
+        self.takes
+    }
+    fn apply_layout_direction(&self, layout_direction: LayoutDirection) -> bool {
+        self.seen.borrow_mut().push(format!("direction {layout_direction:?}"));
+        true
+    }
+}
+
+fn a_painter_s_hooks_decide_its_layer() {
+    // Compose's Painter.draw: the alpha, the color filter and the layout direction offered to the painter first
+    // (`applyAlpha`, `applyColorFilter`, `applyLayoutDirection`), a layer of the size made only for what it didn't
+    // take, then `onDraw` in the size.
+    let drawn = |takes: bool| {
+        let seen: Rc<std::cell::RefCell<Vec<String>>> = Default::default();
+        let s = seen.clone();
+        let c = look(
+            kompozable_lambda!(move || {
+                let s = s.clone();
+                KompozitionLocalProvider(&[LocalLayoutDirection.provides(LayoutDirection::Rtl)], move || {
+                    let s = s.clone();
+                    Box(modifier = Modifier.size(20.dp()).draw_behind(move |d| {
+                        let p = Hooked { takes, seen: s.clone() };
+                        p.draw(d, sz(10.0, 10.0), 0.5, Some(&tint(BLUE)));
+                    }));
+                });
+            }),
+            None,
+        );
+        let seen = seen.borrow().clone();
+        (c, seen)
+    };
+    let (c, seen) = drawn(true);
+    // (each time it is drawn, in that order)
+    let each = ["alpha 0.5", "filter true", "direction Rtl", "draw 10"];
+    assert!(!seen.is_empty() && seen.chunks(4).all(|c| c == each), "{seen:?}");
+    assert!(c.layers == 0 && c.rect_colors == [RED]);
+    // (neither taken: a layer at the alpha, through the filter, of the size)
+    let (c, seen) = drawn(false);
+    assert!(!seen.is_empty() && seen.chunks(4).all(|c| c == each), "{seen:?}");
+    assert!(
+        c.layers == 1 && near_by(c.layer_alphas[0], 0.5, 1e-6) && same_rect(c.layer_bounds[0], 0.0, 0.0, 10.0, 10.0)
+    );
 }
 
 fn a_brush_painter_takes_its_color_filter() {
@@ -3625,6 +3694,7 @@ tests!(
     drop_shadows_take_brushes_alphas_and_blend_modes,
     painters_fill_bounded_space_mirror_and_fade,
     a_painter_draws_itself_into_a_draw_scope,
+    a_painter_s_hooks_decide_its_layer,
     a_brush_painter_takes_its_color_filter,
     images_draw_through_a_color_filter,
     image_sizes_follow_the_aspect_ratio,

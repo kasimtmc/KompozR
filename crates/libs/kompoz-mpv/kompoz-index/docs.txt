@@ -6,7 +6,7 @@ doc	client	MpvError	Api	A call of libmpv's failed: its error code (client.h's `m
 doc	client	MpvEventKind	AudioReconfig	The audio's output changed.
 doc	client	MpvEventKind	ClientMessage	A message from mpv's scripts or its `script-message` command (`args`).
 doc	client	MpvEventKind	CommandReply	An asynchronous command finished: `id` the request's, `value` its result or `error` why it failed.
-doc	state		DEFAULT_OPTIONS	The options every instance starts with, before the app's (which may change any): no video output until an `MpvPlayer` shows it (`vo=null`: it plays on, its frames dropped; the player sets mpv's output as it comes — the render API's `libmpv`, or X11's `gpu` in its window — and `null` again as it goes), the picture filling what it is drawn into (`keepaspect=no`: the player's box is the picture's shape), mpv kept on with nothing to play (`idle`) and at a file's end, paused on its last frame (`keep-open`), hardware decoding where it is safe (`hwdec=auto-safe`; with the app's `hwdec=no`, also `gpu-hwdec-interop=no`: no hardware decoders' interops loaded as the render API's context is made — the app's own `gpu-hwdec-interop` wins), no waiting in the render API's calls (`video-timing-offset=0`), no keyboard or mouse of its own.
+doc	state		DEFAULT_OPTIONS	The options every instance starts with, before the app's (which may change any): no video output until an `MpvPlayer` shows it (`vo=null`: it plays on, its frames dropped; the player sets mpv's output as it comes — the render API's `libmpv`, or X11's `gpu` in its window — and `null` again as it goes), the picture filling what it is drawn into (`keepaspect=no`: the player's box is the picture's shape), mpv kept on with nothing to play (`idle`) and at a file's end, paused on its last frame (`keep-open`), hardware decoding where it is safe (`hwdec=auto-safe`; with the app's `hwdec=no`, also `gpu-hwdec-interop=no`: no hardware decoders' interops loaded as the render API's context is made — the app's own `gpu-hwdec-interop` wins), no waiting in the render API's calls (`video-timing-offset=0`), no keyboard or mouse of its own. (Before these, every instance is given the app's name for the sound system's mixers: `audio-client-name`, `Mpv.new`.)
 doc	client	MpvEventKind	EndFile	A file ended (`reason` why; `error` what went wrong, when it failed; `id` its playlist entry's id).
 doc	client	MpvEndFileReason	Eof	It played to its end.
 doc	client	MpvEndFileReason	Error	It failed (the event's `error` says why).
@@ -27,8 +27,8 @@ doc	client	MpvEventKind	PropertyChange	An observed property changed: `name` and 
 doc	client	MpvEventKind	QueueOverflow	Events were lost (the queue was full).
 doc	client	MpvEndFileReason	Quit	mpv quit.
 doc	client	MpvEndFileReason	Redirect	It was a playlist, its entries loaded in its place.
-doc	ffi		SHIPPED_FOLDER	The folder an app's own libmpv is shipped in, beside its program (`cargo xtask package linux`'s AppImage and Flatpak: `lib/<package>/mpv/`).
-doc	ffi		SHIPPED_LIST	The file listing the libraries shipped with an app's libmpv, beside it (`cargo xtask package linux` writes it).
+doc	ffi		SHIPPED_FOLDER	The folder an app's own libmpv is shipped in, beside its program (`kompoz package linux`'s AppImage and Flatpak: `lib/<package>/mpv/`): kompoz-api-index's `MPV_FOLDER`, the packaging's name (this library doesn't depend on that crate; the tests hold the two the same).
+doc	ffi		SHIPPED_LIST	The file listing the libraries shipped with an app's libmpv, beside it (`kompoz package linux` writes it): kompoz-api-index's `MPV_LIBRARIES` (held the same by the tests, as its text's reading: `shippedNames`).
 doc	client	MpvEventKind	Seek	A seek started.
 doc	client	MpvEventKind	Shutdown	mpv is quitting (its `quit` command): the instance does nothing more.
 doc	client	MpvEventKind	StartFile	A file starts loading (`id`: its playlist entry's id).
@@ -86,7 +86,7 @@ doc	client	MpvError	message	What went wrong, in words.
 doc	state	MpvPlayerState	mpv	The instance (none where mpv isn't available): any option, property or command of mpv's.
 doc	state		mpv_unavailable_reason	Why libmpv can't be used here (none: it can).
 doc	client	MpvEvent	name	A changed property's name, a hook's, a log message's module.
-doc	client	Mpv	new	A new instance through libmpv (loaded the first time), `options` set before it starts (mpv's options: `"hwdec" to "auto-safe"`, `"ytdl" to "no"`; also any of its configuration files' settings), then started.
+doc	client	Mpv	new	A new instance through libmpv (loaded the first time), `options` set before it starts (mpv's options: `"hwdec" to "auto-safe"`, `"ytdl" to "no"`; also any of its configuration files' settings), then started. Before them it is given the app's name as the name it reports to the sound system (`audio-client-name`: what PipeWire's, PulseAudio's and the desktops' mixers list its sound by, mpv's own "mpv" otherwise; `appName`); an `audio-client-name` of `options` wins.
 doc	state	MpvPlayerState	next	Plays the playlist's next entry.
 doc	state	MpvPlayerState	path	The path or URL of the file playing (empty: none).
 doc	state	MpvPlayerState	pause	Pauses.

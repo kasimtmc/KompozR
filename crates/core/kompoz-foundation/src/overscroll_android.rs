@@ -12,7 +12,7 @@
 //! the node's size).
 
 use crate::clip_scrollable_container::MaxSupportedElevation;
-use crate::edge_effect::EdgeEffect;
+use crate::edge_effect::{EdgeEffect, Now};
 use crate::gestures::{AwaitPointerEventScopeGestures, LocalFuture, PointerInputScopeGestures};
 use crate::layout::PaddingValues;
 use crate::overscroll::{OverscrollEffect, OverscrollFactory, PerformFling};
@@ -188,9 +188,17 @@ impl AndroidEdgeEffectOverscrollEffect {
 }
 
 impl EffectInner {
-    /// The host's clock, ms (Android's `AnimationUtils.currentAnimationTimeMillis`).
-    fn now(&self) -> i64 {
-        self.handle.borrow().as_ref().and_then(|h| h.dispatcher()).map_or(0, |d| d.now() / 1_000_000)
+    /// The host's clock, ms (Android's `AnimationUtils.currentAnimationTimeMillis`), and whether the system's
+    /// animations are on: its coroutines' `MotionDurationScale` not 0 (Android's `ValueAnimator.areAnimatorsEnabled`,
+    /// the window's animator duration scale; on where the platform has none).
+    fn now(&self) -> Now {
+        let handle = self.handle.borrow();
+        let millis = handle.as_ref().and_then(|h| h.dispatcher()).map_or(0, |d| d.now() / 1_000_000);
+        let scale = handle
+            .as_ref()
+            .and_then(|h| h.effect_coroutine_context())
+            .and_then(|c| c.get::<kompoz_ui::motion_duration_scale::MotionDurationScale>());
+        Now { millis, animators_enabled: scale.is_none_or(|s| s.scale_factor() != 0.0) }
     }
 
     /// Compose's `invalidateOverscroll`.
@@ -569,7 +577,7 @@ fn absorb_to_relax_if_needed(
     velocity: f32,
     edge_effect_length: f32,
     density: Density,
-    now: i64,
+    now: Now,
 ) -> f32 {
     let fling_distance = fling_distance(density, velocity);
     let actual_distance = effect.distance() * edge_effect_length;
@@ -793,7 +801,7 @@ impl DrawModifierNode for StretchOverscrollNode {
         // of this frame — the keep check's, a test's)
         let now = effect.now();
         let mut needs_invalidate = false;
-        effect.edge_effect_wrapper.borrow_mut().for_each_effect(|e| needs_invalidate |= e.step(now));
+        effect.edge_effect_wrapper.borrow_mut().for_each_effect(|e| needs_invalidate |= e.step(now.millis));
         let (should_draw_vertical_stretch, should_draw_horizontal_stretch) = {
             let w = effect.edge_effect_wrapper.borrow();
             (w.is_top_animating() || w.is_bottom_animating(), w.is_left_animating() || w.is_right_animating())

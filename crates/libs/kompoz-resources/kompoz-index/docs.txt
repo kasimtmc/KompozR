@@ -31,6 +31,7 @@ doc	reader		default_resource_reader	The default reader as a composition local ho
 doc	qualifier	DensityQualifier	dpi	Its dots per inch.
 doc	reader		drawable_of_package	The drawable `name` of the resources `path` is one of (what `@drawable/name` in it refers to), if its `Res` is known.
 doc	ids		drawable_resource_by_id	The drawable of `id` (panics, Android's `android.content.res.Resources.NotFoundException`, if no `Res` known has one of it).
+doc	vector		element_to_android_image_vector	The `<vector>` element as a vector as Android's resources read it (Compose's `ImageVector.vectorResource`, XmlVectorParser.android.kt): what an animated vector's drawable is read by (animation-graphics' `AnimatedImageVector`). The same reader as `elementToImageVector`'s, where Android's differs from CMP's: a color written as a reference (`@color/…`, `?attr/…`, as it is written) is the color `colorReferences` gives it (none: an error); the vector's `tint` (a theme attribute's: none) and `tintMode` are read; a stroke's miter limit is 4 where it isn't given; a viewport that isn't positive is an error (`XmlPullParserException`); its width and height may be in any of Android's units (`dp`, `dip`, `sp`, `px`, `pt`, `in`, `mm`) at `density`.
 doc	vector		element_to_image_vector	The `<vector>` element as a vector (CMP's `Element.toImageVector(density)`).
 doc	qualifier	DensityQualifier	entries	All of them, from the lowest (Kotlin's `entries`).
 doc	environment	KompozEnvironment	fixed	One environment always (what tests provide).
@@ -142,6 +143,7 @@ type	resource	ResourceItem	One file (or one record of a values file) of a resour
 type	strings	StringResourceError	Why a string resource can't be read: its file (CMP's MissingResourceException), its item (IllegalStateException), its record of another kind than asked (ClassCastException), a quantity without a string (IllegalStateException).
 type	svg	SvgPainter	An SVG drawn into the size it is given (CMP's internal `SvgPainter`): its intrinsic size its root's width and height in px times the density (none if both are 0 or missing); without a `viewBox`, one of that size.
 type	svg	SvgParseError	An SVG that can't be read (Skia's SVGDOM gives no root: its XML, or a root that isn't `<svg>`).
+type	vector	ColorReferences	What a color written as a reference (`@color/…`, `?attr/…`, as it is written) is, where the caller's resources say; none: it isn't one of theirs.
 type	vector	VectorParseError	Why a vector drawable can't be read: its XML (CMP's MalformedXMLException, the JVM's SAXParseException), a value (Kotlin's NumberFormatException, IllegalArgumentException, UnsupportedOperationException).
 type	vector::xmldom	Attribute	An attribute: its qualified name as written (`android:width`), its namespace (empty: none), its local name, its value with its entities replaced.
 type	vector::xmldom	Element	An element (CMP's Element): its qualified name, namespace and local name, the namespaces declared in scope where it is (prefix → URI, the innermost last), its attributes and its children.

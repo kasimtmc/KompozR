@@ -43,6 +43,244 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   restarts the open projects' servers for their open files (stopped, then started as a load starts them); only the
   kompoz tool's path changed, nothing restarts.
 
+### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
+
+- `Hyphens.Auto` hyphenates, as Android's Minikin does: its Knuth–Liang `Hyphenator` (`PatternHyphenator`, minimum
+  prefix and suffix, hyphen edits for Polish, Catalan, Armenian, Hebrew and Arabic, words breaking after hard and soft
+  hyphens) and `HyphenatorMap` with Android's languages and aliases (a locale's language, script, region and their
+  fallbacks). The patterns are the platform's: Android's `.hyb` files, the libhyphen dictionaries Linux
+  distributions install (UTF-8 and ISO 8859 ones), CoreFoundation's hyphenation on macOS and iOS; an app can add
+  TeX patterns (`PatternHyphenator::from_tex`) or libhyphen ones for any language. KompozR bundles no pattern data:
+  Windows and the web hyphenate only with patterns an app gives.
+- Bulleted lists in an AnnotatedString (Compose's `Bullet`, `withBulletList`, `withBulletListItem`, `addBullet`,
+  `pushBullet`), nested lists indented by both indentations, drawn as Android's CustomBulletSpan (a shape, size,
+  padding, brush, alpha and draw style); `fromHtml`'s `<ul>`/`<li>` are bullets.
+- Compose 1.12's new text context menu, behind `KompozFoundationFlags::is_new_context_menu_enabled` (off, as Compose
+  for desktop's): `Modifier.appendTextContextMenuComponents` (a `TextContextMenuBuilderScope`'s `item`s and
+  `separator`s) and `filterTextContextMenuComponents` around text fields and selection containers;
+  `TextContextMenuProvider`s given as `LocalTextContextMenuDropdownProvider` and `LocalTextContextMenuToolbarProvider`
+  show it. The default dropdown opens by a right click in Compose for desktop's look; the default toolbar, shown by a
+  touch selection, is the host's text toolbar with the menu's standard items.
+- Smart selection (Compose's `PlatformSelectionBehaviors`, `KompozFoundationFlags::is_smart_selection_enabled`, on):
+  a long press's or a double click's selection in a text field or a selection container grows to the URL, email
+  address or phone number it is in.
+
+### The app's settings and data: Jetpack DataStore, a KompozR library (stage 20)
+
+- `kompoz-datastore` (the umbrella's features `datastore`, and `datastore-serde` for its JSON serializer; both in
+  `full`) is Jetpack DataStore 1.1+'s counterpart. Preferences DataStore: `preferencesDataStore(name)` (the app's
+  store of a name, a singleton), `PreferenceDataStoreFactory.create(corruptionHandler, migrations, produceFile)`,
+  `Preferences`, `MutablePreferences`, `Preferences.Key<T>` (Rust `PreferencesKey<T>`) made by
+  `booleanPreferencesKey` … `byteArrayPreferencesKey`, `preferencesOf`, `mutablePreferencesOf`, `emptyPreferences`;
+  `data: Flow<T>`, `edit { }` and `updateData { }`, atomic and serialized, throwing as Kotlin's (Rust's `try_edit`
+  and `try_update_data` give a `Result<_, DataStoreError>`). Typed DataStore: `DataStore<T>` with its
+  `Serializer<T>` (`defaultValue`, `readFrom`, `writeTo`), `DataStoreFactory.create(serializer, …, produceFile)`,
+  `dataStore(fileName, serializer)`; `JsonSerializer` of serde's types behind the `serde` feature.
+  `ReplaceFileCorruptionHandler`, `CorruptionException`, `DataMigration`; `dataStoreFile`,
+  `preferencesDataStoreFile`, `dataStoreDirectory`.
+- Written in Rust, with no androidx DataStore and no Gradle module: the preferences file is DataStore's own protocol
+  buffer, byte for byte (a file androidx DataStore wrote is read and written back as it was), in DataStore's folder
+  on Android (`filesDir/datastore`), the app's configuration folder by its id on Linux, Windows and macOS, the page's
+  `localStorage` on the web. Each write goes to a scratch file, synced, renamed over the file, on the coroutines'
+  workers; one store per file (a second is DataStore's `IllegalStateException`); one process.
+- kompoz-coroutines: `Flow`'s `first()`, `firstOrNull()` and `catch { }` (kotlinx's; a downstream exception isn't
+  caught).
+- The Kotlin syntax: `a += b` / `a -= b` (and `*=` …) of an API type with the operator as a method (`plusAssign`,
+  `minusAssign`, `timesAssign`) is its call, on a `val` or a lambda's `it` too, as Kotlin's (`settings.edit { it -=
+  KEY }`; `ColorMatrix`'s `timesAssign`); before, only the user's own types' were.
+- The showcase's DataStore check (`KOMPOZ_DATASTORE_CHECK=1`, on Android `cargo xtask android datastore-check`, a step
+  of CI's emulator job): a file androidx DataStore wrote read from DataStore's folder, ten edits from as many
+  coroutines, the file read back from the device in DataStore's bytes.
+- Tests: the preferences codec against bytes androidx DataStore 1.2.1 wrote, protobuf's tolerances and corruptions;
+  keys, equality and text of preferences; stores on the disk (kept and read back, one store per file, 100 increments
+  from coroutines and threads, nothing written for an unchanged transform, nested updates, corruption with and without
+  a handler, migrations, failed writes, the data flow, `collectAsState` in a composition, typed and JSON stores); the
+  guide's settings screen in Kotlin and Rust.
+
+### Double clicks: the system's double click time, a touchpad's double tap, scripts in real time (stage 20)
+
+- Linux follows the desktop's mouse settings as the view configuration (`Platform::metrics_updated`), live: KDE
+  Plasma's kdeglobals `[KDE]` `DoubleClickInterval`, `StartDragDist` and `CursorBlinkRate` (followed with inotify as
+  KConfig writes the file anew; Qt's defaults for a key not set), GSettings' `org.gnome.desktop.peripherals.mouse`
+  `double-click` and `drag-threshold` and `org.gnome.desktop.interface` `cursor-blink`/`cursor-blink-time` through
+  the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`,
+  `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` (its property, its MANAGER message, its window's
+  destruction followed). Where none says, 400 ms (GTK's, GNOME's, Qt's and KDE's default): before, Compose's fixed
+  300 ms made two clicks 350 ms apart two clicks on a desktop set to 400. macOS reads `NSEvent.doubleClickInterval`.
+  `DesktopServices` gives `pointer()`, `view_configuration(scale)` and `set_xsettings`; `DesktopOptions` has
+  `kdeglobals` (`KdeGlobalsOptions`); `linux::pointer_settings` holds the parsers.
+- Linux's pointer and touch events carry the compositor's (`wl_pointer`/`wl_touch` `time`) or the X server's (XI2)
+  own time, placed on the monotonic clock by the smallest delay seen, as Compose takes AWT's `MouseEvent.when`. A
+  touchpad's tap-to-click double tap on Wayland was a click (libinput sends the first tap's release held back, with
+  the second press right behind it: read as they arrived, under Compose's 40 ms double tap minimum time); the third
+  tap made the double click.
+- Scripts: each command's input is at the time it runs (not the last frame's): after `realtime` the clicks of an app
+  of windows' window, and the one in `realtime`'s own step, came at the virtual clock's time, the double tap's timeout
+  running out as the clock jumped (two clicks 100 ms apart were two clicks). A window the app's script hands commands
+  to goes on in real time with it (`AppCore::set_script_real_time`, `script_real_time`).
+- Tests: the kdeglobals, XSETTINGS (both byte orders) and portal parsers, the sources' order, the view configuration
+  they make, kdeglobals followed as it is moved in, the desktop services' metrics and view configuration (portal,
+  XSETTINGS, kdeglobals), an XSETTINGS manager's coming, change and going on a display (the desktop's manager only
+  read where there is one); the event clock (spacing kept, the smallest delay, the wrap) and XI2's times; a
+  touchpad's libinput-timed double tap a double click at its own times, a click at arrival times; headless scripts'
+  clicks on a double-clickable in virtual and real time, an app of windows' too, and two clicks 350 ms apart a double
+  click with a 400 ms setting reaching the view configuration.
+
+### Transparent windows on Windows through DirectComposition; Metal's archive kept across starts; the hosted check apps' permissions (stage 20)
+
+- Windows: a transparent window is shown through DirectComposition from its start (made without a redirection
+  surface, its frames in a premultiplied composition swapchain, the device making no swapchain of its own): no frame
+  is read back where the renderer's adapter shares its textures (a layered window read the whole frame back at every
+  changed frame), and it can have native layers like a normal window. It is layered only where DirectComposition
+  can't be had (wine). It takes the clicks over what it doesn't draw too.
+- Metal: the pipeline archive's file records the keys of the pipelines compiled into it; a pipeline recorded there
+  that Metal doesn't find in the archive read back (a fragment function specialized by constants) no longer makes a
+  new archive and the file written again at every start. `KOMPOZ_GPU_TRACE=1` counts the pipelines taken from the
+  archive and those recorded but not found.
+- Android: the showcase's own permissions (the network, the microphone, the location, all files access) are merged
+  into the showcase alone (`app/src/showcase/AndroidManifest.xml`); the check apps the showcase's Gradle project
+  hosts (`-Pkompozr.crate=webview`, `filekit`, `videowindow`) ask for their modules' permissions alone, as a real
+  app does, and `cargo xtask android webview-check`, `filekit-check` and `window-check` check it after building.
+- `cargo xtask components-list` lists each composable, modifier and state function under the public module that
+  names it, not the private module it is defined in (`rememberNotification` at kompoz-notifications' root, not
+  under `data`); docs/components.md and its Turkish twin follow.
+- Direct3D 11's cold start measured on CI (220-280 ms against 97-111 ms warm, on WARP): prebuilt DXBC is not shipped
+  (only Windows' fxc makes it); docs/limits.md says why. The .deb's WPE WebKit name (`libwpewebkit-2.0-1`) checked
+  in Debian's package index: forky and sid have one new enough, trixie's (2.48) is too old, bookworm has none.
+
+### Files' MIME types and icons, a huge text file's viewer, PDF pages: four KompozR libraries (stage 20)
+
+- `mime` (kompoz-mime): Android's `MimeTypeMap` (`getSingleton`, `getMimeTypeFromExtension`,
+  `getExtensionFromMimeType`, `hasMimeType`, `hasExtension`, `getFileExtensionFromUrl`) on every platform, its table
+  Android's with a few common types added, and `URLConnection`'s guesses: `guessContentTypeFromName` (extensions,
+  `.tar.gz` and such, names like `Makefile` and `.bashrc`), `guessContentTypeFromBytes` (magic numbers: images, audio
+  and video containers, PDF, the ZIP-made formats, archives, executables, fonts, SQLite, text) and
+  `guessContentTypeFromFile`; `normalizeMimeType`, `compareMimeTypes`, `MIME_TYPE_DIR`. FileKit's
+  `PlatformFile.mimeType()` reads it (the `filekit` feature enables `mime`).
+- `file-icons` (kompoz-file-icons): `FileType` (`Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`,
+  `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`,
+  `Email`, `Subtitles`, `Database`, `Model`, `Key`, `Unknown`) of a MIME type, a name, both or a file's bytes, and its
+  Material icon in each theme (`filledIcon()` … `twoToneIcon()`, each with its `icons-<theme>` feature).
+- `textviewer` (kompoz-textviewer): `TextViewer(state)` with `rememberTextViewerState(path)` or of a `TextDocument`
+  (bytes, or an app's `TextDocumentSource`): a file never read whole — its rows found off the UI thread in pieces,
+  read when shown, long lines cut into rows —, line numbers in a gutter that stays as the text scrolls sideways, soft
+  wrap, selection and copy, a scrollbar, monospace; simple line-by-line highlighting (`SyntaxLanguage`: 23 languages
+  by file name or `#!`, a language of one's own); search off the UI thread (`search`, `nextMatch`, `previousMatch`,
+  `selectMatch`, `scrollToLine`).
+- `pdf` (kompoz-pdf): Android's `PdfRenderer` API — `PdfRenderer.open`/`openWithPassword`, `pageCount`, `openPage`,
+  `PdfPage.render(width, height, mode)` and `renderScaled` to an `ImageBitmap` — and `rememberPdfDocument`,
+  `rememberPdfPage`, `PdfPageImage`. Android's own `PdfRenderer` (Gradle module `:kompoz-pdf`); on the desktops PDFium
+  or Poppler's GLib API loaded at run time (`[[package.metadata.kompoz.system]]`), else `PdfError.Unsupported`; none
+  on the web. `setPdfBackend` takes an app's own engine.
+- Docs: the guide's platform-services chapter (en, tr) and its examples, the features tables, the limits, samples.
+- Tests: the MIME table and guesses by name and bytes; file types and every theme's icons; documents' rows across
+  blocks, long lines, pieces read, highlighting state across rows, search; the viewer composed (rows shown lazily,
+  line numbers, scrolling to a line, search and its matches, a file that can't be opened); PDF over a test's engine
+  and over the system's (Poppler here), pixels checked; the composables over both.
+
+### Dates and times in the user's language, zone and clock; a picked folder's access kept (stage 20)
+
+- `java.text.DateFormat` (Rust: `kompoz::runtime::kt::DateFormat`): `date_instance`, `time_instance`,
+  `date_time_instance` (and their `_for(…, locale)` forms, `instance()`) with `SHORT`, `MEDIUM`, `LONG`, `FULL`,
+  writing CLDR 48's patterns through ICU4X (`tr`: `26.12.2026 05:21`; `en-US`: `Dec 26, 2026, 5:21 AM`); short and
+  medium times follow the user's 12/24-hour clock as Android's do. `DateTimePatternGenerator.getBestPattern`.
+  `format` takes a `SystemTime`, a `Date` or epoch milliseconds; `cldr_to_java_pattern`.
+- Android's `android.text.format.DateFormat` (Rust: `kompoz::ui::text_format::AndroidDateFormat`):
+  `is24HourFormat`, `getBestDateTimePattern`, `getDateFormat`/`getMediumDateFormat`/`getLongDateFormat`/
+  `getTimeFormat`, `format`; and `DateUtils`: `formatDateTime` by Android's flags (its skeletons, the year when it
+  isn't this year's, abbreviated hours on the hour), `getRelativeTimeSpanString` (all three forms: "5 minutes ago",
+  "In 3 hours", "Yesterday", "Evvelsi gün", a date a week or more away, weeks), `formatSameDayTime`, `isToday`.
+  The relative times are CLDR's in every locale ICU has, generated from ICU's data by `cargo xtask
+  cldr-relative-time` (`relative_l10n.txt`), with ICU4X's plural rules and digits.
+- In a composition: `remember_date_format(date_style, time_style)` and `relative_time_span_string(…)` write again as
+  the app's language, the system's time zone or its clock change.
+- The system's time zone and clock followed on every platform: Android's `ACTION_TIME_CHANGED` and
+  `Settings.System.TIME_12_24`; macOS's current locale's hours (its "24-hour time"); GNOME's `clock-format` through
+  the settings portal and `/etc/localtime` watched with inotify on Linux (a zone asked for is checked again at most
+  once a second anyway, its `TZif` file's transitions and POSIX footer read); Windows' time format, asked again on
+  `intl`; the page's zone read again as it is shown or focused on the web.
+- kompoz-filekit: a folder picked on Android keeps its access for later runs — `bookmark_data()` persists the grant
+  of the folder's tree URI (a folder picker grants the tree, not its document URI; before, Android refused and the
+  error was swallowed); a grant that can't be kept is logged. `ContentFiles.persist` returns a `Result`.
+- Tests: the styles' CLDR patterns in several locales, a zone's daylight time from a TZif fixture (New York's 2006
+  and 2007 transitions, its footer after them), skeletons, Android's flags and relative spans in English, Turkish,
+  German and Russian (plural forms), Turkish capitals, the composition made again as the language and the clock
+  change, the zone watcher, the portal's clock; the filekit emulator check now asserts the picked folder's tree grant
+  is persisted (`dumpsys activity permissions`) after the app ends.
+
+### Compose's Painter; ui.graphics.shadow's Shadow; the Kotlin and Rust syntaxes' last gaps; each library's own class names; nothing run at macro time (stage 20)
+
+- `Painter` has Compose's shape: `intrinsic_size`, `on_draw(&self, &mut DrawScope)` and the hooks `apply_alpha`,
+  `apply_color_filter` and `apply_layout_direction` (each `-> bool`, `false` by default), which the provided `draw`
+  offers the alpha, the color filter and the layout direction to before it makes a layer for what the painter didn't
+  take, as Compose's `Painter.draw` does. A Kotlin `object : Painter()` or class overriding `DrawScope.onDraw()`,
+  `applyAlpha`, `applyColorFilter` or `applyLayoutDirection` implements the trait whole. `AppliedPaint` keeps what a
+  painter took; the built-in painters (bitmap, color, brush, vector, Coil's, the QR code's, SVG's) take their alpha
+  and filter through it. `ColorPainter` is no longer `Copy`. The showcase's rings painter is Kotlin again, and the
+  sample app's GraphicsForms runs whole in kotlin_material_sources.rs.
+- Compose's `androidx.compose.ui.graphics.shadow.Shadow` is `ShapeShadow` (radius, spread, offset in dp; a color or
+  a brush, an alpha, a blend mode; a solid brush its color, the alpha within 0..1): `Shadow(radius = …)` and
+  `Shadow(radius = …, brush = …)` in Kotlin, `ShapeShadow(…)`/`shape_shadow_of_brush(…)` in Rust,
+  `lerp_shape_shadow`. `Modifier.dropShadow`, `innerShadow` and a style's `dropShadow`/`innerShadow` take it (they
+  took text's pixel `Shadow`), turned into pixels at the density where they draw. `lerp_brush_nullable` is Compose's
+  `Interpolatable.lerp` of two brushes either missing.
+- Int's and Long's `sign` and `absoluteValue` in Kotlin (kt's `KtInteger`).
+- `AnnotatedString.Builder()`, `AnnotatedString.Builder(capacity)`, `AnnotatedString.Builder(text: String)` and
+  `AnnotatedString.Builder(text: AnnotatedString)` (Rust's `new`, `with_capacity`, `of_text`, `of_annotated`): a
+  nested type's constructor called by `Owner.Nested(…)` gives the local its type, its members known.
+- An indexed array field's element has its type (`ColorMatrix().values[1].toInt()`).
+- A `Set` where an `Iterable` or a `Collection` is taken, of the same elements or narrower ones (`Set<Dog>` as
+  `Iterable<Animal>`): its elements in a list, each made the wider type.
+- A value smart-cast to a case the API has as an enum's variant (`is EditCommand.CommitText` in a `when` or an
+  `if`) reads the variant's fields as its properties (`command.text`, `command.newCursorPosition`).
+- `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` is a `static`, as the policy is a `const fn`'s call
+  (a const function's arguments may be such calls themselves); `kompozitionLocalOf(policy, defaultFactory)` and
+  the locals' `defaultFactory` parameters have Compose's names.
+- `retain { … }` (and `retain(keys) { … }`) of a value implementing `RetainObserver` — a class of the file or an
+  API type — is `retain_observer` (`retain_observer_keyed`): it is told its callbacks, as Compose's `retain` tells
+  them.
+- ScrollForms' `try { … } finally { … }` is written as the sample writes it, and AppShellForms' desktop `MenuBar`
+  (`CheckboxItem`, `RadioButtonItem`, `Item` with key shortcuts) runs in its Kotlin test.
+- `remember_view_model_store_nav_entry_decorator_removing` is `#[deprecated]` with Compose's message.
+- A lambda given to a local of a function type taking a function (`label("ad") { "-$it" }` of a
+  `(String, (Int) -> String) -> Unit`) is typed as that parameter and shared as its closure holds it.
+- A call of an API function with a single type parameter and its type argument written (`spring<Float>()`,
+  `mutableStateListOf<Int>()`) is typed by it, whatever its result's type is.
+- `KeyframesSpec` and `KeyframesWithSplineSpec` are `Clone`: a clone is the same spec, equal to it (Kotlin's
+  reference to the one object, which a lambda capturing it holds); another spec, even of the same keyframes, isn't.
+- A last unnamed closure (or async block) of a call goes where Kotlin's trailing lambda goes: the last parameter when
+  that may take a function (an `impl Trait`, a generic parameter, a function pointer: `Layout`'s measure policy),
+  else the last parameter taking a closure as written (`DropdownMenuItem(|| Text("a"), || pick())` gives `on_click`,
+  the parameters after it left to their defaults). The API index's `fn`/`kompozable`/`method` lines say where it
+  goes when that is before the last parameter (`rrddddddd:1`).
+- An argument written `None` is the parameter's own (`__kz_none_x`): an `Option<Option<T>>`'s outer `None`, which
+  was ambiguous; `Some(None)` the inner one.
+- A closure given in `Some(Rc::new(…))` (`Arc::new` too) to a call is remembered by what it captures, as Compose
+  remembers a nullable lambda: the `Option` is the same one while the captures are, and a composable taking an
+  `Option` of a shared handle compares it by instance, so it is skipped. The closure captures clones of what it
+  uses, as other closures given to calls do.
+- A positional call of what isn't a builder (a plain PascalCase function, a tuple struct, a variant) takes each
+  argument as the callee's parameter's type, as a plain call does: `Some(Rc::new(|| …))` coerces to an
+  `Option<Rc<dyn Fn()>>`, a `&String` to a `&str`, a closure to a function pointer.
+- The names a value's `::class` gives an API type Kotlin names otherwise than Rust (`ImageVector.Builder`,
+  `AsyncImagePainter.State`) come from each library's own index fragment: the Kotlin syntax hands the runtime those
+  of the libraries a crate depends on where it asks a value's class (`kt::kt_api_renamed`); kompoz-runtime's table
+  holds only its own types and names no other crate.
+- The macros' fragments are found from the files cargo reads — Cargo.lock, the manifests (members, path and
+  workspace dependencies, `[patch]`), cargo's config (`[patch]`, vendored directory sources) and the downloaded
+  packages —, running nothing: no `cargo metadata` in the compiler's process. A library compiled as a dependency
+  (a downloaded or vendored package) reads the app's lock file, found from the compiler's output directory.
+- `Icons::Filled::Alarm()` (an extended icon) without the `icons-filled` feature fails with "an extended icon of
+  `Icons::Filled` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)", as the Kotlin syntax's
+  `Icons.Filled.Alarm` does (`Icons::AutoMirrored::Filled` too): the umbrella has a placeholder of each extended
+  filled icon's name then, generated from the extended set's data.
+- Tests: trailing closures to a parameter before the last (a composable's, a function's), `None` for an
+  `Option<Option<T>>` (named, positional, a function's), a nullable lambda memoized (its child skipped until a
+  capture changes), positional calls of a function and a tuple struct coerced; a renamed API class's `::class`
+  names; the resolve from lock files, manifests, globs, vendored sources and a downloaded package's app lock; the
+  index's `:N` and the trailing position of signatures; the missing-icon-theme probe of `cargo xtask features` with
+  Rust's extended icons.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told
@@ -71,6 +309,43 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   a store changing under a value, a cancelled composition's unused value, `RetainedEffect`; restart order (by slot
   table, behind the pass); static locals of both policies; hexadecimal floats' rounding, range ends and refusals;
   alignments' text; the reading order's rows on bounds given once.
+
+### Media gaps (stage 20)
+
+- kompoz-audio's AAudio output tested on an Android emulator with sound: `cargo xtask android audio-check` (CI's
+  android-emulator job, the emulator cold, without `-noaudio`, its sound card written to a WAV file by QEMU's wav
+  driver) runs the real-output test on AAudio, loud (`KOMPOZ_AUDIO_AUDIBLE=1`), with the music stream at its most,
+  then finds its 440 Hz tone in what the run added to the file. The test keeps what is heard (the timestamp) to real
+  time, the head running ahead of it by the device's buffer.
+- KompozR's own decoders are codec libraries, one crate per codec family, which an app adds only where it plays that
+  codec itself (the media-codecs unit; nobody builds or carries a decoder they didn't add): `kompoz-media-codec-av1`
+  (AV1; its assembly needs nasm), `-vpx` (VP8, VP9), `-theora`, `-opus`, `-vorbis`, `-flac` and `-mp3` (MPEG audio
+  Layers I to III), each the umbrella's `media-codecs-<family>` (`media-codecs` all of them). They meet the engine
+  through `kompoz-media-codec`, the codecs' contract (part of `media`): `VideoCodec`, `SoundCodec`, `PcmFormat`,
+  `StreamLayout`, `DecodedFrame` and the Xiph lacing moved there (the engine names them where it did), the
+  `VideoDecoder`, `SoundDecoder` and `PacketLengths` a codec library gives, and its registry: a library adds itself
+  by being linked (`codec_library!` puts it into a linked section of the program, which the engine reads: no hook,
+  nothing run at start, so the web's decoding worker finds them too); the umbrella anchors those its features add,
+  an app on the crates directly with `link_codecs!`, and `add`/each crate's `register()` registers one where a
+  program has no such section. kompoz-media-engine's features `av1`, `vpx`, `theora`, `opus`, `vorbis`, `flac` and
+  `mp3` are gone, and kompoz-video's `av1`, `vpx` and `theora` with its `SoftwareFrame` trait: a codec library's
+  `planar(frame)` describes its decoder's frame as kompoz-video's `PlanarFrame`. The engine reads Ogg's Theora pages
+  and Theora's identification header itself (an Ogg Theora file is demuxed without the Theora library, its track
+  then not KompozR's to play), and the threaded decoding module (`decoder-threads.wasm`) is built with the codec
+  libraries the app links.
+- `media` no longer turns on FileKit (breaking): an app of media alone carries no file dialogs (on Android no
+  `:kompoz-filekit` module). The player's `open_file(PlatformFile)` is the media crates' integration with FileKit,
+  there where the app adds it (`kompoz-media-engine`'s and `kompoz-media-player`'s `filekit` features, which the
+  umbrella's `filekit` turns on); `VideoPlayerState::open_file_full` is a provided method. `#[named]` carries a
+  method's `#[cfg]` to its builder and declarations; `cargo xtask features --check` knows optional integrations.
+- A local file that doesn't open fails as ExoPlayer's FileDataSource does (Nucleus's mapping): missing, a folder or
+  unreadable is `SourceError`, on the headless, clocked and software engines; a headless file that is no media is the
+  source's too (it was `UnknownError`).
+- kompoz-mpv: every instance starts with the app's name as its `audio-client-name` (the system's mixers list it by the
+  app's name, not "mpv"); the app's own option wins.
+- docs/limits: the GStreamer packages' hardware decoders per architecture (VA-API; NVDEC `nvcodec` on x86_64 and
+  aarch64; V4L2 stateless `v4l2codecs` on aarch64 and ARMv7) and gst-libav's FFmpeg linked in, as the packages'
+  next build makes them.
 
 ### Kotlin gaps the samples found, closed (stage 20)
 
@@ -155,6 +430,64 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   (read off the wire; nothing once the gate is closed or the display disconnected), break the connection with a
   protocol error on the surface and check the error is told, kept and that what follows is quiet, and that an
   interface's name is never read from memory outside a loaded object.
+
+### Graphics: SVG text, images, filters, masks, patterns and markers; one vector drawable reader; paths the same kept or not; images decoded smaller as they come (stage 20)
+
+- SVG pictures draw what Skia's SVG module leaves out or never had: text (`text`, `tspan` with its x, y, dx, dy and
+  rotate lists, `textPath`; text-anchor, fonts, letter and word spacing, fills and strokes of colors, gradients and
+  patterns; blanks collapsed unless `xml:space="preserve"`), images (`data:` URLs, base64 or not, and files beside
+  the SVG read by its resource reader; pictures and SVGs of their own, fitted as `preserveAspectRatio` says), a
+  `foreignObject`'s SVG and its XHTML's text, a paragraph a block, masks (luminance or alpha, their units and rects),
+  patterns (their tile drawn once at the pixels it covers, repeated; `href`, viewBox and content units), markers
+  (start, mid and end at a path's vertices, `orient` auto and auto-start-reverse, `markerUnits`, viewBox, clipped
+  unless overflow is visible) and filters: their region and primitives' subregions, named results, and
+  `feGaussianBlur`, `feOffset`, `feColorMatrix`, `feFlood`, `feComposite` (arithmetic too), `feMerge`, `feBlend`
+  (all sixteen modes), `feDropShadow`, `feComponentTransfer`, `feMorphology`, `feTile` and `feTurbulence`, done in
+  linearRGB or sRGB as `color-interpolation-filters` says, each filtered picture kept for where it is drawn.
+
+- One reader of Android vector drawables: an animated vector's drawable (animation-graphics' `AnimatedImageVector`,
+  `animatedVectorResource`) is read by kompoz-resources' reader, the one `painterResource` and
+  `decodeToImageVector` read with, as Android's resources read it (`element_to_android_image_vector`: color
+  references resolved by the caller's resources, `tint` and `tintMode`, a miter limit of 4 where none is given,
+  `#ARGB` with its alpha, Android's units for its size, a viewport that isn't positive or a radial gradient without
+  a radius an error). The vector's `alpha` is no longer folded into its paths' alphas (Compose reads none).
+  kompoz-graphics' own reader, `ImageVector::from_vector_xml` and `from_vector_xml_with`, is gone;
+  `XmlResources` has a `density` (a px a dp unless it says otherwise) and `load_animated_vector_resource` takes
+  the density its drawable's px sizes are read at (`animatedVectorResource` gives `LocalDensity`'s).
+- GPU renderer: every path is placed where its origin goes to a 64th of a pixel, kept in the kept paths' mask or
+  drawn into the frame's: a path's coverage is the same either way (a stroke's end pixels were a step of 255 apart
+  between the two, as alpha 18 and 17 on an RTX). A bitmap's tile drawn over what it held copies it with the
+  renderer's blit (`blit_at`), not a copy of its own.
+- Images: a JPEG, a GIF and a BMP asked for smaller are now scaled down as their rows are decoded and never held
+  whole, as PNG and WebP already were: a JPEG without `allowJpegDctScaling` (decoded at full size, each thread's
+  band of rows averaged as it comes, the bands joined), whatever is left after a DCT-scaled JPEG's 1/8, a still
+  GIF or an animated GIF's first frame (interlaced too), and BMP. The pixels are those of the whole picture
+  averaged, to the bit. A 3000 x 2000 one decoded to 1/8 holds 0.4 to 1.9 MB at most instead of 24 MB.
+
+### Android: foldables' posture, precision pointers, TV's pivot, reduced motion, edge to edge styles, old secrets (stage 20)
+
+- A foldable's folds are read on Android (`KompozWindowLayout`: the device's WindowManager extensions,
+  `androidx.window.extensions`, by reflection; no androidx.window dependency, the manifest's `uses-library` not
+  required): kompoz-ui's `window_layout` (`FoldingFeature` with androidx.window's state, orientation, occlusion and
+  separation, `resolve_posture`), the media scope's `folding_features()`, `KompozHost::set_folding_features`, the
+  `Platform` trait's `folding_features()`. kompoz-material3-adaptive's posture comes from them (Compose's Android
+  `calculatePosture`: tabletop, its hinges) and `collectFoldingFeaturesAsState()` is new.
+- Material's precision pointer sizing follows Android's keyboards and mice (Compose's Android
+  `EnsurePrecisionPointerListenersRegistered`): `MediaInfo::keyboard_and_mouse` (a new field),
+  `UiMediaScope::has_keyboard_and_mouse()`.
+- Android TV: `LocalBringIntoViewSpec`'s default is Compose's `PivotBringIntoViewSpec` where the media is seen from
+  far (`FEATURE_LEANBACK` alone, as Compose's `isTvDevice`).
+- The stretch overscroll makes no effect with the system's animations off (EdgeEffect's `TYPE_NONE`, from the
+  effects' `MotionDurationScale`); kompoz-test's `KompozTestRule::empty_with_effect_context` (Compose's
+  `createComposeRule(effectContext)`).
+- Edge to edge styles (androidx.activity's EdgeToEdge.kt): `SystemBarStyle` (`auto`, `dark`, `light`),
+  `DefaultLightScrim`, `DefaultDarkScrim` and `enableEdgeToEdge(statusBarStyle, navigationBarStyle)` on an activity,
+  looked at again as the configuration changes; the showcase's bars follow its own dark switch. `PlatformCallbacks`'
+  `system_bars_appearance` is replaced by `enable_edge_to_edge(EdgeToEdgeStyle)` (a break, acknowledged);
+  `ActivityWindow::as_any` is new.
+- kompoz-secrets: on Android, a secret kept before the store's service became the package name (under
+  `app_process64`) moves to it the first time it is read (read, written under the new service, the old one deleted);
+  setting or deleting it removes the old one too.
 
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
@@ -512,6 +845,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   xtask's resources check). The index's format is under the same rule (1.0, still written `format 1`); a reader
   takes a newer minor.
 - `kompoz_api_index::sha256` (`Sha256`): the one SHA-256 of the tools (xtask's own copy moved there).
+
+### A wallpaper whose picture is gone: the next desktop's, else the accent's colors (stage 20)
+
+- KDE Plasma: a desktop whose wallpaper picture was moved or deleted (or a package without pictures) is passed over
+  for the next best desktop's whose picture is there, and Plasma's default (`/usr/share/wallpapers/Next`) where none
+  is; it was chosen all the same and the wallpaper's colors were none. Panels' pictures never count (Plasma doesn't
+  show them). `kompoz_wallpaper_colors::linux::kde_wallpaper_from_config` takes an `is_file` check after `read_dir`
+  (the library is new since 0.4.0: no break against a release).
+- On every desktop (Linux, Windows) a wallpaper picture that is missing or unreadable is logged once per picture
+  (`kompoz: wallpaper colors: wallpaper file missing: <path>`, or `unreadable`), not at each look again.
+- Material 3's `wallpaper_light_color_scheme()` / `wallpaper_dark_color_scheme()` fall back in a chain: the
+  wallpaper's palette, else the system's accent palette (`LocalDynamicTonalPalette`, what
+  `dynamic_*_color_scheme()` read), else the baseline; they were the baseline without the wallpaper's palette.
+  `is_wallpaper_color_available()` still says whether the wallpaper's palette itself is there.
 
 ### The wallpaper's colors and picture-in-picture leave the core (stage 20 U2, breaking)
 

@@ -559,6 +559,11 @@ pub trait ActivityWindow {
     fn requested_orientation(&self) -> i32;
     /// The orientation the activity asks for from now on (`SCREEN_ORIENTATION_UNSET`: the one it had).
     fn set_requested_orientation(&self, orientation: i32);
+    /// The window as its own type, for what the UI's crates add to an activity of theirs (edge to edge: the host's
+    /// window); none by default.
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        None
+    }
 }
 
 #[cfg(test)]

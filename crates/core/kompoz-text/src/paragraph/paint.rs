@@ -13,8 +13,8 @@ use crate::draw::{Glyph, GlyphRun, TextDraw, TextRunStyle};
 use crate::line_break::is_stretchable_space;
 use crate::shape::{FontInstance, ShapedGlyph};
 use crate::span_style::TextForegroundStyle;
-use crate::style::{TextDecoration, TextOverflow};
-use kompoz_graphics::{Brush, Color, DrawStyle, Offset, Rect, Shadow, Size};
+use crate::style::{ResolvedTextDirection, TextDecoration, TextOverflow};
+use kompoz_graphics::{Brush, Color, DrawStyle, LayoutDirection, Offset, Outline, Rect, Shadow, Size};
 use std::ops::Range;
 use std::sync::Arc;
 
@@ -51,13 +51,15 @@ pub enum TextPaint {
 
 /// A paint operation of laid out text, in its coordinates (the order is the drawing order): a span's background,
 /// a run's shadow (its text moved by the shadow's offset), a run of text, a decoration line (`thickness` px thick,
-/// its ends square at `from` and `to`).
+/// its ends square at `from` and `to`), a bullet (its shape's outline where it goes, filled or stroked; a brush of
+/// its own spread over the bullet).
 #[derive(Clone, Debug)]
 pub enum TextPaintOp {
     Background { rect: Rect, color: Color },
     Shadow { text: TextDraw, color: Color, blur_radius: f32 },
     Text { text: TextDraw, paint: TextPaint },
     Line { from: Offset, to: Offset, thickness: f32, paint: TextPaint },
+    Bullet { outline: Outline, paint: TextPaint, draw_style: DrawStyle },
 }
 
 impl Paragraph {
@@ -82,7 +84,7 @@ impl Paragraph {
         let base_paint = to_paint(&base, if paint.foreground.is_specified() { brush_area } else { own_area });
         let shadow = paint.shadow.clone().or_else(|| style.shadow.clone());
         let decoration = paint.decoration.or(style.text_decoration).unwrap_or(TextDecoration::None);
-        let mut ops = Vec::new();
+        let mut ops = self.bullet_ops(&base_paint, top);
         let moved = Offset::new(0.0, top);
         for item in self.draw_items() {
             let run = &self.intrinsics.runs[item.run].style;
@@ -125,6 +127,46 @@ impl Paragraph {
                     });
                 }
             }
+        }
+        ops
+    }
+
+    /// Its bullets' paint operations, moved down by `top` (Compose's CustomBulletSpan.drawLeadingMargin): each
+    /// on the line its range starts, centred on that line's height, its end its padding away from where the text
+    /// would start past the line's indent and the margins of the bullets before it (at least at the paragraph's
+    /// edge); on the right of a right-to-left paragraph, mirrored. Painted with the text's paint unless it has a
+    /// brush of its own, at its own alpha if given.
+    fn bullet_ops(&self, text_paint: &TextPaint, top: f32) -> Vec<TextPaintOp> {
+        let settings = &self.intrinsics.settings;
+        let mut ops = Vec::new();
+        for (index, b) in settings.bullets.iter().enumerate() {
+            let Some(line) = self.lines.iter().find(|l| l.range.start == b.range.start) else { continue };
+            let para = &self.intrinsics.paragraphs[line.para];
+            let before: f32 = settings.bullets[..index].iter().filter(|o| o.meets(&para.range)).map(|o| o.margin).sum();
+            let indent = if line.first_in_paragraph { settings.first_indent } else { settings.rest_indent };
+            let start = (indent + before - b.room).max(0.0);
+            let rtl = para.bidi.direction() == ResolvedTextDirection::Rtl;
+            let direction = if rtl { LayoutDirection::Rtl } else { LayoutDirection::Ltr };
+            let outline = b.bullet.shape.create_outline(b.size, direction, &self.intrinsics.density());
+            let bounds = outline.bounds();
+            let x = if rtl { self.width - start - b.size.width } else { start };
+            let y = top + (line.top + line.bottom) / 2.0 - bounds.height() / 2.0;
+            let outline = translated(outline, Offset::new(x, y));
+            let alpha = b.bullet.alpha;
+            let paint = match &b.bullet.brush {
+                None => match text_paint {
+                    TextPaint::Color(c) if !alpha.is_nan() => TextPaint::Color(with_alpha(*c, alpha)),
+                    TextPaint::Brush { brush, area, .. } if !alpha.is_nan() => {
+                        TextPaint::Brush { brush: brush.clone(), area: *area, alpha }
+                    }
+                    other => other.clone(),
+                },
+                Some(brush) if let Some(c) = brush.solid_color() => {
+                    TextPaint::Color(if alpha.is_nan() { c } else { with_alpha(c, alpha) })
+                }
+                Some(brush) => TextPaint::Brush { brush: brush.clone(), area: outline.bounds(), alpha },
+            };
+            ops.push(TextPaintOp::Bullet { outline, paint, draw_style: b.bullet.draw_style.clone() });
         }
         ops
     }
@@ -393,5 +435,23 @@ fn to_paint(foreground: &TextForegroundStyle, area: Rect) -> TextPaint {
         TextForegroundStyle::Color(c) => TextPaint::Color(*c),
         TextForegroundStyle::Brush { brush, alpha } => TextPaint::Brush { brush: brush.clone(), area, alpha: *alpha },
         TextForegroundStyle::Unspecified => TextPaint::Color(Color::Black),
+    }
+}
+
+/// `c` at `alpha` (Android's Paint.setAlpha, in whole 255ths).
+fn with_alpha(c: Color, alpha: f32) -> Color {
+    let alpha = (alpha.clamp(0.0, 1.0) * 255.0).round() / 255.0;
+    Color::new_in(c.red(), c.green(), c.blue(), alpha, c.color_space())
+}
+
+/// `outline` moved by `offset`.
+fn translated(outline: Outline, offset: Offset) -> Outline {
+    match outline {
+        Outline::Rectangle(r) => Outline::Rectangle(r.translate(offset)),
+        Outline::Rounded(r) => Outline::Rounded(r.translate(offset)),
+        Outline::Generic(mut p) => {
+            p.translate(offset);
+            Outline::Generic(p)
+        }
     }
 }

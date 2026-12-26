@@ -74,12 +74,19 @@ pub mod string;
 pub mod text;
 // (stage 14 WPB: Kotlin's exceptions on unwinding)
 pub mod throwable;
+// (stage 20) CLDR's date and time patterns of styles and skeletons (java.text.DateFormat, Android's DateFormat/DateUtils).
+mod date_patterns;
 // (stage 14 WPD) the system's time zones, for java.util's and java.time's
 mod zoneinfo;
 
 /// The system's zone is to be read again ([`crate::environment::set_system_time_zone`]).
 pub(crate) fn forget_system_time_zone() {
     java_util::TimeZone::forget_system_zone();
+}
+
+/// The system's languages are to be read again ([`crate::environment::set_system_languages`]).
+pub(crate) fn forget_system_locale() {
+    java_util::JavaLocale::forget_system_locale();
 }
 
 #[cfg(test)]
@@ -110,7 +117,7 @@ pub use delegate::{
 pub use duration::{Duration, DurationUnit};
 pub use format::format;
 pub use java_io::JavaFile;
-pub use java_text::SimpleDateFormat;
+pub use java_text::{DateFormat, DateTimePatternGenerator, SimpleDateFormat};
 pub use java_time::{DayOfWeek, Instant, LocalDate, YearMonth, ZoneId, ZonedDateTime};
 pub use java_util::{Calendar, CalendarField, Date, JavaLocale, JavaSystem, TimeZone, UUID};
 pub use math::{
@@ -124,7 +131,8 @@ pub use null::{elvis_async, run_async, safe_async, with_async};
 pub use object::{
     KtBits, KtClassNames, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtShared, KtSingleton, KtVal, KtVar,
     default_to_string, default_to_string_of, eq_any, eq_object, hash_code_of, identity_hash_code, kt_api_class_names,
-    kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as, kt_same_object,
+    kt_api_renamed, kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as,
+    kt_same_object,
 };
 // (stage 16 K4) The class of an object held as one of the API's traits.
 pub use object::{KtClassOf, KtRuntimeClass};
@@ -163,7 +171,7 @@ pub mod ext {
         KtListOfNullable as _, KtMapEntry as _, KtMapExt as _, KtMutableList as _, KtPair as _, KtTriple as _,
     };
     pub use super::delegate::{KtDelegate as _, KtInc as _, KtMutableDelegate as _};
-    pub use super::math::{KtFloat as _, KtNumber as _};
+    pub use super::math::{KtFloat as _, KtInteger as _, KtNumber as _};
     pub use super::null::KtScope as _;
     pub use super::random::KtShuffle as _;
     pub use super::regex::KtToRegex as _;

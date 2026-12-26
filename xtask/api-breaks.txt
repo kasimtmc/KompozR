@@ -11,6 +11,8 @@ removed kompoz::media::android::media3::** the same, through the umbrella: kompo
 changed kompoz::prelude::Contrast not a break: seen only under the new `media-exoplayer` feature, compared with v0.4.0's core (no such feature there); it enables `media`, whose prelude names these as v0.4.0's `media` did
 changed kompoz::prelude::MediaPlaybackState the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
 changed kompoz::prelude::Presentation the same: the `media` prelude's, under the new `media-exoplayer` feature compared with v0.4.0's core
+changed kompoz::prelude::Icon not a break: seen only under the new `textviewer` feature (stage 20), compared with v0.4.0's core (no such feature there); it enables `material3`, whose prelude names Icon as v0.4.0's `material3` did
+changed kompoz::prelude::Surface the same: the `material3` prelude's, under the new `textviewer` feature compared with v0.4.0's core
 semver:constructible_struct_adds_field kompoz_kotlin::index::Index::* the front end's API index gained the records of package types, functions and values the prelude does not reach (`outside`, stage 20: such names are written by their paths), of `Copy` types (`copy`), of the prelude's names' modules (`module`) and of the modules an import may name (`importable`); fields added to a struct built with its fields
 any kompoz_notifications::Notification::impl*UnwindSafe a notification's own picture (stage 20): its `large_icon: Option<ImageBitmap>` field, and an ImageBitmap (shared pixels behind a lock) is neither UnwindSafe nor RefUnwindSafe
 any kompoz_tray::RecordingTray::impl*UnwindSafe the same: what it records holds Notifications, which carry an ImageBitmap
@@ -55,3 +57,33 @@ changed kompoz_runtime::never_equal_policy the same: a `const fn` (stage 20)
 removed kompoz_api_index::JsonValue (stage 20) one JSON model for every KompozR program: kompoz_api_index::json::Json (numbers as written, members in their order)
 removed kompoz_api_index::parse_json (stage 20) kompoz_api_index::json::parse
 changed kompoz_api_index::manifest::check (stage 20) takes the one JSON model, json::Json
+removed kompoz_graphics::**::ImageVector::from_vector_xml one reader of Android vector drawables (stage 20): kompoz-resources' `element_to_android_image_vector`, as Android's resources read them; this one folded the vector's alpha into its paths
+removed kompoz_graphics::**::ImageVector::from_vector_xml_with the same reader with color references: gone with it
+changed kompoz_animation_graphics::**::load_animated_vector_resource takes the density its drawable's px sizes are read at (stage 20: the one reader, Android's units)
+removed **::PlatformCallbacks::system_bars_appearance replaced by PlatformCallbacks::enable_edge_to_edge(EdgeToEdgeStyle) (stage 20, androidx.activity's EdgeToEdge): the platform is told each bar's scrim and the navigation bar's contrast with the icons' look, worked out from the app's SystemBarStyles; nothing called the old one
+semver:constructible_struct_adds_field **::MediaInfo::keyboard_and_mouse whether a precision keyboard and mouse are attached (stage 20, Compose's Android precision pointer listeners): a field added to a struct built with its fields (`..MediaInfo::default()` keeps building it)
+gated kompoz::filekit::** media no longer turns on FileKit (stage 20): with `media` alone an app carries no file dialogs (on Android no `:kompoz-filekit` module); FileKit is the umbrella's `filekit` feature, which also turns on the player's `open_file(PlatformFile)`
+gated kompoz::ui::file_dialog::** the same: FileKit's dialogs in `kompoz::ui` come with the `filekit` feature, no longer with `media`
+gated kompoz::prelude::FileKit* the same: FileKit's prelude names come with the `filekit` feature, no longer with `media`
+gated kompoz::prelude::*Launcher the same
+gated kompoz::prelude::PlatformFile the same
+gated kompoz::prelude::*_launcher* the same
+removed **::MediaPlaybackState::open_file the same: a FileKit file opened by the engine is its `filekit` feature's (kompoz-media-engine?/filekit, turned on by the umbrella's `filekit`); `open_uri(file.path())` opens one elsewhere
+removed **::VideoPlayerStateCalls::open_file the same: the player's `filekit` feature (kompoz-media-player?/filekit)
+removed **::VideoPlayerState::open_file_full the same; with the feature it is a provided method (it opens the file's path), so an implementation of the trait need not write it
+changed **::VideoPlayerState::open_file_full the same: provided now (its default opens the file's path), not required
+removed *::**::SoftwareFrame KompozR's decoders are codec libraries of their own (stage 20, the media-codecs unit): each describes its decoder's frame as a PlanarFrame (`kompoz_media_codec_av1::planar`, `kompoz_media_codec_vpx::planar`, `kompoz_media_codec_theora::planar`), which `PlanarFrame::into_video_frame` makes a GpuVideoFrame; kompoz-video's `av1`, `vpx` and `theora` features are gone
+any kompoz_media_engine::software_video::SoftwareVideoDecoder::impl* the same: it holds its codec library's decoder (`Box<dyn kompoz_media_codec::VideoDecoder>`, Send: what a decoding thread needs), so it is no longer Sync, UnwindSafe or RefUnwindSafe
+any kompoz_media_engine::software_video::sound::SoundDecoder::impl* the same: it holds its codec library's decoder (`Box<dyn kompoz_media_codec::SoundDecoder>`, Send)
+changed kompoz_runtime::**::SimpleDateFormat::format not a break for its callers: a `Date` is still taken (stage 20: `impl Into<Date>`, a `SystemTime` and epoch milliseconds too)
+changed kompoz_filekit::ContentFiles::persist (stage 20) a persist says why the system didn't keep a grant (`Result<(), String>`): a picked folder's bookmark logs it, never swallows it
+changed **::Painter::on_draw Compose's Painter (stage 20): `onDraw` takes the DrawScope alone; the alpha, color filter and layout direction reach a painter through its `apply_*` hooks, as Compose's `applyAlpha`/`applyColorFilter`/`applyLayoutDirection`
+removed **::Painter::applies_alpha the same: Compose's `applyAlpha` hook (`apply_alpha`, returning whether the painter took it) in its place
+removed **::Painter::applies_color_filter the same: Compose's `applyColorFilter` hook (`apply_color_filter`)
+removed **::Painter::as_any the same: `as_any` is on `dyn Painter` itself, not a method each painter writes
+changed **::*Painter the same: a painter keeps what its hooks were given (a private `AppliedPaint` field), as Compose's painters do
+any **::*Painter::impl* the same: what a painter's hooks were given is kept in cells, as Compose's painters keep it in fields, so a painter is neither Sync nor Freeze (ColorPainter neither Copy nor RefUnwindSafe); KompozR draws on the UI thread
+changed **::Modifier::drop_shadow ui.graphics.shadow's Shadow (stage 20): `dropShadow` takes a `ShapeShadow` (Kotlin's `Shadow(radius: Dp, …)`, sizes in dp), not text's Shadow (in pixels)
+changed **::Modifier::inner_shadow the same: `innerShadow` takes a `ShapeShadow`
+changed **::ShadowScope::* the same: a style's `dropShadow`/`innerShadow` take ShapeShadows
+changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20): a private identity field, compared by pointer as Kotlin compares the one object

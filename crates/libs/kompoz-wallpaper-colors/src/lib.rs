@@ -1,8 +1,8 @@
 //! The wallpaper's own colors, a KompozR library (stage 20 U2; the core's until then): the palettes Android 12 takes
 //! from the wallpaper, read where the platform has a wallpaper and followed as it changes, given to every host as
 //! `LocalWallpaperTonalPalette` — what Material 3's wallpaper color schemes read (kompoz-material3's
-//! `wallpaper_light_color_scheme`, `wallpaper_dark_color_scheme`, `is_wallpaper_color_available`: its baseline scheme
-//! without them, as Compose's dynamic color below Android 12).
+//! `wallpaper_light_color_scheme`, `wallpaper_dark_color_scheme`, `is_wallpaper_color_available`: without them the
+//! system's accent's schemes, else its baseline).
 //!
 //! This library's own backends, set by its installer as the platform starts:
 //! - Android (`android`, with the Kotlin half in this crate's `android/` Gradle module, :kompoz-wallpaper-colors):

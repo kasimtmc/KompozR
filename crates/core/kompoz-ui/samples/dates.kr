@@ -1,0 +1,26 @@
+// Samples of kompoz-ui's dates and times: written in the app's language, the system's time zone and its clock.
+package dev.kompozr.ui.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+import java.text.DateFormat
+
+@Sample(rememberDateFormat)
+@Kompozable
+fun RememberDateFormatSample() {
+    // The medium date and the short time ("Dec 26, 2026, 5:21 AM"; "26 Ara 2026 05:21" in Turkish), made again as
+    // the app's language, the system's time zone or its 12/24-hour clock change.
+    val format = rememberDateFormat(DateFormat.MEDIUM, DateFormat.SHORT)
+    Text(format.format(System.currentTimeMillis()))
+}
+
+@Sample(relativeTimeSpanString)
+@Kompozable
+fun RelativeTimeSpanStringSample() {
+    val now = System.currentTimeMillis()
+    val sent = now - 5 * DateUtils.MINUTE_IN_MILLIS
+    // "5 minutes ago" ("5 dakika önce"); a week or more away, its date.
+    Text(relativeTimeSpanString(sent, now, DateUtils.MINUTE_IN_MILLIS, DateUtils.FORMAT_ABBREV_MONTH))
+}

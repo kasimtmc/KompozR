@@ -4,6 +4,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application>
+        <!-- (stage 20) A foldable's folds and hinges (KompozWindowLayout): the WindowManager extensions, the system's
+             shared library a foldable's maker ships (as androidx.window's manifest uses it), not required. -->
+        <uses-library
+            android:name="androidx.window.extensions"
+            android:required="false" />
         <!-- (stage 19) The app's run-time permissions (kompoz-ui's Permissions; the camera's and the notifications'
              among them, their libraries' modules declaring them): a transparent activity asking for them (the system's dialogs, all
              files access's settings page), the answers its own. (The app's manifest declares what it asks for.) -->

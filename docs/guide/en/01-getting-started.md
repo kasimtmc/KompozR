@@ -47,7 +47,7 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3",
 
 In KompozR's repository the core's crates are in `crates/core/` and the libraries' in `crates/libs/` (one workspace).
 
-`full` enables every library (KompozR's showcase and this guide's examples use it). `kompoz new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `filekit`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
+`full` enables every library (KompozR's showcase and this guide's examples use it). `kompoz new` makes an app with `material3`, which its template uses. A library's feature enables the libraries it builds on (`qr` enables `camera`, `media` enables `video` and `audio`), and enabling a feature only adds names: a name you already use means the same item whatever else you enable. A name of a library whose feature is off is an error saying which feature to enable: in Kotlin's syntax "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; in Rust the prelude's name is a placeholder whose deprecation note says the same, and a module's or an icon's path isn't found (the `Icons` themes' modules say which feature has their icons).
 
 | Feature | What it brings | Its sub-features, and what it enables |
 |---|---|---|
@@ -80,11 +80,16 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `scaling` | Smooth scaling | enables `material3`, `material3-adaptive`, `icons` |
 | `motion` | KompozR's motion components | enables `material3` |
 | `webview` | The WebView | |
-| `filekit` | FileKit: file dialogs, `PlatformFile` | |
+| `filekit` | FileKit: file dialogs, `PlatformFile` | enables `mime` |
+| `mime` | Files' MIME types: Android's `MimeTypeMap`, guesses by name and by a file's first bytes | |
+| `file-icons` | A file type (`FileType`) of a MIME type, a name or a file's bytes, and its Material icon | enables `mime`, `icons`; each `icons-<theme>` adds that theme's icons |
+| `textviewer` | A huge text or code file viewed: read in pieces, line numbers, syntax colors, search | enables `material3` |
+| `pdf` | PDF pages rendered: Android's `PdfRenderer` API, PDFium or Poppler loaded at run time on the desktops | |
 | `preview` | Previews (`#[preview]`, `@Preview`) | |
 | `video` | Video frames and their drawing | |
 | `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |
-| `media` | The media engine over each platform's own (on Android KompozR's own on MediaCodec: no AndroidX, no Media3), the player, the audio player, effects, the transformer | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR's own decoders, one by one (AV1 needs nasm to build); `media-codecs` all of them; enables `video`, `filekit`, `audio` |
+| `media` | The media engine over each platform's own (on Android KompozR's own on MediaCodec: no AndroidX, no Media3), the player, the audio player, effects, the transformer; with `filekit`, the player's `open_file(PlatformFile)` | enables `video`, `audio` |
+| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` | KompozR's own decoders, each codec family a library of its own (AV1; VP8 and VP9; Theora; Opus; Vorbis; FLAC; MPEG audio): the player decodes that codec itself where the platform has no decoder (AV1 needs nasm to build) | `media-codecs` all of them; each enables `media` |
 | `media-exoplayer` | Media3's ExoPlayer as Android's media engine: adaptive streams, offline downloads, a disk cache (nothing elsewhere) | enables `media` |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media`, `media-exoplayer` |
 | `media-control` | The system's media controls, a playback's media session (on Android Media3's session library) | enables `media` |

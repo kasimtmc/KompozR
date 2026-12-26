@@ -180,6 +180,10 @@ impl fmt::Debug for Mpv {
     }
 }
 
+/// The option mpv reports its sound to the sound system under (PipeWire's and PulseAudio's `application.name`, the
+/// mixer's entry; "mpv" by mpv's default), which every instance starts with set to the app's name.
+pub(crate) const AUDIO_CLIENT_NAME: &str = "audio-client-name";
+
 fn c_string(s: &str) -> Result<CString, MpvError> {
     CString::new(s).map_err(|_| MpvError::InvalidArgument { message: format!("a NUL inside {s:?}") })
 }
@@ -187,6 +191,9 @@ fn c_string(s: &str) -> Result<CString, MpvError> {
 impl Mpv {
     /// A new instance through libmpv (loaded the first time), `options` set before it starts (mpv's options:
     /// `("hwdec", "auto-safe")`, `("ytdl", "no")`; also any of its configuration files' settings), then started.
+    /// Before them it is given the app's name as the name it reports to the sound system (`audio-client-name`:
+    /// what PipeWire's, PulseAudio's and the desktops' mixers list its sound by, mpv's own "mpv" otherwise;
+    /// `kompoz_platform_sys::system::app_name`); an `audio-client-name` of `options` wins.
     pub fn new(options: &[(&str, &str)]) -> Result<Mpv, MpvError> {
         let api = ffi::load().map_err(|message| MpvError::Unavailable { message })?;
         Mpv::with_api(api, options)
@@ -200,6 +207,8 @@ impl Mpv {
             return Err(MpvError::Api { code: ffi::MPV_ERROR_NOMEM, message: "mpv_create failed".into() });
         }
         let mpv = Mpv { client: Arc::new(Client { api, handle }) };
+        // (the instance's start: the app's name for the mixers first, the caller's options after it)
+        mpv.set_option(AUDIO_CLIENT_NAME, &kompoz_platform_sys::system::app_name())?;
         for (name, value) in options {
             mpv.set_option(name, value)?;
         }

@@ -1,7 +1,7 @@
 //! How a window is framed on Windows, and what each point of it is to Windows (no Win32 here: tested on every host):
 //! the system's frame (DWM's caption), KompozR's own (`KOMPOZ_DECORATIONS=kompoz`: the caption left out of the frame
-//! by WM_NCCALCSIZE, the title bar drawn by the app in its place), or none (an undecorated window; a transparent one,
-//! layered); the window's size for a client area of the app's size; and WM_NCHITTEST's answers — the top edge's
+//! by WM_NCCALCSIZE, the title bar drawn by the app in its place), or none (an undecorated window; a transparent
+//! one); the window's size for a client area of the app's size; and WM_NCHITTEST's answers — the top edge's
 //! resizing band KompozR's own frame keeps in the client area, the caption and its buttons where the app's title bar
 //! draws them (HTMAXBUTTON: Windows 11's snap layouts as the pointer rests on Maximize), the resizing edges of an
 //! undecorated resizable window (Compose Desktop's `UndecoratedWindowResizer`: 8 dp inside its edges).
@@ -42,7 +42,7 @@ pub enum Frame {
 
 impl Frame {
     /// The frame a window has: none undecorated, KompozR's where asked (`own`) or where the window is transparent
-    /// (a layered window shows no frame of the system's: its title bar is KompozR's, as the `Window` docs say), else
+    /// (a transparent window shows no frame of the system's: its title bar is KompozR's, as the `Window` docs say), else
     /// the system's.
     pub fn of(undecorated: bool, transparent: bool, own: bool) -> Frame {
         match (undecorated, transparent || own) {
@@ -58,7 +58,7 @@ pub type Insets = (i32, i32, i32, i32);
 
 /// The window's size for a client area of `width` by `height` px: the system's frame around it (`insets`), KompozR's
 /// own without the top inset (no caption: the client area reaches the window's top), a window without a frame of
-/// the system's (undecorated; layered) the client area's size.
+/// the system's (undecorated; transparent) the client area's size.
 pub fn outer_size(frame: Frame, popup: bool, width: i32, height: i32, insets: Insets) -> (i32, i32) {
     let (left, top, right, bottom) = insets;
     match frame {
@@ -89,7 +89,7 @@ pub struct HitFrame<'a> {
     /// The top edge's resizing band inside the client area (KompozR's own frame, floating: the system's top border
     /// left out), px; 0: none.
     pub top_band: i32,
-    /// The resizing edges inside the client area (an undecorated or layered resizable window, floating), px; 0: none.
+    /// The resizing edges inside the client area (an undecorated or transparent resizable window, floating), px; 0: none.
     pub resizer: i32,
     /// The title bar the app draws (KompozR's own frame's).
     pub title_bar: Option<&'a TitleBar>,

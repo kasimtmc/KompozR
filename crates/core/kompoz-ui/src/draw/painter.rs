@@ -23,28 +23,53 @@ use kompoz_graphics::{
 };
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of, named};
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::rc::Rc;
 
 /// Something drawn into whatever size it is given (Compose's Painter): its intrinsic size (unspecified: none, as a
-/// color's) sizes `Image` and `Modifier.paint`. A painter that fades itself (`applies_alpha`) or filters its colors
-/// itself (`applies_color_filter`) is given the alpha and the filter; for one that doesn't, [`draw`](Painter::draw)
-/// draws it through a layer of them. Built-in painters are equal when what they draw is; others only to themselves
-/// (`painter_eq`).
+/// color's) sizes `Image` and `Modifier.paint`. [`draw`](Painter::draw) offers the alpha, the color filter and the
+/// layout direction it draws with to the painter first ([`apply_alpha`](Painter::apply_alpha),
+/// [`apply_color_filter`](Painter::apply_color_filter), [`apply_layout_direction`](Painter::apply_layout_direction));
+/// what it doesn't apply itself (they answer false) is applied by drawing it through a layer, then
+/// [`on_draw`](Painter::on_draw) draws it. Built-in painters are equal when what they draw is; others only to
+/// themselves (`painter_eq`).
+///
+/// A painter of one's own (Kotlin's `object : Painter()`) implements `intrinsic_size` and `on_draw`, and the
+/// `apply_…` hooks it answers; one that applies the alpha or the filter itself keeps it (in a `Cell`: `&self`) for
+/// its `on_draw`.
 pub trait Painter: kompoz_runtime::kt::KtClassOf + Any {
     /// Its size where nothing else gives one, px (`Size::Unspecified`: none).
+    ///
+    /// Kotlin: `intrinsicSize: Size`
     fn intrinsic_size(&self) -> Size;
-    /// Draws it into `scope` (its size the painter's), faded by `alpha` and through `color_filter` where it
-    /// applies them itself (else 1 and none).
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>);
-    /// Whether it fades itself (Compose's applyAlpha returning true).
-    fn applies_alpha(&self) -> bool {
+    /// Draws it into `scope`, its size the painter's (Compose's `DrawScope.onDraw()`): with the alpha and color
+    /// filter it took itself, if it did ([`apply_alpha`](Painter::apply_alpha) and
+    /// [`apply_color_filter`](Painter::apply_color_filter) are told them first).
+    fn on_draw(&self, scope: &mut DrawScope<'_>);
+    /// Told the alpha it is about to be drawn with (Compose's applyAlpha): true if it applies it itself, false
+    /// (by default) to have [`draw`](Painter::draw) fade it through a layer.
+    ///
+    /// Kotlin: `applyAlpha(alpha: Float): Boolean`
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        let _ = alpha;
         false
     }
-    /// Whether it filters its colors itself (Compose's applyColorFilter returning true).
-    fn applies_color_filter(&self) -> bool {
+    /// Told the color filter it is about to be drawn through (Compose's applyColorFilter; none: none): true if it
+    /// applies it itself, false (by default) to have [`draw`](Painter::draw) draw it through a layer filtering it.
+    ///
+    /// Kotlin: `applyColorFilter(colorFilter: ColorFilter?): Boolean`
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        let _ = color_filter;
+        false
+    }
+    /// Told the layout direction it is about to be drawn in (Compose's applyLayoutDirection): true if it draws by
+    /// it (nothing is done for it otherwise).
+    ///
+    /// Kotlin: `applyLayoutDirection(layoutDirection: LayoutDirection): Boolean`
+    fn apply_layout_direction(&self, layout_direction: LayoutDirection) -> bool {
+        let _ = layout_direction;
         false
     }
     /// (stage 19, KompozR's) Whether its intrinsic size is a picture's pixels (a bitmap's, a decoded image's), not a
@@ -55,19 +80,22 @@ pub trait Painter: kompoz_runtime::kt::KtClassOf + Any {
         false
     }
     /// Draws it into the top left `size` of `scope` (Compose's member extension `DrawScope.draw` of Painter, the
-    /// scope its first parameter): faded by `alpha` and through `color_filter`, by itself where it applies them,
-    /// else through a layer of them; nothing for an alpha of 0 or an empty size.
+    /// scope its first parameter): `alpha`, `color_filter` and the scope's layout direction offered to it first
+    /// (the `apply_…` hooks, at every draw — Compose's at a change, the same for a painter that answers by what it
+    /// is told), what it doesn't apply itself applied through a layer; nothing for an alpha of 0 or an empty size.
+    ///
     /// Kotlin: `draw(size: Size, alpha: Float = DefaultAlpha, colorFilter: ColorFilter? = null)`
     fn draw(&self, scope: &mut DrawScope<'_>, size: Size, alpha: f32, color_filter: Option<&ColorFilter>) {
+        let alpha_applied = self.apply_alpha(alpha);
+        let filter_applied = self.apply_color_filter(color_filter.copied());
+        self.apply_layout_direction(scope.layout_direction);
         let (right, bottom) = (scope.size.width - size.width, scope.size.height - size.height);
         scope.inset(0.0, 0.0, right, bottom, |s| {
             if !(alpha > 0.0 && size.width > 0.0 && size.height > 0.0) {
                 return;
             }
-            let layer_alpha = !self.applies_alpha() && alpha < 1.0;
-            let layer_filter = if self.applies_color_filter() { None } else { color_filter };
-            let own_alpha = if self.applies_alpha() { alpha } else { 1.0 };
-            let own_filter = if self.applies_color_filter() { color_filter } else { None };
+            let layer_alpha = !alpha_applied && alpha != 1.0;
+            let layer_filter = if filter_applied { None } else { color_filter };
             if layer_alpha || layer_filter.is_some() {
                 let at = Rect::from_offset_size(s.origin, size);
                 if let Some(f) = layer_filter {
@@ -75,20 +103,68 @@ pub trait Painter: kompoz_runtime::kt::KtClassOf + Any {
                 }
                 let a = if layer_alpha { alpha } else { 1.0 };
                 s.canvas.push_layer(at, CornerRadii::Zero, a, LayerTransform::Identity);
-                self.on_draw(s, own_alpha, own_filter);
+                self.on_draw(s);
                 s.canvas.pop_layer();
                 if layer_filter.is_some() {
                     s.canvas.pop_color_filter();
                 }
             } else {
-                self.on_draw(s, own_alpha, own_filter);
+                self.on_draw(s);
             }
         });
     }
-    fn as_any(&self) -> &dyn Any;
     /// Whether it draws what `other` draws (by default: it is `other`).
     fn painter_eq(&self, other: &dyn Painter) -> bool {
-        std::ptr::eq(self.as_any() as *const dyn Any as *const (), other.as_any() as *const dyn Any as *const ())
+        std::ptr::eq(self as *const Self as *const (), other as *const dyn Painter as *const ())
+    }
+}
+
+impl dyn Painter {
+    /// The painter itself, to downcast to its type (`painter.as_any().downcast_ref::<VectorPainter>()`).
+    pub fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+/// The alpha and color filter a built-in painter applies itself (Compose's painters' `alpha` and `colorFilter`
+/// fields, set by applyAlpha and applyColorFilter as it is drawn): not part of what the painter is (equal to every
+/// other), as Compose's equals leaves them out.
+#[derive(Clone, Debug)]
+pub struct AppliedPaint {
+    alpha: Cell<f32>,
+    color_filter: Cell<Option<ColorFilter>>,
+}
+
+impl Default for AppliedPaint {
+    fn default() -> AppliedPaint {
+        AppliedPaint { alpha: Cell::new(1.0), color_filter: Cell::new(None) }
+    }
+}
+
+impl PartialEq for AppliedPaint {
+    fn eq(&self, _: &AppliedPaint) -> bool {
+        true
+    }
+}
+
+impl AppliedPaint {
+    /// Keeps `alpha` (applyAlpha's answer: applied).
+    pub fn apply_alpha(&self, alpha: f32) -> bool {
+        self.alpha.set(alpha);
+        true
+    }
+    /// Keeps `color_filter` (applyColorFilter's answer: applied).
+    pub fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.color_filter.set(color_filter);
+        true
+    }
+    /// The alpha kept (1 before any).
+    pub fn alpha(&self) -> f32 {
+        self.alpha.get()
+    }
+    /// The color filter kept (none before any).
+    pub fn color_filter(&self) -> Option<ColorFilter> {
+        self.color_filter.get()
     }
 }
 
@@ -114,6 +190,7 @@ pub struct BitmapPainter {
     pub src_offset: IntOffset,
     pub src_size: IntSize,
     pub filter_quality: FilterQuality,
+    paint: AppliedPaint,
 }
 
 /// Compose's `BitmapPainter(image, srcOffset = …, srcSize = …, filterQuality = …)`: all of it, sampled Low, by
@@ -143,7 +220,7 @@ impl BitmapPainter {
                 && src_size.height <= image.height(),
             "kompoz: a BitmapPainter's source must lie within its bitmap"
         );
-        BitmapPainter { image, src_offset, src_size, filter_quality }
+        BitmapPainter { image, src_offset, src_size, filter_quality, paint: AppliedPaint::default() }
     }
 
     /// All of `image`, sampled as `filter_quality` says.
@@ -160,7 +237,7 @@ impl Painter for BitmapPainter {
     fn intrinsic_size(&self) -> Size {
         self.src_size.to_size()
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
         let s = scope.size;
         let dst = IntSize::new(s.width.round() as i32, s.height.round() as i32);
         scope.draw_image_rect_with(
@@ -169,21 +246,18 @@ impl Painter for BitmapPainter {
             self.src_size,
             IntOffset::Zero,
             dst,
-            alpha,
+            self.paint.alpha(),
             Fill,
-            color_filter.copied(),
+            self.paint.color_filter(),
             BlendMode::SrcOver,
             self.filter_quality,
         );
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
     fn painter_eq(&self, other: &dyn Painter) -> bool {
         other.as_any().downcast_ref::<BitmapPainter>().is_some_and(|o| o == self)
@@ -191,32 +265,30 @@ impl Painter for BitmapPainter {
 }
 
 /// A color filling what it is given (Compose's ColorPainter): no intrinsic size.
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct ColorPainter {
     pub color: Color,
+    paint: AppliedPaint,
 }
 
 /// Compose's `ColorPainter(color)`.
 pub fn ColorPainter(color: Color) -> ColorPainter {
-    ColorPainter { color }
+    ColorPainter { color, paint: AppliedPaint::default() }
 }
 
 impl Painter for ColorPainter {
     fn intrinsic_size(&self) -> Size {
         Size::Unspecified
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
-        let size = scope.size;
-        scope.draw_rect_with(self.color, Offset::Zero, size, alpha, Fill, color_filter.copied(), BlendMode::SrcOver);
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
+        let (size, alpha, cf) = (scope.size, self.paint.alpha(), self.paint.color_filter());
+        scope.draw_rect_with(self.color, Offset::Zero, size, alpha, Fill, cf, BlendMode::SrcOver);
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
     fn painter_eq(&self, other: &dyn Painter) -> bool {
         other.as_any().downcast_ref::<ColorPainter>().is_some_and(|o| o == self)
@@ -227,30 +299,27 @@ impl Painter for ColorPainter {
 #[derive(Clone, PartialEq, Debug)]
 pub struct BrushPainter {
     pub brush: Brush,
+    paint: AppliedPaint,
 }
 
 /// Compose's `BrushPainter(brush)`.
 pub fn BrushPainter(brush: impl Into<Brush>) -> BrushPainter {
-    BrushPainter { brush: brush.into() }
+    BrushPainter { brush: brush.into(), paint: AppliedPaint::default() }
 }
 
 impl Painter for BrushPainter {
     fn intrinsic_size(&self) -> Size {
         self.brush.intrinsic_size()
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
-        let size = scope.size;
-        let cf = color_filter.copied();
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
+        let (size, alpha, cf) = (scope.size, self.paint.alpha(), self.paint.color_filter());
         scope.draw_rect_with(self.brush.clone(), Offset::Zero, size, alpha, Fill, cf, BlendMode::SrcOver);
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
     fn painter_eq(&self, other: &dyn Painter) -> bool {
         other.as_any().downcast_ref::<BrushPainter>().is_some_and(|o| o == self)
@@ -274,11 +343,8 @@ impl Painter for DrawPainter {
     fn intrinsic_size(&self) -> Size {
         self.intrinsic_size
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, _: f32, _: Option<&ColorFilter>) {
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
         (self.on_draw)(scope);
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
     }
 }
 
@@ -295,6 +361,7 @@ pub struct VectorPainter {
     vector: ImageVector,
     source: Option<Rc<VectorSource>>,
     intrinsic_size: Size,
+    paint: AppliedPaint,
 }
 
 /// The vector a vector's content made last, and its changes as a state (Compose's VectorPainter's
@@ -329,14 +396,14 @@ impl VectorPainter {
     /// `vector` at `density` (its default size in px).
     pub fn new(vector: ImageVector, density: Density) -> VectorPainter {
         let size = Size::new(density.to_px(vector.default_width()), density.to_px(vector.default_height()));
-        VectorPainter { vector, source: None, intrinsic_size: size }
+        VectorPainter { vector, source: None, intrinsic_size: size, paint: AppliedPaint::default() }
     }
 
     /// The vector `source`'s content made last, at `density`.
     pub(crate) fn of_source(source: Rc<VectorSource>, density: Density) -> VectorPainter {
         let vector = source.vector.borrow().clone();
         let size = Size::new(density.to_px(vector.default_width()), density.to_px(vector.default_height()));
-        VectorPainter { vector, source: Some(source), intrinsic_size: size }
+        VectorPainter { vector, source: Some(source), intrinsic_size: size, paint: AppliedPaint::default() }
     }
 
     /// The vector it draws: the one given, or the one its content made last (read: who reads it in a composition,
@@ -369,17 +436,14 @@ impl Painter for VectorPainter {
     fn intrinsic_size(&self) -> Size {
         self.intrinsic_size
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
-        draw_vector(scope, &self.vector(), alpha, color_filter);
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
+        draw_vector(scope, &self.vector(), self.paint.alpha(), self.paint.color_filter().as_ref());
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
     fn painter_eq(&self, other: &dyn Painter) -> bool {
         other.as_any().downcast_ref::<VectorPainter>().is_some_and(|o| o == self)

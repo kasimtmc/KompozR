@@ -4,31 +4,12 @@
 //! `kompoz-webview-check` in its files), its log followed until the check says "passed" or "FAILED" (a page given as
 //! HTML, its title, a script's result, the JS bridge both ways, back and forward, cookies, the interceptor).
 
-use super::{Options, adb, adb_output, quoted, sdk};
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use super::{Options, adb, adb_output, quoted};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 const PACKAGE: &str = "dev.kompozr.showcase.webview";
 const ACTIVITY: &str = "dev.kompozr.showcase.webview/dev.kompozr.showcase.MainActivity";
-
-/// The webview app's debug APK for `abis` (the device's when none is given).
-fn build(workspace: &Path, o: &Options, abi: &str) -> Result<PathBuf, String> {
-    let project = super::project(workspace);
-    let gradlew = project.join(if cfg!(windows) { "gradlew.bat" } else { "gradlew" });
-    let abis = if o.abis.is_empty() { abi.to_string() } else { o.abis.join(",") };
-    let status = Command::new(&gradlew)
-        .current_dir(&project)
-        .args(["--offline", "--no-daemon", "assembleDebug", "-Pkompozr.crate=webview"])
-        .arg(format!("-Pkompozr.abis={abis}"))
-        .env("ANDROID_HOME", sdk())
-        .status()
-        .map_err(|e| format!("{}: {e}", gradlew.display()))?;
-    if !status.success() {
-        return Err(format!("gradle: {status}"));
-    }
-    Ok(project.join("app/build/outputs/apk/debug/app-debug.apk"))
-}
 
 /// `command` run by `sh` as the webview app, its output.
 fn run_as(o: &Options, command: &str) -> Result<Vec<u8>, String> {
@@ -53,7 +34,7 @@ pub(super) fn run(workspace: &Path, o: &Options) -> Result<(), String> {
         String::from_utf8_lossy(&adb_output(o, &["shell", "getprop ro.product.cpu.abi"], None)?).trim().to_string();
     let apk = match &o.apk {
         Some(apk) => apk.clone(),
-        None => build(workspace, o, &abi)?,
+        None => super::build_hosted(workspace, o, &abi, "webview")?,
     };
     let _ = adb(o, &["uninstall", PACKAGE]);
     adb(o, &["install", "-r", "-t", &apk.to_string_lossy()])?;

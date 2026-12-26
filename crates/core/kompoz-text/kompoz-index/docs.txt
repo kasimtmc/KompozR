@@ -3,8 +3,14 @@ kompoz-docs-index 1.1
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_text
 doc	annotated_string	AnnotatedString	new	Plain text.
+doc	annotated_string	AnnotatedStringBuilder	new	An empty one (Compose's `AnnotatedString.Builder()`).
+doc	annotated_string	AnnotatedStringBuilder	of_annotated	One holding an annotated string already, with its annotations (Compose's `AnnotatedString.Builder(text: AnnotatedString)`).
+doc	annotated_string	AnnotatedStringBuilder	of_text	One holding `text` already (Compose's `AnnotatedString.Builder(text: String)`).
+doc	annotated_string	AnnotatedStringBuilder	with_capacity	Room for `capacity` bytes of text (Compose's `AnnotatedString.Builder(capacity)`).
 doc	font::font	FontSource	Asset	The app's own asset, by its path (read through the asset loader the font resolver is given).
 doc	edit_command	EditCommand	Backspace	The composition deleted, else the selection, else the grapheme cluster before the caret (Compose's BackspaceCommand).
+doc	line_break::patterns	PatternError	BadHyb	A `.hyb` file that isn't one (its magic number, a table's version, an offset out of the file).
+doc	line_break::patterns	PatternError	BadPattern	A pattern that isn't one (a value of two digits, a letter out of the alphabet given).
 doc	bidi	BidiParagraph	new	`text` analysed in the direction a text direction gives it (`resolveParagraphDirection`).
 param	text	analysed in the direction a text direction gives it (`resolveParagraphDirection`)
 doc	line_break::hyphenation	HyphenationType	BreakAndDontInsertHyphen	Broken as it is (after a hard hyphen; scripts that don't hyphenate with a mark).
@@ -15,6 +21,7 @@ doc	line_break::hyphenation	HyphenationType	BreakAndInsertHyphenAtNextLine	Broke
 doc	line_break::hyphenation	HyphenationType	BreakAndInsertMaqaf	A maqaf (U+05BE) added at the end of the line.
 doc	line_break::hyphenation	HyphenationType	BreakAndInsertUcasHyphen	A Canadian syllabics hyphen (U+1400) added at the end of the line.
 doc	line_break::hyphenation	HyphenationType	BreakAndReplaceWithHyphen	The character before the break drawn as a hyphen (Catalan's l·l becoming l- l).
+doc	bullet		Bullet	Compose's `Bullet(shape, width, height, padding, brush = null, alpha = Float.NaN, drawStyle = Fill)`.
 doc	font::font	FontSource	Bytes	Bytes in memory, the face at `index` of a collection (Compose desktop's Font(identity, data)): equal by `identity` and index, which say which font it is.
 doc	segment		COMBINING_ENCLOSING_KEYCAP	COMBINING ENCLOSING KEYCAP.
 doc	link	LinkAnnotation	clickable	A tagged stretch whose listener is told of clicks (Compose's LinkAnnotation.Clickable(tag) { … }).
@@ -22,6 +29,7 @@ doc	link	LinkAnnotation	clickable_styled	A tagged stretch with styles of its own
 doc	edit_command	EditCommand	CommitText	`text` in place of the composition (or, without one, the selection), the composition finished; the caret then `newCursorPosition` from it: above 0, that many minus one after the text's end; else that many before its start (Compose's CommitTextCommand).
 param	text	in place of the composition (or, without one, the selection), the composition finished
 doc	line_break	TabStops	DEFAULT_INCREMENT	Android's Layout.TAB_INCREMENT.
+doc	bullet	Bullet	Default	The bullet of the bullet lists (Compose's Bullet.Default): a circle of `DefaultSize`, `DefaultPadding` before the text, painted as the text is.
 doc	font::family	FontFamily	Default	The system's default.
 doc	font::family	GenericFontFamily	Default	The system's default (sans serif).
 doc	paragraph_style	ParagraphStyle	Default	Nothing given.
@@ -34,8 +42,11 @@ doc	span_style		DefaultBackgroundColor	Compose's default background: none.
 doc	text_measurer		DefaultCacheSize	How many layouts a measurer keeps by default (Compose's DefaultCacheSize).
 doc	span_style		DefaultColor	Compose's default text color: black.
 doc	span_style		DefaultFontSize	Compose's default font size: 14 sp.
+doc	bullet	Bullet	DefaultIndentation	The indentation the `Default` bullet needs (Compose's Bullet.DefaultIndentation): 1 em.
 doc	span_style		DefaultLetterSpacing	Compose's default letter spacing: none.
 doc	paragraph		DefaultMaxLines	Compose's DefaultMaxLines: as many lines as the text has.
+doc	bullet	Bullet	DefaultPadding	The padding between the `Default` bullet and its paragraph's text (Compose's Bullet.DefaultPadding): 0.25 em.
+doc	bullet	Bullet	DefaultSize	The `Default` bullet's width and height (Compose's Bullet.DefaultSize): 0.25 em.
 doc	edit_command	EditCommand	DeleteAll	All the text deleted (Compose's DeleteAllCommand).
 doc	edit_command	EditCommand	DeleteSurroundingText	`after` bytes after the selection deleted, then `before` bytes before it, whole characters (Compose's DeleteSurroundingTextCommand, its `lengthAfterCursor` and `lengthBeforeCursor`).
 doc	edit_command	EditCommand	DeleteSurroundingTextInCodePoints	`after` code points after the selection deleted, then `before` before it (Compose's DeleteSurroundingTextInCodePointsCommand).
@@ -60,6 +71,7 @@ doc	font::family	FontListFontFamily	new	Of these fonts (none panics, as Compose'
 doc	font::weight	FontWeight	new	A weight of its own, 1 to 1000 (others panic, as Compose's).
 doc	font::feature	FontFeature	GLOBAL_END	Over everything.
 doc	style::line_break	LineBreak	Heading	Lines as even as they can be, loose, by phrases: titles (Compose's LineBreak.Heading).
+doc	line_break::hyphenator_map	HyphenatorMap	new	Android's table, its patterns read from the platform when first asked for.
 doc	annotated_string		INLINE_CONTENT_TAG	The tag of the annotation `AnnotatedString.Builder.appendInlineContent` puts on its alternate text (Compose foundation's INLINE_CONTENT_TAG): where a Text's inline content goes.
 doc	draw	GlyphSynthesis	ITALIC_SKEW	Skia's synthetic italic slant.
 doc	visual_transformation	OffsetMapping	Identity	The identity: both texts the same (Compose's `OffsetMapping.Identity`).
@@ -112,6 +124,7 @@ doc	text_style		TextStyle	Compose's `TextStyle(color = …, fontSize = …, …)
 doc	style::line_height_style	LineHeightStyleMode	Tight	Every line the line height, the first and last too: no padding (tall glyphs may be cut where trimmed).
 doc	visual_transformation		TransformedText	Compose's `TransformedText(text, offsetMapping)`.
 doc	style::line_break	LineBreak	Unspecified	Takes the style around it, and in the end `Simple`.
+doc	line_break::patterns	PatternError	UnsupportedEncoding	A dictionary in an encoding other than UTF-8 and ISO 8859-1.
 doc	link	LinkAnnotation	url	A URL with no styles or listener of its own (Compose's LinkAnnotation.Url(url)).
 doc	link	LinkAnnotation	url_with	A URL, its styles and listener given.
 doc	font::synthesis	FontStyle	VALUES	Both (Compose's values()).
@@ -121,6 +134,10 @@ doc	visual_transformation	VisualTransformation	new	One showing what `filter` mak
 doc	word_boundary	WordIterator	new	The word boundaries of `text` in `locale`.
 doc	segment		ZERO_WIDTH_JOINER	ZERO WIDTH JOINER: joins emoji into one (a family).
 doc	range	TextRange	Zero	A caret at 0.
+doc	line_break::hyphenator_map	HyphenatorMap	add	Gives the locales of `languageTag` (and those falling back to it) `hyphenator`, over the platform's (patterns an app ships for a platform that has none, as Windows and the web).
+doc	line_break::hyphenator_map	HyphenatorMap	add_alias	Makes `from` (a language tag) hyphenate as `to` does.
+doc	annotated_string	AnnotatedStringBuilder	add_bullet	A bullet drawn before the paragraph starting at `start` (Compose's addBullet(bullet, start, end)): no paragraph style of its own, so the range must start a paragraph (after a line break, or a paragraph style's start) and its paragraph leave room for it, for it to show (see `withBulletList`).
+doc	annotated_string	AnnotatedStringBuilder	add_bullet_indented	A bullet on `start .. end` with a paragraph style indenting it by `indentation` (its first and other lines), which should fit the bullet and its padding (Compose's addBullet(bullet, indentation, start, end)).
 doc	annotated_string	AnnotatedStringBuilder	add_link	A link on `start .. end`.
 doc	annotated_string	AnnotatedStringBuilder	add_string_annotation	A string annotation: `tag`'s item `annotation` on `start .. end`.
 doc	annotated_string	AnnotatedStringBuilder	add_style	A span or paragraph style on `start .. end`.
@@ -177,6 +194,7 @@ doc	style	TextDecoration	contains	Whether it draws all of `other`'s lines.
 doc	range	TextRange	contains_offset	Whether `offset` is in it (its end not: Compose's `contains(offset)`).
 doc	draw	TextDraw	content_key_of	A 64-bit key of glyph runs' content: their fonts, coordinates, sizes, synthesis, transforms, color kinds, motion and glyphs (what layout works out once, so equal runs made apart compare equal cheaply).
 doc	shape::harfrust	HarfrustBackend	coords	The normalised coordinates (F2Dot14 bits) a font's axes take at these settings (user units; none for a font without axes or one that can't be read).
+doc	bullet	Bullet	copy	The same with what is given replaced (Compose's copy).
 doc	input	TextFieldValue	copy	The same with what is given replaced (Compose's copy).
 doc	paragraph_style	ParagraphStyle	copy	The same with what is given replaced (Compose's copy).
 doc	span_style	SpanStyle	copy	The same with what is given replaced (Compose's copy): a brush given (one other than its own) paints it, else a color given (one other than its own) does.
@@ -247,9 +265,12 @@ doc	annotated_string	AnnotatedString	from_annotations	Text with these annotation
 doc	span_style	TextForegroundStyle	from_brush	A brush's at `alpha` (a solid color: that color, faded by the alpha; none: none).
 doc	span_style	TextForegroundStyle	from_color	A color's (unspecified: none).
 doc	html	AnnotatedString	from_html	Styled text from HTML, its links with no styles or listener (Compose's `fromHtml(htmlString)`): see `fromHtmlWith`.
-doc	html	AnnotatedString	from_html_with	Styled text from HTML (Compose's AnnotatedString.fromHtml, the tags Android's Html knows in its compact mode): `<b>`/`<strong>`, `<i>`/`<em>`/`<cite>`/`<dfn>`, `<u>`, `<s>`/`<del>`, `<sup>`/`<sub>`, `<big>`/`<small>`, `<tt>`/`<code>` (monospace), `<h1>`–`<h6>`, `<font color face>`, `style="color: …; background-color: …; text-decoration: …; font-weight: …; font-style: …; text-align: …"` (the alignment a block's paragraph style), `<a href>` (a `LinkAnnotation.Url` with `linkStyles` and the listener, no look of its own), `<annotation key="value">` (string annotations), `<br>`, and `<p>`, `<div>`, `<ul>`/`<li>` (a "• " bullet), `<blockquote>`, `<pre>` each on lines of their own; entities; white space collapsed as HTML does (but in `<pre>`). Other tags are left out, their text kept; comments go.
+doc	html	AnnotatedString	from_html_with	Styled text from HTML (Compose's AnnotatedString.fromHtml, the tags Android's Html knows in its compact mode): `<b>`/`<strong>`, `<i>`/`<em>`/`<cite>`/`<dfn>`, `<u>`, `<s>`/`<del>`, `<sup>`/`<sub>`, `<big>`/`<small>`, `<tt>`/`<code>` (monospace), `<h1>`–`<h6>`, `<font color face>`, `style="color: …; background-color: …; text-decoration: …; font-weight: …; font-style: …; text-align: …"` (the alignment a block's paragraph style), `<a href>` (a `LinkAnnotation.Url` with `linkStyles` and the listener, no look of its own), `<annotation key="value">` (string annotations), `<br>`, `<p>`, `<div>`, `<blockquote>`, `<pre>` each on lines of their own, and `<ul>`/`<li>` bullet lists (each item a paragraph with the default `Bullet`, indented by `Bullet.DefaultIndentation` for each `<ul>` around it; a nested list goes inside its item's `<li>`); entities; white space collapsed as HTML does (but in `<pre>`). Other tags are left out, their text kept; comments go.
+doc	line_break::patterns	PatternHyphenator	from_hyb	From a minikin `.hyb` file (what Android's `/system/usr/hyphen-data/hyph-*.hyb` are; AOSP's `mkHybFile.py` makes them from TeX patterns).
+doc	line_break::patterns	PatternHyphenator	from_libhyphen	From a libhyphen dictionary (`hyph_*.dic`, LibreOffice's and Hunspell's: its encoding on the first line, UTF-8 or ISO 8859-1; `LEFTHYPHENMIN` and the other directives, which minikin doesn't read, left out; both levels of a `NEXTLEVEL` dictionary taken; libhyphen's non-standard patterns, `c1k/k=k,1,1`, which minikin can't do, left out).
 doc	font::family	GenericFontFamily	from_name	The one of a CSS name.
 doc	intl	LocaleList	from_tags	The locales of comma separated language tags (Compose's LocaleList(languageTags)).
+doc	line_break::patterns	PatternHyphenator	from_tex	From TeX patterns as hyph-utf8 gives them (`hyph-*.pat.txt`: patterns such as `.ach4` or `a1b`, white space between them, `%` comments), the words it hyphenates otherwise (`hyph-*.hyp.txt`: `as-so-ciate`; made patterns as `mkHybFile.py` makes them), and their alphabet (`hyph-*.chr.txt`: a line per letter, its lower case form first, then the forms that map to it; None: the patterns' letters, their other cases mapped to them).
 doc	editing_buffer	EditingBuffer	from_text	Plain `text` with `selection`.
 doc	input	TextFieldValue	from_text	Plain text, its selection and composition.
 doc	font::family	FontFamily	from_typeface	A typeface's (Compose's FontFamily(typeface)).
@@ -328,6 +349,7 @@ doc	shape::harfrust	HarfrustBackend	has_char	Whether a font has a glyph for `c`.
 doc	editing_buffer	EditingBuffer	has_composition	Whether something is being composed.
 doc	annotated_string	AnnotatedString	has_equal_annotations	Whether the two have the same annotations (their texts aside).
 doc	annotated_string	AnnotatedString	has_link_annotations	Whether any link meets `start .. end`.
+doc	line_break::patterns	PatternHyphenator	has_patterns	Whether it has patterns (else it breaks after hyphens and soft hyphens only).
 doc	text_style	TextStyle	has_same_draw_affecting_attributes	Whether the two paint alike (Compose's hasSameDrawAffectingAttributes).
 doc	span_style	SpanStyle	has_same_layout_affecting_attributes	Whether the two lay text out alike (Compose's hasSameLayoutAffectingAttributes): all but what only paints.
 doc	text_style	TextStyle	has_same_layout_affecting_attributes	Whether the two lay text out alike (Compose's hasSameLayoutAffectingAttributes): the same paragraph settings and span attributes but for what only paints.
@@ -342,7 +364,8 @@ doc	paragraph	Paragraph	height	Its height: its lines' (and the padding a line he
 doc	bidi	BidiLine	horizontal	Where a caret at `offset` goes, px from the left edge of the line's runs laid side by side (its trailing whitespace included: on the right in a left-to-right paragraph, on the left in a right-to-left one), as Android's getPrimaryHorizontal (`primary`: where text of the paragraph's direction would be inserted) and getSecondaryHorizontal (where text of the other direction would). `width` measures a piece of one run as it is laid out (`run.range.start .. offset`, or a whole run; tabs reaching their stops).
 param	width	measures a piece of one run as it is laid out (`run.range.start .. offset`, or a whole run; tabs reaching their stops)
 doc	line_break::hyphenation		hyphenate	The points inside `word` where it may break, byte offsets (between 0 and its length, on character boundaries) with what breaking there does; `DontBreak` points are left out or ignored.
-doc	line_break::hyphenation		hyphenator	The hyphenator installed on this thread.
+doc	line_break::patterns	PatternHyphenator	hyphenate_word	What breaking `word` before each of its characters does (minikin's Hyphenator::hyphenate): the patterns' points if every letter is in their alphabet (and the word is long enough for the minimums and short enough for minikin), else breaks after its hyphens and soft hyphens; the first character is never a point.
+doc	line_break::hyphenation		hyphenator	The hyphenator of this thread: the one installed, else the system's map.
 doc	line_break	LineWidths	indented	`width` less a first-line indent for the first line and a rest-line indent for the others (Compose's TextIndent, px).
 param	width	less a first-line indent for the first line and a rest-line indent for the others (Compose's TextIndent, px)
 doc	multi_paragraph	MultiParagraphIntrinsics	info_list	Its pieces, measured.
@@ -421,6 +444,7 @@ doc	link	LinkAnnotation	link_interaction_listener	Who is told of clicks.
 doc	font::collection		load_font_file	The bytes of a font file, mapped into memory (as fontique maps the system's): None if it can't be read. Any thread may call it.
 doc	bidi		locale_is_rtl	Whether `locale`'s script is written right to left (ICU's ULocale.isRightToLeft, what Android's TextUtils.getLayoutDirectionFromLocale asks): by its script subtag, else by the script its language is likely written in (`ar`, `fa`, `he`, `ur`… right to left; `pa-PK`, `az-IR`, `uz-AF` in Arabic letters too).
 doc	bidi	BidiLine	logical_runs	Its runs in logical order.
+doc	line_break::hyphenator_map	HyphenatorMap	lookup	The hyphenator of `locale` (minikin's HyphenatorMap::lookup).
 doc	line_break::opportunities	BreakOpportunity	mandatory	A line must end here: after a line feed, carriage return (with its line feed), next line, line or paragraph separator, vertical tab or form feed (UAX #14's BK, CR, LF and NL classes).
 doc	annotated_string	AnnotatedString	map_annotations	The same text, each annotation replaced by what `transform` makes of it (Compose's mapAnnotations).
 doc	annotated_string	AnnotatedStringBuilder	map_annotations	Each annotation replaced by what `transform` makes of it (its end now if still pushed).
@@ -455,6 +479,8 @@ doc	line_break		min_intrinsic_width	The narrowest a paragraph can be laid out wi
 doc	multi_paragraph	MultiParagraphIntrinsics	min_intrinsic_width	The widest piece's min intrinsic width.
 doc	paragraph	Paragraph	min_intrinsic_width	The narrowest it can be without breaking inside a piece between line break opportunities.
 doc	paragraph::intrinsics	ParagraphIntrinsics	min_intrinsic_width	The narrowest it can be laid out without breaking inside its pieces (Compose's minIntrinsicWidth, Android's LayoutIntrinsics): of the ten longest stretches between line break opportunities (by UTF-16 length, as Java's strings count), the widest as laid out on its own — its trailing whitespace and first line indent included.
+doc	line_break::patterns	PatternHyphenator	min_prefix	The fewest characters a hyphenated word keeps before its first point.
+doc	line_break::patterns	PatternHyphenator	min_suffix	The fewest characters a hyphenated word keeps after its last point.
 doc	bidi		mirrored_char	The character `c` is drawn as in right-to-left text (Unicode's Bidi_Mirroring_Glyph: `)` for `(`, `»` for `«`), if it has one. Shapers mirror right-to-left runs themselves (HarfBuzz's `rtlm`); this is for what draws characters without one.
 doc	annotated_string	Range	moved	The same item and tag on another range.
 doc	style	BaselineShift	multiplier	Its share of the ascent (Compose's multiplier).
@@ -482,6 +508,7 @@ doc	visual_transformation	OffsetMapping	of	One of the app's own (Kotlin's `objec
 doc	visual_transformation	VisualTransformation	of	One of the app's own (Kotlin's `object : VisualTransformation { … }`).
 doc	font::collection	FontCollection	of_directory	A collection of only the font files in `dir` (`.ttf`, `.otf`, `.ttc`, `.otc`, registered in their names' order; what can't be read is left out), every generic family its first family until set otherwise: text set in the same fonts on every system, as fontconfig narrowed to a directory sets it on Linux — but on Apple's systems and Windows too, whose font services no configuration narrows.
 doc	font::collection	FontCollection	of_environment	The collection a thread's text is set in unless told otherwise: the system's, or — `KOMPOZ_FONTS` naming a directory — only its fonts, its generic families as `KOMPOZ_FONT_FAMILIES` names them (`sans-serif=Noto Sans;monospace=Noto Sans Mono`: the families of each, in order, comma-separated).
+doc	line_break::patterns	HyphenationLocale	of_language	The one a language (a BCP 47 tag's language subtag) is.
 doc	multi_paragraph	MultiParagraph	of_text	`annotatedString` measured and laid out at once (Compose's MultiParagraph(annotatedString, style, constraints, density, fontFamilyResolver, placeholders, maxLines, overflow)).
 param	annotatedString	measured and laid out at once (Compose's MultiParagraph(annotatedString, style, constraints, density, fontFamilyResolver, placeholders, maxLines, overflow))
 doc	paragraph	Paragraph	of_text	`text` in `style` with `spanStyles` and `placeholders`, measured and laid out at once (Compose's Paragraph(text, style, constraints, density, fontFamilyResolver, spanStyles, placeholders, maxLines, overflow)); see `Paragraph.new`.
@@ -507,6 +534,7 @@ doc	paragraph::intrinsics	ParagraphIntrinsics	placeholders	Its placeholders.
 doc	font::platform		platform_font	The platform font of `style`.
 doc	font::platform		platform_glyphs	The platform's text engine.
 doc	font::platform		platform_style	The style of a platform font; none for a font of the app's.
+doc	line_break::patterns	PatternHyphenator	points	The points of `word` (byte offsets) and their types: `hyphenateWord`'s, `DontBreak`s left out.
 doc	annotated_string	AnnotatedStringBuilder	pop	Ends the style or annotation pushed last, here. Nothing pushed panics (as Compose's).
 doc	annotated_string	AnnotatedStringBuilder	pop_to	Ends the one pushed as `index` and all pushed after it (Compose's pop(index)); an index not pushed panics.
 doc	bidi	BidiLine	position	Where a caret at `offset` goes when it takes the trailing edge of the character before `offset` (`trailing`) or the leading edge of the one at it (Android's TextLine.measure(offset, trailing)), px from the left edge of the line's runs laid side by side; `width` as `horizontal`'s.
@@ -521,6 +549,7 @@ doc	word_boundary	WordSegmentFinder	previous_start_boundary	The start of a segme
 doc	bidi	BidiLine	primary_is_trailing_previous	Whether the primary caret at `offset` sits at the trailing edge of the character before it rather than the leading edge of the one at it (Android's Layout.primaryIsTrailingPrevious): when the level before `offset` (the paragraph's at the line's start) is lower than the level at it (the paragraph's at its end).
 doc	word_boundary	WordIterator	punctuation_beginning	The start of the run of punctuation `offset` is in (Compose's getPunctuationBeginning).
 doc	word_boundary	WordIterator	punctuation_end	The end of the run of punctuation `offset` is in (Compose's getPunctuationEnd).
+doc	annotated_string	AnnotatedStringBuilder	push_bullet	A bullet on what is appended until it is popped (Compose's pushBullet): it shows where that starts a paragraph leaving room for it (see `withBulletList`).
 doc	annotated_string	AnnotatedStringBuilder	push_link	A link on what is appended until it is popped.
 doc	annotated_string	AnnotatedStringBuilder	push_string_annotation	A string annotation on what is appended until it is popped.
 doc	annotated_string	AnnotatedStringBuilder	push_style	A span or paragraph style on what is appended until it is popped; its index (for `popTo`).
@@ -565,7 +594,7 @@ doc	editing_buffer	EditingBuffer	set_cursor	Collapses the selection to a caret a
 doc	font::collection	FontCollection	set_emoji_families	The families emoji are shown in, in order (fontique's emoji generic family).
 doc	font::collection	FontCollection	set_fallback_families	The families that fill in characters of `script` (an ISO 15924 code) a font lacks, for text in `locale` (None: any language), in order (replacing the system's).
 doc	font::collection	FontCollection	set_generic_families	The families a generic family is, by name, in order (replacing the system's: what a collection of registered fonts says its sans-serif is). The default family is sans-serif's.
-doc	line_break::hyphenation		set_hyphenator	Installs the hyphenator the paragraph engine hyphenates `Hyphens.Auto` text with on this thread (as Android's Hyphenator.init installs the system's patterns; KompozR ships none, so there is none until one is installed: `Hyphens.Auto` then hyphenates nothing). None removes it.
+doc	line_break::hyphenation		set_hyphenator	Installs the hyphenator the paragraph engine hyphenates `Hyphens.Auto` text with on this thread, in place of the `HyphenatorMap.system` (the platform's patterns, as Android's Hyphenator.init installs the system's). None goes back to it.
 doc	font::platform		set_platform_glyphs	The platform's text engine from now on (none: what no font has is the fonts' missing glyph, as natively).
 doc	editing_buffer	EditingBuffer	set_selection	The selection from `start` to `end` (moved back to character boundaries). Panics if it is outside the text or reversed, as Compose's.
 doc	font::variation	FontVariation	setting	Any axis, by its four-letter name (Compose's FontVariation.Setting(name, value)).
@@ -586,6 +615,7 @@ doc	font::synthesis	FontSynthesis	synthesizes_style	Whether a face of style `act
 doc	font::synthesis	FontSynthesis	synthesizes_weight	Whether a face of weight `actual` is emboldened for `wanted`: allowed, and Compose's rule (a weight of 600 and up asked of a face lighter than 600) and minikin's (200 or more heavier than the face) both say so.
 doc	font::collection	FontCollection	system	A collection of the system's fonts (and any registered later).
 doc	font::resolver_impl	FontFamilyResolverImpl	system	The thread's resolver over the system's fonts (fontconfig's on Linux, through fontique; scanned when text is first resolved), or only `KOMPOZ_FONTS`' (`FontCollection.ofEnvironment`): what a host lays text out with unless told otherwise (Compose's `createFontFamilyResolver(context)`).
+doc	line_break::hyphenator_map	HyphenatorMap	system	The map `Hyphens.Auto` hyphenates with unless a thread installs another hyphenator (`setHyphenator`).
 doc	font::variation	FontVariationSetting	tag	The axis' tag as bytes.
 doc	font::feature	FontFeature	tag_str	The tag as text.
 doc	annotated_string	Range	tagged	Tagged.
@@ -636,7 +666,8 @@ doc	multi_paragraph	MultiParagraph	width	Its width: the max width it was laid ou
 doc	paragraph	Paragraph	width	Its width: the max width it was laid out in.
 doc	line_break		width_with_hyphens	How wide `text[range]` is with hyphen edits at its ends (the hyphen a hyphenated line ends with, shaped in the font at the cut). Only asked for where a `Hyphenator` broke a word; measures that never meet one may leave it, taking the text as it is.
 doc	annotated_string	AnnotatedStringBuilder	with_annotation	What `block` appends annotated with `tag`'s `annotation` (Compose's withAnnotation(tag, annotation)).
-doc	annotated_string	AnnotatedStringBuilder	with_capacity	Room for `capacity` bytes of text.
+doc	annotated_string	AnnotatedStringBuilder	with_bullet_list	A bullet list (Compose's withBulletList): what `block` appends in a paragraph indented by `indentation`, its items (`BulletScope.withBulletListItem`) drawn with `bullet` unless they give their own. A list inside another is indented by both lists' indentations (their units must be the same, or it panics as Compose's does).
+doc	annotated_string	BulletScope	with_bullet_list_item	A bullet list's item (Compose's withBulletListItem): what `block` appends, a paragraph of its own indented as its list says, drawn with `bullet` (None: its list's).
 doc	bidi	BidiParagraph	with_direction	`text` analysed as a paragraph going `direction`.
 doc	platform_style	PlatformTextStyle	with_emoji_support_match	Compose's PlatformTextStyle(emojiSupportMatch).
 doc	span_style	SpanStyle	with_foreground	The same painted by `foreground` (its color, brush and alpha fields set as it says).
@@ -650,6 +681,8 @@ doc	input	TextFieldValue	with_text	The same with plain `text` (its selection and
 doc	annotated_string	AnnotatedStringBuilder	with_tts_annotation	What `block` appends read as `annotation` says (Compose's withAnnotation(ttsAnnotation)).
 doc	annotated_string	AnnotatedStringBuilder	with_url_annotation	What `block` appends with a URL annotation (Compose's withAnnotation(urlAnnotation)).
 doc	font::font	Font	with_weight_and_style	The same for another weight and style (its axes as they were).
+doc	line_break::patterns	PatternHyphenator	without_patterns	No patterns: words broken after their hyphens and soft hyphens only (and Catalan's `l·l`), as minikin's hyphenators of Catalan and Polish and its hyphenator of languages it has no patterns for.
+doc	line_break::hyphenator_map	HyphenatorMap	without_platform_patterns	Android's table without the platform's patterns: only what is added has patterns.
 doc	word_boundary		word_boundary	The word around `offset` in `text` (Compose's getWordBoundary); see `WordIterator`.
 doc	word_boundary	WordIterator	word_boundary	The word at `offset` (Compose's Paragraph.getWordBoundary): its start and end, a collapsed range at `offset` in spaces.
 doc	segment		word_breaks	The word boundaries of `text` (UAX #29, with dictionaries and models for Thai, Lao, Khmer, Burmese and Chinese and Japanese words), tailored for `locale`: 0, each boundary, the length.
@@ -660,13 +693,15 @@ param	offset	itself where there is none (Compose's getWordStart): punctuation's 
 doc	segment		words	The segments between `text`'s word boundaries and what each is.
 type	annotated_string	AnnotatedString	Text with styles and annotations on its ranges (Compose's AnnotatedString): span styles, paragraph styles (each range a paragraph of its own; nested ones merge, partly overlapping ones panic), string annotations, text-to-speech and URL annotations, links. Offsets are UTF-8 bytes. Cheap to clone; equal by text and annotations (in their order).
 type	annotated_string	AnnotatedStringBuilder	Builds an `AnnotatedString` (Compose's AnnotatedString.Builder): text appended, styles and annotations added on ranges, or pushed on what is appended until popped (an annotation goes in when it is pushed, so an outer style comes before the ones inside it).
-type	annotated_string	Annotation	What an annotated string's range carries (Compose's AnnotatedString.Annotation): a span style, a paragraph style, a string annotation (a tag's item: a URL, an id), a text-to-speech or URL annotation, a link (boxed: its four link styles would make every annotation as big).
+type	annotated_string	Annotation	What an annotated string's range carries (Compose's AnnotatedString.Annotation): a span style, a paragraph style, a string annotation (a tag's item: a URL, an id), a text-to-speech or URL annotation, a link (boxed: its four link styles would make every annotation as big), a bullet drawn before the paragraph it starts (boxed too).
 type	annotated_string	BuilderAppend	What a builder appends (`AnnotatedString.Builder.append`): text, a character, or an annotated string with its annotations.
 type	annotated_string	BuilderStyle	A style a builder adds or pushes: a span style or a paragraph style.
+type	annotated_string	BulletScope	Where a bullet list's items are made (Compose's AnnotatedString.Builder.BulletScope): the builder, items appended through `withBulletListItem` (and lists nested, text appended, through the builder it derefs to).
 type	annotated_string	Range	An item on `start .. end` of a text (UTF-8 byte offsets), with a tag (a string annotation's; empty for the others) (Compose's AnnotatedString.Range).
 type	bidi	BidiLine	A line of a `BidiParagraph` in visual order: its levels after rule L1 and its runs left to right.
 type	bidi	BidiParagraph	A paragraph's bidi analysis (UAX #9 rules P2–I2: explicit embeddings, overrides and isolates, weak and neutral types, bracket pairs, implicit levels): its direction and the level of every byte of its text. Lines of it (`line`) are put in visual order. A paragraph is text up to and including a paragraph separator (`\\n`); Compose's paragraphs end there.
 type	bidi	BidiRun	A stretch of text at one embedding level: in logical order where a paragraph's level runs are asked for, in visual order (left to right on screen) in a `BidiLine`. A right-to-left run's characters are shown from its end to its start.
+type	bullet	Bullet	A bullet drawn before a paragraph (Compose's Bullet): a `shape` of `width` by `height` (sp or em; em of the paragraph's font size), `padding` between its end and the paragraph's text, painted with `brush` (None: as the text around it is) at `alpha` (NaN: the paint's own), filled or stroked as `drawStyle` says.\n\nBullets add no indentation: the paragraph must leave room for one and its padding (a `ParagraphStyle`'s `textIndent`, which the bullet list builders give); where it leaves too little, the room missing is added.
 type	draw	Glyph	A glyph placed: its id in the run's font, where its origin is (px, from the `TextDraw`'s baseline origin, y down), and the byte offset in the TextDraw's text of the cluster it is for.
 type	draw	GlyphColorKind	How a run's glyphs are drawn: outlines (filled or stroked in the text's paint), or the font's own colors — COLR v0 layers, COLR v1 paint graphs, bitmaps (CBDT, sbix) — which a paint doesn't tint.
 type	draw	GlyphRun	Glyphs of one font, in visual order (left to right on the screen): the font by its `FontId`, its variation coordinates (normalised, F2Dot14 bits, one per axis of the font's fvar), its size, what is faked, how it is stretched and slanted (the text's geometric transform), what colors its glyphs, how it moves.
@@ -722,7 +757,12 @@ type	line_break::hyphenation	EndHyphenEdit	What a line ending at a hyphenation p
 type	line_break::hyphenation	HyphenationType	What breaking a word at one of its points does (minikin's HyphenationType).
 type	line_break::hyphenation	Hyphenator	Finds where words may be hyphenated (minikin's Hyphenator): what `Hyphens.Auto` breaks words with. Line breaking asks it for each word (its leading opening punctuation and quotes and its trailing spaces and punctuation left out, as minikin's WordBreaker does; words in email addresses and URLs, and words over 45 characters, aren't hyphenated) and tries its points when the word doesn't fit.
 type	line_break::hyphenation	StartHyphenEdit	What a line starting at a hyphenation point gets at its start (minikin's StartHyphenEdit).
+type	line_break::hyphenator_map	HyphenatorMap	The hyphenation of each locale (minikin's HyphenatorMap): what the app added, then Android's table of languages and aliases with the platform's patterns; a locale is looked up by its tag from the most specific down to its language, then its script (`und-Deva`), and gets a hyphenator without patterns where none is found.
+type	line_break::hyphenator_map	SharedHyphenator	A hyphenator the map may share between threads.
 type	line_break::opportunities	BreakOpportunity	A place a line may, or must, break: before the character at `offset` (the text's length for its end).
+type	line_break::patterns	HyphenationLocale	Languages whose hyphenation minikin treats apart (minikin's HyphenationLocale): Catalan's `l·l` broken as `l-` `l`, a hard hyphen repeated on the next line in Polish, Slovenian and Portuguese.
+type	line_break::patterns	PatternError	Why pattern data couldn't be read.
+type	line_break::patterns	PatternHyphenator	One language's hyphenation (minikin's Hyphenator): its patterns (none for a language hyphenated by rules only, as Android's Catalan and Polish), the fewest letters a hyphenated word keeps before its first and after its last point (Android's per-language minimums), and its language's special cases.
 type	link	LinkAnnotation	A link on a stretch of text (Compose's LinkAnnotation): a URL, opened by the platform's uri handler unless a listener takes the click, or a tagged stretch whose listener is told. Neither has a look of its own unless its styles give one.
 type	link	LinkInteractionListener	What is called when a link is clicked (Compose's LinkInteractionListener): equal only to itself (a copy of it).
 type	link	TextLinkStyles	How a link looks (Compose's TextLinkStyles): always, and while it is focused, hovered or pressed (each merged over the ones before it).
@@ -735,7 +775,7 @@ type	multi_paragraph	ParagraphIntrinsicInfo	A piece of the text measured in its 
 type	paragraph	Paragraph	A paragraph laid out in a width (Compose's Paragraph, Android's AndroidParagraph): its intrinsics laid out in `constraints.maxWidth` (its width, whatever its lines' are), at most `maxLines` lines, what doesn't fit cut as `overflow` says. Immutable; its draw list is built when first drawn and kept.
 type	paragraph::intrinsics	ParagraphIntrinsics	A paragraph's text measured once (Compose's ParagraphIntrinsics): its text, style (its defaults resolved, as TextMeasurer and MultiParagraph give it), span styles and other annotations, placeholders, the density and the resolver its faces come from; its text shaped and its intrinsic widths. A `Paragraph` lays it out in a width; many may share one.
 type	paragraph::paint	TextPaint	What a run of text, or its decoration, is painted with: a color, or a brush spread over `area` at `alpha` (NaN: the brush's own).
-type	paragraph::paint	TextPaintOp	A paint operation of laid out text, in its coordinates (the order is the drawing order): a span's background, a run's shadow (its text moved by the shadow's offset), a run of text, a decoration line (`thickness` px thick, its ends square at `from` and `to`).
+type	paragraph::paint	TextPaintOp	A paint operation of laid out text, in its coordinates (the order is the drawing order): a span's background, a run's shadow (its text moved by the shadow's offset), a run of text, a decoration line (`thickness` px thick, its ends square at `from` and `to`), a bullet (its shape's outline where it goes, filled or stroked; a brush of its own spread over the bullet).
 type	paragraph::paint	TextPaintStyle	What a draw call paints text with where the text's spans don't (Compose's Paragraph.paint parameters): its foreground (a color, a brush at an alpha; unspecified: the paragraph's own), a shadow, a decoration and a draw style (None: the paragraph's own).
 type	paragraph_style	ParagraphStyle	A style for paragraphs (Compose's ParagraphStyle): what is not given (unspecified, None) is the style's around it. In an AnnotatedString a paragraph style's range is a paragraph of its own (a line break before and after it); nested ones merge, the inner winning, and they may not partly overlap.
 type	placeholder	Placeholder	The room inline content takes in a text (Compose's Placeholder): its width and height in sp, or em of the text's font size there, and where it sits on its line.

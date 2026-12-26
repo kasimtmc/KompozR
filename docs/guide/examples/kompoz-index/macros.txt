@@ -1,6 +1,7 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 guide-examples/getting_started kompozable App - docs/guide/examples/rs/getting_started/app.rs
 guide-examples/hello_rust kompozable App - docs/guide/examples/rs/getting_started/app.rs
@@ -25,6 +26,8 @@ guide-examples/state kompozable Counter - docs/guide/examples/rs/state/counter.r
 guide-examples/tools kompozable CountsPreview r docs/guide/examples/rs/tools/preview.rs
 guide-examples/platform kompozable DrawnWith - docs/guide/examples/rs/platform/gpu_backend.rs
 guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
+guide-examples/platform kompozable FileRow r docs/guide/examples/rs/platform/file_types.rs
+guide-examples/resources kompozable FileRow rrr docs/guide/examples/rs/resources/dates.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs
@@ -37,6 +40,7 @@ guide-examples/layout kompozable KioskScrolling r docs/guide/examples/rs/layout/
 guide-examples/layout lambdas KioskScrolling 1/0:content:F0 docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/testing kompozable Likes - docs/guide/examples/rs/testing/likes.rs
 guide-examples/platform kompozable LockedNote r docs/guide/examples/rs/platform/authentication.rs
+guide-examples/platform kompozable LogViewer r docs/guide/examples/rs/platform/text_viewer.rs
 guide-examples/tools kompozable ManyBadgePreview - docs/guide/examples/rs/tools/preview.rs
 guide-examples/platform kompozable Messenger r docs/guide/examples/rs/platform/windows.rs
 guide-examples/platform kompozable MpvScreen r docs/guide/examples/rs/platform/mpv.rs
@@ -47,10 +51,12 @@ guide-examples/platform kompozable OpenNote - docs/guide/examples/rs/platform/fi
 guide-examples/platform kompozable OpenedFiles - docs/guide/examples/rs/platform/single_instance.rs
 guide-examples/state kompozable Order - docs/guide/examples/rs/state/hoisting.rs
 guide-examples/platform kompozable Pairing r docs/guide/examples/rs/platform/qr.rs
+guide-examples/platform kompozable PdfPages r docs/guide/examples/rs/platform/pdf_pages.rs
 guide-examples/platform kompozable PhotoButton - docs/guide/examples/rs/platform/permissions.rs
 guide-examples/layout kompozable PhotoStrip r docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/layout kompozable ProfileRow rr docs/guide/examples/rs/layout/profile.rs
 guide-examples/charts kompozable SalesChart d docs/guide/examples/rs/charts/sales.rs
+guide-examples/platform kompozable SettingsScreen r docs/guide/examples/rs/platform/datastore.rs
 guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/clipboard.rs
 guide-examples/getting_started kompozable Shelf - docs/guide/examples/rs/getting_started/names.rs
 guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs

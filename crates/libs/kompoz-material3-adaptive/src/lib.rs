@@ -26,8 +26,8 @@ pub mod window_core;
 pub use posture::{HingeInfo, Posture, PostureHingeBounds};
 #[allow(deprecated)]
 pub use window_adaptive_info::{
-    WindowAdaptiveInfo, current_window_adaptive_info, current_window_adaptive_info_v2, current_window_dp_size,
-    current_window_size,
+    WindowAdaptiveInfo, collect_folding_features_as_state, current_window_adaptive_info,
+    current_window_adaptive_info_v2, current_window_dp_size, current_window_size,
 };
 #[allow(deprecated)]
 pub use window_core::{WindowHeightSizeClass, WindowWidthSizeClass};
@@ -43,7 +43,7 @@ pub mod prelude {
     pub use crate::window_core::{WindowSizeClass, WindowSizeClassSelectors};
     #[allow(deprecated)]
     pub use crate::{
-        HingeInfo, Posture, PostureHingeBounds, WindowAdaptiveInfo, current_window_adaptive_info,
-        current_window_adaptive_info_v2, current_window_dp_size, current_window_size,
+        HingeInfo, Posture, PostureHingeBounds, WindowAdaptiveInfo, collect_folding_features_as_state,
+        current_window_adaptive_info, current_window_adaptive_info_v2, current_window_dp_size, current_window_size,
     };
 }

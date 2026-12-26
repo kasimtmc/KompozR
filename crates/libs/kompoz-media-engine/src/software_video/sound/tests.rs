@@ -494,7 +494,6 @@ fn long_silences_are_skipped() {
 /// (stage 18) FLAC with none of its metadata kept (Windows' FLAC source gives a type of rate, channels and bits per
 /// sample alone): a STREAMINFO made of those decodes a file's frames to the very samples its own STREAMINFO does,
 /// at 16 and 24 bits.
-#[cfg(feature = "flac")]
 #[test]
 fn flac_without_its_metadata_decodes_as_with_it() {
     use super::{SoundCodec, flac_config};
@@ -528,7 +527,6 @@ fn flac_without_its_metadata_decodes_as_with_it() {
 /// its metadata first, in pieces of its own size) decode, made of only the rate, channels and bits, to the very
 /// samples the file's frames decode to one by one; the file's own STREAMINFO is read as it comes. After a reset (a
 /// seek) the bytes from a frame on decode as from the start.
-#[cfg(feature = "flac")]
 #[test]
 fn a_flac_streams_bytes_decode_as_its_frames() {
     use super::{SoundCodec, flac_config};
@@ -586,7 +584,6 @@ fn a_flac_streams_bytes_decode_as_its_frames() {
 /// one by one — the Info frame to nothing, every Layer III frame with the reservoir of those before it — at
 /// MPEG-1's and MPEG-2's rates, and Layer II. After a reset (a seek) the bytes from a frame on decode as the frames
 /// from there do after one.
-#[cfg(feature = "mp3")]
 #[test]
 fn mpeg_audios_bytes_decode_as_its_frames() {
     use crate::software_video::{CodedSource, SourceNext};

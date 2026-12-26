@@ -86,7 +86,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
                     c"(Ldev/kompozr/KompozView;Landroid/content/res/AssetManager;[B[B[B[B)V",
                     native_create as *mut c_void,
                 ),
-                native(c"nativeConfiguration", c"([F[B[B)V", native_configuration as *mut c_void),
+                native(c"nativeConfiguration", c"([F[B[BI)V", native_configuration as *mut c_void),
                 native(c"nativeLifecycle", c"(I)V", native_lifecycle as *mut c_void),
                 native(c"nativeSaveState", c"()[B", native_save_state as *mut c_void),
                 native(c"nativeDestroy", c"(Z)V", native_destroy as *mut c_void),
@@ -100,6 +100,7 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
                 native(c"nativeMotion", c"([I[I[I[F[F[F[J[FJ)V", native_motion as *mut c_void),
                 native(c"nativeKey", c"(IZII[BJ)Z", native_key as *mut c_void),
                 native(c"nativeDevices", c"([I[F)V", native_devices as *mut c_void),
+                native(c"nativeWindowLayout", c"([I)V", native_window_layout as *mut c_void),
                 native(c"nativeImeEdit", c"(I[I[B[B[I)V", native_ime_edit as *mut c_void),
                 native(c"nativeImeAction", c"(II)V", native_ime_action as *mut c_void),
                 native(c"nativeImeContent", c"(I[B[B[B)Z", native_ime_content as *mut c_void),
@@ -150,14 +151,15 @@ extern "system" fn native_create(
     })
 }
 
-/// `nativeConfiguration(values, languages, timeZone)`: the display's and the system's configuration, as it starts
-/// and as it changes.
+/// `nativeConfiguration(values, languages, timeZone, hourFormat)`: the display's and the system's configuration, as
+/// it starts and as it changes.
 extern "system" fn native_configuration(
     raw: *mut JNIEnv,
     activity: JObject,
     values: JObject,
     languages: JObject,
     time_zone: JObject,
+    hour_format: jint,
 ) {
     guard("nativeConfiguration", (), || {
         // SAFETY: a native method's env.
@@ -166,6 +168,7 @@ extern "system" fn native_configuration(
             &env.floats(values),
             &env.utf8(languages).unwrap_or_default(),
             &env.utf8(time_zone).unwrap_or_default(),
+            hour_format,
         );
         with_activity(&env, activity, |app| app.configure(configuration));
     })
@@ -304,6 +307,17 @@ extern "system" fn native_devices(raw: *mut JNIEnv, view: JObject, media: JObjec
         let env = unsafe { env(raw) };
         let (media, configuration) = (env.ints(media), env.floats(configuration));
         with_view(&env, view, |app| app.devices(&media, &configuration));
+    })
+}
+
+/// `nativeWindowLayout(layout)`: KompozWindowLayout's (the window's folding features, as the view is attached and
+/// as they change).
+extern "system" fn native_window_layout(raw: *mut JNIEnv, view: JObject, layout: JObject) {
+    guard("nativeWindowLayout", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        let layout = env.ints(layout);
+        with_view(&env, view, |app| app.window_layout(&layout));
     })
 }
 

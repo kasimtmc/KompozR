@@ -624,7 +624,9 @@ dependencies = [
  "kompoz-coil",
  "kompoz-colorpicker",
  "kompoz-coroutines",
+ "kompoz-datastore",
  "kompoz-datatable",
+ "kompoz-file-icons",
  "kompoz-filekit",
  "kompoz-fluent",
  "kompoz-folder-watch",
@@ -647,6 +649,14 @@ dependencies = [
  "kompoz-material3-adaptive-navigation-suite",
  "kompoz-material3-ripple",
  "kompoz-media",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-control",
  "kompoz-media-dash",
  "kompoz-media-effect",
@@ -657,12 +667,14 @@ dependencies = [
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
  "kompoz-media-transformer",
+ "kompoz-mime",
  "kompoz-motion",
  "kompoz-mpv",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
  "kompoz-notifications",
+ "kompoz-pdf",
  "kompoz-pip",
  "kompoz-placeholder",
  "kompoz-platform",
@@ -683,6 +695,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-text",
+ "kompoz-textviewer",
  "kompoz-tray",
  "kompoz-ui",
  "kompoz-unstyled",
@@ -858,6 +871,19 @@ name = "kompoz-cpus"
 version = "0.4.0"
 
 [[package]]
+name = "kompoz-datastore"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test-runner",
+ "kompoz-web",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "kompoz-datatable"
 version = "0.4.0"
 dependencies = [
@@ -872,12 +898,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-file-icons"
+version = "0.4.0"
+dependencies = [
+ "kompoz-material-icons-core",
+ "kompoz-material-icons-extended",
+ "kompoz-mime",
+ "kompoz-runtime",
+]
+
+[[package]]
 name = "kompoz-filekit"
 version = "0.4.0"
 dependencies = [
  "block2",
  "kompoz-coroutines",
  "kompoz-foundation",
+ "kompoz-mime",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -1225,6 +1262,14 @@ dependencies = [
  "kompoz-coroutines",
  "kompoz-gpu",
  "kompoz-graphics",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-dash",
  "kompoz-media-engine",
  "kompoz-media-hls",
@@ -1246,6 +1291,76 @@ dependencies = [
  "windows",
  "windows-core",
  "windows-numerics",
+]
+
+[[package]]
+name = "kompoz-media-codec"
+version = "0.4.0"
+dependencies = [
+ "kompoz-cpus",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-thread",
+ "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-av1"
+version = "0.4.0"
+dependencies = [
+ "kompoz-av1",
+ "kompoz-media-codec",
+ "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-flac"
+version = "0.4.0"
+dependencies = [
+ "kompoz-flac",
+ "kompoz-media-codec",
+]
+
+[[package]]
+name = "kompoz-media-codec-mp3"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-mp3",
+]
+
+[[package]]
+name = "kompoz-media-codec-opus"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-opus",
+]
+
+[[package]]
+name = "kompoz-media-codec-theora"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-theora",
+ "kompoz-video",
+]
+
+[[package]]
+name = "kompoz-media-codec-vorbis"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-vorbis",
+]
+
+[[package]]
+name = "kompoz-media-codec-vpx"
+version = "0.4.0"
+dependencies = [
+ "kompoz-media-codec",
+ "kompoz-video",
+ "kompoz-vpx",
 ]
 
 [[package]]
@@ -1289,22 +1404,22 @@ dependencies = [
 name = "kompoz-media-engine"
 version = "0.4.0"
 dependencies = [
- "kompoz-av1",
  "kompoz-coroutines",
- "kompoz-cpus",
  "kompoz-filekit",
  "kompoz-flac",
  "kompoz-graphics",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-engine",
- "kompoz-mp3",
- "kompoz-opus",
  "kompoz-runtime",
  "kompoz-test-runner",
- "kompoz-theora",
- "kompoz-thread",
  "kompoz-video",
- "kompoz-vorbis",
- "kompoz-vpx",
  "parking_lot",
 ]
 
@@ -1394,6 +1509,10 @@ dependencies = [
  "kompoz-ui",
  "kompoz-video",
 ]
+
+[[package]]
+name = "kompoz-mime"
+version = "0.4.0"
 
 [[package]]
 name = "kompoz-motion"
@@ -1498,6 +1617,20 @@ dependencies = [
 [[package]]
 name = "kompoz-opus"
 version = "0.4.0"
+
+[[package]]
+name = "kompoz-pdf"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-ui",
+]
 
 [[package]]
 name = "kompoz-pip"
@@ -1841,9 +1974,25 @@ dependencies = [
  "kompoz-coroutines",
  "kompoz-graphics",
  "kompoz-runtime",
+ "objc2-core-foundation",
  "read-fonts 0.47.0",
  "skrifa",
  "unicode-bidi",
+]
+
+[[package]]
+name = "kompoz-textviewer"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-text",
+ "kompoz-ui",
 ]
 
 [[package]]
@@ -1878,6 +2027,9 @@ dependencies = [
 name = "kompoz-ui"
 version = "0.4.0"
 dependencies = [
+ "icu_decimal",
+ "icu_locale_core",
+ "icu_plurals",
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
@@ -1927,11 +2079,13 @@ dependencies = [
  "kompoz-av1",
  "kompoz-gpu",
  "kompoz-graphics",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vpx",
  "kompoz-runtime",
  "kompoz-test-runner",
  "kompoz-theora",
  "kompoz-ui",
- "kompoz-video",
  "kompoz-vpx",
  "kompoz-web",
 ]
@@ -1975,6 +2129,14 @@ name = "kompoz-web-decoder"
 version = "0.4.0"
 dependencies = [
  "kompoz-media",
+ "kompoz-media-codec",
+ "kompoz-media-codec-av1",
+ "kompoz-media-codec-flac",
+ "kompoz-media-codec-mp3",
+ "kompoz-media-codec-opus",
+ "kompoz-media-codec-theora",
+ "kompoz-media-codec-vorbis",
+ "kompoz-media-codec-vpx",
  "kompoz-media-engine",
  "kompoz-thread",
 ]

@@ -4,6 +4,9 @@ kompoz-kotlin-index 1.2
 crate	kompoz_secrets
 item	InvalidKey	InvalidKey	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
 param	0	0	String	none		0
+item	LegacyServiceMigration	new	Function	android	LegacyServiceMigration		None	LegacyServiceMigration	
+param	inner	inner	Arc<dyn SecretBackend>	none		0
+param	legacy	legacy	Option<String>	none		0
 item	Locked	Locked	Variant		SecretStoreError		None	SecretStoreError	REACHABLE
 item	MAX_SIZE	MAX_SIZE	Value	windows			None	usize	
 item	MemorySecretBackend	new	Function		MemorySecretBackend		None	MemorySecretBackend	REACHABLE
@@ -90,11 +93,13 @@ deref	AndroidKeystore	SecretBackend
 deref	CredentialManager	SecretBackend
 deref	Failing	SecretBackend
 deref	Keychain	SecretBackend
+deref	LegacyServiceMigration	SecretBackend
 deref	MemorySecretBackend	SecretBackend
 deref	SecretService	SecretBackend
 thread-safe	SecretBackend
 package	CredentialManager
 package	Keychain
+package	LegacyServiceMigration
 package	MAX_SIZE
 package	MemorySecretBackend
 package	SCHEMA

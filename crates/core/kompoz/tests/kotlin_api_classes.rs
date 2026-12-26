@@ -1,6 +1,7 @@
 //! (stage 16 K4) `x::class` of a value held as an API interface (Shape, Painter, a Modifier.Node's node interface,
 //! Indication, NavKey, Easing), run as Kotlin runs it: the object's own class — the API's class's name, a user's
-//! class's Kotlin names —, two classes equal by the object's class, `is` as before.
+//! class's Kotlin names —, two classes equal by the object's class, `is` as before; (stage 20) an API class Kotlin
+//! names otherwise than Rust by the name its library's index fragment says.
 
 #![allow(non_snake_case, non_upper_case_globals)]
 
@@ -32,6 +33,14 @@ kompoz! {
     fun shapeQualifiedName(): String {
         val rounded: Shape = RoundedCornerShape(4.dp)
         return "${rounded::class.qualifiedName}"
+    }
+
+    // (stage 20) API classes Kotlin names otherwise than Rust: the names each library's index fragment carries
+    fun renamedClasses(): String {
+        val builder: Any = ImageVector.Builder("x", 1.dp, 1.dp, 1f, 1f)
+        val trim = LineHeightStyle.Trim.Both
+        return "${builder::class.simpleName} ${builder::class.qualifiedName} ${trim::class.simpleName} " +
+            "${trim::class.qualifiedName}"
     }
 
     fun painters(): String {
@@ -104,6 +113,13 @@ fn shapes_tell_their_class() {
     assert_eq!(shape_qualified_name(), "dev.kompozr.graphics.RoundedCornerShape");
 }
 
+fn renamed_classes_have_kotlins_names() {
+    assert_eq!(
+        renamed_classes(),
+        "Builder dev.kompozr.graphics.ImageVector.Builder Trim dev.kompozr.text.LineHeightStyle.Trim"
+    );
+}
+
 fn painters_tell_their_class() {
     assert_eq!(painters(), "ColorPainter true");
 }
@@ -123,6 +139,7 @@ fn nav_keys_and_easings_tell_their_class() {
 fn main() {
     common::run(&[
         ("shapes_tell_their_class", shapes_tell_their_class),
+        ("renamed_classes_have_kotlins_names", renamed_classes_have_kotlins_names),
         ("painters_tell_their_class", painters_tell_their_class),
         ("modifier_nodes_tell_their_class", modifier_nodes_tell_their_class),
         ("indications_tell_their_class", indications_tell_their_class),

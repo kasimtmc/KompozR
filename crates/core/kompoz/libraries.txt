@@ -58,14 +58,26 @@ library scaling scaling kompoz_scaling
 library motion motion kompoz_motion
 library webview webview kompoz_webview
 library filekit filekit kompoz_filekit
+library mime mime kompoz_mime
+library file-icons file-icons kompoz_file_icons
+library textviewer textviewer kompoz_textviewer
+library pdf pdf kompoz_pdf
 library preview preview kompoz_preview
 library mpv mpv kompoz_mpv
 library video video kompoz_video
-library media media kompoz_media kompoz_media_engine kompoz_media_player kompoz_audio_player kompoz_media_effect kompoz_media_transformer
+library media media kompoz_media kompoz_media_engine kompoz_media_codec kompoz_media_player kompoz_audio_player kompoz_media_effect kompoz_media_transformer
+library media-codecs-av1 media-codecs-av1 kompoz_media_codec_av1
+library media-codecs-vpx media-codecs-vpx kompoz_media_codec_vpx
+library media-codecs-theora media-codecs-theora kompoz_media_codec_theora
+library media-codecs-opus media-codecs-opus kompoz_media_codec_opus
+library media-codecs-vorbis media-codecs-vorbis kompoz_media_codec_vorbis
+library media-codecs-flac media-codecs-flac kompoz_media_codec_flac
+library media-codecs-mp3 media-codecs-mp3 kompoz_media_codec_mp3
 library media-exoplayer media-exoplayer kompoz_media_exoplayer
 library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompoz_media_smoothstreaming
 library media-control media-control kompoz_media_control kompoz_media_session
 library secrets secrets kompoz_secrets
+library datastore datastore kompoz_datastore
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library authentication authentication kompoz_authentication
@@ -181,6 +193,12 @@ by-import Element
 by-import Input
 # (Nucleus's `MediaInfo`, the media engine's, and the UI's media query's: KompozR's host info; Compose has neither)
 by-import MediaInfo
+# (stage 20, the media-codecs unit: the codecs' contract's PCM layout, sound decoder and video decoder — what a codec
+# library gives the engine — beside the media engine's export's PCM format and video decoder and its own sound
+# decoder over the codec libraries; Compose has none: by `import dev.kompozr.media.codec.…` or the engine's)
+by-import PcmFormat
+by-import SoundDecoder
+by-import VideoDecoder
 # (Android's `android.app.WallpaperColors` is graphics' `material_color::wallpaper::WallpaperColors`, the value Material's
 # wallpaper color schemes read; the wallpaper-colors library's is its Linux watcher, `linux::WallpaperColors`. The prelude
 # has neither: by `import dev.kompozr.graphics.material_color.wallpaper.WallpaperColors` or the library's)

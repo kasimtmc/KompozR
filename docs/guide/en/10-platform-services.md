@@ -90,6 +90,12 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. A tray icon's `onAction` runs on Windows' double click, as Compose Desktop's does; `Tray(actionOnSingleClick = true)` makes it a single click there (a double click is then still one action, Enter on the icon too; the menu stays the right click's). On Linux a single click already is the action (the StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click, as KompozR's item doesn't say it is only a menu; the menu is the right click's) and on macOS clicks are single too, as Compose Desktop has them there (the left click opens the menu, the right click is the action; without a menu the left click is the action as well): the parameter changes nothing on either. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
 
+## The mouse's settings
+
+A double click, a drag's start and the text cursor's blink follow the system's settings, as its own apps do: the double tap's timeout (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, what `combinedClickable`'s `onDoubleClick` and `detectTapGestures`' `onDoubleTap` wait for) is the system's double click time, the touch slop its drag threshold. Windows reads `GetDoubleClickTime`, the drag rectangle and the caret's blink; macOS `NSEvent.doubleClickInterval`; Android its ViewConfiguration. On Linux each desktop's own place is read and followed as it changes: on KDE Plasma kdeglobals' `[KDE]` group (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, as Qt's KDE theme reads them, its defaults for a key not set), on GNOME and the GTK desktops GSettings' `org.gnome.desktop.peripherals.mouse` (`double-click`, `drag-threshold`) and `org.gnome.desktop.interface` (`cursor-blink`, `cursor-blink-time`) through the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` first, as GTK reads them. Where none says, the double click time is 400 ms, GTK's, GNOME's, Qt's and KDE's default (Compose for Desktop keeps Android's 300 ms whatever the system says). The web has no system value: Compose's 300 ms.
+
+Input events carry the window system's own time, as Compose's take an event's own (AWT's `MouseEvent.when`, Android's `eventTime`): on Linux the compositor's or the X server's. A touchpad's tap-to-click is held back by libinput (a tap's release is sent only once its tap-and-drag time is over, with the next tap's press right behind it); at the times the taps were made, a double tap is a double click.
+
 ## The app's identity
 
 Each app has an id, reverse DNS (`com.example.notes`): Wayland's `app_id`, X11's `WM_CLASS`, Windows' AppUserModelID (the taskbar's grouping, notifications), the macOS log's subsystem; and the packages' names: the desktop entry with its `StartupWMClass`, macOS's bundle id, Android's application id, Flatpak's. Write it once in the app's `Cargo.toml`:
@@ -222,7 +228,9 @@ are `kompoz-wallpaper-colors` (feature `wallpaper-colors`): Android's WallpaperM
 `:kompoz-wallpaper-colors`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
 Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
-`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` are its baseline. Picture-in-picture is `kompoz-pip`
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes (`dynamicLightColorScheme()`
+/ `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
+wallpaper's picture is missing or unreadable (the library logs that once per picture). Picture-in-picture is `kompoz-pip`
 (feature `pip`): Android's system window (its Gradle module `:kompoz-pip`), the desktops' small window with KompozR's
 controls and the browser's Document Picture-in-Picture; it enables kompoz-platform's `picture-in-picture` feature, so
 an app without it builds none of the desktops' picture-in-picture, and there `enterPictureInPictureMode` returns
@@ -896,6 +904,116 @@ pub fn TokenBox() {
 
 The web has no secret store: whatever a page keeps, any script of its origin reads, so `isSupported()` is false there and every call answers `Unavailable`; keep a web app's tokens in the server's session (an `HttpOnly` cookie). A Flatpak reaches the Secret Service with `--talk-name=org.freedesktop.secrets` in its manifest. A test sets a `MemorySecretBackend` (`setSecretBackend`) in place of the system's.
 
+## Settings and data: DataStore
+
+`kompoz-datastore` (the umbrella's feature `datastore`) is Jetpack DataStore: an app's small data kept in a file of its own (its settings, its state, a few structures), read as a flow and changed by transactions. Each change is a read-modify-write that runs alone: transactions wait for the ones before them, a transform gets the data as the last one left it, and what it gives is written atomically (a scratch file synced, then renamed over the file), off the UI thread on the coroutines' workers (`Dispatchers.IO`). A failed write leaves the data as it was. It is not a database: a store keeps one value, written whole each time; data that grows without bound or needs queries belongs elsewhere.
+
+**Preferences DataStore** keeps typed keys and their values, with no schema: `booleanPreferencesKey`, `intPreferencesKey`, `longPreferencesKey`, `floatPreferencesKey`, `doublePreferencesKey`, `stringPreferencesKey`, `stringSetPreferencesKey` and `byteArrayPreferencesKey` make the keys; `preferencesDataStore("settings")` is the app's store of `settings.preferences_pb`, the same store every time it is asked for (in any composable or thread). `data` is a `Flow<Preferences>`: the data now, then each new value written; `prefs[KEY]` reads a key (null when it has no value, or one of another type). `edit { it[KEY] = value }` changes them (`it -= KEY` removes one, `it.clear()` all) and gives the preferences once they are on the disk; a transform that changes nothing writes nothing. `updateData { … }` is the general form: the whole value in, the new one out, and the transform may suspend.
+
+In a composable, `data.collectAsState(initial)` is the pattern; DataStore has no composable API of its own, and needs none. The flow is the same each time `data` is read, so collecting it in the composable's body is right; a flow made from it there (`data.map { it[KEY] }`) is a new one at each recomposition, so `remember` it or read the key from the collected preferences, as below. For one value outside a composition, `data.first()` reads the data now.
+
+<!-- example: kr/platform/datastore.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.coroutines.launch
+import dev.kompozr.datastore.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferencesDataStore("settings")`.
+val DarkTheme = booleanPreferencesKey("dark_theme")
+val GridColumns = intPreferencesKey("grid_columns")
+
+@Kompozable
+fun SettingsScreen(settings: DataStore<Preferences>) {
+    val prefs by settings.data.collectAsState(emptyPreferences())
+    val scope = rememberCoroutineScope()
+    val dark = prefs[DarkTheme] ?: false
+    val columns = prefs[GridColumns] ?: 3
+    Column {
+        Button(onClick = { scope.launch { settings.edit { it[DarkTheme] = !dark } } }) {
+            Text(if (dark) "Dark theme: on" else "Dark theme: off")
+        }
+        Button(onClick = {
+            scope.launch { settings.edit { it[GridColumns] = (it[GridColumns] ?: 3) + 1 } }
+        }) { Text("$columns columns") }
+        Button(onClick = { scope.launch { settings.edit { it -= GridColumns } } }) { Text("Reset the columns") }
+    }
+}
+```
+
+<!-- example: rs/platform/datastore.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's settings in a Preferences DataStore: typed keys, the data collected as state, each change an edit (one
+// atomic transaction, written off the UI thread). The app's store is `preferences_data_store("settings")`.
+fn dark_theme() -> PreferencesKey<bool> {
+    boolean_preferences_key("dark_theme")
+}
+fn grid_columns() -> PreferencesKey<i32> {
+    int_preferences_key("grid_columns")
+}
+
+#[kompozable]
+pub fn SettingsScreen(settings: DataStore<Preferences>) {
+    let prefs = settings.data().collect_as_state(empty_preferences());
+    let scope = remember_coroutine_scope();
+    let dark = prefs.value().get(&dark_theme()).unwrap_or(false);
+    let columns = prefs.value().get(&grid_columns()).unwrap_or(3);
+    Column(
+        content = {
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        if let Err(e) = settings.try_edit(|p| p.set(&dark_theme(), !dark)).await {
+                            eprintln!("The setting wasn't saved: {e}");
+                        }
+                    });
+                },
+                content = { Text(if dark { "Dark theme: on" } else { "Dark theme: off" }) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        // (`edit` throws what `try_edit` gives as an error, as Kotlin's)
+                        settings
+                            .edit(|p| {
+                                let n = p.get(&grid_columns()).unwrap_or(3);
+                                p.set(&grid_columns(), n + 1);
+                            })
+                            .await;
+                    });
+                },
+                content = { Text(format!("{columns} columns")) },
+            );
+            Button(
+                on_click = {
+                    let settings = settings.clone();
+                    scope.launch({
+                        settings.edit(|p| *p -= &grid_columns()).await;
+                    });
+                },
+                content = { Text("Reset the columns") },
+            );
+        },
+    );
+}
+```
+
+**A typed DataStore** keeps one value of the app's own type: `DataStoreFactory.create(serializer, produceFile = { dataStoreFile("places.json") })`, or `dataStore("places.json", serializer)` for the app's singleton. Its `Serializer<T>` gives the value without a file (`defaultValue`) and reads and writes it (`readFrom`, `writeTo`). With the feature `datastore-serde`, `JsonSerializer` writes any serde type (`#[derive(Serialize, Deserialize)]`) as JSON; a field added later with `#[serde(default)]` reads the older files.
+
+Bytes a serializer can't read are a `CorruptionException`: the store's reads and writes fail with it (the flow throws it; a `catch { }` on the flow takes it), unless the store has a `ReplaceFileCorruptionHandler { emptyPreferences() }`, whose data replaces the file's. `DataMigration`s (`shouldMigrate`, `migrate`, `cleanUp`) run before the first read gives its data, in order, their result written once. A failure throws, as Kotlin's: `edit`, `updateData` and the flow throw `IOException`, `CorruptionException` or `IllegalStateException`, their object the `DataStoreError` (`Io`, `Corruption`, `IllegalState`); in Rust `try_edit` and `try_update_data` give it as a `Result` instead.
+
+**One store per file.** A second store active on a file makes its reads and writes fail (`IllegalStateException`, as DataStore's), so keep a store as a singleton: what `preferencesDataStore` and `dataStore` give. A store stays active until its last copy is dropped. **One process:** a store doesn't see another process's writes to its file (DataStore's `MultiProcessDataStoreFactory` isn't there); a desktop app that may be launched twice makes itself a single instance (`App::single_instance`, above).
+
+The files are in `dataStoreDirectory()`: on Android the app's `filesDir/datastore`, DataStore's own folder, so a file androidx DataStore wrote is read as it is and the other way round (the preferences file is DataStore's protocol buffer, byte for byte); on Linux `$XDG_CONFIG_HOME/<app id>/datastore` (`~/.config/…`), on Windows `%APPDATA%\<app id>\datastore`, on macOS `~/Library/Application Support/<app id>/datastore`; on the web the page's `localStorage` (kept per origin, a few megabytes in all). `dataStoreFile(name)` and `preferencesDataStoreFile(name)` give a file there.
+
 ## Haptics
 
 `LocalHapticFeedback` asks for the system's own feedback by its meaning, as in Compose. `LocalHapticEngine` goes further, as Apple's Core Haptics: `perform` gives ready-made effects (impacts from light to rigid, a selection, success, warning, error), and a `HapticPattern` is the app's own: taps (`HapticTransient`) and vibrations (`HapticContinuous`) with a time, an intensity (0 to 1) and a sharpness (from a dull thump, 0, to a crisp click, 1), and curves that move both over time. A pattern is checked as it is made; `HapticPattern::checked` gives what is wrong as an error, `HapticPattern(…)` throws it.
@@ -1083,7 +1201,11 @@ own sound plays through the same outputs. `MODE_STATIC`, `ByteBuffer` writes, ma
 there (see the limits).
 
 The output is the KompozR library `kompoz-audio` (the umbrella's `audio` feature, `kompoz::audio`; `media` builds on
-it). It needs no Android permission.
+it). It needs no Android permission. Its output on each platform is tested on a real stream
+(`crates/libs/kompoz-audio/tests/audio_device.rs`, skipped without an output unless `KOMPOZ_AUDIO_REQUIRED=1`); on an
+Android emulator `cargo xtask android audio-check --wav <file>` runs that test on AAudio and finds its tone in the
+emulator's sound, written to the file by QEMU's wav driver (`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<file>` set as the
+emulator starts, without `-noaudio`).
 
 ## QR codes and the camera
 
@@ -1466,6 +1588,217 @@ pub fn BackupTargets() {
 
 On Android these are StorageManager's volumes (a card or a USB drive's path needs all files access to be read by path), told again by its `StorageVolumeCallback` on Android 11 and later (the media broadcasts before). On Linux they are the mounts a file manager shows (GIO's rules: the root, what is mounted under `/media`, `/run/media`, `/mnt` and the home folder, removable media and network shares), followed through `/proc/self/mountinfo`; on Windows the drives with letters, followed by `WM_DEVICECHANGE`; on macOS NSFileManager's mounted volumes, followed by NSWorkspace's notifications. The web has none (`isAvailable()` is false). See [what KompozR doesn't do](../../limits.md).
 
+## Files' types and icons
+
+The `mime` library (crate kompoz-mime) is Android's `MimeTypeMap` and `URLConnection`'s guesses, the same table on every platform: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` is `"application/pdf"`, `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` and `MimeTypeMap.getFileExtensionFromUrl(url)` as Android's; `guessContentTypeFromName(name)` reads a name (its extension, `.tar.gz` and such, and names like `Makefile`, `Dockerfile` or `.bashrc`); `guessContentTypeFromBytes(bytes)` reads a file's first bytes — images, audio and video containers, PDF, ZIP and the formats made of one (an APK, a JAR, OpenDocument and Office files, EPUB), archives, executables, fonts, SQLite, and text (a script's `#!`, HTML, SVG, XML, JSON-free text) —; `guessContentTypeFromFile(path)` does both, a folder's type `MIME_TYPE_DIR` (`inode/directory`; Android's own `vnd.android.document/directory` is `ANDROID_MIME_TYPE_DIR`). FileKit's `PlatformFile.mimeType()` reads the same table.
+
+The `file-icons` library (crate kompoz-file-icons) turns a file into a `FileType` — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` or `Unknown` — by its MIME type (`FileType.ofMimeType`), its name (`ofFileName`, `ofExtension`), both (`FileType.of(name, mimeType, isDirectory)`) or its bytes (`ofFile(path)`), and gives its Material icon in each theme: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (each with the `icons-<theme>` feature of that theme; the extended set's icons, a document's, a book's and a plain file's the auto-mirrored ones).
+
+<!-- example: kr/platform/file_types.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.file.icons.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mime.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+@Kompozable
+fun FileRow(name: String) {
+    val type = FileType.ofFileName(name)
+    val mimeType = guessContentTypeFromName(name) ?: "unknown"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(type.outlinedIcon(), contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(name)
+            Text(mimeType, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/file_types.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+#[kompozable]
+pub fn FileRow(name: String) {
+    let file_type = FileType::of_file_name(&name);
+    let mime_type = kompoz::mime::guess_content_type_from_name(&name).unwrap_or("unknown");
+    Row(
+        vertical_alignment = Alignment::CenterVertically,
+        content = || {
+            VectorIcon(file_type.outlined_icon(), None);
+            Spacer(Modifier.width(8.dp()));
+            Column(
+                content = || {
+                    Text(name.clone());
+                    Text(mime_type, style = MaterialTheme::typography().body_small);
+                },
+            );
+        },
+    );
+}
+```
+
+## Viewing huge text files
+
+The `textviewer` library (crate kompoz-textviewer) shows a text or code file however big it is: `TextViewer(state)` with `rememberTextViewerState(path)` (or `rememberTextViewerState(document)` for a `TextDocument` of bytes in memory or of an app's own `TextDocumentSource`). The file is never read whole: its rows are found off the UI thread in pieces (shown as they come, `isLoading()` and `loadProgress()` saying how far), a row read when it is shown (a few blocks kept), a line longer than 4 KiB cut into rows of its own. The viewer has line numbers in a gutter that stays as the text scrolls sideways (`lineNumbers`), long lines wrapped or not (`softWrap`), selection and copy (`selectable`), a scrollbar on the desktops (`scrollbar`), a monospace style (`TextViewerDefaults.textStyle()`) and colors from the theme (`TextViewerDefaults.colors()`, a `TextViewerColors` of your own).
+
+Its syntax highlighting is simple and line by line (keywords, types, strings, comments, numbers, annotations; a block comment or a string going on to the next rows): `SyntaxLanguage` has Rust, Kotlin, Java, C, C++, C#, JavaScript, TypeScript, Python, Go, Swift, Dart, shell, Ruby, PHP, Lua, SQL, JSON, YAML, TOML, XML/HTML, CSS and makefiles, picked by the file's name (`SyntaxLanguage.forFileName`) or its first line (a `#!`); `state.setLanguage(…)` sets another, and a language of your own is a `SyntaxLanguage(name)` given its keywords, comments and strings. `state.search(query, ignoreCase)` finds every match off the UI thread (`matchCount()`, `matches()`; at most a million), marks them, scrolls to the first; `nextMatch()`, `previousMatch()`, `selectMatch(i)`, `scrollToLine(n)` move it.
+
+<!-- example: kr/platform/text_viewer.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.textviewer.*
+import dev.kompozr.ui.*
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+@Kompozable
+fun LogViewer(path: String) {
+    val state = rememberTextViewerState(path)
+    val scope = rememberCoroutineScope()
+    val query = rememberTextFieldState()
+    // A search for what is typed, run again as it changes.
+    LaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state = query, modifier = Modifier.weight(1f))
+            Text("${state.matchCount()} found")
+            TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }
+        }
+        val error = state.error()
+        if (error != null) {
+            Text("Can't open it: $error")
+        }
+        TextViewer(state, modifier = Modifier.weight(1f))
+    }
+}
+```
+
+<!-- example: rs/platform/text_viewer.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+#[kompozable]
+pub fn LogViewer(path: String) {
+    let state = remember_text_viewer_state(path);
+    let scope = remember_coroutine_scope();
+    let query = remember_text_field_state();
+    // A search for what is typed, run again as it changes.
+    let typed = query.text().to_string();
+    LaunchedEffect(typed.clone(), {
+        let state = state.clone();
+        async move { state.search(&typed, true) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            Row(
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    OutlinedTextField(query.clone(), modifier = Modifier.weight(1.0));
+                    Text(format!("{} found", state.match_count()));
+                    let (scope, s) = (scope.clone(), state.clone());
+                    TextButton(
+                        on_click = move || {
+                            let s = s.clone();
+                            scope.launch(async move { s.next_match().await });
+                        },
+                        content = || Text("Next"),
+                    );
+                },
+            );
+            if let Some(error) = state.error() {
+                Text(format!("Can't open it: {error}"));
+            }
+            TextViewer(state.clone(), modifier = Modifier.weight(1.0));
+        },
+    );
+}
+```
+
+## PDF pages
+
+The `pdf` library (crate kompoz-pdf) renders a PDF document's pages to bitmaps with the API of Android's `android.graphics.pdf.PdfRenderer`: `PdfRenderer.open(path)` (a path; on Android a `content://` URI too; `openWithPassword` for an encrypted one), `pageCount()`, `openPage(i)` a `PdfPage` with its `width` and `height` in points (1/72 inch), `page.render(width, height, mode)` an `ImageBitmap` (white behind the page; `PdfRenderMode.ForDisplay` or `ForPrint`), `renderScaled(scale)` at a number of pixels a point. Rendering blocks: in a composition `rememberPdfDocument(path)` opens the document off the UI thread (its `error()`, `isLoading()`, `pageCount()`, `pageSize(i)`), `rememberPdfPage(document, pageIndex, width)` is a page's bitmap as a state, and `PdfPageImage(document, pageIndex)` shows a page at the width it is laid out at, its height the page's aspect ratio's.
+
+<!-- example: kr/platform/pdf_pages.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+@Kompozable
+fun PdfPages(path: String) {
+    val document = rememberPdfDocument(path)
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else if (document.isLoading()) {
+        Text("Opening…")
+    } else {
+        Text("${document.pageCount()} pages")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(document, index, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/pdf_pages.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+#[kompozable]
+pub fn PdfPages(path: String) {
+    let document = remember_pdf_document(path);
+    if let Some(error) = document.error() {
+        Text(format!("Can't show it: {error}"));
+    } else if document.is_loading() {
+        Text("Opening…");
+    } else {
+        Text(format!("{} pages", document.page_count()));
+        LazyColumn(
+            vertical_arrangement = Arrangement::spaced_by(8.dp()),
+            content = |scope: &mut LazyListScope| {
+                let document = document.clone();
+                scope.items(
+                    document.page_count(),
+                    item_content = move |index: i32| {
+                        PdfPageImage(document.clone(), index, modifier = Modifier.fill_max_width());
+                    },
+                );
+            },
+        );
+    }
+}
+```
+
+The engine is the platform's: on Android its own `PdfRenderer` (the library's Gradle module, `:kompoz-pdf`; a password needs Android 15); on Linux, Windows and macOS a PDF engine loaded as the app runs, never linked — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`, the system's or the app's own beside its program; `KOMPOZ_PDFIUM_LIBRARY` names a file), else Poppler's GLib API (`libpoppler-glib.so.8` with cairo: Debian's and Ubuntu's `libpoppler-glib8`, Fedora's and Arch's `poppler-glib`). `currentPdfEngine()` says which renders; where there is none `PdfRenderer.open` fails with `PdfError.Unsupported` and `pdfUnavailableReason()` says why. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` picks one. The web has none: pdf.js would be the browser's, and it isn't there offline. An engine of your own (MuPDF, a test's) is a `PdfBackend` given to `setPdfBackend`. See [what KompozR doesn't do](../../limits.md).
+
 ## Android: without an activity, and an activity made again
 
 KompozR's native side starts with the app's process, not with its activity: `KompozRuntime.ensureStarted(context)` loads the app's library and gives it its assets, files and cache, the media engines' context and a queue on the main thread. `KompozActivity` calls it, and so do `KompozApplication` (an app's `android:name` for its `<application>`, to start it with the process), `KompozService` and the notifications' receiver and job service: a notification's button pressed while the app's UI is closed runs Rust code without an activity. `android_app!(App, Content, process = on_start)` runs `on_start` once as the process starts (a place for `set_background_notification_action_handler`, `register_service`); `android::runtime::run_on_main_thread` and `spawn_on_main_thread` run work on the main thread, an activity there or not.
@@ -1667,6 +2000,8 @@ pub fn VideoScreen(player: Rc<dyn VideoRenderer>) {
 ```
 
 The surfaces and the window controls are Android's: elsewhere the surfaces lay out and show nothing and the window controls do nothing (a desktop's full screen is `WindowState.placement`). Picture-in-picture isn't: the next section. See docs/limits.md.
+
+KompozR's activity is edge to edge from the start, as androidx.activity's `enableEdgeToEdge()` makes it: the content under transparent system bars, their icons following the night mode. An app with a dark theme of its own (a switch) makes the bars follow it as Compose's apps do: `activity?.enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0) { darkTheme }, navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim) { darkTheme })` in a `DisposableEffect(activity, darkTheme)` (the showcase's `ShowcaseApp` does). `SystemBarStyle.dark(scrim)` and `SystemBarStyle.light(scrim, darkScrim)` fix a bar's look and draw its scrim. The styles are looked at again as the configuration changes. Elsewhere the call changes nothing.
 
 ## Picture-in-picture on a desktop and the web
 
@@ -2213,7 +2548,8 @@ How the picture is shown is `surfaceType`, as `VideoPlayerSurface`'s:
 
 One `MpvPlayer` shows a state's video at a time (mpv has one video output); while none shows it, mpv plays on
 without a picture (`vo=null`). Hardware decoding is mpv's (`hwdec=auto-safe` by default); mpv's own keyboard and mouse
-bindings and on-screen controller are off: the app's UI drives it. mpv is a desktop player: on Android and the web
+bindings and on-screen controller are off: the app's UI drives it. Its sound is listed in the system's mixer under
+the app's name (`audio-client-name`, mpv's "mpv" otherwise; an `audio-client-name` option of the app's wins). mpv is a desktop player: on Android and the web
 `load` fails, `isMpvAvailable()` is `false` and `mpvUnavailableReason()` says why (KompozR's own engine plays there).
 
 ## Folders watched, the user's folders, files shown, full screen

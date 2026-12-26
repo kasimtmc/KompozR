@@ -168,6 +168,11 @@ pub mod prelude {
     pub use crate::selection::{SelectableModifiers, SelectionModifiers, ToggleableModifiers};
     // (Compose's experimental foundation.style)
     pub use crate::style::*;
+    pub use crate::text::context_menu::{
+        LocalTextContextMenuDropdownProvider, LocalTextContextMenuToolbarProvider, TextContextMenuBuilderScope,
+        TextContextMenuComponent, TextContextMenuData, TextContextMenuDataProvider, TextContextMenuItem,
+        TextContextMenuKey, TextContextMenuModifiers, TextContextMenuProvider, TextContextMenuSession,
+    };
     pub use crate::text::input::{
         ChangeList, ExpandPolicy, InputTransformation, KeyboardActionHandler, MaskOutputTransformation,
         OutputTransformation, TextFieldBuffer, TextFieldLineLimits, TextFieldState, TextFieldTextStyles,

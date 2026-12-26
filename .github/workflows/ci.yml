@@ -837,7 +837,8 @@ jobs:
               -p kompoz-filekit -p kompoz-secrets -p kompoz-folder-watch -p kompoz-storage-volumes \
               -p kompoz-authentication -p kompoz-haptics -p kompoz-camera -p kompoz-single-instance \
               -p kompoz-notifications -p kompoz-tray -p kompoz-wallpaper-colors -p kompoz-pip -p kompoz-audio \
-              --target "$target" \
+              -p kompoz-datastore --target "$target" \
+              -p kompoz-pdf --target "$target" \
               -- -A clippy::missing_const_for_thread_local
           done
 
@@ -989,7 +990,8 @@ jobs:
   # the deep link (cold and to the running app), process death (HOME, `am kill`, relaunch: state restored),
   # rotation (the landscape layout's shots against the headless run's). Then the WebView's, FileKit's and the media
   # player's engines and a video's window (external surfaces, picture-in-picture) checked by their apps (their logs'
-  # verdicts). Logcat and the shots kept as an artifact.
+  # verdicts); (stage 20) kompoz-audio's AAudio output heard, the emulator's sound captured to a WAV file. Logcat and
+  # the shots kept as an artifact.
   # On main and by hand only (about 20 minutes); the system image and the AVD (with its booted snapshot) cached.
   android-emulator:
     needs: [changes, android]
@@ -1046,11 +1048,13 @@ jobs:
       - name: cargo-ndk
         run: cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
       # (Built before the emulator runs, as the xtask builds them: there they are up to date.)
-      - name: xtask and the showcase's headless program for x86_64
+      - name: xtask, the showcase's headless program and kompoz-audio's device test for x86_64
         run: |
           cargo build -p xtask
           ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" \
             cargo ndk -t x86_64 --platform 29 build -p showcase --bin showcase --profile android
+          ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" \
+            cargo ndk -t x86_64 --platform 29 test -p kompoz-audio --test audio_device --no-run
       - name: KVM for the emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -1126,6 +1130,22 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android filekit-check --serial emulator-5554 --apk filekit-apk/filekit-debug.apk --out android-ci
+      # (stage 20: kompoz-datastore in DataStore's own folder of the app — a file androidx DataStore wrote read, edits
+      # from many coroutines, the file read back in DataStore's bytes —: the showcase's check, its log's verdict)
+      - name: cargo xtask android datastore-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
+          disable-animations: false
+          script: cargo xtask android datastore-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci
       # (a video's window: examples/videowindow's check — an external surface's picture behind the app's controls and an
       # embedded one on the screen's pixels, the brightness, picture-in-picture entered as HOME is pressed and by the
       # app, its action pressed in its menu, landscape and immersive —, its log's verdict)
@@ -1178,6 +1198,29 @@ jobs:
           emulator-options: -no-snapshot-save ${{ env.EMULATOR_OPTIONS }}
           disable-animations: false
           script: cargo xtask android media-check --serial emulator-5554 --apk android-apk/app-debug.apk --out android-ci --engine mediacodec
+      # (stage 20) kompoz-audio's output on AAudio, heard: the emulator started with its sound (no -noaudio) and its
+      # sound card written to a WAV file by QEMU's wav driver (QEMU_AUDIO_DRV, QEMU_WAV_PATH: the emulator inherits
+      # the step's environment), cold (the cached snapshot was made without sound); the device test run on AAudio,
+      # then its 440 Hz tone looked for in what the run added to the file (xtask/src/android/audio.rs).
+      - name: cargo xtask android audio-check
+        if: success() || failure()
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          QEMU_AUDIO_DRV: wav
+          QEMU_WAV_PATH: ${{ runner.temp }}/emulator-audio.wav
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          ram-size: 4096M
+          disk-size: 6000M
+          force-avd-creation: false
+          emulator-build: ${{ env.EMULATOR_BUILD }}
+          emulator-options: >-
+            -no-snapshot-load -no-snapshot-save -no-window -gpu swiftshader_indirect
+            -feature ForceLavapipeForSoftwareRendering -no-boot-anim -camera-back none
+          disable-animations: false
+          script: cargo xtask android audio-check --serial emulator-5554 --out android-ci --wav ${{ runner.temp }}/emulator-audio.wav
       - name: The APK built without Gradle, named for the checks
         if: success() || failure()
         run: ls gradle-free-apk && cp gradle-free-apk/showcase-*-android.apk gradle-free-apk/showcase-android.apk
@@ -1439,9 +1482,11 @@ jobs:
         run: |
           pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo test -p kompoz-platform --test desktop_windows
-      # (The frames through the app core: Windows' menu bar, a layered transparent window's frames, KompozR's own
-      # title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check WM_NCCALCSIZE,
-      # WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators and UpdateLayeredWindow on a real DWM.)
+      # (The frames through the app core: Windows' menu bar, a transparent window's frames — (stage 20) shown through
+      # DirectComposition, its pixels on the screen as DWM composes it: its square, and what is behind where it draws
+      # nothing —, KompozR's own title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check
+      # WM_NCCALCSIZE, WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators, the transparent window's
+      # DirectComposition styles and sink, and (wine's) UpdateLayeredWindow.)
       - name: The windows' frames, menu bars and transparent windows (lavapipe)
         if: success() || failure()
         env:

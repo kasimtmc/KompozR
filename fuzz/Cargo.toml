@@ -32,6 +32,9 @@ codecs = [
 ]
 media = [
     "dep:kompoz-media-engine",
+    "dep:kompoz-media-codec",
+    "dep:kompoz-media-codec-vorbis",
+    "dep:kompoz-media-codec-flac",
     "dep:kompoz-video",
     "dep:kompoz-media-dash",
     "dep:kompoz-media-hls",
@@ -56,15 +59,11 @@ kompoz-opus = { path = "../crates/libs/kompoz-opus", optional = true }
 kompoz-vorbis = { path = "../crates/libs/kompoz-vorbis", optional = true }
 kompoz-mp3 = { path = "../crates/libs/kompoz-mp3", optional = true }
 kompoz-flac = { path = "../crates/libs/kompoz-flac", optional = true }
-kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", features = [
-    "av1",
-    "vpx",
-    "theora",
-    "opus",
-    "vorbis",
-    "flac",
-    "mp3",
-], optional = true }
+kompoz-media-engine = { path = "../crates/libs/kompoz-media-engine", optional = true }
+# (the demuxers time Ogg's Vorbis and FLAC packets with their codec libraries: linked by media_demux's `link_codecs!`)
+kompoz-media-codec = { path = "../crates/libs/kompoz-media-codec", optional = true }
+kompoz-media-codec-vorbis = { path = "../crates/libs/kompoz-media-codec-vorbis", optional = true }
+kompoz-media-codec-flac = { path = "../crates/libs/kompoz-media-codec-flac", optional = true }
 kompoz-video = { path = "../crates/libs/kompoz-video", optional = true }
 kompoz-media-dash = { path = "../crates/libs/kompoz-media-dash", optional = true }
 kompoz-media-hls = { path = "../crates/libs/kompoz-media-hls", optional = true }

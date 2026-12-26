@@ -34,15 +34,15 @@ Hız, 1, 2, 4 ve 8 iş parçacığında saniyedeki kare sayısı (VP9 iki iş pa
 
 ## Karelerin gösterilmesi
 
-Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. kompoz-video'nun `vpx` özelliğiyle `SoftwareFrame` özelliği (`kompoz_video::software`) `frame.into_video_frame(&hints)` verir: çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame`; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da, H.273'ün adını verdiği matris hangisiyse onunla çevirir (BT.2020'nin sabit parlaklığı, ICtCp ve YCgCo-R de) ve H.273'ün adını verdiği ana değerler ve aktarım hangisiyse onlarla gösterir (XYZ, DCI-P3, sRGB'ninki, logaritmik eğriler, xvYCC'ninki ve kalanı da). Video oynatıcı, platformun bir videoyu çözemediği yerde onları kullanır: aşağıda.
+Bir `Frame`, kopyalanmadan video çizicisinin karesi olur. `kompoz-media-codec-vpx` kodek kütüphanesi onu betimler (`planar(frame)`: kompoz-video'nun `PlanarFrame`'i, `kompoz_video::software`), `into_video_frame(&hints)` de onu çizici işini bitirene dek çözücünün arabelleğini tutan bir `GpuVideoFrame` yapar; çözücü arabelleği sonra yeniden kullanır. `StreamHints`, kabın söyleyip bit akışının söylemediğini taşır: VP8 ve VP9 renk ana değerlerini ya da aktarımı (WebM'in `Colour` öğesi söyleyebilir), renk örneklerinin konumunu ve piksel en-boy oranını vermez. Çizici çözücülerin verdiği her düzeni (8, 10 ve 12 bitte 4:2:0, 4:2:2, 4:4:0 ve 4:4:4, ve sRGB'nin G, B, R düzlemleri) çizer, RGB'ye GPU'da, H.273'ün adını verdiği matris hangisiyse onunla çevirir (BT.2020'nin sabit parlaklığı, ICtCp ve YCgCo-R de) ve H.273'ün adını verdiği ana değerler ve aktarım hangisiyse onlarla gösterir (XYZ, DCI-P3, sRGB'ninki, logaritmik eğriler, xvYCC'ninki ve kalanı da). Video oynatıcı, platformun bir videoyu çözemediği yerde onları kullanır: aşağıda.
 
 ```rust
-use kompoz_video::software::{SoftwareFrame, StreamHints};
+use kompoz_video::software::StreamHints;
 
 if let Some(frame) = decoder.decode(&packet)? {
     // Kabın söylediği gibi BT.709'un ana değerleri, aktarımı ve matrisi.
     let hints = StreamHints { h273: Some((1, 1, 1)), ..StreamHints::default() };
-    if let Some(video) = frame.into_video_frame(&hints) {
+    if let Some(video) = kompoz_media_codec_vpx::planar(frame).into_video_frame(&hints) {
         bitmap.show_video_frame(std::sync::Arc::new(video));
     }
 }
@@ -56,7 +56,23 @@ Her platformun oynatıcısı, kendi çözücülerinin bir videoyu çözemediği 
 `EXTENSION_RENDERER_MODE_OFF`, `_ON`, `_PREFER` değerleri): `OFF` yalnızca platformun çözücüleri; `ON` (varsayılan)
 platformun videonun kodeği, profili ya da bit derinliği için çözücüsü olmadığı yerde KompozR'ınkiler; `PREFER`
 çözebildikleri her videoda KompozR'ınkiler. `MediaTrack.playable` (Kotlin'de `playable`), kipe göre iki çözücüden
-biri izi alıyorsa doğrudur. Her motor onları şöyle yerleştirir:
+biri izi alıyorsa doğrudur.
+
+(20. aşama) Oynatıcıda KompozR'ın çözücülerinden uygulamanın eklediği vardır: her kodek ailesi kendi başına bir kodek
+kütüphanesidir, `kompoz-media-codec-av1` (AV1), `kompoz-media-codec-vpx` (VP8 ve VP9) ve `kompoz-media-codec-theora`
+(Theora) — ses için de `-opus`, `-vorbis`, `-flac` ve `-mp3` —; şemsiye paketin özellikleri `media-codecs-av1`,
+`media-codecs-vpx`, `media-codecs-theora` … (`media-codecs` hepsi). Tek başına `media`'da hiçbiri yoktur: bir uygulama
+yalnızca eklediği çözücüleri derler, bekler ve dağıtır (AV1'in çevirici kodunun derlenmesi nasm ister). Bir kodek
+kütüphanesi kodeklerini bağlanarak ekler: kendini programın, motorun okuduğu bağlanmış bir bölümüne koyar
+(kompoz-media-codec'in kaydı); hiçbir kanca, başlangıçta çalışan hiçbir şey yoktur — web'in çözme işçisi onları sayfa
+gibi bulur. Şemsiye paket, özelliklerinin eklediklerini sabitler; paketleri doğrudan kullanan bir uygulama eklediklerini
+bir kez `kompoz_media_codec::link_codecs!(kompoz_media_codec_vpx, kompoz_media_codec_opus)` ile sabitler, programında
+bağlanmış bölüm olmayan yerde (başka bir bağlayıcıya verilen bir statik kitaplık) onları her paketin `register()`'ı ile
+kaydeder. Kütüphanesi bağlanmamış bir kodek KompozR'ın değildir: izleri yalnızca platformun çözdüğü yerde
+`playable`'dır. Kökenler arası yalıtılmış bir sayfanın iş parçacıklı çözme modülü (`decoder-threads.wasm`) uygulamanın
+bağladığı kodek kütüphaneleriyle derlenir.
+
+Her motor onları şöyle yerleştirir:
 
 - **GStreamer (Linux)**: `kompozav1dec`, `kompozvp9dec`, `kompozvp8dec` ve `kompoztheoradec`; GStreamer yüklenirken
   süreçte kaydedilen, her çözücünün üstünde sıralanan `GstVideoDecoder` alt sınıfları. Her biri yalnızca oturumu onu

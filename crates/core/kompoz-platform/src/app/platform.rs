@@ -317,6 +317,11 @@ pub trait Platform {
     /// The pointer and the keyboard; with `probe` (after the first frame: what tells may take a few tens of
     /// milliseconds to start) a microphone and a camera looked for too, kept after.
     fn media(&mut self, probe: bool) -> MediaInfo;
+    /// The window's folds and hinges (a foldable's: Android's WindowManager extensions), read with the media: none
+    /// where the platform has none.
+    fn folding_features(&mut self) -> Vec<kompoz_ui::window_layout::FoldingFeature> {
+        Vec::new()
+    }
     /// The host made: what the platform gives it (waking, text input, the clipboard, cursors, links), as callbacks
     /// (the core serves images, bitmaps and assets itself and passes the rest on to these).
     fn attach(&mut self, host: &KompozHost) -> Rc<dyn PlatformCallbacks>;
@@ -397,8 +402,8 @@ pub trait Platform {
         None
     }
     /// Whether the window shows the frames' pixels the core hands it ([`present_pixels`](Platform::present_pixels))
-    /// rather than a swapchain of the device's (a transparent window on Windows: a layered window, Vulkan's win32
-    /// swapchains being opaque there). Asked each frame.
+    /// rather than a swapchain of the device's (a layered window on Windows: a transparent one where DirectComposition
+    /// can't be had, Vulkan's win32 swapchains being opaque there). Asked each frame.
     fn presents_pixels(&self) -> bool {
         false
     }

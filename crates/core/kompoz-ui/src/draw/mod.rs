@@ -29,7 +29,7 @@ pub use modifiers::{
     BlurScope, BlurType, BlurredEdgeTreatment, CacheDrawModifierNode, CacheDrawScope, DrawResult, ShadowScope,
 };
 pub use painter::{
-    BitmapPainter, BrushPainter, ColorPainter, DrawPainter, Painter, VectorPainter, draw_vector,
+    AppliedPaint, BitmapPainter, BrushPainter, ColorPainter, DrawPainter, Painter, VectorPainter, draw_vector,
     remember_vector_painter, vector_drawn_into,
 };
 pub use picture::Picture;

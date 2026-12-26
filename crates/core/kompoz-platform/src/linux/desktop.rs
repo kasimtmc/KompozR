@@ -2,7 +2,11 @@
 //! `xdg-open`, the files a dropped `text/uri-list` names, the title bar's
 //! buttons as the desktop lays them out, and the desktop's services ([`DesktopServices`]), each on a thread of its
 //! own that wakes the platform's loop: the accent color, the light or dark preference, GNOME's window buttons and
-//! the system's text size (the settings portal: [`portal`](super::portal)), the screen readers (AT-SPI: [`atspi`](super::atspi)), the windows' menu bars
+//! the system's text size and GNOME's clock (the settings portal: [`portal`](super::portal)), the system's time zone
+//! ([`zone_watch`](super::zone_watch)), (stage 20) the mouse's settings — the double click time, the drag threshold,
+//! the cursor's blink — as the view configuration (GSettings' through the portal, KDE's kdeglobals followed, X11's
+//! XSETTINGS as its platform tells them: [`pointer_settings`](super::pointer_settings)), the screen readers (AT-SPI:
+//! [`atspi`](super::atspi)), the windows' menu bars
 //! on a global menu ([`global_menu`](super::global_menu)); (stage 20 WP4c: the tray icons are the KompozR library
 //! kompoz-tray's; stage 20 U2: the wallpaper's colors the library kompoz-wallpaper-colors')
 //! the screen saver held off over D-Bus,
@@ -21,6 +25,9 @@
 //! m.dark_theme = self.desktop.dark_theme();
 //! m.font_scale = KOMPOZ_FONT_SCALE, else self.desktop.font_scale().unwrap_or(1.0);
 //! m.title_bar = own_decorations.then(|| self.desktop.title_bar(maximized, can_minimize, can_maximize));
+//! // Platform::metrics_updated (stage 20): the mouse's settings at the window's scale; (X11) the XSETTINGS
+//! // manager's told as they change: `if self.desktop.set_xsettings(read) { MetricsChanged }`.
+//! host.set_view_configuration(self.desktop.view_configuration(px_per_dp));
 //! // Platform::handled, composed, wants_frames, media:
 //! // (each for the window the call is for: its id; every window's tree is published, a frame each under the app)
 //! fn handled(&mut self, host: &KompozHost, e: &Event) { self.desktop.handled(id, host, e) }
@@ -41,15 +48,19 @@ use super::atspi::{AtspiBridge, AtspiOptions, Window as AtspiWindow};
 use super::dbus::Connection;
 use super::global_menu::GlobalMenu;
 use super::media::MediaDevices;
+use super::pointer_settings::{self, KdeGlobals, PointerSettings};
 use super::portal::{DesktopSettings, PortalOptions, Settings};
+use super::zone_watch::ZoneWatch;
 use crate::app::{Event, MenuBarShown, TitleBar, TrayMenuItem, WindowButton};
 use crate::system::log;
 use kompoz_graphics::Rect;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
 use kompoz_ui::KompozHost;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
+use kompoz_ui::platform::ViewConfiguration;
 use kompoz_ui::window::WindowId;
 use std::collections::HashMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -87,15 +98,34 @@ pub struct DesktopOptions {
     /// The session bus the windows' menu bars go to where the desktop has a global menu (none: drawn in the
     /// windows).
     pub global_menu: Option<String>,
+    /// (stage 20) KDE's kdeglobals, read and followed for the mouse's settings (none: not KDE Plasma).
+    pub kdeglobals: Option<KdeGlobalsOptions>,
+}
+
+/// (stage 20) Where KDE's kdeglobals are: the user's config directory (followed), the files to read (the most
+/// important last).
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct KdeGlobalsOptions {
+    pub config_home: PathBuf,
+    pub files: Vec<PathBuf>,
 }
 
 impl DesktopOptions {
     /// As the environment says.
     pub fn from_env() -> DesktopOptions {
+        let current_desktop = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let kdeglobals = pointer_settings::kde_desktop(&current_desktop)
+            .then(pointer_settings::config_home)
+            .flatten()
+            .map(|config_home| {
+                let dirs = std::env::var("XDG_CONFIG_DIRS").unwrap_or_default();
+                KdeGlobalsOptions { files: pointer_settings::kdeglobals_files(&config_home, &dirs), config_home }
+            });
         DesktopOptions {
             portal: PortalOptions::from_env(),
             atspi: AtspiOptions::from_env(),
             global_menu: super::dbus::session_bus_address(),
+            kdeglobals,
         }
     }
 }
@@ -106,6 +136,7 @@ struct Told {
     settings: AtomicBool,
     accessibility: AtomicBool,
     menus: AtomicBool,
+    zone: AtomicBool,
 }
 
 /// A window's tree as the screen readers were last given it: whether the window has the focus, whether its tree
@@ -129,6 +160,12 @@ pub struct DesktopServices {
     settings: Option<DesktopSettings>,
     /// The settings as the app was last told them.
     known: Settings,
+    /// (stage 20) KDE's kdeglobals followed (on KDE Plasma), the XSETTINGS manager's mouse settings (X11, as its
+    /// platform tells them), the mouse's settings as the app was last told them.
+    kde: bool,
+    kdeglobals: Option<KdeGlobals>,
+    xsettings: Option<PointerSettings>,
+    pointer: PointerSettings,
     a11y: Option<AtspiBridge>,
     /// Each window's tree as the screen readers were last given it.
     a11y_windows: HashMap<WindowId, A11yWindow>,
@@ -136,6 +173,8 @@ pub struct DesktopServices {
     /// The session bus connection holding the screen saver off (closing it lets it go).
     screen_saver: Option<Connection>,
     media: MediaDevices,
+    /// `/etc`'s zone files watched.
+    zone_watch: Option<ZoneWatch>,
 }
 
 impl Default for DesktopServices {
@@ -151,11 +190,16 @@ impl DesktopServices {
             told: Arc::new(Told::default()),
             settings: None,
             known: Settings::default(),
+            kde: false,
+            kdeglobals: None,
+            xsettings: None,
+            pointer: PointerSettings::default(),
             a11y: None,
             a11y_windows: HashMap::new(),
             global_menu: None,
             screen_saver: None,
             media: MediaDevices::default(),
+            zone_watch: None,
         }
     }
 
@@ -175,8 +219,12 @@ impl DesktopServices {
             })
         };
         self.settings = Some(DesktopSettings::new(notify(|t| &t.settings), options.portal));
+        self.kde = options.kdeglobals.is_some();
+        self.kdeglobals = options.kdeglobals.map(|k| KdeGlobals::new(k.config_home, k.files, notify(|t| &t.settings)));
+        self.pointer = self.pointer_settings();
         self.a11y = Some(AtspiBridge::new(title, notify(|t| &t.accessibility), options.atspi));
         self.global_menu = Some(GlobalMenu::new(notify(|t| &t.menus), options.global_menu));
+        self.zone_watch = ZoneWatch::new(std::path::Path::new("/etc"), notify(|t| &t.zone));
     }
 
     /// What they told since, as events for the app core: AccentChanged when the accent color changed,
@@ -192,13 +240,24 @@ impl DesktopServices {
             if now.accent != self.known.accent {
                 events.push(Event::AccentChanged);
             }
+            let pointer = self.pointer_settings_with(&now);
             if now.dark != self.known.dark
                 || now.button_layout != self.known.button_layout
                 || now.text_scaling_factor != self.known.text_scaling_factor
+                || pointer != self.pointer
             {
                 events.push(Event::MetricsChanged);
             }
+            // (GNOME's clock: what the app's times are written by, heard by what shows them)
+            if now.clock_24 != self.known.clock_24 {
+                kompoz_runtime::environment::set_system_24_hour_format(now.clock_24);
+            }
             self.known = now;
+            self.pointer = pointer;
+        }
+        if self.told.zone.swap(false, Ordering::SeqCst) {
+            // (found again as the system has it now; what shows times hears of it)
+            kompoz_runtime::environment::set_system_time_zone(None);
         }
         if self.told.accessibility.swap(false, Ordering::SeqCst) {
             events.push(Event::AccessibilityRequest);
@@ -259,6 +318,36 @@ impl DesktopServices {
     /// set, is the platform's to put first.)
     pub fn font_scale(&self) -> Option<f32> {
         self.known.text_scaling_factor
+    }
+
+    /// (stage 20) The mouse's settings as the desktop gives them (see [`PointerSettings::of_desktop`]), as the app
+    /// was last told.
+    pub fn pointer(&self) -> PointerSettings {
+        self.pointer
+    }
+
+    /// (stage 20) The view configuration at `scale` px per dp, the mouse's settings in it:
+    /// [`PointerSettings::view_configuration`] (`Platform::metrics_updated`).
+    pub fn view_configuration(&self, scale: f32) -> ViewConfiguration {
+        self.pointer.view_configuration(scale)
+    }
+
+    /// (stage 20) The XSETTINGS manager's mouse settings, as the X11 platform reads them (none: no manager): whether
+    /// the mouse's settings changed with them (the platform's MetricsChanged to tell).
+    pub fn set_xsettings(&mut self, xsettings: Option<PointerSettings>) -> bool {
+        self.xsettings = xsettings;
+        let now = self.pointer_settings();
+        std::mem::replace(&mut self.pointer, now) != now
+    }
+
+    fn pointer_settings(&self) -> PointerSettings {
+        self.pointer_settings_with(&self.known)
+    }
+
+    /// The mouse's settings with the portal's `portal` (what it says now, or as the app was told).
+    fn pointer_settings_with(&self, portal: &Settings) -> PointerSettings {
+        let kdeglobals = self.kdeglobals.as_ref().and_then(KdeGlobals::settings);
+        PointerSettings::of_desktop(self.kde, kdeglobals, self.xsettings, portal.pointer)
     }
 
     /// The title bar KompozR draws, its buttons as the desktop lays them out (elsewhere Minimize, Maximize and
@@ -379,6 +468,8 @@ impl DesktopServices {
         self.global_menu = None;
         self.a11y = None;
         self.settings = None;
+        self.kdeglobals = None;
+        self.zone_watch = None;
     }
 }
 

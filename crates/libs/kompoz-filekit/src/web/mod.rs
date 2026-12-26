@@ -40,26 +40,9 @@ fn key(uri: &str) -> &str {
     uri.strip_prefix(PICKED).unwrap_or(uri)
 }
 
-/// The common types by extension (what a file input's `type` may leave empty).
+/// A file's type by its name, kompoz-mime's (what a file input's `type` may leave empty): empty where it says none.
 fn mime_of(name: &str) -> String {
-    let e = name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
-    let mime = match e.as_str() {
-        "txt" => "text/plain",
-        "md" => "text/markdown",
-        "csv" => "text/csv",
-        "html" | "htm" => "text/html",
-        "json" => "application/json",
-        "pdf" => "application/pdf",
-        "png" => "image/png",
-        "jpg" | "jpeg" => "image/jpeg",
-        "gif" => "image/gif",
-        "webp" => "image/webp",
-        "svg" => "image/svg+xml",
-        "mp4" => "video/mp4",
-        "webm" => "video/webm",
-        _ => "",
-    };
-    mime.to_string()
+    kompoz_mime::guess_content_type_from_name(name).unwrap_or("").to_string()
 }
 
 fn lock(s: &Store) -> std::sync::MutexGuard<'_, BTreeMap<String, Entry>> {
@@ -136,7 +119,7 @@ pub(crate) fn content_files(store: Store, page: Arc<dyn Page>) -> ContentFiles {
             removed
         }),
         // (the page keeps nothing past its own life)
-        persist: Arc::new(|_| {}),
+        persist: Arc::new(|_| Err("a page keeps no file past its own life".into())),
     }
 }
 

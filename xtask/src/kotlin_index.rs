@@ -106,10 +106,17 @@ const API_CRATES: &[&str] = &[
     "kompoz-motion",
     // (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
     "kompoz-filekit",
+    // (stage 20: Raf's requests — files' MIME types, a file type's icon, a text viewer, PDF pages)
+    "kompoz-mime",
+    "kompoz-file-icons",
+    "kompoz-textviewer",
+    "kompoz-pdf",
     // (stage 20 U4: decoded video frames, their colours and drawing)
     "kompoz-video",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)
     "kompoz-media-engine",
+    // (stage 20, the media-codecs unit: the codecs the engine names, the codec libraries' contract)
+    "kompoz-media-codec",
     "kompoz-media-player",
     // (stage 18: Media3's Transformer and effects)
     "kompoz-media-effect",
@@ -126,6 +133,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-mpv",
     // (stage 20 WP4: the system services, each a KompozR library of its own)
     "kompoz-secrets",
+    // (stage 20: the app's settings and data, Jetpack DataStore's)
+    "kompoz-datastore",
     "kompoz-folder-watch",
     "kompoz-storage-volumes",
     "kompoz-authentication",
@@ -224,6 +233,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
                     owner: sup.clone(),
                     lambdas: Vec::new(),
                     params: 0,
+                    trailing: None,
                 },
             ));
         }
@@ -879,6 +889,12 @@ fn defaults_of(sig: &Signature) -> Vec<bool> {
         .collect()
 }
 
+/// (stage 20) The parameter a call's trailing closure goes to where it is one before the last (`trailing.rs`).
+fn trailing_of(sig: &Signature, outer: Option<&Generics>) -> Option<usize> {
+    let n = sig.inputs.iter().filter(|a| matches!(a, FnArg::Typed(_))).count();
+    crate::trailing::last_lambda(sig, outer).filter(|t| t + 1 < n)
+}
+
 /// Whether each parameter is `#[memoized]`.
 fn memoized_of(sig: &Signature) -> Vec<bool> {
     sig.inputs
@@ -922,6 +938,7 @@ impl<'ast> Visit<'ast> for ApiVisitor<'_> {
                 owner: target,
                 lambdas: Vec::new(),
                 params: 0,
+                trailing: None,
             });
         }
         let named = named_trait(&imp.attrs);
@@ -967,6 +984,7 @@ impl<'ast> Visit<'ast> for ApiVisitor<'_> {
                         owner: owner.clone(),
                         lambdas: Vec::new(),
                         params: 0,
+                        trailing: if with { trailing_of(&m.sig, Some(&imp.generics)) } else { None },
                     });
                 }
             }
@@ -1018,6 +1036,7 @@ impl ApiVisitor<'_> {
             owner,
             lambdas,
             params: sig.inputs.iter().filter(|a| matches!(a, FnArg::Typed(_))).count(),
+            trailing: None,
         });
     }
 
@@ -1062,6 +1081,7 @@ impl ApiVisitor<'_> {
             owner: owner.clone(),
             lambdas: Vec::new(),
             params: 0,
+            trailing: trailing_of(sig, None),
         });
         // (a method of an impl is listed by `method_lambdas`)
         if self.impls.is_empty() {
@@ -1356,8 +1376,8 @@ struct Scan {
     /// Kotlin's names of types that Rust names otherwise (a doc line ``Kotlin: `Arrangement.Absolute` `` on
     /// `AbsoluteArrangement`): (Kotlin, Rust).
     types: BTreeSet<(String, String)>,
-    /// (stage 18) Those names by crate: (crate, Rust, Kotlin), what a value's `::class` names at run time
-    /// (`kompoz-runtime`'s `kt/class_names.rs`).
+    /// (stage 18) Those names by crate: (crate, Rust, Kotlin), what a value's `::class` names at run time (each
+    /// crate's fragment's `type` records; (stage 20) `kompoz-runtime`'s own in its `kt/class_names.rs`).
     type_crates: BTreeSet<(String, String, String)>,
     /// The types each trait is implemented for, by the trait's name (`impl SuspendingBuilderStyle for SpanStyle`);
     /// none for one implemented generically (`impl<T: X> Trait for T`, `impl<T> Trait for Vec<T>`), whose types
@@ -1769,16 +1789,20 @@ fn deref_origin(scan: &Scan, ty: &str, sup: &str) -> BTreeSet<String> {
     scan.origin("deref", &key).chain(scan.origin("impl", &key)).cloned().collect()
 }
 
-/// (stage 18) `kompoz-runtime`'s table of the API's types Kotlin names otherwise than Rust does, by crate: what a
-/// value's `::class` gives for one (`KClass.simpleName`, `qualifiedName`), Rust knowing only its own name then.
+/// (stage 18) `kompoz-runtime`'s table of its own types Kotlin names otherwise than Rust does (its kt shims':
+/// `JavaLocale` is `java.util.Locale`): what a value's `::class` gives for one (`KClass.simpleName`, `qualifiedName`),
+/// Rust knowing only its own name then. (stage 20) Only the runtime's: every other library's are in its own fragment
+/// (its `type` records), which the Kotlin syntax hands the runtime where a crate asks a value's class
+/// (`kt_api_renamed`).
 fn render_class_names(names: &BTreeSet<(String, String, String)>) -> String {
     let mut out = String::from(
-        "//! @generated by `cargo xtask kotlin-index` (do not edit): the API's types Kotlin names otherwise than Rust\n\
-         //! does — (crate, Rust's name, Kotlin's) —, what a value's `::class` names (`kt::KtRuntimeClass`).\n\n\
-         pub(crate) static RENAMED: &[(&str, &str, &str)] = &[\n",
+        "//! @generated by `cargo xtask kotlin-index` (do not edit): kompoz-runtime's own types Kotlin names otherwise\n\
+         //! than Rust does — (Rust's name, Kotlin's) —, what a value's `::class` names (`kt::KtRuntimeClass`). Every\n\
+         //! other library's are in its own index fragment (`kt::kt_api_renamed`).\n\n\
+         pub(crate) static RENAMED: &[(&str, &str)] = &[\n",
     );
-    for (krate, rust, kotlin) in names {
-        let _ = writeln!(out, "    ({krate:?}, {rust:?}, {kotlin:?}),");
+    for (_, rust, kotlin) in names.iter().filter(|(krate, _, _)| krate == "kompoz_runtime") {
+        let _ = writeln!(out, "    ({rust:?}, {kotlin:?}),");
     }
     out.push_str("];\n");
     out

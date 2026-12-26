@@ -22,10 +22,20 @@ doc	saved_value	SerialKind	Class	Its fields are its elements.
 doc	kt::regex	RegexOption	Comments	Kotlin: `RegexOption.COMMENTS` (white space and `#` comments in the pattern left out).
 doc	composer::composition	Composition	new	A root composition emitting into `root` (none: nodes emitted at the top are kept by no one).
 doc	saved_value	SerialKind	Contextual	A value read and written as its type says (Kotlin's contextual and polymorphic serializers).
+doc	kt::java_text	SimpleDateFormat	DEFAULT	The default style: `MEDIUM`.
 doc	private		DEFAULT_CLOSURE_ID	The identity of a closure parameter's default (its `#[default(…)]` closure, given when no argument is): always the same one, as Kotlin's default lambda (`topBar: @Composable () -> Unit = {}`) is one instance — a default can't capture the other arguments, so each call's default does the same. (Memoized identities count up from 1: never this one.)
 doc	kt::android_os	Build	DEVICE	The industrial design's name (`ro.product.device`).
 doc	kt::java_util	Date	new	Now (Java's `Date()`).
 doc	kt::java_util	Date	of_millis	The instant `date` milliseconds after the epoch (Java's `Date(long)`).
+doc	kt::java_text	SimpleDateFormat	date_instance	The date format of `style` in the default locale (Java's `java.text.DateFormat.getDateInstance(style)`); panics with Java's `IllegalArgumentException` for a style that isn't one.
+doc	kt::java_text	SimpleDateFormat	date_instance_for	The date format of `style` in `aLocale` (Java's `java.text.DateFormat.getDateInstance(style, aLocale)`).
+doc	kt::java_text	SimpleDateFormat	date_time_instance	The date and time format of the styles in the default locale (Java's `java.text.DateFormat.getDateTimeInstance(dateStyle, timeStyle)`).
+doc	kt::java_text	SimpleDateFormat	date_time_instance_for	The date and time format of the styles in `aLocale` (Java's `java.text.DateFormat.getDateTimeInstance(dateStyle, timeStyle, aLocale)`).
+doc	kt::java_text	SimpleDateFormat	instance	The short date and time format in the default locale (Java's `java.text.DateFormat.getInstance()`).
+doc	kt::java_text	SimpleDateFormat	time_instance	The time format of `style` in the default locale (Java's `java.text.DateFormat.getTimeInstance(style)`).
+doc	kt::java_text	SimpleDateFormat	time_instance_for	The time format of `style` in `aLocale` (Java's `java.text.DateFormat.getTimeInstance(style, aLocale)`).
+doc	kt::java_text	DateTimePatternGenerator	instance	The generator of the default locale's patterns (ICU's `android.icu.text.DateTimePatternGenerator.getInstance()`).
+doc	kt::java_text	DateTimePatternGenerator	instance_for	The generator of `uLocale`'s patterns (ICU's `android.icu.text.DateTimePatternGenerator.getInstance(locale)`).
 doc	kt::java_time	DayOfWeek	of	The day of an ISO number, 1 (Monday) to 7 (Sunday) (Java's `DayOfWeek.of`).
 doc	serialization	Decoder	new	A decoder of `value`.
 doc	timing	Part	Device	The GPU device made (the instance, the adapter chosen, the device and its queues, the swapchain).
@@ -36,6 +46,7 @@ doc	kt::math		E	Kotlin's `E`.
 doc	serialization	Encoder	new	An encoder of nothing written yet.
 doc	saved_value	SerialKind	Enum	Its entries are its elements (their names).
 doc	kt::android_os	Build	FINGERPRINT	What identifies the build (`ro.build.fingerprint`).
+doc	kt::java_text	SimpleDateFormat	FULL	The full style: `Saturday, December 26, 2026` and `5:21:00 AM Coordinated Universal Time`.
 doc	timing	Part	FontFiles	Font files read and parsed (a family's faces, a face's tables).
 doc	timing	Part	FontMatch	The fonts for a text's runs chosen (families, fallback by script and language).
 doc	timing	Part	FontScan	The system's fonts listed (fontconfig, CoreText, DirectWrite through fontique) and its fallback chain read, on the thread that lays out text — or, scanned ahead, the time it waited for the scan.
@@ -57,7 +68,7 @@ doc	kt::java_util	JavaLocale	new	The locale of a language (Java's `Locale(langua
 doc	kt::java_util	JavaLocale	with_country	The locale of a language in a country (Java's `Locale(language, country)`: the country upper-cased).
 doc	kt::java_util	JavaLocale	with_variant	Java's `Locale(language, country, variant)`.
 doc	kt::java_util	JavaLocale	for_language_tag	The locale of a BCP 47 language tag (Java's `Locale.forLanguageTag`): `und` and one that isn't well formed are the root locale.
-doc	kt::java_util	JavaLocale	get_default	The default locale (Java's `Locale.getDefault()`): the one `setDefault` set, else the system's — `KOMPOZ_LANGUAGE` (KompozR's language over the system's), else POSIX's `LC_ALL`, `LC_MESSAGES`, `LANG` (`tr_TR.UTF-8` is `trTR`), else the first of the languages the system says the user prefers (`systemLanguages`: Windows', Android's, the browser's, macOS's); English's for none (`C`).
+doc	kt::java_util	JavaLocale	get_default	The default locale (Java's `Locale.getDefault()`): the one `setDefault` set, else the system's — `KOMPOZ_LANGUAGE` (KompozR's language over the system's), else POSIX's `LC_ALL`, `LC_MESSAGES`, `LANG` (`tr_TR.UTF-8` is `trTR`), else the first of the languages the system says the user prefers (`systemLanguages`: Windows', Android's, the browser's, macOS's); English's for none (`C`). The system's follows the languages as the platform says they change (as Android's follows the configuration); read in a composition, it is heard to change (`observeSystemFormats`).
 doc	kt::java_util	JavaLocale	set_default	Makes `newLocale` the default (Java's `Locale.setDefault`): the process's, as Java's.
 doc	serialization	KSerializer	new	The serializer `imp` is.
 doc	local	KompozitionLocal	new	A dynamic local (Compose's `compositionLocalOf`) whose default is `default()`, made when first read without a provider (it may panic for a local that must be provided).
@@ -65,6 +76,7 @@ doc	local		KompozitionLocalProvider	Composes `content` with `values` provided to
 sample	KompozitionLocalProviderSample	Column {\n    Greeting()  // Hello, Guest!\n    CompositionLocalProvider(LocalUserName provides "Ada") {\n        // Everything composed here reads "Ada", without passing it down as a parameter.\n        Greeting()\n    }\n}
 doc	local		KompozitionLocalProviderContext	Composes `content` with everything `context` holds provided: a dynamic local's holder is the context's, so what reads it here is told as its provider there gives another value.
 sample	KompozitionLocalProviderContextSample	CompositionLocalProvider(LocalUserName provides "Ada") {\n    // Everything provided here, captured: to provide the same values to content composed somewhere else.\n    val context = currentCompositionLocalContext\n    CompositionLocalProvider(LocalUserName provides "Grace") {\n        Greeting()  // Hello, Grace!\n        KompozitionLocalProviderContext(context) {\n            Greeting()  // Hello, Ada!\n        }\n    }\n}
+doc	kt::java_text	SimpleDateFormat	LONG	The long style: `December 26, 2026` and `5:21:00 AM UTC`.
 doc	kt::collections		List	Kotlin's `List(size) { i -> … }`: each element from its index.
 doc	saved_value	SerialKind	List	Its one element is its items'.
 doc	kt::regex	RegexOption	Literal	Kotlin: `RegexOption.LITERAL` (the pattern is the text it matches).
@@ -78,6 +90,7 @@ sample	LocalRetainedValuesStoreProviderSample	var visible by remember { mutableS
 doc	retain	RetainedValuesStoreRegistry	LocalRetainedValuesStoreProvider	Composes `content` with the store of `key` installed (made the first time): it keeps what `content` retained while it is away. A key is used once at a time under one registry.\n\n**Panics**\n\nIf the registry was disposed of.
 doc	saveable		LocalSaveableStateRegistry	The registry `rememberSaveable` and what registers values by key keep them in (Compose's LocalSaveableStateRegistry): the host's, or a `SaveableStateHolder` provider's.
 doc	kt::android_os	Build	MANUFACTURER	The device's maker (`ro.product.manufacturer`; `"unknown"` off Android).
+doc	kt::java_text	SimpleDateFormat	MEDIUM	The medium style: `Dec 26, 2026` and `5:21:00 AM`.
 doc	kt::android_os	Build	MODEL	The device's name for its user (`ro.product.model`).
 doc	retain	ManagedRetainedValuesStore	new	A store retaining exited values (enabled), its content not composed yet.
 doc	saved_value	SerialKind	Map	Its two elements are its keys' and values'.
@@ -119,6 +132,7 @@ sample	ReusableContentHostSample	var showFilters by remember { mutableStateOf(tr
 doc	saveable	SaveableStateHolder	ReusableSaveableStateProvider	`SaveableStateProvider` as Compose's is made: in `ReusableContent(key)`, so content shown under one key and then another at the same place (a lazy layout's item slot reused for another item) keeps its nodes, its state going with its key and coming back with it.
 doc	kt::android_os	BuildVersion	SDK_INT	The system's API level (`ro.build.version.sdk`, Android's `android.os.Build.VERSION.SDK_INT`); off Android the level KompozR's Android side is compiled against, 36 (`BAKLAVA`): what KompozR's API matches.
 doc	kt::android_os	BuildVersion	SECURITY_PATCH	The security patch level, `YYYY-MM-DD` (`ro.build.version.securityPatch`; empty off Android, as Android's when it isn't set).
+doc	kt::java_text	SimpleDateFormat	SHORT	The short style: `12/26/26` and `5:21 AM`.
 doc	saveable	SaveableStateRegistry	new	A registry giving back `restoredValues` (what `save` wrote before the process ended).
 doc	timing	Part	Segmenting	Text split into words, graphemes and line-break opportunities (ICU4X's segmenters).
 doc	saved_value	SerialDescriptor	new	One of `kind`, without elements.
@@ -133,7 +147,7 @@ doc	snapshot	StateKey	new	A key no other object has.
 doc	kt::format		format	Kotlin's `String.format(String.format, args)` (and `String.format.format(args)`).
 doc	kt		TODO	Kotlin's `TODO()`: a NotImplementedError.
 doc	timing	Part	TextLayout	Text laid out: its paragraph's intrinsics (runs, shaping, line-break opportunities) and its lines.
-doc	kt::java_util	TimeZone	get_default	The default zone (Java's `TimeZone.getDefault()`): the one `setDefault` set, else the system's (`TZ`, the platform's word, else the system's own: `/etc/localtime`, Android's property, Windows' zone); GMT if the system has none.
+doc	kt::java_util	TimeZone	get_default	The default zone (Java's `TimeZone.getDefault()`): the one `setDefault` set, else the system's (`TZ`, the platform's word, else the system's own: `/etc/localtime`, Android's property, Windows' zone); GMT if the system has none. The system's is read again as the platform says it changed, and where it was read from `TZ` or `/etc/localtime` (what `timedatectl` changes), as they change (looked at at most once a second). Read in a composition, it is heard to change (`observeSystemFormats`).
 doc	kt::java_util	TimeZone	get_time_zone	The zone of an ID (Java's `TimeZone.getTimeZone`): an IANA zone (`America/New_York`, `UTC`), or a custom one, `GMT` and an offset (`GMT+3`, `GMT-08:00`, `GMT+0530`, its ID then normalized: `GMT+03:00`); GMT for one the system doesn't know, as Java's.
 doc	kt::java_util	TimeZone	set_default	Makes `zone` the default (Java's `TimeZone.setDefault`), the system's again for none.
 doc	kt::collections		Triple	Kotlin's `Triple(a, b, c)`.
@@ -201,6 +215,7 @@ doc	clock	Instant	checked_duration_since	How long after `earlier` it is, none if
 doc	clock	Instant	checked_sub	`duration` earlier, none if that is before the clock's origin.
 param	duration	earlier, none if that is before the clock's origin
 doc	saved_value	SerialDescriptor	class	A class of these fields; without fields, an object.
+doc	kt::java_text		cldr_to_java_pattern	A pattern of CLDR's (ICU's, Android's `java.text.DateFormat.format`'s) in Java's letters, for a `SimpleDateFormat`: the flexible day periods (`B`, `b`) as AM/PM (`a`), the local and standalone weekdays (`c`, `e`) as `E` (or `u` as a number), the generic and other zone names (`v`, `V`, `O`) as `z`, `x` as `X`, related and cyclic years (`r`, `U`) as `y` — as the JDK converts CLDR's for `java.text`. Quoted text is left as it is.
 doc	kt::java_util	Calendar	clear	Unsets every field: read again, they are those of 1970-01-01 00:00 in the zone (Java's `clear()`).
 doc	kt::java_util	Calendar	clear_field	Unsets a field (Java's `clear(field)`).
 doc	state_observer	SnapshotStateObserver	clear	Forgets what `scope` read, for every callback (Compose's `clear(scope)`).
@@ -305,8 +320,8 @@ doc	environment		flag	Whether the environment variable `name` is set to `1` (a f
 doc	kt::math		floor	Kotlin's `floor(x)`.
 doc	kt::string		for_each_indexed	Kotlin: `forEachIndexed(action: (Int, Char) -> Unit)` (the index in UTF-16 units)
 doc	saveable	Saver	for_state	The same saving a state of the value (Compose's stateSaver).
-doc	kt::java_text	SimpleDateFormat	format	`date` written by the pattern (Java's `String.format`).
-param	date	written by the pattern (Java's `String.format`)
+doc	kt::java_text	SimpleDateFormat	format	`date` written by the pattern (Java's `String.format`): a `Date`, a `SystemTime`, or milliseconds since the epoch (an `i64`, as Java's `String.format(Object)` takes a `Long`).
+param	date	written by the pattern (Java's `String.format`): a `Date`, a `SystemTime`, or milliseconds since the epoch (an `i64`, as Java's `String.format(Object)` takes a `Long`)
 doc	kt::string		format	Kotlin's `"…".format(args)`: Java's `String.format`.
 doc	remember		frame_time_nanos	The time of the frame being composed (what `requestFrame` scopes compose at).
 doc	kt::range	KtProgression	from_closed_range	Kotlin's `IntProgression.fromClosedRange(start, end, step)`: `last` the last value reached. Panics, as Kotlin throws, for a step of zero.
@@ -337,6 +352,7 @@ doc	state	MutableState	get	The value the snapshot this runs in sees (a copy).
 doc	state	SharedState	get	The value the snapshot this runs in sees (a read that subscribes; Compose's `value`).
 doc	kt::java_util	Calendar	get_actual_maximum	The largest value a field can have at the calendar's date (Java's `getActualMaximum`: the month's days for `DAY_OF_MONTH`).
 doc	kt::java_util	Calendar	get_actual_minimum	The smallest value a field can have at the calendar's date (Java's `getActualMinimum`).
+doc	kt::java_text	DateTimePatternGenerator	get_best_pattern	The best pattern for `skeleton` (ICU's `getBestPattern`), in Java's pattern letters.
 doc	kt::java_util	Calendar	get_maximum	The field's largest value of any date (Java's `getMaximum`).
 doc	kt::java_util	Calendar	get_minimum	The field's smallest value of any date (Java's `getMinimum`).
 doc	kt::java_util	TimeZone	get_offset	The offset from UTC at `date` (milliseconds since the epoch), daylight saving time included (Java's `getOffset(long)`).
@@ -375,6 +391,7 @@ doc	retain	ForgetfulRetainedValuesStore	instance	The one instance (Compose's `ob
 doc	serialization		into_saver	It as a `Saver`.
 doc	composer::composition	Composition	invalidate_all	Everything composed again (the host's environment changed): its content's scope, and its child compositions'.
 doc	composer::composition	Composition	invalidate_frame_scopes	The scopes that asked for this frame (the next, or one by `frameTimeNanos`) queued to run again, in it and its child compositions.
+doc	environment		is_24_hour_pattern	Whether a time pattern's hours are a 24-hour clock's: `H` or `k` outside quotes (ICU's, Java's and Windows' letters: `HH:mm`, `H 'h' mm`; not `h:mm a`, `K:mm`, `h 'H' mm`).
 doc	kt::java_time	Instant	is_after	Whether this instant is after `other` (Java's `isAfter`).
 doc	kt::java_time	LocalDate	is_after	Whether this date is after `other` (Java's `isAfter`).
 doc	context	CompositionContext	is_alive	Whether the composition it was taken in is still there.
@@ -421,13 +438,14 @@ doc	state	MutableState	key	Who its readers are recorded under.
 doc	kt::mutable	MapView	keys	Its keys, a live view (Kotlin's `keys: Set<K>`).
 doc	kt::mutable	MutableMap	keys	(stage 16 K3) Its keys, a live view (Kotlin's `MutableMap.keys`: removing a key removes its entry).
 doc	local		kompozition_local_of	Compose's `compositionLocalOf { default }`: a dynamic local.
-doc	local		kompozition_local_of_with_policy	Compose's `compositionLocalOf(policy) { default }`.
+doc	local		kompozition_local_of_with_policy	Compose's `compositionLocalOf(policy) { default }`: a dynamic local whose provided values are told apart by `policy`.
 doc	local		kompozition_local_with_computed_default_of	Compose's `compositionLocalWithComputedDefaultOf { compute }`: a dynamic local whose default is worked out from other locals where it is read.
 doc	kt::object	KtRuntimeClass	kotlin_names	Kotlin's names of the class: those the Kotlin syntax said for a class of its own (`ktClassNamed`), none for an object expression's own class (Rust's `__Kz…`, which Kotlin doesn't name); `null` for a class of Rust's (the API's), whose names are its Rust type's.
 doc	kt::object	KtRuntimeClass	kotlin_names_of_any	(stage 18) Kotlin's names of the class whatever wrote it: `kotlinNames`'s for a class of the Kotlin syntax, else the API's or Kotlin's own (`ktApiClassNames`).
 doc	kt::object		kt_any_class	The registered `equals`/`toString()`/`hashCode()` of the class of type `id` (`ktAnyClassOf`).
 doc	kt::object		kt_any_class_of	Says what Kotlin's `==`, `toString()` and `hashCode()` of `T`'s values are when they are held as `Any` (`Rc<dyn KtObject>`, whose own `==` knows only Kotlin's standard types and identity).
 doc	kt::object		kt_api_class_names	(stage 18) Kotlin's names of a type of the API's or of Kotlin's own, from Rust's name of it (`rustName`, `typeName`'s): Kotlin's `KClass.simpleName` and `qualifiedName`.\n\n- Kotlin's own types are theirs: `i32` is `kotlin.Int`, a `String` `kotlin.String`.\n- A KompozR crate's type is in that crate's package (`dev.kompozr.<crate>`, every public name of the crate in it, as the Kotlin syntax imports them): `RoundedCornerShape` is `dev.kompozr.graphics.RoundedCornerShape`; one Kotlin names otherwise (a doc line ``Kotlin: `Arrangement.Absolute```) by that name, nested in its package (`dev.kompozr.foundation.Arrangement.Absolute`, simple name `Absolute`), or whole where it is the JVM's (`java.util.Locale`); the kt shims, Kotlin's standard library, in `kotlin`.\n- Any other type keeps Rust's names: its path's last segment, and its path.\n\nA generic type's names are without its arguments, as Kotlin's are.
+doc	kt::object		kt_api_renamed	(stage 20) Says Kotlin's names of a library's types that Kotlin names otherwise than Rust — (crate, Rust's name, Kotlin's: `("kompoz_coil", "AsyncImagePainterState", "AsyncImagePainter.State")`) —, what `ktApiClassNames` gives for them from then on. The libraries' index fragments carry them (each its own: no table names every library); the Kotlin syntax says those of the libraries a crate depends on where it asks a value's class (`class`). Saying a table again costs a lookup of its address.
 doc	kt::cast		kt_as	It as a `T` (Kotlin's `x as T`): a ClassCastException if it isn't one.
 doc	kt::object	dyn KtObject	kt_as	It as a `T`, if it is one (Kotlin's `x as? T`: a clone of it, Kotlin's reference being the object's; (stage 17 K9) a user's class's object as its open class's or interface's shared object, `ktObjectCasts`).
 doc	kt::object		kt_as_object	A value of Kotlin's `Any` cast (`Rc<dyn KtObject>` as a `T`: Kotlin's `x as? T`).
@@ -473,6 +491,7 @@ doc	kt::regex	Regex	matches_at	Whether a match starts at `index` exactly (Kotlin
 doc	kt::math		max	`kotlin.math`'s `max(a, b)`: as `maxOf`.
 doc	kt::math		max_of	Kotlin's `maxOf(a, b)`: the greater (a NaN wins, as Java's `Math.max`; on a tie the first).
 doc	private		memo_id	The identity of a closure passed where it is kept (a restartable composable's closure parameter, a `#[memoized]` one): the same as at the last composition of this place while `keys` are the same, a new one when they change (or can't be compared); none outside a composition.
+doc	private		memo_value	(stage 20) An argument written `Some(Rc.new(<closure>))` (`Arc`'s too) given to a rewritten call, memoized by what the closure captures (`keys`): the `Option` kept from the last composition of this place while they are the same (one `Rc`, which a composable taking it compares by instance: Compose's remembered nullable lambda), `value` when they change, or outside a composition.
 doc	private		memoized	A `#[memoized]` parameter as its body sees it.
 doc	kt::throwable	Throwable	message	Kotlin's `message`.
 doc	kt::math		min	`kotlin.math`'s `min(a, b)`: as `minOf`.
@@ -530,6 +549,7 @@ doc	clock	Instant	now	Now.
 doc	saved_value	SerialDescriptor	nullable	Whether its values may be null (Kotlin's `isNullable`: an `Option<T>`'s descriptor is `T`'s, nullable).
 doc	read		observe_reads	Runs `f` with what it reads told to `observer` (and not to the observers outside it).
 doc	state_observer	SnapshotStateObserver	observe_reads	Runs `block`, recording what it reads into `scope` (what it read before forgotten): when one of those states changes, `onValueChangedForScope` is called with the scope (Compose's `observeReads`). The scopes of one callback are told together; a scope is the same as another equal to it. What an `observeReads` nested in `block` reads is that one's alone.
+doc	environment		observe_system_formats	Reads what changes as the system's languages, time zone or 12/24-hour clock do: a composition (or a snapshot observer) reading it is told when one changes, and reads them again. The getters of those read it themselves (`system24HourFormat`, `java.util.Locale.JavaLocale.getDefault`, `TimeZone.getDefault`): what formats dates with them in a composition formats them again.
 doc	kt::duration	Duration	of	`value` of `unit` (Kotlin's `value.toDuration(unit)`), clamped to the infinite ends.
 doc	kt::mutable	MutableMap	of	A new map of `entries`.
 doc	kt::mutable	MutableSet	of	A new set of `items`.
@@ -700,7 +720,8 @@ doc	kt::java_util	Calendar	set_minimal_days_in_first_week	Kotlin's `cal.minimalD
 doc	composer::composition	Composition	set_pausable_content	Sets what it composes without composing it (Compose's `PausableComposition.setPausableContent`): the `PausedComposition` it gives composes it a piece at a time as it is resumed, and applies it once complete. Until then nothing it composes is remembered or run, and it isn't recomposed by its host.
 doc	composer::composition	Composition	set_pausable_content_with_reuse	The same reusing what it composed before (Compose's `setPausableContentWithReuse`).
 doc	clock		set_source	The web's clocks from now on (the web platform's, set when it starts, before anything reads them).
-doc	environment		set_system_languages	The languages the user prefers, as the platform knows them (Android's `LocaleList`, the browser's own language then its `navigator.languages`, macOS's `preferredLanguages`), from now on (when it starts and when the user changes them); none to ask the system again.
+doc	environment		set_system_24_hour_format	The user's clock as the platform knows it, from now on (when it starts and when the user changes it); none: it says nothing (the language's clock, or the system's own word where it has one: Windows asked again). Readers hear of it when it changes (always with none: the system's own word may have).
+doc	environment		set_system_languages	The languages the user prefers, as the platform knows them (Android's `LocaleList`, the browser's own language then its `navigator.languages`, macOS's `preferredLanguages`), from now on (when it starts and when the user changes them); none to ask the system again. Java's default locale is the system's again (`java.util.Locale.JavaLocale.getDefault` (crate::kt::JavaLocale::get_default), unless one was set), and those reading it hear of the change (`observeSystemFormats`).
 doc	environment		set_system_time_zone	The system's time zone by its IANA ID, as the platform knows it (Java's `TimeZone.getDefault().getID()` on Android, `Intl.DateTimeFormat().resolvedOptions().timeZone` on the web), from now on; none to find it as the system has it again. `TZ` in the environment is still the user's word over it (as the JDK reads it).
 doc	environment		set_temp_dir	The platform's directory for temporary files from now on (none: the system's again).
 doc	kt::java_util	Calendar	set_time	Kotlin's `cal.time = date` (Java's `setTime`).
@@ -733,6 +754,8 @@ doc	kt::range		step	Kotlin's `r step n`.
 doc	kt::range	KtProgression	step_by	`r step n`: the same bounds by `n` (the direction kept). Panics, as Kotlin throws, for `n <= 0`.
 doc	state_observer	SnapshotStateObserver	stop	Stops being told (Compose's `stop`).
 doc	state		structural_equality_policy	Equal by `==`: the default. A `const fn`, as the other policies, so that a local made with one is a `static` (`static LocalX: KompozitionLocal<T> = kompozitionLocalOfWithPolicy(structuralEqualityPolicy(), …)`, Compose's top-level `val LocalX = compositionLocalOf(structuralEqualityPolicy()) { … }`).
+doc	environment		system_24_hour_format	Whether the user chose a 24-hour clock (`true`) or a 12-hour one (`false`) for the whole system; none: the system has no such choice, or it follows the language (the locale's own clock then). The platform's word (`setSystem24HourFormat`: Android's `Settings.System.TIME_12_24`, macOS's, GNOME's `clock-format`), else the system's own where it is asked without one (Windows' time format, `LOCALE_STIMEFORMAT`). Read in a composition, it is heard to change (`observeSystemFormats`).
+doc	environment		system_formats_changed	The system's languages, time zone or clock changed: those reading them are told (a write to a snapshot state, global: the UI thread recomposes its readers at its next frame).
 doc	environment		system_languages	The languages the user prefers, as the system says them (BCP 47 tags: `tr-TR`, `en`), the first the most: the platform's (set with `setSystemLanguages`), else the system's own where it can be asked without one (Windows' `GetUserDefaultLocaleName`); none if neither says. The environment's POSIX variables (`LANG` …) are read by those who ask before this, each its own way (they are the user's word over the system's, as on Linux).
 doc	timing		take	The totals since the last take (each part that ran: its nanoseconds and how many times), the totals zeroed.
 doc	snapshot	Snapshot	take_mutable_snapshot	A snapshot to write in too; its writes are seen by others once it is applied. Taken in a mutable snapshot, it sees what that one sees and applies to it.
@@ -900,6 +923,8 @@ type	kt::delegate	KtValue	Kotlin's `ReadOnlyProperty { _, _ -> value }`: a deleg
 type	kt::duration	Duration	A span of time (Kotlin's `kotlin.time.Duration`): positive, zero or negative; `INFINITE` and its negation are the ends.
 type	kt::duration	DurationUnit	Kotlin's `kotlin.time.DurationUnit`.
 type	kt::java_io	JavaFile	A path of a file or directory (Java's `java.io.File`): the name of one, which may not exist. Kotlin's `File` in a file importing `java.io.File`.
+type	kt::java_text	DateFormat	A date format of a locale's own patterns (Java's `java.text.DateFormat`, what its `getDateInstance`, `getTimeInstance` and `getDateTimeInstance` give): a `SimpleDateFormat`, as Java's are, its pattern CLDR's for the styles asked (`java.text.DateFormat.SHORT` … `java.text.DateFormat.FULL`) in the locale.
+type	kt::java_text	DateTimePatternGenerator	The best pattern for a skeleton in a locale (ICU's `android.icu.text.DateTimePatternGenerator`, what Android's `java.text.DateFormat.getBestDateTimePattern` asks): the skeleton's fields in the locale's order, with its separators and words, from CLDR through ICU4X — `"MMMd"` is `MMM d` in `en-US`, `d MMM` in `tr`; `"jm"` an hour and minutes by the locale's clock (`h:mm a`, `HH:mm`), `"hm"` by a 12-hour one, `"Hm"` by a 24-hour one.\n\nThe skeleton's letters: `y` the year; `M` or `L` the month, a number (1–2 of them), abbreviated (3), its name (4); `d` the day; `E` the weekday, abbreviated (1–3) or its name (4); `j`, `h`, `H` (`K`, `k`) the hour; `m` the minutes; `s` the seconds; `z` or `v` the zone's name, short (1–3) or long (4). ICU4X's patterns are CLDR's for a set of fields at a length rather than for each width of each field: a year, an abbreviated month and a day are the locale's medium date (`dd.MM.y` in German, where ICU's best pattern would be `d. MMM y`). A skeleton with other fields (an era, a week, a quarter) is its fields as a pattern.
 type	kt::java_text	SimpleDateFormat	A date format of Java's pattern letters (Java's `java.text.SimpleDateFormat`): it writes a `Date` in its zone (the default one until told) and locale, and reads one back, leniently unless told. A reference, as Java's object: clones are the same format.
 type	kt::java_time	DayOfWeek	A day of the week (Java's enum `java.time.DayOfWeek`), Monday first, as ISO 8601 numbers them.
 type	kt::java_time	Instant	An instant on the time line (Java's `java.time.Instant`): seconds and nanoseconds since 1970-01-01T00:00Z.
@@ -916,6 +941,7 @@ type	kt::java_util	TimeZone	A time zone (Java's `java.util.TimeZone`): an IANA z
 type	kt::java_util	UUID	A universally unique identifier, 128 bits (Java's `java.util.UUID`): a random one, or one read from its text. Its text is Java's: five groups of hex digits, `8-4-4-4-12`, lowercase.
 type	kt::math	KtAbs	Kotlin's `abs(x)` of any number (an `Int`'s smallest stays itself, as Kotlin's).
 type	kt::math	KtFloat	`kotlin.math` on a `Float` or a `Double` (the same type back), and Kotlin's rounding.
+type	kt::math	KtInteger	`kotlin.math`'s properties of an `Int` or a `Long`: its sign (an `Int`, -1, 0 or 1, for both) and its absolute value (the same type; the smallest one stays itself, as Kotlin's).
 type	kt::math	KtNumber	Kotlin's conversions and bounds of a number.
 type	kt::math	KtSum	What a sum adds: an integer wraps on overflow, as Kotlin's.
 type	kt::mutable	ListView	Kotlin's read-only `List<T>` (`Collection<T>`, `Iterable<T>`) as Kotlin holds one — a reference to the caller's object, never a copy: a read-only one's elements, the mutable list itself (read as it is when read, changed through `asMutable`: `list is MutableList`), or a view of another object (a `MutableMap`'s `values`: what it is when read). The Kotlin syntax's `List<T>` parameters, results and properties holding one.
@@ -991,8 +1017,8 @@ type	private	Keys	What a closure's identity is kept by: one key per value it cap
 type	private	Kompozable	The marker type of a PascalCase composable (its name a constant of it), which hands out its builder.
 type	private	Named	A composable's builder, for a call with named arguments.
 type	private	NamedCall	What a call with named arguments opens: a composable's builder. Anything else called with named arguments (what `ViaFn` hands on) isn't one, and `named` reports it.
-type	private	Positional	A call of a plain function, tuple struct or enum variant: the arguments in order.
-type	private	Probe	`(&&Probe(f)).kzBuilder()`: the builder of a composable's marker, or a positional call of anything else callable (a function, `#[named]` ones taking the parameters without a default; a tuple struct; a variant).
+type	private	Positional	A call of a plain function, tuple struct or enum variant of `N` arguments: the arguments in order, `A` those given so far. (stage 20) Each setter takes the callee's parameter's type (`F: FnOnce(A1, …, AN)` names them), so an argument coerces to it as in a plain call: `Some(Rc.new(|| …))` to an `Option<Rc<dyn Fn()>>`, `&String` to `&str`, a closure to a function pointer.
+type	private	Probe	`(&&Probe<_, N>(f)).kzBuilder()`: the builder of a composable's marker, or a positional call of anything else callable (a function, `#[named]` ones taking the parameters without a default; a tuple struct; a variant) with the `N` arguments the call gives — (stage 20) each taken as the callee's parameter's type, so it coerces as in a call written plainly.
 type	private	Set	An argument that was given.
 type	private	Unequal	What can't be compared (a value with neither, one the macros can't see): never the same, so the closure is a new one each time.
 type	private	Unset	A parameter with a default that wasn't given.

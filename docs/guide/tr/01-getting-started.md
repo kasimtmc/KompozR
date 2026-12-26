@@ -47,7 +47,7 @@ kompoz = { git = "https://github.com/kasimtmc/KompozR", features = ["material3",
 
 KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki `crates/libs/` altındadır (tek çalışma alanı).
 
-`full` bütün kütüphaneleri açar (KompozR'ın vitrin uygulaması ve bu kılavuzun örnekleri onu kullanır). `kompoz new`, şablonu Material 3 kullandığı için uygulamayı `material3` ile yapar. Bir kütüphanenin özelliği, kütüphanenin üstüne kurulduğu kütüphaneleri de açar (`qr`, `camera`'yı; `media`, `video`'yu ve `filekit`'i açar); bir özelliği açmak yalnızca ad ekler: kullandığınız bir ad, başka neyi açarsanız açın aynı ögeyi anlatır. Özelliği kapalı bir kütüphanenin adı, hangi özelliğin açılacağını söyleyen bir hatadır: Kotlin yazımında "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; Rust'ta ön yüklemenin adı, kullanımdan kaldırma notu aynısını söyleyen bir yer tutucudur, bir modülün ya da bir simgenin yolu ise bulunamaz (`Icons` temalarının modülleri, simgelerinin hangi özellikte olduğunu söyler).
+`full` bütün kütüphaneleri açar (KompozR'ın vitrin uygulaması ve bu kılavuzun örnekleri onu kullanır). `kompoz new`, şablonu Material 3 kullandığı için uygulamayı `material3` ile yapar. Bir kütüphanenin özelliği, kütüphanenin üstüne kurulduğu kütüphaneleri de açar (`qr`, `camera`'yı; `media`, `video`'yu ve `audio`'yu açar); bir özelliği açmak yalnızca ad ekler: kullandığınız bir ad, başka neyi açarsanız açın aynı ögeyi anlatır. Özelliği kapalı bir kütüphanenin adı, hangi özelliğin açılacağını söyleyen bir hatadır: Kotlin yazımında "`Surface` needs the `material3` library (feature `material3` of `kompoz`)"; Rust'ta ön yüklemenin adı, kullanımdan kaldırma notu aynısını söyleyen bir yer tutucudur, bir modülün ya da bir simgenin yolu ise bulunamaz (`Icons` temalarının modülleri, simgelerinin hangi özellikte olduğunu söyler).
 
 | Özellik | Getirdiği | Alt özellikleri ve açtıkları |
 |---|---|---|
@@ -80,11 +80,16 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `scaling` | Yumuşak ölçekleme | `material3`'ü, `material3-adaptive`'i, `icons`'u açar |
 | `motion` | KompozR'ın hareket bileşenleri | `material3`'ü açar |
 | `webview` | WebView | |
-| `filekit` | FileKit: dosya pencereleri, `PlatformFile` | |
+| `filekit` | FileKit: dosya pencereleri, `PlatformFile` | `mime`'ı açar |
+| `mime` | Dosyaların MIME türleri: Android'in `MimeTypeMap`'i, ada ve dosyanın ilk baytlarına göre tahmin | |
+| `file-icons` | Bir MIME türünün, bir adın ya da bir dosyanın baytlarının dosya türü (`FileType`) ve onun Material simgesi | `mime`'ı ve `icons`'ı açar; her `icons-<tema>` o temanın simgelerini ekler |
+| `textviewer` | Büyük bir metin ya da kod dosyasını görüntüleme: parça parça okuma, satır numaraları, sözdizimi renkleri, arama | `material3`'ü açar |
+| `pdf` | PDF sayfalarını çizme: Android'in `PdfRenderer` API'si, masaüstlerinde çalışma anında yüklenen PDFium ya da Poppler | |
 | `preview` | Önizlemeler (`#[preview]`, `@Preview`) | |
 | `video` | Video kareleri ve çizimleri | |
 | `mpv` | Pencerede mpv (libmpv çalışma zamanında yüklenir) | `video`'yu açar |
-| `media` | Her platformun kendi motoru üzerindeki ortam motoru (Android'de KompozR'ın MediaCodec üzerindeki kendi motoru: AndroidX yok, Media3 yok), oynatıcı, ses oynatıcısı, efektler, dönüştürücü | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3`: KompozR'ın kendi çözücüleri, tek tek (AV1'in derlenmesi nasm ister); `media-codecs` hepsi; `video`'yu, `filekit`'i, `audio`'yu açar |
+| `media` | Her platformun kendi motoru üzerindeki ortam motoru (Android'de KompozR'ın MediaCodec üzerindeki kendi motoru: AndroidX yok, Media3 yok), oynatıcı, ses oynatıcısı, efektler, dönüştürücü; `filekit` ile oynatıcının `open_file(PlatformFile)`'ı | `video`'yu, `audio`'yu açar |
+| `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` | KompozR'ın kendi çözücüleri, her kodek ailesi kendi başına bir kütüphane (AV1; VP8 ve VP9; Theora; Opus; Vorbis; FLAC; MPEG sesi): platformun çözücüsü olmayan yerde oynatıcı o kodeği kendisi çözer (AV1'in derlenmesi nasm ister) | `media-codecs` hepsi; her biri `media`'yı açar |
 | `media-exoplayer` | Android'in ortam motoru olarak Media3'ün ExoPlayer'ı: uyarlamalı akışlar, çevrimdışı indirmeler, disk önbelleği (başka yerde bir şey yapmaz) | `media`'yı açar |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | `media`'yı, `media-exoplayer`'ı açar |
 | `media-control` | Sistemin ortam denetimleri, bir oynatmanın ortam oturumu (Android'de Media3'ün oturum kitaplığı) | `media`'yı açar |

@@ -1,0 +1,43 @@
+// Samples of kompoz-pdf: a PDF document opened off the UI thread, its pages shown in a list, a page's bitmap drawn.
+package dev.kompozr.pdf.samples
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberPdfDocument, PdfPageImage)
+@Kompozable
+fun PdfPagesSample() {
+    val document = rememberPdfDocument("/sdcard/Download/manual.pdf")
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else {
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(
+                    document,
+                    index,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentDescription = "Page ${index + 1}",
+                )
+            }
+        }
+    }
+}
+
+@Sample(rememberPdfPage)
+@Kompozable
+fun RememberPdfPageSample() {
+    val document = rememberPdfDocument("/sdcard/Download/manual.pdf")
+    val thumbnail by rememberPdfPage(document, pageIndex = 0, width = 240)
+    val bitmap = thumbnail
+    if (bitmap != null) {
+        Image(BitmapPainter(bitmap), contentDescription = "The first page", modifier = Modifier.width(120.dp))
+    } else {
+        Text("…")
+    }
+}

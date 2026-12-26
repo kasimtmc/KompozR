@@ -1,31 +1,37 @@
 //! Which index fragments a crate sees: those of the packages it depends on.
 //!
 //! The macros and the Kotlin front end run inside rustc, for one crate at a time (cargo's `CARGO_MANIFEST_DIR`
-//! names its package). The packages it depends on are cargo's resolve of its workspace: `cargo metadata
-//! --all-features` (every optional dependency counted: a crate a feature leaves out is told apart where rustc
-//! compiles the use, see the umbrella's library markers), from the package its normal and dev-dependencies, from
-//! those their normal dependencies, transitively. Each of them that has a `kompoz-index/` directory has fragments.
+//! names its package). The packages it depends on are cargo's resolve of its workspace as `Cargo.lock` has it (every
+//! optional dependency counted, as the lock file has every feature's: a crate a feature leaves out is told apart
+//! where rustc compiles the use, see the umbrella's library markers), from the package its normal and
+//! dev-dependencies, from those their normal dependencies, transitively. Each of them that has a `kompoz-index/`
+//! directory has fragments.
 //!
-//! `cargo metadata` runs offline (the macros never reach the network), and it needs the manifest of every package
-//! of `Cargo.lock`, every platform's: where cargo has downloaded only what one target builds (a CI runner, an app
-//! built for one platform), it fails, and so may `--filter-platform` (the target compiled for). The resolve is then
-//! read from `Cargo.lock` itself (its packages, their sources and dependencies): the path packages are found by
-//! `cargo metadata --no-deps` (the workspace's members, their dependencies' kinds and paths, followed into the
-//! workspaces those paths are in, and the root manifest's `[patch]` paths), a registry package in cargo's home
-//! (`registry/src/*/<name>-<version>`), a git package in its checkout (`git/checkouts/*/<revision>`), its
-//! dependencies' kinds from its manifest. A package not downloaded isn't built for this target: it is left out,
-//! with what only it depends on. Where there is no `Cargo.lock` either, the workspace's own packages are found
-//! (`--no-deps`), every one of them counted. A build without cargo names the packages itself: [`PATH_VAR`], the
-//! directories of the packages whose fragments to read.
+//! (stage 20) Nothing is run to find them — no `cargo metadata` in rustc's process (a registry's crates offline, a
+//! lock file cargo would rewrite, cargo's own lock held by the build that runs the macros): the files cargo reads
+//! are read. The lock file's packages, their sources and dependencies; the path packages from the manifests (the
+//! workspace's `members`, globs expanded, less its `exclude`; the path dependencies of each, `workspace = true` ones
+//! through `[workspace.dependencies]`, followed into the workspaces those paths are in; the `[patch]` paths of the
+//! root manifest and of cargo's configuration files), each one's version (`version.workspace` from
+//! `[workspace.package]`) and dependencies' kinds; a registry package in cargo's home (`registry/src/*/<name>-<version>`)
+//! or in a directory source of the configuration (`[source.*] directory`, `cargo vendor`'s), a git package in its
+//! checkout (`git/checkouts/*/<revision>`), its dependencies' kinds from its manifest. A package not there isn't
+//! built for this target: it is left out, with what only it depends on.
+//!
+//! A package that isn't a workspace's own (a registry's or a git dependency compiled for an app) is in the app's
+//! lock file: found from where rustc writes (its `--out-dir`, `-L dependency=`: the target directory, usually in the
+//! app's workspace), else from the dep-info files there (`*.d`, each naming the sources of a crate of the build: a
+//! path package's are in the app's workspace), the nearest `Cargo.lock` above that has the package. Where there is
+//! no lock file, the workspace's own packages are counted, every one of them. A build without cargo names the
+//! packages itself: [`PATH_VAR`], the directories of the packages whose fragments to read.
 //!
 //! The resolve is kept between the processes of a build (each rustc asks once) in the system's temporary directory,
-//! one file per workspace (by its root: the nearest directory, the package's own first, whose manifest has a
-//! `[workspace]`), used while `Cargo.lock`, the manifests of the workspace's path packages and cargo's configuration
-//! files (`.cargo/config.toml` above the package and in cargo's home, whose `[patch]` can name another checkout of the
-//! same version: stage 20) are as they were (their times and sizes; a file not there still not there), and, for a
-//! resolve read from `Cargo.lock`, while nothing more is downloaded (the times of
-//! cargo's `registry/src` and `git/checkouts` directories); and only for a package of it (another workspace's
-//! package below this one, a test's, has its own resolve).
+//! one file per lock file (and package, for one that isn't the workspace's own), used while `Cargo.lock`, the
+//! manifests of the path packages and cargo's configuration files (`.cargo/config.toml` above the package and in
+//! cargo's home, whose `[patch]` can name another checkout of the same version) are as they were (their times and
+//! sizes; a file not there still not there), and while nothing more is downloaded (the times of cargo's
+//! `registry/src` and `git/checkouts` directories, and of the directory sources); and only for a package of it
+//! (another workspace's package below this one, a test's, has its own resolve).
 //!
 //! Two views: what a crate depends on ([`current`]: the Kotlin front end's, whose names of a library not depended
 //! on say which library they need), and every package of the resolve ([`current_graph`]: the macros', whose
@@ -170,11 +176,16 @@ fn package_name(dir: &Path) -> String {
 
 /// A string of a manifest's `[package]` table (`name`, `version`); none where it isn't one (`version.workspace`).
 fn package_field(manifest: &str, key: &str) -> Option<String> {
-    let mut in_package = false;
+    table_field(manifest, "package", key)
+}
+
+/// A string of a manifest's table `table` (`package`, `workspace.package`).
+fn table_field(manifest: &str, table: &str, key: &str) -> Option<String> {
+    let mut inside = false;
     for line in manifest.lines().map(str::trim) {
         if line.starts_with('[') {
-            in_package = line == "[package]";
-        } else if in_package
+            inside = header(line) == Some(table);
+        } else if inside
             && let Some((k, value)) = line.split_once('=')
             && k.trim() == key
         {
@@ -182,6 +193,110 @@ fn package_field(manifest: &str, key: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// Whether a manifest's table `table` inherits `key` from its workspace (`version.workspace = true`, `version = {
+/// workspace = true }`).
+fn inherits(manifest: &str, table: &str, key: &str) -> bool {
+    let mut inside = false;
+    for line in manifest.lines().map(strip_comment) {
+        let line = line.trim();
+        if line.starts_with('[') {
+            inside = header(line) == Some(table);
+        } else if inside
+            && let Some((k, rest)) = segment(line)
+            && k == key
+        {
+            if let Some(value) = rest.strip_prefix('=') {
+                return inline_true(value, "workspace");
+            }
+            return rest
+                .strip_prefix('.')
+                .and_then(segment)
+                .is_some_and(|(k, v)| k == "workspace" && v.strip_prefix('=').is_some_and(|v| v.trim() == "true"));
+        }
+    }
+    false
+}
+
+/// The strings of an array of a manifest's table (`[workspace]`'s `members = [ … ]`, over several lines too).
+fn array_value(manifest: &str, table: &str, key: &str) -> Vec<String> {
+    let mut inside = false;
+    let mut collecting = false;
+    let mut out = Vec::new();
+    for line in manifest.lines().map(strip_comment) {
+        let line = line.trim();
+        if collecting {
+            let (items, end) = match line.find(']') {
+                Some(at) => (&line[..at], true),
+                None => (line, false),
+            };
+            out.extend(strings_in(items));
+            collecting = !end;
+            continue;
+        }
+        if line.starts_with('[') {
+            inside = header(line) == Some(table);
+            continue;
+        }
+        if inside
+            && let Some((k, value)) = line.split_once('=')
+            && k.trim() == key
+            && let Some(rest) = value.trim_start().strip_prefix('[')
+        {
+            let (items, end) = match rest.find(']') {
+                Some(at) => (&rest[..at], true),
+                None => (rest, false),
+            };
+            out.extend(strings_in(items));
+            collecting = !end;
+        }
+    }
+    out
+}
+
+/// The string literals of a piece of TOML (`"a", 'b'`).
+fn strings_in(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(['"', '\'']) {
+        let q = rest[start..].chars().next().unwrap_or('"');
+        let Some(len) = rest[start + 1..].find(q) else { break };
+        out.push(rest[start + 1..start + 1 + len].to_string());
+        rest = &rest[start + len + 2..];
+    }
+    out
+}
+
+/// A line without its comment (a `#` outside a string).
+fn strip_comment(line: &str) -> &str {
+    let mut quote: Option<char> = None;
+    for (i, c) in line.char_indices() {
+        match (quote, c) {
+            (None, '"' | '\'') => quote = Some(c),
+            (Some(q), c) if c == q => quote = None,
+            (None, '#') => return &line[..i],
+            _ => {}
+        }
+    }
+    line
+}
+
+/// Whether an inline table (`{ workspace = true, … }`) sets `key` to `true`.
+fn inline_true(value: &str, key: &str) -> bool {
+    let mut rest = value;
+    while let Some(at) = rest.find(key) {
+        let before = rest[..at].chars().next_back();
+        let after = rest[at + key.len()..].trim_start();
+        if matches!(before, Some('{' | ',' | ' ' | '\t'))
+            && let Some(v) = after.strip_prefix('=')
+            && v.trim_start().starts_with("true")
+        {
+            return true;
+        }
+        rest = &rest[at + key.len()..];
+    }
+    false
 }
 
 /// A TOML string value's text (`"…"` or `'…'`, a comment after it), none if it isn't one.
@@ -234,65 +349,111 @@ fn inline_value(value: &str, key: &str) -> Option<String> {
     None
 }
 
-/// The packages a manifest depends on and how (their kinds, every platform's; a renamed one by its package's name):
-/// a registry's normalized manifest, a git checkout's, one cargo can't read as a workspace's.
-fn manifest_deps(manifest: &str) -> Vec<(String, u8)> {
+/// A dependency a manifest names.
+#[derive(Clone, Debug, PartialEq)]
+struct DepEntry {
+    /// Its key (a renamed one's name in the code).
+    key: String,
+    kind: u8,
+    /// The package it is, where its `package = "…"` says.
+    package: Option<String>,
+    /// Its `path = "…"`, as written.
+    path: Option<String>,
+    /// `workspace = true`: what the rest is comes from the workspace's `[workspace.dependencies]`.
+    workspace: bool,
+}
+
+/// The dependencies a manifest names in the tables `table_of` takes (their kind, and the dependency a table is of for
+/// `[dependencies.foo]`), every platform's.
+fn manifest_entries(manifest: &str, table_of: fn(&str) -> Option<(u8, Option<String>)>) -> Vec<DepEntry> {
     // (the table a line is in: a dependencies table of a kind, or one dependency's table)
     let mut table: Option<(u8, Option<String>)> = None;
-    // (key, kind, package)
-    let mut deps: Vec<(String, u8, String)> = Vec::new();
-    for line in manifest.lines().map(str::trim) {
+    let mut deps: Vec<DepEntry> = Vec::new();
+    let entry = |deps: &mut Vec<DepEntry>, key: &str, kind: u8| -> usize {
+        match deps.iter().position(|d| d.key == key && d.kind == kind) {
+            Some(at) => at,
+            None => {
+                deps.push(DepEntry { key: key.to_string(), kind, package: None, path: None, workspace: false });
+                deps.len() - 1
+            }
+        }
+    };
+    // (one of a dependency's keys: `package`, `path`, `workspace`)
+    let set = |d: &mut DepEntry, field: &str, value: &str| match field {
+        "package" => d.package = string_value(value).or(d.package.take()),
+        "path" => d.path = string_value(value).or(d.path.take()),
+        "workspace" => d.workspace |= value.trim() == "true",
+        _ => {}
+    };
+    for line in manifest.lines().map(strip_comment) {
+        let line = line.trim();
         if line.starts_with('[') {
-            table = header(line).and_then(dependency_table);
-            if let Some((kind, Some(key))) = &table
-                && !deps.iter().any(|(k, d, _)| k == key && d == kind)
-            {
-                deps.push((key.clone(), *kind, key.clone()));
+            table = header(line).and_then(table_of);
+            if let Some((kind, Some(key))) = &table {
+                entry(&mut deps, key, *kind);
             }
             continue;
         }
         let Some((kind, one)) = &table else { continue };
         let Some((key, rest)) = segment(line) else { continue };
-        if key.is_empty() || key.starts_with('#') {
+        if key.is_empty() {
             continue;
         }
         match one {
-            // (`[dependencies.foo]`: its `package = "…"`)
+            // (`[dependencies.foo]`'s `package = "…"`)
             Some(dep) => {
-                if key == "package"
-                    && let Some(value) = rest.strip_prefix('=').and_then(string_value)
-                    && let Some(d) = deps.iter_mut().find(|(k, d, _)| k == dep && d == kind)
-                {
-                    d.2 = value;
+                let at = entry(&mut deps, dep, *kind);
+                if let Some(value) = rest.strip_prefix('=') {
+                    set(&mut deps[at], &key, value);
                 }
             }
-            // (`foo = …`, `foo = { package = "…" }`, `foo.package = "…"`, `foo.workspace = true`)
+            // (`foo = …`, `foo = { package = "…", path = "…" }`, `foo.package = "…"`, `foo.workspace = true`)
             None => {
-                let package = if let Some(dotted) = rest.strip_prefix('.') {
-                    segment(dotted)
-                        .filter(|(k, _)| k == "package")
-                        .and_then(|(_, v)| v.strip_prefix('=').and_then(string_value))
-                } else if let Some(value) = rest.strip_prefix('=') {
-                    inline_value(value, "package")
-                } else {
-                    continue;
-                };
-                match deps.iter_mut().find(|(k, d, _)| *k == key && d == kind) {
-                    Some(d) => {
-                        if let Some(p) = package {
-                            d.2 = p;
-                        }
+                let at = entry(&mut deps, &key, *kind);
+                if let Some(dotted) = rest.strip_prefix('.') {
+                    if let Some((field, v)) = segment(dotted)
+                        && let Some(value) = v.strip_prefix('=')
+                    {
+                        set(&mut deps[at], &field, value);
                     }
-                    None => deps.push((key.clone(), *kind, package.unwrap_or(key))),
+                } else if let Some(value) = rest.strip_prefix('=') {
+                    let d = &mut deps[at];
+                    d.package = inline_value(value, "package").or(d.package.take());
+                    d.path = inline_value(value, "path").or(d.path.take());
+                    d.workspace |= inline_true(value, "workspace");
                 }
             }
         }
     }
+    deps
+}
+
+/// The dependencies of a workspace root's `[workspace.dependencies]` (what `foo.workspace = true` takes).
+fn workspace_entries(manifest: &str) -> Vec<DepEntry> {
+    fn table_of(name: &str) -> Option<(u8, Option<String>)> {
+        let rest = name.strip_prefix("workspace.")?;
+        let (table, after) = segment(rest)?;
+        if table != "dependencies" {
+            return None;
+        }
+        match after.strip_prefix('.') {
+            Some(key) => Some((NORMAL, Some(segment(key)?.0))),
+            None if after.is_empty() => Some((NORMAL, None)),
+            None => None,
+        }
+    }
+    manifest_entries(manifest, table_of)
+}
+
+/// The packages a manifest depends on and how (their kinds, every platform's; a renamed one by its package's name):
+/// a registry's normalized manifest, a git checkout's.
+fn manifest_deps(manifest: &str) -> Vec<(String, u8)> {
     let mut out: Vec<(String, u8)> = Vec::new();
-    for (_, kind, package) in deps {
+    for e in manifest_entries(manifest, dependency_table) {
+        let package = e.package.unwrap_or(e.key);
         match out.iter_mut().find(|(p, _)| *p == package) {
-            Some(o) => o.1 |= kind,
-            None => out.push((package, kind)),
+            Some(o) => o.1 |= e.kind,
+            None => out.push((package, e.kind)),
         }
     }
     out
@@ -407,13 +568,24 @@ fn config_stamps(dir: &Path, home: Option<&Path>) -> Vec<Stamp> {
     dirs.flat_map(|d| [d.join("config.toml"), d.join("config")]).map(|p| Stamp::of_maybe(&p)).collect()
 }
 
-/// (stage 20: 3, cargo's configuration files stamped, those not there too)
-const CACHE_HEADER: &str = "kompoz-api-index-graph 3";
+/// (stage 20: 4, made from the files alone, no `cargo metadata`)
+const CACHE_HEADER: &str = "kompoz-api-index-graph 4";
 
 impl Graph {
     fn load(dir: &Path) -> Result<Graph, String> {
         let canonical = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-        let cache = cache_path(&workspace_root(&canonical).join("Cargo.lock"));
+        let home = cargo_home();
+        let sources = Sources::of(&canonical, home);
+        let args: Vec<String> = std::env::args().collect();
+        let lock = find_lock(&canonical, &sources, &args);
+        // (kept by the lock file, and by the package where it isn't the workspace's own: another app's lock file
+        // can resolve it otherwise)
+        let key = match &lock {
+            Some(l) if l.foreign => format!("{}\n{}", l.path.display(), canonical.display()),
+            Some(l) => l.path.display().to_string(),
+            None => workspace_root(&canonical).join("Cargo.lock").display().to_string(),
+        };
+        let cache = cache_path(&key);
         if let Ok(text) = fs::read_to_string(&cache)
             && let Some((stamps, graph)) = Graph::read(&text)
             && !stamps.is_empty()
@@ -422,27 +594,21 @@ impl Graph {
         {
             return Ok(graph);
         }
-        let home = cargo_home();
-        let (graph, mut stamps) = Graph::resolve(dir, home.as_deref())?;
+        let (graph, mut stamps) = Graph::resolve(&canonical, lock.as_ref(), &sources)?;
         if !graph.all {
-            stamps.extend(config_stamps(&canonical, home.as_deref()));
+            stamps.extend(config_stamps(&canonical, sources.home.as_deref()));
             graph.write(&stamps, &cache);
         }
         Ok(graph)
     }
 
-    /// Cargo's resolve of the workspace of the package in `dir` (`cargo metadata`, else `Cargo.lock`'s, else its
-    /// own packages: see the module's documentation), and what it was made from.
-    fn resolve(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), String> {
-        let e = match metadata(dir, home) {
-            Ok(found) => return Ok(found),
-            Err(e) => e,
-        };
-        let e = match from_lock(dir, home) {
-            Ok(found) => return Ok(found),
-            Err(e2) => format!("{e}; {e2}"),
-        };
-        no_deps(dir, home).map(|g| (g, Vec::new())).map_err(|e3| format!("{e}; {e3}"))
+    /// The resolve of the package in `dir` (canonical): its lock file's, else its workspace's own packages (see the
+    /// module's documentation), and what it was made from.
+    fn resolve(dir: &Path, lock: Option<&FoundLock>, sources: &Sources) -> Result<(Graph, Vec<Stamp>), String> {
+        match lock {
+            Some(lock) => from_lock(&lock.root, &lock.path, sources),
+            None => no_deps(dir, sources).map(|g| (g, Vec::new())),
+        }
     }
 
     /// Whether this is the resolve the package in `dir` (canonical) is in: one of its packages, or its root.
@@ -546,11 +712,11 @@ impl Graph {
     }
 }
 
-/// Where the resolve of the workspace of `lock` is kept: the temporary directory, by the lock file's path.
-fn cache_path(lock: &Path) -> PathBuf {
-    // (FNV-1a of the path)
+/// Where a resolve is kept: the temporary directory, by `key` (its lock file's path, and its package's).
+fn cache_path(key: &str) -> PathBuf {
+    // (FNV-1a of the key)
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in lock.to_string_lossy().bytes() {
+    for b in key.bytes() {
         h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
     }
     std::env::temp_dir().join("kompoz-api-index").join(format!("{h:016x}.txt"))
@@ -574,6 +740,7 @@ fn cargo_home() -> Option<PathBuf> {
     std::env::var_os("CARGO_HOME").map(PathBuf::from).or_else(|| std::env::home_dir().map(|h| h.join(".cargo")))
 }
 
+/// (stage 20) Cargo, for the tools' [`locked_metadata`] alone: nothing of the macros' runs it.
 fn cargo(home: Option<&Path>) -> Command {
     let mut cmd = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()));
     if let Some(home) = home {
@@ -582,13 +749,9 @@ fn cargo(home: Option<&Path>) -> Command {
     cmd
 }
 
-/// `cargo metadata --format-version 1 --offline` of `manifest`, with `args`, read.
-fn cargo_metadata(manifest: &Path, args: &[&str], home: Option<&Path>) -> Result<json::Json, String> {
-    cargo_metadata_in(None, manifest, args, home)
-}
-
-/// [`cargo_metadata`] run in `dir` (cargo reads its configuration from the directory it runs in, not from the
-/// manifest's: a tool that isn't run in the package's folder, as an editor's language server isn't).
+/// `cargo metadata --format-version 1 --offline` of `manifest` with `args`, run in `dir` (cargo reads its
+/// configuration from the directory it runs in, not from the manifest's: a tool that isn't run in the package's
+/// folder, as an editor's language server isn't), read.
 fn cargo_metadata_in(
     dir: Option<&Path>,
     manifest: &Path,
@@ -613,87 +776,208 @@ fn cargo_metadata_in(
     json::parse(&String::from_utf8_lossy(&out.stdout))
 }
 
-/// The target rustc compiles for when it isn't the host: its `--target` (the macros run in rustc's process).
-fn rustc_target() -> Option<String> {
-    let args: Vec<String> = std::env::args().collect();
-    let at = args.iter().position(|a| a == "--target")?;
-    args.get(at + 1).cloned().or_else(|| args.iter().find_map(|a| a.strip_prefix("--target=").map(str::to_string)))
-}
-
-fn host() -> Option<String> {
-    let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
-    let out = Command::new(rustc).arg("-vV").output().ok()?;
-    String::from_utf8_lossy(&out.stdout).lines().find_map(|l| l.strip_prefix("host: ").map(str::to_string))
-}
-
 fn canonical(dir: &Path) -> PathBuf {
     fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf())
 }
 
-/// A dependency's kinds in `cargo metadata`'s `dependencies` (its `kind`: none for a normal one).
-fn json_kind(dep: &json::Json) -> u8 {
-    match dep.get("kind").as_str() {
-        Some("dev") => DEV,
-        Some("build") => BUILD,
-        _ => NORMAL,
+/// (stage 20) Where the packages that aren't path packages are: cargo's home (its `registry/src`, `git/checkouts`)
+/// and the directory sources of cargo's configuration (`[source.*] directory = "…"`, `cargo vendor`'s), and the
+/// `[patch]` paths of that configuration.
+#[derive(Debug, Default)]
+struct Sources {
+    home: Option<PathBuf>,
+    /// The directory sources, canonical.
+    vendored: Vec<PathBuf>,
+    /// The `[patch]` paths of the configuration files, each resolved against the directory its `.cargo` is in.
+    patches: Vec<PathBuf>,
+}
+
+impl Sources {
+    /// Those the package in `dir` is built with: its configuration files' (`.cargo/config.toml` and `.cargo/config`
+    /// in `dir` and every directory above it, then cargo's home's).
+    fn of(dir: &Path, home: Option<PathBuf>) -> Sources {
+        let mut sources = Sources { home, ..Sources::default() };
+        // (each file, and the directory its paths are against: the one its `.cargo` directory is in)
+        let mut files: Vec<PathBuf> = dir.ancestors().map(|d| d.join(".cargo")).collect();
+        files.extend(sources.home.clone());
+        for cargo_dir in files {
+            let Some(base) = cargo_dir.parent() else { continue };
+            for name in ["config.toml", "config"] {
+                let Ok(text) = fs::read_to_string(cargo_dir.join(name)) else { continue };
+                for d in config_directories(&text) {
+                    let d = canonical(&base.join(d));
+                    if !sources.vendored.contains(&d) {
+                        sources.vendored.push(d);
+                    }
+                }
+                sources.patches.extend(patch_paths(&text).into_iter().map(|p| base.join(p)));
+            }
+        }
+        sources
+    }
+
+    /// Whether the package in `dir` (canonical) is a downloaded one: in cargo's home or a directory source.
+    fn holds(&self, dir: &Path) -> bool {
+        let home = self.home.as_deref().map(canonical);
+        let in_home = home.is_some_and(|h| dir.starts_with(h.join("registry")) || dir.starts_with(h.join("git")));
+        in_home || self.vendored.iter().any(|v| dir.starts_with(v))
     }
 }
 
-/// `cargo metadata` of the package in `dir`, offline: every feature, every platform (else, where a platform's
-/// dependencies aren't downloaded, the one compiled for).
-fn metadata(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), String> {
-    let manifest = dir.join("Cargo.toml");
-    let v = match cargo_metadata(&manifest, &["--all-features"], home) {
-        Ok(v) => v,
-        Err(e) => match rustc_target().or_else(host) {
-            Some(target) => cargo_metadata(&manifest, &["--all-features", "--filter-platform", &target], home)
-                .map_err(|e2| format!("{e}; {e2}"))?,
-            None => return Err(e),
-        },
+/// The directories of a configuration file's directory sources (`[source.<name>]`'s `directory = "…"`, as written).
+fn config_directories(config: &str) -> Vec<String> {
+    let mut in_source = false;
+    let mut out = Vec::new();
+    for line in config.lines().map(strip_comment) {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_source = header(line).is_some_and(|h| h.starts_with("source."));
+            continue;
+        }
+        if in_source
+            && let Some((key, value)) = line.split_once('=')
+            && key.trim() == "directory"
+        {
+            out.extend(string_value(value));
+        }
+    }
+    out
+}
+
+/// A lock file the resolve is read from.
+#[derive(Debug)]
+struct FoundLock {
+    /// `Cargo.lock`.
+    path: PathBuf,
+    /// The root of the workspace it is the lock file of.
+    root: PathBuf,
+    /// Whether the package isn't one of its workspace's own (an app's lock file, for a registry's crate).
+    foreign: bool,
+}
+
+/// The lock file of the package in `dir` (canonical): its workspace's; for a downloaded package (a registry's, a git
+/// one's, a directory source's: not a workspace's own) the app's, the nearest `Cargo.lock` that has it above where
+/// rustc writes, else above a path package of the build's dep-info files (`args`: rustc's command line, the macros
+/// run in its process; [`build_dirs`]).
+fn find_lock(dir: &Path, sources: &Sources, args: &[String]) -> Option<FoundLock> {
+    if !sources.holds(dir) {
+        let root = workspace_root(dir);
+        let path = root.join("Cargo.lock");
+        return path.is_file().then_some(FoundLock { path, root, foreign: false });
+    }
+    let manifest = fs::read_to_string(dir.join("Cargo.toml")).ok()?;
+    let name = package_field(&manifest, "name")?;
+    let version = package_field(&manifest, "version");
+    let has_it = |lock: &Path| {
+        fs::read_to_string(lock).is_ok_and(|text| {
+            parse_lock(&text)
+                .iter()
+                .any(|p| p.name == name && p.source.is_some() && version.as_deref().is_none_or(|v| v == p.version))
+        })
     };
-    let packages = v.get("packages").as_array();
-    let mut ids = Vec::new();
-    let mut graph = Graph::default();
-    let mut stamps = Vec::new();
-    if let Some(root) = v.get("workspace_root").as_str() {
-        stamps.extend(Stamp::of(&Path::new(root).join("Cargo.lock")));
-        stamps.extend(Stamp::of(&Path::new(root).join("Cargo.toml")));
-        graph.root = canonical(Path::new(root));
-    }
-    for p in packages {
-        let (Some(id), Some(name), Some(manifest)) =
-            (p.get("id").as_str(), p.get("name").as_str(), p.get("manifest_path").as_str())
-        else {
-            continue;
-        };
-        let manifest = Path::new(manifest);
-        // (a path package's manifest can change; a registry's or a git checkout's can't)
-        if p.get("source").is_null() {
-            stamps.extend(Stamp::of(manifest));
+    let mut tried = BTreeSet::new();
+    let mut above = |start: &Path| -> Option<FoundLock> {
+        for d in start.ancestors() {
+            if !tried.insert(d.to_path_buf()) {
+                return None;
+            }
+            let path = d.join("Cargo.lock");
+            if path.is_file() && has_it(&path) {
+                return Some(FoundLock { path, root: d.to_path_buf(), foreign: true });
+            }
         }
-        ids.push(id.to_string());
-        graph.packages.push(Package {
-            name: name.to_string(),
-            dir: canonical(manifest.parent().unwrap_or(manifest)),
-            deps: Vec::new(),
-        });
-    }
-    let nodes = v.get("resolve").get("nodes").as_array();
-    for node in nodes {
-        let Some(at) = node.get("id").as_str().and_then(|id| ids.iter().position(|i| i == id)) else {
-            continue;
-        };
-        let mut deps = Vec::new();
-        for d in node.get("deps").as_array() {
-            let Some(to) = d.get("pkg").as_str().and_then(|id| ids.iter().position(|i| i == id)) else {
-                continue;
-            };
-            let kinds = d.get("dep_kinds").as_array().iter().fold(0, |k, d| k | json_kind(d));
-            deps.push((to, if kinds == 0 { NORMAL } else { kinds }));
+        None
+    };
+    let dirs = build_dirs(args);
+    for d in &dirs {
+        if let Some(found) = above(d) {
+            return Some(found);
         }
-        graph.packages[at].deps = deps;
     }
-    Ok((graph, stamps))
+    for d in &dirs {
+        for source in dep_info_sources(d) {
+            if !sources.holds(&canonical(&source))
+                && let Some(found) = above(&source)
+            {
+                return Some(found);
+            }
+        }
+    }
+    None
+}
+
+/// The directories rustc writes to and reads its dependencies from, as its command line `args` names them:
+/// `--out-dir`, `-L dependency=` (cargo's target directory's `deps`).
+fn build_dirs(args: &[String]) -> Vec<PathBuf> {
+    let mut out: Vec<PathBuf> = Vec::new();
+    let mut add = |p: &str| {
+        let p = PathBuf::from(p);
+        if !p.as_os_str().is_empty() && !out.contains(&p) {
+            out.push(p);
+        }
+    };
+    let mut it = args.iter().peekable();
+    while let Some(a) = it.next() {
+        if a == "--out-dir" || a == "-L" {
+            let Some(v) = it.next() else { break };
+            if a == "-L" {
+                if let Some(d) = v.strip_prefix("dependency=") {
+                    add(d);
+                }
+            } else {
+                add(v);
+            }
+        } else if let Some(v) = a.strip_prefix("--out-dir=") {
+            add(v);
+        } else if let Some(v) = a.strip_prefix("-Ldependency=") {
+            add(v);
+        }
+    }
+    out
+}
+
+/// The first source of each crate whose dep-info file (`*.d`) is in `dir` (cargo's `deps`): the crates of a build.
+fn dep_info_sources(dir: &Path) -> Vec<PathBuf> {
+    let Ok(entries) = fs::read_dir(dir) else { return Vec::new() };
+    let mut files: Vec<PathBuf> =
+        entries.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "d")).collect();
+    files.sort();
+    let mut out = Vec::new();
+    for f in files {
+        let Ok(text) = fs::read_to_string(&f) else { continue };
+        let Some(first) = text.lines().next() else { continue };
+        // (`target: source source …`, spaces in a path written `\ `)
+        let Some((_, sources)) = first.split_once(": ") else { continue };
+        if let Some(source) = dep_info_paths(sources).into_iter().next() {
+            out.push(PathBuf::from(source));
+        }
+    }
+    out
+}
+
+/// The paths of a dep-info line's sources (separated by spaces; a space in a path escaped, `\ `).
+fn dep_info_paths(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut current = String::new();
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' if chars.peek() == Some(&' ') => {
+                current.push(' ');
+                chars.next();
+            }
+            ' ' => {
+                if !current.is_empty() {
+                    out.push(std::mem::take(&mut current));
+                }
+            }
+            _ => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        out.push(current);
+    }
+    out
 }
 
 /// A package of `Cargo.lock`.
@@ -780,7 +1064,7 @@ fn locked_dep(lock: &[Locked], dep: &str) -> Option<usize> {
 #[derive(Debug)]
 struct PathPackage {
     name: String,
-    /// Its version; none where its manifest doesn't say (inherited from a workspace cargo couldn't read).
+    /// Its version; none where its manifest doesn't say (inherited from a workspace whose root wasn't read).
     version: Option<String>,
     /// Its directory, canonical.
     dir: PathBuf,
@@ -788,65 +1072,143 @@ struct PathPackage {
     deps: Vec<(String, u8)>,
 }
 
-/// The path packages of the workspace of the package in `dir` (`cargo metadata --no-deps`, which needs no other
-/// package's manifest), with the path packages theirs depend on and the root manifest patches with, in whichever
-/// workspace those are; and the workspace's root.
-fn path_packages(dir: &Path, home: Option<&Path>) -> Result<(PathBuf, Vec<PathPackage>), String> {
-    let first = cargo_metadata(&dir.join("Cargo.toml"), &["--no-deps"], home)?;
-    let root = first.get("workspace_root").as_str().map(Path::new).unwrap_or(dir).to_path_buf();
-    let mut known: Vec<PathPackage> = Vec::new();
-    let mut queue: Vec<PathBuf> = Vec::new();
-    let add = |v: &json::Json, known: &mut Vec<PathPackage>, queue: &mut Vec<PathBuf>| {
-        for p in v.get("packages").as_array() {
-            let (Some(name), Some(manifest)) = (p.get("name").as_str(), p.get("manifest_path").as_str()) else {
-                continue;
-            };
-            let dir = canonical(Path::new(manifest).parent().unwrap_or(Path::new(manifest)));
-            if known.iter().any(|k| k.dir == dir) {
-                continue;
-            }
-            let mut deps: Vec<(String, u8)> = Vec::new();
-            for d in p.get("dependencies").as_array() {
-                let Some(dep) = d.get("name").as_str() else { continue };
-                let kind = json_kind(d);
-                match deps.iter_mut().find(|(n, _)| n == dep) {
-                    Some(e) => e.1 |= kind,
-                    None => deps.push((dep.to_string(), kind)),
-                }
-                if let Some(path) = d.get("path").as_str() {
-                    queue.push(PathBuf::from(path));
-                }
-            }
-            let version = p.get("version").as_str().map(str::to_string);
-            known.push(PathPackage { name: name.to_string(), version, dir, deps });
-        }
-    };
-    add(&first, &mut known, &mut queue);
-    let patches = fs::read_to_string(root.join("Cargo.toml")).map(|m| patch_paths(&m)).unwrap_or_default();
-    queue.extend(patches.into_iter().map(|p| root.join(p)));
-    let mut tried = BTreeSet::new();
-    while let Some(dir) = queue.pop() {
-        let dir = canonical(&dir);
-        if known.iter().any(|k| k.dir == dir) || !tried.insert(dir.clone()) {
-            continue;
-        }
-        match cargo_metadata(&dir.join("Cargo.toml"), &["--no-deps"], home) {
-            Ok(v) => add(&v, &mut known, &mut queue),
-            // (a package cargo can't read as its workspace's: its manifest's name, version, dependencies)
-            Err(_) => {
-                let Ok(manifest) = fs::read_to_string(dir.join("Cargo.toml")) else { continue };
-                let Some(name) = package_field(&manifest, "name") else { continue };
-                let version = package_field(&manifest, "version");
-                known.push(PathPackage { name, version, deps: manifest_deps(&manifest), dir });
+/// The path packages of the workspace at `root` (its members: the root's own package, `members` with their globs,
+/// less `exclude`), with the path packages theirs depend on and the root manifest and cargo's configuration
+/// (`sources`) patch with, in whichever workspace those are: read from the manifests.
+fn path_packages(root: &Path, sources: &Sources) -> Result<Vec<PathPackage>, String> {
+    let manifest_path = root.join("Cargo.toml");
+    let root_manifest = fs::read_to_string(&manifest_path).map_err(|e| format!("{}: {e}", manifest_path.display()))?;
+    let mut queue: Vec<PathBuf> = vec![root.to_path_buf()];
+    let excluded: Vec<PathBuf> =
+        array_value(&root_manifest, "workspace", "exclude").iter().map(|e| canonical(&root.join(e))).collect();
+    for member in array_value(&root_manifest, "workspace", "members") {
+        for d in expand_glob(root, &member) {
+            let d = canonical(&d);
+            if !excluded.iter().any(|e| d.starts_with(e)) {
+                queue.push(d);
             }
         }
     }
-    Ok((root, known))
+    queue.extend(patch_paths(&root_manifest).into_iter().map(|p| root.join(p)));
+    queue.extend(sources.patches.iter().cloned());
+    queue.reverse();
+    let mut known: Vec<PathPackage> = Vec::new();
+    let mut tried = BTreeSet::new();
+    // (each workspace root's manifest, read once)
+    let mut roots: Vec<(PathBuf, String)> = Vec::new();
+    while let Some(dir) = queue.pop() {
+        let dir = canonical(&dir);
+        if !tried.insert(dir.clone()) {
+            continue;
+        }
+        let Ok(manifest) = fs::read_to_string(dir.join("Cargo.toml")) else { continue };
+        let Some(name) = package_field(&manifest, "name") else { continue };
+        let ws = workspace_root(&dir);
+        let ws_manifest = match roots.iter().find(|(r, _)| *r == ws) {
+            Some((_, m)) => m.clone(),
+            None => {
+                let m = if ws == dir {
+                    manifest.clone()
+                } else {
+                    fs::read_to_string(ws.join("Cargo.toml")).unwrap_or_default()
+                };
+                roots.push((ws.clone(), m.clone()));
+                m
+            }
+        };
+        let version = package_field(&manifest, "version").or_else(|| {
+            inherits(&manifest, "package", "version")
+                .then(|| table_field(&ws_manifest, "workspace.package", "version"))
+                .flatten()
+        });
+        let inherited = workspace_entries(&ws_manifest);
+        let mut deps: Vec<(String, u8)> = Vec::new();
+        for e in manifest_entries(&manifest, dependency_table) {
+            let from = if e.workspace { inherited.iter().find(|w| w.key == e.key) } else { None };
+            let package = e.package.clone().or_else(|| from.and_then(|w| w.package.clone())).unwrap_or(e.key.clone());
+            match deps.iter_mut().find(|(p, _)| *p == package) {
+                Some(d) => d.1 |= e.kind,
+                None => deps.push((package, e.kind)),
+            }
+            match (&e.path, from.and_then(|w| w.path.as_ref())) {
+                (Some(path), _) => queue.push(dir.join(path)),
+                (None, Some(path)) => queue.push(ws.join(path)),
+                _ => {}
+            }
+        }
+        known.push(PathPackage { name, version, dir, deps });
+    }
+    Ok(known)
 }
 
-/// Where a registry or git package of the lock file is in cargo's home, if it is downloaded.
-fn downloaded(home: &Path, p: &Locked) -> Option<PathBuf> {
+/// The paths a workspace member pattern names (`crates/*`, `a/b?`: `*` and `?` within a part), those with a
+/// manifest.
+fn expand_glob(root: &Path, pattern: &str) -> Vec<PathBuf> {
+    let mut level = vec![root.to_path_buf()];
+    for part in pattern.split(['/', '\\']).filter(|p| !p.is_empty() && *p != ".") {
+        let mut next = Vec::new();
+        for d in &level {
+            if part.contains(['*', '?', '[']) {
+                let Ok(entries) = fs::read_dir(d) else { continue };
+                let mut found: Vec<PathBuf> = entries
+                    .filter_map(|e| e.ok())
+                    .filter(|e| e.file_name().to_str().is_some_and(|n| !n.starts_with('.') && wildcard(part, n)))
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect();
+                found.sort();
+                next.extend(found);
+            } else {
+                next.push(d.join(part));
+            }
+        }
+        level = next;
+    }
+    level.into_iter().filter(|d| d.join("Cargo.toml").is_file()).collect()
+}
+
+/// Whether `name` matches `pattern` (`*`: any text, `?`: a character; a `[…]` class taken as any character).
+fn wildcard(pattern: &str, name: &str) -> bool {
+    let mut p: Vec<char> = Vec::new();
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        if c == '[' {
+            for c in chars.by_ref() {
+                if c == ']' {
+                    break;
+                }
+            }
+            p.push('?');
+        } else {
+            p.push(c);
+        }
+    }
+    let n: Vec<char> = name.chars().collect();
+    fn go(p: &[char], n: &[char]) -> bool {
+        match p.first() {
+            None => n.is_empty(),
+            Some('*') => (0..=n.len()).any(|k| go(&p[1..], &n[k..])),
+            Some('?') => !n.is_empty() && go(&p[1..], &n[1..]),
+            Some(c) => n.first() == Some(c) && go(&p[1..], &n[1..]),
+        }
+    }
+    go(&p, &n)
+}
+
+/// Where a registry or git package of the lock file is, if it is here: a directory source's (`<name>-<version>` or
+/// `<name>` of its version, as `cargo vendor` writes them), else in cargo's home.
+fn downloaded(sources: &Sources, p: &Locked) -> Option<PathBuf> {
     let source = p.source.as_deref()?;
+    let version_of =
+        |d: &Path| fs::read_to_string(d.join("Cargo.toml")).ok().and_then(|m| package_field(&m, "version"));
+    for v in &sources.vendored {
+        for d in [v.join(format!("{}-{}", p.name, p.version)), v.join(&p.name)] {
+            if version_of(&d).as_deref() == Some(p.version.as_str()) {
+                return Some(d);
+            }
+        }
+    }
+    let home = sources.home.as_deref()?;
     let subdirs = |dir: &Path| -> Vec<PathBuf> {
         let mut dirs: Vec<PathBuf> = fs::read_dir(dir)
             .map(|entries| entries.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()).collect())
@@ -890,19 +1252,19 @@ fn downloaded(home: &Path, p: &Locked) -> Option<PathBuf> {
     None
 }
 
-/// The resolve of the workspace of the package in `dir` read from its `Cargo.lock`, where `cargo metadata` can't
-/// run offline: every package of the lock file that is here (a path package, a downloaded one), with its
-/// dependencies of the lock file that are here, their kinds from `cargo metadata --no-deps` or the manifest.
-fn from_lock(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), String> {
-    let (root, paths) = path_packages(dir, home)?;
-    let lock_path = root.join("Cargo.lock");
-    let lock = parse_lock(&fs::read_to_string(&lock_path).map_err(|e| format!("{}: {e}", lock_path.display()))?);
+/// The resolve of the workspace at `root` read from its lock file `lock_path`: every package of the lock file that is
+/// here (a path package, a downloaded one), with its dependencies of the lock file that are here, their kinds from
+/// the manifests.
+fn from_lock(root: &Path, lock_path: &Path, sources: &Sources) -> Result<(Graph, Vec<Stamp>), String> {
+    let root = root.to_path_buf();
+    let paths = path_packages(&root, sources)?;
+    let lock = parse_lock(&fs::read_to_string(lock_path).map_err(|e| format!("{}: {e}", lock_path.display()))?);
     let mut stamps: Vec<Stamp> = Vec::new();
-    stamps.extend(Stamp::of(&lock_path));
+    stamps.extend(Stamp::of(lock_path));
     stamps.extend(Stamp::of(&root.join("Cargo.toml")));
     stamps.extend(paths.iter().filter_map(|p| Stamp::of(&p.dir.join("Cargo.toml"))));
     // (what is downloaded: a download changes these directories' times)
-    if let Some(home) = home {
+    if let Some(home) = sources.home.as_deref() {
         for (parent, dir) in [("registry", "src"), ("git", "checkouts")] {
             let top = home.join(parent).join(dir);
             match fs::read_dir(&top) {
@@ -916,6 +1278,7 @@ fn from_lock(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), Str
             }
         }
     }
+    stamps.extend(sources.vendored.iter().filter_map(|v| Stamp::of(v)));
     let mut graph = Graph { root: canonical(&root), ..Graph::default() };
     // (each locked package's place in the graph, and what it depends on how; none where it isn't here)
     let mut at: Vec<Option<usize>> = Vec::new();
@@ -926,7 +1289,7 @@ fn from_lock(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), Str
                 .iter()
                 .find(|k| k.name == p.name && k.version.as_deref().is_none_or(|v| v == p.version))
                 .map(|k| (k.dir.clone(), k.deps.clone())),
-            Some(_) => home.and_then(|home| downloaded(home, p)).map(|d| {
+            Some(_) => downloaded(sources, p).map(|d| {
                 let deps = fs::read_to_string(d.join("Cargo.toml")).map(|m| manifest_deps(&m)).unwrap_or_default();
                 (canonical(&d), deps)
             }),
@@ -973,13 +1336,14 @@ pub struct LockedPackage {
 /// language server's compatibility warnings, [`crate::compat::graph::load`]).
 pub fn locked(dir: &Path, names: &[&str]) -> Result<Vec<LockedPackage>, String> {
     let dir = canonical(dir);
-    let home = cargo_home();
-    let lock_path = workspace_root(&dir).join("Cargo.lock");
+    let sources = Sources::of(&dir, cargo_home());
+    let root = workspace_root(&dir);
+    let lock_path = root.join("Cargo.lock");
     let lock = parse_lock(&fs::read_to_string(&lock_path).map_err(|e| format!("{}: {e}", lock_path.display()))?);
     let wanted: Vec<&Locked> = lock.iter().filter(|p| names.contains(&p.name.as_str())).collect();
-    // (the path packages only where one is wanted: finding them runs `cargo metadata --no-deps`)
+    // (the path packages only where one is wanted: finding them reads every manifest)
     let paths = match wanted.iter().any(|p| p.source.is_none()) {
-        true => path_packages(&dir, home.as_deref()).map(|(_, paths)| paths).unwrap_or_default(),
+        true => path_packages(&root, &sources).unwrap_or_default(),
         false => Vec::new(),
     };
     Ok(wanted
@@ -992,7 +1356,7 @@ pub fn locked(dir: &Path, names: &[&str]) -> Result<Vec<LockedPackage>, String> 
                     .iter()
                     .find(|k| k.name == p.name && k.version.as_deref().is_none_or(|v| v == p.version))
                     .map(|k| k.dir.clone()),
-                Some(_) => home.as_deref().and_then(|home| downloaded(home, p)).map(|d| canonical(&d)),
+                Some(_) => downloaded(&sources, p).map(|d| canonical(&d)),
             },
         })
         .collect())
@@ -1006,19 +1370,20 @@ pub fn locked_metadata(manifest: &Path) -> Result<json::Json, String> {
     cargo_metadata_in(manifest.parent().filter(|d| d.is_dir()), manifest, &["--locked"], cargo_home().as_deref())
 }
 
-/// The workspace's own packages (`cargo metadata --no-deps`), without their dependencies: every one counts.
-fn no_deps(dir: &Path, home: Option<&Path>) -> Result<Graph, String> {
-    let v = cargo_metadata(&dir.join("Cargo.toml"), &["--no-deps"], home)?;
-    let mut graph = Graph { all: true, ..Graph::default() };
-    if let Some(root) = v.get("workspace_root").as_str() {
-        graph.root = canonical(Path::new(root));
-    }
-    for p in v.get("packages").as_array() {
-        let (Some(name), Some(manifest)) = (p.get("name").as_str(), p.get("manifest_path").as_str()) else {
-            continue;
-        };
-        let dir = canonical(Path::new(manifest).parent().unwrap_or(Path::new(manifest)));
-        graph.packages.push(Package { name: name.to_string(), dir, deps: Vec::new() });
+/// The workspace's own packages (read from the manifests: [`path_packages`]), without their dependencies: every one
+/// counts. A downloaded package with no lock file found: itself.
+fn no_deps(dir: &Path, sources: &Sources) -> Result<Graph, String> {
+    let root = if sources.holds(dir) { dir.to_path_buf() } else { workspace_root(dir) };
+    let mut graph = Graph { all: true, root: canonical(&root), ..Graph::default() };
+    let packages = if sources.holds(dir) {
+        let manifest = fs::read_to_string(dir.join("Cargo.toml")).map_err(|e| format!("{}: {e}", dir.display()))?;
+        let name = package_field(&manifest, "name").unwrap_or_else(|| package_name(dir));
+        vec![PathPackage { name, version: None, dir: canonical(dir), deps: Vec::new() }]
+    } else {
+        path_packages(&root, sources)?
+    };
+    for p in packages {
+        graph.packages.push(Package { name: p.name, dir: p.dir, deps: Vec::new() });
     }
     Ok(graph)
 }
@@ -1245,10 +1610,9 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
-    /// Where `cargo metadata` can't run offline (a package of the lock file not downloaded: another platform's),
-    /// the resolve is read from `Cargo.lock`: the path packages through `cargo metadata --no-deps` (another
+    /// The resolve is read from `Cargo.lock`, nothing run: the path packages from their manifests (another
     /// workspace's too), a registry's and a git checkout's in cargo's home (a fake one here), the one not downloaded
-    /// left out.
+    /// (another platform's) left out.
     #[test]
     fn a_resolve_from_the_lock_file() {
         let d = tree("lock");
@@ -1317,8 +1681,10 @@ mod tests {
         fs::write(app.join("Cargo.lock"), lock).unwrap();
         let app = fs::canonicalize(&app).unwrap();
 
-        assert!(metadata(&app, Some(&home)).is_err(), "cargo metadata ran offline: the test shows nothing");
-        let (graph, stamps) = Graph::resolve(&app, Some(&home)).unwrap();
+        let sources = Sources { home: Some(home.clone()), ..Sources::default() };
+        let lock = find_lock(&app, &sources, &[]).expect("the app's lock file");
+        assert!(!lock.foreign && lock.path == app.join("Cargo.lock"));
+        let (graph, stamps) = Graph::resolve(&app, Some(&lock), &sources).unwrap();
         assert!(!graph.all);
         assert_eq!(graph.root, app);
         assert!(stamps.iter().any(|s| s.path == app.join("Cargo.lock")));
@@ -1335,6 +1701,173 @@ mod tests {
         graph.write(&stamps, &path);
         let (_, read) = Graph::read(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(read, graph);
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    fn write_package(dir: &Path, manifest: &str, fragments: bool) {
+        fs::create_dir_all(dir.join("src")).unwrap();
+        fs::write(dir.join("Cargo.toml"), manifest).unwrap();
+        fs::write(dir.join("src/lib.rs"), "").unwrap();
+        if fragments {
+            fs::create_dir_all(dir.join(DIR)).unwrap();
+            fs::write(dir.join(DIR).join(crate::KOTLIN), "kompoz-kotlin-index 1\n").unwrap();
+        }
+    }
+
+    /// (stage 20) A workspace's path packages from its manifests alone: `members` with globs (over several lines,
+    /// comments between), less `exclude`; `version.workspace` from `[workspace.package]`; a `workspace = true`
+    /// dependency's path and package from `[workspace.dependencies]`; a `[patch]` path of the root manifest and of
+    /// cargo's configuration; a path dependency that isn't a member followed.
+    #[test]
+    fn path_packages_from_the_manifests() {
+        let d = tree("members");
+        fs::write(
+            d.join("Cargo.toml"),
+            "[workspace]\n# members\nmembers = [\n    \"crates/*\", # every crate\n    'tools/one',\n]\n\
+             exclude = [\"crates/old\"]\n\n[workspace.package]\nversion = \"0.4.0\"\n\n[workspace.dependencies]\n\
+             shared = { path = \"shared\", package = \"shared-lib\" }\n\n[patch.crates-io]\npatched = { path = \"patched\" }\n",
+        )
+        .unwrap();
+        write_package(
+            &d.join("crates/a"),
+            "[package]\nname = \"a\"\nversion.workspace = true\n\n[dependencies]\nshared.workspace = true\n\
+             outside = { path = \"../../elsewhere/outside\" }\n\n[dev-dependencies]\nb = { path = \"../b\" }\n",
+            true,
+        );
+        write_package(&d.join("crates/b"), "[package]\nname = \"b\"\nversion = { workspace = true }\n", false);
+        write_package(&d.join("crates/old"), "[package]\nname = \"old\"\nversion = \"0.1.0\"\n", false);
+        fs::create_dir_all(d.join("crates/notes")).unwrap();
+        write_package(&d.join("tools/one"), "[package]\nname = \"one\"\nversion = \"0.1.0\"\n", false);
+        write_package(&d.join("tools/two"), "[package]\nname = \"two\"\nversion = \"0.1.0\"\n", false);
+        write_package(&d.join("shared"), "[package]\nname = \"shared-lib\"\nversion = \"0.3.0\"\n", false);
+        write_package(&d.join("patched"), "[package]\nname = \"patched\"\nversion = \"1.0.0\"\n", false);
+        write_package(&d.join("configured"), "[package]\nname = \"configured\"\nversion = \"1.0.0\"\n", false);
+        // (not a member: found as a path dependency)
+        write_package(&d.join("elsewhere/outside"), "[package]\nname = \"outside\"\nversion = \"2.0.0\"\n", false);
+        fs::create_dir_all(d.join(".cargo")).unwrap();
+        fs::write(d.join(".cargo/config.toml"), "[patch.crates-io]\nconfigured = { path = \"configured\" }\n").unwrap();
+        let root = fs::canonicalize(&d).unwrap();
+        let sources = Sources::of(&root.join("crates/a"), None);
+        let found = path_packages(&root, &sources).unwrap();
+        let mut names: Vec<(&str, Option<&str>)> =
+            found.iter().map(|p| (p.name.as_str(), p.version.as_deref())).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                ("a", Some("0.4.0")),
+                ("b", Some("0.4.0")),
+                ("configured", Some("1.0.0")),
+                ("one", Some("0.1.0")),
+                ("outside", Some("2.0.0")),
+                ("patched", Some("1.0.0")),
+                ("shared-lib", Some("0.3.0"))
+            ]
+        );
+        let a = found.iter().find(|p| p.name == "a").unwrap();
+        assert_eq!(a.deps, [("shared-lib".into(), NORMAL), ("outside".into(), NORMAL), ("b".into(), DEV)]);
+        // (the workspace's own packages where there is no lock file: every one counts)
+        let graph = no_deps(&root.join("crates/a"), &sources).unwrap();
+        assert!(graph.all && graph.packages.iter().any(|p| p.name == "b"));
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn globs_and_toml_pieces() {
+        assert!(wildcard("*", "abc") && wildcard("a?c", "abc") && wildcard("kompoz-*", "kompoz-ui"));
+        assert!(!wildcard("a?c", "ac") && !wildcard("kompoz-*", "other") && wildcard("[ab]x", "bx"));
+        assert_eq!(strip_comment("a = \"#x\" # c"), "a = \"#x\" ");
+        let m =
+            "[package]\nname = \"p\"\nversion.workspace = true\n\n[workspace]\nmembers = [\"a\", 'b', # c\n \"d\"]\n";
+        assert!(inherits(m, "package", "version") && !inherits(m, "package", "name"));
+        assert_eq!(array_value(m, "workspace", "members"), ["a", "b", "d"]);
+        assert_eq!(
+            config_directories("[source.crates-io]\nreplace-with = \"v\"\n[source.v]\ndirectory = \"vendor\"\n"),
+            ["vendor"]
+        );
+        assert_eq!(dep_info_paths("/a/b\\ c/lib.rs /a/d.rs"), ["/a/b c/lib.rs", "/a/d.rs"]);
+        let args: Vec<String> = [
+            "rustc",
+            "--out-dir",
+            "/t/debug/deps",
+            "-L",
+            "dependency=/t/debug/deps",
+            "-L",
+            "native=/x",
+            "-Ldependency=/u",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(build_dirs(&args), [PathBuf::from("/t/debug/deps"), PathBuf::from("/u")]);
+    }
+
+    /// (stage 20) A registry's crate compiled for an app (the macros in it): its lock file is the app's, found above
+    /// where rustc writes (the target directory in the app's workspace), else from the build's dep-info files when
+    /// the target directory is elsewhere; a directory source's (`cargo vendor`) crate the same; none found: itself.
+    #[test]
+    fn a_downloaded_packages_lock_file_is_the_apps() {
+        let d = tree("foreign");
+        let home = d.join("home");
+        let registry = home.join("registry/src/index.crates.io-0000000000000000");
+        let lib = registry.join("lib-1.0.0");
+        write_package(
+            &lib,
+            "[package]\nname = \"lib\"\nversion = \"1.0.0\"\n\n[dependencies.dep]\nversion = \"1\"\n",
+            true,
+        );
+        write_package(&registry.join("dep-1.0.0"), "[package]\nname = \"dep\"\nversion = \"1.0.0\"\n", true);
+        // (it ships a lock file of its own: not the one)
+        fs::write(lib.join("Cargo.lock"), "version = 4\n\n[[package]]\nname = \"lib\"\nversion = \"1.0.0\"\n").unwrap();
+        let app = d.join("app");
+        write_package(
+            &app,
+            "[package]\nname = \"app\"\nversion = \"0.1.0\"\n\n[dependencies]\nlib = \"1\"\n\n[workspace]\n",
+            true,
+        );
+        let lock = format!(
+            "version = 4\n\n[[package]]\nname = \"app\"\nversion = \"0.1.0\"\ndependencies = [\"lib\"]\n\n\
+             [[package]]\nname = \"dep\"\nversion = \"1.0.0\"\nsource = \"{CRATES_IO}\"\n\n\
+             [[package]]\nname = \"lib\"\nversion = \"1.0.0\"\nsource = \"{CRATES_IO}\"\ndependencies = [\"dep\"]\n"
+        );
+        fs::write(app.join("Cargo.lock"), &lock).unwrap();
+        let app = fs::canonicalize(&app).unwrap();
+        let lib = fs::canonicalize(&lib).unwrap();
+        let sources = Sources { home: Some(fs::canonicalize(&home).unwrap()), ..Sources::default() };
+        assert!(sources.holds(&lib) && !sources.holds(&app));
+        let args = |deps: &Path| vec!["rustc".to_string(), "-L".into(), format!("dependency={}", deps.display())];
+        // (the target directory in the app's workspace)
+        let deps = app.join("target/debug/deps");
+        fs::create_dir_all(&deps).unwrap();
+        let found = find_lock(&lib, &sources, &args(&deps)).expect("the app's lock file");
+        assert!(found.foreign && found.path == app.join("Cargo.lock") && found.root == app);
+        let (graph, _) = Graph::resolve(&lib, Some(&found), &sources).unwrap();
+        let names: Vec<String> = graph.closure(&lib).into_iter().map(|f| f.package).collect();
+        assert_eq!(names, ["dep", "lib"]);
+        // (a target directory elsewhere: the dep-info file of the app's own crate)
+        let elsewhere = d.join("shared-target/debug/deps");
+        fs::create_dir_all(&elsewhere).unwrap();
+        fs::write(
+            elsewhere.join("app-0123.d"),
+            format!("{}/libapp-0123.rlib: {}/src/lib.rs\n", elsewhere.display(), app.display()),
+        )
+        .unwrap();
+        fs::write(elsewhere.join("lib-4567.d"), format!("x.rlib: {}/src/lib.rs\n", lib.display())).unwrap();
+        let found = find_lock(&lib, &sources, &args(&elsewhere)).expect("found through the dep-info files");
+        assert_eq!(found.path, app.join("Cargo.lock"));
+        // (nothing to find it by: no lock file, the package by itself)
+        assert!(find_lock(&lib, &sources, &[]).is_none());
+        let alone = no_deps(&lib, &sources).unwrap();
+        assert_eq!(alone.packages.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["lib"]);
+        // (a directory source's crate: found there, `<name>` of its version)
+        let vendor = d.join("vendor");
+        write_package(&vendor.join("dep"), "[package]\nname = \"dep\"\nversion = \"1.0.0\"\n", true);
+        let vendored = Sources { home: None, vendored: vec![fs::canonicalize(&vendor).unwrap()], patches: Vec::new() };
+        let locked =
+            Locked { name: "dep".into(), version: "1.0.0".into(), source: Some(CRATES_IO.into()), deps: vec![] };
+        assert_eq!(downloaded(&vendored, &locked), Some(fs::canonicalize(&vendor).unwrap().join("dep")));
+        let other = Locked { version: "2.0.0".into(), ..locked };
+        assert_eq!(downloaded(&vendored, &other), None);
         let _ = fs::remove_dir_all(&d);
     }
 }

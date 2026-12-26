@@ -233,9 +233,6 @@ param	target	target	ExternalTarget	none		0
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 param	format	format	Format	none		0
-item	intoPlanar	into_planar	Method	software		SoftwareFrame	Value	PlanarFrame	REACHABLE
-item	intoVideoFrame	into_video_frame	Method	software		SoftwareFrame	Value	Option<GpuVideoFrame>	REACHABLE
-param	hints	hints	&StreamHints	none		0
 item	intoVideoFrame	into_video_frame	Method	software	PlanarFrame		Value	Option<GpuVideoFrame>	REACHABLE
 param	hints	hints	&StreamHints	none		0
 item	isEmpty	is_empty	Method	container		ByteSource	Ref	bool	REACHABLE
@@ -386,7 +383,6 @@ item	ycbcrToRgbConverted	ycbcr_to_rgb_converted	Method		VideoColor		Ref	[[f32; 4
 param	format	format	VideoPixelFormat	none		0
 deref	Bytes	ByteSource
 deref	File	ByteSource
-deref	Frame	SoftwareFrame
 deref	HeadAndTail	ByteSource
 deref	ImageBitmap	VideoBitmap
 deref	Seekable	ByteSource
@@ -442,7 +438,6 @@ package	SampleCodec
 package	SdrTarget
 package	Seekable
 package	SharedVideoFrame
-package	SoftwareFrame
 package	StepCurve
 package	StreamHints
 package	VERSION
@@ -485,7 +480,6 @@ package	hdr10plusInSample
 package	hdr10plusPayload
 package	hdrCodeToRelative
 package	import
-package	intoPlanar
 package	intoVideoFrame
 package	isEmpty
 package	isHdr
@@ -549,7 +543,6 @@ outside	SampleCodec	dynamic
 outside	SdrTarget	cpu
 outside	Seekable	container
 outside	SharedVideoFrame	
-outside	SoftwareFrame	software
 outside	StepCurve	
 outside	StreamHints	software
 outside	VideoBitmap	draw

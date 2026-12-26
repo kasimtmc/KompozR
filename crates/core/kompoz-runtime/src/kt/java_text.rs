@@ -17,6 +17,7 @@ use icu_decimal::input::Decimal;
 use icu_decimal::options::{DecimalFormatterOptions, GroupingStrategy};
 use writeable::{TryWriteable, Writeable};
 
+use super::date_patterns;
 use super::java_util::{
     Calendar, Date, DateTimeFields, JavaLocale, TimeZone, cleared_calendar, current_time_millis, date_time_fields,
     zone_short_name,
@@ -79,8 +80,10 @@ impl SimpleDateFormat {
         })))
     }
 
-    /// `date` written by the pattern (Java's `format`).
-    pub fn format(&self, date: Date) -> String {
+    /// `date` written by the pattern (Java's `format`): a [`Date`], a `SystemTime`, or milliseconds since the epoch
+    /// (an `i64`, as Java's `format(Object)` takes a `Long`).
+    pub fn format(&self, date: impl Into<Date>) -> String {
+        let date = date.into();
         let s = self.0.borrow();
         let fields = date_time_fields(date.time(), &s.zone, &s.locale);
         let mut out = String::new();
@@ -136,6 +139,165 @@ impl SimpleDateFormat {
     /// Kotlin's `format.isLenient = lenient`.
     pub fn set_is_lenient(&self, lenient: bool) {
         self.0.borrow_mut().lenient = lenient;
+    }
+}
+
+/// A date format of a locale's own patterns (Java's `java.text.DateFormat`, what its `getDateInstance`,
+/// `getTimeInstance` and `getDateTimeInstance` give): a [`SimpleDateFormat`], as Java's are, its pattern CLDR's for
+/// the styles asked ([`DateFormat::SHORT`] … [`DateFormat::FULL`]) in the locale.
+///
+/// ```
+/// use kompoz_runtime::kt::{DateFormat, JavaLocale, TimeZone};
+/// let format = DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::SHORT, JavaLocale::new("tr"));
+/// format.set_time_zone(TimeZone::get_time_zone("UTC"));
+/// assert_eq!(format.format(std::time::UNIX_EPOCH), "1.01.1970 00:00");
+/// ```
+///
+/// Kotlin: `java.text.DateFormat`
+pub type DateFormat = SimpleDateFormat;
+
+/// `java.text.DateFormat`'s styles and the formats of them (Java's static members: `DateFormat.SHORT`,
+/// `DateFormat.getDateTimeInstance(…)`). A format's pattern is CLDR's (through ICU4X, as the JDK's and Android's
+/// locale data are CLDR's): the date of the date style, the time of the time style, joined as the locale joins a
+/// date and a time of that date's length — `en-US`'s `MEDIUM` date and `SHORT` time `MMM d, y, h:mm a` (`Dec 26,
+/// 2026, 5:21 AM`, a narrow no-break space before `AM` as CLDR writes it since version 42), `tr`'s `SHORT` both
+/// `d.MM.y HH:mm` (`26.12.2026 05:21`). `SHORT` times are to the minute, `MEDIUM` to the second, `LONG` with the
+/// zone's short name, `FULL` with its long one. Where the user chose a 12- or 24-hour clock for the system
+/// ([`system_24_hour_format`](crate::environment::system_24_hour_format)), `SHORT` and `MEDIUM` times are by it, as
+/// Android's are (the JDK on a desktop keeps the locale's). The format is in the default zone (as Java's), its own
+/// zone set with [`set_time_zone`](SimpleDateFormat::set_time_zone).
+impl SimpleDateFormat {
+    /// The full style: `Saturday, December 26, 2026` and `5:21:00 AM Coordinated Universal Time`.
+    pub const FULL: i32 = 0;
+    /// The long style: `December 26, 2026` and `5:21:00 AM UTC`.
+    pub const LONG: i32 = 1;
+    /// The medium style: `Dec 26, 2026` and `5:21:00 AM`.
+    pub const MEDIUM: i32 = 2;
+    /// The short style: `12/26/26` and `5:21 AM`.
+    pub const SHORT: i32 = 3;
+    /// The default style: `MEDIUM`.
+    pub const DEFAULT: i32 = 2;
+
+    /// The date format of `style` in the default locale (Java's `DateFormat.getDateInstance(style)`); panics with
+    /// Java's `IllegalArgumentException` for a style that isn't one.
+    ///
+    /// Kotlin: `DateFormat.getDateInstance(style: Int = DateFormat.DEFAULT)`
+    #[track_caller]
+    pub fn date_instance(style: i32) -> DateFormat {
+        SimpleDateFormat::date_instance_for(style, JavaLocale::get_default())
+    }
+
+    /// The date format of `style` in `locale` (Java's `DateFormat.getDateInstance(style, aLocale)`).
+    ///
+    /// Kotlin: `DateFormat.getDateInstance(style: Int, aLocale: Locale)`
+    #[track_caller]
+    pub fn date_instance_for(style: i32, locale: JavaLocale) -> DateFormat {
+        SimpleDateFormat::of_styles(Some(checked_style(style, "date")), None, locale)
+    }
+
+    /// The time format of `style` in the default locale (Java's `DateFormat.getTimeInstance(style)`).
+    ///
+    /// Kotlin: `DateFormat.getTimeInstance(style: Int = DateFormat.DEFAULT)`
+    #[track_caller]
+    pub fn time_instance(style: i32) -> DateFormat {
+        SimpleDateFormat::time_instance_for(style, JavaLocale::get_default())
+    }
+
+    /// The time format of `style` in `locale` (Java's `DateFormat.getTimeInstance(style, aLocale)`).
+    ///
+    /// Kotlin: `DateFormat.getTimeInstance(style: Int, aLocale: Locale)`
+    #[track_caller]
+    pub fn time_instance_for(style: i32, locale: JavaLocale) -> DateFormat {
+        SimpleDateFormat::of_styles(None, Some(checked_style(style, "time")), locale)
+    }
+
+    /// The date and time format of the styles in the default locale (Java's `DateFormat.getDateTimeInstance(dateStyle,
+    /// timeStyle)`).
+    ///
+    /// Kotlin: `DateFormat.getDateTimeInstance(dateStyle: Int = DateFormat.DEFAULT, timeStyle: Int = DateFormat.DEFAULT)`
+    #[track_caller]
+    pub fn date_time_instance(date_style: i32, time_style: i32) -> DateFormat {
+        SimpleDateFormat::date_time_instance_for(date_style, time_style, JavaLocale::get_default())
+    }
+
+    /// The date and time format of the styles in `locale` (Java's `DateFormat.getDateTimeInstance(dateStyle,
+    /// timeStyle, aLocale)`).
+    ///
+    /// Kotlin: `DateFormat.getDateTimeInstance(dateStyle: Int, timeStyle: Int, aLocale: Locale)`
+    #[track_caller]
+    pub fn date_time_instance_for(date_style: i32, time_style: i32, locale: JavaLocale) -> DateFormat {
+        let date = checked_style(date_style, "date");
+        let time = checked_style(time_style, "time");
+        SimpleDateFormat::of_styles(Some(date), Some(time), locale)
+    }
+
+    /// The short date and time format in the default locale (Java's `DateFormat.getInstance()`).
+    ///
+    /// Kotlin: `DateFormat.getInstance()`
+    pub fn instance() -> DateFormat {
+        SimpleDateFormat::date_time_instance(SimpleDateFormat::SHORT, SimpleDateFormat::SHORT)
+    }
+
+    fn of_styles(date: Option<i32>, time: Option<i32>, locale: JavaLocale) -> DateFormat {
+        let hour_24 = crate::environment::system_24_hour_format();
+        let pattern = date_patterns::style_pattern(date, time, &locale.icu_locale(), hour_24);
+        SimpleDateFormat::with_locale(&pattern, locale)
+    }
+}
+
+/// A pattern of CLDR's (ICU's, Android's `DateFormat.format`'s) in Java's letters, for a [`SimpleDateFormat`]: the
+/// flexible day periods (`B`, `b`) as AM/PM (`a`), the local and standalone weekdays (`c`, `e`) as `E` (or `u` as a
+/// number), the generic and other zone names (`v`, `V`, `O`) as `z`, `x` as `X`, related and cyclic years (`r`, `U`)
+/// as `y` — as the JDK converts CLDR's for `java.text`. Quoted text is left as it is.
+pub fn cldr_to_java_pattern(pattern: &str) -> String {
+    date_patterns::java_pattern(pattern)
+}
+
+/// A style of `java.text.DateFormat`'s, or Java's `IllegalArgumentException` (`Illegal date style 7`).
+#[track_caller]
+fn checked_style(style: i32, what: &str) -> i32 {
+    if !(SimpleDateFormat::FULL..=SimpleDateFormat::SHORT).contains(&style) {
+        panic_kt("IllegalArgumentException", &format!("Illegal {what} style {style}"));
+    }
+    style
+}
+
+/// The best pattern for a skeleton in a locale (ICU's `android.icu.text.DateTimePatternGenerator`, what Android's
+/// `DateFormat.getBestDateTimePattern` asks): the skeleton's fields in the locale's order, with its separators and
+/// words, from CLDR through ICU4X — `"MMMd"` is `MMM d` in `en-US`, `d MMM` in `tr`; `"jm"` an hour and minutes by
+/// the locale's clock (`h:mm a`, `HH:mm`), `"hm"` by a 12-hour one, `"Hm"` by a 24-hour one.
+///
+/// The skeleton's letters: `y` the year; `M` or `L` the month, a number (1–2 of them), abbreviated (3), its name (4);
+/// `d` the day; `E` the weekday, abbreviated (1–3) or its name (4); `j`, `h`, `H` (`K`, `k`) the hour; `m` the
+/// minutes; `s` the seconds; `z` or `v` the zone's name, short (1–3) or long (4). ICU4X's patterns are CLDR's for a set
+/// of fields at a length rather than for each width of each field: a year, an abbreviated month and a day are the
+/// locale's medium date (`dd.MM.y` in German, where ICU's best pattern would be `d. MMM y`). A skeleton with other
+/// fields (an era, a week, a quarter) is its fields as a pattern.
+///
+/// Kotlin: `android.icu.text.DateTimePatternGenerator`
+#[derive(Clone, Debug, PartialEq)]
+pub struct DateTimePatternGenerator {
+    locale: JavaLocale,
+}
+
+impl DateTimePatternGenerator {
+    /// The generator of `locale`'s patterns (ICU's `DateTimePatternGenerator.getInstance(locale)`).
+    ///
+    /// Kotlin: `DateTimePatternGenerator.getInstance(uLocale: Locale)`
+    pub fn instance_for(locale: JavaLocale) -> DateTimePatternGenerator {
+        DateTimePatternGenerator { locale }
+    }
+
+    /// The generator of the default locale's patterns (ICU's `DateTimePatternGenerator.getInstance()`).
+    ///
+    /// Kotlin: `DateTimePatternGenerator.getInstance()`
+    pub fn instance() -> DateTimePatternGenerator {
+        DateTimePatternGenerator::instance_for(JavaLocale::get_default())
+    }
+
+    /// The best pattern for `skeleton` (ICU's `getBestPattern`), in Java's pattern letters.
+    pub fn get_best_pattern(&self, skeleton: &str) -> String {
+        date_patterns::best_pattern(skeleton, &self.locale.icu_locale())
     }
 }
 
@@ -702,5 +864,75 @@ mod tests {
         let f = SimpleDateFormat::with_locale("yyyy", JavaLocale::US);
         f.apply_pattern("MM");
         assert_eq!(f.to_pattern(), "MM");
+    }
+
+    fn in_utc(format: DateFormat) -> DateFormat {
+        format.set_time_zone(TimeZone::get_time_zone("UTC"));
+        format
+    }
+
+    /// `DateFormat.getDateTimeInstance` in a locale: CLDR's patterns (ICU 78 and the JDK 21 write the same; the JDK
+    /// before 20 had CLDR's older space before `AM`).
+    #[test]
+    #[cfg_attr(miri, ignore = "reads the system's zoneinfo, which Miri's isolation forbids")]
+    fn styles_are_written_as_the_locale_writes_them() {
+        let _clock = crate::environment::HOUR_FORMAT_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let when = at(2026, 12, 26, 5, 21, 30);
+        let tr = JavaLocale::new("tr");
+        let short = in_utc(DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::SHORT, tr.clone()));
+        assert_eq!(short.format(when), "26.12.2026 05:21");
+        let us = in_utc(DateFormat::date_time_instance_for(DateFormat::MEDIUM, DateFormat::SHORT, JavaLocale::US));
+        assert_eq!(us.format(when), "Dec 26, 2026, 5:21\u{202f}AM");
+        assert_eq!(us.to_pattern(), "MMM d, y, h:mm\u{202f}a");
+        let date = |style, locale| in_utc(DateFormat::date_instance_for(style, locale)).format(when);
+        assert_eq!(date(DateFormat::SHORT, JavaLocale::US), "12/26/26");
+        assert_eq!(date(DateFormat::LONG, JavaLocale::US), "December 26, 2026");
+        assert_eq!(date(DateFormat::FULL, JavaLocale::US), "Saturday, December 26, 2026");
+        assert_eq!(date(DateFormat::MEDIUM, tr.clone()), "26 Ara 2026");
+        assert_eq!(date(DateFormat::FULL, tr.clone()), "26 Aralık 2026 Cumartesi");
+        assert_eq!(date(DateFormat::MEDIUM, JavaLocale::GERMANY), "26.12.2026");
+        let time = |style, locale| in_utc(DateFormat::time_instance_for(style, locale)).format(when);
+        assert_eq!(time(DateFormat::MEDIUM, JavaLocale::US), "5:21:30\u{202f}AM");
+        assert_eq!(time(DateFormat::MEDIUM, tr.clone()), "05:21:30");
+        assert_eq!(time(DateFormat::FULL, JavaLocale::US), "5:21:30\u{202f}AM Coordinated Universal Time");
+        assert_eq!(time(DateFormat::SHORT, JavaLocale::JAPAN), "5:21");
+        // A SystemTime and milliseconds are dates too.
+        let system = std::time::UNIX_EPOCH + std::time::Duration::from_millis(when.time() as u64);
+        assert_eq!(short.format(system), "26.12.2026 05:21");
+        assert_eq!(short.format(when.time()), "26.12.2026 05:21");
+        let before = std::time::UNIX_EPOCH - std::time::Duration::from_micros(1);
+        assert_eq!(Date::from(before).time(), -1);
+        // (styles that aren't one: Java's exception)
+        let refused = std::panic::catch_unwind(|| DateFormat::date_instance_for(7, JavaLocale::US)).unwrap_err();
+        assert_eq!(refused.downcast_ref::<String>().unwrap(), "IllegalArgumentException: Illegal date style 7");
+        let refused = std::panic::catch_unwind(|| DateFormat::time_instance_for(-1, JavaLocale::US)).unwrap_err();
+        assert_eq!(refused.downcast_ref::<String>().unwrap(), "IllegalArgumentException: Illegal time style -1");
+    }
+
+    /// A zone's daylight time changes, from a TZif file's transitions and from its footer's rule after them.
+    #[test]
+    fn styles_follow_a_zones_daylight_time() {
+        let _clock = crate::environment::HOUR_FORMAT_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        use crate::kt::zoneinfo::{ZoneRules, fixture};
+        let rules = ZoneRules::from_tzif(&fixture::new_york()).unwrap();
+        let ny = TimeZone::of_rules("America/New_York", std::sync::Arc::new(rules));
+        let format = DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::LONG, JavaLocale::US);
+        format.set_time_zone(ny);
+        // 2006 (the table): April 2's 02:00 EST is 03:00 EDT.
+        assert_eq!(format.format(at(2006, 4, 2, 6, 59, 0)), "4/2/06, 1:59:00\u{202f}AM EST");
+        assert_eq!(format.format(at(2006, 4, 2, 7, 0, 0)), "4/2/06, 3:00:00\u{202f}AM EDT");
+        // 2026 (the footer): November 1's 02:00 EDT is 01:00 EST, 01:30 twice.
+        assert_eq!(format.format(at(2026, 11, 1, 5, 30, 0)), "11/1/26, 1:30:00\u{202f}AM EDT");
+        assert_eq!(format.format(at(2026, 11, 1, 6, 30, 0)), "11/1/26, 1:30:00\u{202f}AM EST");
+    }
+
+    #[test]
+    fn skeletons_have_the_locales_best_patterns() {
+        let us = DateTimePatternGenerator::instance_for(JavaLocale::US);
+        assert_eq!(us.get_best_pattern("MMMd"), "MMM d");
+        assert_eq!(us.get_best_pattern("Hm"), "HH:mm");
+        let tr = DateTimePatternGenerator::instance_for(JavaLocale::new("tr"));
+        assert_eq!(tr.get_best_pattern("MMMMEEEEd"), "d MMMM EEEE");
+        assert_eq!(tr.get_best_pattern("jm"), "HH:mm");
     }
 }

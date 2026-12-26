@@ -182,13 +182,21 @@ fn threads_rustflags(rustflags: Option<&str>) -> String {
 
 /// (stage 18) With `threads`, the threaded decoding module (kompoz-web-decoder, built with shared memory in
 /// target/wasm-threads: its own std) put into `dist` as decoder-threads.wasm, which a cross-origin isolated page's
-/// decoding worker loads; without, one an earlier build put there taken away.
-pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads: bool) -> Result<(), String> {
+/// decoding worker loads; without, one an earlier build put there taken away. (stage 20) The module has the codec
+/// libraries `app` links (kompoz-web-decoder's features of their names): the codecs the app's own module has.
+pub(crate) fn put_threads(
+    workspace: &Path,
+    app: &WebApp,
+    dist: &Path,
+    release: bool,
+    threads: bool,
+) -> Result<(), String> {
     let to = dist.join("decoder-threads.wasm");
     if !threads {
         let _ = std::fs::remove_file(&to);
         return Ok(());
     }
+    let codecs = codec_libraries(&linked(workspace, app)?);
     let toolchain = web_toolchain();
     let target_dir = workspace.join("target/wasm-threads");
     let mut cargo = Command::new("cargo");
@@ -204,10 +212,13 @@ pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads:
         .args(["build", "-p", "kompoz-web-decoder", "--lib", "--target", "wasm32-unknown-unknown"])
         .args(["-Zbuild-std=std,panic_unwind", "--target-dir"])
         .arg(&target_dir);
+    if !codecs.is_empty() {
+        cargo.args(["--features", &codecs.join(",")]);
+    }
     if release {
         cargo.arg("--release");
     }
-    println!("web: building the threaded decoding module ({toolchain})");
+    println!("web: building the threaded decoding module ({toolchain}; codecs: {})", codecs.join(", "));
     let status = cargo.status().map_err(|e| format!("cargo: {e}"))?;
     if !status.success() {
         return Err("web: the threaded decoding module's build failed".into());
@@ -218,6 +229,20 @@ pub(crate) fn put_threads(workspace: &Path, dist: &Path, release: bool, threads:
         .join("kompoz_web_decoder.wasm");
     std::fs::copy(&built, &to).map_err(|e| format!("{}: {e}", built.display()))?;
     Ok(())
+}
+
+/// (stage 20) The codec libraries among an app's crates (`kompoz-media-codec-<family>`, not the codecs' contract):
+/// the features of kompoz-web-decoder of their names.
+fn codec_libraries(linked: &Linked) -> Vec<String> {
+    let mut out: Vec<String> = linked
+        .crates
+        .iter()
+        .map(|c| c.name.replace('_', "-"))
+        .filter(|n| n.starts_with("kompoz-media-codec-"))
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 /// The page's files and the module `wasm` of `app` put into `dist`: everything the page is, served from one folder —
@@ -1079,7 +1104,7 @@ fn media_check(workspace: &Path, engine: Browser, release: bool, software: bool)
     let dist = build_dist(workspace, &app, release)?;
     // (stage 18) The threaded decoding module and the decoding benchmark's page (xtask/web-bench), for the pass on a
     // cross-origin isolated page
-    put_threads(workspace, &dist, release, true)?;
+    put_threads(workspace, &app, &dist, release, true)?;
     for (name, text) in [
         ("decode-bench.html", include_str!("../web-bench/decode-bench.html")),
         ("decode-bench.js", include_str!("../web-bench/decode-bench.js")),

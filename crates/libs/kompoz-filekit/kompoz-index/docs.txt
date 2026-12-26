@@ -27,7 +27,7 @@ doc	file_dialog	FileKitTypeKind	Video	Videos.
 doc	platform_file	PlatformFile	absolute_file	It at its absolute path.
 doc	platform_file	PlatformFile	absolute_path	Its path made absolute (from the working directory); a content URI as it is.
 doc	file_dialog	FileDialogRequest	allowed_extensions	`SaveFile`'s: the extensions the dialog's filter offers (a hint).
-doc	platform_file	PlatformFile	bookmark_data	What keeps it to be opened again in a later run (FileKit's bookmark): on Android the picked URI's access is kept by the system too; elsewhere its path.
+doc	platform_file	PlatformFile	bookmark_data	What keeps it to be opened again in a later run (FileKit's bookmark): on Android the picked URI's access is kept by the system too (`takePersistableUriPermission`; a picked folder's on its tree, where the folder picker's grant is); elsewhere its path. Where the access can't be kept (a photo picker's file, a page's), the bookmark is still its URI and why is logged (FileKit's would throw).
 doc	file_dialog	FileDialogResult	cancelled	Closed without a choice.
 doc	mode	FileKitPickerStateFailed	cause	Why.
 doc	platform_file	ContentFiles	children	A folder's children: each one's URI and name.
@@ -55,7 +55,7 @@ doc	platform_file	PlatformFile	list	A folder's files and folders (a picked folde
 doc	file_dialog	FileDialogRequest	max_items	`OpenFiles`' with `multiple`: at most this many (where the platform's dialog can say so: Android's photo picker); what comes back is cut to it besides.
 doc	mode	FileKitDialogException	message	Why (Kotlin's `Throwable.message`).
 doc	platform_file	ContentFileInfo	mime_type	Empty when not known.
-doc	platform_file	PlatformFile	mime_type	Its MIME type (`text/plain`), by its extension for a path; none when not known (and for a folder).
+doc	platform_file	PlatformFile	mime_type	Its MIME type (`text/plain`): a content URI's as its provider says, a path's by its name (kompoz-mime's table: `Makefile`, `notes.txt`, `backup.tar.gz`); none when not known (and for a folder).
 doc	file_dialog	FileDialogRequest	multiple	`OpenFiles`': several may be picked.
 doc	mode		multiple	None: one file; else several, at most this many where it is given.
 doc	platform_file	PlatformFile	name	Its name: `notes.txt` (a content URI's display name).
@@ -64,7 +64,7 @@ doc	platform_file	PlatformFile	new	The file at `path` (a `file://` URI is taken 
 doc	platform_file	PlatformFile	parent	The folder it is in; none for a root, a lone name or a content URI.
 doc	platform_file	PlatformFile	path	Its path, or its URI (Android's content files).
 doc	platform_file	PlatformFile	path_str	Its path, borrowed.
-doc	platform_file	ContentFiles	persist	Its access kept after the app restarts.
+doc	platform_file	ContentFiles	persist	Its access kept after the app restarts (a folder's: its tree's, which the picker's grant is on); why not if it can't be.
 doc	filekit	FileKit	pick_files	The file picker, of a mode FileKit's coroutine API takes (`FileKitMode.Single` or `FileKitMode.Multiple(…)`): what the launcher's block would be given, one file or a list, none if closed without a choice. Kotlin's `openFilePicker` is one of the two below, by its mode.
 doc	mode		picked	What was picked as the call's result (none: closed without a choice).
 doc	mode	FileKitPickerStateProgress	processed	Those taken so far.

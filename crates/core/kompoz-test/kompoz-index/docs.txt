@@ -66,6 +66,7 @@ doc		KompozTestRule	draw	What the host draws now, recorded.
 doc		KompozTestRule	drawn_texts	The texts the host draws now, in order.
 doc	recording	RecordedElevationShadow	elevation	How high (a flat one's).
 doc		KompozTestRule	empty	A rule with nothing composed yet, in a 400 by 800 viewport (Compose's `createComposeRule()`): its clock can be set up first (`mainClock().setAutoAdvance(false)`), then `setContent` composes.
+doc		KompozTestRule	empty_with_effect_context	A rule with nothing composed yet whose effects run with `effectContext` too (Compose's `createComposeRule(effectContext)`): a `MotionDurationScale` of 0 there is the system's animations turned off.
 doc		KompozTestRule	empty_with_viewport	The same in a viewport of `viewport` px.
 doc	input	MouseInjectionScope	enter	The cursor comes over the window, where it is by default.
 doc	input	MouseInjectionScope	enter_with	The cursor comes over the window at `position` `delayMillis` on (Compose's `enter`).

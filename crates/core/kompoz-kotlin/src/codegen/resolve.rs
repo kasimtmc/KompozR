@@ -1294,6 +1294,18 @@ pub(crate) fn is_value_object(name: &str) -> bool {
 /// The index's items owned by a type of Rust name `owner` (its associated functions, constants, entries); a function
 /// Kotlin names qualified (`TextFieldLineLimits.MultiLine(…)`, Rust's `multi_line`: a doc line's name) too.
 pub(crate) fn associated(owner: &str, kotlin: &str) -> Vec<&'static Item> {
+    // ((stage 20) an alias of a type is that type: `DateFormat.SHORT`, `DateFormat` being `SimpleDateFormat`)
+    if let Some(target) = crate::index::alias(owner).filter(|t| t.chars().all(|c| c.is_alphanumeric() || c == '_'))
+        && target != owner
+    {
+        let own = associated_of(owner, kotlin);
+        return if own.is_empty() { associated_of(target, kotlin) } else { own };
+    }
+    associated_of(owner, kotlin)
+}
+
+/// [`associated`]'s, of the type `owner` itself.
+fn associated_of(owner: &str, kotlin: &str) -> Vec<&'static Item> {
     // (an interface's companion is the trait object's own items, `impl dyn TextAutoSize`: owner `dyn TextAutoSize`,
     // its doc lines naming it `TextAutoSize.StepBased`)
     let named = owner.strip_prefix("dyn ").unwrap_or(owner);
@@ -1320,11 +1332,16 @@ pub(crate) fn qualified_functions(owner: &str, kotlin: &str) -> (Vec<&'static It
 }
 
 /// (stage 18 E) The constructors of the nested type Kotlin names `Owner.kotlin`: `ExtraStore.Key()`,
-/// `ExtraStoreKey::new()`.
+/// `ExtraStoreKey::new()`. Those its doc lines name so (`AnnotatedString.Builder(capacity: Int)`), else (stage 20)
+/// the Rust type's `new`s and the functions Kotlin names after it, as a type's constructors are.
 pub(crate) fn nested_constructors(owner: &str, kotlin: &str) -> Vec<&'static Item> {
     let name = format!("{owner}.{kotlin}");
     let Some(t) = crate::index::rust_type(&name) else { return Vec::new() };
-    lookup(&name).iter().filter(|i| i.owner == t && i.kind == Kind::Function).collect()
+    let named: Vec<&'static Item> = lookup(&name).iter().filter(|i| i.owner == t && i.kind == Kind::Function).collect();
+    if !named.is_empty() {
+        return named;
+    }
+    lookup("new").iter().filter(|i| i.owner == t && i.kind == Kind::Function).chain(constructor_overloads(t)).collect()
 }
 
 /// The functions `Owner.kotlin(…)` calls: the type's associated ones, or, for an interface, its companion's — the
@@ -1386,6 +1403,9 @@ pub(crate) struct Local {
     pub narrowed: bool,
     /// Its name's place where it is declared (for the analysis).
     pub at: Option<crate::pos::Loc>,
+    /// (stage 20) Smart-cast to a case the API has as an enum's variant (`is EditCommand.CommitText`): the variant,
+    /// whose fields are its properties (`command.text`).
+    pub variant: Option<&'static crate::index::Item>,
 }
 
 /// An implicit receiver: an extension function's `self`, a receiver lambda's scope parameter.

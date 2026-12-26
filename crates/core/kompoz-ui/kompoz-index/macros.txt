@@ -1,6 +1,7 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 * super AccessibilityManager - KtClassOf
 * super AlignmentOffsetPositionProvider - PopupPositionProvider
@@ -341,6 +342,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas any 1/0:predicate:v1 crates/core/kompoz-ui/src/modifier/mod.rs Modifier
 * method approach_layout rdr crates/core/kompoz-ui/src/layout/lookahead.rs Modifier
 * method-lambdas approach_layout 3/0:is_measurement_approach_in_progress:V1,2:approach_measure:V3 crates/core/kompoz-ui/src/layout/lookahead.rs Modifier
+* method-lambdas auto_with 3/2:detect_dark_mode:V1 crates/core/kompoz-ui/src/edge_to_edge.rs SystemBarStyle
 * method-lambdas await_pointer_event_scope 1/0:block:s1 crates/core/kompoz-ui/src/input/suspending.rs PointerInputScope
 * method blur rdd crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas blur_block 1/0:block:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
@@ -388,6 +390,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas draw_with_cache 1/0:on_build_draw_cache:V1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas draw_with_content 1/0:on_draw:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
 * method-lambdas drop_shadow_block 2/1:block:F1 crates/core/kompoz-ui/src/draw/modifiers.rs Modifier
+* method enable_edge_to_edge dd crates/core/kompoz-ui/src/edge_to_edge.rs {T} as EnableEdgeToEdge
 * lambdas establish_text_input_session 3/2:block:S1 crates/core/kompoz-ui/src/platform_text_input.rs
 * method expand dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas expand 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
@@ -507,8 +510,10 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas record_with 3/2:block:f1 crates/core/kompoz-ui/src/draw/graphics_layer.rs DrawScope
 * kompozable register rrrr crates/core/kompoz-ui/src/back.rs
 * method-lambdas register_on_layout_rect_changed 3/2:callback:F1 crates/core/kompoz-ui/src/spatial.rs NodeCx
+* kompozable relative_time_span_string rrrr crates/core/kompoz-ui/src/text_format/mod.rs
 * kompozable remember_component_rect_position_provider ddd crates/core/kompoz-ui/src/window/desktop_popup.rs
 * kompozable remember_cursor_position_provider ddd crates/core/kompoz-ui/src/window/desktop_popup.rs
+* kompozable remember_date_format rr crates/core/kompoz-ui/src/text_format/mod.rs
 * kompozable remember_graphics_layer - crates/core/kompoz-ui/src/draw/graphics_layer.rs
 * kompozable remember_multiple_permissions_state rd crates/core/kompoz-ui/src/permissions.rs
 * lambdas remember_multiple_permissions_state 2/1:on_permissions_result:F1 crates/core/kompoz-ui/src/permissions.rs

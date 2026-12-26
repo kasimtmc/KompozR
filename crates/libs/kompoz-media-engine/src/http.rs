@@ -116,6 +116,28 @@ pub fn local_path(uri: &str) -> Option<std::path::PathBuf> {
     Some(std::path::PathBuf::from(uri))
 }
 
+/// Why a local file can't be played as it is opened, by ExoPlayer's mapping (its `FileDataSource`'s
+/// `PlaybackException` codes, which Nucleus's Android engine classifies): missing or a folder
+/// (`ERROR_CODE_IO_FILE_NOT_FOUND`) and not to be read by the app (`ERROR_CODE_IO_NO_PERMISSION`) are the source's
+/// ([`SessionErrorKind::Source`](crate::engine::SessionErrorKind)); any other failure to open it
+/// (`ERROR_CODE_IO_UNSPECIFIED`) is unknown. None: it opens.
+pub fn local_file_error(path: &std::path::Path) -> Option<(crate::engine::SessionErrorKind, String)> {
+    use crate::engine::SessionErrorKind;
+    use std::io::ErrorKind;
+    let shown = path.display();
+    // (a folder opens on some systems and fails as it is read: ExoPlayer's RandomAccessFile refuses it as not found)
+    if path.is_dir() {
+        return Some((SessionErrorKind::Source, format!("{shown}: a folder, not a file")));
+    }
+    let e = std::fs::File::open(path).err()?;
+    Some(match e.kind() {
+        ErrorKind::NotFound => (SessionErrorKind::Source, format!("{shown}: no such file")),
+        ErrorKind::PermissionDenied => (SessionErrorKind::Source, format!("{shown}: no permission to read it")),
+        ErrorKind::IsADirectory => (SessionErrorKind::Source, format!("{shown}: a folder, not a file")),
+        _ => (SessionErrorKind::Unknown, format!("{shown} can't be opened: {e}")),
+    })
+}
+
 /// `%XX` escapes decoded (as UTF-8).
 pub fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
@@ -134,4 +156,39 @@ pub fn percent_decode(s: &str) -> String {
         }
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+#[cfg(all(test, not(target_family = "wasm")))]
+mod tests {
+    use super::*;
+    use crate::engine::SessionErrorKind;
+
+    /// A local file that doesn't open is classified as ExoPlayer's FileDataSource's codes are (Nucleus's mapping):
+    /// missing and a folder (IO_FILE_NOT_FOUND), unreadable (IO_NO_PERMISSION): the source's; one that opens, none.
+    #[test]
+    fn a_local_file_that_doesnt_open_is_the_sources_error() {
+        let dir = std::env::temp_dir().join(format!("kompoz-local-file-error-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let missing = dir.join("missing.mkv");
+        let (kind, why) = local_file_error(&missing).expect("missing");
+        assert_eq!(kind, SessionErrorKind::Source);
+        assert!(why.contains("no such file") && why.contains("missing.mkv"), "{why}");
+        let (kind, why) = local_file_error(&dir).expect("a folder");
+        assert_eq!((kind, why.contains("a folder")), (SessionErrorKind::Source, true), "{why}");
+        let file = dir.join("clip.mkv");
+        std::fs::write(&file, b"x").unwrap();
+        assert_eq!(local_file_error(&file), None);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o000)).unwrap();
+            // (root reads it anyway)
+            if std::fs::File::open(&file).is_err() {
+                let (kind, why) = local_file_error(&file).expect("refused");
+                assert_eq!((kind, why.contains("no permission")), (SessionErrorKind::Source, true), "{why}");
+            }
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

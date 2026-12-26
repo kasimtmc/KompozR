@@ -17,6 +17,16 @@ crate-type = ["cdylib"]
 # (only the web's: elsewhere the crate is empty)
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 kompoz-media = { path = "../kompoz-media" }
-# (the decoders the worker runs on several threads: AV1's and VP9's above all; every codec, as the app's module has)
-kompoz-media-engine = { path = "../kompoz-media-engine", features = ["av1", "vpx", "theora", "opus", "vorbis", "flac", "mp3"] }
+kompoz-media-engine = { path = "../kompoz-media-engine" }
+kompoz-media-codec = { path = "../kompoz-media-codec" }
+# (stage 20) The decoders the worker runs on several threads — AV1's and VP9's above all —: the codec libraries the
+# app links, each its optional dependency's feature (`cargo xtask` builds the module with the app's: the worker has
+# the codecs the app's own module has, no others)
+kompoz-media-codec-av1 = { path = "../kompoz-media-codec-av1", optional = true }
+kompoz-media-codec-vpx = { path = "../kompoz-media-codec-vpx", optional = true }
+kompoz-media-codec-theora = { path = "../kompoz-media-codec-theora", optional = true }
+kompoz-media-codec-opus = { path = "../kompoz-media-codec-opus", optional = true }
+kompoz-media-codec-vorbis = { path = "../kompoz-media-codec-vorbis", optional = true }
+kompoz-media-codec-flac = { path = "../kompoz-media-codec-flac", optional = true }
+kompoz-media-codec-mp3 = { path = "../kompoz-media-codec-mp3", optional = true }
 kompoz-thread = { path = "../kompoz-thread" }

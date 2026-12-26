@@ -9,6 +9,8 @@
 
 use kompoz_graphics::ImageRequestSize;
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
+#[cfg(any(target_os = "linux", windows))]
+use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -37,6 +39,22 @@ pub fn palette_of_bytes(bytes: &[u8], stop: &AtomicBool) -> Option<DynamicTonalP
         .map(|p| u32::from(p[3]) << 24 | u32::from(p[0]) << 16 | u32::from(p[1]) << 8 | u32::from(p[2]))
         .collect();
     go().then(|| DynamicTonalPalette::from_image(&argb, image.width() as usize, image.height() as usize))
+}
+
+/// Tells the log, once per path (not at every look again), that the wallpaper the desktop names gives no palette:
+/// its file missing (moved or deleted), or there but unreadable (not a picture our decoders read, not a file, not
+/// ours to read) — why the wallpaper's colors are none, or another picture's.
+#[cfg(any(target_os = "linux", windows))]
+pub(crate) fn report_unusable(path: &str) {
+    static REPORTED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+    if !REPORTED.lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_string()) {
+        return;
+    }
+    let why = match std::fs::metadata(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => "missing",
+        _ => "unreadable",
+    };
+    kompoz_platform_sys::system::log(&format!("kompoz: wallpaper colors: wallpaper file {why}: {path}"));
 }
 
 /// A palette being worked out on a thread of its own, told to stop when dropped (its result then goes nowhere):

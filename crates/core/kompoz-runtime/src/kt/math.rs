@@ -306,6 +306,33 @@ impl KtFloat for f64 {
     }
 }
 
+/// `kotlin.math`'s properties of an `Int` or a `Long`: its sign (an `Int`, -1, 0 or 1, for both) and its absolute
+/// value (the same type; the smallest one stays itself, as Kotlin's).
+pub trait KtInteger: Copy {
+    /// Kotlin: `sign: Int`
+    fn sign(self) -> i32;
+    /// Kotlin: `absoluteValue: T`
+    fn absolute_value(self) -> Self;
+}
+
+impl KtInteger for i32 {
+    fn sign(self) -> i32 {
+        self.signum()
+    }
+    fn absolute_value(self) -> i32 {
+        self.wrapping_abs()
+    }
+}
+
+impl KtInteger for i64 {
+    fn sign(self) -> i32 {
+        self.signum() as i32
+    }
+    fn absolute_value(self) -> i64 {
+        self.wrapping_abs()
+    }
+}
+
 // (`kotlin.math`'s functions of one Float or Double, written out: the Kotlin index reads functions, not what a
 // macro makes of them)
 /// Kotlin's `sin(x)`.

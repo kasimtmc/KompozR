@@ -194,6 +194,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-authentication", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-av1", &[Linux, Windows, Android, Web]),
     ("kompoz-camera", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-datastore", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-filekit", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-folder-watch", &[Linux, Windows, Macos, Android]),
     ("kompoz-gpu-gles", &[Linux, Android, Web]),
@@ -202,8 +203,11 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-lsp", &[Linux, Windows, Macos, Android]),
     ("kompoz-media", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-media-control", &[Linux, Windows, Macos]),
+    // (the web counts a decoder's threads by the worker pool: kompoz-thread)
+    ("kompoz-media-codec", &[Web]),
     ("kompoz-media-dash", &[Android]),
-    ("kompoz-media-engine", &[Macos, Web]),
+    // (its unit test of a file without permission: unix's modes)
+    ("kompoz-media-engine", &[Linux, Macos, Android, Web]),
     ("kompoz-media-exoplayer", &[Android]),
     ("kompoz-media-hls", &[Android]),
     // (its video_surface test through OpenGL ES: kompoz-gpu-gles, a dev-dependency on Linux and Android)
@@ -212,6 +216,7 @@ pub(crate) const PLATFORMS: &[(&str, &[Platform])] = &[
     ("kompoz-media-smoothstreaming", &[Android]),
     ("kompoz-mpv", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-notifications", &[Linux, Windows, Macos, Android, Web]),
+    ("kompoz-pdf", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-resources", &[Linux, Windows, Macos, Android, Web]),
     ("kompoz-scaling", &[Macos, Android, Web]),
     ("kompoz-secrets", &[Linux, Windows, Macos, Android, Web]),
@@ -325,6 +330,8 @@ const CROSS_ABIS: &[&str] = &[
     "kompoz-wallpaper-colors",
     "kompoz-pip",
     "kompoz-audio",
+    "kompoz-datastore",
+    "kompoz-pdf",
 ];
 /// The Android apps the android job builds (Gradle: the showcase's APK, the WebView's, FileKit's and the video
 /// window's checks) and the emulator runs.
@@ -438,6 +445,8 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Carries(Android),
             Covers::Packages(Android, ANDROID_APPS),
             Covers::Packages(Linux, &["xtask"]),
+            // (stage 20: kompoz-audio's device test run on the emulator's AAudio, `android audio-check`)
+            Covers::Packages(Android, &["kompoz-audio"]),
         ],
     },
     // Windows in four jobs side by side: clippy; the workspace's tests in three shards (the showcase's headless

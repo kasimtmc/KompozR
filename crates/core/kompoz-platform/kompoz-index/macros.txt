@@ -1,6 +1,7 @@
 # KompozR's API index: the #[named] and #[kompozable] functions and the #[named] methods with defaults.
 # Written by `cargo xtask kotlin-index` (don't edit by hand); read by kompoz-macros and kompoz-kotlin.
-# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
+# The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
+# :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
 kompoz-platform/macos_display kompozable Accessible - crates/core/kompoz-platform/tests/macos_display.rs
 * kompozable Bar rrr crates/core/kompoz-platform/src/app/title_bar.rs
@@ -14,6 +15,8 @@ kompoz-platform/app_core kompozable Counter r crates/core/kompoz-platform/tests/
 kompoz-platform/macos_display kompozable Counter - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/wayland_display kompozable Counter - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/desktop_windows kompozable Desktop - crates/core/kompoz-platform/tests/desktop_windows.rs
+kompoz-platform/app_core kompozable DoubleClickable r crates/core/kompoz-platform/tests/app_core.rs
+kompoz-platform/windows kompozable DoubleClickable r crates/core/kompoz-platform/tests/windows.rs
 kompoz-platform/drag_display kompozable DragApp - crates/core/kompoz-platform/tests/drag_display.rs
 kompoz-platform/wayland_display kompozable Editor - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/macos_display kompozable Extras - crates/core/kompoz-platform/tests/macos_display.rs

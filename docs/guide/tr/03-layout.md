@@ -541,6 +541,10 @@ pub fn SmoothShell(on_add: impl Fn() + Clone + 'static) {
   dikey kaydırıcının içeriği başına kaydırılmış gibi, yüzen düğmeler, gezinmenin yeri; genişlik etiketler açıkken en
   küçük iç ölçülerden, yalnızca pencere onun altına küçülünce ya da içerik değişince yeniden. Tembel listeler ve ekranın
   %90'ından uzun ekranlar doğaları gereği kayar, bir şey istemez.
+- Pencerenin duruşu (`currentWindowAdaptiveInfo().windowPosture`) Android'de katlanabilir bir aygıtın katlarından gelir
+  (`collectFoldingFeaturesAsState()`, aygıtın WindowManager eklentilerinden, Compose'unki gibi): pencereyi boydan boya
+  geçen bir kat yarı açıkken masa üstü duruşu; her kat ya da menteşe sınırları ve pencereyi ayırıp ayırmadığı, örtüp
+  örtmediğiyle `hingeList`'te. Başka yerlerde ve katı olmayan bir aygıtta varsayılan duruştur.
 
 ## Pikseller ve dp
 

@@ -576,9 +576,9 @@ type	spec	DurationBasedAnimationSpec	A spec of a fixed duration (Compose's Durat
 type	spec	FiniteAnimationSpec	A spec that ends (Compose's FiniteAnimationSpec): all but infiniteRepeatable.
 type	spec	InfiniteRepeatableSpec	A duration-based spec forever (Compose's InfiniteRepeatableSpec): one of no duration panics, as Compose's throws.
 type	spec	KeyframeEntity	A value at a time in a keyframes block (Compose's KeyframesSpec.KeyframeEntity): the easing of the stretch that starts there (`using`), and for keyframes with arcs, how that stretch arcs.
-type	spec	KeyframesSpec	Values at given times, eased between, the start and the target at 0 and the duration unless keyframes are there (Compose's KeyframesSpec). Equal only to itself.
+type	spec	KeyframesSpec	Values at given times, eased between, the start and the target at 0 and the duration unless keyframes are there (Compose's KeyframesSpec). Equal only to itself: Compose's is a class without `equals`; a clone is the same spec (Kotlin's reference to the one object, as a lambda capturing it holds), equal to it.
 type	spec	KeyframesSpecConfig	What a `keyframes { … }` block sets (Compose's KeyframesSpec.KeyframesSpecConfig): the duration (300 ms by default), a delay, and the keyframes.
-type	spec	KeyframesWithSplineSpec	Keyframes joined by a monotonic spline (Compose's KeyframesWithSplineSpec), smooth through all of them; with a periodic bias (0..1), its ends' slopes made one for a seamless repeat. Equal only to itself.
+type	spec	KeyframesWithSplineSpec	Keyframes joined by a monotonic spline (Compose's KeyframesWithSplineSpec), smooth through all of them; with a periodic bias (0..1), its ends' slopes made one for a seamless repeat. Equal only to itself or a clone of it (see `KeyframesSpec`).
 type	spec	KeyframesWithSplineSpecConfig	What a `keyframesWithSpline { … }` block sets (Compose's KeyframesWithSplineSpec.KeyframesWithSplineSpecConfig).
 type	spec	RepeatMode	Whether a repeat starts over or goes back (Compose's RepeatMode).
 type	spec	RepeatableSpec	A duration-based spec `iterations` times (Compose's RepeatableSpec).

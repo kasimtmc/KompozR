@@ -68,7 +68,7 @@ doc	state		on_playback_ended	Called when playback reaches the end of the media (
 doc	state		on_restart	Called when a loop starts the media over.
 doc	state		open_asset_full	Opens a media file bundled with the application (Android's `assets/`, the iOS app bundle).\n\n**Panics**\n\nWhere the platform has no bundled assets (Nucleus throws `UnsupportedOperationException`).\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openAsset`'s.
 doc	state	Rc	open_asset	`VideoPlayerState.openAsset`, playing at once unless told otherwise.
-doc	state		open_file_full	Opens a local file picked with FileKit.\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openFile`'s.
+doc	state		open_file_full	Opens a local file picked with FileKit: its URI opened (`openUri`). (stage 20) Where the app has FileKit (the crate's `filekit` feature, the umbrella's `filekit` library beside `media`).\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openFile`'s.
 doc	state	Rc	open_file	`VideoPlayerState.openFile`, playing at once unless told otherwise.
 doc	state		open_uri_full	Opens a video file or URL, playing at once or paused at its start.\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openUri`'s.
 doc	state		open_uri_with_headers_full	Opens `uri`, sending `headers` with every HTTP request for it (playlists and segments included): `Authorization`, `Cookie`, `User-Agent`, …\n\nEvery argument given: Rust's calls with Kotlin's defaults are `VideoPlayerStateCalls.openUriWithHeaders`'s.

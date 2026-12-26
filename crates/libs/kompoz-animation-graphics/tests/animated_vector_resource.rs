@@ -60,9 +60,13 @@ fn animated_vector_resources_are_read_and_played() {
 fn references_follow_the_environment() {
     let reader = default_resource_reader();
     Res::register();
-    let dark = load_animated_vector_resource(&Res::drawable::spin(), &*reader, &environment(true)).unwrap();
+    let dark =
+        load_animated_vector_resource(&Res::drawable::spin(), &*reader, &environment(true), Density::new(1.0, 1.0))
+            .unwrap();
     assert_eq!(dark.image_vector().default_width(), Dp(48.0));
-    let light = load_animated_vector_resource(&Res::drawable::spin(), &*reader, &environment(false)).unwrap();
+    let light =
+        load_animated_vector_resource(&Res::drawable::spin(), &*reader, &environment(false), Density::new(1.0, 1.0))
+            .unwrap();
     assert_eq!(light.image_vector().default_width(), Dp(24.0));
     // In a composition whose environment is dark.
     let seen: Rc<RefCell<Option<AnimatedImageVector>>> = Rc::new(RefCell::new(None));
@@ -82,7 +86,7 @@ fn references_follow_the_environment() {
         "drawable:missing",
         vec![ResourceItem::new(vec![], Res::drawable::spin().items()[0].path.replace("spin.xml", "none.xml"), -1, -1)],
     );
-    let e = load_animated_vector_resource(&missing, &*reader, &environment(false)).unwrap_err();
+    let e = load_animated_vector_resource(&missing, &*reader, &environment(false), Density::new(1.0, 1.0)).unwrap_err();
     assert_eq!(e.exception, "NotFoundException");
 }
 
