@@ -118,6 +118,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `core` | metin | Bir kütüphanenin ve bir aracın: çalıştığı çekirdek sürümleri, Cargo'nun gereksinim sözdizimiyle (`"0.3.0"`, `">=0.3, <0.5"`). Çekirdeğin crate'lerine bağımlılıkları da aynısını ister. Bir çekirdek crate'inde olmaz |
 | `android` | tablo | Crate'inin yanındaki Android modülü: |
 | `android.module` | metin | modülün manifestin yanındaki klasörü (`android`) |
+| `android.project` | metin | modülün Gradle proje yolu (`:kompoz`, kompoz-platform'unki: kütüphanelerin modüllerinin karşısında derlendiği); yoksa `:` ve crate'in adı. Bir uygulamanın Gradle ayarları ve kompoz aracı, uygulamanın derlemesindeki `android.module` bildiren her crate'in modülünü dahil eder |
 | `android.namespace` | metin | modülün ad alanı, Kotlin paketi (`dev.kompozr.media`; üçüncü bir tarafınki kendi alan adında) |
 | `android.min-sdk` | tam sayı | üzerinde çalıştığı en düşük Android SDK düzeyi |
 | `android.compile-sdk` | tam sayı | derlendiği SDK düzeyi |

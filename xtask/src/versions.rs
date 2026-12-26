@@ -29,8 +29,8 @@
 //! `--set core <version>` sets the core's version (the workspace's) — a library whose `core` doesn't take it gets
 //! it, said —; `--set <library or crate> <version>` a library's crates' (or one crate's); then writes as above.
 
-use crate::package::json::{self, Json};
 use kompoz_api_index::compat::{self, Android, Matrix, Part, Set, SetCrate, System, Version, VersionReq, Web};
+use kompoz_api_index::json::{self, Json};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -410,9 +410,11 @@ pub fn set_of(root: &Path, pkgs: &[Pkg], core: &str) -> Result<Set, String> {
         });
         let a = p.kompoz.get("android");
         if !matches!(a, Json::Null) {
-            let num = |k: &str| match a.get(k) {
-                Json::Number(n) => Ok(*n as u32),
-                _ => Err(format!("{}: android {k} isn't a number", p.name)),
+            let num = |k: &str| {
+                a.get(k)
+                    .as_u64()
+                    .and_then(|n| u32::try_from(n).ok())
+                    .ok_or(format!("{}: android {k} isn't a number", p.name))
             };
             set.android.push(Android {
                 krate: p.name.clone(),

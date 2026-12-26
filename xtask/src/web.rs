@@ -41,9 +41,9 @@
 //! The environment: KOMPOZ_CHROME, KOMPOZ_FIREFOX, KOMPOZ_WEBKIT, KOMPOZ_WEB_TOOLCHAIN, KOMPOZ_WEB_TIMEOUT as
 //! `web-gpu-test` reads them. Nothing is downloaded: the browsers are the machine's.
 
-use crate::png::{self, Picture};
 use crate::web_gpu_test::{Browser, BrowserLanguages, json_string, percent_decoded, percent_encoded, web_toolchain};
 use kompoz_api_index::linked::{Graph, Linked, WEB_TARGET};
+use kompoz_api_index::png::{self, Picture};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
@@ -651,7 +651,7 @@ fn gzipped(path: &Path) -> Option<std::sync::Arc<Vec<u8>>> {
 fn gzip(data: &[u8]) -> Vec<u8> {
     let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff];
     out.extend_from_slice(&miniz_oxide::deflate::compress_to_vec(data, 6));
-    out.extend_from_slice(&crate::png::crc32(data).to_le_bytes());
+    out.extend_from_slice(&kompoz_api_index::png::crc32(data).to_le_bytes());
     out.extend_from_slice(&(data.len() as u32).to_le_bytes());
     out
 }
@@ -1830,7 +1830,7 @@ mod tests {
     #[test]
     fn the_page_loads_the_linked_libraries_javascript() {
         // (the app's graph as `cargo tree` lists it: a dev-dependency's crate, kompoz-test, isn't there)
-        let metadata = kompoz_api_index::parse_json(
+        let metadata = kompoz_api_index::json::parse(
             r#"{"packages":[
                 {"id":"app 0.1","name":"app","version":"0.1.0","manifest_path":"/w/app/Cargo.toml","metadata":null},
                 {"id":"media 0.1","name":"kompoz-media","version":"0.1.0","manifest_path":"/w/media/Cargo.toml",
@@ -1916,7 +1916,7 @@ mod tests {
         let n = packed.len();
         let body = &packed[10..n - 8];
         assert_eq!(miniz_oxide::inflate::decompress_to_vec(body).unwrap(), data);
-        assert_eq!(packed[n - 8..n - 4], crate::png::crc32(&data).to_le_bytes());
+        assert_eq!(packed[n - 8..n - 4], kompoz_api_index::png::crc32(&data).to_le_bytes());
         assert_eq!(packed[n - 4..], (data.len() as u32).to_le_bytes());
         assert!(n < data.len() / 4);
     }

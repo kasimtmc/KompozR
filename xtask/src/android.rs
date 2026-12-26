@@ -81,7 +81,7 @@ mod unit_tests;
 mod webview;
 mod window;
 
-use crate::xml;
+use kompoz_api_index::xml;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};

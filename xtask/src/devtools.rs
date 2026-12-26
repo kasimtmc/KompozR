@@ -16,7 +16,7 @@
 //! read until the call's own.
 
 use crate::drive::Drive;
-use crate::json::{self, Json, quoted};
+use kompoz_api_index::json::{self, Json, quote};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -92,11 +92,11 @@ pub(crate) fn drive(profile: &Path, what: &Drive) -> Result<bool, String> {
                 });
                 page.call(
                     "Input.imeSetComposition",
-                    &format!(r#"{{"text":{},"selectionStart":{start},"selectionEnd":{end}}}"#, quoted(text)),
+                    &format!(r#"{{"text":{},"selectionStart":{start},"selectionEnd":{end}}}"#, quote(text)),
                 )?;
             }
             Drive::Commit(text) => {
-                page.call("Input.insertText", &format!(r#"{{"text":{}}}"#, quoted(text)))?;
+                page.call("Input.insertText", &format!(r#"{{"text":{}}}"#, quote(text)))?;
             }
             // (an empty composition: Chrome's cancel, the composition's text gone, the field's as it was)
             Drive::Cancel => {
@@ -109,14 +109,14 @@ pub(crate) fn drive(profile: &Path, what: &Drive) -> Result<bool, String> {
                 // (a key that types, unmodified or with Shift: its text too, as Chrome types it)
                 let text = if !*ctrl && !*alt && !*meta && key.chars().count() == 1 {
                     let typed = if *shift { key.to_uppercase() } else { key.clone() };
-                    format!(r#","text":{}"#, quoted(&typed))
+                    format!(r#","text":{}"#, quote(&typed))
                 } else {
                     String::new()
                 };
                 let keyed = |kind: &str, text: &str| {
                     format!(
                         r#"{{"type":"{kind}","modifiers":{modifiers},"key":{},"code":"{code}","windowsVirtualKeyCode":{vk}{text}}}"#,
-                        quoted(key)
+                        quote(key)
                     )
                 };
                 page.call(
@@ -140,12 +140,12 @@ pub(crate) fn drive(profile: &Path, what: &Drive) -> Result<bool, String> {
                     "Browser.grantPermissions",
                     &format!(
                         r#"{{"origin":{},"permissions":["clipboardReadWrite","clipboardSanitizedWrite"]}}"#,
-                        quoted(origin)
+                        quote(origin)
                     ),
                 )?;
             }
             Drive::NewTab { url } => {
-                open.browser()?.call("Target.createTarget", &format!(r#"{{"url":{}}}"#, quoted(url)))?;
+                open.browser()?.call("Target.createTarget", &format!(r#"{{"url":{}}}"#, quote(url)))?;
             }
         }
         Ok(())
@@ -226,7 +226,7 @@ impl DevTools {
         self.socket.send(format!(r#"{{"id":{id},"method":"{method}","params":{params}}}"#).as_bytes())?;
         loop {
             let answer = json::parse(&self.socket.receive()?)?;
-            if answer.get("id") != &Json::Number(id as f64) {
+            if answer.get("id").as_u64() != Some(id) {
                 continue;
             }
             if let Some(message) = answer.get("error").get("message").as_str() {

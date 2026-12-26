@@ -15,7 +15,7 @@
 //! before (a new branch's first run), or the history not readable (the API down, no token) is a warning; within is
 //! nothing. Off CI (a machine of one's own: no history) an excess is a warning.
 
-use crate::package::json::{self, Json};
+use kompoz_api_index::json::{self, Json};
 use std::process::Command;
 
 /// The annotations' title, which the history looks for.

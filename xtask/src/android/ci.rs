@@ -24,7 +24,7 @@ use super::{
     ACTIVITY, Options, PACKAGE, UiNode, a11y, adb, adb_output, build, compare, dump_ui, pngs, probe_command,
     probe_report, shots, start_scripted, ui_nodes,
 };
-use crate::png;
+use kompoz_api_index::png;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;

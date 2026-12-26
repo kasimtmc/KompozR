@@ -20,7 +20,7 @@
 //! --license Apache-2.0 --target android` makes the prebuilt package repository's archive of.
 
 use super::{MIN_SDK, newest_build_tools, project, sdk};
-use crate::jar::Jar;
+use kompoz_api_index::jar::Jar;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -124,7 +124,8 @@ fn unpack(file: &Path, into: &Path, jars: &Path) -> Result<(Vec<PathBuf>, Option
             class_jars.push(jar);
         }
         if name == "AndroidManifest.xml" {
-            let manifest = crate::xml::parse(&zip.text(&name)?).map_err(|e| format!("{}: {e}", file.display()))?;
+            let manifest =
+                kompoz_api_index::xml::parse(&zip.text(&name)?).map_err(|e| format!("{}: {e}", file.display()))?;
             package = manifest.attribute("package").map(String::from);
         }
     }

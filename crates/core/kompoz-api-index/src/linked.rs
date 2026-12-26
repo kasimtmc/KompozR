@@ -14,9 +14,12 @@
 //! ([`Graph`] is the two outputs). Which library a crate is part of is the umbrella's table's
 //! ([`crate::libraries`]), else — a third-party library, which no table has — the crate's own name where its
 //! `[package.metadata.kompoz]` says `part = "library"` or `"tool"`. A crate's JavaScript is
-//! `[package.metadata.kompoz.web]`'s (`module`, `files`: paths in its folder).
+//! `[package.metadata.kompoz.web]`'s (`module`, `files`: paths in its folder); its Android module
+//! `[package.metadata.kompoz.android]`'s (`module`: its folder, a Gradle module's; `project`: its Gradle project's
+//! path, else `:<crate>`) — what the app's Gradle settings include too, from the same keys of `cargo metadata`'s
+//! packages, and list in [`GRADLE_LIST`] for `kompoz package android --check` to compare with this reading.
 
-use crate::json::Value;
+use crate::json::Json;
 use crate::libraries::Table;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -26,6 +29,20 @@ use std::process::Command;
 pub const WEB_TARGET: &str = "wasm32-unknown-unknown";
 /// The target an Android app's graph is read for (its ABIs' graphs are the same: KompozR's crates choose by OS).
 pub const ANDROID_TARGET: &str = "aarch64-linux-android";
+
+/// The list of the crates whose Android modules an app's Gradle settings include (`<project>/build/
+/// kompozr-modules.txt`: a crate's name per line).
+pub const GRADLE_LIST: &str = "build/kompozr-modules.txt";
+
+/// A crate's Android module (`[package.metadata.kompoz.android]`), where it has one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AndroidModule {
+    /// Its Gradle project's path (`project`, else `:<crate>`: kompoz-platform's is `:kompoz`, the one the
+    /// libraries' modules compile against).
+    pub project: String,
+    /// Its folder (`module`, in the crate's; a Gradle module: its `build.gradle.kts` there).
+    pub dir: PathBuf,
+}
 
 /// A crate of the app's build.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +60,8 @@ pub struct LinkedCrate {
     pub web_module: Option<PathBuf>,
     /// The other files its module loads (`files`).
     pub web_files: Vec<PathBuf>,
+    /// Its Android module, where it declares one whose folder is a Gradle module.
+    pub android: Option<AndroidModule>,
 }
 
 /// The crates of an app's build for a target, in the order `cargo tree` meets them (the app first; a crate before
@@ -61,6 +80,25 @@ impl Linked {
     pub fn has_library(&self, library: &str) -> bool {
         self.crates.iter().any(|c| c.library.as_deref() == Some(library))
     }
+
+    /// The crates with an Android module, by its project's path.
+    pub fn android_modules(&self) -> Vec<&LinkedCrate> {
+        let mut crates: Vec<&LinkedCrate> = self.crates.iter().filter(|c| c.android.is_some()).collect();
+        crates.sort_by(|a, b| a.android.as_ref().map(|m| &m.project).cmp(&b.android.as_ref().map(|m| &m.project)));
+        crates
+    }
+}
+
+/// The Android module a package of `cargo metadata` declares (`[package.metadata.kompoz.android]`: `module`, a
+/// folder beside its manifest that is a Gradle module; `project`, else `:<crate>`), where it declares one.
+pub fn android_module(package: &Json) -> Option<AndroidModule> {
+    let android = package.get("metadata").get("kompoz").get("android");
+    let dir = Path::new(package.get("manifest_path").as_str()?).parent()?.join(android.get("module").as_str()?);
+    let project = match android.get("project").as_str() {
+        Some(project) => project.to_string(),
+        None => format!(":{}", package.get("name").as_str()?),
+    };
+    dir.join("build.gradle.kts").is_file().then_some(AndroidModule { project, dir })
 }
 
 /// What cargo says of an app's build for a target: [`linked_of`]'s inputs.
@@ -115,11 +153,11 @@ impl Graph {
 
 /// The crates of `cargo tree --prefix none --format {p}`'s lines (`name vX.Y.Z (source)`, ` (*)` after one met
 /// again), each with what `cargo metadata`'s packages say of it and its library by `table`.
-pub fn linked_of(metadata: &Value, tree: &str, table: &Table) -> Linked {
-    let text = |v: &Value, key: &str| v.get(key).and_then(Value::as_str).map(str::to_string);
-    let packages: BTreeMap<(String, String), &Value> = metadata
+pub fn linked_of(metadata: &Json, tree: &str, table: &Table) -> Linked {
+    let text = |v: &Json, key: &str| v.get(key).as_str().map(str::to_string);
+    let packages: BTreeMap<(String, String), &Json> = metadata
         .get("packages")
-        .map_or(&[][..], Value::items)
+        .as_array()
         .iter()
         .filter_map(|p| Some(((text(p, "name")?, text(p, "version")?), p)))
         .collect();
@@ -133,12 +171,12 @@ pub fn linked_of(metadata: &Value, tree: &str, table: &Table) -> Linked {
             continue;
         }
         let Some(p) = packages.get(&(name.to_string(), version.to_string())) else { continue };
-        let Some(dir) = p.get("manifest_path").and_then(Value::as_str).map(Path::new).and_then(Path::parent) else {
+        let Some(dir) = p.get("manifest_path").as_str().map(Path::new).and_then(Path::parent) else {
             continue;
         };
-        let kompoz = p.get("metadata").and_then(|m| m.get("kompoz"));
-        let web = kompoz.and_then(|k| k.get("web"));
-        let part = kompoz.and_then(|k| k.get("part")).and_then(Value::as_str);
+        let kompoz = p.get("metadata").get("kompoz");
+        let web = kompoz.get("web");
+        let part = kompoz.get("part").as_str();
         crates.push(LinkedCrate {
             name: name.to_string(),
             version: version.to_string(),
@@ -148,14 +186,9 @@ pub fn linked_of(metadata: &Value, tree: &str, table: &Table) -> Linked {
                 .map(|l| l.name.clone())
                 // (a library the table hasn't: a third-party one, named by its crate; `part` says only what it is)
                 .or_else(|| matches!(part, Some("library" | "tool")).then(|| name.to_string())),
-            web_module: web.and_then(|w| w.get("module")).and_then(Value::as_str).map(|m| dir.join(m)),
-            web_files: web
-                .and_then(|w| w.get("files"))
-                .map_or(&[][..], Value::items)
-                .iter()
-                .filter_map(Value::as_str)
-                .map(|f| dir.join(f))
-                .collect(),
+            web_module: web.get("module").as_str().map(|m| dir.join(m)),
+            web_files: web.get("files").as_array().iter().filter_map(Json::as_str).map(|f| dir.join(f)).collect(),
+            android: android_module(p),
         });
     }
     Linked { crates }
@@ -250,8 +283,42 @@ mod tests {
     }
 
     #[test]
+    fn a_crates_android_module_is_the_gradle_module_it_declares() {
+        let root = std::env::temp_dir().join(format!("kompoz-linked-android-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for dir in ["kompoz-platform/android", "kompoz-camera/android", "kompoz-empty/android"] {
+            std::fs::create_dir_all(root.join(dir)).unwrap();
+        }
+        std::fs::write(root.join("kompoz-platform/android/build.gradle.kts"), "").unwrap();
+        std::fs::write(root.join("kompoz-camera/android/build.gradle.kts"), "").unwrap();
+        let package = |name: &str, android: &str| {
+            let manifest = crate::json::quote(&root.join(name).join("Cargo.toml").display().to_string());
+            format!(
+                r#"{{"name":"{name}","version":"0.4.0","manifest_path":{manifest},"metadata":{{"kompoz":{{"part":"library","android":{android}}}}}}}"#
+            )
+        };
+        let metadata = format!(
+            r#"{{"packages":[{},{},{},{}]}}"#,
+            package("kompoz-platform", r#"{"module":"android","project":":kompoz"}"#),
+            package("kompoz-camera", r#"{"module":"android"}"#),
+            // (a folder that isn't a Gradle module; a crate that declares none)
+            package("kompoz-empty", r#"{"module":"android"}"#),
+            package("kompoz-ui", "null"),
+        );
+        let tree = "kompoz-ui v0.4.0\nkompoz-camera v0.4.0\nkompoz-empty v0.4.0\nkompoz-platform v0.4.0\n";
+        let linked = linked_of(&crate::json::parse(&metadata).unwrap(), tree, &Table::default());
+        let modules: Vec<(&str, &AndroidModule)> =
+            linked.android_modules().into_iter().map(|c| (c.name.as_str(), c.android.as_ref().unwrap())).collect();
+        assert_eq!(modules.len(), 2);
+        assert_eq!((modules[0].0, modules[0].1.project.as_str()), ("kompoz-platform", ":kompoz"));
+        assert_eq!((modules[1].0, modules[1].1.project.as_str()), ("kompoz-camera", ":kompoz-camera"));
+        assert_eq!(modules[1].1.dir, root.join("kompoz-camera/android"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
     fn metadata_that_isnt_json_is_an_error() {
         assert!(Graph { tree: TREE.into(), metadata: "{".into() }.linked(&table()).is_err());
-        assert_eq!(linked_of(&Value::Null, TREE, &table()), Linked::default());
+        assert_eq!(linked_of(&Json::Null, TREE, &table()), Linked::default());
     }
 }

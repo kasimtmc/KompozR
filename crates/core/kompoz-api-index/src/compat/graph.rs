@@ -31,7 +31,7 @@
 //! the requirements of the manifest are checked as written.
 
 use super::{Finding, Matrix, Part, Resolved, SET_FILE, Set, Version, VersionReq};
-use crate::json::{Value, quote};
+use crate::json::{Json, quote};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
@@ -44,17 +44,17 @@ pub const CORE_CRATE: &str = "kompoz-runtime";
 /// The umbrella crate: its folder has the tested set and the matrix.
 pub const UMBRELLA: &str = "kompoz";
 
-fn text<'a>(v: &'a Value, key: &str) -> Option<&'a str> {
-    v.get(key).and_then(Value::as_str)
+fn text<'a>(v: &'a Json, key: &str) -> Option<&'a str> {
+    v.get(key).as_str()
 }
 
-fn items<'a>(v: &'a Value, key: &str) -> &'a [Value] {
-    v.get(key).map(Value::items).unwrap_or_default()
+fn items<'a>(v: &'a Json, key: &str) -> &'a [Json] {
+    v.get(key).as_array()
 }
 
 /// A package's `[package.metadata.kompoz]` string of `key`.
-fn declares<'a>(p: &'a Value, key: &str) -> Option<&'a str> {
-    p.get("metadata").and_then(|m| m.get("kompoz")).and_then(|k| text(k, key))
+fn declares<'a>(p: &'a Json, key: &str) -> Option<&'a str> {
+    text(p.get("metadata").get("kompoz"), key)
 }
 
 /// KompozR's tested set and compatibility matrix, as far as an app's KompozR has them.
@@ -205,14 +205,14 @@ impl Report {
 }
 
 /// Whether a package is one of KompozR's (its name `kompoz` or `kompoz-…`), or declares a KompozR part or core.
-fn is_kompozr(p: &Value) -> bool {
+fn is_kompozr(p: &Json) -> bool {
     text(p, "name").is_some_and(|n| n == UMBRELLA || n.starts_with("kompoz-"))
         || declares(p, "part").is_some()
         || declares(p, "core").is_some()
 }
 
 /// The newest package of `name` in `cargo metadata`'s JSON.
-fn newest<'a>(metadata: &'a Value, name: &str) -> Option<&'a Value> {
+fn newest<'a>(metadata: &'a Json, name: &str) -> Option<&'a Json> {
     items(metadata, "packages")
         .iter()
         .filter(|p| text(p, "name") == Some(name))
@@ -222,7 +222,7 @@ fn newest<'a>(metadata: &'a Value, name: &str) -> Option<&'a Value> {
 }
 
 /// A package's folder.
-fn dir_of(p: &Value) -> Option<PathBuf> {
+fn dir_of(p: &Json) -> Option<PathBuf> {
     Path::new(text(p, "manifest_path")?).parent().map(Path::to_path_buf)
 }
 
@@ -236,7 +236,7 @@ fn beside(core_dir: &Path, core_version: &str) -> Option<PathBuf> {
 
 /// The folder with the tested set and the matrix: the graph's umbrella's (the newest), else — an app depending on
 /// KompozR's crates directly — the umbrella's folder beside the core's crate where cargo has it.
-pub fn tested_dir(metadata: &Value) -> Option<PathBuf> {
+pub fn tested_dir(metadata: &Json) -> Option<PathBuf> {
     if let Some(dir) = newest(metadata, UMBRELLA).and_then(dir_of) {
         return Some(dir);
     }
@@ -246,7 +246,7 @@ pub fn tested_dir(metadata: &Value) -> Option<PathBuf> {
 
 /// The tested set and the matrix of the folder [`tested_dir`] finds, each where it is there; what couldn't be read
 /// said in `notes`.
-pub fn tested(metadata: &Value, notes: &mut Vec<String>) -> Tested {
+pub fn tested(metadata: &Json, notes: &mut Vec<String>) -> Tested {
     match tested_dir(metadata) {
         Some(dir) => Tested::read(&dir, notes),
         None => Tested::default(),
@@ -255,7 +255,7 @@ pub fn tested(metadata: &Value, notes: &mut Vec<String>) -> Tested {
 
 /// The KompozR packages of `cargo metadata`'s JSON (all of its packages: an app's whole graph), their libraries
 /// named by `set`'s records where it has them.
-pub fn packages_of(metadata: &Value, set: Option<&Set>) -> Vec<Package> {
+pub fn packages_of(metadata: &Json, set: Option<&Set>) -> Vec<Package> {
     let all = items(metadata, "packages");
     let names: BTreeSet<&str> = all.iter().filter(|p| is_kompozr(p)).filter_map(|p| text(p, "name")).collect();
     let mut out: Vec<Package> = all
@@ -346,7 +346,7 @@ fn suggestion(
 }
 
 /// How the graph's KompozR packages go together.
-pub fn check(metadata: &Value) -> Report {
+pub fn check(metadata: &Json) -> Report {
     let mut report = Report::default();
     let tested = tested(metadata, &mut report.notes);
     let packages = packages_of(metadata, tested.set.as_ref());
@@ -536,7 +536,7 @@ pub fn to_json(r: &Report) -> String {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Graph {
     /// `cargo metadata`'s JSON.
-    pub metadata: Value,
+    pub metadata: Json,
     pub report: Report,
 }
 
@@ -545,12 +545,12 @@ fn same_file(a: &Path, b: &Path) -> bool {
 }
 
 impl Graph {
-    pub fn new(metadata: Value) -> Graph {
+    pub fn new(metadata: Json) -> Graph {
         let report = check(&metadata);
         Graph { metadata, report }
     }
 
-    fn package_at(&self, manifest: &Path) -> Option<&Value> {
+    fn package_at(&self, manifest: &Path) -> Option<&Json> {
         items(&self.metadata, "packages")
             .iter()
             .find(|p| text(p, "manifest_path").is_some_and(|m| same_file(Path::new(m), manifest)))
@@ -572,7 +572,7 @@ impl Graph {
 
     /// The ids of what the package `id` depends on.
     fn deps_of(&self, id: &str) -> Vec<&str> {
-        let nodes = self.metadata.get("resolve").map(|r| items(r, "nodes")).unwrap_or_default();
+        let nodes = items(self.metadata.get("resolve"), "nodes");
         nodes
             .iter()
             .find(|n| text(n, "id") == Some(id))
@@ -590,7 +590,7 @@ impl Graph {
     /// with no package asking it there, of every member's (its `[workspace.dependencies]`). A manifest's line
     /// that asks the same still is what the report is about.
     pub fn requirements(&self, manifest: &Path, package: &str) -> Vec<VersionReq> {
-        let of = |p: &Value| -> Vec<VersionReq> {
+        let of = |p: &Json| -> Vec<VersionReq> {
             items(p, "dependencies")
                 .iter()
                 .filter(|d| text(d, "name") == Some(package))
@@ -602,7 +602,7 @@ impl Graph {
             return own;
         }
         let members: BTreeSet<&str> =
-            items(&self.metadata, "workspace_members").iter().filter_map(Value::as_str).collect();
+            items(&self.metadata, "workspace_members").iter().filter_map(Json::as_str).collect();
         items(&self.metadata, "packages")
             .iter()
             .filter(|p| text(p, "id").is_some_and(|id| members.contains(id)))
@@ -617,7 +617,7 @@ impl Graph {
         let Some(target) = self.id_of(krate, version) else { return Vec::new() };
         let roots: Vec<&str> = match self.package_at(manifest).and_then(|p| text(p, "id")) {
             Some(id) => vec![id],
-            None => items(&self.metadata, "workspace_members").iter().filter_map(Value::as_str).collect(),
+            None => items(&self.metadata, "workspace_members").iter().filter_map(Json::as_str).collect(),
         };
         let direct: BTreeSet<&str> = roots.iter().flat_map(|id| self.deps_of(id)).collect();
         if direct.contains(target) {
@@ -727,7 +727,7 @@ mod tests {
     /// `cargo metadata`'s JSON of `packages`: (name, version, metadata, dependencies as (name, req)), in `root`;
     /// each package's node depends on the packages its dependencies name (the newest their requirement takes), the
     /// first package the workspace's member.
-    fn metadata(root: &str, packages: &[(&str, &str, &str, &[(&str, &str)])]) -> Value {
+    fn metadata(root: &str, packages: &[(&str, &str, &str, &[(&str, &str)])]) -> Json {
         let id = |name: &str, version: &str| format!("registry+https://example.org/index#{name}@{version}");
         let items: Vec<String> = packages
             .iter()
@@ -830,8 +830,8 @@ mod tests {
         assert!(text.contains("core 0.3.2") && text.contains("✗ kompoz-media 0.4.0"), "{text}");
         assert!(text.contains("  kompoz-camera 0.3.1\n") && !text.contains("(library)"), "{text}");
         let json = crate::json::parse(&to_json(&r)).unwrap();
-        assert_eq!(json.get("ok"), Some(&Value::Bool(false)));
-        assert_eq!(json.get("packages").unwrap().items()[1].get("part").and_then(Value::as_str), Some("library"));
+        assert_eq!(json.get("ok"), &Json::Bool(false));
+        assert_eq!(json.get("packages").as_array()[1].get("part").as_str(), Some("library"));
         assert_eq!(
             r.problems[0].message(),
             format!("kompoz-media 0.4.0: {}\n→ {}", r.problems[0].what, r.problems[0].fix)

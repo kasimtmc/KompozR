@@ -40,6 +40,8 @@ parking_lot = { workspace = true }
 libc = "0.2"
 
 [dev-dependencies]
+# (the names the packaging ships libmpv's files by: the tests hold this library's to them)
+kompoz-api-index = { path = "../../core/kompoz-api-index" }
 kompoz-test = { path = "../../core/kompoz-test" }
 # (the display test's app: a real window)
 kompoz-platform = { path = "../../core/kompoz-platform" }

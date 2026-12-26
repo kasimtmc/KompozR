@@ -118,6 +118,7 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `core` | text | A library's and a tool's: the core releases it works with, in Cargo's requirement syntax (`"0.3.0"`, `">=0.3, <0.5"`). Its dependencies on the core's crates ask for the same. Not a core crate's |
 | `android` | table | Its Android module, beside its crate: |
 | `android.module` | text | the module's directory beside the manifest (`android`) |
+| `android.project` | text | the module's Gradle project path (`:kompoz`, kompoz-platform's, the one the libraries' modules compile against); else `:` and the crate's name. An app's Gradle settings and the kompoz tool include the module of every crate of the app's build that declares `android.module` |
 | `android.namespace` | text | the module's namespace, its Kotlin package (`dev.kompozr.media`; a third party's in its own domain) |
 | `android.min-sdk` | whole number | the lowest Android SDK level it runs on |
 | `android.compile-sdk` | whole number | the SDK level it is compiled against |

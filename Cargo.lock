@@ -725,6 +725,9 @@ dependencies = [
 [[package]]
 name = "kompoz-api-index"
 version = "0.4.0"
+dependencies = [
+ "miniz_oxide 0.9.1",
+]
 
 [[package]]
 name = "kompoz-audio"
@@ -1413,6 +1416,7 @@ version = "0.4.0"
 name = "kompoz-mpv"
 version = "0.4.0"
 dependencies = [
+ "kompoz-api-index",
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",

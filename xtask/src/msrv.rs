@@ -12,7 +12,7 @@
 //!
 //! Raising it is a minor release's change (0.x: a minor one), never a patch's (CONTRIBUTING, "The stable API").
 
-use crate::json::{self, Json};
+use kompoz_api_index::json::{self, Json};
 use std::fs;
 use std::path::Path;
 use std::process::Command;

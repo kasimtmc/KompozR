@@ -583,7 +583,7 @@ fn cargo(home: Option<&Path>) -> Command {
 }
 
 /// `cargo metadata --format-version 1 --offline` of `manifest`, with `args`, read.
-fn cargo_metadata(manifest: &Path, args: &[&str], home: Option<&Path>) -> Result<json::Value, String> {
+fn cargo_metadata(manifest: &Path, args: &[&str], home: Option<&Path>) -> Result<json::Json, String> {
     cargo_metadata_in(None, manifest, args, home)
 }
 
@@ -594,7 +594,7 @@ fn cargo_metadata_in(
     manifest: &Path,
     args: &[&str],
     home: Option<&Path>,
-) -> Result<json::Value, String> {
+) -> Result<json::Json, String> {
     let what = format!("cargo metadata {}", args.join(" "));
     let mut cargo = cargo(home);
     if let Some(dir) = dir {
@@ -631,8 +631,8 @@ fn canonical(dir: &Path) -> PathBuf {
 }
 
 /// A dependency's kinds in `cargo metadata`'s `dependencies` (its `kind`: none for a normal one).
-fn json_kind(dep: &json::Value) -> u8 {
-    match dep.get("kind").and_then(json::Value::as_str) {
+fn json_kind(dep: &json::Json) -> u8 {
+    match dep.get("kind").as_str() {
         Some("dev") => DEV,
         Some("build") => BUILD,
         _ => NORMAL,
@@ -651,26 +651,24 @@ fn metadata(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), Stri
             None => return Err(e),
         },
     };
-    let packages = v.get("packages").map(json::Value::items).unwrap_or_default();
+    let packages = v.get("packages").as_array();
     let mut ids = Vec::new();
     let mut graph = Graph::default();
     let mut stamps = Vec::new();
-    if let Some(root) = v.get("workspace_root").and_then(json::Value::as_str) {
+    if let Some(root) = v.get("workspace_root").as_str() {
         stamps.extend(Stamp::of(&Path::new(root).join("Cargo.lock")));
         stamps.extend(Stamp::of(&Path::new(root).join("Cargo.toml")));
         graph.root = canonical(Path::new(root));
     }
     for p in packages {
-        let (Some(id), Some(name), Some(manifest)) = (
-            p.get("id").and_then(json::Value::as_str),
-            p.get("name").and_then(json::Value::as_str),
-            p.get("manifest_path").and_then(json::Value::as_str),
-        ) else {
+        let (Some(id), Some(name), Some(manifest)) =
+            (p.get("id").as_str(), p.get("name").as_str(), p.get("manifest_path").as_str())
+        else {
             continue;
         };
         let manifest = Path::new(manifest);
         // (a path package's manifest can change; a registry's or a git checkout's can't)
-        if p.get("source").is_none_or(|s| *s == json::Value::Null) {
+        if p.get("source").is_null() {
             stamps.extend(Stamp::of(manifest));
         }
         ids.push(id.to_string());
@@ -680,20 +678,17 @@ fn metadata(dir: &Path, home: Option<&Path>) -> Result<(Graph, Vec<Stamp>), Stri
             deps: Vec::new(),
         });
     }
-    let nodes = v.get("resolve").and_then(|r| r.get("nodes")).map(json::Value::items).unwrap_or_default();
+    let nodes = v.get("resolve").get("nodes").as_array();
     for node in nodes {
-        let Some(at) = node.get("id").and_then(json::Value::as_str).and_then(|id| ids.iter().position(|i| i == id))
-        else {
+        let Some(at) = node.get("id").as_str().and_then(|id| ids.iter().position(|i| i == id)) else {
             continue;
         };
         let mut deps = Vec::new();
-        for d in node.get("deps").map(json::Value::items).unwrap_or_default() {
-            let Some(to) = d.get("pkg").and_then(json::Value::as_str).and_then(|id| ids.iter().position(|i| i == id))
-            else {
+        for d in node.get("deps").as_array() {
+            let Some(to) = d.get("pkg").as_str().and_then(|id| ids.iter().position(|i| i == id)) else {
                 continue;
             };
-            let kinds =
-                d.get("dep_kinds").map(json::Value::items).unwrap_or_default().iter().fold(0, |k, d| k | json_kind(d));
+            let kinds = d.get("dep_kinds").as_array().iter().fold(0, |k, d| k | json_kind(d));
             deps.push((to, if kinds == 0 { NORMAL } else { kinds }));
         }
         graph.packages[at].deps = deps;
@@ -798,14 +793,12 @@ struct PathPackage {
 /// workspace those are; and the workspace's root.
 fn path_packages(dir: &Path, home: Option<&Path>) -> Result<(PathBuf, Vec<PathPackage>), String> {
     let first = cargo_metadata(&dir.join("Cargo.toml"), &["--no-deps"], home)?;
-    let root = first.get("workspace_root").and_then(json::Value::as_str).map(Path::new).unwrap_or(dir).to_path_buf();
+    let root = first.get("workspace_root").as_str().map(Path::new).unwrap_or(dir).to_path_buf();
     let mut known: Vec<PathPackage> = Vec::new();
     let mut queue: Vec<PathBuf> = Vec::new();
-    let add = |v: &json::Value, known: &mut Vec<PathPackage>, queue: &mut Vec<PathBuf>| {
-        for p in v.get("packages").map(json::Value::items).unwrap_or_default() {
-            let (Some(name), Some(manifest)) =
-                (p.get("name").and_then(json::Value::as_str), p.get("manifest_path").and_then(json::Value::as_str))
-            else {
+    let add = |v: &json::Json, known: &mut Vec<PathPackage>, queue: &mut Vec<PathBuf>| {
+        for p in v.get("packages").as_array() {
+            let (Some(name), Some(manifest)) = (p.get("name").as_str(), p.get("manifest_path").as_str()) else {
                 continue;
             };
             let dir = canonical(Path::new(manifest).parent().unwrap_or(Path::new(manifest)));
@@ -813,18 +806,18 @@ fn path_packages(dir: &Path, home: Option<&Path>) -> Result<(PathBuf, Vec<PathPa
                 continue;
             }
             let mut deps: Vec<(String, u8)> = Vec::new();
-            for d in p.get("dependencies").map(json::Value::items).unwrap_or_default() {
-                let Some(dep) = d.get("name").and_then(json::Value::as_str) else { continue };
+            for d in p.get("dependencies").as_array() {
+                let Some(dep) = d.get("name").as_str() else { continue };
                 let kind = json_kind(d);
                 match deps.iter_mut().find(|(n, _)| n == dep) {
                     Some(e) => e.1 |= kind,
                     None => deps.push((dep.to_string(), kind)),
                 }
-                if let Some(path) = d.get("path").and_then(json::Value::as_str) {
+                if let Some(path) = d.get("path").as_str() {
                     queue.push(PathBuf::from(path));
                 }
             }
-            let version = p.get("version").and_then(json::Value::as_str).map(str::to_string);
+            let version = p.get("version").as_str().map(str::to_string);
             known.push(PathPackage { name: name.to_string(), version, dir, deps });
         }
     };
@@ -1009,7 +1002,7 @@ pub fn locked(dir: &Path, names: &[&str]) -> Result<Vec<LockedPackage>, String> 
 /// `Cargo.lock` has it, read without the network and without writing anything (a lock file that isn't there, or
 /// isn't what the manifests ask any longer, is an error: cargo's, as it says it). Cargo runs in the manifest's
 /// folder, with the configuration the package is built with (its source replacements, its registries).
-pub fn locked_metadata(manifest: &Path) -> Result<json::Value, String> {
+pub fn locked_metadata(manifest: &Path) -> Result<json::Json, String> {
     cargo_metadata_in(manifest.parent().filter(|d| d.is_dir()), manifest, &["--locked"], cargo_home().as_deref())
 }
 
@@ -1017,13 +1010,11 @@ pub fn locked_metadata(manifest: &Path) -> Result<json::Value, String> {
 fn no_deps(dir: &Path, home: Option<&Path>) -> Result<Graph, String> {
     let v = cargo_metadata(&dir.join("Cargo.toml"), &["--no-deps"], home)?;
     let mut graph = Graph { all: true, ..Graph::default() };
-    if let Some(root) = v.get("workspace_root").and_then(json::Value::as_str) {
+    if let Some(root) = v.get("workspace_root").as_str() {
         graph.root = canonical(Path::new(root));
     }
-    for p in v.get("packages").map(json::Value::items).unwrap_or_default() {
-        let (Some(name), Some(manifest)) =
-            (p.get("name").and_then(json::Value::as_str), p.get("manifest_path").and_then(json::Value::as_str))
-        else {
+    for p in v.get("packages").as_array() {
+        let (Some(name), Some(manifest)) = (p.get("name").as_str(), p.get("manifest_path").as_str()) else {
             continue;
         };
         let dir = canonical(Path::new(manifest).parent().unwrap_or(Path::new(manifest)));

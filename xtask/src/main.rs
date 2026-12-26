@@ -130,8 +130,6 @@ mod docs;
 mod drive;
 mod features;
 mod fuzz;
-mod jar;
-mod json;
 mod kotlin_index;
 mod libraries;
 mod manifests;
@@ -139,7 +137,6 @@ mod material3_strings;
 mod material3_tokens;
 mod material_icons;
 mod msrv;
-mod png;
 mod publish;
 mod reachable;
 mod shaders;
@@ -149,16 +146,9 @@ mod versions;
 mod wayland;
 mod web;
 mod web_gpu_test;
-mod xml;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-
-/// (stage 20) `crate::package::json`, as affected.rs and ci_times.rs import it: the JSON reader was the packaging's,
-/// which moved to the kompoz tool; it is [`json`] now.
-mod package {
-    pub(crate) use crate::json;
-}
 
 const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xtask wayland [--check] | cargo xtask kotlin-index \
                      [--check] | cargo xtask material3-tokens [--check] | cargo xtask material3-strings [--check] | \

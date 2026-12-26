@@ -4,8 +4,8 @@
 //! data: `mod.rs` with the ids (`Strings::X`) and `translation_for(tag)`, a file per Kotlin file, each translation an
 //! array of the texts by id.
 
-use crate::jar::Jar;
 use crate::material3_tokens::snake;
+use kompoz_api_index::jar::Jar;
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 

@@ -15,7 +15,7 @@
 //! - `back`, `back2`: the activity started again (out of picture-in-picture); between them the app enters it itself.
 
 use super::{Options, adb, adb_output, quoted, sdk};
-use crate::png;
+use kompoz_api_index::png;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};

@@ -26,6 +26,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   library), found with MinGW-w64's `g++` for the target or the `CXX` cc-rs reads. The program imports no
   `libstdc++-6.dll`, which `kompoz windows-dist` refuses to ship without. Tried with a C++ dependency (exceptions,
   `std::thread`): its imports before and after, and the program run under Wine.
+- One copy of what KompozR's programs share, in `kompoz-api-index`, which the xtask and the kompoz tool both use:
+  its JSON reader (`json`: numbers kept as written, an object's members in their order; the xtask's and the tool's
+  copies, and the index's own other model, gone), the XML reader (`xml`), and behind the new `archives` feature
+  (miniz_oxide, which the macros and the language server don't build) the zip (`jar`) and PNG (`png`) readers;
+  an app's `[package.metadata.kompoz]` read by its keys (`manifest::App::read`, refusing the values a key doesn't
+  take, as `check` says) and `manifest::Opens`; the names an app's packages ship libmpv's files by
+  (`shipped::MPV_FOLDER`, `MPV_LIBRARIES`, the list's text and reading: kompoz-mpv keeps its own constants, held
+  to these by its tests, as a run-time library doesn't depend on the index); a crate's Android module as its
+  manifest declares it (`linked::android_module`, `LinkedCrate::android`, `Linked::android_modules`,
+  `GRADLE_LIST`), with the new standard key `android.project` (kompoz-platform's `:kompoz`): the showcase's
+  Gradle settings include the modules from the same keys of `cargo metadata`, no longer by a `kompoz` name prefix
+  and a special case. `JsonValue`, `parse_json` and `quote_json` are now `json::Json`, `json::parse`,
+  `json::quote`.
 - The JetBrains plugin: Settings, Tools, KompozR applied with another server path, arguments or shadow bridge
   restarts the open projects' servers for their open files (stopped, then started as a load starts them); only the
   kompoz tool's path changed, nothing restarts.

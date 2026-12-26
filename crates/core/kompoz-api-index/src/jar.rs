@@ -91,6 +91,11 @@ impl Jar {
         self.entries.iter().map(|e| e.name.clone()).collect()
     }
 
+    /// Whether an entry is compressed (deflated) in the archive.
+    pub fn deflated(&self, name: &str) -> bool {
+        self.entries.iter().any(|e| e.name == name && e.method != 0)
+    }
+
     /// An entry's text (UTF-8).
     pub fn text(&self, name: &str) -> Result<String, String> {
         String::from_utf8(self.bytes(name)?).map_err(|_| format!("{}: entry {name} isn't UTF-8", self.path.display()))
