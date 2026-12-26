@@ -52,7 +52,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -103,6 +103,7 @@ struct WinPip {
 // DWM's window attributes (dwmapi.h) and their values.
 const DWMWA_NCRENDERING_POLICY: u32 = 2;
 const DWMNCRP_DISABLED: u32 = 1;
+const DWMNCRP_ENABLED: u32 = 2;
 const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
 /// The same before Windows 10 20H1.
 const DWMWA_USE_IMMERSIVE_DARK_MODE_OLD: u32 = 19;
@@ -115,6 +116,7 @@ const DWMWA_TEXT_COLOR: u32 = 36;
 const DWMWA_COLOR_DEFAULT: u32 = 0xFFFF_FFFF;
 const DWMWA_SYSTEMBACKDROP_TYPE: u32 = 38;
 const DWMSBT_MAINWINDOW: u32 = 2; // (Mica)
+const DWMSBT_NONE: u32 = 1;
 
 /// What the platform's windows share: the loop's wait, the platform's own window, the clipboard, the cursors, the
 /// windows' states (by their cores' ids), the platform's own events, the stepper of Windows' modal loops, OLE's drags.
@@ -590,6 +592,10 @@ pub struct WindowState {
     stylus_icon: Cell<Option<PointerIcon>>,
     /// Its touchpads' pinches and pans while it is open (none: DirectManipulation isn't there, or is off).
     manipulation: RefCell<Option<Manipulation>>,
+    /// (stage 20) Its backdrop as its `Window` asks for it, and whether DWM shows it (Windows 11 22H2 took the
+    /// system backdrop, the transparency effects on, the window shown through DirectComposition).
+    backdrop: Cell<WindowBackdrop>,
+    backdrop_shown: Cell<bool>,
 }
 
 impl WindowState {
@@ -643,6 +649,8 @@ impl WindowState {
             pointer: PointerInput::default(),
             stylus_icon: Cell::new(None),
             manipulation: RefCell::new(None),
+            backdrop: Cell::new(WindowBackdrop::None),
+            backdrop_shown: Cell::new(false),
         }
     }
 
@@ -785,8 +793,12 @@ impl WindowState {
         frame::hit(&f, x, y)
     }
 
-    /// (stage 20) Whether its last frame paints at (x, y), client px, a pixel's center (none: no frame drawn yet).
+    /// (stage 20) Whether its last frame paints at (x, y), client px, a pixel's center (none: no frame drawn yet);
+    /// all of it where DWM shows its backdrop (the glass is the window's: the pointer isn't let through it).
     fn paints_at(&self, x: i32, y: i32) -> Option<bool> {
+        if self.backdrop_shown.get() {
+            return Some(true);
+        }
         self.drawn.borrow().as_ref().map(|f| f.paints_at(x as f32 + 0.5, y as f32 + 0.5))
     }
 
@@ -829,11 +841,20 @@ impl WindowState {
     /// DWM's look of the window as its frame has it: the system's caption in the system's theme (`caption`); KompozR's
     /// own frame's borders and corners in it (no backdrop: the app draws the caption); an undecorated window
     /// without DWM's border, shadow and round corners (Compose Desktop's undecorated windows are plain); a layered
-    /// window DWM doesn't frame, a transparent one shown through DirectComposition is plain as an undecorated one.
+    /// window DWM doesn't frame, a transparent one shown through DirectComposition is plain as an undecorated one —
+    /// unless it has a backdrop (`backdrop_frame`).
     fn dwm_frame(&self, hwnd: Hwnd, desktop: &Desktop) {
         let frame = match self.transparency.get() {
-            Transparency::Layered => return,
-            Transparency::Composed => Frame::None,
+            Transparency::Layered => {
+                self.backdrop_shown.set(false); // (DWM shows nothing behind a layered window)
+                return;
+            }
+            Transparency::Composed => {
+                if self.backdrop_frame(hwnd, desktop) {
+                    return;
+                }
+                Frame::None
+            }
             Transparency::Opaque => self.frame.get(),
         };
         let dark = desktop.dark();
@@ -848,6 +869,36 @@ impl WindowState {
                 hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND);
             }
         }
+    }
+
+    /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`) as DWM shows it, behind its
+    /// DirectComposition content: DWM's frame rendered and extended over the whole client area, the system backdrop
+    /// (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt), DWM's corners (round, small, square:
+    /// `DWMWA_WINDOW_CORNER_PREFERENCE`) and its frame dark or light with the system's theme (Mica's tint follows
+    /// it). Whether it has one (none asked: the system backdrop, the extended frame and the corners taken back, the
+    /// window plain again). Shown where DWM takes the attribute (Windows 11 22H2 on; Windows 10 and wine refuse it:
+    /// the window stays just transparent) and the transparency effects are on (else DWM fills it with a plain color,
+    /// told as not shown).
+    fn backdrop_frame(&self, hwnd: Hwnd, desktop: &Desktop) -> bool {
+        let backdrop = self.backdrop.get();
+        if backdrop.is_none() {
+            if self.backdrop_shown.replace(false)
+                || hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE).is_some_and(|t| t > DWMSBT_NONE)
+            {
+                hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_NONE);
+                hwnd.extend_frame(false);
+            }
+            return false;
+        }
+        dark_mode(hwnd, desktop.dark());
+        hwnd.set_dwm_attribute(DWMWA_NCRENDERING_POLICY, DWMNCRP_ENABLED);
+        hwnd.extend_frame(true);
+        let corners = crate::app::backdrop::dwm_corner_preference(backdrop.corner_radius);
+        hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, corners);
+        let kind = crate::app::backdrop::dwm_system_backdrop(backdrop.material);
+        let taken = hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, kind);
+        self.backdrop_shown.set(taken && desktop.transparency_effects());
+        true
     }
 
     /// The app's menus shown as Windows' menu bar where the window has the system's frame (else none: the app
@@ -1897,6 +1948,8 @@ impl Platform for Win32Window {
         hwnd.set_pos(None, 0, 0, fw, fh, flags);
         state.place_panel(hwnd);
         state.client_size(hwnd);
+        state.backdrop.set(spec.backdrop);
+        state.backdrop_shown.set(false);
         state.dwm_frame(hwnd, &self.shared.desktop);
         state.refresh_rate.set(hwnd.monitor().and_then(|m| m.refresh_rate()).unwrap_or(60.0));
         state.show_icons(hwnd);
@@ -2329,6 +2382,22 @@ impl Platform for Win32Window {
         }
     }
 
+    /// (stage 20) DWM's system backdrop behind a transparent window shown through DirectComposition (Windows 11
+    /// 22H2 on), its corners DWM's.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.state.backdrop.set(*backdrop);
+        let hwnd = self.hwnd();
+        if !hwnd.is_none() {
+            self.state.dwm_frame(hwnd, &self.shared.desktop);
+            // (what it lets through changed with it)
+            self.state.follow_cursor(hwnd);
+        }
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.state.backdrop_shown.get() && !self.hwnd().is_none()
+    }
+
     #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
@@ -2646,6 +2715,61 @@ mod tests {
         assert_eq!(hwnd.window_rect().width(), cw);
         w.close_window();
         assert!(w.state.surface.borrow().is_none());
+        drop(w);
+        shared.close();
+    }
+
+    /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`): where DWM takes the system
+    /// backdrop (Windows 11 22H2 on), Mica asked for and read back, DWM's frame rendered, its corners round; shown
+    /// as the transparency effects are on; the pointer not let through the glass where its frame paints nothing;
+    /// changed live (Acrylic, small corners), then taken back: the window plain again, the pointer let through.
+    /// Where DWM refuses it (Windows 10, wine): just transparent, not shown. A layered window has none.
+    #[test]
+    fn a_transparent_window_s_backdrop() {
+        let shared = Shared::connect(WindowId::MAIN).expect("the platform");
+        let mica = WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Mica };
+        let mut w = open_as(
+            &shared,
+            WindowId::MAIN,
+            "Buzlu",
+            |s| {
+                s.transparent = true;
+                s.undecorated = true;
+                s.backdrop = mica;
+            },
+            &[],
+        );
+        let hwnd = w.hwnd();
+        let composed = super::super::native_layer::available();
+        let taken = hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE);
+        if !composed || taken.is_none_or(|t| t <= DWMSBT_NONE) {
+            println!("  (no system backdrop here: composed {composed}, DWM's answer {taken:?})");
+            assert!(!w.backdrop_shown(), "not shown where DWM refuses it");
+            drop(w);
+            shared.close();
+            return;
+        }
+        assert_eq!(taken, Some(2), "Mica (DWMSBT_MAINWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_POLICY), Some(DWMNCRP_ENABLED), "DWM's frame rendered");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects(), "shown as the effects are on");
+        let (cw, ch) = hwnd.client_size();
+        if w.backdrop_shown() {
+            // (nothing painted below its top third: the glass still the window's)
+            w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
+            assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTCLIENT);
+        }
+        // Changed live: Acrylic, small corners.
+        w.set_backdrop(&WindowBackdrop { corner_radius: Dp(4.0), ..WindowBackdrop::Acrylic });
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(3), "Acrylic (DWMSBT_TRANSIENTWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(3), "DWMWCP_ROUNDSMALL");
+        // Taken back: plain, the pointer let through where it paints nothing.
+        w.set_backdrop(&WindowBackdrop::None);
+        assert!(!w.backdrop_shown());
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_DONOTROUND));
+        w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
+        assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTTRANSPARENT);
         drop(w);
         shared.close();
     }

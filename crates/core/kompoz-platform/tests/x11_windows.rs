@@ -500,7 +500,7 @@ fn backdrop_on_x11() {
     assert_eq!(pixel(&glass, 5, 5)[3], 0, "see-through around its card");
     let card = pixel(&glass, 100, 75)[3];
     assert!((100..=160).contains(&card), "the card translucent: alpha {card}");
-    let blurred = log.lines().filter(|l| l.contains("kompoz-test: blurred")).last().unwrap_or_default().to_string();
+    let blurred = log.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default().to_string();
     match (region, root) {
         (Some(region), Some(root)) => {
             let value = region.split_once(" = ").map(|(_, v)| v.trim().to_string()).unwrap_or_default();

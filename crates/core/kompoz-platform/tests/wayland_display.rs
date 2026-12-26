@@ -427,7 +427,6 @@ fn backdrop_script(work: &Path) -> String {
 /// the compositor has neither, nothing asked. What the content read: blurred where the compositor says it blurs (its
 /// capability's event, or KDE's manager there); the window's pixels see-through around the card; nothing wrong
 /// logged.
-#[cfg(target_os = "linux")]
 fn check_backdrop(work: &Path, out: &str, ext: bool) {
     for line in ["the connection broke", "GPU validation:", "no window", "couldn't be opened", "protocol error"] {
         assert!(!out.lines().any(|l| l.contains(line)), "logged '{line}':\n{out}");
@@ -437,7 +436,7 @@ fn check_backdrop(work: &Path, out: &str, ext: bool) {
     assert!(
         out.contains("kompoz-test: blurred false Some(Blur)") || out.contains("kompoz-test: blurred true Some(Blur)")
     );
-    let blurred = out.lines().filter(|l| l.contains("kompoz-test: blurred")).last().unwrap_or_default().to_string();
+    let blurred = out.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default().to_string();
     // (12 points' corners: the first row inset 9, whole rows from the 9th — the arc's last rows inset by less than
     // half a point)
     let (first, middle) = ("add(9, 0, 182, 1)", "add(0, 9, 200, 132)");
@@ -926,7 +925,6 @@ enum Drive {
     /// (stage 19) Picture-in-picture entered as the window is minimized: a layer surface (`true`) or a toplevel.
     Pip(bool),
     /// (stage 20) A transparent window's backdrop: ext-background-effect (`true`), or KDE's own blur.
-    #[cfg(target_os = "linux")]
     Backdrop(bool),
 }
 
@@ -1306,23 +1304,20 @@ fn main() -> ExitCode {
     }
     // (stage 20) A window's backdrop blurred: ext-background-effect, and KDE's own blur with the staging global
     // ignored.
-    #[cfg(target_os = "linux")]
-    {
-        runs.push((
-            "backdrop: lavapipe, ext-background-effect",
-            Drive::Backdrop(true),
-            vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")],
-        ));
-        runs.push((
-            "backdrop: lavapipe, KDE's blur",
-            Drive::Backdrop(false),
-            vec![
-                ("VK_DRIVER_FILES", lavapipe),
-                ("WAYLAND_DEBUG", "1"),
-                ("KOMPOZ_WAYLAND_IGNORE", "ext_background_effect_manager_v1"),
-            ],
-        ));
-    }
+    runs.push((
+        "backdrop: lavapipe, ext-background-effect",
+        Drive::Backdrop(true),
+        vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")],
+    ));
+    runs.push((
+        "backdrop: lavapipe, KDE's blur",
+        Drive::Backdrop(false),
+        vec![
+            ("VK_DRIVER_FILES", lavapipe),
+            ("WAYLAND_DEBUG", "1"),
+            ("KOMPOZ_WAYLAND_IGNORE", "ext_background_effect_manager_v1"),
+        ],
+    ));
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,
@@ -1377,7 +1372,6 @@ fn main() -> ExitCode {
                     let out = run_app(&compositor, &work, "pip", &pip_script(&work), &env);
                     check_pip(&work, &out, layer);
                 }
-                #[cfg(target_os = "linux")]
                 Drive::Backdrop(ext) => {
                     let out = run_app(&compositor, &work, "backdrop", &backdrop_script(&work), &env);
                     check_backdrop(&work, &out, ext);

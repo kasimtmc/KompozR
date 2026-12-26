@@ -67,6 +67,7 @@ fn read_raw() -> RawSettings {
         colorization_color: sys::user_dword(DWM, "ColorizationColor"),
         color_prevalence: sys::user_dword(DWM, "ColorPrevalence"),
         text_scale_factor: sys::user_dword(ACCESSIBILITY, "TextScaleFactor"),
+        enable_transparency: sys::user_dword(PERSONALIZE, "EnableTransparency"),
         high_contrast: high_contrast(),
         client_area_animation: spi_bool(wm::SPI_GETCLIENTAREAANIMATION),
         pointer: pointer_settings(),
@@ -420,6 +421,11 @@ impl Desktop {
 
     pub(super) fn high_contrast(&self) -> bool {
         self.settings.borrow().high_contrast
+    }
+
+    /// (stage 20) The system's transparency effects on (and not high contrast): a window's backdrop shows.
+    pub(super) fn transparency_effects(&self) -> bool {
+        self.settings.borrow().transparency_effects
     }
 
     #[cfg(test)]
