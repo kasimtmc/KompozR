@@ -10,6 +10,10 @@
 //! extension functions), and the composable functions that remember or read state (`rememberScrollState`,
 //! `collectAsState`). Kotlin's names, as an app in either syntax finds them in Compose's documentation (the Rust
 //! name is that name in snake case).
+//!
+//! Each is listed under the module a path from outside its crate names it by: an item defined in a private module
+//! (`remember_notification` of kompoz-notifications' private `data`, re-exported at the crate's root) under the
+//! public module that makes it public ([`crate::reachable::public_module_of`]), never under the private one.
 
 use kompoz_api_index::fragment::{self, Kind, Record};
 use std::collections::{BTreeMap, BTreeSet};
@@ -151,7 +155,12 @@ struct Item {
     krate: String,
     module: String,
     owner: String,
+    /// Its Rust name, and the trait its method is of (an extension's: `PaddingModifiers`), as the index has them.
+    rust: String,
+    via: String,
     kompozable: bool,
+    /// Every module on the way to it is public (`REACHABLE`): `module` is where a path names it.
+    reachable: bool,
 }
 
 /// The list's words in a language.
@@ -218,6 +227,11 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
             items.extend(parse(&text).map_err(|e| format!("{}: {e}", path.display()))?);
         }
     }
+    let mut public = BTreeMap::new();
+    for krate in items.iter().filter(|i| !i.reachable).map(|i| i.krate.clone()).collect::<BTreeSet<_>>() {
+        public.insert(krate.clone(), crate::reachable::public_modules(root, &krate)?);
+    }
+    to_public_places(&mut items, &public);
     if items.is_empty() {
         return Err("components-list: no Kotlin index fragments found (run `cargo xtask kotlin-index`)".into());
     }
@@ -253,18 +267,39 @@ fn parse(text: &str) -> Result<Vec<Item>, String> {
     let krate = reader.krate.to_string();
     let mut items = Vec::new();
     for record in reader.by_ref() {
-        if let (_, Record::Item { kotlin, kind, module, owner, flags, .. }) = record? {
+        if let (_, Record::Item { kotlin, rust, kind, module, owner, via, flags, .. }) = record? {
             items.push(Item {
                 kotlin: kotlin.into_owned(),
                 kind,
                 krate: krate.clone(),
                 module: module.into_owned(),
                 owner: owner.into_owned(),
+                rust: rust.into_owned(),
+                via: via.into_owned(),
                 kompozable: flags & fragment::flags::KOMPOZABLE != 0,
+                reachable: flags & fragment::flags::REACHABLE != 0,
             });
         }
     }
     Ok(items)
+}
+
+/// The items no public path of modules reaches moved to the public module that names them (`public`: each crate's
+/// public modules and the names each makes public, [`crate::reachable::public_modules`]) — a function by its name,
+/// a method by its trait's (an extension's) or its type's. One no public module names stays where it is.
+fn to_public_places(items: &mut [Item], public: &BTreeMap<String, Vec<(String, BTreeSet<String>)>>) {
+    for item in items.iter_mut().filter(|i| !i.reachable) {
+        let Some(modules) = public.get(&item.krate) else { continue };
+        let name = match (item.owner.is_empty(), item.via.is_empty()) {
+            (true, _) => item.rust.as_str(),
+            (false, false) => item.via.as_str(),
+            (false, true) => item.owner.as_str(),
+        };
+        if let Some(module) = crate::reachable::public_module_of(name, &item.module, modules) {
+            item.module = module.to_string();
+            item.reachable = true;
+        }
+    }
 }
 
 /// What a crate has, by module.
@@ -418,5 +453,44 @@ item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
         assert!(text.contains("- *scroll*: `rememberScrollState`\n"));
         assert!(!text.contains("`Red`"));
         assert!(text.contains("In all: 1 composables, 1 modifiers, 1 state and effects."));
+    }
+
+    /// An item of a private module (not `REACHABLE`) is listed under the public module that makes it public: the
+    /// crate's root for `rememberNotification` of kompoz-notifications' `data`, re-exported there; a method under
+    /// its trait's; one that no public module names stays where it is.
+    #[test]
+    fn an_item_of_a_private_module_is_listed_where_its_public_path_is() {
+        let fragment = "kompoz-kotlin-index 1.2
+crate\tkompoz_notifications
+item\trememberNotification\tremember_notification\tFunction\tdata\t\t\tNone\tNotification\tKOMPOZABLE|NAMED
+item\tNavHost\tNavHost\tFunction\tcompose::host\t\t\tNone\t()\tKOMPOZABLE|NAMED
+item\ttinted\ttinted\tMethod\tlook::tint\tModifier\tTintModifiers\tValue\tModifier\t
+item\tHidden\tHidden\tFunction\tsecret\t\t\tNone\t()\tKOMPOZABLE
+";
+        let mut items = parse(fragment).unwrap();
+        assert!(!items[0].reachable);
+        let modules = vec![
+            (String::new(), BTreeSet::from(["remember_notification".to_string()])),
+            ("compose".to_string(), BTreeSet::from(["NavHost".to_string()])),
+            ("look".to_string(), BTreeSet::from(["TintModifiers".to_string()])),
+        ];
+        let public = BTreeMap::from([("kompoz_notifications".to_string(), modules)]);
+        to_public_places(&mut items, &public);
+        let places: Vec<&str> = items.iter().map(|i| i.module.as_str()).collect();
+        assert_eq!(places, ["", "compose", "look", "secret"]);
+        let lists = lists(&items);
+        let list = &lists["kompoz_notifications"];
+        assert!(list.state[""].contains("rememberNotification"));
+        assert!(!list.state.contains_key("data"));
+        assert!(list.composables["compose"].contains("NavHost"));
+        assert!(list.modifiers["look"].contains("tinted"));
+    }
+
+    /// The real crate: `rememberNotification` under kompoz-notifications' root, not its private `data`.
+    #[test]
+    fn remember_notification_is_listed_at_its_crates_root() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+        let modules = crate::reachable::public_modules(root, "kompoz_notifications").unwrap();
+        assert_eq!(crate::reachable::public_module_of("remember_notification", "data", &modules), Some(""));
     }
 }
