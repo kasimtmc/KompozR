@@ -3698,7 +3698,7 @@ impl Gen<'_, '_> {
                             i.kind == Kind::Function
                                 && i.owner == n.name.as_str()
                                 && i.params.len() == n_args
-                                && seen(&i)
+                                && seen(i)
                         })
                     })
                     .map(|i| self.generic_ret(i, type_args, args, trailing))

@@ -88,3 +88,5 @@ changed **::Modifier::inner_shadow the same: `innerShadow` takes a `ShapeShadow`
 changed **::ShadowScope::* the same: a style's `dropShadow`/`innerShadow` take ShapeShadows
 changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20): a private identity field, compared by pointer as Kotlin compares the one object
 changed kompoz_media_engine::software_video::SourceOpener a source that cannot be read says why (stage 20): `Result<…, (SessionErrorKind, String)>`, not an `Option`, so an http(s) URL with no answer fails as ExoPlayer's HttpDataSource does (NetworkError), a bad status or a missing file as the source's
+changed kompoz_runtime::kt::ArrayList Java's three ArrayList constructors in the Kotlin syntax (stage 20): it takes `impl ArrayListArgs<T>` as Kotlin's overloads (`()` empty, an `i32` initial capacity, a lent collection copied); `ArrayList()` from Rust is `ArrayList(())`
+changed kompoz_runtime::kt::collections::ArrayList the same, by its module's path
