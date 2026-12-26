@@ -4263,6 +4263,12 @@ param	alpha	alpha	f32	none		0
 param	color_filter	colorFilter	Option<ColorFilter>	none		0
 item	painterEq	painter_eq	Method	draw::painter		Painter	Ref	bool	REACHABLE
 param	other	other	&dyn Painter	none		0
+item	paintsAt	paints_at	Method	display_list	DisplayFrame		Ref	bool	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+item	paintsAt	paints_at	Method	display_list	DisplayList		Ref	bool	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
 item	pan	pan	Method	host	KompozHost		Ref	bool	REACHABLE
 param	position	position	Offset	none		0
 param	type	type	PointerEventType	none		0
@@ -7926,6 +7932,7 @@ package	paintMultiParagraph
 package	paintParagraph
 package	paintWith
 package	painterEq
+package	paintsAt
 package	pan
 package	paneTitle
 package	parent

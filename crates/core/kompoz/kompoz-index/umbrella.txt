@@ -10823,6 +10823,7 @@ catalog	painter	kompoz_coil
 catalog	painter	kompoz_qr
 catalog	painterEq	kompoz_ui
 catalog	painterResource	kompoz_resources
+catalog	paintsAt	kompoz_ui
 catalog	palette	kompoz_graphics
 catalog	palette	kompoz_wallpaper_color_scheme
 catalog	paletteBitmap	kompoz_colorpicker
