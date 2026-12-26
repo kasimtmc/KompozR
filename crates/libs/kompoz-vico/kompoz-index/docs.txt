@@ -75,8 +75,11 @@ doc	common::dashed_shape		DashedShape	A dashed shape (Vico's `DashedShape`): eac
 doc	cartesian::marker::default		DefaultCartesianMarker	A default marker.
 doc	cartesian::marker::default		default_marker_value_formatter	The default value formatter (Vico's `DefaultCartesianMarker.ValueFormatter.default`).
 doc	common::text_component		DefaultTextLayoutSize	The room a text has where none is given (px; Vico's default).
+doc	common::context	DrawingContext	new	A context drawing into `scope`.
+doc	cartesian::data::drawing	DrawingEntries	new	Entries in any order.
 doc	cartesian::scroll	dyn AbsoluteScroll	End	The content's end.
 doc	cartesian::marker	CartesianMarkerInteraction	Exit	The pointer left, `isInBounds` whether it is still over the chart (another node took it).
+doc	common	ExtraStore	new	One with no value.
 doc	common	ExtraStoreKey	new	A key of its own.
 doc	cartesian::fading_edges		FadingEdges	Fading edges `startWidth` and `endWidth` wide. Panics for a negative width, as Vico throws.
 default	startWidth	32.dp
@@ -320,10 +323,7 @@ doc	cartesian::data::model	CartesianChartModel	max_x	The greatest x of its layer
 doc	cartesian::data::model	CartesianChartModel	min_x	The least x of its layers, 0 without any.
 doc	cartesian::data::producer	CartesianChartModelProducer	model	The data now. Observable.
 doc	pie::model	PieChartModelProducer	model	The data now. Observable.
-doc	cartesian::data::drawing	DrawingEntries	new	Entries in any order.
-doc	common	ExtraStore	new	One with no value.
 doc	common	Lambda	new	`f`, which calls a closure of type `G`: the function at `pointer`, where it is one.
-doc	common::context	DrawingContext	new	A context drawing into `scope`.
 doc	pie::model	PieChartModelTransaction	pie_model	The values `block` adds (Vico's `pieModel`).
 doc	pie::model	PieChartModelTransaction	pie_series	`pieModel` by its name before Vico 3.2.
 doc	cartesian::marker	CartesianMarkerInteraction	point	Where.

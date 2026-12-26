@@ -1840,7 +1840,9 @@ dependencies = [
 name = "kompoz-single-instance"
 version = "0.4.0"
 dependencies = [
+ "kompoz-platform",
  "kompoz-platform-sys",
+ "kompoz-runtime",
  "kompoz-test-runner",
  "kompoz-ui",
  "libc",

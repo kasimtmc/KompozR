@@ -112,12 +112,24 @@ fn import_of(i: &Item) -> Option<String> {
     names::import_of(i).or_else(|| names::member_import_of(i))
 }
 
+/// (stage 20) Which of an API item's samples its documentation shows ([`api_markdown`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Samples {
+    /// None (signature help's).
+    None,
+    /// The item's own overload's — a resolved call's, a completion's of one overload —: the samples whose call of
+    /// the name is that overload (all of them where none is told to be).
+    Overload,
+    /// Every overload's: a name no call resolves.
+    All,
+}
+
 /// (stage 20) An API item's documentation as a hover, a completion and signature help show it, in Android Studio's
 /// order: its Kotlin declaration (`signature`: a hover's), its description and its parameters' (its library's
 /// `docs.txt`, read when first asked for: Kotlin's names, the Rust-only parts left out), its samples (`samples`: a
-/// hover's and a completion's, Kotlin blocks, as Compose's `@sample`), its import, the type at the hover (`ty`), and
-/// last, after a rule, where it is in Rust.
-pub fn api_markdown(i: &Item, signature: bool, samples: bool, import: Option<String>, ty: Option<&str>) -> String {
+/// hover's and a completion's, Kotlin blocks, as Compose's `@sample`, each marked with its overload where the name
+/// has several), its import, the type at the hover (`ty`), and last, after a rule, where it is in Rust.
+pub fn api_markdown(i: &Item, signature: bool, samples: Samples, import: Option<String>, ty: Option<&str>) -> String {
     let mut parts = Vec::new();
     if signature {
         parts.push(fenced(&item_signature(i)));
@@ -134,9 +146,19 @@ pub fn api_markdown(i: &Item, signature: bool, samples: bool, import: Option<Str
         let list: Vec<String> = d.params.iter().map(|(k, t)| format!("- `{k}` — {t}")).collect();
         parts.push(format!("**Parameters**\n\n{}", list.join("\n")));
     }
-    if let Some(d) = docs.filter(|d| samples && !d.samples.is_empty()) {
-        let title = if d.samples.len() == 1 { "**Sample**" } else { "**Samples**" };
-        let blocks: Vec<String> = d.samples.iter().map(|(_, code)| fenced(code)).collect();
+    if let Some(shown) = docs
+        .filter(|d| samples != Samples::None && !d.samples.is_empty())
+        .map(|d| shown_samples(i, &d.samples, samples))
+        .filter(|shown| !shown.is_empty())
+    {
+        let title = if shown.len() == 1 { "**Sample**" } else { "**Samples**" };
+        let blocks: Vec<String> = shown
+            .iter()
+            .map(|(code, of)| match of {
+                Some(o) => format!("For `{}`:\n\n{}", overload_mark(o), fenced(code)),
+                None => fenced(code),
+            })
+            .collect();
         parts.push(format!("{title}\n\n{}", blocks.join("\n\n")));
     }
     if let Some(p) = import {
@@ -147,6 +169,104 @@ pub fn api_markdown(i: &Item, signature: bool, samples: bool, import: Option<Str
     }
     parts.push(format!("---\n\nRust: `{}`", item_path(i.krate, i.module, i.owner, i.rust)));
     parts.join("\n\n")
+}
+
+/// (stage 20) The overloads of an API item's name: the items of its Kotlin name, owner and kind (`Slider`'s value and
+/// state ones).
+fn overloads_of(i: &Item) -> Vec<&'static Item> {
+    index::lookup(i.kotlin).iter().filter(|o| o.owner == i.owner && o.kind == i.kind && o.via == i.via).collect()
+}
+
+/// (stage 20) The samples of `i`'s documentation `samples` (name, code) a hover shows ([`Samples`]: the overload's own,
+/// or every overload's), each with the overload its call of the name is where the name has several (none: one
+/// overload, or a sample no call of which the front end resolves).
+fn shown_samples<'a>(
+    i: &Item,
+    samples: &'a [(String, String)],
+    which: Samples,
+) -> Vec<(&'a str, Option<&'static Item>)> {
+    let overloads = overloads_of(i);
+    if overloads.len() < 2 {
+        return samples.iter().map(|(_, code)| (code.as_str(), None)).collect();
+    }
+    let marked: Vec<(&str, Option<&'static Item>)> = samples
+        .iter()
+        .map(|(name, code)| {
+            let of = sample_calls(i, name, code)
+                .into_iter()
+                .find_map(|t| overloads.iter().copied().find(|o| same_item(o, &t)));
+            (code.as_str(), of)
+        })
+        .collect();
+    if which == Samples::All {
+        return marked;
+    }
+    // (the overload's own, and those whose overload isn't told: not another overload's)
+    marked.into_iter().filter(|(_, of)| of.is_none_or(|o| same_item(o, &key_of(i)))).collect()
+}
+
+/// An API item's identity: (crate, module, owner, Rust name).
+type ItemKey = (String, String, String, String);
+
+fn key_of(i: &Item) -> ItemKey {
+    (i.krate.to_string(), i.module.to_string(), i.owner.to_string(), i.rust.to_string())
+}
+
+fn same_item(i: &Item, k: &ItemKey) -> bool {
+    i.krate == k.0 && i.module == k.1 && i.owner == k.2 && i.rust == k.3
+}
+
+/// (stage 20) The API items a sample's code calls by `i`'s Kotlin name, as the front end resolves them: the code
+/// translated in a composable function, under a wildcard import of `i`'s package (the sample's file's own imports
+/// aren't kept with it). Kept once worked out, by the sample's name.
+fn sample_calls(i: &Item, name: &str, code: &str) -> Vec<ItemKey> {
+    use std::sync::{Mutex, OnceLock};
+    static FOUND: OnceLock<Mutex<HashMap<String, Vec<ItemKey>>>> = OnceLock::new();
+    let key = format!("{}\t{}\t{name}", i.krate, i.kotlin);
+    let found = FOUND.get_or_init(Default::default);
+    if let Some(v) = found.lock().ok().and_then(|f| f.get(&key).cloned()) {
+        return v;
+    }
+    let package = kompoz_kotlin::names::package_of(i.krate);
+    let text = format!("import {package}.*\n\n@Kompozable\nfun KompozSample() {{\n{code}\n}}\n");
+    let opts = kompoz_kotlin::Options { analyze: true, keyed_calls: true, ..Default::default() };
+    let t = kompoz_kotlin::translate(&text, kompoz_kotlin::Pos::start(1, 1), &OneSpan::default(), &opts);
+    let last = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
+    let calls: Vec<ItemKey> = t
+        .analysis
+        .map(|a| a.references)
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|r| match r.target {
+            Target::Api { kotlin, rust, krate, module, owner } if kotlin.rsplit('.').next() == Some(last) => {
+                Some((krate, module, owner, rust))
+            }
+            _ => None,
+        })
+        .collect();
+    if let Ok(mut f) = found.lock() {
+        f.insert(key, calls.clone());
+    }
+    calls
+}
+
+/// (stage 20) An overload as a sample's mark names it: its name and the parameters a call must give, Kotlin's types
+/// (`Slider(state: SliderState, …)`).
+fn overload_mark(o: &Item) -> String {
+    let this = crate::signature::owner_type(o);
+    let given: Vec<String> = o
+        .params
+        .iter()
+        .filter(|p| p.default == index::Default::None && !p.vararg && p.lambda.is_none())
+        .map(|p| format!("{}: {}", p.kotlin, crate::signature::param_type_in(p, this, o.krate)))
+        .collect();
+    let more = o.params.len() > given.len();
+    let rest = match (given.is_empty(), more) {
+        (true, true) => "…".to_string(),
+        (false, true) => format!("{}, …", given.join(", ")),
+        _ => given.join(", "),
+    };
+    format!("{}({rest})", o.kotlin.rsplit('.').next().unwrap_or(o.kotlin))
 }
 
 /// Where an API item is in Rust: `kompoz_foundation::layout::padding::Modifier::padding`.
@@ -247,7 +367,7 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
                 }
             }
             Target::Api { kotlin, rust, krate, module, owner } => match api_item(kotlin, rust, krate, module, owner) {
-                Some(i) => api_markdown(i, true, true, import_of(i), shown_ty),
+                Some(i) => api_markdown(i, true, Samples::Overload, import_of(i), shown_ty),
                 None => {
                     let path = item_path(krate, module, owner, rust);
                     format!("{}\n\n---\n\nRust: `{path}`", typed(fenced(kotlin), shown_ty))
@@ -265,6 +385,9 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
             Found::Module(m) => declaration_markdown(&m.decl, Some(&m.file), None),
         };
         (text, loc)
+    } else if let Some((i, loc)) = unresolved_api_name(doc, region, k) {
+        // ((stage 20) an API name no call resolves: its first overload's documentation, every overload's samples)
+        (api_markdown(i, true, Samples::All, import_of(i), None), loc)
     } else {
         let ty = ty?;
         (fenced(&ty.ty), ty.loc)
@@ -273,6 +396,22 @@ pub fn hover(doc: &Doc, offset: usize) -> Option<Json> {
         ("contents", Json::object([("kind", "markdown".into()), ("value", text.into())])),
         ("range", doc.range(region, loc)),
     ]))
+}
+
+/// (stage 20) The API item a name at `k` no reference resolves is, where the name is a bare one of the API's
+/// (written alone, not a member's: `Slider(` of no overload the arguments fit), and the name's stretch.
+fn unresolved_api_name(doc: &Doc, region: usize, k: usize) -> Option<(&'static Item, Loc)> {
+    let text = doc.kotlin(region);
+    let k = crate::text::floor_char(text, k.min(text.len()));
+    let is_part = |c: char| kompoz_kotlin::lexer::ident_part(c);
+    let start = text[..k].char_indices().rev().take_while(|(_, c)| is_part(*c)).last().map_or(k, |(i, _)| i);
+    let end = k + text[k..].char_indices().take_while(|(_, c)| is_part(*c)).last().map_or(0, |(i, c)| i + c.len_utf8());
+    if start == end || text[..start].trim_end().ends_with('.') {
+        return None;
+    }
+    let i = index::lookup(&text[start..end]).iter().find(|i| candidates::bare_item(i))?;
+    let at = |offset| kompoz_kotlin::Pos { offset, line: 0, column: 0 };
+    Some((i, Loc::new(at(start), at(end))))
 }
 
 /// `text` with the type line of a hover (`Type: …`) after it, where there is one.
@@ -1390,7 +1529,7 @@ fn members(
         let label = i.kotlin.rsplit('.').next().unwrap_or(i.kotlin);
         let sort = items.api_sort(i.krate, "1");
         for (o, shape) in shaped(i) {
-            let doc = Some(api_markdown(o, false, true, None, None));
+            let doc = Some(api_markdown(o, false, Samples::Overload, None, None));
             let item = items.add_call(label, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
             // (an extension, imported as Kotlin imports one: `Modifier.padding`'s `padding`)
             if let (Some(item), Some(import)) = (item, names::member_import_of(i)) {
@@ -1510,7 +1649,7 @@ fn names(
     for i in index::ITEMS.iter().filter(|i| candidates::bare_form(i) && candidates::kotlin_own(i)) {
         let sort = items.api_sort(i.krate, "3");
         for (o, shape) in shaped(i) {
-            let doc = Some(api_markdown(o, false, true, None, None));
+            let doc = Some(api_markdown(o, false, Samples::Overload, None, None));
             items.add_call(i.kotlin, api_item_kind(i), &item_signature(o), doc, sort, shape.as_ref());
         }
     }
@@ -1565,7 +1704,7 @@ fn api_names(importer: &Importer, items: &mut Items) {
                 for (o, shape) in shaped(i) {
                     let signature = item_signature(o);
                     let kind = api_item_kind(i);
-                    let doc = Some(api_markdown(o, false, true, None, None));
+                    let doc = Some(api_markdown(o, false, Samples::Overload, None, None));
                     if items.add_shaped(name, kind, &signature, doc, sort, from(n + 1), shape.as_ref()).is_some() {
                         added.push(items.list.len() - 1);
                     }
@@ -2277,6 +2416,30 @@ mod tests {
         let at = doc.text.find("rememberLazyListState").unwrap() + 3;
         let said = hover(&doc, at).expect("a hover")["contents"]["value"].str().to_string();
         assert!(said.contains("Type: `LazyListState`"), "{said}");
+    }
+
+    /// (stage 20) The samples of a name of several overloads: a resolved call's overload's own, each marked with its
+    /// overload; every overload's on a name no call resolves.
+    #[test]
+    fn samples_of_the_overload_under_the_cursor() {
+        let at = |doc: &Doc, needle: &str| doc.text.find(needle).unwrap() + 3;
+        let samples = |said: &str| said.matches("```kotlin\n").count() - 1;
+        // (the state-based `OutlinedTextField`'s: its two samples, marked)
+        let doc = kr("@Kompozable\nfun A() {\n    OutlinedTextField(state = rememberTextFieldState())\n}\n");
+        let said = hover(&doc, at(&doc, "OutlinedTextField")).expect("a hover")["contents"]["value"].str().to_string();
+        assert!(said.contains("**Samples**"), "{said}");
+        assert_eq!(said.matches("For `OutlinedTextField(state: TextFieldState, …)`:").count(), 2, "{said}");
+        assert_eq!(samples(&said), 2, "{said}");
+        // (the value-based one's: none of the state one's)
+        let doc = kr("@Kompozable\nfun A() {\n    var t by remember { mutableStateOf(\"\") }\n    \
+                      OutlinedTextField(value = t, onValueChange = { t = it })\n}\n");
+        let said = hover(&doc, at(&doc, "OutlinedTextField")).expect("a hover")["contents"]["value"].str().to_string();
+        assert!(said.contains("fun OutlinedTextField(value: String"), "{said}");
+        assert!(!said.contains("**Sample"), "{said}");
+        // (a name no call resolves: every overload's, marked)
+        let doc = kr("@Kompozable\nfun A() {\n    OutlinedTextField(42)\n}\n");
+        let said = hover(&doc, at(&doc, "OutlinedTextField")).expect("a hover")["contents"]["value"].str().to_string();
+        assert_eq!(said.matches("For `OutlinedTextField(state: TextFieldState, …)`:").count(), 2, "{said}");
     }
 
     /// (stage 20) A completion's documentation of an API item: its description and its parameters', where it is in

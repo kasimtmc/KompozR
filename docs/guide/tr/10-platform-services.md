@@ -306,7 +306,7 @@ pub fn OpenedFiles() {
 }
 ```
 
-Uygulama kimliğiyle (yukarıda) tanınır: her kullanıcı ve oturum için bir örnek. Linux'ta kimlik oturum veri yolunda bir addır, masaüstünün `org.freedesktop.Application` arayüzüyle (böylece `DBusActivatable` bir masaüstü dosyası da onu etkinleştirebilir); oturum veri yolu yoksa soyut bir Unix soketi. Windows'ta oturumun adlı bir muteksi ve adlı bir borusu; macOS'ta kullanıcının geçici dizininde bir Unix soketi, bir de sistemin kendisi: yeniden açılan bir paket (Dock simgesi, Finder, `open`) ya da URL'lerle açılması, istense de istenmese de çalışan uygulamaya sonraki bir başlatma olarak gelir. Android tek bir etkinlik tutar (bildirimin `launchMode`'u, `singleTask` ya da `singleTop`): her yeni niyet (intent) sonraki bir başlatmadır, VIEW verisi argümanlarda. Web'de yoktur, her sekme kendi uygulamasıdır; başsız platformda da yoktur, her çalıştırma kendinindir. Bkz. [sınırlar](../../limits.tr.md).
+Uygulama kimliğiyle (yukarıda) tanınır: her kullanıcı ve oturum için bir örnek. Linux'ta kimlik oturum veri yolunda bir addır, masaüstünün `org.freedesktop.Application` arayüzüyle (böylece `DBusActivatable` bir masaüstü dosyası da onu etkinleştirebilir); oturum veri yolu yoksa soyut bir Unix soketi. Windows'ta oturumun adlı bir muteksi ve adlı bir borusu; macOS'ta kullanıcının geçici dizininde bir Unix soketi, bir de sistemin kendisi: yeniden açılan bir paket (Dock simgesi, Finder, `open`) ya da URL'lerle açılması, istense de istenmese de çalışan uygulamaya sonraki bir başlatma olarak gelir. Android tek bir etkinlik tutar (bildirimin `launchMode`'u, `singleTask` ya da `singleTop`): her yeni niyet (intent) sonraki bir başlatmadır, VIEW verisi argümanlarda. Web'de yoktur, her sekme kendi uygulamasıdır. Başsız platformda (`KOMPOZ_HEADLESS=1`) her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<grup>` bir grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları kendi aralarında tek örnektir, sonraki biri başlatmasını yukarıdaki gibi ilkine verir; böylece bir test bu devri sınayabilir (12. bölüm). Kimliği değil `<uygulama kimliği>.headless.<grup>` adını sahiplenirler: bir testin çalıştırması komut satırını kullanıcının çalışan uygulamasına da başka bir grubun çalıştırmalarına da hiç vermez. Bkz. [sınırlar](../../limits.tr.md).
 
 ## Windows'ta GPU arka ucunu seçmek
 
@@ -929,13 +929,13 @@ val heartbeat = HapticPattern(
 fun Heart() {
     val haptics = LocalHapticEngine.current
     val beat = rememberHapticPlayer(heartbeat, isLooping = true)
-    var strength by remember { mutableStateOf(1f) }
+    val strength = rememberSliderState(value = 1f)
     Column {
         Button(onClick = { if (beat.isPlaying()) beat.stop() else beat.start() }) {
             Text(if (beat.isPlaying()) "Stop" else "Beat")
         }
-        Slider(value = strength, onValueChange = {
-            strength = it
+        Slider(state = strength, onValueChange = {
+            strength.value = it
             beat.intensity = it
         })
         Button(onClick = { haptics.perform(HapticEffect.Success) }) { Text("Save") }
@@ -960,7 +960,7 @@ fn heartbeat() -> HapticPattern {
 pub fn Heart() {
     let haptics = LocalHapticEngine.current();
     let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
-    let mut strength = remember(mutable_state_of(1.0f32));
+    let strength = remember_slider_state(value = 1.0);
     Column(
         content = {
             Button(
@@ -973,10 +973,10 @@ pub fn Heart() {
                 },
                 content = { Text(if beat.is_playing() { "Stop" } else { "Beat" }) },
             );
-            Slider(
-                value = strength,
+            StateSlider(
+                strength.clone(),
                 on_value_change = {
-                    strength = it;
+                    strength.set_value(it);
                     beat.set_intensity(it);
                 },
             );
@@ -1091,7 +1091,11 @@ başarısız olur. Medya motorunun kendi sesi de aynı çıkışlardan çalar. `
 işaretler ve döngü noktaları yoktur (sınırlara bakın).
 
 Çıkış, KompozR kütüphanesi `kompoz-audio`'dur (şemsiyenin `audio` özelliği, `kompoz::audio`; `media` onun üstüne
-kurulur). Android'de izin istemez.
+kurulur). Android'de izin istemez. Her platformdaki çıkışı gerçek bir akışta sınanır
+(`crates/libs/kompoz-audio/tests/audio_device.rs`; çıkış yoksa geçilir, `KOMPOZ_AUDIO_REQUIRED=1` ise başarısız olur);
+bir Android öykünücüsünde `cargo xtask android audio-check --wav <dosya>` o sınamayı AAudio'da çalıştırır ve tonunu
+öykünücünün sesinde bulur; ses, QEMU'nun wav sürücüsüyle dosyaya yazılır (öykünücü başlarken
+`QEMU_AUDIO_DRV=wav QEMU_WAV_PATH=<dosya>` verilir, `-noaudio` verilmez).
 
 ## QR kodları ve kamera
 
@@ -2147,7 +2151,10 @@ fun MpvScreen(url: String) {
     LaunchedEffect(url) { mpv.load(url) }
     Column(modifier = Modifier.fillMaxSize()) {
         MpvPlayer(mpv, modifier = Modifier.fillMaxWidth().weight(1f), surfaceType = MpvSurfaceType.Texture)
-        Slider(value = mpv.progress, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
+        // The slider shows the position as mpv tells it; a drag seeks.
+        val position = rememberSliderState()
+        position.value = mpv.progress
+        Slider(state = position, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
         Row {
             Button(onClick = { mpv.togglePause() }) { Text(if (mpv.isPaused) "Play" else "Pause") }
             Button(onClick = { mpv.command(listOf("cycle", "sub")) }) { Text("Subtitles") }
@@ -2180,12 +2187,11 @@ pub fn MpvScreen(url: String) {
                 modifier = Modifier.fill_max_width().weight(1.0),
                 surface_type = MpvSurfaceType::Texture,
             );
+            // The slider shows the position as mpv tells it; a drag seeks.
+            let position = remember_slider_state();
+            position.set_value(mpv.progress());
             let m = mpv.clone();
-            Slider(
-                value = mpv.progress(),
-                on_value_change = move |p: f32| m.seek_to_percent(f64::from(p) * 100.0),
-                enabled = mpv.is_seekable(),
-            );
+            StateSlider(position, move |p: f32| m.seek_to_percent(f64::from(p) * 100.0), enabled = mpv.is_seekable());
             Row(content = || {
                 let m = mpv.clone();
                 Button(

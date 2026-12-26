@@ -2095,7 +2095,16 @@ fn outside_path_in(
     let (krate, module) = match (imported, krate) {
         (Some(found), _) => Some(found),
         (None, Some(k)) => {
-            crate::index::OUTSIDE.iter().find(|(n, c, _)| *n == name && *c == k).map(|(_, c, m)| (*c, *m))
+            crate::index::OUTSIDE.iter().find(|(n, c, _)| *n == name && *c == k).map(|(_, c, m)| (*c, *m)).or_else(
+                || {
+                    // ((stage 20) a name the prelude has as another crate's: `krate`'s by its path, the UI's `Posture`
+                    // (Kotlin's `UiMediaScope.Posture`) beside material3-adaptive's)
+                    crate::index::prelude_pick(name)
+                        .filter(|pick| *pick != k)
+                        .and_then(|_| crate::index::MODULES.iter().find(|(n, c, _)| *n == name && *c == k))
+                        .map(|(_, c, m)| (*c, *m))
+                },
+            )
         }
         (None, None) => crate::index::outside_prelude(name),
     }?;

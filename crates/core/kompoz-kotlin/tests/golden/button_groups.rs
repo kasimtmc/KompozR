@@ -170,7 +170,7 @@ pub fn Casts() {
     use ::kompoz::runtime::kt::ext::*;
     let shape = ButtonGroupDefaults.connected_middle_button_shapes().shape();
     let top = (::kompoz::runtime::kt::KtAs::<RoundedCornerShape>::kt_as(&shape))
-        .copy(top_start = CornerSize(100), top_end = CornerSize(100));
+        .copy(top_start = corner_size_of_percent(100), top_end = corner_size_of_percent(100));
     let maybe = ::kompoz::runtime::kt::KtAs::<CutCornerShape>::kt_as_safe(&shape);
     Box(Modifier.size(10.dp()).background(
         Color::Red,

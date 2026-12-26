@@ -25,17 +25,24 @@ doc			camera_permission	A permission's status as a camera's permission.
 doc			camera_status	A camera's permission as a permission's status.
 doc	android		error_of	What KompozCamera's `nativeOnError` says, with its text.
 doc	android		facing_code	A camera facing's code for KompozCamera's `start`.
+doc		CameraFrame	image	The frame to show (none: a platform that gives the luminance alone).
 doc		Camera	is_available	Whether the platform has cameras for the app at all.
+doc		CameraFrame	luminance	Each pixel's luminance, row by row (`width` bytes a row): what a decoder reads.
+doc		CameraFrame	mirrored	Whether it is shown mirrored (a camera that looks at the user, as a mirror).
 doc			open_settings	Opens the system's settings where the app's camera permission is changed: whether it could.
 doc		Camera	open_settings	Opens the system's settings where the app's camera permission is changed: whether it could.
 doc			permission	Whether the app may use them.
 doc		Camera	permission	Whether the app may use the cameras (`Unavailable` where there are none).
 doc			request_permission	Asks the user (the system's dialog), `done` given the answer on the UI thread; where nothing can be asked, at once with `permission`'s.
 doc		Camera	request_permission	Asks the user for the cameras (the system's dialog, where the platform has one) and waits for the answer.
+doc		CameraFrame	rotation_degrees	How far it is turned clockwise to stand as the screen shows (0, 90, 180, 270).
 doc		CameraFeed	send	Gives the camera's sink an event.
 doc			set_camera_backend	The cameras in place of the platform's on this thread (a test's; none: the platform's again); the CAMERA permission's provider set too (a desktop's run-time permissions ask them).
 doc			start	Starts the camera `request` asks for, its events given to `sink`; what it returns stops it as it is dropped. An error at once where it can't start (later ones come through `sink`).
 doc		Camera	start	Starts a camera, its events given to `sink` on the camera's thread, until what it returns is dropped.
+doc		CameraFrame	timestamp_nanos	When the camera took it, ns (on a clock of the platform's).
+doc		CameraFrame	width	Its size as the sensor sees it, px.
+doc		CameraRequest	width	The frames' size wanted, px (the nearest the camera has is taken; as the sensor sees, before its rotation).
 doc		Camera	with_backend	These cameras given by `backend` (a test's), not the platform's.
 doc			yuv420_to_rgba	Pixels of planar YUV 4:2:0 (a camera's: Android's YUV_420_888, NV12, NV21, I420) as straight RGBA (BT.601, video range), `out` `width × height × 4` bytes. `u` and `v` are the chroma planes (the same plane, one byte apart, for NV12 and NV21), each sample `pixelStride` bytes from the next and `uvStride` from the row below.
 doc			yuyv_to_rgba	Packed YUV 4:2:2 (YUYV: a webcam's own format) as straight RGBA and its luminance.

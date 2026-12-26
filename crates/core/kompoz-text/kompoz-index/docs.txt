@@ -5,6 +5,8 @@ crate	kompoz_text
 doc	annotated_string	AnnotatedString	new	Plain text.
 doc	font::font	FontSource	Asset	The app's own asset, by its path (read through the asset loader the font resolver is given).
 doc	edit_command	EditCommand	Backspace	The composition deleted, else the selection, else the grapheme cluster before the caret (Compose's BackspaceCommand).
+doc	bidi	BidiParagraph	new	`text` analysed in the direction a text direction gives it (`resolveParagraphDirection`).
+param	text	analysed in the direction a text direction gives it (`resolveParagraphDirection`)
 doc	line_break::hyphenation	HyphenationType	BreakAndDontInsertHyphen	Broken as it is (after a hard hyphen; scripts that don't hyphenate with a mark).
 doc	line_break::hyphenation	HyphenationType	BreakAndInsertArmenianHyphen	An Armenian hyphen (U+058A) added at the end of the line.
 doc	line_break::hyphenation	HyphenationType	BreakAndInsertHyphen	A hyphen added at the end of the line.
@@ -38,9 +40,11 @@ doc	edit_command	EditCommand	DeleteAll	All the text deleted (Compose's DeleteAll
 doc	edit_command	EditCommand	DeleteSurroundingText	`after` bytes after the selection deleted, then `before` bytes before it, whole characters (Compose's DeleteSurroundingTextCommand, its `lengthAfterCursor` and `lengthBeforeCursor`).
 doc	edit_command	EditCommand	DeleteSurroundingTextInCodePoints	`after` code points after the selection deleted, then `before` before it (Compose's DeleteSurroundingTextInCodePointsCommand).
 doc	font::font	FontSource	Device	A family installed on the device, its face for the font's weight and style.
+doc	font::font	DeviceFontFamilyName	new	A name (an empty one panics, as Compose's).
 doc	line_break::hyphenation	HyphenationType	DontBreak	Not a hyphenation point.
 doc	segment		EMOJI_PRESENTATION_SELECTOR	VARIATION SELECTOR-16: show the character before it as emoji.
 doc	edit_processor	EditProcessor	new	One holding empty text.
+doc	editing_buffer	EditingBuffer	new	`text` with `selection` (its ends in order). Panics, as Compose's, if the selection is outside the text.
 doc	font::variation	FontVariationSettings	Empty	None set: the font's defaults.
 doc	font::font	FontSource	File	A file on the device.
 doc	edit_command	EditCommand	FinishComposingText	The composition finished: its text stays (Compose's FinishComposingTextCommand).
@@ -49,27 +53,39 @@ doc	style::line_height_style	LineHeightStyleMode	Fixed	Every line the line heigh
 doc	font::font		Font	Compose's `Font(file, weight = Normal, style = Normal, variationSettings = Settings(weight, style))` and its asset, bytes and device kinds, from a `FontSource` (`loadingStrategy` Compose's ResourceFont's).
 doc	font::font		font_file	Compose Desktop's `Font(file: File, weight = Normal, style = Normal, variationSettings = Settings(weight, style))`: a font file on the device, named by Kotlin's `java.io.File`.
 doc	font::family	FontFamily	new	A family of these fonts (Compose's FontFamily(vararg fonts)).
+doc	font::resolver_impl	FontFamilyResolverImpl	new	A resolver over `collection`.
+doc	font::feature	FontFeature	new	`tag` set to `value` everywhere.
 doc	style	Linearity	FontHinting	Hinted to the pixel grid (sharp still text).
+doc	font::family	FontListFontFamily	new	Of these fonts (none panics, as Compose's).
+doc	font::weight	FontWeight	new	A weight of its own, 1 to 1000 (others panic, as Compose's).
 doc	font::feature	FontFeature	GLOBAL_END	Over everything.
 doc	style::line_break	LineBreak	Heading	Lines as even as they can be, loose, by phrases: titles (Compose's LineBreak.Heading).
 doc	annotated_string		INLINE_CONTENT_TAG	The tag of the annotation `AnnotatedString.Builder.appendInlineContent` puts on its alternate text (Compose foundation's INLINE_CONTENT_TAG): where a Text's inline content goes.
 doc	draw	GlyphSynthesis	ITALIC_SKEW	Skia's synthetic italic slant.
 doc	visual_transformation	OffsetMapping	Identity	The identity: both texts the same (Compose's `OffsetMapping.Identity`).
 doc	style::line_height_style	LineHeightStyleTrim	LastLineBottom	Nothing below the last line.
+doc	line_break	LineBreakParams	new	Simple breaking in lines of `widths`, the current locale, nothing hyphenated, nothing justified.
 doc	style::line_height_style		LineHeightStyle	Compose's `LineHeightStyle(alignment, trim, mode = LineHeightStyle.Mode.Fixed)`.
+doc	line_break	LineWidths	new	The first lines as wide as `firstLines` say, the others `rest`.
 doc	style	Linearity	Linear	Positions and sizes as they are, not snapped to pixels (text that moves or scales stays smooth).
 doc	intl	Locale	new	The locale of a language tag (Compose's Locale(languageTag)); `` separates as `-` does, and a tag that isn't well formed is undetermined (`und`), as Java's forLanguageTag makes it.
+doc	intl	LocaleList	new	These locales.
 doc	visual_transformation		MaskVisualTransformation	A mask's visual transformation (KompozR's own: Compose has none, apps write this one themselves): the text typed shown in `mask`'s places — each `maskChar` in it a place for one character typed — with the mask's own characters between them, as far as the text goes (none after the last character typed), and the characters beyond its places after it as they are. The caret steps over what the mask adds: an offset in its own characters maps to before the character they lead to. For a field's state, foundation's `MaskOutputTransformation` is the same.
 doc	font::font	Font	MaximumAsyncTimeoutMillis	Compose's maximum wait for an async font, after which the fallback stays.
 doc	style::line_height_style	LineHeightStyleMode	Minimum	Lines never shorter than their fonts make them, the text's top and bottom padded likewise.
 doc	edit_command	EditCommand	MoveCursor	The caret moved `amount` grapheme clusters (back if negative), from the selection's start when there is a selection (Compose's MoveCursorCommand).
+doc	multi_paragraph	MultiParagraph	new	`intrinsics` laid out (Compose's MultiParagraph(intrinsics, constraints, maxLines, overflow)): a min width or height other than 0 panics.
+param	intrinsics	laid out (Compose's MultiParagraph(intrinsics, constraints, maxLines, overflow)): a min width or height other than 0 panics
+doc	multi_paragraph	MultiParagraphIntrinsics	new	`annotatedString` in `style` (its defaults resolved, as TextMeasurer gives it), its `placeholders`, the density, the resolver its faces come from, whether it wraps.
 doc	draw	GlyphSynthesis	None	Nothing faked.
 doc	style	Linearity	None	Neither.
 doc	style	TextGeometricTransform	None	Neither stretched nor slanted.
 doc	style	TextIndent	None	No indent (Compose's TextIndent.None).
 doc	visual_transformation	VisualTransformation	None	No transformation: the text shown as it is (Compose's `VisualTransformation.None`).
+doc	visual_transformation	OffsetMapping	new	One mapping with these two closures.
 doc	paragraph		Paragraph	Compose's `Paragraph(text, style, constraints, density, fontFamilyResolver, spanStyles = listOf(), placeholders = listOf(), maxLines = DefaultMaxLines, overflow = TextOverflow.Clip)` by name; plain code calls `Paragraph.ofText` or `Paragraph.new`.
 doc	style::line_break	LineBreak	Paragraph	The least uneven room at the lines' ends, strict: long text (Compose's LineBreak.Paragraph).
+doc	paragraph::intrinsics	ParagraphIntrinsics	new	`text` in `style` with the span styles among `annotations` over it, `placeholders` taking their room (offsets into `text`), measured through `fontFamilyResolver`'s backend (Compose's ParagraphIntrinsics; `softWrap` is carried, as Compose's, for whoever lays it out). Faces are resolved now (reading their states: a measure or composition reading them lays out again when an async font loads).
 doc	paragraph_style		ParagraphStyle	Compose's `ParagraphStyle(textAlign = …, lineHeight = …, …)`: each setting not given the style's around it. A negative line height panics (as Compose's).
 doc	visual_transformation		PasswordVisualTransformation	A password's visual transformation (Compose's PasswordVisualTransformation): each character shown as `mask`.
 doc	placeholder	Placeholder	new	An unspecified width or height panics (as Compose's).
@@ -83,11 +99,15 @@ doc	font::variation	FontVariation	settings_of	These settings (Compose's `FontVar
 doc	style::line_break	LineBreak	Simple	Lines filled in turn, normal strictness: what text input uses (Compose's LineBreak.Simple).
 doc	span_style		SpanStyle	Compose's `SpanStyle(color = …, fontSize = …, …)` (or `SpanStyle(brush, alpha, …)`): each attribute not given the style's around it.
 doc	segment		TEXT_PRESENTATION_SELECTOR	VARIATION SELECTOR-15: show the character before it as text.
+doc	line_break	TabStops	new	These stops (sorted), then every `increment`.
+doc	draw	TextDraw	new	A run of text to draw, its content key worked out from its glyph runs.
 doc	input		TextFieldValue	Compose's `TextFieldValue(text = "", selection = TextRange.Zero, composition = null)`.
 doc	style		TextGeometricTransform	Compose's `TextGeometricTransform(scaleX = 1f, skewX = 0f)`.
+doc	text_granularity	TextInclusionStrategy	new	A rule of one's own (Compose's `TextInclusionStrategy { textBounds, rect -> … }`).
 doc	style		TextIndent	Compose's `TextIndent(firstLine = 0.sp, restLine = 0.sp)`.
 doc	link		TextLinkStyles	Compose's `TextLinkStyles(style = null, focusedStyle = null, hoveredStyle = null, pressedStyle = null)`.
 doc	range		TextRange	Compose's `TextRange(start, end)` and `TextRange(index)` (a caret): Kotlin's arguments, one as itself, two as a tuple (`TextRangeArgs`); plain code calls `TextRange.new` and `TextRange.at`.
+doc	draw	TextRunStyle	new	The default family, regular, upright, `fontSize` px, nothing else given.
 doc	text_style		TextStyle	Compose's `TextStyle(color = …, fontSize = …, …)` (or `TextStyle(brush, alpha, …)`): each attribute and setting not given the style's around it.
 doc	style::line_height_style	LineHeightStyleMode	Tight	Every line the line height, the first and last too: no padding (tall glyphs may be cut where trimmed).
 doc	visual_transformation		TransformedText	Compose's `TransformedText(text, offsetMapping)`.
@@ -98,6 +118,7 @@ doc	font::synthesis	FontStyle	VALUES	Both (Compose's values()).
 doc	font::weight	FontWeight	VALUES	The nine named ones, lightest first.
 doc	style	TextAlign	VALUES	All but Unspecified (Compose's values()).
 doc	visual_transformation	VisualTransformation	new	One showing what `filter` makes of the text (Kotlin's SAM constructor `VisualTransformation { text -> … }`).
+doc	word_boundary	WordIterator	new	The word boundaries of `text` in `locale`.
 doc	segment		ZERO_WIDTH_JOINER	ZERO WIDTH JOINER: joins emoji into one (a family).
 doc	range	TextRange	Zero	A caret at 0.
 doc	annotated_string	AnnotatedStringBuilder	add_link	A link on `start .. end`.
@@ -184,6 +205,7 @@ doc	font::platform		draw	`text` drawn in `style` at `px` px (white for a mask: i
 doc	span_style	SpanStyle	draw_style	`Stroke`: its glyphs' outlines drawn instead of filled.
 doc	font::collection	CollectionFace	effective_italic	Whether it is drawn italic: designed so, or its `ital` or `slnt` axis set so.
 doc	font::collection	CollectionFace	effective_weight	The weight it is drawn at: its `wght` axis' setting, else its design's.
+doc	line_break::opportunities	BreakOpportunity	email_or_url	The text since the previous opportunity is (part of) an email address or a URL: never hyphenated.
 doc	font::collection	FontCollection	emoji_families	The families emoji are shown in.
 doc	intl	LocaleList	empty	None (Compose's LocaleList.Empty).
 doc	line_break::hyphenation	HyphenationType	end_edit	What the line ending at this point gets (minikin's editForThisLine).
@@ -325,6 +347,7 @@ doc	line_break	LineWidths	indented	`width` less a first-line indent for the firs
 param	width	less a first-line indent for the first line and a rest-line indent for the others (Compose's TextIndent, px)
 doc	multi_paragraph	MultiParagraphIntrinsics	info_list	Its pieces, measured.
 doc	draw	TextDraw	ink_rect	Where its ink reaches, where it is drawn.
+doc	line_break::opportunities	BreakOpportunity	inside_email_or_url	Inside an email address or a URL (not at its end), at one of the Chicago Manual of Style's points: line breaking avoids it where it can (minikin's break badness).
 doc	shape::fake	FakeBackend	instance	The face at `size` px.
 doc	annotated_string		intersect	Whether two ranges meet as annotation queries count it (Compose's intersect): they overlap, or one of them is collapsed at the other's start.
 doc	range	TextRange	intersects	Whether the two share any text (touching ends don't).
@@ -398,6 +421,7 @@ doc	link	LinkAnnotation	link_interaction_listener	Who is told of clicks.
 doc	font::collection		load_font_file	The bytes of a font file, mapped into memory (as fontique maps the system's): None if it can't be read. Any thread may call it.
 doc	bidi		locale_is_rtl	Whether `locale`'s script is written right to left (ICU's ULocale.isRightToLeft, what Android's TextUtils.getLayoutDirectionFromLocale asks): by its script subtag, else by the script its language is likely written in (`ar`, `fa`, `he`, `ur`… right to left; `pa-PK`, `az-IR`, `uz-AF` in Arabic letters too).
 doc	bidi	BidiLine	logical_runs	Its runs in logical order.
+doc	line_break::opportunities	BreakOpportunity	mandatory	A line must end here: after a line feed, carriage return (with its line feed), next line, line or paragraph separator, vertical tab or form feed (UAX #14's BK, CR, LF and NL classes).
 doc	annotated_string	AnnotatedString	map_annotations	The same text, each annotation replaced by what `transform` makes of it (Compose's mapAnnotations).
 doc	annotated_string	AnnotatedStringBuilder	map_annotations	Each annotation replaced by what `transform` makes of it (its end now if still pushed).
 doc	annotated_string	AnnotatedString	map_each_paragraph_style	Each paragraph `normalizedParagraphStyles` makes, as its text (its paragraph styles left out) and its style, given to `block` (Compose's mapEachParagraphStyle).
@@ -438,33 +462,12 @@ doc	font::family	GenericFontFamily	name	Its CSS name (Compose's GenericFontFamil
 doc	font::variation	FontVariationSetting	needs_density	Whether its value needs a density (an optical size in sp).
 doc	font::variation	FontVariationSettings	needs_density	Whether any value needs a density.
 doc	annotated_string	Range	new	Untagged (a range ending before it starts panics, as Compose's).
-doc	bidi	BidiParagraph	new	`text` analysed in the direction a text direction gives it (`resolveParagraphDirection`).
-param	text	analysed in the direction a text direction gives it (`resolveParagraphDirection`)
-doc	draw	TextDraw	new	A run of text to draw, its content key worked out from its glyph runs.
-doc	draw	TextRunStyle	new	The default family, regular, upright, `fontSize` px, nothing else given.
-doc	editing_buffer	EditingBuffer	new	`text` with `selection` (its ends in order). Panics, as Compose's, if the selection is outside the text.
-doc	font::family	FontListFontFamily	new	Of these fonts (none panics, as Compose's).
-doc	font::feature	FontFeature	new	`tag` set to `value` everywhere.
-doc	font::font	DeviceFontFamilyName	new	A name (an empty one panics, as Compose's).
-doc	font::resolver_impl	FontFamilyResolverImpl	new	A resolver over `collection`.
 doc	font::variation	FontVariationSettings	new	These settings (an axis set twice panics, as Compose's).
-doc	font::weight	FontWeight	new	A weight of its own, 1 to 1000 (others panic, as Compose's).
 doc	input	TextFieldValue	new	An annotated text, its selection and composition (kept within it).
-doc	intl	LocaleList	new	These locales.
-doc	line_break	LineBreakParams	new	Simple breaking in lines of `widths`, the current locale, nothing hyphenated, nothing justified.
-doc	line_break	LineWidths	new	The first lines as wide as `firstLines` say, the others `rest`.
-doc	line_break	TabStops	new	These stops (sorted), then every `increment`.
-doc	multi_paragraph	MultiParagraph	new	`intrinsics` laid out (Compose's MultiParagraph(intrinsics, constraints, maxLines, overflow)): a min width or height other than 0 panics.
-param	intrinsics	laid out (Compose's MultiParagraph(intrinsics, constraints, maxLines, overflow)): a min width or height other than 0 panics
-doc	multi_paragraph	MultiParagraphIntrinsics	new	`annotatedString` in `style` (its defaults resolved, as TextMeasurer gives it), its `placeholders`, the density, the resolver its faces come from, whether it wraps.
 doc	paragraph	Paragraph	new	`intrinsics` laid out in `constraints` (Compose's Paragraph(paragraphIntrinsics, constraints, maxLines, overflow)): its width is `constraints.maxWidth`; a min width or height other than 0, or no line allowed, panics (as Compose's). With `TextOverflow.Ellipsis`, lines past `constraints.maxHeight` are left out and the last one that fits is ellipsized (one at least), as Compose's AndroidParagraph does.
-doc	paragraph::intrinsics	ParagraphIntrinsics	new	`text` in `style` with the span styles among `annotations` over it, `placeholders` taking their room (offsets into `text`), measured through `fontFamilyResolver`'s backend (Compose's ParagraphIntrinsics; `softWrap` is carried, as Compose's, for whoever lays it out). Faces are resolved now (reading their states: a measure or composition reading them lays out again when an async font loads).
 doc	style::line_height_style	LineHeightStyleAlignment	new	A share of its own, 0 to 1 (or -1: proportional).
-doc	text_granularity	TextInclusionStrategy	new	A rule of one's own (Compose's `TextInclusionStrategy { textBounds, rect -> … }`).
 doc	text_style	TextStyle	new	A span style's attributes and a paragraph style's settings (the platform style theirs together).
-doc	visual_transformation	OffsetMapping	new	One mapping with these two closures.
 doc	visual_transformation	TransformedText	new	What is shown, and how its offsets map to the original text's.
-doc	word_boundary	WordIterator	new	The word boundaries of `text` in `locale`.
 doc	font::font	Font	new_with	A font from `source`, its axes set for its weight and style unless told (`variationSettings` None), as Compose's Font functions do; a device family's are left as they are.
 doc	word_boundary	WordIterator	next_boundary	The next boundary after `offset` (Compose's nextBoundary).
 doc	word_boundary	WordSegmentFinder	next_end_boundary	The end of a segment after `offset`.
@@ -482,6 +485,7 @@ doc	font::collection	FontCollection	of_environment	The collection a thread's tex
 doc	multi_paragraph	MultiParagraph	of_text	`annotatedString` measured and laid out at once (Compose's MultiParagraph(annotatedString, style, constraints, density, fontFamilyResolver, placeholders, maxLines, overflow)).
 param	annotatedString	measured and laid out at once (Compose's MultiParagraph(annotatedString, style, constraints, density, fontFamilyResolver, placeholders, maxLines, overflow))
 doc	paragraph	Paragraph	of_text	`text` in `style` with `spanStyles` and `placeholders`, measured and laid out at once (Compose's Paragraph(text, style, constraints, density, fontFamilyResolver, spanStyles, placeholders, maxLines, overflow)); see `Paragraph.new`.
+doc	visual_transformation	TransformedText	offset_mapping	The offsets of the original text and of what is shown, both ways.
 doc	link	LinkInteractionListener	on_click	Tells it `link` was clicked.
 doc	font::variation	FontVariation	optical_sizing	`opsz`, in sp (its value then follows the font scale).
 doc	visual_transformation		original_to_transformed	The offset in the shown text of `offset` in the original one.
@@ -566,6 +570,7 @@ doc	font::platform		set_platform_glyphs	The platform's text engine from now on (
 doc	editing_buffer	EditingBuffer	set_selection	The selection from `start` to `end` (moved back to character boundaries). Panics if it is outside the text or reversed, as Compose's.
 doc	font::variation	FontVariation	setting	Any axis, by its four-letter name (Compose's FontVariation.Setting(name, value)).
 doc	shape		shape	Shapes a run in one face, one direction and one script.
+doc	draw	GlyphRun	size	Px.
 doc	text_layout_result	TextLayoutResult	size	Its size (Compose's `size` property: the field read through a getter, as Kotlin reads it).
 doc	font::variation	FontVariation	slant	`slnt`, -90 to 90 degrees.
 doc	line_break::hyphenation	HyphenationType	start_edit	What the line starting at this point gets (minikin's editForNextLine).
@@ -592,6 +597,7 @@ doc	style::line_break	LineBreak	take_or_else	This, or `block`'s where unspecifie
 doc	line_break::hyphenation	EndHyphenEdit	text	What is drawn after the line's last character (in place of it for `ReplaceWithHyphen`): U+2010 HYPHEN for a hyphen, which a face without it draws as U+002D (minikin's choice).
 doc	line_break::hyphenation	StartHyphenEdit	text	What is drawn before the line's first character.
 doc	paragraph::intrinsics	ParagraphIntrinsics	text	Its text.
+doc	visual_transformation	TransformedText	text	What is shown.
 doc	word_boundary	WordIterator	text	The text it walks.
 doc	annotated_string	AnnotatedString	text_arc	Its text, shared.
 doc	shape::fake	FakeBackend	text_draw	One line of `text` drawn in `style` from `baseline`, shaped as one run (left to right unless `rtl`, its glyphs in visual order either way): what a test's Text draws.
@@ -790,7 +796,7 @@ type	text_style	TextStyle	A text's whole style (Compose's TextStyle): what a `Sp
 type	text_style	TextStyleMerge	What a text style merges (`TextStyle.merge`): another text style, a span style, a paragraph style — borrowed, or given (Kotlin's values: `style.merge(TextStyle(color = c))`).
 type	visual_transformation	FilterText	What a visual transformation does (Compose's VisualTransformation interface member), for one of the app's own.
 type	visual_transformation	MapOffsets	What maps the offsets of a text and of what is shown of it, both ways (Compose's OffsetMapping interface members), for one of the app's own. Each must be monotonically non-decreasing: a caret advancing in one text advances or stays in the other.
-type	visual_transformation	OffsetMapping	The offset mapping between a text and what is shown of it (Compose's OffsetMapping): made from an implementation of `MapOffsets` (`OffsetMapping.of`, Kotlin's `object : OffsetMapping`) or two closures (`OffsetMapping.new`); the identity is `OffsetMapping.Identity`. Cheap to clone; equal when the same (the identity equal to itself).
+type	visual_transformation	OffsetMapping	The offset mapping between a text and what is shown of it (Compose's OffsetMapping): made from an implementation of `MapOffsets` (`OffsetMapping.of`, Kotlin's `object : OffsetMapping`) or two closures (`OffsetMapping`); the identity is `OffsetMapping.Identity`. Cheap to clone; equal when the same (the identity equal to itself).
 type	visual_transformation	TransformedText	What is shown of a text and how the two map (Compose's TransformedText): equal when both texts and mappings are.
 type	visual_transformation	VisualTransformation	How a value-based field shows its text (Compose's VisualTransformation, a `fun interface`): none (`VisualTransformation.None`), a password's mask (`PasswordVisualTransformation`), or the app's own — a closure (`VisualTransformation`, Kotlin's `VisualTransformation { text -> … }`) or an implementation of `FilterText` (`VisualTransformation.of`). Cheap to clone; equal as Compose's are: none to none, a password's by its mask, the app's when the same.
 type	word_boundary	WordIterator	Walks `text`'s word boundaries (Compose's WordIterator, after Android's): ICU's boundaries, those between two letters, digits or emoji left out but where hiragana meets katakana. Offsets are bytes; None where Java's BreakIterator says DONE.

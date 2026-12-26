@@ -17,6 +17,8 @@ pub struct Index {
     pub items: Vec<Item>,
     pub derefs: Vec<(&'static str, &'static str)>,
     pub types: Vec<(&'static str, &'static str)>,
+    /// (stage 20) The crate of each of [`Self::types`], by Kotlin's name: (Kotlin, crate).
+    pub type_crates: Vec<(&'static str, &'static str)>,
     pub generics: Vec<(&'static str, &'static [&'static str])>,
     pub twin_bounds: Vec<TwinBound>,
     pub fn_bounds:
@@ -434,7 +436,11 @@ impl Index {
                     });
                 }
                 Record::Deref { ty, target } => own.derefs.push((kept(ty), kept(target))),
-                Record::Type { kotlin, rust } => own.types.push((kept(kotlin), kept(rust))),
+                Record::Type { kotlin, rust } => {
+                    let kotlin = kept(kotlin);
+                    own.types.push((kotlin, kept(rust)));
+                    own.type_crates.push((kotlin, krate));
+                }
                 Record::Generics { ty, params } => own.generics.push((kept(ty), kept_list(params))),
                 Record::Twin { module, owner, rust, param, suspending, crossinline } => {
                     own.twin_bounds.push(TwinBound {
@@ -472,6 +478,20 @@ impl Index {
                 Record::Copy(name) => own.copy.push(kept(name)),
                 Record::Module { name, module } => own.modules.push((kept(name), krate, kept(module))),
                 Record::KotlinPackage { package, module } => declared.push((line, kept(package), kept(module))),
+                // ((stage 20, format 1.2) a public field: a property read and written as the field)
+                Record::Field { kotlin, rust, module, owner, ty } => own.items.push(Item {
+                    kotlin: kept(kotlin),
+                    rust: kept(rust),
+                    kind: Kind::Property,
+                    krate,
+                    module: kept(module),
+                    owner: kept(owner),
+                    via: "",
+                    receiver: Receiver::Ref,
+                    params: &[],
+                    ret: kept(ty),
+                    flags: flags::FIELD,
+                }),
             }
         }
         flush(&mut pending, &mut own.items);
@@ -517,6 +537,7 @@ impl Index {
         self.items.extend(other.items);
         self.derefs.extend(other.derefs);
         self.types.extend(other.types);
+        self.type_crates.extend(other.type_crates);
         self.generics.extend(other.generics);
         self.twin_bounds.extend(other.twin_bounds);
         self.fn_bounds.extend(other.fn_bounds);
@@ -579,6 +600,7 @@ impl Index {
         }
         set(&mut self.derefs);
         set(&mut self.types);
+        set(&mut self.type_crates);
         set(&mut self.generics);
         set(&mut self.aliases);
         set(&mut self.param_bounds);

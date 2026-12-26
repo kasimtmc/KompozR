@@ -65,8 +65,11 @@ impl Shape {
             .iter()
             .map(|p| {
                 let name = if p.kotlin.chars().all(|c| c.is_ascii_digit()) { "" } else { p.kotlin };
-                let arg =
-                    Arg { name: name.to_string(), ty: signature::param_type(p, this), lambda: p.lambda.is_some() };
+                let arg = Arg {
+                    name: name.to_string(),
+                    ty: signature::param_type_in(p, this, i.krate),
+                    lambda: p.lambda.is_some(),
+                };
                 (arg, p.default == index::Default::None && !p.vararg)
             })
             .collect();

@@ -9,17 +9,21 @@ doc	overlay	TextSource	Dynamic	The text at each frame's presentation time (µs);
 doc	geometry	Presentation	LAYOUT_SCALE_TO_FIT	Media3's `Presentation.LAYOUT_SCALE_TO_FIT`.
 doc	geometry	Presentation	LAYOUT_SCALE_TO_FIT_WITH_CROP	Media3's `Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP`.
 doc	geometry	Presentation	LAYOUT_STRETCH_TO_FIT	Media3's `Presentation.LAYOUT_STRETCH_TO_FIT`.
+doc	geometry	MatrixTransformation	new	The frame's size kept, `matrix` at each time.
 doc	geometry	Presentation	create_for_aspect_ratio	The frame made `aspectRatio` (width / height) wide, fitted by `layout`, as big as it was otherwise.
 doc	geometry	Presentation	create_for_height	The frame `height` px high, its width in proportion.
 doc	geometry	Presentation	create_for_short_side	The frame's shorter side `shortSide` px, the other in proportion.
 doc	geometry	Presentation	create_for_width_and_height	The frame `width` × `height` px, fitted by `layout`.
 doc	color	RgbFilter	create_grayscale_filter	Each pixel its BT.709 luma.
 doc	color	RgbFilter	create_inverted_filter	Each value 1 − itself.
+doc	color	RgbMatrix	new	A matrix of an app's own (column-major).
 doc	geometry	PresentationLayout	ScaleToFit	All of the frame shown, black bars where it doesn't fill (Media3's `LAYOUT_SCALE_TO_FIT`).
 doc	geometry	PresentationLayout	ScaleToFitWithCrop	Filling the size, what goes past it cut (`LAYOUT_SCALE_TO_FIT_WITH_CROP`).
 doc	color	SingleColorLut	create_from_cube	From a cube of ARGB colours indexed `[red][green][blue]` (as Media3 takes it), each side as long.
 doc	geometry	PresentationLayout	StretchToFit	Stretched to the size (`LAYOUT_STRETCH_TO_FIT`).
 doc	overlay		TEXT_SIZE_PIXELS	The default size of overlay text (Media3's `TextOverlay.TEXT_SIZE_PIXELS`).
+doc	overlay	StaticOverlaySettings	alpha_scale	Multiplies the overlay's alpha (0..1).
+doc	overlay	StaticOverlaySettings	background_frame_anchor	The point of the frame the overlay's anchor goes on (normalized device coordinates: −1..1, y up; 0, 0 its centre).
 doc	color		bake_look	`steps` composed into one look (none: no step, and `hdr` keeps HDR — nothing to do), with what it does with HDR.
 doc	geometry	Affine	bounds	The bounds of a `w` × `h` rectangle from 0, 0 mapped: left, top, right, bottom.
 doc		Effect	color	The colour step it is, if it changes colours.
@@ -37,19 +41,21 @@ doc	geometry	Affine	invert	Its inverse (the identity for a transform that has no
 doc	geometry	FramePlan	is_axis_aligned	Whether every step only scales and moves (no turn, no cut past a later frame): the input drawn once into the output's frame, no clip but the output's.
 doc		VideoEffects	look	The colour effects as one look (none: none, and HDR kept).
 doc	color		look_size	The size of a look's table: 33³, or a LUT's own where it is finer (at most 65).
-doc	color	RgbMatrix	new	A matrix of an app's own (column-major).
-doc	geometry	MatrixTransformation	new	The frame's size kept, `matrix` at each time.
 doc	geometry	FramePlan	output_size	The output's size (px).
+doc	overlay	StaticOverlaySettings	overlay_frame_anchor	The overlay's point that goes there (its own normalized device coordinates).
 doc	geometry		pixels_to_ndc	The transform from a `w` × `h` frame's pixels (y down) to its normalized device coordinates (−1..1, y up), what Media3's matrices act on.
 doc	overlay	StaticOverlaySettings	placement	The transform from an overlay of `size` (px) to the frame's pixels (`frame`: its size).
 doc		VideoEffects	plan	The frame's geometry through the chain for an input `w` × `h` (px, as shown) at `tUs`.
 doc	color		rgb_to_hsl	RGB (0..1) to hue (0..1), saturation and lightness.
 doc	geometry	Affine	rotate	A turn by `degrees` counter-clockwise as seen (y down: the y axis points down the screen).
+doc	overlay	StaticOverlaySettings	rotation_degrees	Its turn, counter-clockwise, about its anchor.
+doc	overlay	StaticOverlaySettings	scale	The overlay's scale (1: its pixels the frame's).
 doc	overlay	TextureOverlay	shows_at	Whether it shows at `presentationTimeUs`.
 doc		OverlayText	system	Over the system's fonts.
 doc	geometry	Affine	then	`self`, then `next`.
 doc	geometry	Affine	to_matrix	As Compose's 4×4 `Matrix` (a point a row times it).
 doc	geometry	FramePlan	transform	The whole transform from the input's pixels to the output's.
+doc	geometry	Presentation	width	None: the frame's own (kept in proportion with the other side where one is given).
 doc		OverlayText	with	Over `resolver`'s fonts.
 doc	geometry	MatrixTransformation	with_size	The frame `configure` says (from the size it is given), `matrix` at each time.
 doc	overlay	TextOverlay	with_style	The same in `style` (colour, size, font, weight, shadow, background…).

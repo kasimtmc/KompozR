@@ -16,7 +16,10 @@
 //! writing run) hold the guide to what its design asks (Q6): every example is quoted by an English page and a Turkish
 //! one, every Kotlin example has its Rust twin (the same part and name) and the other way round, and every example
 //! file is read by one of the crate's tests or programs (`kompoz_file!("kr/…")`, `#[path = "../rs/…"]`), so none
-//! is quoted without being compiled.
+//! is quoted without being compiled. Nor does an example use a deprecated API: CI builds the crate with warnings
+//! denied, and `--check` refuses what would let a deprecated use through (`allow(deprecated)` or
+//! `expect(deprecated)` in its Rust, `@Suppress("DEPRECATION")` in its Kotlin), so what the guide shows builds
+//! warning-free in an app that denies warnings too.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -52,6 +55,7 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
         }
     }
     problems.extend(coverage(&examples_dir, &quoted)?);
+    problems.extend(deprecation_allowances(&examples_dir)?);
     if check {
         if problems.is_empty() {
             println!("docs: every quoted example is the same as its file");
@@ -206,6 +210,40 @@ fn coverage(examples_dir: &Path, quoted: &BTreeMap<String, BTreeSet<&'static str
     Ok(problems)
 }
 
+/// What would let a deprecated API's use through in the examples' crate (its examples, tests, programs and library):
+/// a lint allowance of `deprecated` in Rust, a suppression of `DEPRECATION` in Kotlin's syntax.
+fn deprecation_allowances(examples_dir: &Path) -> Result<Vec<String>, String> {
+    let mut files = Vec::new();
+    for top in ["kr", "rs", "examples", "tests", "src"] {
+        if examples_dir.join(top).is_dir() {
+            collect(&examples_dir.join(top), top, &mut files)?;
+        }
+    }
+    let mut problems = Vec::new();
+    for file in files {
+        let text = fs::read_to_string(examples_dir.join(&file)).map_err(|e| format!("{file}: {e}"))?;
+        for (n, line) in text.lines().enumerate() {
+            let compact: String = line.chars().filter(|c| !c.is_whitespace()).collect();
+            let allows = ["allow(", "expect("].iter().any(|lint| {
+                compact.match_indices(lint).any(|(at, _)| {
+                    let args = &compact[at + lint.len()..];
+                    args[..args.find(')').unwrap_or(args.len())].split(',').any(|a| a == "deprecated")
+                })
+            });
+            if allows
+                || (file.ends_with(".kr") && compact.contains("@Suppress(") && compact.contains("\"DEPRECATION\""))
+            {
+                problems.push(format!(
+                    "{file}:{}: lets a deprecated API's use through: the guide's examples use none (CI builds them \
+                     with warnings denied)",
+                    n + 1
+                ));
+            }
+        }
+    }
+    Ok(problems)
+}
+
 /// The files under `dir`, as paths from the examples' crate (`prefix/…`), sorted.
 fn collect(dir: &Path, prefix: &str, out: &mut Vec<String>) -> Result<(), String> {
     let mut entries: Vec<PathBuf> = fs::read_dir(dir)
@@ -255,6 +293,24 @@ mod tests {
         assert!(fill("<!-- example: kr/a/b.kr -->\ntext\n", &dir).unwrap_err().contains("```kotlin"));
         assert!(fill("<!-- example: kr/a/b.kr -->\n```kotlin\nx\n", &dir).unwrap_err().contains("no end"));
         assert!(fill("<!-- example: kr/a/b.txt -->\n```\n```\n", &dir).is_err());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn a_deprecated_use_is_not_let_through() {
+        let dir = dir("deprecated");
+        assert!(deprecation_allowances(&dir).unwrap().is_empty());
+        fs::create_dir_all(dir.join("rs/a")).unwrap();
+        fs::write(dir.join("rs/a/b.rs"), "#![allow(non_snake_case)]\n#[allow(dead_code, deprecated)]\nfn b() {}\n")
+            .unwrap();
+        fs::write(dir.join("kr/a/c.kr"), "@Suppress(\"DEPRECATION\")\nfun C() {}\n").unwrap();
+        fs::create_dir_all(dir.join("tests")).unwrap();
+        fs::write(dir.join("tests/t.rs"), "#![expect(deprecated)]\n// allow(deprecated_safe) isn't it\n").unwrap();
+        let problems = deprecation_allowances(&dir).unwrap();
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems[0].starts_with("kr/a/c.kr:1: "));
+        assert!(problems[1].starts_with("rs/a/b.rs:2: "));
+        assert!(problems[2].starts_with("tests/t.rs:1: "));
         let _ = fs::remove_dir_all(dir);
     }
 }

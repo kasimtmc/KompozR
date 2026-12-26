@@ -44,16 +44,21 @@ doc	linux		is_shown	Whether a mount is one a file manager shows.
 doc	windows		kind_of	What a drive is: its kind and whether it can be taken out, from its type and the bus its disk is on (none: not asked).
 doc			listen_storage_volumes	`listener` told the volumes' changes, from the platform's thread, until what this returns is dropped.
 param	listener	told the volumes' changes, from the platform's thread, until what this returns is dropped
+doc	linux	DeviceInfo	mmc	Its disk is an MMC/SD card.
+doc	linux	DeviceInfo	optical	Its disk is an optical drive (`sr*`).
 doc	linux		parse_mountinfo	The mounts of a `mountinfo` file, in its order (lines it can't read left out).
 doc		StorageManager	primary_storage_volume	The primary volume (Android's `getPrimaryStorageVolume()`).
 doc			remember_storage_volumes	The volumes as a state, read again as they are mounted and unmounted (and their sizes with them), while the caller is composed.
 sample	RememberStorageVolumesSample	val volumes by rememberStorageVolumes()\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    for (volume in volumes) {\n        val usedFraction = if (volume.totalBytes > 0) 1f - volume.freeBytes.toFloat() / volume.totalBytes else 0f\n        Text(volume.description + if (volume.isRemovable) " (removable)" else "")\n        LinearProgressIndicator(progress = { usedFraction }, modifier = Modifier.fillMaxWidth())\n    }\n}
+doc	linux	DeviceInfo	removable	Its disk says it is removable (`/sys/block/<disk>/removable`).
+doc	linux	Mount	root	The folder of its file system that is mounted (`/` but for a bind mount of a folder).
 doc		FakeStorageVolumes	set	The volumes now: the watch told.
 doc			set_storage_volumes_backend	The platform's storage volumes (set as it starts; a test's).
 doc		StorageManager	storage_volume_of	The volume that holds `path` (Android's `getStorageVolume(File)`): the one whose directory is the longest that contains it.
 doc		StorageManager	storage_volumes	The volumes now, the primary first (Android's `getStorageVolumes()`): their sizes read as they are now.
 doc			storage_volumes_backend	The platform's storage volumes, if it has them.
 doc		StorageVolume	total_bytes	How big it is, bytes (0: not known, where it can't be read).
+doc	linux	DeviceInfo	usb	Its disk is on a USB bus.
 doc		StorageVolume	used_bytes	How much of it is used, bytes.
 doc		StorageVolume	uuid	Its file system's UUID (Android's `getUuid()`: none for the primary storage; a desktop's volume serial, its GUID path on Windows).
 doc		StorageVolumeChange	volume	The volume it is about.

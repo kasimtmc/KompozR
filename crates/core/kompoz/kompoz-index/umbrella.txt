@@ -116,12 +116,12 @@ pick	Posture	kompoz_material3_adaptive
 pick	Presentation	kompoz_media_effect
 pick	PreviewParameterProvider	kompoz_ui
 pick	RepeatMode	kompoz_animation
+pick	Segment	kompoz_animation
 pick	SelectionMode	kompoz_jewel
 pick	SemanticsProperties	kompoz_material3_adaptive
 pick	ShadowScope	kompoz_foundation
 pick	Surface	kompoz_material3
 pick	TextGranularity	kompoz_text
-pick	Transition	kompoz_animation
 pick	Window	kompoz_ui
 catalog	A	kompoz_graphics
 catalog	AAC_FREQUENCIES	kompoz_media_engine
@@ -2273,6 +2273,7 @@ catalog	HorizontalFloatingToolbar	kompoz_material3
 catalog	HorizontalLegend	kompoz_vico
 catalog	HorizontalLine	kompoz_vico
 catalog	HorizontalMultiBrowseCarousel	kompoz_material3
+catalog	HorizontalOrVertical	kompoz_foundation
 catalog	HorizontalPager	kompoz_foundation
 catalog	HorizontalRule	kompoz_material_icons_extended
 catalog	HorizontalRuler	kompoz_ui
@@ -2449,7 +2450,6 @@ catalog	InterceptedKeyInputNode	kompoz_ui
 catalog	Interests	kompoz_material_icons_extended
 catalog	InterpreterMode	kompoz_material_icons_extended
 catalog	InterruptionMode	kompoz_media_engine
-catalog	Interval	kompoz_foundation
 catalog	Interval	kompoz_graphics
 catalog	IntervalList	kompoz_foundation
 catalog	IntervalTree	kompoz_graphics
@@ -2535,7 +2535,6 @@ catalog	KeyboardDoubleArrowLeft	kompoz_material_icons_extended
 catalog	KeyboardDoubleArrowRight	kompoz_material_icons_extended
 catalog	KeyboardDoubleArrowUp	kompoz_material_icons_extended
 catalog	KeyboardHide	kompoz_material_icons_extended
-catalog	KeyboardKind	kompoz_ui
 catalog	KeyboardModifiersTest	kompoz_foundation
 catalog	KeyboardOptionKey	kompoz_material_icons_extended
 catalog	KeyboardOptions	kompoz_foundation
@@ -3875,7 +3874,6 @@ catalog	PointerInputScopeMatchedDrags	kompoz_foundation
 catalog	PointerKeyboardModifiers	kompoz_ui
 catalog	PointerKind	kompoz_webview
 catalog	PointerMatcher	kompoz_foundation
-catalog	PointerPrecision	kompoz_ui
 catalog	PointerType	kompoz_ui
 catalog	Policy	kompoz_material_icons_extended
 catalog	Poll	kompoz_material_icons_extended
@@ -3896,7 +3894,6 @@ catalog	PositionScope	kompoz_foundation
 catalog	Positional	kompoz_runtime
 catalog	PostAdd	kompoz_material_icons_extended
 catalog	Posture	kompoz_material3_adaptive
-catalog	Posture	kompoz_ui
 catalog	PostureHingeBounds	kompoz_material3_adaptive
 catalog	Power	kompoz_material_icons_extended
 catalog	PowerInput	kompoz_material_icons_extended
@@ -4041,7 +4038,6 @@ catalog	RailwayAlert	kompoz_material_icons_extended
 catalog	RamenDining	kompoz_material_icons_extended
 catalog	RampLeft	kompoz_material_icons_extended
 catalog	RampRight	kompoz_material_icons_extended
-catalog	Range	kompoz_text
 catalog	RangeSlider	kompoz_material3
 catalog	RangeSliderState	kompoz_material3
 catalog	RateReview	kompoz_material_icons_extended
@@ -5341,7 +5337,6 @@ catalog	TransformerBuilder	kompoz_media_transformer
 catalog	Transgender	kompoz_material_icons_extended
 catalog	TransitEnterexit	kompoz_material_icons_extended
 catalog	Transition	kompoz_animation
-catalog	Transition	kompoz_media_engine
 catalog	TransitionState	kompoz_animation
 catalog	Translate	kompoz_material_icons_extended
 catalog	TranslationScope	kompoz_foundation
@@ -5583,7 +5578,6 @@ catalog	ViewStream	kompoz_material_icons_extended
 catalog	ViewTimeline	kompoz_material_icons_extended
 catalog	ViewWeek	kompoz_material_icons_extended
 catalog	ViewingConditions	kompoz_graphics
-catalog	ViewingDistance	kompoz_ui
 catalog	Vignette	kompoz_material_icons_extended
 catalog	Villa	kompoz_material_icons_extended
 catalog	Visibility	kompoz_material_icons_extended

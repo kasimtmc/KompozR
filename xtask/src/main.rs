@@ -40,8 +40,8 @@
 //! cargo xtask tool install | test [cargo test's arguments]
 //!                                the pinned kompoz tool installed, or its tests run on this checkout (tool.rs)
 //! cargo xtask docs [--check]    the guide's pages and the READMEs: their quoted examples written from the files
-//!                                CI compiles (docs/guide/examples), each example's Kotlin and Rust twins and its
-//!                                pages in both languages checked (docs.rs)
+//!                                CI compiles (docs/guide/examples), each example's Kotlin and Rust twins, its
+//!                                pages in both languages and its use of no deprecated API checked (docs.rs)
 //! cargo xtask features [--check] [--list] [--chunk K/N]
 //!                                the umbrella's features: the manifests' rules (`--check`), then the matrix — the
 //!                                core, each feature alone, the key combinations, `full`, the examples, a missing

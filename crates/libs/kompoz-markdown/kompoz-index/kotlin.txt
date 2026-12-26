@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_markdown's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_markdown
@@ -34,34 +34,57 @@ item	Strong	Strong	Variant	parser	InlineKind		None	InlineKind	REACHABLE
 item	Table	Table	Variant	parser	BlockKind		None	BlockKind	REACHABLE
 item	Text	Text	Variant	parser	InlineKind		None	InlineKind	REACHABLE
 item	ThematicBreak	ThematicBreak	Variant	parser	BlockKind		None	BlockKind	REACHABLE
+field	aligns	aligns	parser	Block	Vec<TableAlign>
 item	alt	alt	Property	model	MarkdownComponentModel		Ref	String	
 item	block	block	Property	model	MarkdownPadding		Ref	Dp	
+field	blockQuote	block_quote	model	MarkdownComponents	Option<MarkdownComponent>
 item	blockQuote	block_quote	Property	model	MarkdownPadding		Ref	PaddingValues	
 item	blockQuoteText	block_quote_text	Property	model	MarkdownPadding		Ref	Dp	
 item	buildMarkdownAnnotatedString	build_markdown_annotated_string	Function	markdown			None	AnnotatedString	KOMPOZABLE
 param	inlines	inlines	&[Inline]	none		0
 item	bullet	bullet	Property	model	MarkdownTypography		Ref	TextStyle	
+field	checkbox	checkbox	model	MarkdownComponents	Option<MarkdownComponent>
+field	checked	checked	parser	Block	Option<bool>
+field	children	children	parser	Block	Vec<Block>
+field	children	children	parser	Inline	Vec<Inline>
 item	code	code	Property	model	MarkdownTypography		Ref	TextStyle	
 item	codeBackground	code_background	Property	model	MarkdownColors		Ref	Color	
+field	codeBlock	code_block	model	MarkdownComponents	Option<MarkdownComponent>
 item	codeBlock	code_block	Property	model	MarkdownPadding		Ref	PaddingValues	
+field	codeFence	code_fence	model	MarkdownComponents	Option<MarkdownComponent>
 item	codeText	code_text	Property	model	MarkdownColors		Ref	Color	
 item	content	content	Property	model	MarkdownComponentModel		Ref	String	
 item	dividerColor	divider_color	Property	model	MarkdownColors		Ref	Color	
+field	fenced	fenced	parser	Block	bool
 item	h1	h1	Property	model	MarkdownTypography		Ref	TextStyle	
 item	h2	h2	Property	model	MarkdownTypography		Ref	TextStyle	
 item	h3	h3	Property	model	MarkdownTypography		Ref	TextStyle	
 item	h4	h4	Property	model	MarkdownTypography		Ref	TextStyle	
 item	h5	h5	Property	model	MarkdownTypography		Ref	TextStyle	
 item	h6	h6	Property	model	MarkdownTypography		Ref	TextStyle	
+field	heading1	heading1	model	MarkdownComponents	Option<MarkdownComponent>
+field	heading2	heading2	model	MarkdownComponents	Option<MarkdownComponent>
+field	heading3	heading3	model	MarkdownComponents	Option<MarkdownComponent>
+field	heading4	heading4	model	MarkdownComponents	Option<MarkdownComponent>
+field	heading5	heading5	model	MarkdownComponents	Option<MarkdownComponent>
+field	heading6	heading6	model	MarkdownComponents	Option<MarkdownComponent>
+field	horizontalRule	horizontal_rule	model	MarkdownComponents	Option<MarkdownComponent>
+field	image	image	model	MarkdownComponents	Option<MarkdownComponent>
+field	info	info	parser	Block	String
 item	inlineCode	inline_code	Property	model	MarkdownTypography		Ref	TextStyle	
 item	inlineCodeBackground	inline_code_background	Property	model	MarkdownColors		Ref	Color	
 item	inlineCodeText	inline_code_text	Property	model	MarkdownColors		Ref	Color	
+field	inlines	inlines	parser	Block	Vec<Inline>
+field	kind	kind	parser	Block	BlockKind
+field	kind	kind	parser	Inline	InlineKind
+field	level	level	parser	Block	i32
 item	linkText	link_text	Property	model	MarkdownColors		Ref	Color	
 item	list	list	Property	model	MarkdownPadding		Ref	Dp	
 item	list	list	Property	model	MarkdownTypography		Ref	TextStyle	
 item	listIndent	list_indent	Property	model	MarkdownPadding		Ref	Dp	
 item	listItemBottom	list_item_bottom	Property	model	MarkdownPadding		Ref	Dp	
 item	listItemTop	list_item_top	Property	model	MarkdownPadding		Ref	Dp	
+field	literal	literal	parser	Block	String
 item	markdownColor	markdown_color	Function	model			None	MarkdownColors	KOMPOZABLE|NAMED
 param	text	text	Color	rust	Color::Unspecified	0
 param	code_text	codeText	Color	rust	Color::Unspecified	0
@@ -115,8 +138,12 @@ param	bullet	bullet	Option<TextStyle>	rust	None	0
 param	list	list	Option<TextStyle>	rust	None	0
 param	text_link	textLink	Option<TextLinkStyles>	rust	None	0
 param	table	table	Option<TextStyle>	rust	None	0
+field	marker	marker	parser	Block	char
 item	node	node	Property	model	MarkdownComponentModel		Ref	Block	
 item	ordered	ordered	Property	model	MarkdownTypography		Ref	TextStyle	
+field	ordered	ordered	parser	Block	bool
+field	orderedList	ordered_list	model	MarkdownComponents	Option<MarkdownComponent>
+field	paragraph	paragraph	model	MarkdownComponents	Option<MarkdownComponent>
 item	paragraph	paragraph	Property	model	MarkdownTypography		Ref	TextStyle	
 item	parse	parse	Function	parser			None	Vec<Block>	REACHABLE
 param	markdown	markdown	&str	none		0
@@ -125,16 +152,24 @@ param	text	text	&str	none		0
 item	plainText	plain_text	Function	parser			None	String	REACHABLE
 param	inlines	inlines	&[Inline]	none		0
 item	quote	quote	Property	model	MarkdownTypography		Ref	TextStyle	
+field	rows	rows	parser	Block	Vec<Vec<Vec<Inline>>>
+field	start	start	parser	Block	i32
+field	table	table	model	MarkdownComponents	Option<MarkdownComponent>
 item	table	table	Property	model	MarkdownTypography		Ref	TextStyle	
 item	tableBackground	table_background	Property	model	MarkdownColors		Ref	Color	
 item	tableText	table_text	Property	model	MarkdownColors		Ref	Color	
 item	text	text	Property	model	MarkdownColors		Ref	Color	
 item	text	text	Property	model	MarkdownTypography		Ref	TextStyle	
+field	text	text	parser	Inline	String
 item	text	text	Function	parser	Inline		None	Inline	REACHABLE
 param	text	text	impl Into<String>	none		0
 item	textLink	text_link	Property	model	MarkdownTypography		Ref	TextLinkStyles	
+field	tight	tight	parser	Block	bool
+field	title	title	parser	Inline	String
 item	typography	typography	Property	model	MarkdownComponentModel		Ref	MarkdownTypography	
+field	unorderedList	unordered_list	model	MarkdownComponents	Option<MarkdownComponent>
 item	url	url	Property	model	MarkdownComponentModel		Ref	String	
+field	url	url	parser	Inline	String
 alias	MarkdownComponent	Rc<dyn Fn(&MarkdownComponentModel)>
 copy	BlockKind
 copy	InlineKind

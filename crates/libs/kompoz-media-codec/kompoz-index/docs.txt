@@ -10,7 +10,9 @@ doc	sound	SoundCodec	Mpeg	MPEG-1, -2 and -2.5 audio, Layers I, II and III (the l
 doc	sound	PcmFormat	MuLaw	G.711 µ-law.
 doc	registry	CodecLibrary	NONE	A library of no codec: what a library's fields default to (`..CodecLibrary.NONE`).
 doc	registry		add	Adds a codec library explicitly (a crate's `KOMPOZ_CODECS`): where the program has no linked section (a static library handed to another linker, a target with none of the object formats), or a test's. One of a name already there is left out. Any thread.
+doc	video	StreamLayout	bit_depth	8, 10 or 12.
 doc	sound	PcmFormat	bytes	The bytes one sample takes.
+doc	video	StreamLayout	chroma_shift	Chroma's subsampling, log2 across and down: (1, 1) 4:2:0, (1, 0) 4:2:2, (0, 1) 4:4:0, (0, 0) 4:4:4.
 doc	sound		conceal	A lost packet of `frames` sample frames, concealed into `out` (Opus's); none: the engine gives silence.
 doc	sound		decode	One packet (or, of a decoder of a stream's bytes, a piece of them): its samples appended to `out`; the number of sample frames.
 doc	video		decode	Decodes a coded frame shown at `ptsUs`; the frames it gives (none, one; a decoder on threads gives them a few frames later, each with its own coded frame's time) appended to `out`.
@@ -27,21 +29,32 @@ doc	sound		length	The next packet's length in samples (none: unknown). Packets a
 doc	registry		libraries	The program's codec libraries: those linked (sorted by name: the linker's order is no order), then those added; one of each name, the first. Any thread.
 doc	sound	SoundCodec	mime	Its MIME type as Android and Media3 name it.
 doc	video	VideoCodec	mime	Its MIME type as Android and Media3 name it.
+doc	video	StreamLayout	monochrome	Luma alone.
+doc	registry	CodecLibrary	name	Its name (`"vpx"`): one library of a name is kept, the first.
 doc	video	VideoCodec	of_fourcc	The codec of an MP4 sample entry or an IVF / Media Foundation FourCC.
 doc	sound	SoundCodec	of_matroska	The codec of a Matroska `CodecID` (PCM's format from the track's bit depth).
 doc	video	VideoCodec	of_matroska	The codec of a Matroska `CodecID`.
 doc	sound	SoundCodec	of_mime	The codec of an Android / Media3 MIME type (GStreamer's caps names too); PCM as 16-bit little-endian.
 doc	video	VideoCodec	of_mime	The codec of an Android / Media3 MIME type (as `codecMime` names them; GStreamer's caps names too).
 doc	registry		packet_lengths	A sound stream's packet lengths (`CodecLibrary.packetLengths`'s), by a library of its codec.
+doc	registry	CodecLibrary	packet_lengths	Its packets' lengths for a stream of `config` where a container doesn't time each (Ogg's).
 doc	sound	SoundCodec	preroll_us	How long before a seek's target decoding starts so the samples at the target are whole (Opus's 80 ms pre-roll, RFC 7845; MPEG audio's bit reservoir reaches a few frames back; Vorbis's first packet only overlaps).
+doc	video	DecodedFrame	pts_us	When it is shown, in microseconds of the media's time (the coded frame's).
 doc	sound		reset	Everything between packets forgotten (after a seek).
 doc	video		reset	Forgets the stream so far (a seek): the next coded frame given is a key frame.
+doc	video	StreamLayout	rgb	G, B, R planes (VP9's sRGB colour space, AV1's identity matrix), not Y'CbCr.
+doc	registry	CodecLibrary	sound	Whether it decodes a sound codec.
 doc	registry		sound_decoder	A decoder of a sound stream (`CodecLibrary.soundDecoder`'s) by the first library of its codec.
+doc	registry	CodecLibrary	sound_decoder	A decoder of a sound stream of one of its codecs: `config` its configuration (Opus: `OpusHead`; Vorbis: its three headers Xiph-laced; FLAC: `fLaC` and its metadata blocks; MPEG audio: nothing), `rate` and `channels` as the container says.
 doc	registry		sound_stream	A decoder of a sound stream's bytes as they come (`CodecLibrary.soundStream`'s); none where its codec's library has none (or no library has its codec).
+doc	registry	CodecLibrary	sound_stream	A decoder of a sound stream's bytes as a platform hands them over, not one frame a packet (Windows' FLAC and MP3 sources); none for a codec whose packets are always framed (its `soundDecoder` serves).
 doc	registry		stream_headers	A video stream's layout and colours from its headers, by a library of its codec (none: none reads them).
 doc	sound		takes_bytes	Whether its packets are a stream's bytes as a platform hands them over, not one frame each (a `CodecLibrary.soundStream`'s).
 doc	sound	PcmFormat	valid	Whether its fields can be a format's (1 to 4 bytes holding its bits; floats of 32 or 64 bits).
+doc	registry	CodecLibrary	video	The video codecs it decodes.
 doc	registry		video_decoder	A decoder of a video stream (`CodecLibrary.videoDecoder`'s) by the first library of its codec; an error where none is linked.
+doc	registry	CodecLibrary	video_decoder	A decoder of a video stream of one of its codecs: `config` what the container keeps for it (Matroska's `CodecPrivate`, MP4's `av1C`: AV1's configuration OBUs; Theora's three headers, Xiph-laced; nothing for VP8 and VP9), `hints` what the container says of the pictures (its frames are shown with them), `threads` how many it decodes on (0: chosen from the machine).
+doc	registry	CodecLibrary	video_headers	A stream's layout and colours as its headers say, without decoding (its configuration and first key frame): none where it doesn't read them.
 doc	xiph		xiph_lace	Packets put together with Xiph lacing (what `xiphUnlace` takes apart).
 doc	xiph		xiph_unlace	Xiph lacing (Matroska's Theora and Vorbis `CodecPrivate`): a count less one, the sizes of all but the last as runs of 255 and a rest, then the packets.
 type	registry	CodecLibrary	A codec library: its name, its codecs, and the functions making their decoders. A `static` of its crate's, registered by `codecLibrary` (or `add`); the fields a library has nothing for are `CodecLibrary.NONE`'s.

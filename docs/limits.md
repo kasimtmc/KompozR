@@ -388,6 +388,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     `i128` and `u128` have no Kotlin type: such a value keeps Rust's, and doesn't mix with `Int` and `Long` in
     arithmetic.
   - A member property's `saved { }` key is the class's simple name and the property's.
+  - (stage 20) A public field of an API struct is read as Kotlin's property, a copy of its value; it isn't
+    written (`action.enabled = false` is an error saying to make a new value): the struct is a Rust value, where
+    Kotlin would share one object.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
 
@@ -1085,7 +1088,10 @@ patterns' translation to each platform's form is tested, how they feel is not.
 Heard through PulseAudio's null sink and each CI runner's output (the Windows and macOS runners may have none: the test
 says so and skips), and on real devices on 2026-12-25: a phone (the device test, and a tone heard clean through
 AAudio), a Linux laptop's speaker (a tone heard clean through PipeWire's pulse server) and a Windows 11 PC (the same
-tone through WASAPI); never on an Android emulator's sound.
+tone through WASAPI). (stage 20) On an Android emulator, by CI's emulator job (`cargo xtask android audio-check`):
+the device test on AAudio (its callback pulling the frames at the device's pace), the emulator's sound card
+captured to a WAV file on the host and the test's 440 Hz tone found in it — checked locally on an API 36 emulator;
+CI's (API 34) runs it with the emulator job.
 
 - Only `MODE_STREAM`: `MODE_STATIC` (a whole sound loaded once), `ByteBuffer` writes, markers, periodic positions,
   loop points and `setPlaybackRate` are not there. Encodings other than linear PCM (AC-3, Opus, …) are refused.
@@ -1153,7 +1159,11 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   line.
 - On X11 the later launch's startup id is set on the window and its `_TIME` is the request's; window managers that
   ignore `_NET_ACTIVE_WINDOW` from applications won't raise it.
-- Not on the web (each tab is its own app) nor headless (each run its own).
+- Not on the web (each tab is its own app). Headless each run is its own unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE`
+  names a group: the headless runs of that group then find each other (their claim is `<app id>.headless.<group>`,
+  on each system's own way), never the app running on the display nor another group's runs. The app's renderer
+  starts even with no window, so the handover's test needs a GPU device: CI runs it on Windows and macOS; Linux's
+  test job has none (skipped there), and it ran on a Linux desktop.
 
 ## Notifications and long jobs
 
@@ -1315,7 +1325,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   local file through KompozR's `KompozFileProvider` (a `content://` URI granted to the app that opens it).
 - Full screen from content: a desktop window and the web (the Fullscreen API: from a press, as the browser asks;
   a page leaves it by Esc itself); on Android the system bars hidden (swiped back in for a moment). The phone and
-  Windows were not tried by hand.
+  Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
+  (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
+  key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
 
 ## Tools and editors
 
@@ -1341,7 +1353,10 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   import).
 - kompoz-lsp: (stage 20) hovers and completion show an item's documentation translated from its Rust docs by rule:
   a parameter is listed alone only where the docs give it a sentence of its own (466 parameters of KompozR's), the
-  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead);
+  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead:
+  a resolved call's overload's own, each marked with its overload where the name has several, found by translating
+  the sample under a wildcard import of the item's package, not its file's imports — a sample whose call that leaves
+  unresolved is shown for every overload);
   a default Kotlin shows other than the Rust one's translation comes from the item's `Kotlin:` doc line (882
   parameters, the foundation's lazy lists, grids and pagers among them), the others are the Rust defaults
   translated. Signature help opened after a call's completion runs in VS Code and, as Parameter Info, in RustRover

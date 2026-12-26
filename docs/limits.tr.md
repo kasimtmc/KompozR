@@ -414,6 +414,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
     (hiçbir değer kırpılmaz). `i128` ve `u128`'in Kotlin türü yoktur: böyle bir değer Rust'ın türünü korur ve
     aritmetikte `Int` ve `Long` ile karışmaz.
   - Bir üye özelliğin `saved { }` anahtarı, sınıfın yalın adı ile özelliğin adıdır.
+  - (aşama 20) Arayüzün bir yapısının açık bir alanı Kotlin'in özelliği olarak, değerinin bir kopyası olarak okunur;
+    ona yazılmaz (`action.enabled = false`, değerle yeni bir tane yapmayı söyleyen bir hatadır): yapı bir Rust
+    değeridir, Kotlin ise tek bir nesneyi paylaşırdı.
   - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
     kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
     kopyasını görür.
@@ -1140,7 +1143,10 @@ yerlerde desenlerin her platformun biçimine çevrilmesi sınanıyor, nasıl his
 PulseAudio'nun boş çıkışında ve sürekli tümleştirme makinelerinin çıkışlarında duyuldu (Windows ve macOS makinelerinde
 çıkış olmayabilir: sınama bunu söyler ve geçer); 2026-12-25'te gerçek aygıtlarda da denendi: bir telefon (aygıt
 sınaması ve AAudio'dan temiz duyulan bir ton), bir Linux dizüstünün hoparlörü (PipeWire'ın pulse sunucusundan temiz
-duyulan bir ton) ve bir Windows 11 bilgisayar (aynı ton, WASAPI'den); Android öykünücüsünün sesinde hiç denenmedi.
+duyulan bir ton) ve bir Windows 11 bilgisayar (aynı ton, WASAPI'den). (aşama 20) Bir Android öykünücüsünde, sürekli
+tümleştirmenin öykünücü işinde (`cargo xtask android audio-check`): aygıt sınaması AAudio'da (geri çağrısı kareleri
+aygıtın hızında çeker), öykünücünün ses kartı makinede bir WAV dosyasına kaydedilir ve sınamanın 440 Hz'lik tonu onda
+bulunur — yerelde API 36 öykünücüsünde denendi; sürekli tümleştirmenin (API 34) öykünücü işi onu çalıştırır.
 
 - Yalnızca `MODE_STREAM` vardır: `MODE_STATIC` (bir kez yüklenen bütün bir ses), `ByteBuffer` ile yazma, işaretler,
   dönemsel konumlar, döngü noktaları ve `setPlaybackRate` yoktur. Doğrusal PCM dışındaki kodlamalar (AC-3, Opus, …)
@@ -1212,7 +1218,12 @@ Android telefon).
   çalıştırır. Sonraki başlatma ilkinin onu işleyip işlemediğini bilemez: boru komut satırını alınca biter.
 - X11'de sonraki başlatmanın başlatma kimliği pencereye konur ve `_TIME`'ı isteğin zamanıdır; uygulamalardan gelen
   `_NET_ACTIVE_WINDOW`'u yok sayan pencere yöneticileri pencereyi öne getirmez.
-- Web'de yoktur (her sekme kendi uygulamasıdır), başsız da yoktur (her çalıştırma kendinindir).
+- Web'de yoktur (her sekme kendi uygulamasıdır). Başsız her çalıştırma kendinindir, `KOMPOZ_HEADLESS_SINGLE_INSTANCE` bir
+  grup adı vermedikçe: o zaman o grubun başsız çalıştırmaları birbirini bulur (sahiplendikleri ad
+  `<uygulama kimliği>.headless.<grup>`'tur, her sistemin kendi yoluyla), ekranda çalışan uygulamayı da başka bir
+  grubun çalıştırmalarını da hiç bulmaz. Uygulamanın çizicisi pencere olmasa da başlar; bu yüzden devrin testi bir GPU
+  aygıtı ister: sürekli tümleştirme onu Windows'ta ve macOS'ta çalıştırır; Linux'un test işinde aygıt yoktur (orada
+  atlanır), test bir Linux masaüstünde çalıştı.
 
 ## Bildirimler ve uzun işler
 
@@ -1384,7 +1395,9 @@ Android telefon).
   verilen bir `content://` adresi).
 - İçerikten tam ekran: masaüstü penceresi ve web (Fullscreen API: tarayıcının istediği gibi bir basıştan; sayfa
   Esc ile kendisi çıkar); Android'de sistem çubukları gizlenir (kaydırınca bir anlığına gelir). Telefon ve Windows
-  elle denenmedi.
+  elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,
+  varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
+  yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
 
 ## Araçlar ve düzenleyiciler
 
@@ -1412,8 +1425,11 @@ Android telefon).
   aktarım da gerekmez).
 - kompoz-lsp: (aşama 20) üzerine gelince çıkan bilgi ve tamamlama, bir öğenin belgesini Rust belgesinden kurala göre
   çevrilmiş olarak gösterir: bir parametre yalnızca belge ona kendine ait bir cümle ayırdığında ayrıca listelenir
-  (KompozR'ınkilerden 466 parametre), ötekiler açıklamanın metninde anlatılır; Rust'la yazılmış örnekler gösterilmez,
-  Kotlin'le de örnek gösterilmez; Kotlin'in gösterdiği, Rust varsayılanının çevirisinden başka bir varsayılan öğenin
+  (KompozR'ınkilerden 466 parametre), ötekiler açıklamanın metninde anlatılır; Rust'la yazılmış örnekler gösterilmez
+  (yerine her birleşenin, crate'inin `samples/` klasöründeki bir `.kr` dosyasında yazılmış örneği gösterilir:
+  çözülmüş bir çağrının kendi aşırı yüklemesininkiler, adın birkaç aşırı yüklemesi varsa her biri kendi aşırı
+  yüklemesiyle işaretli; örnek, dosyasının içe aktarmalarıyla değil öğenin paketinin joker içe aktarmasıyla
+  çevrilerek bulunur — çağrısı böyle çözülemeyen bir örnek her aşırı yükleme için gösterilir); Kotlin'in gösterdiği, Rust varsayılanının çevirisinden başka bir varsayılan öğenin
   `Kotlin:` belge satırından gelir (882 parametre, aralarında foundation'ın tembel listeleri, ızgaraları ve sayfa
   çeviricileri), ötekiler Rust varsayılanlarının çevirisidir. Bir çağrının tamamlanmasından sonra açılan imza yardımı
   VS Code'da, Parameter Info olarak da RustRover ve CLion'da çalışır (yalnızca birim testleri ve doğrulayıcıyla

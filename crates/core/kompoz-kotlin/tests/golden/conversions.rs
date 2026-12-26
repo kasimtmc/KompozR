@@ -4,7 +4,9 @@
 pub fn Conversions(
     log: impl ::core::ops::Fn(::std::string::String) + 'static,
     on_lines: impl ::core::ops::Fn(i32) + 'static,
-    # [default (:: std :: sync :: Arc :: new (RoundedCornerShape (4 . dp ())))] shape: ::std::sync::Arc<dyn Shape>,
+    # [default (:: std :: sync :: Arc :: new (rounded_corner_shape_of_size (4 . dp ())))] shape: ::std::sync::Arc<
+        dyn Shape,
+    >,
 ) {
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;

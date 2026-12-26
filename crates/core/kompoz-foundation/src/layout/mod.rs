@@ -45,7 +45,7 @@ mod window_insets_size;
 pub use alignment_line::AlignmentLinePaddingModifiers;
 pub use arrangement::{
     AbsoluteArrangement, Arrangement, ArrangementAlignment, ArrangementAxis, Horizontal, HorizontalArrangement,
-    HorizontalOrVerticalArrangement, SpacingAlignment, Vertical, VerticalArrangement,
+    HorizontalOrVertical, HorizontalOrVerticalArrangement, SpacingAlignment, Vertical, VerticalArrangement,
 };
 pub use aspect_ratio::AspectRatioModifiers;
 pub use box_::Box;

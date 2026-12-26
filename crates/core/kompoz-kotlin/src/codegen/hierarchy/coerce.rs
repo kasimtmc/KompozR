@@ -67,10 +67,11 @@ impl Gen<'_, '_> {
         {
             return self.user_class_rust(&f).is_some_and(|c| !c.is_dyn() && c.shape != Shape::Interface);
         }
-        let (Ty::Named(f, _), Ty::Named(t, _)) = (from.non_null(), to.non_null()) else { return false };
+        let (Ty::Named(f, fa), Ty::Named(t, _)) = (from.non_null(), to.non_null()) else { return false };
         // ((stage 18) an API class's value where an API interface it is is, Rust's conversion: `HslAdjustment` an
-        // `Effect`)
-        if self.api_converts(&f, &t) {
+        // `Effect`; (stage 20) not one of type arguments the place tells — `Arrangement.spacedBy(8.dp)`'s
+        // `HorizontalOrVerticalArrangement<A>`, a Row's or a Column's by where it goes —, only a value of the type itself)
+        if fa.is_empty() && self.api_converts(&f, &t) {
             return true;
         }
         // ((stage 14 FINAL-T) one class of other type arguments: by its variance; (stage 16 K4) an interface's

@@ -291,6 +291,14 @@ impl Gen<'_, '_> {
         let op = Ident { name: name.to_string(), loc, backticked: false };
         let args: Vec<ArgRef> =
             values.iter().map(|e| ArgRef { name: None, value: ArgValue::Expr(e), spread: false, loc: e.loc }).collect();
+        // ((stage 20) a receiver binding looser than `.` in parentheses: `(1 + 2).join(3)` of `1 + 2 join 3`)
+        let paren;
+        let receiver = if super::operators::binds_loosely(receiver) {
+            paren = Expr { kind: ExprKind::Paren(Box::new(receiver.clone())), loc: receiver.loc };
+            &paren
+        } else {
+            receiver
+        };
         let outer = self.callee_loc.replace(loc);
         let out = self.member_call(receiver, false, &op, &args, loc);
         self.callee_loc = outer;
@@ -822,13 +830,6 @@ impl Gen<'_, '_> {
             });
         }
         let ty = if is_pascal(&n.name) { Ty::named(&n.name) } else { Ty::Unknown };
-        // (WP5: sheets) A corner shape of four corners, `RoundedCornerShape(0.dp, 24.dp, 24.dp, 0.dp)`: its
-        // four-corner constructor (the function of its name takes one size for all four).
-        const CORNER_SHAPES: [&str; 4] =
-            ["RoundedCornerShape", "CutCornerShape", "AbsoluteRoundedCornerShape", "AbsoluteCutCornerShape"];
-        if CORNER_SHAPES.contains(&n.name.as_str()) && args.len() == 4 && args.iter().all(|a| a.name.is_none()) {
-            return Out::plain(quote_spanned!(span=> #name::new(#(#vals),*)), ty);
-        }
         Out::plain(quote_spanned!(span=> #name(#(#vals),*)), ty)
     }
 
@@ -1223,7 +1224,11 @@ impl Gen<'_, '_> {
     }
 
     /// `lhs name rhs` as a method call of `name` on `recv` (`lhs` written).
-    pub(crate) fn infix_call(&mut self, recv: Out, lhs: &Expr, name: &Ident, rhs: &Expr, loc: Loc) -> Out {
+    pub(crate) fn infix_call(&mut self, mut recv: Out, lhs: &Expr, name: &Ident, rhs: &Expr, loc: Loc) -> Out {
+        if super::operators::binds_loosely(lhs) {
+            let ts = recv.ts;
+            recv.ts = quote!((#ts));
+        }
         let arg = ArgRef { name: None, value: ArgValue::Expr(rhs), spread: false, loc: rhs.loc };
         self.method_on(recv, Some(lhs), name, &[arg], loc)
     }
@@ -1293,8 +1298,10 @@ impl Gen<'_, '_> {
         }
         // ((stage 14 WPD) a function-typed property of the user's class called as Kotlin calls it —
         // `callback.preparePop()` of `class SampleCallbackHelper(val preparePop: () -> Unit, …)` —: its value's call)
+        // ((stage 20) or a public field of the API's struct, `action.execute()`: the field's)
         if let Some(owner) = recv.ty.non_null().owner().map(str::to_string)
-            && self.user_class_rust(&owner).is_some()
+            && (self.user_class_rust(&owner).is_some()
+                || members_of(&owner, &name.name).any(|i| i.has(crate::index::flags::FIELD)))
             && !members_of(&owner, &name.name).any(|i| i.kind == Kind::Method)
             && let Some(p) = members_of(&owner, &name.name).find(|i| i.kind == Kind::Property)
             && let Some(ft) = match Ty::from_rust(&plain_type_text(p.ret).replace("dyn", "dyn ")) {
@@ -1309,7 +1316,11 @@ impl Gen<'_, '_> {
             let getter = ident(p.rust, span);
             let r = recv.ts;
             let vals: Vec<TokenStream> = args.iter().map(|a| self.loose_arg(a)).collect();
-            let call = quote_spanned!(span=> (#r.#getter())(#(#vals),*));
+            let call = if p.has(crate::index::flags::FIELD) {
+                quote_spanned!(span=> ((#r).#getter)(#(#vals),*))
+            } else {
+                quote_spanned!(span=> (#r.#getter())(#(#vals),*))
+            };
             if ft.suspend {
                 let a = self.awaited(Some(&name.name), loc);
                 return Out::plain(quote_spanned!(span=> #call #a), ft.ret.clone());

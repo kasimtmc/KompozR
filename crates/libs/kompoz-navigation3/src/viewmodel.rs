@@ -50,7 +50,9 @@ pub fn ViewModelStoreNavEntryDecorator<T: NavEntryKey>(
 ///
 /// Kotlin: `ViewModelStoreNavEntryDecorator(viewModelStore: ViewModelStore, removeViewModelStoreOnPop: () -> Boolean)`
 #[deprecated(note = "This parameter was a workaround for detecting configuration changes and was never intended for \
-                     conditional popping. Use ViewModelStoreNavEntryDecorator(viewModelStoreProvider).")]
+                     conditional popping. Configuration changes are now handled internally. All decorator state must \
+                     clear at the same time on pop. To keep decorator state around outside of when a back stack is \
+                     passed to a NavDisplay, use the rememberDecoratedNavEntries API.")]
 pub fn ViewModelStoreNavEntryDecorator_of_store<T: NavEntryKey>(
     view_model_store: ViewModelStore,
     _remove_view_model_store_on_pop: impl Fn() -> bool + 'static,
@@ -117,8 +119,9 @@ pub fn remember_view_model_store_nav_entry_decorator_removing<T: NavEntryKey>(
 }
 
 /// Compose's deprecated object `ViewModelStoreNavEntryDecoratorDefaults`.
-#[deprecated(note = "This object is obsolete. To preserve decorator state outside of a NavDisplay, use the \
-                     rememberDecoratedNavEntries API.")]
+#[deprecated(note = "This object is obsolete. The removeViewModelStoreOnPop parameter was a workaround for \
+                     detecting configuration changes, which are now handled internally. To preserve decorator \
+                     state outside of a NavDisplay, use the rememberDecoratedNavEntries API.")]
 pub struct ViewModelStoreNavEntryDecoratorDefaults {
     _object: (),
 }

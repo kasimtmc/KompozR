@@ -16,6 +16,8 @@ doc	dynamic	DolbyVisionPlayback	DolbyVisionDecoder	By the device's Dolby Vision 
 doc	shaders::generated		ENTRY_POINTS	Every entry point above (what the crate's tests check each form of).
 doc	draw	VideoPassUniforms	FIELDS	Its members' names in the shader, in order.
 doc		YCbCrMatrix	Fcc	(stage 18) The FCC's (H.273 4): Kr 0.30, Kb 0.11.
+doc		GpuVideoFrame	new	A frame of `buffer`, shown whole and upright at its coded size until its fields say otherwise; `release` (if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder.
+param	release	(if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder
 doc	grading		HDR_LOOK_EXPORT_SIZE	The size of the tables a look of HDR video is made into for export (its curves sampled finely; 65³).
 doc	grading		HLG_PEAK	The peak HLG video is shown at (cd/m²: BT.2100's reference display), its OOTF's.
 doc	grading	LogView	Hdr	HDR: BT.2020 PQ, diffuse white at 203 cd/m² (BT.2408), highlights rolled off to 1000 cd/m² (shown as HDR where the display can, tone mapped where it can't).
@@ -26,6 +28,7 @@ doc	grading	LookHdr	KeepHdr	The video stays HDR: PQ and HLG values are made ligh
 doc		ChromaSiting	LEFT	MPEG-2, H.264 and HEVC's default (H.273's chroma_sample_loc_type 0): left, between rows.
 doc	grading		LOOK_SDR_WHITE	The luminance SDR white is taken at when HDR video goes into a look's SDR space and back (BT.2408's diffuse white, cd/m²).
 doc	grading		LUT_SIZE	The size of the tables transforms are made into.
+doc	layer	LayerDrawer	new	A drawer with a renderer on `device`.
 doc		StepCurve	Linear	None (linear values).
 doc	grading	ColorTransform	Lut	A LUT (a `.cube` file's: `Lut3d.parseCube`) at `stage`; an input LUT's output taken as SDR BT.709.
 doc	grading	ColorTransform	None	The video as its colour tags say (log footage shown as log).
@@ -52,14 +55,25 @@ doc	container	ContainerColor	apply	The colours a decoder's frames are taken as: 
 doc	container		apply_colors	`forced` colours (a Dolby Vision base layer's) set over `color`'s, then `log`'s transfer where it isn't HDR.
 doc	container	Hdr10PlusIndex	at	The metadata of the frame shown at `ptsUs` (the latest frame at or before it, within a millisecond).
 doc	dynamic	DolbyVisionConfig	base_mime	The codec its base layer is (profiles 8, 7, 5, 4: HEVC; 9: AVC; 10: AV1).
+doc	software	PlanarFrame	bit_depth	8, 10 or 12 (above 8: two bytes a sample, little-endian, the value in the low bits).
+doc	dynamic	DolbyVisionConfig	bl_compatibility	dv_bl_signal_compatibility_id: 0 none (IPT), 1 HDR10, 2 SDR, 4 HLG, 6 BT.2100 PQ (Blu-ray).
+doc		GpuVideoFrame	buffer_id	The decoder's buffer this is, when the decoder reuses a pool of them (a renderer imports each of those once and keeps the import while the buffer is handed over again); none when every frame has its own.
+doc	draw	VideoPassUniforms	chroma	The chroma samples' offset from luma's (plane 0's texture coordinates), the planes (1, 2, 3) + 4 × the LUT's stage + 16 × the matrix step, the quarter turns + 4 if mirrored + 8 × the LUT's size.
+doc	software	BitstreamColor	chroma_siting	Where chroma sits, if it says.
+doc	software	PlanarFrame	chroma_siting	Where chroma sits, if the bitstream says.
+doc	software	StreamHints	chroma_siting	Where chroma sits (Matroska's `ChromaSitingHorz`/`Vert`, H.273's chroma_sample_loc_type): used where the bitstream doesn't say.
 doc		MatrixStep	code	Its number in video.slang (in the uniforms' `chroma.z`, times 16): constant luminance 1 + its curve's number, ICtCp's PQ and HLG forms 14 and 15, YCgCo-R 16.
 doc		StepCurve	code	Its number in video.slang: BT.709's 0, PQ 1, HLG 2, linear 3, the other SDR curves 4 and on.
 doc	software	BitstreamColor	color	The colours frames of it `height` high are shown in, as KompozR's decoders show them: its code points, what it leaves unspecified from `hints`' (the container's), else guessed by the height; its chroma siting, else the container's, else H.273's default (left); a Dolby Vision base layer's colours over them.
 doc	software	PlanarFrame	color	The colours its frame is shown in: the bitstream's code points, what it leaves unspecified from `hints`'.
 doc		GpuVideoFrame	content_peak	The tone mapper's content peak for it, cd/m²: the scene's (HDR10+) where it has one, else the content's static metadata's, else `fallback`.
 doc	draw		convert_uniforms	The uniforms that make `frame`'s planes (plane 0 `plane0` texels big) RGB for `target` (into a texture of `outHdr`: half floats, values past SDR white kept), `swapped`: its B and R swapped in the plane.
+doc	software	PlanarFrame	data	The planes' bytes, shared with the decoder (its pooled buffer: given back as the frame is dropped).
 doc	dynamic	DolbyVisionConfig	decide	(stage 17 V9) How an engine plays it, the same decision on every platform: `Ok(null)` by the Dolby Vision decoder (`hasDvDecoder`; its pictures' colours as it says them), `Ok(colours)` its base layer by an ordinary decoder of `baseMime` (`hasDecoder` says whether there is one) in these colours, `Err(why)` not playable here (profile 5 without a Dolby Vision decoder: a clear error, never wrong colours).
 doc	layer	LayerDrawer	device_mut	The renderer's device.
+doc		GpuVideoFrame	display_size	The size it is shown at, px: the visible part's, its pixel aspect ratio applied and turned.
+doc	container	ContainerColor	dolby_vision	Its video track's Dolby Vision configuration.
+doc	software	StreamHints	dolby_vision	(stage 18) The stream's Dolby Vision configuration (MP4's `dvcC`/`dvvC`/`dvwC`, Matroska's block addition mapping): KompozR's decoders decode its base layer, shown in the colours the base is compatible with (`DolbyVisionConfig.playback` without a Dolby Vision decoder) over what the bitstream says; its RPUs' level 1 is each frame's dynamic metadata.
 doc	dynamic::craft		dolby_vision_obu	An AV1 metadata OBU of Dolby's T.35 message holding `rpu` (without its prefix) in an EMDF container, as dovi_tool and SVT-AV1 write it.
 doc	dynamic		dolby_vision_rpu	(stage 18) A Dolby Vision RPU's level 1 metadata (its scene's light: the brightest and the average, as PQ codes of 12 bits) as the tone mapper takes it. `rpu`: from its prefix byte 0x19 on (or without it), emulation prevention removed. None where it has no display management metadata or no level 1 block.
 param	rpu	: from its prefix byte 0x19 on (or without it), emulation prevention removed
@@ -69,8 +83,12 @@ doc	layer	LayerDrawer	draw	`frame` drawn into `target` (all of it: black where t
 doc	layer	LayerScratch	draw	`frame` drawn into `target` (all of it: black where the frame isn't) as `how` says; the GPU waited for (the target's API reads it next). False where the frame can't be drawn here. `LayerDrawer.draw` with `renderer`, outside its frames.
 doc	layer	VideoLayerRenderer	draw	`frame` drawn into `target` (a buffer `size` px of `format`) as `how` says, once the GPU is done (the caller shows the buffer next); false where it can't be (the buffer can't be imported, the frame not drawn).
 doc	dynamic	Hdr10Plus	dynamic	What the tone mapper uses of it.
+doc		GpuVideoFrame	dynamic_hdr	(stage 17 V8) The frame's dynamic HDR metadata (HDR10+'s scene, Dolby Vision's base layer has none here): what the tone mapper aims at instead of the content's static MaxCLL.
+doc	software	PlanarFrame	dynamic_hdr	HDR10+'s dynamic metadata of the frame, if it has some.
 doc	dynamic		dynamic_in_sample	(stage 18) The dynamic metadata of a coded video sample that tone mapping uses: HDR10+'s (as `hdr10plusInSample`), else a Dolby Vision RPU's level 1 (its scene's brightest and average light): an HEVC RPU NAL unit (type 62, profiles 5, 7, 8) or AV1's (profile 10: an ITU-T T.35 metadata OBU of Dolby's).
+doc	layer	LayerDraw	encoding	How an HDR layer's buffer is encoded (none: SDR, the buffer's values sRGB-encoded as the renderer's are).
 doc	container	Hdr10PlusIndex	exact	(stage 18) The metadata carried beside the frame at `ptsUs` itself (within a millisecond): Matroska's BlockAdditional of that block (VP9's HDR10+), what a demuxer that reads it gives the frame's decoder; none for a frame without (not the one before's).
+doc	draw	VideoPassUniforms	extra	SDR white (cd/m²), the target is HDR (1) or not (0), HLG's nominal peak (cd/m²), a linear frame's scale.
 doc	layer		fitted	The rectangle a frame of `frame` (its display size) takes fitted into `target`, centred: x, y, width, height.
 doc	draw	VideoPassUniforms	floats	Its floats, in the shader's order.
 doc	layer	LayerDrawer	forget	An imported buffer let go of (before its owner frees it).
@@ -81,6 +99,13 @@ doc		VideoColor	from_h273	From H.273's code points (what MP4/Matroska colour box
 doc		StepCurve	from_linear	A value from linear light (`toLinear`'s inverse; BT.709's, PQ and HLG from zero — constant luminance's R and B below it, out of the gamut, clipped there, as zimg has them).
 doc	dynamic	DolbyVisionConfig	from_media_codec_profile	The record of a profile and level as MediaCodec names them (MediaCodecInfo.CodecProfileLevel's DolbyVisionProfile* bit flags), for streams the container described only so (compatibility guessed as the profile's usual: 8 → HDR10).
 doc		GpuVideoFrame	from_planes	A frame of a software decoder's planes (copied here): `data` holds them as `planes` say.
+doc	software	BitstreamColor	h273	H.273's `(colourPrimaries, transferCharacteristics, matrixCoefficients)`, 2 where it doesn't say.
+doc	software	PlanarFrame	h273	H.273's `(colourPrimaries, transferCharacteristics, matrixCoefficients)`, 2 where the bitstream doesn't say.
+doc	software	StreamHints	h273	H.273's `(colourPrimaries, transferCharacteristics, matrixCoefficients)` (Matroska's `Colour`, MP4's `colr` `nclx`): each used where the bitstream's is 2 (unspecified). VP8 and VP9 say the matrix at most.
+doc	software	BitstreamColor	hdr	HDR10's static metadata, if it has some.
+doc	software	PlanarFrame	hdr	HDR10's static metadata, if the bitstream has it.
+doc	software	StreamHints	hdr	HDR10's static metadata (Matroska's `MasteringMetadata`, MP4's `mdcv`/`clli`): used where the bitstream has none.
+doc	container	ContainerColor	hdr10plus	Whether its first video samples carry dynamic HDR metadata: HDR10+'s, or (stage 18) a Dolby Vision RPU's level 1.
 doc	dynamic		hdr10plus_in_sample	HDR10+ metadata in a coded video sample, if it carries some: HEVC (`hevc` true) or H.264 SEI NAL units (length-prefixed with `lengthSize` bytes, or Annex B), or AV1 metadata OBUs (`av1`).
 doc	dynamic::craft		hdr10plus_payload	An HDR10+ T.35 payload of one window: maxscl (in 0.1 cd/m²), average, one percentile, a knee and 2 anchors.
 doc	grading		hdr_code_to_relative	An HDR code value (`Pq` or `Hlg`, BT.2020) to linear light relative to SDR white, in BT.709's primaries (out of BT.709's gamut: negative parts).
@@ -90,51 +115,71 @@ doc	software	PlanarFrame	into_video_frame	The frame for the renderer: none where
 doc	container		is_empty	Whether it has no bytes.
 doc		GpuVideoFrame	is_hdr	Whether it is HDR (PQ or HLG).
 doc		VideoColor	is_hdr	Whether it is HDR (PQ or HLG).
+doc	dynamic	Hdr10Plus	knee	The knee point (0..1) and Bézier anchors (0..1) of the tone mapping curve, if the scene has one.
 doc		VideoColor	kr_kb	(stage 18) Its luma weights of red and blue (Kr, Kb): the matrix's, or derived from the primaries (H.273's equations 32 to 37: the primaries' luminances in the white's XYZ) for the chromaticity-derived ones; (0, 0) for the matrices without.
 doc		YCbCrMatrix	kr_kb	Its luma weights of red and blue (Kr, Kb) where they are fixed; (0, 0) for the matrices without (identity, YCgCo's, ST 2085's, ICtCp) or derived from the primaries (`VideoColor.krKb` has those).
 doc		GpuVideoFrame	layout_fits	Whether planes laid out as `planes` in `data` fit its size and format (`planesFit`'s test, for planes it gives another way: a CUDA frame's read back).
 doc	container		len	The file's length in bytes.
 doc	container		local_path	The local file a media URI names (a path, `file://` URI), if it is one.
+doc	container	ContainerColor	log	The log encoding its camera metadata names.
 doc	container		log_curve_in_mp4	A camera's log encoding named in an MP4/MOV file's metadata (the `udta`, `meta`, `uuid` and `XMP_` boxes of the file, its `moov` and tracks: where Sony's XAVC XML, Panasonic's, Canon's and phones' camera keys are), read from the file's leading bytes and its last ones (`moov` comes first or last). Only metadata boxes are looked into: coded pictures could hold any bytes.
 doc	grading		log_to_display	The table converting `curve`'s code values to `view` (see `ColorTransform.ToDisplay`), and its output colour.
 doc	grading		look_on_light	`look` applied to linear light relative to SDR white (BT.709), keeping HDR: brought under 1.0 by its largest component where that is past it, BT.1886-encoded, looked up, decoded and scaled back.
 param	look	applied to linear light relative to SDR white (BT.709), keeping HDR: brought under 1.0 by its largest component where that is past it, BT.1886-encoded, looked up, decoded and scaled back
 doc		GpuVideoFrame	lut	The LUT a colour transform applies to it (none: as its colours say).
+doc	draw	VideoPassUniforms	map	The visible part in plane 0's texture coordinates: x, y, width, height.
 doc		VideoColor	matrix_step	(stage 18) What turns the map's output into R'G'B' for a frame in `format`: nothing for the matrices of R'G'B' (and for RGB formats and luma alone); constant luminance through the frame's transfer function (an SDR one's BT.709 OETF); ICtCp's PQ form, or its HLG one for an HLG frame; YCgCo-R's lifting.
 doc	cpu		matrix_step	(stage 18) The affine map `rows` of a sample, then `step` (video.slang's `matrixStep`; see `MatrixStep` for the rows of the non-affine steps).
-doc		GpuVideoFrame	new	A frame of `buffer`, shown whole and upright at its coded size until its fields say otherwise; `release` (if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder.
-param	release	(if any) runs when the frame is dropped — when the last renderer that sampled it is done with it — and gives the buffer back to the decoder
-doc	layer	LayerDrawer	new	A drawer with a renderer on `device`.
+doc	dynamic	Hdr10Plus	maxscl	maxscl R, G, B in cd/m².
+doc	software	PlanarFrame	monochrome	Luma alone (no chroma planes).
 doc	container	Hdr10PlusIndex	open	The index of a file whose video carries HDR10+ (none for other files: nothing to look up).
 doc	container	Hdr10PlusIndex	open_file	`open` of a file on disk.
+doc	grading	VideoLut	output	The transfer and primaries the input stage's output is in (what the conversion goes on from).
 doc	dynamic	DolbyVisionConfig	parse	The record's 24 leading bytes read (none if too short).
 doc	grading	Lut3d	parse_cube	An Adobe/Resolve `.cube` file's table: `LUT_3D_SIZE` with `DOMAIN_MIN`/`DOMAIN_MAX` (a 1D table, `LUT_1D_SIZE`, is made a 3D one of 33³ applying it per channel); an error saying what is wrong otherwise.
 doc	dynamic	Hdr10Plus	parse_t35	An ITU-T T.35 message (from its country code on: 0xB5, provider 0x003C, provider-oriented 0x0001, application 4) read; none if it isn't HDR10+'s or is cut short.
+doc	dynamic	Hdr10Plus	percentiles	(percentage, percentile in cd/m²)
+doc	software	PlanarFrame	pixel_aspect	The pixel aspect ratio the bitstream says, if it says one.
+doc	software	StreamHints	pixel_aspect	The pixel aspect ratio (width : height of a pixel): over the bitstream's.
+doc	software	PlanarFrame	planes	Luma's, then Cb's and Cr's (luma's alone when `monochrome`): offset and stride in bytes.
 doc		GpuVideoFrame	planes_fit	Whether its planes' layout fits its size and format (enough bytes for each plane's rows; as many planes as the format has): a renderer draws nothing of one that doesn't.
 doc	dynamic	DolbyVisionConfig	playback	How it plays, `hasDvDecoder`: whether the device has a Dolby Vision decoder for it.
 doc	container		probe	What `source` (an MP4/MOV or Matroska/WebM file) says of its video's colours; nothing for other files.
 doc	container		probe_file	`probe` of a file on disk (nothing if it can't be opened).
+doc	software	StreamHints	quarter_turns	Quarter turns clockwise the picture is shown turned by, and whether it is mirrored (left to right, before turning): the container's orientation.
 doc	container		read_at	Reads at `at` into `buf`, as many bytes as there are (fewer at the end, 0 where nothing can be read).
+doc	layer	LayerDraw	rect	Where the frame goes in the buffer, px: x, y, width, height (its display size fitted; black around).
 doc	draw		register	The renderer's plug-in for decoded frames registered (once; done as a frame is first shown).
 doc	grading		relative_to_hlg	Linear light relative to SDR white in BT.709's primaries to an HLG code value (BT.2020, at `HLG_PEAK`).
 doc	grading		relative_to_pq	Linear light relative to SDR white in BT.709's primaries to a PQ code value (BT.2020), `hdrCodeToRelative`'s inverse for PQ.
 doc	grading	ColorTransform	resolve	The LUT this transform applies to frames whose transfer is `transfer` (`Log(curve)` for footage detected as log), or none (nothing to do).
 doc	grading		resolve_with_look	`transform` (a player's colour transform: log footage made viewable, a LUT) then `look` (video effects' colours), for frames whose transfer is `transfer`, as one table the renderer applies; `size`³ where a look of HDR video is made (33 for a player's, `HDR_LOOK_EXPORT_SIZE` for export), `peak` the video's mastering peak. None: nothing to apply.
+doc	draw	VideoPassUniforms	rows	R', G', B' from the samples (Y, Cb, Cr; RGB's channels): `dot(row.xyz, sample) + row.w`.
 doc	grading	Lut3d	sample	The table at `c` (trilinear between grid points, inputs clamped to the domain).
+doc	dynamic	DynamicHdr	scene_average_nits	The scene's average of max(R, G, B), cd/m².
+doc	dynamic	DynamicHdr	scene_peak_nits	The scene's brightest light (the largest of maxscl R, G, B), cd/m².
 doc		GpuVideoFrame	set_lut	Sets the LUT applied to it (a surface, from its player's transform).
 doc	draw		show_video_frame	It now holds `frame`, a decoder's frame the GPU renderer converts (its buffer imported where it is, its YCbCr turned into RGB there) — the frame's pixels never in the app's memory — as a new version whose pixels only the renderer has (read back when they are read). The renderer converts the frame when it next draws the bitmap, at the bitmap's size; a renderer that can't import its buffer draws nothing of it. Only an Argb8888 bitmap takes it (false otherwise, nothing changed).
 doc	cpu		shown_as_it_is	(stage 18) Whether a frame of `transfer` in `primaries` is shown as its R'G'B' are (video.slang's transfer 0): SDR in BT.709's primaries of BT.1886's family (BT.709's curve, SMPTE 240M's and xvYCC's and BT.1361's — the same within 0..1, their values outside it clipped as BT.709's gamut is) or of sRGB's (the window's own), and log footage.
 doc	layer	VideoLayerRenderer	spawn	The drawer, its device made on its thread; none where there is no GPU to draw with (no Vulkan device).
+doc	software	PlanarFrame	subsampling	Chroma's subsampling, log2 across and down ((1, 1) 4:2:0, (1, 0) 4:2:2, (0, 1) 4:4:0, (0, 0) 4:4:4).
 doc	grading	VideoLook	table_for	The table this look applies to the decoded code values of video whose transfer is `transfer` (`size`³ for HDR video), and the colour its output is in; none where it changes nothing (no table, SDR video), or video it doesn't apply to (linear: scRGB). SDR and log video: its table as it is (log footage's code values taken as SDR's, as Media3 does). `peak`: the HDR video's mastering peak (cd/m²), what tone mapping starts from.
 param	peak	: the HDR video's mastering peak (cd/m²), what tone mapping starts from
+doc	dynamic	DynamicHdr	target_display_nits	The display the metadata was made for (targeted_system_display_maximum_luminance), cd/m².
 doc	grading	Lut3d	then	`self` then `next` as one table of `self`'s size (outputs of `self` looked up in `next`).
 doc	cpu		to_bt709	Linear light in `primaries` made BT.709's (the matrices video.slang has).
+doc	draw	VideoPassUniforms	to_clip	clip = position * to_clip.xy + to_clip.zw.
 doc	cpu		to_half	An f32 as an IEEE half float (rounded to nearest; past the range: infinity; below: zero).
 doc		StepCurve	to_linear	Linear light from a value.
 doc	cpu		to_rgba	`frame` made straight RGBA (8 bits a channel, the top row first) at its display size for an SDR `target`, as the GPU makes it; none for a frame not in memory (or whose planes don't fit it).
 doc	cpu		to_scrgb	(stage 18) `frame` made linear BT.709 light of an extended range (scRGB: 1.0 is 80 cd/m², HDR past it; half floats R, G, B, A, the top row first) at its display size, for a compositor that tone maps it to its display itself: HDR content as it is (no tone mapping here), SDR content's white at `target`'s white.
+doc	draw	VideoPassUniforms	tone	The transfer (0 as it is, 1 SDR, 2 PQ, 3 HLG, 4 linear, 5 and on the other SDR curves), the primaries (0 BT.709, 1 BT.2020, 2 P3, 3 BT.601 525, 4 625, 5 BT.470 M, 6 film, 7 XYZ, 8 DCI-P3, 9 EBU 3213), the content's peak and the target's (cd/m²).
 doc	grading		tone_map_light	Linear light relative to SDR white (BT.709) tone mapped to SDR: BT.2390's EETF on its largest component from `peak` cd/m² to SDR white, the others scaled with it (as the renderer tone maps), clipped to 0..1.
+doc	layer	LayerDraw	video	What the layer shows: SDR (HDR tone mapped to SDR white) or HDR up to its peak.
 doc	draw		video_frame	The frame `showVideoFrame` gave it, while it holds it (none once its pixels are replaced, stored or drawn into).
+doc		GpuVideoFrame	visible	The part shown: x, y, width, height of the coded picture (its crop).
+doc	software	PlanarFrame	visible	The part shown: x, y, width, height in luma samples.
+doc	software	PlanarFrame	width	The coded size in luma samples (plane 0's).
 doc		VideoColor	ycbcr_to_rgb	The affine map from the samples a GPU reads of a frame in `format` (0..1 of each plane's container, Y Cb Cr) to R'G'B' (0..1 in range), as three rows `[a, b, c, d]`: `R' = a·Y + b·Cb + c·Cr + d` (and G', B'). Its bit depth, the container's alignment, the range and the matrix all folded in. RGB formats: the identity. Luma alone (`VideoPixelFormat.isMonochrome`): its chroma neutral (grey: R' = G' = B' = Y'), the Cb and Cr columns zero (what is sampled there unread). (stage 18) Where the matrix isn't a matrix of R'G'B' (`matrixStep` not affine): what that step starts from, its rows diagonal and carrying its constants.
 doc	cpu		ycbcr_to_rgb	(stage 18) A sample (0..1 of each plane's container, Y Cb Cr) of a frame in `format` of `color` made R'G'B': the affine map, then the matrix's step (video.slang's `fs` up to its rows and `matrixStep`).
 doc		VideoColor	ycbcr_to_rgb_converted	The same map for what a Vulkan sampler YCbCr conversion in the YCBCR_IDENTITY model and the ITU_FULL range gives: (Cr, Y, Cb), each code c of `format`'s own n bits read as c / (2ⁿ − 1), and chroma already centred on zero (that model expands the range: 2ⁿ⁻¹ / (2ⁿ − 1) taken off Cb and Cr; only RGB_IDENTITY leaves them). (stage 18) A non-affine `matrixStep`'s diagonal rows stay in (Y, Cb, Cr)'s order (video.slang takes the converted sample's (Cr, Y, Cb) in that order for them), only their offsets moved.

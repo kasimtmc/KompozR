@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_notifications's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_notifications
@@ -7,6 +7,12 @@ item	Completed	Completed	Variant		ForegroundJobState		None	ForegroundJobState	RE
 item	DEFAULT_CHANNEL_ID	DEFAULT_CHANNEL_ID	Value	data			None	&str	
 item	DataSync	DataSync	Variant		ForegroundServiceType		None	ForegroundServiceType	REACHABLE
 item	Default	Default	Variant		NotificationImportance		None	NotificationImportance	REACHABLE
+item	DesktopNotifications	new	Function	linux	DesktopNotifications		None	DesktopNotifications	REACHABLE
+param	address	address	&str	none		0
+param	app	app	&str	none		0
+param	app_id	appId	&str	none		0
+param	way	way	Way	none		0
+param	on_action	onAction	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>	none		0	Fn	1	NotificationActionEvent	()		0	0
 item	Error	Error	Variant	data	NotificationType		None	NotificationType	
 item	FOREGROUND_JOB_CANCEL_ACTION	FOREGROUND_JOB_CANCEL_ACTION	Value				None	&str	REACHABLE
 item	Failed	Failed	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
@@ -40,17 +46,27 @@ param	id	id	impl Into<String>	none		0
 param	name	name	impl Into<String>	none		0
 param	importance	importance	NotificationImportance	rust	NotificationImportance::Default	0
 param	description	description	String	rust	String::new()	0
+item	NotificationPermissionAnswer	new	Function		NotificationPermissionAnswer		None	NotificationPermissionAnswer	REACHABLE
+param	send	send	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()		0	0
 item	NotificationProgress	NotificationProgress	Function	data			None	NotificationProgress	NAMED
 param	progress	progress	i32	none		0
 param	max	max	i32	rust	100	0
 param	indeterminate	indeterminate	bool	rust	false	0
 item	ONGOING	ONGOING	Value	android			None	i32	
+item	Pixels	new	Function	icon	Pixels		None	Option<Pixels>	
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	rgba	rgba	&[u8]	none		0
 item	Portal	Portal	Variant	linux	Way		None	Way	REACHABLE
+item	RecordingNotifications	new	Function		RecordingNotifications		None	RecordingNotifications	REACHABLE
 item	Running	Running	Variant		ForegroundJobState		None	ForegroundJobState	REACHABLE
 item	Server	Server	Variant	linux	Way		None	Way	REACHABLE
 item	ShortService	ShortService	Variant		ForegroundServiceType		None	ForegroundServiceType	REACHABLE
 item	Warning	Warning	Variant	data	NotificationType		None	NotificationType	
 item	actionId	action_id	Property		NotificationActionEvent		Ref	String	REACHABLE
+field	actions	actions	data	Notification	Vec<NotificationAction>
+field	actions	actions	linux	Server	bool
+field	actions	actions	toast_xml	ToastShape	Vec<(String, String)>
 item	appIcon	app_icon	Function	icon	Pixels		None	Option<Pixels>	
 item	appIcons	app_icons	Method		RecordingNotifications		Ref	std::collections::BTreeMap<i32, Option<kompoz_platform_sys::system::AppIcon>>	REACHABLE
 item	appNotificationsEnabled	app_notifications_enabled	Function	macos_center			None	bool	REACHABLE
@@ -76,6 +92,7 @@ item	cancelApp	cancel_app	Function	macos_center			None	()	REACHABLE
 param	id	id	i32	none		0
 item	categoryIdentifier	category_identifier	Function	macos_center			None	Option<String>	REACHABLE
 param	actions	actions	&[(String, String)]	none		0
+field	channelId	channel_id	data	Notification	String
 item	channels	channels	Method		RecordingNotifications		Ref	Vec<NotificationChannel>	REACHABLE
 item	contentName	content_name	Function	icon			None	String	
 param	pixels	pixels	&Pixels	none		0
@@ -105,10 +122,14 @@ item	flush	flush	Method		ForegroundJobScope		Ref	()	REACHABLE
 item	fraction	fraction	Method	data	NotificationProgress		Ref	Option<f32>	
 item	give	give	Method		NotificationPermissionAnswer		Value	()	REACHABLE
 param	allowed	allowed	bool	none		0
+field	height	height	icon	Pixels	i32
+field	icon	icon	linux	App	Option<Pixels>
+field	iconName	icon_name	linux	App	Option<String>
 item	id	id	Method		ForegroundJob		Ref	i32	REACHABLE
 item	id	id	Method		ForegroundJobScope		Ref	i32	REACHABLE
 item	id	id	Property		NotificationChannel		Ref	String	REACHABLE
 item	id	id	Property	data	NotificationAction		Ref	String	
+field	id	id	linux	App	String
 item	importance	importance	Property		NotificationChannel		Ref	NotificationImportance	REACHABLE
 item	importanceCode	importance_code	Function	android			None	i32	
 param	importance	importance	NotificationImportance	none		0
@@ -127,32 +148,24 @@ item	isDefault	is_default	Method		NotificationActionEvent		Ref	bool	REACHABLE
 item	join	join	Method		ForegroundJob		Ref	ForegroundJobState	REACHABLE|SUSPEND
 item	largeIcon	large_icon	Function	android			None	Option<(Vec<i32>, i32)>	
 param	n	n	&Notification	none		0
+field	largeIcon	large_icon	data	Notification	Option<ImageBitmap>
 item	launchForegroundJob	launch_foreground_job	Method		NotificationManager		Ref	ForegroundJob	NAMED|REACHABLE
 param	id	id	i32	none		0
 param	notification	notification	Notification	none		0
 param	cancel_title	cancelTitle	String	rust	String::new()	0
 param	service_type	serviceType	ForegroundServiceType	rust	ForegroundServiceType::DataSync	0
 param	work	work	impl FnOnce(ForegroundJobScope) -> Fut + 'static	none		0	FnOnce	1	ForegroundJobScope	()	ForegroundJobScope	1	0
+field	logo	logo	toast_xml	ToastShape	Option<String>
 item	max	max	Property	data	NotificationProgress		Ref	i32	
+field	message	message	data	Notification	String
 item	messageWithProgress	message_with_progress	Method	data	Notification		Ref	String	
 item	name	name	Property		NotificationChannel		Ref	String	REACHABLE
-item	new	new	Function		NotificationPermissionAnswer		None	NotificationPermissionAnswer	REACHABLE
-param	send	send	impl FnOnce(bool) + Send + 'static	none		0	FnOnce	1	bool	()		0	0
-item	new	new	Function		RecordingNotifications		None	RecordingNotifications	REACHABLE
+field	name	name	linux	App	String
+field	name	name	linux	Server	String
 item	new	new	Function	data	Notification		None	Notification	
 param	title	title	impl Into<String>	none		0
 param	message	message	impl Into<String>	none		0
 param	type	type	NotificationType	none		0
-item	new	new	Function	icon	Pixels		None	Option<Pixels>	
-param	width	width	i32	none		0
-param	height	height	i32	none		0
-param	rgba	rgba	&[u8]	none		0
-item	new	new	Function	linux	DesktopNotifications		None	DesktopNotifications	REACHABLE
-param	address	address	&str	none		0
-param	app	app	&str	none		0
-param	app_id	appId	&str	none		0
-param	way	way	Way	none		0
-param	on_action	onAction	Arc<dyn Fn(NotificationActionEvent) + Send + Sync>	none		0	Fn	1	NotificationActionEvent	()		0	0
 item	notificationId	notification_id	Property		NotificationActionEvent		Ref	i32	REACHABLE
 item	notificationScript	notification_script	Function	macos_script			None	String	
 param	n	n	&Notification	none		0
@@ -197,6 +210,8 @@ param	silent	silent	bool	none		0
 param	logo	logo	Option<String>	none		0
 item	ofBitmap	of_bitmap	Function	icon	Pixels		None	Option<Pixels>	
 param	bitmap	bitmap	&ImageBitmap	none		0
+field	ongoing	ongoing	data	Notification	bool
+field	ongoing	ongoing	toast_xml	ToastShape	bool
 item	parseArguments	parse_arguments	Function	toast_xml			None	Option<(i32, String)>	
 param	arguments	arguments	&str	none		0
 item	percent	percent	Method	data	NotificationProgress		Ref	Option<i32>	
@@ -206,7 +221,9 @@ param	n	n	&Notification	none		0
 param	large	large	Option<&Pixels>	none		0
 param	importance	importance	NotificationImportance	none		0
 item	prepare	prepare	Function	macos_center			None	()	REACHABLE
+field	progress	progress	data	Notification	Option<NotificationProgress>
 item	progress	progress	Property	data	NotificationProgress		Ref	i32	
+field	progress	progress	toast_xml	ToastShape	bool
 item	rememberNotification	remember_notification	Function	data			None	Notification	KOMPOZABLE|NAMED
 param	title	title	String	none		0
 param	message	message	String	none		0
@@ -216,6 +233,7 @@ param	answer	answer	Box<dyn FnOnce(bool) + Send>	none		0	FnOnce	1	bool	()		0	0
 item	requestPermission	request_permission	Method			PlatformNotifications	Ref	()	REACHABLE
 param	answer	answer	NotificationPermissionAnswer	none		0
 item	requestPermission	request_permission	Method		NotificationManager		Ref	bool	REACHABLE|SUSPEND
+field	rgba	rgba	icon	Pixels	Vec<u8>
 item	setAppActionHandler	set_app_action_handler	Function	macos_center			None	()	REACHABLE
 param	handler	handler	Option<fn(i32, String)>	none		0	Fn	2	i32	String	()		0	0
 item	setBackgroundNotificationActionHandler	set_background_notification_action_handler	Function				None	()	REACHABLE
@@ -236,6 +254,7 @@ param	title	title	impl Into<String>	none		0
 item	setTrayClickHandler	set_tray_click_handler	Function	macos_center			None	()	REACHABLE
 param	handler	handler	Option<fn(u64)>	none		0	Fn	1	u64	()		0	0
 item	shown	shown	Method		RecordingNotifications		Ref	std::collections::BTreeMap<i32, Notification>	REACHABLE
+field	silent	silent	toast_xml	ToastShape	bool
 item	sleep	sleep	Method		ForegroundJobScope		Ref	bool	REACHABLE
 param	millis	millis	i64	none		0
 item	startForeground	start_foreground	Method			PlatformNotifications	Ref	()	REACHABLE
@@ -254,10 +273,13 @@ item	stopForeground	stop_foreground	Method			PlatformNotifications	Ref	()	REACHA
 param	id	id	i32	none		0
 item	takeLog	take_log	Method		RecordingNotifications		Ref	Vec<String>	REACHABLE
 item	text	text	Method	data	NotificationProgress		Ref	String	
+field	title	title	data	Notification	String
 item	title	title	Property	data	NotificationAction		Ref	String	
 item	toastXml	toast_xml	Function	toast_xml			None	String	
 param	id	id	i32	none		0
 param	shape	shape	&ToastShape	none		0
+field	type	type	data	Notification	NotificationType
+field	width	width	icon	Pixels	i32
 item	withApp	with_app	Function	linux	DesktopNotifications		None	DesktopNotifications	REACHABLE
 param	address	address	&str	none		0
 param	app	app	App	none		0
