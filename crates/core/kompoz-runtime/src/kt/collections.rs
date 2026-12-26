@@ -242,7 +242,7 @@ pub fn linked_set_of<T: PartialEq, I: IntoIterator<Item = T>>(elements: I) -> Mu
 /// Java's `HashMap`'s (and so `HashSet`'s and the linked ones') check of an initial capacity and a load factor:
 /// `IllegalArgumentException` for a negative capacity (`Illegal initial capacity: -1`) or a load factor that isn't
 /// a positive number (`Illegal load factor: 0.0`).
-fn checked_capacity(initial_capacity: i32, load_factor: f32) -> usize {
+pub(crate) fn checked_capacity(initial_capacity: i32, load_factor: f32) -> usize {
     if initial_capacity < 0 {
         panic_kt("IllegalArgumentException", &format!("Illegal initial capacity: {initial_capacity}"));
     }
@@ -435,6 +435,15 @@ impl<K, V> LinkedHashMapArgs<K, V> for (i32, f32) {
     }
 }
 
+/// (stage 20) An access-ordered map when `accessOrder` is true: its entries in the order they were last used
+/// (`get`, `put`, `getOrPut`), the least recently used first.
+/// Kotlin: `LinkedHashMap(initialCapacity: Int, loadFactor: Float, accessOrder: Boolean)`
+impl<K: 'static, V: 'static> LinkedHashMapArgs<K, V> for (i32, f32, bool) {
+    fn linked_hash_map(self) -> MutableMap<K, V> {
+        MutableMap::linked_plain(self.0, self.1, self.2)
+    }
+}
+
 /// Kotlin: `LinkedHashMap(original: Map<out K, V>)`
 impl<K: PartialEq + Clone, V: Clone, M: KtMapLike<K = K, V = V> + ?Sized> LinkedHashMapArgs<K, V> for &M {
     fn linked_hash_map(self) -> MutableMap<K, V> {
@@ -442,9 +451,10 @@ impl<K: PartialEq + Clone, V: Clone, M: KtMapLike<K = K, V = V> + ?Sized> Linked
     }
 }
 
-/// Kotlin's `LinkedHashMap()`, `LinkedHashMap(initialCapacity)`, `LinkedHashMap(initialCapacity, loadFactor)` and
-/// `LinkedHashMap(original)`: a new insertion-ordered [`MutableMap`] — empty, or of the map's entries (a copy, in
-/// their order).
+/// Kotlin's `LinkedHashMap()`, `LinkedHashMap(initialCapacity)`, `LinkedHashMap(initialCapacity, loadFactor)`,
+/// `LinkedHashMap(initialCapacity, loadFactor, accessOrder)` and `LinkedHashMap(original)`: a new insertion-ordered
+/// [`MutableMap`] (access-ordered when asked) — empty, or of the map's entries (a copy, in their order). A subclass
+/// (`removeEldestEntry`): [`MutableMap::linked`] of its [`LinkedHashMapCallbacks`](super::LinkedHashMapCallbacks).
 #[allow(non_snake_case)]
 pub fn LinkedHashMap<K, V>(args: impl LinkedHashMapArgs<K, V>) -> MutableMap<K, V> {
     args.linked_hash_map()
@@ -744,7 +754,7 @@ impl<'a, T> IntoIterator for &'a KtSet<T> {
 /// another with the same entries in any order. Asks only `PartialEq` of its keys.
 #[derive(Clone, Debug)]
 pub struct KtMap<K, V> {
-    entries: Vec<(K, V)>,
+    pub(crate) entries: Vec<(K, V)>,
 }
 
 impl<K, V> Default for KtMap<K, V> {
@@ -800,6 +810,17 @@ impl<K: PartialEq, V> KtMap<K, V> {
     }
     pub fn contains_key(&self, key: K) -> bool {
         self.position(&key).is_some()
+    }
+    /// (stage 20) The key's entry moved last (an access-ordered map's entry used): whether it has one.
+    pub(crate) fn touch(&mut self, key: &K) -> bool {
+        match self.position(key) {
+            Some(i) => {
+                let e = self.entries.remove(i);
+                self.entries.push(e);
+                true
+            }
+            None => false,
+        }
     }
     /// The key's value, borrowed.
     pub fn get_ref(&self, key: &K) -> Option<&V> {

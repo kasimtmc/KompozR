@@ -432,6 +432,11 @@ impl Gen<'_, '_> {
         };
         // ((stage 20) an API trait the prelude doesn't bring into scope by its path: `DrawModifierNode`)
         let i = match &a.kind {
+            // ((stage 20) kt's, `LinkedHashMap`'s: by its kt path)
+            SuperKind::Base(b) if super::callbacks::kt_base(*b) => {
+                let (kt, i) = (self.kt(span), ident(&name, span));
+                quote!(#kt::#i)
+            }
             SuperKind::Base(_) | SuperKind::Api(_) => self.outside_trait(&name, span).unwrap_or_else(|| {
                 let i = ident(&name, span);
                 quote!(#i)
