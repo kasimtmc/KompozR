@@ -42,7 +42,10 @@ pub(crate) fn lay_out(p: &ParagraphIntrinsics, width: f32, max_lines: usize, ove
             hyphens: settings.hyphens,
             hyphenator: hyphenator.as_deref(),
             locale: settings.locale.clone(),
-            widths: LineWidths::indented(width, settings.first_indent, settings.rest_indent),
+            widths: {
+                let margin = settings.bullet_margin(&para.range);
+                LineWidths::indented(width, settings.first_indent + margin, settings.rest_indent + margin)
+            },
             justified: settings.text_align == TextAlign::Justify,
             tab_stops: TabStops::default(),
             unbreakable: &local,

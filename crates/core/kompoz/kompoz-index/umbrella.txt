@@ -652,6 +652,8 @@ catalog	Build	kompoz_material_icons_core
 catalog	BuildCircle	kompoz_material_icons_extended
 catalog	BuilderAppend	kompoz_text
 catalog	BuilderStyle	kompoz_text
+catalog	Bullet	kompoz_text
+catalog	BulletScope	kompoz_text
 catalog	Bundle	kompoz_navigation
 catalog	BundleGetters	kompoz_navigation
 catalog	BundleSetters	kompoz_navigation
@@ -5818,6 +5820,7 @@ catalog	addArc	kompoz_graphics
 catalog	addArcRad	kompoz_graphics
 catalog	addArgument	kompoz_navigation
 catalog	addAt	kompoz_runtime
+catalog	addBullet	kompoz_text
 catalog	addChip	kompoz_chiptextfield
 catalog	addCloseable	kompoz_lifecycle
 catalog	addCodeSpan	kompoz_richtext
@@ -11036,6 +11039,7 @@ catalog	push	kompoz_navigation
 catalog	push	kompoz_runtime
 catalog	pushAntiAlias	kompoz_ui
 catalog	pushBlendMode	kompoz_ui
+catalog	pushBullet	kompoz_text
 catalog	pushClip	kompoz_ui
 catalog	pushClipPath	kompoz_ui
 catalog	pushClipRoundRect	kompoz_ui
@@ -13723,6 +13727,8 @@ catalog	withBackend	kompoz_ui
 catalog	withBackground	kompoz_coroutines
 catalog	withBorrow	kompoz_runtime
 catalog	withBorrowMut	kompoz_runtime
+catalog	withBulletList	kompoz_text
+catalog	withBulletListItem	kompoz_text
 catalog	withContext	kompoz_coroutines
 catalog	withContextBackground	kompoz_coroutines
 catalog	withCreated	kompoz_lifecycle

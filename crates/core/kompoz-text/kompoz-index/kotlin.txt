@@ -40,6 +40,20 @@ param	alpha	alpha	f32	none		0
 item	Brush	Brush	Variant	span_style	TextForegroundStyle		None	TextForegroundStyle	REACHABLE
 param	brush	brush	Brush	none		0
 param	alpha	alpha	f32	none		0
+item	Bullet	Bullet	Variant	annotated_string	Annotation		None	Annotation	REACHABLE
+param	0	0	Box<Bullet>	none		0
+item	Bullet	Bullet	Function	bullet			None	Bullet	NAMED|REACHABLE
+param	shape	shape	Arc<dyn Shape>	none		0
+param	width	width	TextUnit	none		0
+param	height	height	TextUnit	none		0
+param	padding	padding	TextUnit	none		0
+param	brush	brush	Option<Brush>	rust	None	0
+param	alpha	alpha	f32	rust	f32::NAN	0
+param	draw_style	drawStyle	DrawStyle	rust	DrawStyle::Fill	0
+item	Bullet	Bullet	Variant	paragraph::paint	TextPaintOp		None	TextPaintOp	
+param	outline	outline	Outline	none		0
+param	paint	paint	TextPaint	none		0
+param	draw_style	drawStyle	DrawStyle	none		0
 item	Bytes	Bytes	Variant	font::font	FontSource		None	FontSource	
 param	identity	identity	Arc<str>	none		0
 param	data	data	Arc<[u8]>	none		0
@@ -80,6 +94,7 @@ item	Cursive	Cursive	Variant	font::family	GenericFontFamily		None	GenericFontFam
 item	Custom	Custom	Variant	text_granularity	TextInclusionStrategy		None	TextInclusionStrategy	REACHABLE
 param	0	0	Rc<dyn Fn(Rect, Rect) -> bool>	none		0
 item	DEFAULT_INCREMENT	DEFAULT_INCREMENT	Constant	line_break	TabStops		None	f32	REACHABLE
+item	Default	Default	Function	bullet	Bullet		None	Bullet	REACHABLE
 item	Default	Default	Variant	font::family	FontFamily		None	FontFamily	
 item	Default	Default	Variant	font::family	GenericFontFamily		None	GenericFontFamily	
 item	Default	Default	Constant	paragraph_style	ParagraphStyle		None	ParagraphStyle	REACHABLE
@@ -95,8 +110,11 @@ item	DefaultBackgroundColor	DefaultBackgroundColor	Value	span_style			None	Color
 item	DefaultCacheSize	DefaultCacheSize	Value	text_measurer			None	usize	REACHABLE
 item	DefaultColor	DefaultColor	Value	span_style			None	Color	REACHABLE
 item	DefaultFontSize	DefaultFontSize	Value	span_style			None	TextUnit	REACHABLE
+item	DefaultIndentation	DefaultIndentation	Constant	bullet	Bullet		None	TextUnit	REACHABLE
 item	DefaultLetterSpacing	DefaultLetterSpacing	Value	span_style			None	TextUnit	REACHABLE
 item	DefaultMaxLines	DefaultMaxLines	Value	paragraph			None	usize	REACHABLE
+item	DefaultPadding	DefaultPadding	Constant	bullet	Bullet		None	TextUnit	REACHABLE
+item	DefaultSize	DefaultSize	Constant	bullet	Bullet		None	TextUnit	REACHABLE
 item	DeleteAll	DeleteAll	Variant	edit_command	EditCommand		None	EditCommand	
 item	DeleteSurroundingText	DeleteSurroundingText	Variant	edit_command	EditCommand		None	EditCommand	
 param	before	before	usize	none		0
@@ -418,6 +436,15 @@ item	Weight	Weight	Constant	font::synthesis	FontSynthesis		None	FontSynthesis
 item	Word	Word	Variant	text_granularity	TextGranularity		None	TextGranularity	REACHABLE
 item	ZERO_WIDTH_JOINER	ZERO_WIDTH_JOINER	Value	segment			None	char	REACHABLE
 item	Zero	Zero	Constant	range	TextRange		None	TextRange	REACHABLE
+item	addBullet	add_bullet	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	bullet	bullet	Bullet	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
+item	addBullet	add_bullet_indented	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
+param	bullet	bullet	Bullet	none		0
+param	indentation	indentation	TextUnit	none		0
+param	start	start	usize	none		0
+param	end	end	usize	none		0
 item	addLink	add_link	Method	annotated_string	AnnotatedStringBuilder		RefMut	()	REACHABLE
 param	link	link	LinkAnnotation	none		0
 param	start	start	usize	none		0
@@ -558,6 +585,14 @@ param	glyphs	glyphs	&[GlyphRun]	none		0
 item	coords	coords	Method	shape::harfrust	HarfrustBackend		Ref	Arc<[i16]>	
 param	font	font	FontId	none		0
 param	settings	settings	&[([u8; 4], f32)]	none		0
+item	copy	copy	Method	bullet	Bullet		Ref	Bullet	NAMED|REACHABLE
+param	shape	shape	Arc<dyn Shape>	rust	self.shape.clone()	0
+param	width	width	TextUnit	rust	self.width	0
+param	height	height	TextUnit	rust	self.height	0
+param	padding	padding	TextUnit	rust	self.padding	0
+param	brush	brush	Option<Brush>	rust	self.brush.clone()	0
+param	alpha	alpha	f32	rust	self.alpha	0
+param	draw_style	drawStyle	DrawStyle	rust	self.draw_style.clone()	0
 item	copy	copy	Method	input	TextFieldValue		Ref	TextFieldValue	NAMED|REACHABLE
 param	annotated_string	annotatedString	AnnotatedString	rust	self.annotated_string.clone()	0
 param	selection	selection	TextRange	rust	self.selection	0
@@ -1534,6 +1569,8 @@ item	punctuationBeginning	punctuation_beginning	Method	word_boundary	WordIterato
 param	offset	offset	usize	none		0
 item	punctuationEnd	punctuation_end	Method	word_boundary	WordIterator		Ref	Option<usize>	REACHABLE
 param	offset	offset	usize	none		0
+item	pushBullet	push_bullet	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
+param	bullet	bullet	Bullet	none		0
 item	pushLink	push_link	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
 param	link	link	LinkAnnotation	none		0
 item	pushStringAnnotation	push_string_annotation	Method	annotated_string	AnnotatedStringBuilder		RefMut	usize	REACHABLE
@@ -1799,6 +1836,13 @@ item	withAnnotation	with_annotation	Method	annotated_string	AnnotatedStringBuild
 param	tag	tag	impl Into<String>	none		0
 param	annotation	annotation	impl Into<String>	none		0
 param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
+item	withBulletList	with_bullet_list	Method	annotated_string	AnnotatedStringBuilder		RefMut	R	NAMED|REACHABLE
+param	indentation	indentation	TextUnit	rust	Bullet::DefaultIndentation	0
+param	bullet	bullet	Bullet	rust	Bullet::Default()	0
+param	block	block	impl FnOnce(&mut BulletScope) -> R	none		0	FnOnce	1	&mut BulletScope	R	BulletScope	0	0
+item	withBulletListItem	with_bullet_list_item	Method	annotated_string	BulletScope		RefMut	R	NAMED|REACHABLE
+param	bullet	bullet	Option<Bullet>	rust	None	0
+param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
 item	withCapacity	with_capacity	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
 param	capacity	capacity	usize	none		0
 item	withDirection	with_direction	Function	bidi	BidiParagraph		None	BidiParagraph	REACHABLE
@@ -1854,6 +1898,7 @@ param	text	text	&str	none		0
 param	locale	locale	Option<&Locale>	none		0
 deref	AnnotatedString	BuilderAppend
 deref	AnnotatedString	Saveable
+deref	BulletScope	AnnotatedStringBuilder
 deref	FakeBackend	FontBackend
 deref	FakeFontFamilyResolver	FontFamilyResolver
 deref	FilterText	KtClassOf
@@ -1962,6 +2007,8 @@ package	BreakOpportunity
 package	BrokenLine
 package	BuilderAppend
 package	BuilderStyle
+package	Bullet
+package	BulletScope
 package	COMBINING_ENCLOSING_KEYCAP
 package	CollectionFace
 package	DefaultBackgroundColor
@@ -2094,6 +2141,7 @@ package	WordKind
 package	WordSegment
 package	WordSegmentFinder
 package	ZERO_WIDTH_JOINER
+package	addBullet
 package	addLink
 package	addStringAnnotation
 package	addStyle
@@ -2368,6 +2416,7 @@ package	previousStartBoundary
 package	primaryIsTrailingPrevious
 package	punctuationBeginning
 package	punctuationEnd
+package	pushBullet
 package	pushLink
 package	pushStringAnnotation
 package	pushStyle
@@ -2452,6 +2501,8 @@ package	visibleEnd
 package	width
 package	widthWithHyphens
 package	withAnnotation
+package	withBulletList
+package	withBulletListItem
 package	withForeground
 package	withLink
 package	withStyle
@@ -2596,6 +2647,8 @@ module	BreakOpportunity	line_break
 module	BrokenLine	line_break
 module	BuilderAppend	annotated_string
 module	BuilderStyle	annotated_string
+module	Bullet	bullet
+module	BulletScope	annotated_string
 module	DefaultCacheSize	text_measurer
 module	DefaultMaxLines	paragraph
 module	DeviceFontFamilyName	font
