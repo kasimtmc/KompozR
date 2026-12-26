@@ -65,8 +65,8 @@ KompozR'ın kendi deposundaki bir uygulama için her anahtar isteğe bağlıdır
 | `include` | metinler | yok | Programın yanında gönderilen, çalışırken okuduğu dosyalar ve klasörler |
 | `licenses` | metinler | yok | Crate'inkinin dışındaki kendi lisans dosyaları (bir yazı tipinin OFL'si, çizimlerinki), onunla gönderilir |
 | `authentication` | metin | yok | Neden kimlik doğrulaması istediği: kimlik doğrulama kütüphanesinin istemi (`kompoz-authentication`; Linux'ta polkit'in iletisi). Uygulamada kütüphane yoksa paketleme bunu söyler |
-| `mpv` | doğru, yanlış ya da bir tablo | mpv kütüphanesini bağlayıp bağlamadığı | Paketlerinin libmpv'yi taşıyıp taşımadığı (AppImage ve Flatpak taşır; .deb, .rpm ve AUR paketi sistemdekine bağlanır); bir tablo (`mpv = { decoders_left_out = ["hevc", "vvc"] }`) onu tablonun dediği gibi derlenmiş olarak taşır |
-| `mpv.decoders_left_out` | metinler | yok (her çözücü) | Taşınan libmpv'de olmayan FFmpeg çözücüleri, kodek adıyla (`["hevc", "vvc"]`: patent lisansı): her kodeğin çözücüleri, kendisininki ve donanımınkiler, derlemenin dışında bırakılır. kompoz aracı böyle derlenmiş hazır paketi (`libmpv-no-hevc-vvc`) AppImage'a ve Flatpak'e koyar, paketini sunmadığı bir kümeyi reddeder; .deb, .rpm ve AUR paketi yine sistemin libmpv'sine bağlanır, onun çözücüleri dağıtımındır (HEVC içerebilir) |
+| `mpv` | doğru, yanlış ya da bir tablo | mpv kütüphanesini bağlayıp bağlamadığı | Paketlerinin libmpv'yi taşıyıp taşımadığı (AppImage ve Flatpak taşır; .deb, .rpm ve AUR paketi sistemdekine bağlanır); bir tablo (`mpv = { codecs_left_out = ["hevc", "vvc"] }`) onu tablonun dediği gibi derlenmiş olarak taşır |
+| `mpv.codecs_left_out` | metinler | yok (her kodek) | Taşınan libmpv'nin ne çözdüğü ne kodladığı kodekler, FFmpeg'in adlarıyla (`["hevc", "vvc"]`: patent lisansı): her kodeğin çözücüleri ve kodlayıcıları, kendisininkiler ve donanımınkiler, derlemenin dışında bırakılır. kompoz aracı böyle derlenmiş hazır paketi (`libmpv-no-hevc-vvc`) AppImage'a ve Flatpak'e koyar, paketini sunmadığı bir kümeyi reddeder; .deb, .rpm ve AUR paketi yine sistemin libmpv'sine bağlanır, onun kodekleri dağıtımındır (HEVC içerebilir) |
 
 ### Sürümü
 
