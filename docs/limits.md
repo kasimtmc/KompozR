@@ -323,10 +323,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Rust syntax
 
-- A closure given inside `Some(Rc::new(…))` isn't memoized: a composable given it isn't skipped (Compose memoizes
-  nullable lambdas). Give the closure by name to a parameter that takes it instead.
-- Arguments of a positional call to a function that isn't a builder aren't coerced to its parameters' types; `None`
-  given for an `Option<Option<T>>` parameter is ambiguous.
 - Kotlin's lambda forms (`content = { … }`, `on_click = n += 1`, `it`, `remember(mutable_state_of(0))`) aren't
   Rust's grammar where they would need another: `{ v -> … }` (rustc rejects `->` there before any macro runs: `|v| …`
   or `it`), a block after a call, `Row { … }` (a struct literal: `Row(content = { … })`), braces for a lambda of two

@@ -124,7 +124,8 @@ pub use null::{elvis_async, run_async, safe_async, with_async};
 pub use object::{
     KtBits, KtClassNames, KtEqAny, KtFuture, KtHashCode, KtNothing, KtObject, KtShared, KtSingleton, KtVal, KtVar,
     default_to_string, default_to_string_of, eq_any, eq_object, hash_code_of, identity_hash_code, kt_api_class_names,
-    kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as, kt_same_object,
+    kt_api_renamed, kt_as_object, kt_as_this, kt_class_named, kt_class_names, kt_dyn_as, kt_is, kt_same_as,
+    kt_same_object,
 };
 // (stage 16 K4) The class of an object held as one of the API's traits.
 pub use object::{KtClassOf, KtRuntimeClass};

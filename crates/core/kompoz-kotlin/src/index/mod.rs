@@ -65,8 +65,10 @@ pub static ITEMS: Table<Item> = Table(|i| &i.items);
 pub static DEREFS: Table<(&str, &str)> = Table(|i| &i.derefs);
 /// Kotlin's names of types Rust names otherwise (`Arrangement.Absolute` → `AbsoluteArrangement`): (Kotlin, Rust).
 pub static TYPES: Table<(&str, &str)> = Table(|i| &i.types);
-/// (stage 20) The crate of each of [`TYPES`], by Kotlin's name (`UiMediaScope.Posture` → `kompoz_ui`).
-pub static TYPE_CRATES: Table<(&str, &str)> = Table(|i| &i.type_crates);
+/// (stage 20) The crate of each of [`TYPES`]: (Kotlin, crate, Rust) — `UiMediaScope.Posture` of `kompoz_ui`, whose
+/// Rust name is `Posture`; each library's own, its fragment's (what a value's class is named at run time:
+/// `kt_api_renamed`).
+pub static TYPE_CRATES: Table<(&str, &str, &str)> = Table(|i| &i.type_crates);
 /// The generic types' type parameters, in order (`Animatable` → `T`, `V`).
 pub static GENERICS: Table<(&str, &[&str])> = Table(|i| &i.generics);
 /// The parameters suspending twins take fewer types of than their functions.
@@ -461,7 +463,7 @@ pub fn api_interface_of_conversions(sup: &str) -> bool {
 /// (stage 20) The crate whose type Kotlin's name `kotlin` is, where [`TYPES`] names it (`UiMediaScope.Posture` →
 /// `kompoz_ui`, beside material3-adaptive's `Posture`).
 pub fn type_crate(kotlin: &str) -> Option<&'static str> {
-    TYPE_CRATES.iter().find(|(k, _)| *k == kotlin).map(|(_, c)| *c)
+    TYPE_CRATES.iter().find(|(k, _, _)| *k == kotlin).map(|(_, c, _)| *c)
 }
 
 /// Kotlin's name of a Rust type: what [`TYPES`] says, else the Rust one. (stage 20) A Rust name the prelude has as

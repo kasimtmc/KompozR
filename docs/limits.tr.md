@@ -343,10 +343,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 
 ## Rust yazımı
 
-- `Some(Rc::new(…))` içinde verilen bir kapanış belleğe alınmaz: onu alan bir oluşturulabilir işlev atlanmaz (Compose
-  boş olabilen lambdaları belleğe alır). Kapanışı onu alan bir parametreye adıyla verin.
-- Kurucu olmayan bir işleve sırayla verilen bağımsız değişkenler parametrelerinin türlerine dönüştürülmez; bir
-  `Option<Option<T>>` parametresine verilen `None` belirsizdir.
 - Kotlin'in lambda biçimleri (`content = { … }`, `on_click = n += 1`, `it`, `remember(mutable_state_of(0))`),
   Rust'ın dilbilgisinin izin vermediği yerde yoktur: `{ v -> … }` (rustc oradaki `->`'yu hiçbir makro çalışmadan
   reddeder: `|v| …` ya da `it`), bir çağrının ardından bir blok, `Row { … }` (bir yapı değişmezi: `Row(content = { …

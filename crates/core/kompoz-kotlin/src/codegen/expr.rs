@@ -1987,7 +1987,8 @@ impl Gen<'_, '_> {
             && !ty.is_nullable()
             && ty.owner().and_then(|o| self.user_class_rust(o)).is_some_and(|c| c.is_dyn())
         {
-            return Out::plain(quote_spanned!(span=> KClass::of_runtime_class((#v).__kz_class())), kclass);
+            let renamed = self.api_renamed(&ty, span);
+            return Out::plain(quote_spanned!(span=> { #renamed KClass::of_runtime_class((#v).__kz_class()) }), kclass);
         }
         let lent = if matches!(r.kind, ExprKind::This { .. }) && v.to_string() == "self" {
             quote_spanned!(span=> #v)
@@ -1996,7 +1997,31 @@ impl Gen<'_, '_> {
         } else {
             quote_spanned!(span=> &#v)
         };
-        Out::plain(quote_spanned!(span=> KClass::of_value(#lent)), kclass)
+        let renamed = self.api_renamed(&ty, span);
+        Out::plain(quote_spanned!(span=> { #renamed KClass::of_value(#lent) }), kclass)
+    }
+
+    /// (stage 20) The libraries' names of their types Kotlin names otherwise than Rust (each library's own, its
+    /// fragment's `type` records, of the libraries the crate depends on; the runtime's own it has), said to the
+    /// runtime before the class of a value of type `ty` is asked (`kt_api_renamed`): those its class can be — the
+    /// type's own; an interface's (`Arc<dyn Shape>`), the types implementing it; Kotlin's `Any` (or a type not known),
+    /// every one —; none where no library has one.
+    fn api_renamed(&self, ty: &Ty, span: proc_macro2::Span) -> TokenStream {
+        let held = super::hierarchy::api_shared(ty)
+            .or_else(|| super::hierarchy::api_boxed(ty))
+            .or_else(|| ty.owner().map(str::to_string))
+            .filter(|h| h != "KtObject" && h != "Any");
+        let rows: Vec<TokenStream> = index::TYPE_CRATES
+            .iter()
+            .filter(|(_, krate, _)| *krate != "kompoz_runtime")
+            .filter(|(_, _, rust)| held.as_deref().is_none_or(|h| *rust == h || index::deref_chain(rust).contains(&h)))
+            .map(|(kotlin, krate, rust)| quote_spanned!(span=> (#krate, #rust, #kotlin)))
+            .collect();
+        if rows.is_empty() {
+            return quote!();
+        }
+        let kt = self.kt(span);
+        quote_spanned!(span=> #kt::kt_api_renamed(&[#(#rows),*]);)
     }
 
     /// (stage 16 K3) The type argument of a call of a generic class's constructor of one type parameter: written

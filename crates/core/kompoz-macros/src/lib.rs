@@ -60,6 +60,7 @@ mod resources;
 // (stage 13 WP1: #[derive(Saveable)])
 mod route;
 mod saveable;
+mod trailing;
 mod transform;
 
 use builder::{Param, Receiver, Spec, builder, fn_sugar, generics, take_params};
@@ -491,6 +492,8 @@ enum Host {
 fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<Ts> {
     let rt = runtime();
     let mut params = take_params(&mut f.sig)?;
+    // ((stage 20) where a call's trailing closure goes: the last parameter taking one, else the last)
+    let trailing = trailing::last_lambda(&f.sig, None);
     let output = f.sig.output.clone();
     let is_async = f.sig.asyncness.is_some();
     let returns_unit = matches!(output, ReturnType::Default);
@@ -599,6 +602,7 @@ fn expand_fn(mut f: ItemFn, composable: Option<Options>, host: Host) -> Result<T
         prefix: &prefix,
         vis: &vis,
         wants_id: &wants_id,
+        trailing,
         // (a composable's marker names its builder's type in an associated type: no generics free there)
         free_ok: !(composable.is_some() && is_pascal(&name.to_string())),
         asyncness: is_async,
@@ -822,6 +826,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             continue;
         };
         let mut params = take_params(&mut m.sig)?;
+        let trailing = trailing::last_lambda(&m.sig, Some(&imp.generics));
         // The parameters keeping the identity of a memoized closure given to them (its calls go through the builder,
         // which gives them that identity, even without a defaulted parameter).
         let wants_id: Vec<bool> = params.iter().map(|p| p.memoized.is_some()).collect();
@@ -914,6 +919,7 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
             prefix: &prefix,
             vis: &vis,
             wants_id: &wants_id,
+            trailing,
             free_ok: true,
             asyncness: m.sig.asyncness.is_some(),
         })?;

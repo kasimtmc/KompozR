@@ -419,7 +419,7 @@ pub fn name_of(s: ::std::sync::Arc<dyn Shape>) -> ::core::option::Option<::std::
     #[allow(unused_imports)]
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
-        ::core::option::Option::map(KClass::of_value(&*s).simple_name(), ::std::string::String::from)
+        ::core::option::Option::map({ KClass::of_value(&*s) }.simple_name(), ::std::string::String::from)
     })
 }
 #[allow(non_snake_case, non_upper_case_globals, unused_parens, unused_braces, unused_mut, while_true, clippy::all)]
@@ -435,14 +435,17 @@ pub fn names(s: ::std::sync::Arc<dyn Shape>) -> ::std::string::String {
     use ::kompoz::runtime::kt::ext::*;
     ::kompoz::runtime::named_args!({
         let n: ::core::option::Option<::std::string::String> =
-            ::core::option::Option::map(KClass::of_value(&*s).simple_name(), ::std::string::String::from);
+            ::core::option::Option::map({ KClass::of_value(&*s) }.simple_name(), ::std::string::String::from);
         return ::kompoz::runtime::kt::template!(
             or_dash(n.clone()),
             " ",
-            or_dash(::core::option::Option::map(KClass::of_value(&*s).qualified_name(), ::std::string::String::from)),
+            or_dash(::core::option::Option::map(
+                { KClass::of_value(&*s) }.qualified_name(),
+                ::std::string::String::from
+            )),
             " ",
             ::kompoz::runtime::kt::elvis(
-                ::core::option::Option::map(KClass::of_value(&*s).simple_name(), ::std::string::String::from),
+                ::core::option::Option::map({ KClass::of_value(&*s) }.simple_name(), ::std::string::String::from),
                 || ::std::string::String::from("?")
             )
         );
@@ -455,7 +458,7 @@ pub fn indication() -> ::std::string::String {
     ::kompoz::runtime::named_args!({
         let i: ::std::rc::Rc<dyn Indication> = ::std::rc::Rc::new(NoIndication::__kz_object());
         return ::kompoz::runtime::kt::template!(
-            ::core::option::Option::map(KClass::of_value(&*i).simple_name(), ::std::string::String::from),
+            ::core::option::Option::map({ KClass::of_value(&*i) }.simple_name(), ::std::string::String::from),
             " ",
             ::core::option::Option::map(
                 KClass::of_type::<NoIndication>()
