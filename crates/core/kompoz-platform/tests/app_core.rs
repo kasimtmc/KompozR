@@ -1181,6 +1181,9 @@ impl Drop for ThreadEnd {
 }
 
 thread_local! {
+    // (const already: clippy's missing_const_for_thread_local still names it on Android's targets, where std's
+    // thread_local! expands a value that needs dropping through its lazy form)
+    #[allow(clippy::missing_const_for_thread_local)]
     static THREAD_END: RefCell<Option<ThreadEnd>> = const { RefCell::new(None) };
 }
 
