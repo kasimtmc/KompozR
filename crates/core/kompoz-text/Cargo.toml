@@ -17,6 +17,8 @@ workspace = true
 kompoz-graphics = { path = "../kompoz-graphics", version = "0.4.0" }
 kompoz-coroutines = { path = "../kompoz-coroutines", version = "0.4.0" }
 kompoz-runtime = { path = "../kompoz-runtime", version = "0.4.0" }
+# (stage 20: the linked section of the hyphenation patterns a program carries)
+kompoz-platform-sys = { path = "../kompoz-platform-sys", version = "0.4.0" }
 fontique = { version = "0.13.0", features = ["fontconfig-dlopen"] }
 harfrust = "0.16.0"
 icu_locale_core = "2.4.0"

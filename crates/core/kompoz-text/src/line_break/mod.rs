@@ -17,12 +17,16 @@ mod apple;
 mod greedy;
 mod hyphenation;
 mod hyphenator_map;
+mod linked_patterns;
 mod opportunities;
 mod optimal;
 mod patterns;
 
 pub use hyphenation::{EndHyphenEdit, HyphenationType, Hyphenator, StartHyphenEdit, hyphenator, set_hyphenator};
 pub use hyphenator_map::{HyphenatorMap, SharedHyphenator};
+#[doc(hidden)]
+pub use linked_patterns::__private;
+pub use linked_patterns::{HyphenationPatterns, add_patterns, linked_patterns};
 pub use opportunities::{BreakOpportunity, break_opportunities};
 pub use patterns::{HyphenationLocale, PatternError, PatternHyphenator};
 

@@ -1030,6 +1030,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-hyphenation-patterns"
+version = "0.4.0"
+dependencies = [
+ "kompoz-text",
+]
+
+[[package]]
 name = "kompoz-jewel"
 version = "0.4.0"
 dependencies = [
@@ -1969,6 +1976,7 @@ dependencies = [
  "icu_segmenter",
  "kompoz-coroutines",
  "kompoz-graphics",
+ "kompoz-platform-sys",
  "kompoz-runtime",
  "objc2-core-foundation",
  "read-fonts 0.47.0",

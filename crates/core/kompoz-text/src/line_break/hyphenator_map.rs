@@ -2,10 +2,16 @@
 //! the languages Android hyphenates and the fewest letters each keeps before and after a point, Android's aliases
 //! (English locales to British or American English, German to its 1996 orthography, scripts to the patterns of their
 //! main language), looked up from the most specific tag down to the language and then the script, as minikin does;
-//! each language's patterns read from the platform when first asked for — Android's own (`/system/usr/hyphen-data`),
-//! the system's libhyphen dictionaries on Linux and the BSDs, CoreFoundation's hyphenation on macOS and iOS — or
-//! given by the app ([`HyphenatorMap::add`]); a locale without any broken after hyphens and soft hyphens only.
+//! each language's patterns, when first asked for, given by the app ([`HyphenatorMap::add`]), else carried by the
+//! program (stage 20: a pattern library's, kompoz-hyphenation-patterns, [`HyphenationPatterns`](super::HyphenationPatterns)
+//! — its languages and aliases beside Android's), else read from the platform — Android's own
+//! (`/system/usr/hyphen-data`), the system's libhyphen dictionaries on Linux and the BSDs, CoreFoundation's
+//! hyphenation on macOS and iOS; a locale without any broken after hyphens and soft hyphens only.
+//!
+//! (stage 20) The table is Android 16's (AOSP main of 2026: Greek, Dutch, Polish, Russian and Ukrainian with patterns,
+//! the Indic languages keeping two letters on each side).
 
+use super::linked_patterns::{HyphenationPatterns, linked_patterns};
 use super::patterns::{HyphenationLocale, PatternHyphenator};
 use super::{HyphenationType, Hyphenator};
 use crate::intl::Locale;
@@ -19,10 +25,10 @@ pub type SharedHyphenator = Arc<dyn Hyphenator + Send + Sync>;
 /// its first point and after its last (android_text_Hyphenator.cpp's addHyphenator).
 const LANGUAGES: &[(&str, usize, usize)] = &[
     ("af", 1, 1),
-    ("as", 1, 1),
+    ("as", 2, 2),
     ("be", 2, 2),
     ("bg", 2, 2),
-    ("bn", 1, 1),
+    ("bn", 2, 2),
     ("cs", 2, 2),
     ("cu", 1, 2),
     ("cy", 2, 3),
@@ -30,6 +36,7 @@ const LANGUAGES: &[(&str, usize, usize)] = &[
     ("de-1901", 2, 2),
     ("de-1996", 2, 2),
     ("de-ch-1901", 2, 2),
+    ("el", 1, 1),
     ("en-gb", 2, 3),
     ("en-us", 2, 3),
     ("es", 2, 2),
@@ -38,38 +45,42 @@ const LANGUAGES: &[(&str, usize, usize)] = &[
     ("fr", 2, 3),
     ("ga", 2, 3),
     ("gl", 2, 2),
-    ("gu", 1, 1),
-    ("hi", 1, 1),
+    ("gu", 2, 2),
+    ("hi", 2, 2),
     ("hr", 2, 2),
     ("hu", 2, 2),
     ("hy", 2, 2),
     ("it", 2, 2),
     ("ka", 1, 2),
-    ("kn", 1, 1),
+    ("kn", 2, 2),
     ("la", 2, 2),
     ("lt", 2, 2),
     ("lv", 2, 2),
-    ("ml", 1, 1),
+    ("ml", 2, 2),
     ("mn-cyrl", 2, 2),
-    ("mr", 1, 1),
+    ("mr", 2, 2),
     ("nb", 2, 2),
+    ("nl", 2, 2),
     ("nn", 2, 2),
-    ("or", 1, 1),
-    ("pa", 1, 1),
+    ("or", 2, 2),
+    ("pa", 2, 2),
+    ("pl", 2, 2),
     ("pt", 2, 3),
+    ("ru", 2, 2),
     ("sk", 2, 2),
     ("sl", 2, 2),
     ("sq", 2, 2),
     ("sv", 1, 2),
-    ("ta", 1, 1),
-    ("te", 1, 1),
+    ("ta", 2, 2),
+    ("te", 2, 2),
     ("tk", 2, 2),
+    ("uk", 2, 2),
     ("und-ethi", 1, 1),
 ];
 
 /// The languages Android hyphenates by rules alone, no pattern file (addHyphenatorWithoutPatternFile): Catalan's
-/// `l·l`, Polish's repeated hyphen.
-const RULES_ONLY: &[(&str, usize, usize)] = &[("ca", 2, 2), ("pl", 2, 2)];
+/// `l·l`.
+const RULES_ONLY: &[(&str, usize, usize)] = &[("ca", 2, 2)];
 
 /// Android's aliases (addHyphenatorAlias): the English locales CLDR doesn't parent to en-001 to American English,
 /// the others to British; German to its 1996 orthography, Liechtenstein's 1901 one to Switzerland's; Norwegian to
@@ -116,14 +127,37 @@ fn likely_script(language: &str) -> &'static str {
 }
 
 /// The hyphenation of each locale (minikin's HyphenatorMap): what the app added, then Android's table of
-/// languages and aliases with the platform's patterns; a locale is looked up by its tag from the most specific
-/// down to its language, then its script (`und-Deva`), and gets a hyphenator without patterns where none is found.
+/// languages and aliases with the patterns the program carries (stage 20) or else the platform's; a locale is looked
+/// up by its tag from the most specific down to its language, then its script (`und-Deva`), and gets a hyphenator
+/// without patterns where none is found.
 pub struct HyphenatorMap {
     added: Mutex<HashMap<String, SharedHyphenator>>,
     aliases: Mutex<HashMap<String, String>>,
     loaded: Mutex<HashMap<String, Option<SharedHyphenator>>>,
     resolved: Mutex<HashMap<String, SharedHyphenator>>,
+    carried: Mutex<Option<Carried>>,
     platform: bool,
+}
+
+/// The patterns the program carries ([`linked_patterns`]) by tag, and their aliases; the hyphenators made of them.
+#[derive(Default)]
+struct Carried {
+    patterns: HashMap<&'static str, &'static HyphenationPatterns>,
+    aliases: HashMap<&'static str, &'static str>,
+    made: HashMap<&'static str, Option<SharedHyphenator>>,
+}
+
+impl Carried {
+    fn new() -> Carried {
+        let mut carried = Carried::default();
+        for p in linked_patterns() {
+            carried.patterns.insert(p.tag, p);
+            for &alias in p.aliases {
+                carried.aliases.entry(alias).or_insert(p.tag);
+            }
+        }
+        carried
+    }
 }
 
 impl HyphenatorMap {
@@ -132,7 +166,8 @@ impl HyphenatorMap {
         HyphenatorMap::with_platform(true)
     }
 
-    /// Android's table without the platform's patterns: only what is [added](Self::add) has patterns.
+    /// Android's table without the platform's patterns: only what is [added](Self::add) (and what the program
+    /// carries) has patterns.
     pub fn without_platform_patterns() -> HyphenatorMap {
         HyphenatorMap::with_platform(false)
     }
@@ -143,6 +178,7 @@ impl HyphenatorMap {
             aliases: Mutex::new(HashMap::new()),
             loaded: Mutex::new(HashMap::new()),
             resolved: Mutex::new(HashMap::new()),
+            carried: Mutex::new(None),
             platform,
         }
     }
@@ -154,11 +190,37 @@ impl HyphenatorMap {
         SYSTEM.get_or_init(HyphenatorMap::new)
     }
 
-    /// Gives the locales of `language_tag` (and those falling back to it) `hyphenator`, over the platform's
-    /// (patterns an app ships for a platform that has none, as Windows and the web).
+    /// Gives the locales of `language_tag` (and those falling back to it) `hyphenator`, over the program's and the
+    /// platform's (patterns an app ships for a platform that has none, as Windows and the web).
     pub fn add(&self, language_tag: &str, hyphenator: SharedHyphenator) {
         self.added.lock().expect("hyphenators").insert(language_tag.to_ascii_lowercase(), hyphenator);
         self.resolved.lock().expect("hyphenators").clear();
+    }
+
+    /// (stage 20) The patterns the program carries changed ([`add_patterns`](super::add_patterns)): looked up afresh.
+    pub(crate) fn patterns_changed(&self) {
+        *self.carried.lock().expect("hyphenators") = None;
+        self.resolved.lock().expect("hyphenators").clear();
+    }
+
+    /// The hyphenator of the program's patterns of exactly `tag` (`Ok`), or the tag their aliases make it (`Err`).
+    fn carried(&self, tag: &str) -> Result<Option<SharedHyphenator>, &'static str> {
+        let mut guard = self.carried.lock().expect("hyphenators");
+        let carried = guard.get_or_insert_with(Carried::new);
+        if let Some(&patterns) = carried.patterns.get(tag) {
+            let made = carried.made.entry(patterns.tag).or_insert_with(|| {
+                let language = tag.split('-').next().unwrap_or("");
+                let locale = HyphenationLocale::of_language(language);
+                PatternHyphenator::from_static_hyb(patterns.hyb, patterns.min_prefix, patterns.min_suffix, locale)
+                    .ok()
+                    .map(|h| Arc::new(h) as SharedHyphenator)
+            });
+            return Ok(made.clone());
+        }
+        match carried.aliases.get(tag) {
+            Some(&to) => Err(to),
+            None => Ok(None),
+        }
     }
 
     /// Makes `from` (a language tag) hyphenate as `to` does.
@@ -190,6 +252,11 @@ impl HyphenatorMap {
             && depth < 4
         {
             return self.find(&to, depth + 1);
+        }
+        match self.carried(tag) {
+            Ok(Some(h)) => return Some(h),
+            Err(to) if depth < 4 => return self.find(to, depth + 1),
+            _ => {}
         }
         let language = tag.split('-').next().unwrap_or("");
         if let Some(&(_, prefix, suffix)) = RULES_ONLY.iter().find(|l| l.0 == tag) {
