@@ -23,6 +23,16 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   on at the next virtual time once the work is done (none held in real time), the start's and a seek's first frame
   waited for until shown and told (nothing once released).
 
+### An app's libmpv without chosen codecs: `mpv.codecs_left_out` (stage 20)
+
+- The manifest standard's `mpv` takes a table besides `true` and `false`: `mpv = { codecs_left_out = ["hevc",
+  "vvc"] }` ships libmpv built without FFmpeg's decoders and encoders of those codecs (patent licensing; an
+  Android build's `--disable-decoder=hevc,vvc`). The kompoz tool ships its prebuilt package built so
+  (`libmpv-no-hevc-vvc`) in the AppImage and the Flatpak, checks the shipped libavcodec neither decodes nor encodes
+  them, and refuses a set it offers no package of; the .deb, .rpm and AUR package still depend on the system's
+  libmpv. kompoz-api-index: `Type::BoolOrTable`, `manifest::App::mpv_codecs_left_out`, the names checked (FFmpeg's
+  codec names, each once) by `check` and `App::read`.
+
 ### An undecorated window's own frame: its resize band, its title bar as the system's, rounded corners and a shadow (stage 20)
 
 - An undecorated `resizable` window is resized from its edges on every desktop: KompozR's band 8 dp inside them

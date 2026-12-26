@@ -65,7 +65,8 @@ Every key is optional for an app of KompozR's own repository; outside it, `id` i
 | `include` | texts | none | Files and folders shipped beside the program, which it reads at run time |
 | `licenses` | texts | none | Its own licence files besides its crate's (a font's OFL, artwork's), shipped with it |
 | `authentication` | text | none | Why it asks for authentication: the authentication library's prompt (`kompoz-authentication`; polkit's message on Linux). Packaging says so when the app hasn't the library |
-| `mpv` | true or false | whether it links the mpv library | Whether its packages ship libmpv (the AppImage and Flatpak carry it; the .deb, .rpm and AUR package depend on the system's) |
+| `mpv` | true, false or a table | whether it links the mpv library | Whether its packages ship libmpv (the AppImage and Flatpak carry it; the .deb, .rpm and AUR package depend on the system's); a table (`mpv = { codecs_left_out = ["hevc", "vvc"] }`) ships it, built as the table says |
+| `mpv.codecs_left_out` | texts | none (every codec) | The codecs the shipped libmpv neither decodes nor encodes, by FFmpeg's names (`["hevc", "vvc"]`: patent licensing): each codec's decoders and encoders, its own and the hardware ones, are left out of the build. The kompoz tool ships the prebuilt package built so (`libmpv-no-hevc-vvc`) in the AppImage and the Flatpak, and refuses a set it offers no package of; the .deb, .rpm and AUR package still depend on the system's libmpv, whose codecs are the distribution's (it may have HEVC) |
 
 ### Its version
 
