@@ -28,6 +28,7 @@ guide-examples/platform kompozable DrawnWith - docs/guide/examples/rs/platform/g
 guide-examples/graphics_animation kompozable ExpandingCard - docs/guide/examples/rs/graphics_animation/expand.rs
 guide-examples/platform kompozable FileRow r docs/guide/examples/rs/platform/file_types.rs
 guide-examples/resources kompozable FileRow rrr docs/guide/examples/rs/resources/dates.rs
+guide-examples/platform kompozable FlingAnswer r docs/guide/examples/rs/platform/broadcast.rs
 guide-examples/platform kompozable FruitBasket - docs/guide/examples/rs/platform/dragdrop.rs
 guide-examples/graphics_animation kompozable GalleryPhoto rd docs/guide/examples/rs/graphics_animation/photo.rs
 guide-examples/graphics_animation kompozable Gauge r docs/guide/examples/rs/graphics_animation/gauge.rs

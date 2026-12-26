@@ -1400,6 +1400,22 @@ Android telefon).
 - Masaüstünde açılır pencereler ve iletişim kutuları penceresinin katmanlarıdır (kendi pencereleri değil): onların
   `LocalWindowInfo`'su pencereninkidir.
 
+## Yayın alıcıları
+
+- Yalnızca uygulama çalışırken çalışma zamanında kaydedilen alıcılar (`registerReceiver`,
+  `ContextCompat.registerReceiver`): manifestte bildirilen alıcı, uygulamayı başlatan yayın ve `goAsync()` yok (yanıt,
+  `onReceive`'in dönerken bıraktığıdır). Yayın göndermek (`sendBroadcast`, `sendOrderedBroadcast`) yok.
+- `onReceive` UI iş parçacığında çalışır: `registerReceiver`'a verilen bir `Handler` ana döngünün olmalıdır
+  (`Handler(Looper.getMainLooper())`, var olan tek `Looper`); UI iş parçacığı dışında kaydedilen bir alıcı kaydedilmez.
+- Bir sonucun ve bir intent'in ekleri KompozR'ın `Bundle`'ıdır (kaydedilen durumun değerleri): bir tam sayı sığıyorsa
+  `Int`, sığmıyorsa `Long` olarak, bir kayan noktalı sayı `Double` olarak (Android'in verdiği bir `Float` ondalık
+  değeriyle gelir), bir `Char` `String` olarak geçer; türleri karışık bir liste ve `Bundle` dışındaki bir `Parcelable`
+  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); bileşeni, türü, klip
+  verisi ve seçicisi okunmaz.
+- Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Android'de yalnızca öykünücüde
+  denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
+  uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
+
 ## Akıcı ölçekleme
 
 - Canlı boyutlandırma yalnızca Linux'ta ölçüldü: iç içe bir KWin'de (Wayland ve Xwayland'i, 16 ms arayla 230

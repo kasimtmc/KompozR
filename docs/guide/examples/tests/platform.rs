@@ -39,6 +39,7 @@ mod kotlin {
     kompoz_file!("kr/platform/notifications.kr");
     kompoz_file!("kr/platform/permissions.kr");
     kompoz_file!("kr/platform/storage_volumes.kr");
+    kompoz_file!("kr/platform/broadcast.kr");
     kompoz_file!("kr/platform/file_types.kr");
     kompoz_file!("kr/platform/text_viewer.kr");
     kompoz_file!("kr/platform/pdf_pages.kr");
@@ -55,6 +56,8 @@ mod kotlin {
 mod audio_track;
 #[path = "../rs/platform/authentication.rs"]
 mod authentication;
+#[path = "../rs/platform/broadcast.rs"]
+mod broadcast;
 #[path = "../rs/platform/clipboard.rs"]
 mod clipboard;
 #[path = "../rs/platform/clipboard_watch.rs"]
@@ -411,6 +414,52 @@ fn storage_volumes_kotlin() {
 }
 fn storage_volumes_rust() {
     backup_targets(kompozable_lambda!(|| storage_volumes::BackupTargets()));
+}
+
+// ---- an ordered broadcast answered while on screen ------------------------------------------------------------------
+
+/// Konrul's fling, as another app sends it (a fake platform of the test's): answered with the selection while the
+/// screen is resumed, the answer following the selection; not at all once paused, nor to a sender without the
+/// permission.
+fn fling_answer(kotlin: bool) {
+    use kompoz::broadcast::{BroadcastResult, FakeBroadcasts, set_broadcast_receivers_backend};
+    let fake = FakeBroadcasts::new();
+    set_broadcast_receivers_backend(Some(fake.clone()));
+    let selection = mutable_state_of(vec!["file:///sdcard/a.txt".to_string()]);
+    let s = selection.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        if kotlin { kotlin::FlingAnswer(s.get()) } else { broadcast::FlingAnswer(s.get()) }
+    }));
+    let fling = |permissions: &[&str]| {
+        fake.send_ordered_broadcast(
+            &Intent::with_action(Some("com.plyg.airlink.action.FLUNG")),
+            permissions,
+            0,
+            None,
+            None,
+        )
+    };
+    let uris =
+        |r: &BroadcastResult| r.extras.as_ref().and_then(|e| e.get_string_array_list("com.plyg.airlink.extra.URIS"));
+    rule.on_node_with_text("1 selected").assert_exists();
+    let answer = fling(&["com.plyg.permission.AIRLINK_API"]);
+    assert_eq!(answer.code, Activity::RESULT_OK);
+    assert_eq!(uris(&answer), Some(vec!["file:///sdcard/a.txt".to_string()]));
+    selection.set(Vec::new());
+    rule.wait_for_idle();
+    assert_eq!(uris(&fling(&["com.plyg.permission.AIRLINK_API"])), Some(Vec::new()));
+    assert_eq!(fling(&[]), BroadcastResult::default());
+    rule.host().set_lifecycle_state(kompoz::lifecycle::LifecycleState::Started);
+    assert_eq!(fling(&["com.plyg.permission.AIRLINK_API"]), BroadcastResult::default());
+    drop(rule);
+    set_broadcast_receivers_backend(None);
+}
+
+fn broadcast_kotlin() {
+    fling_answer(true);
+}
+fn broadcast_rust() {
+    fling_answer(false);
 }
 
 // ---- files: their types and icons, huge text files, PDF pages -------------------------------------------------------
@@ -1215,6 +1264,8 @@ guide_examples::checks!(
     permissions_rust,
     storage_volumes_kotlin,
     storage_volumes_rust,
+    broadcast_kotlin,
+    broadcast_rust,
     file_types_kotlin,
     file_types_rust,
     text_viewer_kotlin,
