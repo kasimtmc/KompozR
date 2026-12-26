@@ -539,8 +539,7 @@ impl Platform for HeadlessPlatform {
 
     /// (stage 20) As a test's compositor does ([`HeadlessShared::set_blurs`]), for a window with a backdrop.
     fn backdrop_shown(&self) -> bool {
-        self.shared.blurs.get()
-            && self.shared.windows.borrow().get(&self.window).is_some_and(|w| !w.backdrop.is_none())
+        self.shared.blurs.get() && self.shared.windows.borrow().get(&self.window).is_some_and(|w| !w.backdrop.is_none())
     }
 
     fn set_icon(&mut self, icon: Option<&TrayImage>) {

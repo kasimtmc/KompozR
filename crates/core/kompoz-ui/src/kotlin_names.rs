@@ -548,6 +548,33 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::window::backdrop::WindowBackdropMaterial;
+    impl ::kompoz_runtime::kt::KtToString for WindowBackdropMaterial {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Blur => "Blur",
+                Self::Acrylic => "Acrylic",
+                Self::Mica => "Mica",
+                Self::MicaAlt => "MicaAlt",
+                Self::Titlebar => "Titlebar",
+                Self::Menu => "Menu",
+                Self::Popover => "Popover",
+                Self::Sidebar => "Sidebar",
+                Self::HeaderView => "HeaderView",
+                Self::Sheet => "Sheet",
+                Self::WindowBackground => "WindowBackground",
+                Self::HudWindow => "HudWindow",
+                Self::FullScreenUi => "FullScreenUi",
+                Self::ToolTip => "ToolTip",
+                Self::ContentBackground => "ContentBackground",
+                Self::UnderWindowBackground => "UnderWindowBackground",
+                Self::UnderPageBackground => "UnderPageBackground",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::window_layout::FoldingFeatureState;
     impl ::kompoz_runtime::kt::KtToString for FoldingFeatureState {
         fn kt_write(&self, out: &mut String) {

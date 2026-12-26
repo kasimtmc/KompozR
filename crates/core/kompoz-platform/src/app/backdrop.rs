@@ -54,11 +54,7 @@ pub fn rounded_region(width: i32, height: i32, radius: f32) -> Vec<IntRect> {
 
 /// KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` (X11): each rectangle's x, y, width and height, CARDINALs.
 pub fn kde_blur_region_words(rects: &[IntRect]) -> Vec<std::ffi::c_long> {
-    rects
-        .iter()
-        .flat_map(|r| [r.left, r.top, r.width(), r.height()])
-        .map(|v| v as std::ffi::c_long)
-        .collect()
+    rects.iter().flat_map(|r| [r.left, r.top, r.width(), r.height()]).map(|v| v as std::ffi::c_long).collect()
 }
 
 /// DWM's system backdrop type for a material (dwmapi.h's `DWM_SYSTEMBACKDROP_TYPE`, Windows 11 22H2): Mica
@@ -149,10 +145,11 @@ mod tests {
         assert_eq!(rects.first().unwrap().top, 0);
         assert_eq!(rects.last().unwrap().bottom, h);
         assert!(rects.iter().all(|r| r.left == w - r.right), "{rects:?}");
+        // (the arc's last rows inset by less than half a pixel: whole rows from there)
         let middle = rects.iter().find(|r| r.left == 0).expect("the middle");
-        assert_eq!((middle.top, middle.bottom), (12, h - 12), "{rects:?}");
-        let first = rects[0];
-        assert!(first.left >= 6 && first.left <= 9, "the corner's first row inset by the arc: {first:?}");
+        assert_eq!((middle.top, middle.bottom), (9, h - 9), "{rects:?}");
+        assert_eq!(rects[0], IntRect::new(9, 0, w - 9, 1), "the corner's first row inset by the arc");
+        assert_eq!(rects[1].left, 6);
         for (a, b) in rects.iter().zip(rects.iter().rev()) {
             assert_eq!((a.left, a.height()), (b.left, b.height()), "top and bottom mirrored");
         }
@@ -165,9 +162,11 @@ mod tests {
 
     #[test]
     fn the_radius_is_at_most_half_the_shorter_side() {
-        // A pill: rounded across its whole height, no full-width row taller than one.
+        // A pill: rounded across its whole height (a radius of 10), only its middle rows the full width.
         let rects = rounded_region(100, 20, 50.0);
-        assert!(rects.iter().all(|r| r.height() <= 2), "{rects:?}");
+        assert_eq!(rects[0], IntRect::new(7, 0, 93, 1), "{rects:?}");
+        let full = rects.iter().find(|r| r.left == 0).expect("its middle");
+        assert_eq!((full.top, full.bottom), (7, 13), "{rects:?}");
         assert_eq!(rects.first().unwrap().top, 0);
         assert_eq!(rects.last().unwrap().bottom, 20);
         // A tiny window: nothing inset past its middle.
@@ -179,7 +178,7 @@ mod tests {
     #[test]
     fn the_radius_follows_the_scale_and_the_placement() {
         let m = |scale: f32, point_to_px: f32| Metrics { scale, point_to_px, ..Metrics::default() };
-        let b = WindowBackdrop::Blur.copy(Dp(12.0));
+        let b = WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Blur };
         // X11 (a point a pixel): 12 dp at 1.5 is 18 px; Wayland at a compositor scale of 1.5: 12 logical pixels.
         assert_eq!(corner_radius_points(&b, &m(1.5, 1.0), WindowPlacement::Floating), 18.0);
         assert_eq!(corner_radius_points(&b, &m(1.5, 1.5), WindowPlacement::Floating), 12.0);

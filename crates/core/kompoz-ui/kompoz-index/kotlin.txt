@@ -23,6 +23,8 @@ param	y	y	Dp	none		0
 item	AccessibilityAction	new	Function	semantics::properties	AccessibilityAction		None	Self	
 param	label	label	Option<String>	none		0
 param	action	action	Option<Rc<F>>	none		0
+item	Acrylic	Acrylic	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
+item	Acrylic	Acrylic	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Active	Active	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	ActiveParent	ActiveParent	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	AddressAuxiliaryDetails	AddressAuxiliaryDetails	Function	semantics::properties	ContentType		None	ContentType	
@@ -103,6 +105,8 @@ param	src_offset	srcOffset	IntOffset	rust	IntOffset::Zero	0
 param	src_size	srcSize	IntSize	rust	IntSize::new(-1, -1)	0
 param	filter_quality	filterQuality	FilterQuality	rust	FilterQuality::Low	0
 item	Blunt	Blunt	Variant	media_query	PointerPrecision		None	PointerPrecision	REACHABLE
+item	Blur	Blur	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
+item	Blur	Blur	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	BlurredEdgeTreatment	BlurredEdgeTreatment	Function	draw::modifiers			None	BlurredEdgeTreatment	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 item	Book	Book	Variant	media_query	Posture		None	Posture	REACHABLE
@@ -234,6 +238,7 @@ item	Configuration	of	Function	configuration	Configuration		None	Configuration	R
 param	o	o	Configuration	none		0
 item	Confirm	Confirm	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	Contacts	Contacts	Constant	input::key	Key		None	Key	
+item	ContentBackground	ContentBackground	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	ContentDataType	ContentDataType	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ContentDataType>	
 item	ContentDescription	ContentDescription	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<Vec<String>>	
 item	ContentType	new	Function	semantics::properties	ContentType		None	ContentType	
@@ -525,6 +530,7 @@ item	FrameWindowScope	new	Function	window::application	FrameWindowScope		None	Fr
 param	window	window	KompozWindow	none		0
 item	Fresh	Fresh	Variant	graphics_context	NodeRecording		None	NodeRecording	REACHABLE
 item	Full	Full	Variant	window_layout	FoldingFeatureOcclusionType		None	FoldingFeatureOcclusionType	REACHABLE
+item	FullScreenUi	FullScreenUi	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Fullscreen	Fullscreen	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
 item	FullscreenEffect	FullscreenEffect	Function	window::fullscreen			None	()	KOMPOZABLE|NAMED|REACHABLE
 param	enabled	enabled	bool	rust	true	0
@@ -571,6 +577,7 @@ item	HandwritingDeletePreview	HandwritingDeletePreview	Variant	text_input	TextHi
 item	HandwritingSelectPreview	HandwritingSelectPreview	Variant	text_input	TextHighlightType		None	TextHighlightType	REACHABLE
 item	Hdr10	Hdr10	Variant	platform	HdrType		None	HdrType	REACHABLE
 item	Hdr10Plus	Hdr10Plus	Variant	platform	HdrType		None	HdrType	REACHABLE
+item	HeaderView	HeaderView	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Heading	Heading	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<()>	
 item	HeadsetHook	HeadsetHook	Constant	input::key	Key		None	Key	
 item	Help	Help	Constant	input::key	Key		None	Key	
@@ -592,6 +599,7 @@ item	HorizontalAlignmentLine	new	Function	layout::alignment_line	HorizontalAlign
 param	name	name	&'static str	none		0
 param	merger	merger	fn(i32, i32) -> i32	none		0	Fn	2	i32	i32	i32		0	0
 item	HorizontalScrollAxisRange	HorizontalScrollAxisRange	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ScrollAxisRange>	
+item	HudWindow	HudWindow	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	I	I	Constant	input::key	Key		None	Key	
 item	Identity	Identity	Constant	graphics_context	LayerTransform		None	LayerTransform	REACHABLE
 item	IdleScope	new	Function	idle	IdleScope		None	IdleScope	REACHABLE
@@ -760,6 +768,7 @@ item	LocalUiMediaScope	LocalUiMediaScope	Value	media_query			None	KompozitionLoc
 item	LocalUriHandler	LocalUriHandler	Value	platform			None	KompozitionLocal<UriHandler>	REACHABLE
 item	LocalViewConfiguration	LocalViewConfiguration	Value	platform			None	KompozitionLocal<ViewConfiguration>	REACHABLE
 item	LocalWallpaperTonalPalette	LocalWallpaperTonalPalette	Value	platform			None	KompozitionLocal<Option<DynamicTonalPalette>>	REACHABLE
+item	LocalWindowBackdrop	LocalWindowBackdrop	Value	window::backdrop			None	KompozitionLocal<WindowBackdropInfo>	REACHABLE
 item	LocalWindowBehavior	LocalWindowBehavior	Value	window			None	KompozitionLocal<WindowBehavior>	REACHABLE
 item	LocalWindowFullscreen	LocalWindowFullscreen	Value	window::fullscreen			None	KompozitionLocal<WindowFullscreen>	REACHABLE
 item	LocalWindowInfo	LocalWindowInfo	Value	platform			None	KompozitionLocal<WindowInfo>	REACHABLE
@@ -814,6 +823,7 @@ item	MediaStop	MediaStop	Constant	input::key	Key		None	Key
 item	MediaTopMenu	MediaTopMenu	Constant	input::key	Key		None	Key	
 item	Medium	Medium	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
 item	Menu	Menu	Constant	input::key	Key		None	Key	
+item	Menu	Menu	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Menu	Menu	Method	window::menu	MenuBarScope		Ref	()	NAMED|REACHABLE
 param	text	text	String	none		0
 param	mnemonic	mnemonic	Option<char>	rust	None	0
@@ -833,6 +843,10 @@ item	Meta	Meta	Constant	input::key	KeyModifiers		None	KeyModifiers
 item	Meta	Meta	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	MetaLeft	MetaLeft	Constant	input::key	Key		None	Key	
 item	MetaRight	MetaRight	Constant	input::key	Key		None	Key	
+item	Mica	Mica	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
+item	Mica	Mica	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
+item	MicaAlt	MicaAlt	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
+item	MicaAlt	MicaAlt	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	MicrophoneMute	MicrophoneMute	Constant	input::key	Key		None	Key	
 item	Minus	Minus	Constant	input::key	Key		None	Key	
 item	Modifier	Modifier	Value	modifier			None	Modifier	REACHABLE
@@ -898,6 +912,7 @@ item	None	None	Variant	media_query	PointerPrecision		None	PointerPrecision	REACH
 item	None	None	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	None	None	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
 item	None	None	Variant	semantics::properties	ContentDataType		None	ContentDataType	
+item	None	None	Constant	window::backdrop	WindowBackdrop		None	WindowBackdrop	REACHABLE
 item	None	None	Variant	window_layout	FoldingFeatureOcclusionType		None	FoldingFeatureOcclusionType	REACHABLE
 item	Normal	Normal	Variant	platform	FrameRateCategory		None	FrameRateCategory	REACHABLE
 item	NotAllowed	NotAllowed	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
@@ -1059,6 +1074,7 @@ param	is_initially_consumed	isInitiallyConsumed	bool	none		0
 item	Points	Points	Variant	draw::style	PointMode		None	PointMode	
 item	Polite	Polite	Variant	semantics::properties	LiveRegionMode		None	LiveRegionMode	
 item	Polygon	Polygon	Variant	draw::style	PointMode		None	PointMode	
+item	Popover	Popover	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Popup	Popup	Function	window::popup			None	()	KOMPOZABLE|NAMED
 param	alignment	alignment	Alignment	rust	Alignment::TopStart	0
 param	offset	offset	IntOffset	rust	IntOffset::Zero	0
@@ -1233,6 +1249,7 @@ item	Seven	Seven	Constant	input::key	Key		None	Key
 item	Shape	Shape	Variant	draw::modifiers	BlurredEdgeTreatment		None	BlurredEdgeTreatment	REACHABLE
 param	0	0	Arc<dyn Shape>	none		0
 item	Shape	Shape	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<Arc<dyn Shape>>	
+item	Sheet	Sheet	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Shift	Shift	Constant	input::key	KeyModifiers		None	KeyModifiers	
 item	Shift	Shift	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	ShiftLeft	ShiftLeft	Constant	input::key	Key		None	Key	
@@ -1242,6 +1259,7 @@ item	ShowTextSubstitution	ShowTextSubstitution	Constant	semantics::properties	Se
 item	ShowTransientBarsBySwipe	ShowTransientBarsBySwipe	Variant	activity_window	SystemBarsBehavior		None	SystemBarsBehavior	REACHABLE
 item	Shown	Shown	Variant	platform	TextToolbarStatus		None	TextToolbarStatus	REACHABLE
 item	SideEffect	SideEffect	Variant	input::nested_scroll	NestedScrollSource		None	NestedScrollSource	
+item	Sidebar	Sidebar	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	SingleWindowApplicationScope	new	Function	window::application	SingleWindowApplicationScope		None	SingleWindowApplicationScope	REACHABLE
 param	application	application	ApplicationScope	none		0
 param	frame	frame	FrameWindowScope	none		0
@@ -1330,11 +1348,13 @@ item	Three	Three	Constant	input::key	Key		None	Key
 item	ThumbsDown	ThumbsDown	Constant	input::key	Key		None	Key	
 item	ThumbsUp	ThumbsUp	Constant	input::key	Key		None	Key	
 item	Time	Time	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
+item	Titlebar	Titlebar	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Toggle	Toggle	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	Toggle2D3D	Toggle2D3D	Constant	input::key	Key		None	Key	
 item	ToggleOff	ToggleOff	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	ToggleOn	ToggleOn	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	ToggleableState	ToggleableState	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ToggleableState>	
+item	ToolTip	ToolTip	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Top	Top	Constant	alignment	Alignment		None	VerticalAlignment	REACHABLE
 item	TopCenter	TopCenter	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	TopEnd	TopEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
@@ -1410,6 +1430,8 @@ item	UI_MODE_TYPE_WATCH	UI_MODE_TYPE_WATCH	Constant	configuration	Configuration	
 item	UiMediaScope	new	Function	media_query	UiMediaScope		None	UiMediaScope	REACHABLE
 item	Unavailable	Unavailable	Variant	permissions	PermissionStatus		None	PermissionStatus	REACHABLE
 item	Unbounded	Unbounded	Variant	draw::modifiers	BlurredEdgeTreatment		None	BlurredEdgeTreatment	REACHABLE
+item	UnderPageBackground	UnderPageBackground	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
+item	UnderWindowBackground	UnderWindowBackground	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	Unknown	Unknown	Variant	draganddrop	DragData		None	DragData	REACHABLE
 item	Unknown	Unknown	Variant	input::indirect	IndirectPointerEventType		None	IndirectPointerEventType	
 item	Unknown	Unknown	Constant	input::key	Key		None	Key	
@@ -1486,9 +1508,14 @@ param	enabled	enabled	bool	rust	true	0
 param	focusable	focusable	bool	rust	true	0
 param	always_on_top	alwaysOnTop	bool	rust	false	0
 param	popup	popup	Option<WindowPopup>	rust	None	0
+param	backdrop	backdrop	WindowBackdrop	rust	WindowBackdrop::None	0
 param	on_preview_key_event	onPreviewKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	on_key_event	onKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	content	content	impl Fn(&FrameWindowScope) + 'static	none		0	Fn	1	&FrameWindowScope	()	FrameWindowScope	0	0
+item	WindowBackdrop	WindowBackdrop	Function	window::backdrop			None	WindowBackdrop	NAMED|REACHABLE
+param	material	material	Option<WindowBackdropMaterial>	none		0
+param	corner_radius	cornerRadius	Dp	rust	Dp(0.0)	0
+item	WindowBackground	WindowBackground	Variant	window::backdrop	WindowBackdropMaterial		None	WindowBackdropMaterial	REACHABLE
 item	WindowPopup	WindowPopup	Function	window::application			None	WindowPopup	NAMED|REACHABLE
 param	anchor	anchor	Option<IntOffset>	rust	None	0
 param	dismiss_on_focus_loss	dismissOnFocusLoss	bool	rust	true	0
@@ -1765,6 +1792,8 @@ item	backProgressed	back_progressed	Method	host	KompozHost		Ref	()	REACHABLE
 param	event	event	BackEventCompat	none		0
 item	backStarted	back_started	Method	host	KompozHost		Ref	()	REACHABLE
 param	event	event	BackEventCompat	none		0
+field	backdrop	backdrop	window::application	WindowProperties	WindowBackdrop
+item	backdrop	backdrop	Method	window::backdrop	WindowBackdropInfo		Ref	WindowBackdrop	REACHABLE
 field	baseline	baseline	platform_text_layout	LineBounds	f32
 item	begin	begin	Method	display_list	DisplayList		RefMut	()	REACHABLE
 param	viewport	viewport	Size	none		0
@@ -2109,9 +2138,13 @@ field	copy	copy	strings	Strings	String
 item	copy	copy	Method	unit	Velocity		Value	Velocity	REACHABLE
 param	x	x	Option<f32>	none		0
 param	y	y	Option<f32>	none		0
+item	copy	copy	Method	window::backdrop	WindowBackdrop		Ref	WindowBackdrop	NAMED|REACHABLE
+param	material	material	Option<WindowBackdropMaterial>	rust	self.material	0
+param	corner_radius	cornerRadius	Dp	rust	self.corner_radius	0
 item	copyText	copy_text	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
+field	cornerRadius	corner_radius	window::backdrop	WindowBackdrop	Dp
 item	coroutineScope	coroutine_scope	Method	input::nested_scroll	NestedScrollDispatcher		Ref	CoroutineScope	
 item	coroutineScope	coroutine_scope	Method	modifier::node	NodeCx		Ref	CoroutineScope	
 item	coroutineScope	coroutine_scope	Method	modifier::node	NodeHandle		Ref	Option<CoroutineScope>	
@@ -3364,6 +3397,7 @@ param	proposed	proposed	Rect	none		0
 param	current	current	Rect	none		0
 param	focused	focused	Rect	none		0
 param	direction	direction	FocusDirection	none		0
+item	isBlurred	is_blurred	Method	window::backdrop	WindowBackdropInfo		Ref	bool	REACHABLE
 item	isCapsLockOn	is_caps_lock_on	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isCaptured	is_captured	Method	focus	FocusState		Value	bool	REACHABLE
 field	isClearingSemantics	is_clearing_semantics	semantics::configuration	SemanticsConfiguration	bool
@@ -3428,6 +3462,7 @@ item	isMetaPressed	is_meta_pressed	Method	input::pointer	PointerKeyboardModifier
 item	isMinimized	is_minimized	Method	window::application	WindowState		Ref	bool	REACHABLE
 item	isModalPopupRoot	is_modal_popup_root	Method	window	LayoutNode		Ref	bool	REACHABLE
 item	isNightModeActive	is_night_mode_active	Method	configuration	Configuration		Ref	bool	REACHABLE
+item	isNone	is_none	Method	window::backdrop	WindowBackdrop		Ref	bool	REACHABLE
 item	isNumLockOn	is_num_lock_on	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isOnHitPath	is_on_hit_path	Method	input	InputState		Ref	bool	REACHABLE
 param	node	node	&LayoutNode	none		0
@@ -3682,6 +3717,7 @@ field	mandatorySystemGestures	mandatory_system_gestures	platform	SystemInsets	In
 field	mandatorySystemGesturesIgnoringVisibility	mandatory_system_gestures_ignoring_visibility	platform	SystemInsets	Option<Insets>
 field	mandatorySystemGesturesVisible	mandatory_system_gestures_visible	platform	SystemInsets	bool
 item	mask	mask	Method	modifier::node	NodeKind		Value	u32	CONST
+field	material	material	window::backdrop	WindowBackdrop	Option<WindowBackdropMaterial>
 item	materialized	materialized	Method	clipboard	ClipEntry		Ref	ClipEntry	REACHABLE
 item	materialized	materialized	Method	clipboard	ClipItem		Ref	ClipItem	REACHABLE
 item	matrix	matrix	Method	layout::layer	GraphicsLayerScope		Ref	Matrix	
@@ -3911,6 +3947,7 @@ param	placement	placement	WindowPlacement	none		0
 param	is_minimized	isMinimized	bool	none		0
 param	position	position	WindowPosition	none		0
 param	size	size	DpSize	none		0
+item	new	new	Function	window::backdrop	WindowBackdropInfo		None	WindowBackdropInfo	REACHABLE
 item	new	new	Function	window::fullscreen	WindowFullscreen		None	WindowFullscreen	REACHABLE
 param	state	state	WindowState	none		0
 param	supported	supported	bool	none		0
@@ -5901,6 +5938,9 @@ param	ime_visible	imeVisible	bool	none		0
 param	info	info	MediaInfo	none		0
 item	update	update	Method	modifier		ModifierNodeElement	Ref	()	REACHABLE
 param	node	node	&mut Self::Node	none		0
+item	update	update	Method	window::backdrop	WindowBackdropInfo		Ref	()	REACHABLE
+param	backdrop	backdrop	WindowBackdrop	none		0
+param	blurred	blurred	bool	none		0
 item	updateFoldingFeatures	update_folding_features	Method	media_query	UiMediaScope		Ref	()	REACHABLE
 param	features	features	&[FoldingFeature]	none		0
 item	updateFrom	update_from	Method	configuration	Configuration		Ref	i32	REACHABLE
@@ -6420,6 +6460,8 @@ type	UiMediaScope.PointerPrecision	PointerPrecision
 type	UiMediaScope.Posture	Posture
 type	UiMediaScope.ViewingDistance	ViewingDistance
 type	UserDirectory	UserDirectory
+type	WindowBackdrop	WindowBackdrop
+type	WindowBackdropInfo	WindowBackdropInfo
 type	WindowFullscreen	WindowFullscreen
 type	WindowManager.LayoutParams	WindowManagerLayoutParams
 type	android.content.Context	Context
@@ -6628,6 +6670,8 @@ copy	VerticalAlignmentLine
 copy	ViewConfiguration
 copy	ViewingDistance
 copy	WheelScrollAmount
+copy	WindowBackdrop
+copy	WindowBackdropMaterial
 copy	WindowBehavior
 copy	WindowFacts
 copy	WindowId
@@ -6881,6 +6925,7 @@ package	LocalUiMediaScope
 package	LocalUriHandler
 package	LocalViewConfiguration
 package	LocalWallpaperTonalPalette
+package	LocalWindowBackdrop
 package	LocalWindowBehavior
 package	LocalWindowFullscreen
 package	LocalWindowInfo
@@ -7102,6 +7147,9 @@ package	VerticalRuler
 package	ViewConfiguration
 package	WheelScrollAmount
 package	Window
+package	WindowBackdrop
+package	WindowBackdropInfo
+package	WindowBackdropMaterial
 package	WindowBehavior
 package	WindowContent
 package	WindowControlNode
@@ -7206,6 +7254,7 @@ package	backCancelled
 package	backInvoked
 package	backProgressed
 package	backStarted
+package	backdrop
 package	begin
 package	beginNode
 package	bestMimeType
@@ -7622,6 +7671,7 @@ package	isAltPressed
 package	isAttached
 package	isBackPressed
 package	isBetterCandidate
+package	isBlurred
 package	isCapsLockOn
 package	isCaptured
 package	isComplete
@@ -7666,6 +7716,7 @@ package	isMetaPressed
 package	isMinimized
 package	isModalPopupRoot
 package	isNightModeActive
+package	isNone
 package	isNumLockOn
 package	isOnHitPath
 package	isOpen
@@ -8721,6 +8772,7 @@ outside	LocalInspectionMode	platform
 outside	LocalPinnableContainer	layout
 outside	LocalStrings	strings
 outside	LocalUiMediaScope	media_query
+outside	LocalWindowBackdrop	window::backdrop
 outside	LocalWindowBehavior	window
 outside	LocalWindowRegistry	window::application
 outside	MIMETYPE_IMAGE_PNG	clipboard
@@ -8881,6 +8933,9 @@ outside	VerticalRuler	layout
 outside	ViewConfiguration	platform
 outside	ViewingDistance	media_query
 outside	WheelScrollAmount	platform
+outside	WindowBackdrop	window::backdrop
+outside	WindowBackdropInfo	window::backdrop
+outside	WindowBackdropMaterial	window::backdrop
 outside	WindowBehavior	window
 outside	WindowContent	window::application
 outside	WindowControlNode	activity_window

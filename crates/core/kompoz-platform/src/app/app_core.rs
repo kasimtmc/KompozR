@@ -56,8 +56,8 @@ use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
     ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowBackdrop, LocalWindowFullscreen, WindowBackdrop,
-    WindowBackdropInfo, WindowFullscreen, WindowPlacement, WindowPopup, WindowPosition, WindowProperties, WindowRequest,
-    WindowState,
+    WindowBackdropInfo, WindowFullscreen, WindowPlacement, WindowPopup, WindowPosition, WindowProperties,
+    WindowRequest, WindowState,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -806,7 +806,8 @@ impl<P: Platform> AppCore<P> {
             let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
             let bar = title_bar.get().filter(|_| !fullscreen.is_fullscreen());
             let (title, act, menu_bar, content) = (title.get(), act.clone(), menu_bar.clone(), content.clone());
-            let locals = [LocalWindowFullscreen.provides(fullscreen.clone()), LocalWindowBackdrop.provides(backdrop.clone())];
+            let locals =
+                [LocalWindowFullscreen.provides(fullscreen.clone()), LocalWindowBackdrop.provides(backdrop.clone())];
             KompozitionLocalProvider(&locals, move || {
                 PipWindowFrame(bar.clone(), title.clone(), act.clone(), menu_bar.clone(), pip.clone(), content.clone());
             });

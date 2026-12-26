@@ -6,7 +6,8 @@
 //! window (a 32-bit visual) with an icon and a menu bar: its menu bar drawn and driven by the keyboard, or, with a
 //! global menu's registrar on the session bus, registered with it by the X window's id (the bar not drawn, its
 //! item's shortcut still the app's). (stage 19) And picture-in-picture: the window above the others, sticky, out of
-//! the taskbar, at 16:9. Run in a process of its own (this test run again).
+//! the taskbar, at 16:9. (stage 20) And a transparent window's backdrop: KWin's blur region on its X window, its
+//! rounded corners as rectangles. Run in a process of its own (this test run again).
 
 #![allow(non_snake_case)]
 
@@ -112,6 +113,27 @@ fn Extras() {
                 );
             });
             Box(modifier = Modifier.padding_sides(top = 40.dp()).size(60.dp()).background(Color::Red));
+        },
+    );
+}
+
+/// (stage 20) A transparent, undecorated window with a backdrop (KompozR's `Window(backdrop = …)`: a blur, its
+/// corners 12 dp), its content a translucent card; what its content reads of it (`LocalWindowBackdrop`) logged.
+#[kompozable]
+fn Backdrop() {
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    Window(
+        on_close_request = || {},
+        title = "Glass".to_string(),
+        transparent = true,
+        undecorated = true,
+        backdrop = kompoz_ui::window::WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
+        state = remember_window_state(size = DpSize(200.dp(), 150.dp())),
+        content = |_: &FrameWindowScope| {
+            let info = kompoz_ui::window::LocalWindowBackdrop.current();
+            let line = format!("kompoz-test: blurred {}", info.is_blurred());
+            SideEffect(move || eprintln!("{line}"));
+            Box(modifier = Modifier.padding(20.dp()).fill_max_size().background(Color::White.copy(alpha = 0.5)));
         },
     );
 }
@@ -424,10 +446,85 @@ fn pip_on_x11() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// (stage 20) A transparent window's backdrop on X11: KWin's blur region set on its X window
+/// (`_KDE_NET_WM_BLUR_BEHIND_REGION`, read by `xprop` where there is one: its rounded corners' rows, 12 pixels' arc —
+/// the first row inset 9, whole rows from the 9th —, its middle the whole width); its content told it is blurred
+/// where KWin's blur effect announces the property on the root window (kwin's Xwayland here; CI's bare Xvfb: not);
+/// see-through around its card; no X or validation errors.
+#[cfg(target_os = "linux")]
+fn backdrop_on_x11() {
+    let dir: PathBuf = std::env::temp_dir().join(format!("kompoz-x11-backdrop-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = "wait 40;@Glass: shot glass.png;sleep 2500;quit";
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .current_dir(&dir)
+        .env(CHILD, "backdrop")
+        .env("KOMPOZ_ATSPI", "0")
+        .env("KOMPOZ_PLATFORM", "x11")
+        .env("KOMPOZ_GPU_VALIDATION", "1")
+        .env("KOMPOZ_SCALE", "1")
+        .env("KOMPOZ_SCRIPT", script)
+        .env("VK_DRIVER_FILES", lavapipe_icd())
+        .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+        .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+        .env_remove("KOMPOZ_HEADLESS")
+        .env_remove("WAYLAND_DISPLAY")
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the app starts");
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while !dir.join("glass.png").exists() && Instant::now() < deadline && child.try_wait().ok().flatten().is_none() {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    // (xprop, where there is one, finds the window by its name: no window manager needed)
+    let xprop = |args: &[&str]| {
+        let out = Command::new("xprop").args(args).output().ok()?;
+        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+    };
+    let region = xprop(&["-name", "Glass", "_KDE_NET_WM_BLUR_BEHIND_REGION"]);
+    let root = xprop(&["-root", "_KDE_NET_WM_BLUR_BEHIND_REGION"]);
+    let status = child.wait().expect("the app's status");
+    let mut log = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        use std::io::Read;
+        let _ = e.read_to_string(&mut log);
+    }
+    assert!(status.success(), "the app failed ({status}):\n{log}");
+    for line in ["GPU validation:", "no window", "couldn't be opened", "kompoz: vulkan:", "X error"] {
+        assert!(!log.lines().any(|l| l.contains(line)), "logged '{line}':\n{log}");
+    }
+    let glass = shot(&dir, "glass.png");
+    assert_eq!((glass.width, glass.height), (200, 150));
+    assert_eq!(pixel(&glass, 5, 5)[3], 0, "see-through around its card");
+    let card = pixel(&glass, 100, 75)[3];
+    assert!((100..=160).contains(&card), "the card translucent: alpha {card}");
+    let blurred = log.lines().filter(|l| l.contains("kompoz-test: blurred")).last().unwrap_or_default().to_string();
+    match (region, root) {
+        (Some(region), Some(root)) => {
+            let value = region.split_once(" = ").map(|(_, v)| v.trim().to_string()).unwrap_or_default();
+            assert!(value.starts_with("9, 0, 182, 1, 6, 1, 188, 1,"), "its region's first rows: {region:?}");
+            assert!(value.contains("0, 9, 200, 132"), "its region's middle the whole width: {region:?}");
+            let kwin_blurs = !root.contains("not found") && root.contains('(');
+            println!("  (KWin's blur effect announced on the root: {kwin_blurs}; {blurred})");
+            assert_eq!(blurred.ends_with("true"), kwin_blurs, "the content told it is blurred as KWin says:\n{log}");
+        }
+        _ => {
+            println!("  (no xprop: its region not read; {blurred})");
+            assert!(blurred.contains("kompoz-test: blurred"), "the content read its backdrop:\n{log}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn main() -> ExitCode {
     if let Some(child) = std::env::var_os(CHILD) {
         if child == "pip" {
             return App::new("PiP X11").size(360.dp(), 480.dp()).run(PictureInPicture);
+        }
+        if child == "backdrop" {
+            return App::new("Arka plan X11").size(360.dp(), 480.dp()).run(Backdrop);
         }
         if child == "extras" {
             return App::new("Ekstralar").size(360.dp(), 480.dp()).run(Extras);
@@ -445,6 +542,8 @@ fn main() -> ExitCode {
     tests.push(("extras_on_x11", extras_on_x11));
     #[cfg(target_os = "linux")]
     tests.push(("pip_on_x11", pip_on_x11));
+    #[cfg(target_os = "linux")]
+    tests.push(("backdrop_on_x11", backdrop_on_x11));
     let outcome = kompoz_test_runner::Runner::new().run(&tests);
     if outcome.passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

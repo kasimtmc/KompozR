@@ -9,6 +9,8 @@ doc	window::app_icon	AppIconSource	ALL	Every source, the most important first.
 doc	window::application	WindowId	APPLICATION	The app's composition, which has no window (`application { }`'s).
 doc	alignment	HorizontalAlignment	Absolute	From -1 (the left) to 1 (the right), whatever the direction.
 doc	window::application	WindowPosition	Absolute	At `x`, `y` dp from the screen's top left (Compose's `WindowPosition.Absolute`).
+doc	window::backdrop	WindowBackdrop	Acrylic	Acrylic behind the whole window.
+doc	window::backdrop	WindowBackdropMaterial	Acrylic	A strong frosted blur with the system's tint, for transient surfaces (Windows' Acrylic, macOS's HUD window).
 doc	focus	FocusState	Active	It has the focus.
 doc	focus	FocusState	ActiveParent	A target below it has the focus.
 doc	semantics::properties	ContentType	AddressAuxiliaryDetails	The `extendedAddress` autofill hint.
@@ -48,6 +50,8 @@ doc	semantics::properties	ContentType	BirthDateFull	The `birthDateFull` autofill
 doc	semantics::properties	ContentType	BirthDateMonth	The `birthDateMonth` autofill hint.
 doc	semantics::properties	ContentType	BirthDateYear	The `birthDateYear` autofill hint.
 doc	draw::painter		BitmapPainter	Compose's `BitmapPainter(image, srcOffset = …, srcSize = …, filterQuality = …)`: all of it, sampled Low, by default.
+doc	window::backdrop	WindowBackdrop	Blur	A plain blur behind the whole window.
+doc	window::backdrop	WindowBackdropMaterial	Blur	A plain blur of what is behind the window (the default: Linux's blur, Windows' Acrylic).
 doc	draw::modifiers		BlurredEdgeTreatment	Cut to `shape` (Compose's `BlurredEdgeTreatment(shape)`): `BlurredEdgeTreatment.of`.
 doc	input::key	Key	Bookmark	Android's `KEYCODE_BOOKMARK`.
 doc	input::key	Key	Break	Android's `KEYCODE_BREAK`.
@@ -110,6 +114,7 @@ doc	input::key	Key	Comma	Android's `KEYCODE_COMMA`.
 doc	configuration	Configuration	new	An empty configuration (Android's `android.content.res.Configuration()`: nothing defined, a delta to apply over another).
 doc	configuration	Configuration	of	A copy of `o` (Android's `android.content.res.Configuration(o)`): another object.
 doc	input::key	Key	Contacts	Android's `KEYCODE_CONTACTS`.
+doc	window::backdrop	WindowBackdropMaterial	ContentBackground	macOS's opaque content background material.
 doc	semantics::properties	SemanticsProperties	ContentDataType	The kind of data it holds, for autofill.
 doc	semantics::properties	SemanticsProperties	ContentDescription	What describes it to accessibility (an icon's label); a merging parent's are its own then its children's.
 doc	semantics::properties	ContentType	new	A content type of the platform's hints given.
@@ -248,6 +253,7 @@ doc	window_layout	FoldingFeature	new	A feature of these bounds (in the window, p
 doc	input::key	Key	Forward	Android's `KEYCODE_FORWARD`.
 doc	input::key	Key	Four	Android's `KEYCODE_4`.
 doc	graphics_context	NodeRecording	Fresh	It is drawn, into the frame kept.
+doc	window::backdrop	WindowBackdropMaterial	FullScreenUi	macOS's full-screen modal interface material.
 doc	window::application	WindowPlacement	Fullscreen	All of the screen, without decorations.
 doc	window::fullscreen		FullscreenEffect	Holds the window full screen while it is composed and `enabled` (a video playing full screen, a slideshow), and takes it back to how it was when it leaves or `enabled` turns false — unless the user left full screen meanwhile.
 sample	FullscreenEffectSample	var presenting by remember { mutableStateOf(false) }\n// The window is full screen while the slides are presented, and back as it was afterwards.\nif (presenting) {\n    FullscreenEffect()\n    Box(modifier = Modifier.fillMaxSize().background(Color.Black).clickable { presenting = false }, contentAlignment = Alignment.Center) {\n        Text("Slide 1", color = Color.White, style = MaterialTheme.typography.displayLarge)\n    }\n} else {\n    Button(onClick = { presenting = true }) { Text("Present") }\n}
@@ -271,6 +277,7 @@ doc	text_input	TextHighlightType	HandwritingDeletePreview	Previews the range an 
 doc	text_input	TextHighlightType	HandwritingSelectPreview	Previews the range an ongoing stylus handwriting select gesture would select.
 doc	platform	HdrType	Hdr10	HDR10: PQ (SMPTE ST 2084) in BT.2020, static metadata.
 doc	platform	HdrType	Hdr10Plus	HDR10+: HDR10 with dynamic metadata.
+doc	window::backdrop	WindowBackdropMaterial	HeaderView	macOS's inline header or footer material.
 doc	semantics::properties	SemanticsProperties	Heading	It is a heading.
 doc	input::key	Key	HeadsetHook	Android's `KEYCODE_HEADSETHOOK`.
 doc	input::key	Key	Help	Android's `KEYCODE_HELP`.
@@ -279,6 +286,7 @@ doc	semantics::properties	SemanticsProperties	HideFromAccessibility	Accessibilit
 doc	platform	HdrType	Hlg	HLG (ARIB STD-B67).
 doc	input::key	Key	Home	Android's `KEYCODE_HOME`.
 doc	user_dirs	UserDirectory	Home	The user's home folder (Android: none).
+doc	window::backdrop	WindowBackdropMaterial	HudWindow	macOS's heads-up display material.
 doc	input::key	Key	I	Android's `KEYCODE_I`.
 doc	graphics_context	LayerTransform	Identity	Nothing done, about the middle.
 doc	idle	IdleScope	new	A scope whose time ends at `deadline`.
@@ -359,6 +367,7 @@ doc	media_query		LocalUiMediaScope	The app's media (Compose's LocalUiMediaScope)
 doc	platform		LocalUriHandler	Opening links (Compose's LocalUriHandler).
 doc	platform		LocalViewConfiguration	The gesture thresholds (Compose's LocalViewConfiguration).
 doc	platform		LocalWallpaperTonalPalette	Palettes made from the wallpaper's own colors where they are read: what a wallpaper color scheme reads (Material 3's, its baseline without them); none where they aren't. (stage 20 U2) The core's hook: the KompozR library kompoz-wallpaper-color-scheme reads the wallpaper and sets them (`setWallpaperTonalPalette`); without it, none.
+doc	window::backdrop		LocalWindowBackdrop	The window's backdrop as the system shows it (KompozR's own; module docs). The app core provides each window's; outside a platform's window nothing is blurred.
 doc	window		LocalWindowBehavior	Whose Compose the popups and dialogs below follow (`WindowBehavior.current` unless provided: a test of the other platform's provides it).
 doc	window::fullscreen		LocalWindowFullscreen	The window the content is in, to take full screen and back (module docs). The app core provides each window's.
 doc	platform		LocalWindowInfo	The window (Compose's LocalWindowInfo).
@@ -396,12 +405,17 @@ doc	input::key	Key	MediaStepForward	Android's `KEYCODE_MEDIA_STEP_FORWARD`.
 doc	input::key	Key	MediaStop	Android's `KEYCODE_MEDIA_STOP`.
 doc	input::key	Key	MediaTopMenu	Android's `KEYCODE_MEDIA_TOP_MENU`.
 doc	input::key	Key	Menu	Android's `KEYCODE_MENU`.
+doc	window::backdrop	WindowBackdropMaterial	Menu	macOS's menu material.
 doc	window::menu	MenuBarScope	Menu	A menu of the bar (Compose Desktop's `MenuBarScope.Menu`): `text` on the bar, `mnemonic` (Alt and it opens the menu; its first occurrence in `text` underlined), `content` making its items.
 doc	window::menu	MenuItemKind	Menu	A submenu: its items.
 doc	window::menu	MenuScope	Menu	A submenu (Compose Desktop's `MenuScope.Menu`): `content` makes its items.
 doc	window::application	FrameWindowScope	MenuBar	The window's menu bar (Compose Desktop's `FrameWindowScope.MenuBar`): `content` makes its menus (`MenuBarScope.Menu`), made again as what they read changes; the bar is the window's while this is composed (the last composed, if more are). On Linux KompozR draws it at the window's top (as Compose Desktop's Swing JMenuBar is: keyboard navigation, mnemonics, the items' shortcuts working in the window), or the desktop's global menu shows it (KDE's, through `com.canonical.dbusmenu`); Windows' and macOS's own menus in their platforms. Composable.
 doc	input::key	Key	MetaLeft	Android's `KEYCODE_META_LEFT`.
 doc	input::key	Key	MetaRight	Android's `KEYCODE_META_RIGHT`.
+doc	window::backdrop	WindowBackdrop	Mica	Mica behind the whole window.
+doc	window::backdrop	WindowBackdropMaterial	Mica	The desktop's wallpaper, blurred and tinted, for a long-lived main window (Windows 11's Mica, macOS's window background).
+doc	window::backdrop	WindowBackdrop	MicaAlt	Mica Alt behind the whole window.
+doc	window::backdrop	WindowBackdropMaterial	MicaAlt	Mica's stronger tint, for a window with tabs in its title bar (Windows 11's Mica Alt).
 doc	input::key	Key	MicrophoneMute	Android's `KEYCODE_MUTE`.
 doc	input::key	Key	Minus	Android's `KEYCODE_MINUS`.
 doc	modifier		Modifier	The empty modifier, to start a chain from.
@@ -429,6 +443,7 @@ doc	input::key	Key	Nine	Android's `KEYCODE_9`.
 doc	shell	ShellError	NoHandler	No app opens it (no browser, no app for the file's type or the link's scheme), in the system's words.
 doc	layout::subcompose		NoIntrinsicsMessage	What asking a subcomposing layout for an intrinsic size panics with (Compose's `NoIntrinsicsMessage`).
 doc	back	SwipeEdge	None	Not a swipe from an edge (a button's).
+doc	window::backdrop	WindowBackdrop	None	No backdrop: what is behind a transparent window shows as it is (the default).
 doc	permissions	PermissionStatus	NotDetermined	The user wasn't asked yet: a request asks.
 doc	shell	ShellError	NotFound	The file to show isn't there.
 doc	input::key	Key	Notification	Android's `KEYCODE_NOTIFICATION`.
@@ -507,6 +522,7 @@ doc	platform_text_layout	PlatformTextLayout	new	The layout of `text`, shown as `
 doc	input::key	Key	Plus	Android's `KEYCODE_PLUS`.
 doc	input::pointer	PointerEvent	new	An event of `changes`, its type worked out from them (Compose's `PointerEvent(changes)`): Release if one changed to up, Press if one changed to down, Move otherwise.
 doc	input::pointer	PointerInputChange	new	A change of its own (consumed with no other), pressure 1, a touch (Compose's constructor).
+doc	window::backdrop	WindowBackdropMaterial	Popover	macOS's popover material.
 doc	window::popup		Popup	Content shown above the window (Compose's `Popup`): placed by `popupPositionProvider` if given, else at the point of the anchor's bounds `alignment` gives, aligned to it, moved by `offset`. `onDismissRequest` runs on back (a focusable popup) and on a press outside, as `properties` say. Composed where it is called, so it gets the locals there; its content has the IsPopup semantics and its own focus. A focusable popup's keys go to `onPreviewKeyEvent` before its content, and to `onKeyEvent` after it (Compose for desktop's). Following Android (`LocalWindowBehavior`), a focusable popup's back is its own (AndroidPopup's overlay back callback; Back and Escape taken before its content): its content's back handlers belong to the window below.
 sample	PopupSample	var showPopup by remember { mutableStateOf(false) }\nBox {\n    Button(onClick = { showPopup = !showPopup }) { Text("Info") }\n    if (showPopup) {\n        Popup(\n            alignment = Alignment.TopCenter,\n            offset = IntOffset(0, 120),\n            onDismissRequest = { showPopup = false },\n            properties = PopupProperties(focusable = true),\n        ) {\n            Surface(shape = RoundedCornerShape(8.dp), shadowElevation = 4.dp) {\n                Text("Saved 2 minutes ago", modifier = Modifier.padding(12.dp))\n            }\n        }\n    }\n}
 doc	window::popup		PopupProperties	Compose's `PopupProperties(focusable = false, dismissOnBackPress = true, dismissOnClickOutside = true, clippingEnabled = true, usePlatformDefaultWidth = false)`, named arguments in a kompozable body (and Kotlin's syntax); plain code writes the struct. (`touchModal`: what Android's `PopupProperties(flags = …)` says with FLAG_NOT_TOUCH_MODAL.)
@@ -561,10 +577,12 @@ doc	input::key	Key	SetTopBoxPower	Android's `KEYCODE_STB_POWER`.
 doc	input::key	Key	Settings	Android's `KEYCODE_SETTINGS`.
 doc	input::key	Key	Seven	Android's `KEYCODE_7`.
 doc	semantics::properties	SemanticsProperties	Shape	Its shape, for tests; a merging parent keeps its own.
+doc	window::backdrop	WindowBackdropMaterial	Sheet	macOS's sheet material.
 doc	input::key	Key	ShiftLeft	Android's `KEYCODE_SHIFT_LEFT`.
 doc	input::key	Key	ShiftRight	Android's `KEYCODE_SHIFT_RIGHT`.
 doc	activity_window	SystemBarsBehavior	ShowTransientBarsBySwipe	Shown for a while by a swipe from the edge, over the app (immersive: `BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE`).
 doc	input::nested_scroll	NestedScrollSource	SideEffect	Something else: a fling, an animation.
+doc	window::backdrop	WindowBackdropMaterial	Sidebar	macOS's sidebar material.
 doc	input::key	Key	Six	Android's `KEYCODE_6`.
 doc	input::key	Key	Slash	Android's `KEYCODE_SLASH`.
 doc	input::key	Key	Sleep	Android's `KEYCODE_SLEEP`.
@@ -607,8 +625,10 @@ doc	semantics::properties	SemanticsProperties	TextSubstitution	A translation of 
 doc	input::key	Key	Three	Android's `KEYCODE_3`.
 doc	input::key	Key	ThumbsDown	Android's `KEYCODE_THUMBS_DOWN`.
 doc	input::key	Key	ThumbsUp	Android's `KEYCODE_THUMBS_UP`.
+doc	window::backdrop	WindowBackdropMaterial	Titlebar	macOS's title bar material (`NSVisualEffectView.Material.titlebar`).
 doc	input::key	Key	Toggle2D3D	Android's `KEYCODE_3D_MODE`.
 doc	semantics::properties	SemanticsProperties	ToggleableState	Whether it is on (a checkbox, a switch).
+doc	window::backdrop	WindowBackdropMaterial	ToolTip	macOS's tooltip material.
 doc	input::hit_test	TouchBoundsExpansion	new	Start and end that follow the layout direction.
 doc	input::nested_scroll	NestedScrollInput	Trackpad	A trackpad's two-finger pan (where the system tells one).
 doc	layout::layer		TransformOrigin	Compose's constructor `TransformOrigin(pivotFractionX, pivotFractionY)`.
@@ -649,6 +669,8 @@ doc	input::key	Key	Two	Android's `KEYCODE_2`.
 doc	input::key	Key	U	Android's `KEYCODE_U`.
 doc	media_query	UiMediaScope	new	One of a window 0 by 0, no pointer, no keyboard.
 doc	permissions	PermissionStatus	Unavailable	It can't be had here: the app's manifest doesn't declare it, the platform doesn't know it, or there is nothing it is for (no camera).
+doc	window::backdrop	WindowBackdropMaterial	UnderPageBackground	macOS's material behind a document's pages.
+doc	window::backdrop	WindowBackdropMaterial	UnderWindowBackground	macOS's material under a window's background.
 doc	input::key	Key	Unknown	Android's `KEYCODE_UNKNOWN`.
 doc	layout::alignment_line	AlignmentLine	Unspecified	Where a line isn't (Compose's `AlignmentLine.Unspecified`).
 doc	clipboard_watch	ClipboardWatchSupport	Unsupported	Not told at all.
@@ -674,7 +696,7 @@ doc	clipboard_watch	ClipboardWatchSupport	WhileFocused	Only while the app has th
 doc	platform	NativeWindow	Win32	A Win32 window: its `HWND`.
 doc	input::key	Key	Window	Android's `KEYCODE_WINDOW`.
 doc	window::app_icon	AppIconSource	Window	A `Window`'s icon: the app's where the app gives none of its own.
-doc	window::application		Window	A window of the app's own on the desktop (Compose Desktop's Window): open while it is composed (and `visible`), its `content` composed in a composition of its own that sees the locals where it is called. `onCloseRequest` runs as the user closes it (the window stays open until the app takes it out of the composition, Compose's). `state` is followed both ways: what the app sets the window does at its next frame, what the user does is read back. `visible = false` hides the window, its composition and state kept (its GPU device and platform window let go meanwhile). `enabled = false` takes no input; `focusable = false` asks the window manager not to give it the keyboard (X11; macOS: it never becomes key; Windows: not activated by a click, still on the taskbar); `alwaysOnTop` keeps it above the others (X11, macOS's floating level, Windows' topmost windows; Wayland has no protocol for it); `resizable` lets the user resize it; `undecorated` leaves the frame out (KompozR's own title bar isn't drawn either); `transparent` shows what is behind the window where its content draws nothing or draws translucently (read as the window opens: an X11 window of a 32-bit visual, a Wayland surface's alpha, presented premultiplied; Compose Desktop asks for it undecorated, KompozR draws its own title bar over it too where the window has one); `icon` is the window's (X11's `NETWMICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and Alt+Tab's, at the sizes of the window's DPI). `popup` makes it a tray icon's panel, at the point the icon was clicked (`WindowPopup`: no title bar, above the others, closed as Escape goes unused or the focus goes elsewhere). `onPreviewKeyEvent` and `onKeyEvent` see the window's keys before and after its focused path. Its menu bar: `FrameWindowScope.MenuBar`.
+doc	window::application		Window	A window of the app's own on the desktop (Compose Desktop's Window): open while it is composed (and `visible`), its `content` composed in a composition of its own that sees the locals where it is called. `onCloseRequest` runs as the user closes it (the window stays open until the app takes it out of the composition, Compose's). `state` is followed both ways: what the app sets the window does at its next frame, what the user does is read back. `visible = false` hides the window, its composition and state kept (its GPU device and platform window let go meanwhile). `enabled = false` takes no input; `focusable = false` asks the window manager not to give it the keyboard (X11; macOS: it never becomes key; Windows: not activated by a click, still on the taskbar); `alwaysOnTop` keeps it above the others (X11, macOS's floating level, Windows' topmost windows; Wayland has no protocol for it); `resizable` lets the user resize it; `undecorated` leaves the frame out (KompozR's own title bar isn't drawn either); `transparent` shows what is behind the window where its content draws nothing or draws translucently (read as the window opens: an X11 window of a 32-bit visual, a Wayland surface's alpha, presented premultiplied; Compose Desktop asks for it undecorated, KompozR draws its own title bar over it too where the window has one); `icon` is the window's (X11's `NETWMICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and Alt+Tab's, at the sizes of the window's DPI). `popup` makes it a tray icon's panel, at the point the icon was clicked (`WindowPopup`: no title bar, above the others, closed as Escape goes unused or the focus goes elsewhere). (stage 20) `backdrop` (KompozR's) has the system blur what is behind a `transparent` window, where its content leaves it translucent (`WindowBackdrop`: a material, a corner radius; what the system did, followed live: `LocalWindowBackdrop`); nothing where the platform can't. `onPreviewKeyEvent` and `onKeyEvent` see the window's keys before and after its focused path. Its menu bar: `FrameWindowScope.MenuBar`.
 param	onCloseRequest	runs as the user closes it (the window stays open until the app takes it out of the composition, Compose's)
 param	state	is followed both ways: what the app sets the window does at its next frame, what the user does is read back
 param	icon	is the window's (X11's `NETWMICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and Alt+Tab's, at the sizes of the window's DPI)
@@ -684,6 +706,8 @@ param	resizable	lets the user resize it
 param	alwaysOnTop	keeps it above the others (X11, macOS's floating level, Windows' topmost windows; Wayland has no protocol for it)
 param	popup	makes it a tray icon's panel, at the point the icon was clicked (`WindowPopup`: no title bar, above the others, closed as Escape goes unused or the focus goes elsewhere)
 sample	WindowSample	var settingsOpen by remember { mutableStateOf(false) }\nButton(onClick = { settingsOpen = true }) { Text("Settings") }\nif (settingsOpen) {\n    // A window of its own, sharing the app's state; closing it removes it from the composition.\n    Window(\n        onCloseRequest = { settingsOpen = false },\n        title = "Settings",\n        resizable = false,\n    ) {\n        var darkMode by remember { mutableStateOf(false) }\n        Row(modifier = Modifier.padding(24.dp), verticalAlignment = Alignment.CenterVertically) {\n            Switch(checked = darkMode, onCheckedChange = { darkMode = it })\n            Text("Dark mode")\n        }\n    }\n}
+doc	window::backdrop		WindowBackdrop	A window's backdrop of `material` (none: none), its corners rounded by `cornerRadius`.
+doc	window::backdrop	WindowBackdropMaterial	WindowBackground	macOS's window background material.
 doc	window::application		WindowPopup	A tray icon's panel's popup.
 doc	window::application		WindowPosition	Compose Desktop's `WindowPosition(x, y)` and `WindowPosition(alignment)`: its overloads by their arguments.
 doc	window::application	WindowRequest	new	A request with `properties` and `state`, its content `content`, the locals `locals` (a test's, or a platform's own window made from code).
@@ -786,6 +810,8 @@ doc	host	KompozHost	back_cancelled	The back gesture was called off (Android's `o
 doc	host	KompozHost	back_invoked	Back invoked (Android's `onBackInvoked`: a gesture's end, or the back button): back completed. False if nothing takes back (the platform's default: leaving the app).
 doc	host	KompozHost	back_progressed	A step of the back gesture (Android's `onBackProgressed`).
 doc	host	KompozHost	back_started	A back gesture started (Android's `onBackStarted`): it goes to the handler that takes back now (the handlers composed last, a focusable popup's or a dialog's before the content under it), through its steps to its end or cancellation. Nothing if nothing takes back (the platform's own gesture). A gesture never ended is called off first.
+doc	window::application	WindowProperties	backdrop	(stage 20) What the system draws behind the transparent window (`WindowBackdrop`, KompozR's).
+doc	window::backdrop	WindowBackdropInfo	backdrop	The backdrop the window asks for (none outside a platform's window, or where the window isn't transparent): a state.
 doc	platform_text_layout	LineBounds	baseline	Its baseline's height, px in the window.
 doc	display_list	DisplayList	begin	Starts recording a frame of `viewport` (px).
 doc	graphics_context		begin_node	Before what a layout node (known by its id) draws: a recording canvas lines frames up by these; others ignore them.
@@ -913,6 +939,7 @@ doc	node::layout_node	LayoutNode	coordinates	The coordinates of its outermost co
 doc	semantics::node	SemanticsNode	coordinates	The coordinates its bounds are of.
 doc	semantics::configuration	SemanticsConfiguration	copy	A copy (Compose's `copy`).
 doc	unit	Velocity	copy	A copy with an axis replaced (Compose's `copy`).
+doc	window::backdrop	WindowBackdrop	copy	Its material or corner radius changed, each its own unless given (Kotlin's data class `copy`: `WindowBackdrop.Blur.copy(cornerRadius = 12.dp)`).
 doc	input::nested_scroll	NestedScrollDispatcher	coroutine_scope	Where to launch the flings its scrolls start (Compose's `coroutineScope`): the outermost active scope of the chain above its node, or its node's. Panics before it is given to a `nestedScroll`.
 doc	modifier::node	NodeCx	coroutine_scope	A scope for its coroutines: made when first asked for, cancelled when the node is detached (Compose's `Modifier.Node.coroutineScope`), running them in its host's effect context (Compose's `Owner.coroutineContext`). Panics on a node that isn't attached.
 doc	modifier::node	NodeHandle	coroutine_scope	The node's coroutine scope (see `NodeCx.coroutineScope`); none once it is gone or detached.
@@ -1336,6 +1363,7 @@ doc	modifier::node_base		is_attached	Whether it is attached (Compose's `isAttach
 doc	modifier::node_base	ModifierNodeImpl	is_attached	Whether its node is attached.
 doc	node::layout_node	LayoutNode	is_attached	Whether it is in a host.
 doc	focus::search		is_better_candidate	Whether `proposed` is a better candidate than `current` to move `direction` from `focused` to (Compose's `isBetterCandidate`, Android's FocusFinder).
+doc	window::backdrop	WindowBackdropInfo	is_blurred	Whether the system blurs behind the window now (its backdrop asked for, the window transparent, the platform and its compositor able, their blur on): a state, read as any state (a read recomposes as it changes).
 doc	semantics::configuration	SemanticsConfiguration	is_clearing_semantics	Its descendants' semantics are dropped.
 doc	layout::subcompose	PausedPrecomposition	is_complete	Whether nothing is left to compose (Compose's `isComplete`).
 doc	input::pointer	PointerInputChange	is_consumed	Whether a handler took it (Compose's `isConsumed`).
@@ -1374,6 +1402,7 @@ doc	semantics::configuration	SemanticsConfiguration	is_merging_semantics_of_desc
 doc	semantics::node	SemanticsNode	is_merging_semantics_of_descendants	Whether it merges its descendants in this tree.
 doc	window	LayoutNode	is_modal_popup_root	Whether it is the root of a dialog or a focusable popup that is touch modal (what is below it gets no pointer input).
 doc	configuration	Configuration	is_night_mode_active	The night mode is on (Android's `isNightModeActive()`).
+doc	window::backdrop	WindowBackdrop	is_none	Whether it asks for nothing (no material).
 doc	input	InputState	is_on_hit_path	Whether a pointer input node of `node`'s chain is on a hit path (tests ask).
 doc	text_input	TextInputSession	is_open	Whether it is still the open one.
 doc	input::pointer	PointerInputChange	is_out_of_bounds	Whether it is outside `size` and, for a finger, outside what `extendedTouchPadding` adds round it (the minimum touch target: Compose's `isOutOfBounds(size, extendedTouchPadding)`).
@@ -1560,6 +1589,7 @@ doc	draw::painter	BitmapPainter	new	Every parameter given. Panics, as Compose th
 doc	layout::measure	PlacementScope	new	A scope of a parent `parentWidth` wide laid out `parentLayoutDirection` (for placing outside a layout: tests, a host's root).
 doc	layout::pinnable	PinnedHandle	new	A pin whose release calls `release`.
 doc	layout::subcompose	SubcomposeLayoutState	new	A state keeping the slots `slotReusePolicy` says for reuse (Compose's `SubcomposeLayoutState(policy)`).
+doc	window::backdrop	WindowBackdropInfo	new	A window's, nothing asked for yet, nothing blurred (the app core's, which follows the platform).
 doc	window::fullscreen	WindowFullscreen	new	The full screen of the window whose state is `state` (its placement: what the app core gives the platform's window); `supported`: whether a window follows it.
 param	supported	: whether a window follows it
 doc	host	KompozHost	new_window	A host for a window of the app's own (a `Window`'s): composing `content` with `parentLocals` (the locals where its `Window` is composed, read live) provided under the host's own root locals (its density, focus, lifecycle and the like are its own; the theme and the app's locals the caller's). Its dispatcher isn't Kotlin's Dispatchers.Main (the app's host's is), nor is its waker the snapshots' global write observer (all of an app's windows share one loop: the app's wakes it).
@@ -2327,6 +2357,7 @@ doc	util		unpack_int1	The first int of `packInts`' long (Compose's `unpackInt1`)
 doc	util		unpack_int2	The second int of `packInts`' long (Compose's `unpackInt2`).
 doc	spatial	RegistrationHandle	unregister	The callback is told nothing more; its node is taken off (at once, or, from inside its own callback, at the next frame).
 doc	media_query	UiMediaScope	update	The host's: the window (dp), whether the on-screen keyboard shows, the device; what changed is told to what read it.
+doc	window::backdrop	WindowBackdropInfo	update	What the platform did (the app core's, between frames): set where it changed.
 doc	media_query	UiMediaScope	update_folding_features	The host's: the window's folds and hinges now; what read them told if they changed.
 doc	configuration	Configuration	update_from	Takes the values `delta` defines (Android's `updateFrom`): the `ActivityInfo.CONFIG_*` bits of what changed.
 doc	configuration	ConfigurationValues	update_from	Takes the fields `delta` defines (Android's `updateFrom`): the `ActivityInfo.CONFIG_*` bits of those that changed.
@@ -2845,6 +2876,9 @@ type	window::application	WindowRegistry	The windows a host's composition asks fo
 type	window::application	WindowRequest	A window the composition asks for: what the platform's app core opens, keeps up to date and closes. Its content is composed in a host of its own (`KompozHost.newWindow`), with the caller's composition locals provided (`locals`), recomposed as its caller is.
 type	window::application	WindowScope	Compose Desktop's WindowScope (`FrameWindowScope`'s supertype): the same scope.
 type	window::application	WindowState	A window's state (Compose Desktop's WindowState), observable and set from code (the window follows at its next frame) and by the user (the window's changes read back into it): how it is placed, whether it is minimized, where it is, its size (dp); and `toFront`.
+type	window::backdrop	WindowBackdrop	A window's backdrop (KompozR's own: `Window`'s and `singleWindowApplication`'s `backdrop`): what the system draws behind the transparent window — `material` (none: nothing, `WindowBackdrop.None`) over the whole window, its corners rounded by `cornerRadius` (square while the window is maximized or full screen; on Windows DWM's round corners, the nearest to it: none under 2 dp, its small ones under 6 dp, else its round ones). Module docs: `backdrop`.
+type	window::backdrop	WindowBackdropInfo	What a window's backdrop is now (`LocalWindowBackdrop`): the one its `Window` asks for and whether the system blurs behind the window now. Clones are the same window's.
+type	window::backdrop	WindowBackdropMaterial	What a window's backdrop looks like (KompozR's own). The portable ones first, each the nearest of the platform's where it has several: Linux has a plain blur only (every material is that blur there); Windows 11 has Mica (`DWMSBT_MAINWINDOW`), Mica Alt (`DWMSBT_TABBEDWINDOW`) and Acrylic (`DWMSBT_TRANSIENTWINDOW`); macOS has `NSVisualEffectView`'s materials, each of which is one here too (on Windows the nearest of its three).\n\n| material | Windows 11 | macOS | |---|---|---| | `Blur` | Acrylic | `underWindowBackground` | | `Acrylic` | Acrylic | `hudWindow` | | `Mica` | Mica | `windowBackground` | | `MicaAlt` | Mica Alt | `underPageBackground` | | `Sidebar`, `WindowBackground`, `ContentBackground`, `UnderWindowBackground`, `UnderPageBackground` | Mica | its own | | `Titlebar`, `HeaderView` | Mica Alt | its own | | `Menu`, `Popover`, `HudWindow`, `Sheet`, `ToolTip`, `FullScreenUi` | Acrylic | its own |
 type	window::desktop_popup	PopupPositionProviderAtPosition	Places a popup at `positionPx` (relative to the anchor's top left, or the window's when not `isRelativeToAnchor`), moved by `offsetPx`, aligned to that point as `alignment` says (`BottomEnd`: below and after it); turned to the other side of the point where it would come within `windowMarginPx` of the window's right or bottom edge, and kept that far from its left and top (Compose for desktop's PopupPositionProviderAtPosition).
 type	window::dialog	DialogProperties	What a dialog does (Compose's DialogProperties): whether back or a press outside its content dismisses it, whether its content is kept the platform's way from the window's edges (48 dp at the sides, 24 at the top and bottom), whether it keeps clear of the system bars (Android's `decorFitsSystemWindows`).
 type	window::fullscreen	WindowFullscreen	A window's full screen as its content asks for it (`LocalWindowFullscreen`). Clones are the same window's.

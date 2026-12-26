@@ -997,7 +997,7 @@ fn f11_takes_the_main_window_full_screen_and_back() {
 /// its compositor blurs, not once its blur is turned off —; an opaque window's backdrop is left out (nothing given,
 /// nothing blurred).
 fn a_windows_backdrop_follows_the_compositor() {
-    let backdrop = mutable_state_of(WindowBackdrop::Blur.copy(Dp(12.0)));
+    let backdrop = mutable_state_of(WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Blur });
     let seen: Seen = Rc::default();
     let (b, s) = (backdrop.clone(), seen.clone());
     let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
@@ -1041,7 +1041,10 @@ fn a_windows_backdrop_follows_the_compositor() {
     };
     // No compositor blur yet: asked for, not blurred; the opaque window's left out.
     assert_eq!(step(), ("Glass: false Some(Blur)".to_string(), "Plain: false None".to_string()));
-    assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::Blur.copy(Dp(12.0)));
+    assert_eq!(
+        shared.window_titled("Glass").unwrap().backdrop,
+        WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Blur }
+    );
     assert_eq!(shared.window_titled("Plain").unwrap().backdrop, WindowBackdrop::None);
     // The compositor blurs, then no longer (its blur effect turned off), then again.
     shared.set_blurs(true);

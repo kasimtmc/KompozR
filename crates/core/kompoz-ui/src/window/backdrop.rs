@@ -131,12 +131,18 @@ impl WindowBackdrop {
     pub fn is_none(&self) -> bool {
         self.material.is_none()
     }
+}
 
-    /// The same material with corners of `corner_radius`.
-    ///
-    /// Kotlin: `copy(cornerRadius: Dp)`
-    pub fn copy(&self, corner_radius: Dp) -> WindowBackdrop {
-        WindowBackdrop { corner_radius, ..*self }
+#[kompoz_runtime::named]
+impl WindowBackdrop {
+    /// Its material or corner radius changed, each its own unless given (Kotlin's data class `copy`:
+    /// `WindowBackdrop.Blur.copy(cornerRadius = 12.dp)`).
+    pub fn copy(
+        &self,
+        #[default(self.material)] material: Option<WindowBackdropMaterial>,
+        #[default(self.corner_radius)] corner_radius: Dp,
+    ) -> WindowBackdrop {
+        WindowBackdrop { material, corner_radius }
     }
 }
 
@@ -148,7 +154,10 @@ impl Default for WindowBackdrop {
 
 /// A window's backdrop of `material` (none: none), its corners rounded by `corner_radius`.
 #[kompoz_runtime::named(type)]
-pub fn WindowBackdrop(material: Option<WindowBackdropMaterial>, #[default(Dp(0.0))] corner_radius: Dp) -> WindowBackdrop {
+pub fn WindowBackdrop(
+    material: Option<WindowBackdropMaterial>,
+    #[default(Dp(0.0))] corner_radius: Dp,
+) -> WindowBackdrop {
     WindowBackdrop { material, corner_radius }
 }
 
@@ -231,8 +240,13 @@ mod tests {
         assert!(WindowBackdrop::None.is_none() && WindowBackdrop::default().is_none());
         let rounded =
             kompoz_runtime::named_args!(WindowBackdrop(Some(WindowBackdropMaterial::Mica), corner_radius = Dp(12.0)));
-        assert_eq!(rounded, WindowBackdrop::Mica.copy(Dp(12.0)));
-        assert_eq!(kompoz_runtime::named_args!(WindowBackdrop(Some(WindowBackdropMaterial::Blur))), WindowBackdrop::Blur);
+        assert_eq!(rounded, kompoz_runtime::named_args!(WindowBackdrop::Mica.copy(corner_radius = Dp(12.0))));
+        let blur = kompoz_runtime::named_args!(rounded.copy(material = Some(WindowBackdropMaterial::Blur)));
+        assert_eq!(blur, WindowBackdrop { material: Some(WindowBackdropMaterial::Blur), corner_radius: Dp(12.0) });
+        assert_eq!(
+            kompoz_runtime::named_args!(WindowBackdrop(Some(WindowBackdropMaterial::Blur))),
+            WindowBackdrop::Blur
+        );
         assert!(!WindowBackdrop::Acrylic.is_none());
     }
 

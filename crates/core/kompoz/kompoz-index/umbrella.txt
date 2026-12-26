@@ -2931,6 +2931,7 @@ catalog	LocalViewConfiguration	kompoz_ui
 catalog	LocalViewModelStoreOwner	kompoz_lifecycle
 catalog	LocalViewModelStoreOwnerLocal	kompoz_lifecycle
 catalog	LocalWallpaperTonalPalette	kompoz_ui
+catalog	LocalWindowBackdrop	kompoz_ui
 catalog	LocalWindowBehavior	kompoz_ui
 catalog	LocalWindowFullscreen	kompoz_ui
 catalog	LocalWindowInfo	kompoz_ui
@@ -5793,6 +5794,9 @@ catalog	WindPower	kompoz_material_icons_extended
 catalog	Window	kompoz_material_icons_extended
 catalog	Window	kompoz_ui
 catalog	WindowAdaptiveInfo	kompoz_material3_adaptive
+catalog	WindowBackdrop	kompoz_ui
+catalog	WindowBackdropInfo	kompoz_ui
+catalog	WindowBackdropMaterial	kompoz_ui
 catalog	WindowBehavior	kompoz_ui
 catalog	WindowContent	kompoz_ui
 catalog	WindowControlNode	kompoz_ui
@@ -6438,6 +6442,7 @@ catalog	backStack	kompoz_navigation
 catalog	backStack	kompoz_navigation3
 catalog	backStarted	kompoz_navigationevent
 catalog	backStarted	kompoz_ui
+catalog	backdrop	kompoz_ui
 catalog	backend	kompoz_gpu
 catalog	backend	kompoz_pip
 catalog	backend	kompoz_text
@@ -9159,6 +9164,7 @@ catalog	isBackPressed	kompoz_ui
 catalog	isBackground	kompoz_graphics
 catalog	isBehindContent	kompoz_foundation
 catalog	isBetterCandidate	kompoz_ui
+catalog	isBlurred	kompoz_ui
 catalog	isBrowsable	kompoz_media_session
 catalog	isBuffering	kompoz_mpv
 catalog	isCancelled	kompoz_coroutines
@@ -9394,6 +9400,7 @@ catalog	isNodeOpen	kompoz_jewel
 catalog	isNonEmptySelection	kompoz_foundation
 catalog	isNone	kompoz_graphics
 catalog	isNone	kompoz_mpv
+catalog	isNone	kompoz_ui
 catalog	isNotDisplayed	kompoz_test
 catalog	isNotEnabled	kompoz_test
 catalog	isNotFocusable	kompoz_test

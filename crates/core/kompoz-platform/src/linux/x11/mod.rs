@@ -49,6 +49,7 @@ use super::desktop::{DesktopServices, open_uri};
 use super::event_loop::{EventLoop, Waker};
 use super::pointer_settings;
 use super::sys::{self, PollFd};
+use crate::app::backdrop::{corner_radius_points, kde_blur_region_words, rounded_region};
 use crate::app::{
     AppConfig, AppContent, AppWindows, DisplayPlatform, Event, MenuBarShown, Metrics, MouseButton, Platform, TrayImage,
     TrayMenuItem, WindowAction, WindowSpec,
@@ -63,7 +64,7 @@ use kompoz_ui::draganddrop::PlatformDragAndDrop;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::platform_text_layout::{PlatformTextLayout, caret_area};
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::collections::VecDeque;
@@ -286,6 +287,7 @@ atoms! {
     _NET_WM_WINDOW_TYPE_DND = c"_NET_WM_WINDOW_TYPE_DND",
     _KDE_NET_WM_APPMENU_SERVICE_NAME = c"_KDE_NET_WM_APPMENU_SERVICE_NAME",
     _KDE_NET_WM_APPMENU_OBJECT_PATH = c"_KDE_NET_WM_APPMENU_OBJECT_PATH",
+    _KDE_NET_WM_BLUR_BEHIND_REGION = c"_KDE_NET_WM_BLUR_BEHIND_REGION",
 }
 
 /// (stage 19) How long a later launch's startup notification id is kept for a `to_front`.
@@ -910,6 +912,9 @@ struct XWindowData {
     /// paces by the app's frames, never showing the window at a size its content wasn't drawn for.
     sync_counter: Option<ffi::Xid>,
     sync_value: Option<i64>,
+    /// (stage 20) Its backdrop as its `Window` asks for it, and KWin's blur region last set on it for it (none: none).
+    backdrop: WindowBackdrop,
+    blur_region: Option<Vec<c_long>>,
 }
 
 #[cfg(feature = "picture-in-picture")]
@@ -958,6 +963,8 @@ impl XWindowData {
             min_size: None,
             sync_counter: None,
             sync_value: None,
+            backdrop: WindowBackdrop::None,
+            blur_region: None,
         }
     }
 }
@@ -1008,6 +1015,9 @@ pub struct X11Platform {
     /// (stage 20) The XSETTINGS manager's selection (`_XSETTINGS_S<screen>`) and its owner followed (none: none).
     xsettings_selection: Atom,
     xsettings_owner: Window,
+    /// (stage 20) KWin blurs behind windows now: its blur effect announces `_KDE_NET_WM_BLUR_BEHIND_REGION` on the
+    /// root window while it is loaded (followed as it comes and goes).
+    blur_supported: bool,
 }
 
 impl X11Platform {
@@ -1076,8 +1086,10 @@ impl X11Platform {
             desktop: DesktopServices::new(),
             xsettings_selection,
             xsettings_owner: NONE,
+            blur_supported: false,
         };
         platform.dpi_scale = platform.desktop_scale();
+        platform.blur_supported = platform.blur_announced();
         platform.follow_xsettings();
         Ok(platform)
     }
@@ -1352,6 +1364,7 @@ impl X11Platform {
                 if (width, height) != self.win.size.get() {
                     self.win.size.set((width, height));
                     self.win.events.push_back(Event::Resized);
+                    self.apply_backdrop(); // (stage 20: its region at its size)
                 }
                 self.moved(x, y, send_event);
             }
@@ -1371,6 +1384,9 @@ impl X11Platform {
                     if self.read_xsettings() {
                         self.routed.push_back((Route::All, Event::MetricsChanged));
                     }
+                } else if window == self.display().root() && atom == a._KDE_NET_WM_BLUR_BEHIND_REGION {
+                    // (stage 20) KWin's blur effect loaded or unloaded: the windows' backdrops shown or not.
+                    self.blur_supported = self.blur_announced();
                 } else if window == self.window() && atom == a._NET_WM_STATE {
                     self.wm_state_changed();
                 } else if state == ffi::PROPERTY_DELETE && !self.send_next_drag_part(window, atom) {
@@ -1549,6 +1565,39 @@ impl X11Platform {
 impl X11Platform {
     /// How the window manager has the window now (`_NET_WM_STATE`): maximized, full screen, hidden (minimized),
     /// each change told.
+    /// (stage 20) Whether KWin's blur effect is loaded: its property announced on the root window.
+    fn blur_announced(&self) -> bool {
+        let d = self.display();
+        d.property(d.root(), self.shared.atoms._KDE_NET_WM_BLUR_BEHIND_REGION, false).is_some()
+    }
+
+    /// (stage 20) The window's backdrop as KWin reads it: its blur region (`_KDE_NET_WM_BLUR_BEHIND_REGION`: the
+    /// window's rounded rectangle as rectangles, its corners square while maximized or full screen) set where it
+    /// changed, deleted once none is asked for. Only a window of a 32-bit visual (transparent) has one: an opaque
+    /// one would show nothing of it. Set whether KWin blurs now or not: its blur effect reads it as it loads.
+    fn apply_backdrop(&mut self) {
+        let window = self.window();
+        if window == NONE {
+            return;
+        }
+        let words = (!self.win.backdrop.is_none() && self.win.colormap != NONE).then(|| {
+            let (w, h) = self.win.size.get();
+            let radius = corner_radius_points(&self.win.backdrop, &self.metrics(), self.win.placement);
+            kde_blur_region_words(&rounded_region(w, h, radius))
+        });
+        if words == self.win.blur_region {
+            return;
+        }
+        let d = self.display();
+        let a = self.shared.atoms;
+        match &words {
+            Some(words) => d.set_property_32(window, a._KDE_NET_WM_BLUR_BEHIND_REGION, ffi::XA_CARDINAL, words),
+            None => d.delete_property(window, a._KDE_NET_WM_BLUR_BEHIND_REGION),
+        }
+        d.flush();
+        self.win.blur_region = words;
+    }
+
     fn wm_state_changed(&mut self) {
         let a = self.shared.atoms;
         let atoms: Vec<Atom> = self
@@ -1568,6 +1617,7 @@ impl X11Platform {
         if placement != self.win.placement {
             self.win.placement = placement;
             self.win.events.push_back(Event::MetricsChanged);
+            self.apply_backdrop(); // (stage 20: its corners square while maximized or full screen)
         }
         if minimized != self.win.minimized {
             self.win.minimized = minimized;
@@ -1923,6 +1973,10 @@ impl Platform for X11Platform {
         if !app.resizable || self.win.min_size.is_some() {
             self.size_hints(app.resizable);
         }
+        // (stage 20) Its backdrop: KWin's blur region, set before it maps.
+        self.win.backdrop = app.backdrop;
+        self.win.blur_region = None;
+        self.apply_backdrop();
         let mut pointer = vec![
             ffi::XI_MOTION,
             ffi::XI_BUTTON_PRESS,
@@ -2243,6 +2297,17 @@ impl Platform for X11Platform {
         }
     }
 
+    /// (stage 20) KWin's blur behind the window (`_KDE_NET_WM_BLUR_BEHIND_REGION`), where its 32-bit visual shows
+    /// what is behind it.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.win.backdrop = *backdrop;
+        self.apply_backdrop();
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.blur_supported && self.win.blur_region.is_some() && self.window() != NONE
+    }
+
     #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
         crate::app::PipChange::InPlace
@@ -2508,6 +2573,12 @@ impl Platform for X11Window {
     }
     fn set_always_on_top(&mut self, on_top: bool) {
         self.on().set_always_on_top(on_top);
+    }
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.on().set_backdrop(backdrop);
+    }
+    fn backdrop_shown(&self) -> bool {
+        self.on().backdrop_shown()
     }
     #[cfg(feature = "picture-in-picture")]
     fn picture_in_picture_support(&self) -> crate::app::PipChange {
