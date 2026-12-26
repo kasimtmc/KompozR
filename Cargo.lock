@@ -625,6 +625,7 @@ dependencies = [
  "kompoz-colorpicker",
  "kompoz-coroutines",
  "kompoz-datatable",
+ "kompoz-file-icons",
  "kompoz-filekit",
  "kompoz-fluent",
  "kompoz-folder-watch",
@@ -657,12 +658,14 @@ dependencies = [
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
  "kompoz-media-transformer",
+ "kompoz-mime",
  "kompoz-motion",
  "kompoz-mpv",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
  "kompoz-notifications",
+ "kompoz-pdf",
  "kompoz-pip",
  "kompoz-placeholder",
  "kompoz-platform",
@@ -683,6 +686,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-text",
+ "kompoz-textviewer",
  "kompoz-tray",
  "kompoz-ui",
  "kompoz-unstyled",
@@ -875,6 +879,7 @@ dependencies = [
  "kompoz-material-icons-core",
  "kompoz-material-icons-extended",
  "kompoz-mime",
+ "kompoz-runtime",
 ]
 
 [[package]]
@@ -1508,6 +1513,20 @@ dependencies = [
 [[package]]
 name = "kompoz-opus"
 version = "0.4.0"
+
+[[package]]
+name = "kompoz-pdf"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-ui",
+]
 
 [[package]]
 name = "kompoz-pip"
