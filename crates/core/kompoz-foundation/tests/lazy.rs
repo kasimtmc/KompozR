@@ -1901,6 +1901,139 @@ fn lazy_list_state_is_saved_with_the_host() {
     rule.on_node_with_text("satır 31: 3").assert_exists();
 }
 
+/// A row of a tree as a file manager's: a top (a volume, a bookmark) or an entry under one, each kind a layout of
+/// its own; the item's state (its clicks) remembered before the kinds part.
+#[derive(Clone, PartialEq, Debug)]
+enum TreeRow {
+    Top(String),
+    Entry(String),
+}
+
+impl TreeRow {
+    fn label(&self) -> String {
+        match self {
+            TreeRow::Top(s) | TreeRow::Entry(s) => s.clone(),
+        }
+    }
+}
+
+#[kompozable]
+fn TreeRowItem(row: TreeRow) {
+    let clicks = remember(|| mutable_state_of(0));
+    match row {
+        TreeRow::Top(label) => {
+            Row(
+                modifier = Modifier.fill_max_width().height(48.dp()),
+                content = move || {
+                    Box(modifier = Modifier.size(24.dp()));
+                    BasicText(label.clone());
+                },
+            );
+        }
+        TreeRow::Entry(label) => {
+            let shown = clicks.clone();
+            Row(
+                modifier = Modifier.fill_max_width().height(40.dp()).clickable(move || clicks.set(clicks.get() + 1)),
+                content = move || BasicText(format!("{label}:{}", shown.get())),
+            );
+        }
+    }
+}
+
+/// The texts in the list tagged `tag`, top to bottom (every node with a text, by the top of its bounds).
+fn texts_top_to_bottom(rule: &KompozTestRule, tag: &str) -> Vec<String> {
+    let mut nodes: Vec<(f32, String)> = rule
+        .on_all_nodes_with(has_any_ancestor(has_test_tag(tag)), true)
+        .fetch_semantics_nodes()
+        .into_iter()
+        .filter_map(|n| {
+            let texts = n.config().get(kompoz_ui::semantics::SemanticsProperties::Text)?.clone();
+            let text = texts.iter().map(|t| t.text().to_string()).collect::<String>();
+            Some((n.unclipped_bounds_in_root().top, text))
+        })
+        .collect();
+    nodes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    nodes.into_iter().map(|(_, t)| t).collect()
+}
+
+fn rows_inserted_and_removed_leave_no_ghost_rows() {
+    // A list made anew from a fresh Vec at each change (a file manager's tree: a bookmark added at the start, a
+    // folder opened in the middle, closed, the bookmark removed), its rows of two kinds: exactly the rows there are,
+    // in their order, nothing left of what was there before — with keys, and without them, where the items are
+    // keyed by their index (Compose's `getDefaultLazyLayoutKey`) and an item's state stays with its index as rows
+    // come and go before it, as Compose's.
+    let top = |s: &str| TreeRow::Top(s.into());
+    let entry = |s: &str| TreeRow::Entry(s.into());
+    let home = vec![
+        top("Ev"),
+        entry("Belgeler"),
+        entry("Boş"),
+        entry("İndirilenler"),
+        entry("Müzik"),
+        entry("kısayol"),
+        entry("Resimler"),
+    ];
+    let mut bookmarked = home.clone();
+    bookmarked.insert(0, top("Müzik*"));
+    let mut opened = bookmarked.clone();
+    opened.insert(6, entry("Rock"));
+    opened.insert(7, entry("şarkı"));
+    let mut both_opened = opened.clone();
+    both_opened.insert(1, entry("Rock "));
+    both_opened.insert(2, entry("şarkı "));
+    let steps = [
+        bookmarked.clone(),
+        opened.clone(),
+        both_opened.clone(),
+        opened.clone(),
+        bookmarked.clone(),
+        home.clone(),
+        opened.clone(),
+        home.clone(),
+    ];
+    for keyed in [false, true] {
+        let rows = mutable_state_of(home.clone());
+        let r = rows.clone();
+        let rule = KompozTestRule::with_viewport(
+            kompozable_lambda!(move || {
+                let rows = r.value();
+                LazyColumn(
+                    modifier = Modifier.fill_max_size().test_tag("tree"),
+                    content = move |this: &mut LazyListScope| {
+                        this.items_list(
+                            rows.clone(),
+                            key = keyed.then(|| item_key(|row: &TreeRow| row.label())).flatten(),
+                            item_content = |row: &TreeRow| TreeRowItem(row.clone()),
+                        );
+                    },
+                );
+            }),
+            IntSize::new(400, 800),
+        );
+        // Belgeler clicked once: its state shown after its name.
+        rule.on_node_with_text("Belgeler:0").perform_click();
+        let shown = |rows: &[TreeRow], clicked_at: Option<usize>| {
+            rows.iter()
+                .enumerate()
+                .map(|(i, r)| match r {
+                    TreeRow::Top(s) => s.clone(),
+                    TreeRow::Entry(s) => {
+                        let clicked = if keyed { s == "Belgeler" } else { clicked_at == Some(i) };
+                        format!("{s}:{}", clicked as i32)
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(texts_top_to_bottom(&rule, "tree"), shown(&home, Some(1)), "keyed {keyed}");
+        for (i, step) in steps.iter().enumerate() {
+            rows.set(step.clone());
+            rule.wait_for_idle();
+            // (without keys the state is index 1's: Belgeler's again only where it is at index 1)
+            assert_eq!(texts_top_to_bottom(&rule, "tree"), shown(step, Some(1)), "keyed {keyed}, step {i}");
+        }
+    }
+}
+
 fn a_tap_after_an_item_click_took_the_list_away_is_not_lost() {
     // An item's click puts another screen in the list's place in the frame of the click (a navigation push): the
     // list, and the item clicked, leave the composition; the next tap on the new screen clicks at once.
@@ -2013,4 +2146,5 @@ tests!(
     lazy_list_state_is_saved_with_the_host,
     keyed_items_reordered_as_a_sibling_is_measured_again_are_laid_out_the_same_from_scratch,
     a_tap_after_an_item_click_took_the_list_away_is_not_lost,
+    rows_inserted_and_removed_leave_no_ghost_rows,
 );
