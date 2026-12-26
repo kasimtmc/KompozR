@@ -6,6 +6,7 @@ doc	input::key	Key	A	Android's `KEYCODE_A`.
 doc	semantics::accessibility	TreeOptions	ALL	Every node, with everything (the desktop bridges', the tests').
 doc	user_dirs	UserDirectory	ALL	Every one of them, in this order.
 doc	window::app_icon	AppIconSource	ALL	Every source, the most important first.
+doc	window::chrome	ResizeEdge	ALL	All of them: the sides, then the corners.
 doc	window::application	WindowId	APPLICATION	The app's composition, which has no window (`application { }`'s).
 doc	alignment	HorizontalAlignment	Absolute	From -1 (the left) to 1 (the right), whatever the direction.
 doc	window::application	WindowPosition	Absolute	At `x`, `y` dp from the screen's top left (Compose's `WindowPosition.Absolute`).
@@ -55,6 +56,7 @@ doc	input::key	Key	BrightnessDown	Android's `KEYCODE_BRIGHTNESS_DOWN`.
 doc	input::key	Key	BrightnessUp	Android's `KEYCODE_BRIGHTNESS_UP`.
 doc	input::key	Key	Browser	Android's `KEYCODE_EXPLORER`.
 doc	draw::painter		BrushPainter	Compose's `BrushPainter(brush)`.
+doc	window::chrome	WindowHitArea	Button	A title bar's button (its clicks still the app's: Windows' mouse messages over it handed to the app as its own pointer's).
 doc	input::key	Key	Button1	Android's `KEYCODE_BUTTON_1`.
 doc	input::key	Key	Button10	Android's `KEYCODE_BUTTON_10`.
 doc	input::key	Key	Button11	Android's `KEYCODE_BUTTON_11`.
@@ -95,6 +97,7 @@ doc	input::key	Key	Camera	Android's `KEYCODE_CAMERA`.
 doc	focus::requester	FocusRequester	Cancel	Nowhere: the move is called off.
 doc	draw::canvas		canvas_of_image	Compose's `Canvas(image: ImageBitmap)` (Android's `Canvas(bitmap)`): drawing into `image` (`Canvas.fromImage`), whatever its size. (Named apart from foundation's `Canvas` composable in Rust.)
 doc	input::key	Key	CapsLock	Android's `KEYCODE_CAPS_LOCK`.
+doc	window::chrome	WindowAction	CaptionDoubleClick	The title bar double-clicked: what the desktop's setting says a double click on a title bar does (KDE's `TitlebarDoubleClickCommand`, GNOME's `action-double-click-titlebar`, macOS's "double-click a window's title bar to"; maximizing or restoring it where there is none, as on Windows).
 doc	input::key	Key	Captions	Android's `KEYCODE_CAPTIONS`.
 doc	focus	FocusState	Captured	It has the focus, which can't be taken away unless forced (a field with an invalid input).
 doc	input::key	Key	ChannelDown	Android's `KEYCODE_CHANNEL_DOWN`.
@@ -396,6 +399,7 @@ doc	input::key	Key	MediaStepForward	Android's `KEYCODE_MEDIA_STEP_FORWARD`.
 doc	input::key	Key	MediaStop	Android's `KEYCODE_MEDIA_STOP`.
 doc	input::key	Key	MediaTopMenu	Android's `KEYCODE_MEDIA_TOP_MENU`.
 doc	input::key	Key	Menu	Android's `KEYCODE_MENU`.
+doc	window::chrome	WindowAction	Menu	The window manager's menu, where the action says (Wayland's `xdgToplevel.showWindowMenu`, X11's `GTKSHOWWINDOWMENU`, Windows' system menu; macOS has none).
 doc	window::menu	MenuBarScope	Menu	A menu of the bar (Compose Desktop's `MenuBarScope.Menu`): `text` on the bar, `mnemonic` (Alt and it opens the menu; its first occurrence in `text` underlined), `content` making its items.
 doc	window::menu	MenuItemKind	Menu	A submenu: its items.
 doc	window::menu	MenuScope	Menu	A submenu (Compose Desktop's `MenuScope.Menu`): `content` makes its items.
@@ -410,6 +414,7 @@ doc	modifier::node_base	ModifierNodeImpl	new	A node's base part, not attached ye
 doc	motion_duration_scale	MotionDurationScale	new	A fixed scale (Compose's objects overriding `scaleFactor` with a constant).
 doc	input::nested_scroll	NestedScrollInput	MouseWheel	A mouse wheel's turn (a free-spinning wheel's, and a trackpad's scroll where the system gives it as a wheel's).
 doc	draganddrop	DragAndDropTransferAction	Move	It is moved: the source lets go of it (Compose's `Move`).
+doc	window::chrome	WindowAction	Move	Dragged by the pointer or finger last pressed on it (the window manager's move).
 doc	input::key	Key	MoveEnd	Android's `KEYCODE_MOVE_END`.
 doc	input::key	Key	MoveHome	Android's `KEYCODE_MOVE_HOME`.
 doc	input::key	Key	Muhenkan	Android's `KEYCODE_MUHENKAN`.
@@ -529,6 +534,7 @@ doc	semantics::properties	SemanticsProperties	ProgressBarRangeInfo	Its progress 
 doc	user_dirs	UserDirectory	Public	What the user shares with the others of the machine (Linux's "Public", Windows' `C:\\Users\\Public`, macOS's `~/Public`).
 doc	input::key	Key	Q	Android's `KEYCODE_Q`.
 doc	input::key	Key	R	Android's `KEYCODE_R`.
+doc	window::chrome		RESIZER_THICKNESS	How thick the band inside an undecorated resizable window's edges is that resizes it (Compose Desktop's `UndecoratedWindowResizer`'s 8 dp), where its shadow reaches out beyond its bounds the band reaching as far outside them too.
 doc	window::menu	MenuItemKind	RadioButton	Selected or not, one of a group.
 doc	window::menu	MenuScope	RadioButtonItem	An item of a group, selected or not (Compose Desktop's `MenuScope.RadioButtonItem`).
 doc	platform	FrameRate	Rate	A rate in Hz.
@@ -536,6 +542,9 @@ doc	layout::ruler	RectRulers	new	Four rulers of its own (Compose's `RectRulers()
 doc	input::key	Key	Refresh	Android's `KEYCODE_REFRESH`.
 doc	draw::vector		RenderVectorGroup	`group`'s paths and groups as `Path` and `Group` in a vector's content (Compose's RenderVectorGroup), each drawn with the config of its name in `configs` (a path's cap, join, miter and fill type, a group's name, its own).
 sample	RenderVectorGroupSample	val heart = Icons.Filled.Favorite\n// An ImageVector's root group drawn inside vector content of one's own: here mirrored and tinted.\nval mirrored = rememberVectorPainter(\n    defaultWidth = heart.defaultWidth,\n    defaultHeight = heart.defaultHeight,\n    viewportWidth = heart.viewportWidth,\n    viewportHeight = heart.viewportHeight,\n    tintColor = Color.Magenta,\n) { viewportWidth, _ ->\n    Group(scaleX = -1f, pivotX = viewportWidth / 2) {\n        RenderVectorGroup(group = heart.root)\n    }\n}\nImage(painter = mirrored, contentDescription = "Heart", modifier = Modifier.size(48.dp))
+doc	platform	PointerIcon	Resize	(stage 20) Resizing a window from an edge or corner (AWT's `N_RESIZE_CURSOR`… that Compose Desktop's undecorated windows' resizer shows; CSS's `n-resize`…): the desktop's own cursor for it — Windows' and older macOS's have one for both ends of a side or a diagonal.
+doc	window::chrome	WindowAction	Resize	Resized from an edge or a corner by the pointer or finger last pressed (the window manager's own resizing).
+doc	window::chrome	WindowHitArea	Resize	A handle that resizes the window from an edge or corner.
 doc	input::key	Key	RightBracket	Android's `KEYCODE_RIGHT_BRACKET`.
 doc	input::key	Key	Ro	Android's `KEYCODE_RO`.
 doc	semantics::properties	SemanticsProperties	Role	What it is; a merging parent keeps its own.
@@ -674,7 +683,7 @@ doc	clipboard_watch	ClipboardWatchSupport	WhileFocused	Only while the app has th
 doc	platform	NativeWindow	Win32	A Win32 window: its `HWND`.
 doc	input::key	Key	Window	Android's `KEYCODE_WINDOW`.
 doc	window::app_icon	AppIconSource	Window	A `Window`'s icon: the app's where the app gives none of its own.
-doc	window::application		Window	A window of the app's own on the desktop (Compose Desktop's Window): open while it is composed (and `visible`), its `content` composed in a composition of its own that sees the locals where it is called. `onCloseRequest` runs as the user closes it (the window stays open until the app takes it out of the composition, Compose's). `state` is followed both ways: what the app sets the window does at its next frame, what the user does is read back. `visible = false` hides the window, its composition and state kept (its GPU device and platform window let go meanwhile). `enabled = false` takes no input; `focusable = false` asks the window manager not to give it the keyboard (X11; macOS: it never becomes key; Windows: not activated by a click, still on the taskbar); `alwaysOnTop` keeps it above the others (X11, macOS's floating level, Windows' topmost windows; Wayland has no protocol for it); `resizable` lets the user resize it; `undecorated` leaves the frame out (KompozR's own title bar isn't drawn either); `transparent` shows what is behind the window where its content draws nothing or draws translucently (read as the window opens: an X11 window of a 32-bit visual, a Wayland surface's alpha, presented premultiplied; Compose Desktop asks for it undecorated, KompozR draws its own title bar over it too where the window has one); `icon` is the window's (X11's `NETWMICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and Alt+Tab's, at the sizes of the window's DPI). `popup` makes it a tray icon's panel, at the point the icon was clicked (`WindowPopup`: no title bar, above the others, closed as Escape goes unused or the focus goes elsewhere). `onPreviewKeyEvent` and `onKeyEvent` see the window's keys before and after its focused path. Its menu bar: `FrameWindowScope.MenuBar`.
+doc	window::application		Window	A window of the app's own on the desktop (Compose Desktop's Window): open while it is composed (and `visible`), its `content` composed in a composition of its own that sees the locals where it is called. `onCloseRequest` runs as the user closes it (the window stays open until the app takes it out of the composition, Compose's). `state` is followed both ways: what the app sets the window does at its next frame, what the user does is read back. `visible = false` hides the window, its composition and state kept (its GPU device and platform window let go meanwhile). `enabled = false` takes no input; `focusable = false` asks the window manager not to give it the keyboard (X11; macOS: it never becomes key; Windows: not activated by a click, still on the taskbar); `alwaysOnTop` keeps it above the others (X11, macOS's floating level, Windows' topmost windows; Wayland has no protocol for it); `resizable` lets the user resize it; `undecorated` leaves the frame out (KompozR's own title bar isn't drawn either); `transparent` shows what is behind the window where its content draws nothing or draws translucently (read as the window opens: an X11 window of a 32-bit visual, a Wayland surface's alpha, presented premultiplied; Compose Desktop asks for it undecorated, KompozR draws its own title bar over it too where the window has one); `icon` is the window's (X11's `NETWMICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and Alt+Tab's, at the sizes of the window's DPI). (stage 20, KompozR's own) `cornerRadius` and `shadow` shape an undecorated transparent window (an app drawing its own title bar and frame): its content clipped to corners rounded by `cornerRadius`, `shadow` (Compose's `Shadow` of `Modifier.dropShadow`) around it outside its bounds — the room for it kept around the window while it floats, outside its geometry (what the window manager places, snaps and resizes) and its input (the clicks there going to what is behind it); on macOS the system's own shadow instead. Ignored on other windows. An undecorated resizable window is resized from a band 8 dp inside its edges (Compose Desktop's `UndecoratedWindowResizer`), reaching as far out into its shadow where it has one; `Modifier.windowResizeHandle` places handles of the app's own. `popup` makes it a tray icon's panel, at the point the icon was clicked (`WindowPopup`: no title bar, above the others, closed as Escape goes unused or the focus goes elsewhere). `onPreviewKeyEvent` and `onKeyEvent` see the window's keys before and after its focused path. Its menu bar: `FrameWindowScope.MenuBar`.
 param	onCloseRequest	runs as the user closes it (the window stays open until the app takes it out of the composition, Compose's)
 param	state	is followed both ways: what the app sets the window does at its next frame, what the user does is read back
 param	icon	is the window's (X11's `NETWMICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and Alt+Tab's, at the sizes of the window's DPI)
@@ -769,6 +778,7 @@ doc	single_instance	SecondInstance	args	Its command line, the program first (as 
 doc	draw::painter	dyn Painter	as_any	The painter itself, to downcast to its type (`painter.asAny().downcastRef<VectorPainter>()`).
 doc	modifier		as_approach_layout	An approach layout node's (Compose's `Nodes.ApproachMeasure`): its node is a layout node too.
 doc	draw	DrawScope	at	A scope of `size` over `canvas`, its top left at `origin` there.
+doc	window::chrome	ResizeEdge	at	The edge or corner of a `width` by `height` area that (x, y) is within `thickness` of (inside it; a corner where two sides meet, as Compose Desktop's `UndecoratedWindowResizer` lays its corners out); none: further in, or outside.
 doc	modifier::node_base		attach_node_base	Attaches a node of Kotlin's `Modifier.Node` class: its place kept, then its `onAttach` (ModifierNodeBase::on_attach). What its `ModifierNode.onAttach` does.
 doc	edge_to_edge	SystemBarStyle	auto	A bar that looks light or dark as `detectDarkMode` says (by default the night mode: the configuration's `UI_MODE_NIGHT_YES`), transparent — the system keeps a scrim of its own behind a navigation bar of three buttons for its contrast — with `lightScrim` or `darkScrim` where the system has no contrast of its own to keep (androidx.activity's `SystemBarStyle.auto`).
 doc	edge_to_edge	SystemBarStyle	auto_with	`auto` dark where `detectDarkMode` says (the app's theme: `{ darkTheme }`).
@@ -896,6 +906,7 @@ doc	input::indirect	IndirectPointerInputChange	consume	Taken: the nodes after se
 doc	input::pointer	PointerInputChange	consume	Takes it: the other handlers (and scrolling, clicks) see it taken (Compose's `consume`).
 doc	platform	WindowInfo	container_size	The window's size in px.
 doc	modifier::local	ModifierLocalMap	contains	Whether it provides `local`.
+doc	window::chrome	WindowInputShape	contains	Whether (x, y) (a pixel) takes the pointer.
 doc	layout::subcompose	SlotIdsSet	contains_all	Whether it has all of `slotIds` (Compose's `containsAll`).
 doc	semantics::configuration	SemanticsConfiguration	contains_important_for_accessibility	Whether a property tells accessibility something (Compose's `containsImportantForAccessibility`).
 doc	semantics::configuration	SemanticsConfiguration	contains_name	Whether the property named `name` is set.
@@ -913,6 +924,7 @@ doc	node::layout_node	LayoutNode	coordinates	The coordinates of its outermost co
 doc	semantics::node	SemanticsNode	coordinates	The coordinates its bounds are of.
 doc	semantics::configuration	SemanticsConfiguration	copy	A copy (Compose's `copy`).
 doc	unit	Velocity	copy	A copy with an axis replaced (Compose's `copy`).
+doc	window::application	WindowProperties	corner_radius	(stage 20, KompozR's own) An undecorated transparent window's rounded corners (0: square).
 doc	input::nested_scroll	NestedScrollDispatcher	coroutine_scope	Where to launch the flings its scrolls start (Compose's `coroutineScope`): the outermost active scope of the chain above its node, or its node's. Panics before it is given to a `nestedScroll`.
 doc	modifier::node	NodeCx	coroutine_scope	A scope for its coroutines: made when first asked for, cancelled when the node is detached (Compose's `Modifier.Node.coroutineScope`), running them in its host's effect context (Compose's `Owner.coroutineContext`). Panics on a node that isn't attached.
 doc	modifier::node	NodeHandle	coroutine_scope	The node's coroutine scope (see `NodeCx.coroutineScope`); none once it is gone or detached.
@@ -940,6 +952,7 @@ param	local	's value where its layout is (Compose's `currentValueOf`): its defau
 doc	node::layout_node	LayoutNode	current_value_of	`local`'s value where it was composed (what a node's `currentValueOf` reads): a dynamic local's as it is now, the read told to whoever observes reads (a measure, a placement, a drawing runs again when it changes); a static local's as it was when this was last composed.
 param	local	's value where it was composed (what a node's `currentValueOf` reads): a dynamic local's as it is now, the read told to whoever observes reads (a measure, a placement, a drawing runs again when it changes)
 doc	platform	ViewConfiguration	cursor_blink_interval	How long a text field's cursor shows, then hides (Windows' caret blink time); none: it doesn't blink (the system's "none", as `LocalCursorBlinkEnabled` off). Compose's: 500 ms.
+doc	window::chrome	ResizeEdge	cursor_name	The cursor's CSS name for resizing from it (`n-resize`… — what cursor-shape-v1 and the cursor themes call it too).
 doc	platform_text_layout	PlatformTextLayout	cursor_rect	Where a caret at byte `offset` is drawn (Compose's getCursorRect): no wide, as tall as its line, at the leading edge of the character after it (the end of the text: after the last one).
 doc	alignment	Alignment	custom	An alignment a function works out (Compose's `Alignment { size, space, layoutDirection -> … }`).
 doc	semantics::accessibility	AccessibilityNode	custom_actions	The labels of its custom actions (`SemanticsAction.CustomAction`'s index is into these).
@@ -1404,6 +1417,7 @@ doc	platform		is_system_in_dark_theme	Whether the system is in its dark theme (C
 doc	semantics::node	SemanticsNode	is_transparent	Whether a layer above it is fully transparent (Compose's `isTransparent`).
 doc	platform	SystemInsets	is_visible	Whether `kind` is shown.
 doc	platform	SystemInsetsHolder	is_visible	Whether `kind` is shown (read).
+doc	window::chrome	WindowInputShape	is_whole	Whether it is all of a `width` by `height` drawable (nothing let through).
 doc	platform	WindowInfo	is_window_focused	Whether this window has the focus: the host's window has it and (stage 19, Android's behavior) no focusable popup or dialog is above this one.
 doc	window::menu		item_at	The item at `path` in `items` (an index at each level: a submenu's items below it).
 doc	clipboard	ClipEntry	item_count	How many items it has (Android's `getItemCount`).
@@ -1799,6 +1813,7 @@ doc	graphics_context		push_stretch_layer	A layer (pop_layer ends it) whose conte
 doc	graphics_context		push_transform	Everything drawn until pop_transform() goes through `matrix` (px to px, from the drawing's own coordinates to those outside it), as through Compose's Canvas.concat: clips set before stay where they are, those set inside are transformed with what they clip. Nothing is clipped to where the drawing was.
 doc	graphics_context		push_translation	Everything drawn until pop_translation() moves by `by` px, without a layer: clips set before stay where they are, those set inside move along.
 doc	graphics_context		quick_reject	True if nothing drawn inside `rect` could show: it lies wholly outside the current clip (or layer). Content that clips itself to such a rect isn't drawn at all.
+doc	window::chrome	WindowInputShape	radius	Its corners' radius (0: square).
 doc	platform_text_layout	PlatformTextLayout	range_bounds	The box the bytes `start .. end` take (the union of their characters'); a caret's for an empty range.
 doc	platform_text_layout	PlatformTextLayout	range_for_rect	The bytes `rect` (px in the window) takes (Compose's getRangeForRect with its ContainsCenter inclusion): from the first character whose box's centre is in it to the end of the last, whole words for `TextGranularity.Word` (a word counts where the centre of its box is in it); none if it takes none.
 doc	platform_text_layout	PlatformTextLayout	range_rects	The boxes the bytes `start .. end` take: one per line they are on, top to bottom, each the union of its characters' boxes there (UI Automation's GetBoundingRectangles). Empty for an empty range.
@@ -1821,6 +1836,8 @@ doc	graphics_context		record_node	Asked as a node (known by its id) is about to 
 doc	draw::modifiers	CacheDrawScope	record_sized	The same of `size`.
 doc	platform_text_layout	CharacterBounds	rect	Its box, px in the window: from its leading to its trailing edge, as tall as its line. A character the visual transformation shows nothing for has a box no wide, where it would be.
 doc	platform_text_layout	LineBounds	rect	Its box, px in the window.
+doc	window::chrome	WindowInputShape	rect	The rectangle: left, top, right, bottom.
+doc	window::chrome	WindowInputShape	rects	The shape as rectangles `[x, y, width, height]`, top to bottom (rows of the rounded corners as alike as they go merged): what a Wayland input region and an X11 input shape are made of.
 doc	spatial	NodeCx	register_on_layout_rect_changed	Calls `callback` with the bounds of the layout this node is in whenever they change, Compose's way (Compose's `DelegatableNode.registerOnLayoutRectChanged`): at once when the last call is `throttleMillis` or more ago, else once they have been still for `debounceMillis` (the throttle's when 0); with both 0, at once each time. Told after each layout pass, and when the window resizes.
 doc	host	KompozHost	relaid_out_count	How many times nodes were measured or placed so far (tests read it).
 doc	text_format		relative_time_span_string	`time` relative to `now` in the app's locale and the system's zone (DateUtils' `getRelativeTimeSpanString(time, now, minResolution, flags)`, `android.text.format.DateUtils.relativeTimeSpanStringFor`), written again as the app's language or the system's zone change; `now` is the caller's (a ticking state: "5 minutes ago" becomes "6 minutes ago" as it changes).
@@ -2131,12 +2148,14 @@ doc	host	KompozHost	set_viewport_size	The window's size in px: the root's constr
 doc	window::application	WindowRegistry	set_wake	What asks the platform for a frame (the host's waker).
 doc	platform		set_wallpaper_tonal_palette	(stage 20 U2) The wallpaper's palettes every host of this (UI) thread provides as `LocalWallpaperTonalPalette` from now on (none: none): the core's hook the KompozR library kompoz-wallpaper-color-scheme sets as the wallpaper is read and changes. What reads them is composed again.
 doc	host	KompozHost	set_window_focused	Whether the window has the focus (LocalWindowInfo).
+doc	platform		set_window_hit_area	(stage 20, KompozR's own) What a part of the window's own chrome is to the window system, `owner` its node's number: `area` at `bounds` (px in the window), or none (it left the tree). Windows answers its hit test there by it (`HTMAXBUTTON`: its snap layouts; `HTLEFT`…: its own sizing); elsewhere nothing needs it.
 doc	host	KompozHost	set_window_key_handlers	A window's key handlers (its `Window`'s `onPreviewKeyEvent` and `onKeyEvent`), or none.
 doc	host	KompozHost	set_window_offset	Where the window's content is on the screen's (what `positionInWindow` adds).
 doc	host	KompozHost	set_window_position_on_screen	Where the window's top left is on the screen, px (what `localToScreen` and `positionOnScreen` add to a point of the window; Compose desktop's window location). A platform that can't tell (Wayland) leaves it at zero.
 doc	semantics::accessibility	AccessibilityNode	settable	`SetProgress` sets its value (offered only while it is enabled, as Compose does).
 doc	permissions	FakePermissions	settings_opened	How many times the settings page was opened.
 doc	draw::modifiers	Modifier	shadow	The shadow of an elevation (Compose's `Modifier.shadow`): a graphics layer `elevation` high of `shape`, in its colors, clipped to it (by default when the elevation is above 0: `clip` none); nothing at all without either.
+doc	window::application	WindowProperties	shadow	(stage 20, KompozR's own) The shadow around an undecorated transparent window, outside its bounds.
 doc	layout::layer	GraphicsLayerScope	shadow_elevation	How high it is above what is under it, in px (its elevation shadow).
 doc	graphics_context		shadow_path_reach	What a path's shadow (`GraphicsContext.drawShadowPath`) can draw on, the path's bounds at `bounds` (where it is drawn): a drop shadow's blur around the path spread and moved, an inner one's within the path (2 px past its bounds).
 doc	draw::modifiers	Modifier	shadow_with	`shadow` with every parameter.
@@ -2165,6 +2184,7 @@ doc	platform		show_text_toolbar	Shows (or shows again) the platform's floating t
 doc	semantics::accessibility	TreeOptions	shown_only	Only the nodes that show in their window, not covered by those drawn over them, and what is in them (Compose's Android `getAllUncoveredSemanticsNodesToIntObjectMap`, `SemanticsNode.uncoveredNodes`): a node whose touch bounds, cut by what clips it, don't reach into its root's bounds isn't told, nor anything in it (what is scrolled out of view comes as it is scrolled in); nor is one whose touch bounds the siblings drawn over it (and what is in them) that tell accessibility something cover all of. Each node's bounds are then the box around the part of its touch bounds nothing covers, as Compose's Android tree gives them.
 doc	layout::shown_area		shown_room	The room something that belongs to the window has along each side of `layout`: the shown area's where the layout overflows it, the layout's otherwise.
 doc	modifier::node	NodeCx	side_effect	Runs `effect` once the composition's changes are applied (Compose's `Modifier.Node.sideEffect`).
+doc	window::chrome	ResizeEdge	sides	Which sides it moves: left, top, right, bottom.
 doc	single_instance		single_instance_claim	How a launch claims the app's id, if a library set it.
 doc	draw	DrawScope	size	The size drawn in, in px.
 doc	draw::graphics_layer	GraphicsLayer	size	The last recording's size.
@@ -2385,9 +2405,11 @@ doc	configuration	DisplayMetrics	width_pixels	The window's size, px.
 doc	configuration	WindowFacts	width_px	The window's size, px.
 doc	window::application	FrameWindowScope	window	The window (Compose Desktop's `window`, an AWT KompozWindow there).
 doc	window::application	SingleWindowApplicationScope	window	The window (Compose Desktop's `window`).
+doc	platform		window_action	(stage 20, KompozR's own) What a window's own chrome asks of the window the host is in (an undecorated window's title bar and frame the app draws: `WindowDraggableArea`, `Modifier.windowResizeHandle`), at `at` (px in the window): done by the platform's app core once the host's events are handled (the window manager's move, resizing, maximizing, menu). Nothing where the platform has no windows of the app's to move.
 doc	activity_window	Modifier	window_color_mode	The colors the window shows while the layout is in the tree (Android's `Window.colorMode`): `android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT` for Display P3, where the display and the platform show it (a photo viewer's: a Display P3 photo's colors past sRGB's are clipped otherwise); sRGB content looks the same. sRGB again after it. Its frames are drawn in half floats and encoded whole, so a screen that shows no photos does without it.
 doc	host	KompozHost	window_registry	The windows its composition asks for (`Window`) and its keep-alive (a `Tray`'s), as the platform's app core reads them.
 doc	window	LayoutNode	window_root	The root of the window it is in: the host's root, or a popup's root.
+doc	window::chrome		window_shadow_insets	How far the shadow `shadow` of an undecorated window reaches beyond its bounds on each side, dp: left, top, right, bottom (its blur radius and spread, moved by its offset; none on a side it doesn't reach), rounded up to whole dp. The platform keeps that much transparent room around the window while it floats, the shadow drawn there, the window's geometry (what the window manager places, snaps and resizes) and its input only the window itself.
 doc	window::fullscreen	WindowFullscreen	window_state	The window's state it sets the placement of.
 doc	layout::coordinates	LayoutCoordinates	window_to_local	A point of the window's in these coordinates.
 doc	platform_text_layout		window_transform	What takes `coordinates`' points to the window's: to its root's, then where the root is in the window (a popup's root is placed in the host's window).
@@ -2845,6 +2867,11 @@ type	window::application	WindowRegistry	The windows a host's composition asks fo
 type	window::application	WindowRequest	A window the composition asks for: what the platform's app core opens, keeps up to date and closes. Its content is composed in a host of its own (`KompozHost.newWindow`), with the caller's composition locals provided (`locals`), recomposed as its caller is.
 type	window::application	WindowScope	Compose Desktop's WindowScope (`FrameWindowScope`'s supertype): the same scope.
 type	window::application	WindowState	A window's state (Compose Desktop's WindowState), observable and set from code (the window follows at its next frame) and by the user (the window's changes read back into it): how it is placed, whether it is minimized, where it is, its size (dp); and `toFront`.
+type	window::chrome	ResizeEdge	The edge or corner a window is resized from (a frame's, a `Modifier.windowResizeHandle`'s: the window manager's own resizing from there).
+type	window::chrome	WindowAction	What a title bar (KompozR's, or an app's own in an undecorated window) or a frame asks of its window.
+type	window::chrome	WindowButton	A button of a window's title bar (KompozR's own, or one an app draws: `WindowHitArea.Button`).
+type	window::chrome	WindowHitArea	What a part of an undecorated window's own chrome is to the window system (`PlatformCallbacks.setWindowHitArea`): on Windows its hit test's answer there (a button's `HTMINBUTTON`, `HTMAXBUTTON` — Windows 11's snap layouts as the pointer rests on it —, `HTCLOSE`; an edge's `HTLEFT`… — Windows' own sizing, its snapping); elsewhere nothing beyond what the part does in the app.
+type	window::chrome	WindowInputShape	(stage 20) The shape that takes the pointer in an undecorated window's drawable of `width` by `height` (px or points, as the platform counts): the window inside the room for its shadow (`margin`: left, top, right, bottom) grown by the resizing band's reach into that room (`band`, no further than the room goes), its corners rounded by `radius` (grown as far as the band reaches out); the rest — the shadow, what lies outside the rounded corners — lets the pointer through to what is behind the window. All of the drawable without a room or rounded corners.
 type	window::desktop_popup	PopupPositionProviderAtPosition	Places a popup at `positionPx` (relative to the anchor's top left, or the window's when not `isRelativeToAnchor`), moved by `offsetPx`, aligned to that point as `alignment` says (`BottomEnd`: below and after it); turned to the other side of the point where it would come within `windowMarginPx` of the window's right or bottom edge, and kept that far from its left and top (Compose for desktop's PopupPositionProviderAtPosition).
 type	window::dialog	DialogProperties	What a dialog does (Compose's DialogProperties): whether back or a press outside its content dismisses it, whether its content is kept the platform's way from the window's edges (48 dp at the sides, 24 at the top and bottom), whether it keeps clear of the system bars (Android's `decorFitsSystemWindows`).
 type	window::fullscreen	WindowFullscreen	A window's full screen as its content asks for it (`LocalWindowFullscreen`). Clones are the same window's.

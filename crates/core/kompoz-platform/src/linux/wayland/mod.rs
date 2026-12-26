@@ -253,6 +253,8 @@ struct Window {
     /// Where its menu bar is on the bus, told the compositor (KDE's appmenu).
     appmenu: Option<OrgKdeKwinAppmenu>,
     edges: decorations::Edges,
+    /// (stage 20) The shape its input region was last set to (none: the whole surface).
+    input_shape: Option<kompoz_ui::window::WindowInputShape>,
     frame_callback: Option<WlCallback>,
     inhibitor: Option<ZwpIdleInhibitorV1>,
     /// It exported (xdg-foreign): its handle the portal's dialogs' parent ([`Shared::exported`]).
@@ -568,8 +570,15 @@ pub(crate) struct WindowData {
     /// `Window` is undecorated: then without a title bar): the title bar in the metrics, the edges around it
     /// ([`decorations`]).
     own_decorations: bool,
-    /// A `Window` without decorations: none of the compositor's, no title bar of KompozR's.
+    /// A `Window` without decorations: none of the compositor's, no title bar of KompozR's (nor its edges: the core's
+    /// band inside the window resizes it).
     undecorated: bool,
+    /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats,
+    /// points: left, top, right, bottom (`WindowSpec::shadow`; none: no shadow). The surface is the window and that
+    /// room; its geometry and its input only the window (and the resizing band reaching into the room).
+    shadow_insets: Option<[i32; 4]>,
+    /// (stage 20) An undecorated transparent window's rounded corners' radius, points (`WindowSpec::corner_radius`).
+    corner_radius: f32,
     /// A tray icon's panel (`WindowSpec::popup`): a layer surface where the compositor has layer-shell.
     popup: Option<WindowPopup>,
     /// The output its layer surface is on (its global's name; none: the compositor's choice).
@@ -680,6 +689,8 @@ impl WindowData {
             can_maximize: true,
             own_decorations: false,
             undecorated: false,
+            shadow_insets: None,
+            corner_radius: 0.0,
             popup: None,
             layer_output: None,
             icon: None,
@@ -1643,8 +1654,8 @@ impl Platform for WaylandPlatform {
         Metrics {
             pixel_width: pw,
             pixel_height: ph,
-            point_width: self.win.width,
-            point_height: self.win.height,
+            point_width: self.surface_size().0,
+            point_height: self.surface_size().1,
             scale: number("KOMPOZ_SCALE").filter(|s| *s > 0.0).unwrap_or(scale),
             point_to_px: scale,
             font_scale: match number("KOMPOZ_FONT_SCALE") {
@@ -1652,11 +1663,12 @@ impl Platform for WaylandPlatform {
                 None => self.desktop.font_scale().unwrap_or(1.0),
             },
             refresh_rate: self.refresh_rate(),
-            safe_area: Some(Rect::new(0.0, 0.0, self.win.width as f32, self.win.height as f32)),
+            safe_area: Some(Rect::new(0.0, 0.0, self.surface_size().0 as f32, self.surface_size().1 as f32)),
             dark_theme: self.desktop.dark_theme(),
             language: preferred_language().unwrap_or_default(),
             title_bar: (self.win.own_decorations && !self.win.undecorated && !self.win.state.fullscreen)
                 .then(|| self.title_bar()),
+            shadow_margin: self.shadow_margin(),
         }
     }
 
@@ -1674,6 +1686,10 @@ impl Platform for WaylandPlatform {
         self.apply_size();
         self.update_edges();
         self.win.events.push_back(Event::Resized);
+    }
+
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        self.desktop.caption_double_click()
     }
 
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
@@ -1732,7 +1748,8 @@ impl Platform for WaylandPlatform {
     /// tell a window where it is).
     fn composed(&mut self, host: &KompozHost, redraw: bool, frame_time: i64) {
         if self.win.window.is_some() {
-            let window = Rect::new(0.0, 0.0, self.win.width as f32, self.win.height as f32);
+            let (width, height) = self.surface_size();
+            let window = Rect::new(0.0, 0.0, width as f32, height as f32);
             let title = self.win.title.clone();
             let id = self.win.id;
             self.desktop.composed(id, host, redraw, frame_time, window, (1.0 / self.scale()) as f32, &title);

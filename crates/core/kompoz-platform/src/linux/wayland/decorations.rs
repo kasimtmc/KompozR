@@ -13,6 +13,7 @@ use super::ffi::{Object, ObjectId};
 use super::generated::*;
 use super::window::WindowState;
 use crate::linux::sys::{self, Mmap};
+use kompoz_ui::window::WindowInputShape;
 use std::fs::File;
 use std::os::fd::AsFd;
 
@@ -211,9 +212,13 @@ impl WaylandPlatform {
     /// it isn't shown; buffers the compositor is done with let go; the window's geometry its surface.
     pub(super) fn update_edges(&mut self) {
         let surface_scale = self.scale().ceil().max(1.0) as i32;
-        let shown = shown_edges(self.win.own_decorations, &self.win.state);
+        let shown = shown_edges(self.win.own_decorations && !self.win.undecorated, &self.win.state);
         let places = edge_places(self.win.width, self.win.height, shown);
         let (width, height, activated) = (self.win.width, self.win.height, self.win.state.activated);
+        let margin = self.shadow_margin();
+        // (the resizing band's reach, points: a point a dp; the window's rounded corners, points)
+        let band = kompoz_ui::window::RESIZER_THICKNESS.0.round() as i32;
+        let radius = self.corner_radius();
         let g = &self.globals;
         let Some(w) = &mut self.win.window else { return };
         w.edges.buffers.retain(|b| !b.retired || b.busy); // (a buffer dropped is destroyed)
@@ -268,8 +273,28 @@ impl WaylandPlatform {
             edges.retire(old);
             edges.buffers.push(ShmBuffer { buffer, busy: true, retired: false });
         }
+        // (stage 20) The window's geometry the window itself, the room for its shadow around it left out; its input
+        // the window, its corners rounded, and the resizing band reaching into that room (the rest of the shadow and
+        // what lies outside the rounded corners let the pointer through to what is behind it).
+        let [l, t, r, b] = margin;
         if let Some(xdg_surface) = w.xdg_surface() {
-            xdg_surface.set_window_geometry(0, 0, width, height);
+            xdg_surface.set_window_geometry(l, t, width, height);
+        }
+        let (sw, sh) = (width + l + r, height + t + b);
+        let shape = WindowInputShape::new(sw, sh, margin, band, radius);
+        let shape = (!shape.is_whole(sw, sh)).then_some(shape);
+        if shape != w.input_shape {
+            w.input_shape = shape;
+            match g.compositor.as_ref().and_then(|c| c.create_region()).zip(shape) {
+                Some((region, shape)) => {
+                    for [x, y, rw, rh] in shape.rects() {
+                        region.add(x, y, rw, rh);
+                    }
+                    w.surface.set_input_region(Some(&region));
+                    region.destroy();
+                }
+                None => w.surface.set_input_region(None),
+            }
         }
     }
 
@@ -314,6 +339,13 @@ mod tests {
     use super::*;
 
     type Edge = XdgToplevelResizeEdge;
+
+    #[test]
+    fn the_input_is_the_window_and_the_band_reaching_into_the_shadow() {
+        let rect = |w, h, m, band| WindowInputShape::new(w, h, m, band, 0.0).rects();
+        assert_eq!(rect(448, 348, [24, 16, 24, 32], 8), vec![[16, 8, 416, 316]]);
+        assert_eq!(rect(428, 300, [4, 0, 24, 0], 8), vec![[0, 0, 412, 300]]);
+    }
 
     #[test]
     fn edges_show_while_the_window_floats() {

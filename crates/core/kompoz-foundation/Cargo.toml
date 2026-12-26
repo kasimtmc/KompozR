@@ -38,6 +38,10 @@ name = "window_insets"
 harness = false
 
 [[test]]
+name = "window_chrome"
+harness = false
+
+[[test]]
 name = "gestures"
 harness = false
 

@@ -90,6 +90,154 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. A tray icon's `onAction` runs on Windows' double click, as Compose Desktop's does; `Tray(actionOnSingleClick = true)` makes it a single click there (a double click is then still one action, Enter on the icon too; the menu stays the right click's). On Linux a single click already is the action (the StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click, as KompozR's item doesn't say it is only a menu; the menu is the right click's) and on macOS clicks are single too, as Compose Desktop has them there (the left click opens the menu, the right click is the action; without a menu the left click is the action as well): the parameter changes nothing on either. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
 
+### A window of its own look
+
+`Window(undecorated = true)` has no frame of the system's: the app draws its own title bar, and Compose Desktop's `WindowDraggableArea` (in the window's `FrameWindowScope`) makes an area of it move the window when dragged. In KompozR that area is a whole title bar: a double click does what the desktop says a title bar's double click does (KDE's `kwinrc`, GNOME's `action-double-click-titlebar`, macOS's System Settings; maximizing or restoring the window where nothing says, and on Windows), and the secondary button's press opens the window manager's menu there (Wayland's `show_window_menu`, X11's `_GTK_SHOW_WINDOW_MENU`, Windows' system menu; macOS has none). An undecorated window that is `resizable` (the default) is resized from its edges as any window: KompozR lays a band 8 dp wide inside them over the content, as Compose Desktop's `UndecoratedWindowResizer` does, with the system's resize cursor for each side and corner, the window manager doing the resizing (its snapping and tiling with it); it is there while the window floats (not maximized, nor full screen). `Modifier.windowResizeHandle(edge)` (KompozR's own) makes any layout such a handle: a grip in a corner, a frame drawn inset.
+
+`Modifier.windowCaptionButton(button)` (KompozR's own) marks a button of the app's own title bar: on Windows its place is told to the system as the title bar's minimize, maximize or close button, so that Windows 11 shows its snap layouts as the pointer rests on the app's Maximize; the button's hover, press and click stay the app's. Elsewhere it changes nothing.
+
+On a transparent undecorated window `cornerRadius` rounds its corners and `shadow` (Compose's `Shadow` of `Modifier.dropShadow`) puts a shadow round it, both KompozR's own and read as the window opens. The shadow lies outside the window: on Wayland and X11 KompozR keeps room for it around the window and tells the compositor the window's geometry without it (`xdg_surface.set_window_geometry`, `_GTK_FRAME_EXTENTS`), so that the desktop places, snaps and tiles the window itself; on Windows the room is the window's own and lets the pointer through. The input follows the rounded corners: a click on the shadow or outside a corner goes to the window behind (Wayland's input region, X11's input shape, the pointer let through on Windows), while the resize band reaches 8 dp out into the shadow, as native windows are resized from just outside their edge. macOS draws the window's shadow itself, of what it paints (its rounded corners too): `shadow` there only turns it on or off. Maximized or full screen, the window has no room, no shadow and square corners. Without `shadow` there is none; on an opaque undecorated window `cornerRadius` asks Windows 11 for its rounded corners (and its shadow), the system's radius.
+
+<!-- example: kr/platform/title_bar.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+@Kompozable
+fun ApplicationScope.Studio() {
+    val state = rememberWindowState(size = DpSize(640.dp, 420.dp))
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Studio",
+        undecorated = true,
+        transparent = true,
+        cornerRadius = 12.dp,
+        shadow = Shadow(radius = 16.dp, alpha = 0.35f),
+        state = state,
+    ) {
+        Column(Modifier.fillMaxSize().background(Color.White)) {
+            TitleBar(state, onClose = ::exitApplication)
+            Text("Content", Modifier.padding(16.dp))
+        }
+    }
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+@Kompozable
+fun FrameWindowScope.TitleBar(state: WindowState, onClose: () -> Unit) {
+    WindowDraggableArea(Modifier.fillMaxWidth().height(40.dp).background(Color(0xFFF3EDF7))) {
+        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Studio", Modifier.padding(start = 12.dp).weight(1f))
+            TextButton(
+                onClick = { state.isMinimized = true },
+                modifier = Modifier.windowCaptionButton(WindowButton.Minimize),
+            ) { Text("–") }
+            TextButton(
+                onClick = {
+                    state.placement = if (state.placement == WindowPlacement.Maximized) {
+                        WindowPlacement.Floating
+                    } else {
+                        WindowPlacement.Maximized
+                    }
+                },
+                modifier = Modifier.windowCaptionButton(WindowButton.Maximize),
+            ) { Text("□") }
+            TextButton(onClick = onClose, modifier = Modifier.windowCaptionButton(WindowButton.Close)) { Text("×") }
+        }
+    }
+}
+
+fun studioMain() = application { Studio() }
+```
+
+<!-- example: rs/platform/title_bar.rs -->
+```rust
+use kompoz::prelude::*;
+use std::process::ExitCode;
+use std::rc::Rc;
+
+// A window of its own look: no system frame, its corners rounded and a soft shadow round it (KompozR's own), its
+// own title bar; resized from its edges as any window (the band inside them is KompozR's).
+#[kompozable]
+pub fn Studio(app: ApplicationScope) {
+    let state = remember_window_state(size = DpSize(640.dp(), 420.dp()));
+    let close: Rc<dyn Fn()> = Rc::new(move || app.exit_application());
+    Window(
+        on_close_request = { close() },
+        title = "Studio".to_string(),
+        undecorated = true,
+        transparent = true,
+        corner_radius = 12.dp(),
+        shadow = Some(ShapeShadow(16.dp(), alpha = 0.35)),
+        state = state.clone(),
+        content = move |scope: &FrameWindowScope| {
+            Column(
+                modifier = Modifier.fill_max_size().background(Color::White),
+                content = || {
+                    TitleBar(scope.clone(), state.clone(), close.clone());
+                    Text("Content", modifier = Modifier.padding(16.dp()));
+                },
+            );
+        },
+    );
+}
+
+// The title bar: dragged, double-clicked (maximized, or what the desktop says) and right-clicked (the window's menu)
+// as the system's; its buttons the app's, told to Windows as its own (Maximize: Windows 11's snap layouts).
+#[kompozable]
+pub fn TitleBar(scope: FrameWindowScope, state: WindowState, close: Rc<dyn Fn()>) {
+    scope.WindowDraggableArea(
+        modifier = Modifier.fill_max_width().height(40.dp()).background(Color(0xFFF3EDF7_i64)),
+        content = || {
+            Row(
+                modifier = Modifier.fill_max_size(),
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    Text("Studio", modifier = Modifier.padding_sides(start = 12.dp()).weight(1.0));
+                    let minimize = state.clone();
+                    TextButton(
+                        on_click = move || minimize.set_is_minimized(true),
+                        modifier = Modifier.window_caption_button(WindowButton::Minimize),
+                        content = || Text("–"),
+                    );
+                    let maximize = state.clone();
+                    TextButton(
+                        on_click = move || {
+                            maximize.set_placement(match maximize.placement() {
+                                WindowPlacement::Maximized => WindowPlacement::Floating,
+                                _ => WindowPlacement::Maximized,
+                            })
+                        },
+                        modifier = Modifier.window_caption_button(WindowButton::Maximize),
+                        content = || Text("□"),
+                    );
+                    let close = close.clone();
+                    TextButton(
+                        on_click = move || close(),
+                        modifier = Modifier.window_caption_button(WindowButton::Close),
+                        content = || Text("×"),
+                    );
+                },
+            );
+        },
+    );
+}
+
+pub fn main() -> ExitCode {
+    application(kompozable_lambda!(|app: &ApplicationScope| Studio(app.clone())))
+}
+```
+
 ## The mouse's settings
 
 A double click, a drag's start and the text cursor's blink follow the system's settings, as its own apps do: the double tap's timeout (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, what `combinedClickable`'s `onDoubleClick` and `detectTapGestures`' `onDoubleTap` wait for) is the system's double click time, the touch slop its drag threshold. Windows reads `GetDoubleClickTime`, the drag rectangle and the caret's blink; macOS `NSEvent.doubleClickInterval`; Android its ViewConfiguration. On Linux each desktop's own place is read and followed as it changes: on KDE Plasma kdeglobals' `[KDE]` group (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, as Qt's KDE theme reads them, its defaults for a key not set), on GNOME and the GTK desktops GSettings' `org.gnome.desktop.peripherals.mouse` (`double-click`, `drag-threshold`) and `org.gnome.desktop.interface` (`cursor-blink`, `cursor-blink-time`) through the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` first, as GTK reads them. Where none says, the double click time is 400 ms, GTK's, GNOME's, Qt's and KDE's default (Compose for Desktop keeps Android's 300 ms whatever the system says). The web has no system value: Compose's 300 ms.

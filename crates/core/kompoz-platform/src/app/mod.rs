@@ -47,9 +47,9 @@ pub use platform::{
 };
 pub use render_thread::PresentThread;
 pub use title_bar::{
-    CaptionPart, PipFrame, PipWindowFrame, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT, TITLE_BAR_ID,
-    TitleBarColors, WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowFrame, button_action,
-    button_icon, caption_button_colors, caption_button_icon, caption_part,
+    CaptionPart, PipFrame, PipWindowFrame, ShapedWindowFrame, TITLE_BAR_BUTTON, TITLE_BAR_GAP, TITLE_BAR_HEIGHT,
+    TITLE_BAR_ID, TitleBarColors, WINDOWS_CAPTION_BUTTON, WINDOWS_CAPTION_HEIGHT, WindowActions, WindowChrome,
+    WindowFrame, button_action, button_icon, caption_button_colors, caption_button_icon, caption_part, resizer_handles,
 };
 pub use windows::{AppWindows, MakeWindow, key_name, menu_item};
 

@@ -40,6 +40,14 @@ pub struct WindowSpec {
     /// Wayland; presented premultiplied: `Surface::transparent`). Read as it opens.
     pub transparent: bool,
     pub resizable: bool,
+    /// (stage 20, KompozR's own) An undecorated window's corners rounded by this much (the content clipped to them,
+    /// the shadow following them; 0: square). Read as it opens; only for an undecorated transparent window.
+    pub corner_radius: Dp,
+    /// (stage 20, KompozR's own) The shadow around an undecorated transparent window, outside its bounds: the room for
+    /// it kept around the window while it floats ([`window_shadow_insets`](kompoz_ui::window::window_shadow_insets)),
+    /// outside its geometry and input (the clicks there going to what is behind it), KompozR drawing it there; macOS
+    /// the system's own shadow instead. None: no shadow. Read as it opens.
+    pub shadow: Option<kompoz_graphics::ShapeShadow>,
     pub focusable: bool,
     pub always_on_top: bool,
     /// A tray icon's panel (`Window`'s `popup`): no title bar, above the others, out of the taskbar, placed at its
@@ -81,34 +89,9 @@ pub enum PipChange {
     Reopen,
 }
 
-/// (stage 19) The edge or corner a picture-in-picture window is resized from ([`WindowAction::Resize`]).
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum ResizeEdge {
-    Top,
-    Bottom,
-    Left,
-    Right,
-    TopLeft,
-    TopRight,
-    BottomLeft,
-    BottomRight,
-}
-
-impl ResizeEdge {
-    /// Which sides it moves: left, top, right, bottom.
-    pub fn sides(self) -> (bool, bool, bool, bool) {
-        match self {
-            ResizeEdge::Top => (false, true, false, false),
-            ResizeEdge::Bottom => (false, false, false, true),
-            ResizeEdge::Left => (true, false, false, false),
-            ResizeEdge::Right => (false, false, true, false),
-            ResizeEdge::TopLeft => (true, true, false, false),
-            ResizeEdge::TopRight => (false, true, true, false),
-            ResizeEdge::BottomLeft => (true, false, false, true),
-            ResizeEdge::BottomRight => (false, false, true, true),
-        }
-    }
-}
+/// (stage 20: kompoz-ui's, where an app's own chrome asks for them too) The edge or corner a window is resized from,
+/// a title bar's button, what a title bar or a frame asks of the window.
+pub use kompoz_ui::window::{ResizeEdge, WindowAction, WindowButton};
 
 impl WindowSpec {
     /// The main window of the app titled `title`, `width` by `height` dp.
@@ -124,6 +107,8 @@ impl WindowSpec {
             undecorated: false,
             transparent: false,
             resizable: true,
+            corner_radius: Dp(0.0),
+            shadow: None,
             focusable: true,
             always_on_top: false,
             popup: None,
@@ -183,14 +168,6 @@ pub struct TrayMenuItem {
     pub items: Vec<TrayMenuItem>,
 }
 
-/// A button of the title bar KompozR draws.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum WindowButton {
-    Minimize,
-    Maximize,
-    Close,
-}
-
 /// The title bar KompozR draws above the app where the platform leaves the window undecorated (Wayland without the
 /// compositor's decorations, as on GNOME; Windows with `KOMPOZ_DECORATIONS=kompoz`): its buttons on each side, in
 /// order, those the window manager has (the desktop's layout: GNOME's has only Close), whether the window is
@@ -214,21 +191,6 @@ pub enum TitleBarStyle {
     /// can tell Windows where they are ([`caption_part`](super::title_bar::caption_part): its snap layouts over
     /// Maximize).
     Windows,
-}
-
-/// What the title bar asks of the window.
-#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
-pub enum WindowAction {
-    /// Dragged by the pointer or finger last pressed on it.
-    Move,
-    Minimize,
-    ToggleMaximize,
-    Close,
-    /// The window manager's menu, where the action says.
-    Menu,
-    /// (stage 19) Resized from an edge or a corner by the pointer or finger last pressed (a picture-in-picture
-    /// window's, which has no frame of the system's).
-    Resize(ResizeEdge),
 }
 
 /// The window's measures, as the app lays out and draws by them (in px).
@@ -257,6 +219,11 @@ pub struct Metrics {
     pub language: String,
     /// Drawn by KompozR at the top of the window; none: the system's, or none at all.
     pub title_bar: Option<TitleBar>,
+    /// (stage 20) The transparent room the window keeps around itself now for its shadow
+    /// ([`WindowSpec::shadow`]), points: left, top, right, bottom (none while it is maximized, full screen or tiled,
+    /// nor where the system draws the shadow). The point and pixel sizes are the drawable's, the room included; the
+    /// window itself — its size as the app's state has it — is what it leaves.
+    pub shadow_margin: [i32; 4],
 }
 
 impl Default for Metrics {
@@ -274,6 +241,7 @@ impl Default for Metrics {
             dark_theme: false,
             language: String::new(),
             title_bar: None,
+            shadow_margin: [0; 4],
         }
     }
 }
@@ -313,6 +281,20 @@ pub trait Platform {
     /// points. (None on the platforms of one window the app doesn't move: Android, the web.)
     fn window_action(&mut self, action: WindowAction, x: f32, y: f32) {
         let _ = (action, x, y);
+    }
+    /// (stage 20) What a title bar's double click does here ([`WindowAction::CaptionDoubleClick`], never itself): the
+    /// desktop's setting (KDE's `TitlebarDoubleClickCommand`, GNOME's `action-double-click-titlebar`, macOS's
+    /// `AppleActionOnDoubleClick`); none: nothing (the desktop says so). By default maximizing or restoring the window
+    /// (Windows', which has no setting).
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        Some(WindowAction::ToggleMaximize)
+    }
+    /// (stage 20) What the parts of the window's own chrome are to the window system, where each is (px in the
+    /// drawable): an undecorated window's title bar buttons and resize handles
+    /// (`Modifier.window_caption_button`, `Modifier.window_resize_handle`, KompozR's own band inside its edges), told
+    /// as they change after a frame. Windows answers its hit test by them; elsewhere nothing needs them.
+    fn set_window_hit_areas(&mut self, areas: &[(kompoz_ui::window::WindowHitArea, IntRect)]) {
+        let _ = areas;
     }
     /// The pointer and the keyboard; with `probe` (after the first frame: what tells may take a few tens of
     /// milliseconds to start) a microphone and a camera looked for too, kept after.

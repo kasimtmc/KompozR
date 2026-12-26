@@ -197,6 +197,7 @@ pub(super) fn cursor_name(icon: PointerIcon) -> &'static str {
         PointerIcon::ResizeVertical => "ns-resize",
         PointerIcon::NotAllowed => "not-allowed",
         PointerIcon::Wait => "wait",
+        PointerIcon::Resize(edge) => edge.cursor_name(),
     }
 }
 

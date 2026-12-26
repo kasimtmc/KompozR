@@ -429,6 +429,10 @@ define_class!(
         fn window_did_resize(&self, _notification: &NSNotification) {
             if let Some(state) = self.state() {
                 state.placement_changed();
+                // (stage 20) A transparent window's shadow follows what it paints: made again at its new size.
+                if let Some(window) = state.window().filter(|w| w.hasShadow() && !w.isOpaque()) {
+                    window.invalidateShadow();
+                }
             }
         }
 

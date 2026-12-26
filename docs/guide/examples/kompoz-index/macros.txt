@@ -69,12 +69,14 @@ guide-examples/graphics_animation kompozable Sticker rrrd docs/guide/examples/rs
 guide-examples/state kompozable Stopwatch - docs/guide/examples/rs/state/effects.rs
 guide-examples/layout kompozable StripOverList r docs/guide/examples/tests/layout.rs
 guide-examples/layout lambdas StripOverList 1/0:strip:F0 docs/guide/examples/tests/layout.rs
+guide-examples/platform kompozable Studio r docs/guide/examples/rs/platform/title_bar.rs
 guide-examples/text_input kompozable SyncStatus rrr docs/guide/examples/rs/text_input/smooth.rs
 guide-examples/modifiers kompozable Tag rr docs/guide/examples/rs/modifiers/order.rs
 guide-examples/modifiers lambdas Tag 2/1:on_click:F0 docs/guide/examples/rs/modifiers/order.rs
 guide-examples/layout kompozable TapRuler - docs/guide/examples/rs/layout/density.rs
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
 guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/material3/theme.rs
+guide-examples/platform kompozable TitleBar rrr docs/guide/examples/rs/platform/title_bar.rs
 guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs
 guide-examples/material3 kompozable UploadScreen r docs/guide/examples/rs/material3/motion.rs
 guide-examples/platform kompozable VideoCaption r docs/guide/examples/rs/platform/media_probe.rs

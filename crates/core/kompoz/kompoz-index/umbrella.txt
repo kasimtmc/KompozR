@@ -4088,6 +4088,7 @@ catalog	QueuePlayNext	kompoz_material_icons_extended
 catalog	Quickreply	kompoz_material_icons_extended
 catalog	Quiz	kompoz_material_icons_extended
 catalog	REMOVABLE	kompoz_storage_volumes
+catalog	RESIZER_THICKNESS	kompoz_ui
 catalog	RMobiledata	kompoz_material_icons_extended
 catalog	ROWS_PER_BLOCK	kompoz_textviewer
 catalog	Radar	kompoz_material_icons_extended
@@ -4214,6 +4215,7 @@ catalog	RequestQuote	kompoz_material_icons_extended
 catalog	Required	kompoz_runtime
 catalog	Resampler	kompoz_media_transformer
 catalog	ResetTv	kompoz_material_icons_extended
+catalog	ResizeEdge	kompoz_ui
 catalog	ResolvedTextDirection	kompoz_text
 catalog	Resource	kompoz_resources
 catalog	ResourceCaches	kompoz_resources
@@ -5792,8 +5794,11 @@ catalog	WifiTetheringOff	kompoz_material_icons_extended
 catalog	WindPower	kompoz_material_icons_extended
 catalog	Window	kompoz_material_icons_extended
 catalog	Window	kompoz_ui
+catalog	WindowAction	kompoz_ui
 catalog	WindowAdaptiveInfo	kompoz_material3_adaptive
 catalog	WindowBehavior	kompoz_ui
+catalog	WindowButton	kompoz_ui
+catalog	WindowChromeNode	kompoz_foundation
 catalog	WindowContent	kompoz_ui
 catalog	WindowControlNode	kompoz_ui
 catalog	WindowDraggableArea	kompoz_foundation
@@ -5801,8 +5806,10 @@ catalog	WindowFacts	kompoz_ui
 catalog	WindowFullscreen	kompoz_ui
 catalog	WindowHeightSizeClass	kompoz_material3
 catalog	WindowHeightSizeClass	kompoz_material3_adaptive
+catalog	WindowHitArea	kompoz_ui
 catalog	WindowId	kompoz_ui
 catalog	WindowInfo	kompoz_ui
+catalog	WindowInputShape	kompoz_ui
 catalog	WindowInsets	kompoz_foundation
 catalog	WindowInsetsAnimation	kompoz_ui
 catalog	WindowInsetsRulers	kompoz_ui
@@ -7303,6 +7310,7 @@ catalog	cursorDragObserver	kompoz_foundation
 catalog	cursorForHorizontalResize	kompoz_splitpane
 catalog	cursorForVerticalResize	kompoz_splitpane
 catalog	cursorHandleGestures	kompoz_foundation
+catalog	cursorName	kompoz_ui
 catalog	cursorRect	kompoz_ui
 catalog	curveTo	kompoz_graphics
 catalog	curveToRelative	kompoz_graphics
@@ -9574,6 +9582,7 @@ catalog	isWallpaperColorAvailable	kompoz_material3
 catalog	isWeightOn	kompoz_text
 catalog	isWellKnownName	kompoz_media_control
 catalog	isWhole	kompoz_media_engine
+catalog	isWhole	kompoz_ui
 catalog	isWideGamut	kompoz_graphics
 catalog	isWidthAtLeastBreakpoint	kompoz_material3_adaptive
 catalog	isWindowAndTextFieldFocused	kompoz_foundation
@@ -11450,6 +11459,7 @@ catalog	recordWith	kompoz_ui
 catalog	rect	kompoz_graphics
 catalog	rect	kompoz_qr
 catalog	rectOutline	kompoz_ui
+catalog	rects	kompoz_ui
 catalog	red	kompoz_graphics
 catalog	redFromArgb	kompoz_graphics
 catalog	redScale	kompoz_media_effect
@@ -12878,6 +12888,7 @@ catalog	setWheelPaint	kompoz_colorpicker
 catalog	setWheelRadius	kompoz_colorpicker
 catalog	setWindow	kompoz_lifecycle
 catalog	setWindowFocused	kompoz_ui
+catalog	setWindowHitArea	kompoz_ui
 catalog	setWindowKeyHandlers	kompoz_ui
 catalog	setWindowOffset	kompoz_ui
 catalog	setWindowPositionOnScreen	kompoz_ui
@@ -12988,6 +12999,7 @@ catalog	shuffle	kompoz_audio_player
 catalog	shuffle	kompoz_media_engine
 catalog	shuffle	kompoz_media_player
 catalog	sideEffect	kompoz_ui
+catalog	sides	kompoz_ui
 catalog	signum	kompoz_graphics
 catalog	silentNow	kompoz_media_engine
 catalog	simpleName	kompoz_lifecycle
@@ -14032,10 +14044,13 @@ catalog	widthSizeClass	kompoz_material3
 catalog	widthWithHyphens	kompoz_text
 catalog	window	kompoz_lifecycle
 catalog	window	kompoz_ui
+catalog	windowAction	kompoz_ui
+catalog	windowCaptionButton	kompoz_foundation
 catalog	windowColorMode	kompoz_ui
 catalog	windowFocused	kompoz_ui
 catalog	windowHeight	kompoz_ui
 catalog	windowHeightSizeClass	kompoz_material3_adaptive
+catalog	windowHitArea	kompoz_ui
 catalog	windowInsets	kompoz_material3
 catalog	windowInsetsBottomHeight	kompoz_foundation
 catalog	windowInsetsEndWidth	kompoz_foundation
@@ -14047,7 +14062,9 @@ catalog	windowOffset	kompoz_ui
 catalog	windowPositionOnScreen	kompoz_ui
 catalog	windowPosture	kompoz_ui
 catalog	windowRegistry	kompoz_ui
+catalog	windowResizeHandle	kompoz_foundation
 catalog	windowRoot	kompoz_ui
+catalog	windowShadowInsets	kompoz_ui
 catalog	windowSize	kompoz_lifecycle
 catalog	windowState	kompoz_ui
 catalog	windowToLocal	kompoz_ui

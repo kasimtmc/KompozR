@@ -156,6 +156,14 @@ pub const XC_SB_H_DOUBLE_ARROW: c_uint = 108;
 pub const XC_SB_V_DOUBLE_ARROW: c_uint = 116;
 pub const XC_WATCH: c_uint = 150;
 pub const XC_XTERM: c_uint = 152;
+pub const XC_BOTTOM_LEFT_CORNER: c_uint = 12;
+pub const XC_BOTTOM_RIGHT_CORNER: c_uint = 14;
+pub const XC_BOTTOM_SIDE: c_uint = 16;
+pub const XC_LEFT_SIDE: c_uint = 70;
+pub const XC_RIGHT_SIDE: c_uint = 96;
+pub const XC_TOP_LEFT_CORNER: c_uint = 134;
+pub const XC_TOP_RIGHT_CORNER: c_uint = 136;
+pub const XC_TOP_SIDE: c_uint = 138;
 
 // The input method's styles and lookups.
 const XIM_PREEDIT_CALLBACKS: c_ulong = 0x0002;

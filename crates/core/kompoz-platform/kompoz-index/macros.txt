@@ -26,6 +26,7 @@ kompoz-platform/x11_windows kompozable Extras - crates/core/kompoz-platform/test
 kompoz-platform/app_core kompozable Field r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/macos_display kompozable Focus rr crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable Focus rr crates/core/kompoz-platform/tests/win32_windows.rs
+* kompozable FramedContent rrrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/app_core kompozable Framer r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/windows kompozable LastWindow r crates/core/kompoz-platform/tests/windows.rs
 kompoz-platform/windows kompozable Listed - crates/core/kompoz-platform/tests/windows.rs
@@ -40,12 +41,17 @@ kompoz-platform/x11_windows kompozable PictureInPicture - crates/core/kompoz-pla
 kompoz-platform/dbus kompozable Plus r crates/core/kompoz-platform/tests/dbus.rs
 kompoz-platform/app_core kompozable Reader r crates/core/kompoz-platform/tests/app_core.rs
 kompoz-platform/app_core kompozable Recorder r crates/core/kompoz-platform/tests/app_core.rs
+kompoz-platform/wayland_display kompozable Rounded - crates/core/kompoz-platform/tests/wayland_display.rs
 kompoz-platform/macos_assistive kompozable Screen - crates/core/kompoz-platform/tests/macos_assistive.rs
 kompoz-platform/ole_windows kompozable Screen - crates/core/kompoz-platform/tests/ole_windows.rs
 kompoz-platform/pointer_windows kompozable Screen - crates/core/kompoz-platform/tests/pointer_windows.rs
 kompoz-platform/uia_windows kompozable Screen - crates/core/kompoz-platform/tests/uia_windows.rs
 kompoz-platform/windows kompozable Second r crates/core/kompoz-platform/tests/windows.rs
 kompoz-platform/windows kompozable SecureWindows r crates/core/kompoz-platform/tests/windows.rs
+kompoz-platform/chrome_windows kompozable Shaped - crates/core/kompoz-platform/tests/chrome_windows.rs
+kompoz-platform/macos_display kompozable Shaped - crates/core/kompoz-platform/tests/macos_display.rs
+kompoz-platform/x11_windows kompozable Shaped - crates/core/kompoz-platform/tests/x11_windows.rs
+* kompozable ShapedWindowFrame rrrrrrr crates/core/kompoz-platform/src/app/title_bar.rs
 kompoz-platform/macos_display kompozable States - crates/core/kompoz-platform/tests/macos_display.rs
 kompoz-platform/win32_windows kompozable States - crates/core/kompoz-platform/tests/win32_windows.rs
 kompoz-platform/macos_display kompozable TrayIcons - crates/core/kompoz-platform/tests/macos_display.rs
@@ -57,6 +63,7 @@ kompoz-platform/wayland_display kompozable TwoWindows - crates/core/kompoz-platf
 kompoz-platform/win32_windows kompozable TwoWindows - crates/core/kompoz-platform/tests/win32_windows.rs
 kompoz-platform/windows kompozable TwoWindows rrr crates/core/kompoz-platform/tests/windows.rs
 kompoz-platform/x11_windows kompozable TwoWindows - crates/core/kompoz-platform/tests/x11_windows.rs
+* kompozable UndecoratedWindowResizer r crates/core/kompoz-platform/src/app/title_bar.rs
 * super WaylandCallbacks - Rc
 * kompozable WindowButtonView rrrr crates/core/kompoz-platform/src/app/title_bar.rs
 * kompozable WindowButtons rrrrr crates/core/kompoz-platform/src/app/title_bar.rs

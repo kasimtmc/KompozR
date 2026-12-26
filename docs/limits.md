@@ -35,6 +35,10 @@ does; a difference that isn't listed is a bug worth reporting.
   of its own has the keyboard: wl_data_device's selection is taken from the focused client alone. With either (KDE
   Plasma, wlroots compositors) it copies in the background and with no window open too.
 - A stylus can't move a window by its title bar: its press isn't given to the compositor as the move's serial.
+- (stage 20) An undecorated window's shadow (`Window(shadow = …)`) and rounded corners were read back from what KDE
+  Plasma's kwin shows (its own run in the display tests); GNOME's Mutter, Sway and Weston were not looked at. Its
+  input region is set as the shadow's room and the rounded corners need; a click through them to the window behind
+  can't be scripted on the test compositor (the app's own script clicks inside the app) and wasn't tried by hand.
 
 ## Linux (X11)
 
@@ -42,6 +46,10 @@ does; a difference that isn't listed is a bug worth reporting.
 - The clipboard doesn't answer the `MULTIPLE` and `TIMESTAMP` targets.
 - Opening the X input method switches the process's locale for a moment (as SDL does), which is unsafe if
   another thread reads the locale at that time.
+- (stage 20) An undecorated window's shadow and rounded corners on X11 need a compositing manager (its 32-bit
+  visual) and the X Shape extension for its input; `_GTK_FRAME_EXTENTS` (the window's geometry without the shadow's
+  room) is followed by KWin, Mutter and the GTK-aware window managers, others place and snap the room with it. They
+  were tested under XWayland only, not by hand on Xorg.
 - (stage 20) A touchpad's tap-to-click double tap under Xorg may be a click: Xorg's libinput driver stamps events as
   it posts them, so the first tap's release, held back by libinput, has the next press's time, under Compose's 40 ms
   double tap minimum time. On Wayland the compositor's times are the taps' own and it is a double click.
@@ -67,7 +75,12 @@ Narrator and NVDA. The rest below has not been tried by hand.
 - Theme, accent and wallpaper changes from Settings, slideshow and per-monitor wallpapers; high contrast is
   unit-tested only.
 - Window chrome (snap layouts flyout, Mica, dark captions, transparent windows) is checked by CI tests only; with
-  `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted.
+  `KOMPOZ_DECORATIONS=kompoz`, Windows 10's thin top border is not painted. (stage 20) An undecorated window's
+  resize band, its title bar's buttons told to Windows (`Modifier.windowCaptionButton`: the snap layouts over the
+  app's Maximize), the shadow's room letting the pointer through and an opaque undecorated window's rounded corners
+  (Windows 11's own radius: `cornerRadius` only turns them on there) are unit-tested and checked by CI's real
+  Windows only, not by hand. A layered window (wine) hit-tests its pixels' alpha itself: there the resize band is only
+  where the window draws.
 - A transparent window is shown through DirectComposition (no frame read back where the renderer's adapter shares
   its textures; read back and uploaded where it doesn't, as on CI's lavapipe); where DirectComposition can't be had
   (wine) it is a layered window, its whole frame read back at every changed frame. Its clicks over what it doesn't
@@ -96,6 +109,10 @@ macOS has only run on GitHub's virtual Macs (Apple's paravirtual Metal device), 
 - On CI some window-state steps (minimize, full screen, activation) may be skipped by the virtual Mac; those steps
   then prove nothing.
 - A pen's tilt is read but not passed on (pointer events carry pressure only, as Compose's).
+- (stage 20) An undecorated window's shadow is macOS's own, of what the window paints: `Window(shadow = …)` turns it
+  on or off, its radius, color, offset and spread aren't followed. The resize band and the title bar's double click
+  (System Settings' `AppleActionOnDoubleClick`) were checked on CI's virtual Mac only; macOS has no window menu for
+  the right click.
 - (stage 20) The double click time (`NSEvent.doubleClickInterval`) is read as the metrics are updated: AppKit tells no
   change of it, so a change in System Settings reaches an open window with its next metrics change.
 

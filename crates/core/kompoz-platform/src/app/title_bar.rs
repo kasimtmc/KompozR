@@ -13,10 +13,12 @@ use super::{TitleBar, TitleBarStyle, WindowAction, WindowButton};
 use kompoz_foundation::prelude::*;
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
 use kompoz_graphics::{
-    BlendMode, CircleShape, Color, ColorFilter, Dp, ImageVector, LayoutDirection, PathFillType, SolidColor, StrokeCap,
-    StrokeJoin, UnitExt, VectorPath, add_path_nodes,
+    BlendMode, CircleShape, Color, ColorFilter, Dp, ImageVector, LayoutDirection, PathFillType, RoundedCornerShape,
+    ShapeShadow, SolidColor, StrokeCap, StrokeJoin, UnitExt, VectorPath, add_path_nodes,
 };
-use kompoz_runtime::{Content, KompozitionLocalProvider, State, key, kompozable, remember, remember_updated_state};
+use kompoz_runtime::{
+    Content, KompozitionLocalProvider, State, key, kompozable, remember, remember_keyed, remember_updated_state,
+};
 use kompoz_text::style::line_height_style::{Alignment as LineAlignment, Mode, Trim};
 use kompoz_text::{FontWeight, LineHeightStyle, TextOverflow, TextStyle};
 use kompoz_ui::input::{AwaitPointerEventScope, PointerButton, PointerEvent, PointerEventType, PointerInputScope};
@@ -24,6 +26,7 @@ use kompoz_ui::layout::layout_into;
 use kompoz_ui::platform::{LocalDynamicTonalPalette, LocalLayoutDirection, LocalWindowInfo, is_system_in_dark_theme};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::strings::LocalStrings;
+use kompoz_ui::window::{RESIZER_THICKNESS, ResizeEdge};
 use kompoz_ui::{Alignment, Constraints, Measurable, MeasurePolicy, MeasureResult, MeasureScope, Modifier, Placeable};
 use std::rc::Rc;
 
@@ -168,7 +171,7 @@ fn bar_gestures(modifier: Modifier, act: State<WindowActions>) -> Modifier {
             let act = tap.clone();
             async move {
                 s.detect_tap_gestures()
-                    .on_double_tap(move |_| (act.get())(WindowAction::ToggleMaximize, Default::default()))
+                    .on_double_tap(move |_| (act.get())(WindowAction::CaptionDoubleClick, Default::default()))
                     .await;
             }
         })
@@ -502,9 +505,79 @@ pub fn PipWindowFrame(
     pip: Option<PipFrame>,
     content: Rc<dyn Content>,
 ) {
+    ShapedWindowFrame(WindowChrome::default(), title_bar, title, act, menu_bar, pip, content);
+}
+
+/// (stage 20) An undecorated window's own frame as KompozR keeps it: the band inside its edges that resizes it, the
+/// room around it for its shadow, its rounded corners and its shadow.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct WindowChrome {
+    /// The band [`RESIZER_THICKNESS`] inside the window's edges that resizes it (Compose Desktop's
+    /// `UndecoratedWindowResizer`: an undecorated resizable window, while it floats), reaching as far out into the
+    /// shadow's room where there is one.
+    pub resizer: bool,
+    /// The room kept around the window for its shadow, px of the drawable: left, top, right, bottom
+    /// ([`Metrics::shadow_margin`](super::Metrics::shadow_margin)).
+    pub margin: [i32; 4],
+    /// Its corners (the content clipped to them, the shadow following them; 0: square).
+    pub corner_radius: Dp,
+    /// The shadow drawn in the room around it (none: none, or no room — the system's own, or none at all).
+    pub shadow: Option<ShapeShadow>,
+}
+
+/// (stage 20) [`PipWindowFrame`] in an undecorated window's own frame ([`WindowChrome`]): the frame inset by the room
+/// for the window's shadow, its shadow drawn there around it (following its rounded corners), its content clipped
+/// to them, the band that resizes the window over it all (KompozR's own `Modifier.window_resize_handle`s: the
+/// desktop's resize cursors, the window manager's resizing, Windows told they are its edges).
+#[kompozable]
+pub fn ShapedWindowFrame(
+    chrome: WindowChrome,
+    title_bar: Option<TitleBar>,
+    title: String,
+    act: WindowActions,
+    menu_bar: Option<MenuBarFrame>,
+    pip: Option<PipFrame>,
+    content: Rc<dyn Content>,
+) {
+    let margin = chrome.margin;
+    let shape = RoundedCornerShape(chrome.corner_radius);
+    let mut framed = Modifier;
+    if let Some(shadow) = chrome.shadow.clone().filter(|_| margin != [0; 4]) {
+        framed = framed.drop_shadow(shape.clone(), shadow);
+    }
+    if chrome.corner_radius.0 > 0.0 {
+        framed = framed.clip(shape);
+    }
+    let policy = remember_keyed(margin, || -> Rc<dyn MeasurePolicy> { Rc::new(ChromeMeasurePolicy { margin }) });
+    let resizer = chrome.resizer;
+    layout_into(Modifier, policy, false, move || {
+        key(&0, || {
+            let (bar, title, act) = (title_bar.clone(), title.clone(), act.clone());
+            FramedContent(framed.clone(), bar, title, act, menu_bar.clone(), pip.clone(), content.clone());
+        });
+        key(&1, || {
+            if resizer {
+                UndecoratedWindowResizer(margin);
+            }
+        });
+    });
+}
+
+/// The window's frame: its bars and content (as [`FrameMeasurePolicy`] holds them), picture-in-picture's controls
+/// over them.
+#[kompozable]
+fn FramedContent(
+    modifier: Modifier,
+    title_bar: Option<TitleBar>,
+    title: String,
+    act: WindowActions,
+    menu_bar: Option<MenuBarFrame>,
+    pip: Option<PipFrame>,
+    content: Rc<dyn Content>,
+) {
     let policy = FRAME_POLICY.with(Rc::clone);
     let in_pip = pip.is_some();
-    layout_into(Modifier, policy, false, move || {
+    layout_into(modifier, policy, false, move || {
         // (Each in a group of its own: the content stays what it was as the bars come and go.)
         key(&0, || match title_bar.clone().filter(|_| !in_pip) {
             Some(bar) if bar.style == TitleBarStyle::Windows => CaptionBar(bar, title.clone(), act.clone()),
@@ -524,6 +597,93 @@ pub fn PipWindowFrame(
             }
         });
     });
+}
+
+/// The frame inside the room for the shadow (`margin`, px: left, top, right, bottom), the resizing band over the
+/// whole drawable.
+struct ChromeMeasurePolicy {
+    margin: [i32; 4],
+}
+
+impl MeasurePolicy for ChromeMeasurePolicy {
+    fn measure(&self, scope: &MeasureScope, children: &[&dyn Measurable], c: Constraints) -> MeasureResult {
+        let [l, t, r, b] = self.margin;
+        let (w, h) = ((c.max_width - l - r).max(0), (c.max_height - t - b).max(0));
+        let placeables: Vec<Placeable> = children
+            .iter()
+            .enumerate()
+            .map(|(i, m)| match i {
+                0 => m.measure(Constraints::new(w, w, h, h)),
+                _ => m.measure(Constraints::new(c.max_width, c.max_width, c.max_height, c.max_height)),
+            })
+            .collect();
+        scope.layout(c.max_width, c.max_height, move |p| {
+            for (i, placeable) in placeables.iter().enumerate() {
+                let (x, y) = if i == 0 { (l, t) } else { (0, 0) };
+                p.place(placeable, x, y);
+            }
+        })
+    }
+}
+
+/// Where each of the resizing band's handles is, `[x, y, width, height]` px in a `width` by `height` drawable, the
+/// window inside it by `margin` (left, top, right, bottom), the band `thickness` px inside the window's edges and
+/// as far outside them as the margin goes (up to `thickness` too): the sides between the corners, the corners
+/// rectangles where two sides meet (Compose Desktop's `UndecoratedWindowResizer`'s layout), in [`ResizeEdge::ALL`]'s
+/// order.
+pub fn resizer_handles(width: i32, height: i32, margin: [i32; 4], thickness: i32) -> [[i32; 4]; 8] {
+    let [ml, mt, mr, mb] = margin;
+    let (ol, ot, or, ob) = (ml.min(thickness), mt.min(thickness), mr.min(thickness), mb.min(thickness));
+    // (The band's outer rectangle, and how wide each side's part is.)
+    let (x0, y0, x1, y1) = (ml - ol, mt - ot, width - mr + or, height - mb + ob);
+    let (left, top, right, bottom) = (ol + thickness, ot + thickness, or + thickness, ob + thickness);
+    let across = (x1 - x0 - left - right).max(0);
+    let along = (y1 - y0 - top - bottom).max(0);
+    [
+        [x0 + left, y0, across, top],
+        [x0 + left, y1 - bottom, across, bottom],
+        [x0, y0 + top, left, along],
+        [x1 - right, y0 + top, right, along],
+        [x0, y0, left, top],
+        [x1 - right, y0, right, top],
+        [x0, y1 - bottom, left, bottom],
+        [x1 - right, y1 - bottom, right, bottom],
+    ]
+}
+
+/// The band that resizes an undecorated resizable window (Compose Desktop's `UndecoratedWindowResizer`):
+/// [`RESIZER_THICKNESS`] inside the window's edges (inside the room for its shadow, `margin` px) and as far out into
+/// that room, a `Modifier.window_resize_handle` for each side and corner, over the window's content (it takes the
+/// pointer there first).
+#[kompozable]
+fn UndecoratedWindowResizer(margin: [i32; 4]) {
+    let policy = remember_keyed(margin, || -> Rc<dyn MeasurePolicy> { Rc::new(ResizerMeasurePolicy { margin }) });
+    layout_into(Modifier, policy, false, || {
+        for edge in ResizeEdge::ALL {
+            Box(modifier = Modifier.window_resize_handle(edge));
+        }
+    });
+}
+
+struct ResizerMeasurePolicy {
+    margin: [i32; 4],
+}
+
+impl MeasurePolicy for ResizerMeasurePolicy {
+    fn measure(&self, scope: &MeasureScope, children: &[&dyn Measurable], c: Constraints) -> MeasureResult {
+        let thickness = scope.density().round_to_px(RESIZER_THICKNESS);
+        let places = resizer_handles(c.max_width, c.max_height, self.margin, thickness);
+        let placeables: Vec<(Placeable, [i32; 2])> = children
+            .iter()
+            .zip(places)
+            .map(|(m, [x, y, w, h])| (m.measure(Constraints::new(w, w, h, h)), [x, y]))
+            .collect();
+        scope.layout(c.max_width, c.max_height, move |p| {
+            for (placeable, [x, y]) in &placeables {
+                p.place(placeable, *x, *y);
+            }
+        })
+    }
 }
 
 kompoz_runtime::tls::thread_local! {

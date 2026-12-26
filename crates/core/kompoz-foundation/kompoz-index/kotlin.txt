@@ -5226,6 +5226,8 @@ param	max	max	Dp	rust	Dp::Unspecified	0
 item	widthInWith	width_in_with	Method	layout::size	Modifier	SizeModifiers	Value	Modifier	NAMED
 param	min	min	Dp	none		0
 param	max	max	Dp	none		0
+item	windowCaptionButton	window_caption_button	Method	window	Modifier	WindowChromeModifiers	Value	Modifier	NAMED|REACHABLE
+param	button	button	WindowButton	none		0
 item	windowInsetsBottomHeight	window_insets_bottom_height	Method	layout::window_insets_size	Modifier	WindowInsetsSizeModifiers	Value	Modifier	NAMED
 param	insets	insets	WindowInsets	none		0
 item	windowInsetsEndWidth	window_insets_end_width	Method	layout::window_insets_size	Modifier	WindowInsetsSizeModifiers	Value	Modifier	NAMED
@@ -5236,6 +5238,8 @@ item	windowInsetsStartWidth	window_insets_start_width	Method	layout::window_inse
 param	insets	insets	WindowInsets	none		0
 item	windowInsetsTopHeight	window_insets_top_height	Method	layout::window_insets_size	Modifier	WindowInsetsSizeModifiers	Value	Modifier	NAMED
 param	insets	insets	WindowInsets	none		0
+item	windowResizeHandle	window_resize_handle	Method	window	Modifier	WindowChromeModifiers	Value	Modifier	NAMED|REACHABLE
+param	edge	edge	ResizeEdge	none		0
 item	windowsKeyMapping	windows_key_mapping	Function	text::key_mapping			None	impl KeyMapping	
 item	withAll	with_all	Function	text::input::text_field_char_sequence	TextFieldCharSequence		None	Self	
 param	text	text	impl Into<Arc<str>>	none		0
@@ -5988,6 +5992,9 @@ deref	VerticalAlignment	ArrangementAlignment
 deref	VerticalAlignment	ScopeAlignment
 deref	VerticalAlignmentLine	AlignBy
 deref	VerticalScrollableClipShape	Shape
+deref	WindowChromeElement	ModifierNodeElement
+deref	WindowChromeNode	GlobalPositionAwareModifierNode
+deref	WindowChromeNode	ModifierNode
 deref	WithAlignmentLineBlockElement	ModifierNodeElement
 deref	WithAlignmentLineBlockNode	ModifierNode
 deref	WithAlignmentLineBlockNode	ParentDataModifierNode
@@ -6782,6 +6789,7 @@ package	Vertical
 package	VerticalPager
 package	VerticalScrollbar
 package	WedgeAffinity
+package	WindowChromeNode
 package	WindowDraggableArea
 package	WindowInsets
 package	WindowInsetsSides
@@ -7996,11 +8004,13 @@ package	weightWith
 package	width
 package	widthIn
 package	widthInWith
+package	windowCaptionButton
 package	windowInsetsBottomHeight
 package	windowInsetsEndWidth
 package	windowInsetsPadding
 package	windowInsetsStartWidth
 package	windowInsetsTopHeight
+package	windowResizeHandle
 package	windowsKeyMapping
 package	withInterval
 package	withWheelScrollAmount
@@ -8233,6 +8243,7 @@ outside	UNASSIGNED_SLOT	text::selection
 outside	UndoManager	text::input::internal::undo
 outside	UndoManager	text::undo_manager
 outside	WedgeAffinity	text::input::internal::transformed_text_field_state
+outside	WindowChromeNode	window
 outside	adjust_text_range	text::input
 outside	append_selectable_info	text::selection
 outside	apply_composition_decoration	text::text_field_delegate

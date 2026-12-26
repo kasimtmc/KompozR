@@ -23,7 +23,7 @@ use super::profile::{DrawCounts, FramePhases, FrameTimes, Profile};
 use super::regions::drawn_area;
 use super::render_thread::{FrameJob, FrameReport, GpuOptions, Mail, Mailbox, RenderThread, ThreadBitmaps, UiFrame};
 use super::script::{Command, Script, WindowEvent, parse_command};
-use super::title_bar::{PipWindowFrame, WindowActions};
+use super::title_bar::{ShapedWindowFrame, WindowActions, WindowChrome};
 use super::windows::menu_item;
 use super::{
     AppConfig, Event, MenuBarShown, MouseButton, PipChange, PipWindow, Platform, TitleBar, TrayImage, WindowAction,
@@ -34,7 +34,7 @@ use crate::system::{app_cache_directory, log, read_file};
 use kompoz_coroutines::CoroutineContext;
 use kompoz_gpu::Renderer;
 use kompoz_gpu::device::{self, Backend, Device, GpuAttempt, GpuBackend, GpuFallback, IRect, Surface};
-use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntSize, LayoutDirection, Offset, Rect, Size};
+use kompoz_graphics::{Density, Dp, DpSize, ImageBitmap, IntRect, IntSize, LayoutDirection, Offset, Rect, Size};
 use kompoz_lifecycle::LifecycleState;
 use kompoz_runtime::clock::Instant;
 use kompoz_runtime::timing::{self, Part};
@@ -55,8 +55,8 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowFullscreen, WindowFullscreen, WindowPlacement,
-    WindowPopup, WindowPosition, WindowProperties, WindowRequest, WindowState,
+    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowFullscreen, WindowFullscreen, WindowHitArea,
+    WindowPlacement, WindowPopup, WindowPosition, WindowProperties, WindowRequest, WindowState,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -242,6 +242,12 @@ pub struct AppCore<P: Platform> {
     menu_bar_shown: MutableState<MenuBarShown>,
     /// What the title bar asked of the window while the host was busy (its input, its frame), done after.
     window_actions: Rc<RefCell<Vec<(WindowAction, Offset)>>>,
+    /// (stage 20) An undecorated window's own frame as KompozR keeps it now (its resizing band, the room for its
+    /// shadow, its corners): what the window's frame composes.
+    chrome: MutableState<WindowChrome>,
+    /// (stage 20) What the parts of the window's own chrome are to the window system (`Modifier.window_resize_handle`,
+    /// `Modifier.window_caption_button`), by their nodes, and whether they changed since the platform was told.
+    hit_areas: Rc<RefCell<HitAreas>>,
     quit: bool,
     script: Script,
     /// Added to the platform's clock after a script whose virtual time got ahead of it.
@@ -390,6 +396,8 @@ impl<P: Platform> AppCore<P> {
             title_bar: mutable_state_of(None),
             menu_bar_shown: mutable_state_of(MenuBarShown::Drawn),
             window_actions: Rc::default(),
+            chrome: mutable_state_of(WindowChrome::default()),
+            hit_areas: Rc::default(),
             quit: false,
             script: Script::default(),
             clock_offset: 0,
@@ -570,8 +578,37 @@ impl<P: Platform> AppCore<P> {
     /// What the title bar (or a `WindowDraggableArea`) asks of the window, at `at` (px in the window): to the
     /// platform, in its points.
     pub fn window_action(&mut self, action: WindowAction, at: Offset) {
+        // (stage 20) A title bar's double click: what the desktop says it does (nothing, where it says so).
+        let action = match action {
+            WindowAction::CaptionDoubleClick => match self.platform.caption_double_click() {
+                Some(a) => a,
+                None => return,
+            },
+            a => a,
+        };
         let k = 1.0 / self.point_to_px;
         self.platform.window_action(action, at.x * k, at.y * k);
+    }
+
+    /// (stage 20) An undecorated window's own frame as it is now: its resizing band while it is resizable and floats
+    /// (Compose Desktop's `UndecoratedWindowResizer`), the room the platform keeps around it for its shadow (px), its
+    /// corners and shadow (an undecorated transparent window's, while it floats).
+    fn current_chrome(&self) -> WindowChrome {
+        let Kind::Window(request) = &self.kind else { return WindowChrome::default() };
+        let p = request.properties();
+        if !p.undecorated || p.popup.is_some() || self.pip.is_some() || !self.window_open {
+            return WindowChrome::default();
+        }
+        let floating = self.platform.window_placement().unwrap_or_default() == WindowPlacement::Floating;
+        let margin = self.platform.metrics().shadow_margin.map(|v| (v as f32 * self.point_to_px).round() as i32);
+        let shaped = p.transparent && floating;
+        WindowChrome {
+            resizer: p.resizable && floating,
+            margin,
+            corner_radius: if shaped { p.corner_radius } else { Dp(0.0) },
+            // (drawn only in the room the platform keeps for it: none on macOS — its own shadow —, nor maximized)
+            shadow: p.shadow.filter(|_| shaped && margin != [0; 4]),
+        }
     }
 
     /// What the title bar asked while the host was busy, done in order (the platform is the core's, so the bar's
@@ -585,6 +622,18 @@ impl<P: Platform> AppCore<P> {
         let asked = std::mem::take(&mut *self.window_actions.borrow_mut());
         for (action, at) in asked {
             self.window_action(action, at);
+        }
+        // (stage 20) The window's own chrome as it is now, and what its parts are to the window system.
+        let chrome = self.current_chrome();
+        if self.chrome.peek() != chrome {
+            self.chrome.set(chrome);
+        }
+        let told = {
+            let mut h = self.hit_areas.borrow_mut();
+            std::mem::take(&mut h.changed).then(|| h.areas.values().copied().collect::<Vec<_>>())
+        };
+        if let Some(areas) = told {
+            self.platform.set_window_hit_areas(&areas);
         }
         // (stage 19) Picture-in-picture's requests, then its parameters followed while in it.
         let requests = std::mem::take(&mut *self.pip_requests.borrow_mut());
@@ -791,12 +840,15 @@ impl<P: Platform> AppCore<P> {
         let pip_act: Rc<dyn Fn(PipRequest)> = Rc::new(move |r| pip_queue.borrow_mut().push(r));
         // (stage 19) The window's full screen, the content's to ask for (no title bar of KompozR's while in it).
         let fullscreen = self.fullscreen.clone();
+        let window_chrome = self.chrome.clone();
         let framed = kompozable_lambda!(move || {
             let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
             let bar = title_bar.get().filter(|_| !fullscreen.is_fullscreen());
+            let chrome = window_chrome.get();
             let (title, act, menu_bar, content) = (title.get(), act.clone(), menu_bar.clone(), content.clone());
             KompozitionLocalProvider(&[LocalWindowFullscreen.provides(fullscreen.clone())], move || {
-                PipWindowFrame(bar.clone(), title.clone(), act.clone(), menu_bar.clone(), pip.clone(), content.clone());
+                let (bar, title, act, menu_bar) = (bar.clone(), title.clone(), act.clone(), menu_bar.clone());
+                ShapedWindowFrame(chrome.clone(), bar, title, act, menu_bar, pip.clone(), content.clone());
             });
         });
         // (The system's word on animations' durations, where it has one: the effects' coroutine context's.)
@@ -827,6 +879,8 @@ impl<P: Platform> AppCore<P> {
             own_drag: self.own_drag.clone(),
             pip: (self.pip_support != PipChange::Unsupported).then(|| self.pip_requests.clone()),
             content_min: self.content_min.clone(),
+            window_actions: self.window_actions.clone(),
+            hit_areas: self.hit_areas.clone(),
         };
         host.set_callbacks(Rc::new(callbacks));
         host.set_keep_check(self.flags.keep_check);
@@ -984,6 +1038,11 @@ impl<P: Platform> AppCore<P> {
             spec.undecorated = p.undecorated;
             spec.transparent = p.transparent;
             spec.resizable = p.resizable;
+            // (stage 20) An undecorated transparent window's shape (KompozR's own).
+            if p.undecorated && p.transparent && p.popup.is_none() {
+                spec.corner_radius = p.corner_radius;
+                spec.shadow = p.shadow;
+            }
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
@@ -1034,7 +1093,8 @@ impl<P: Platform> AppCore<P> {
         }
         let m = self.platform.metrics();
         let k = self.point_to_px / self.scale; // (dp per point)
-        let size = (m.point_width as f32 * k, m.point_height as f32 * k);
+        let [l, t, r, b] = m.shadow_margin;
+        let size = ((m.point_width - l - r) as f32 * k, (m.point_height - t - b) as f32 * k);
         if size.0 <= 0.0 || size.1 <= 0.0 {
             return;
         }
@@ -1391,7 +1451,9 @@ impl<P: Platform> AppCore<P> {
             && self.window_open
         {
             let k = self.point_to_px / scale;
-            let size = DpSize(Dp(m.point_width as f32 * k), Dp(m.point_height as f32 * k));
+            // (the window itself: the room for its shadow left out)
+            let [ml, mt, mr, mb] = m.shadow_margin;
+            let size = DpSize(Dp((m.point_width - ml - mr) as f32 * k), Dp((m.point_height - mt - mb) as f32 * k));
             if (size.width.0 - self.applied.size.width.0).abs() >= 0.5
                 || (size.height.0 - self.applied.size.height.0).abs() >= 0.5
             {
@@ -3016,6 +3078,18 @@ struct AppCallbacks {
     pip: Option<Rc<RefCell<Vec<PipRequest>>>>,
     /// (stage 19) What the content's `SmoothScaling`s need the window to be at least.
     content_min: Rc<RefCell<super::content_min::ContentMin>>,
+    /// (stage 20) What the window's own chrome asks of it (the core's queue, done once the host is), and what its
+    /// parts are to the window system.
+    window_actions: Rc<RefCell<Vec<(WindowAction, Offset)>>>,
+    hit_areas: Rc<RefCell<HitAreas>>,
+}
+
+/// (stage 20) The parts of a window's own chrome by their nodes' numbers, where each is (px in the window), and
+/// whether they changed since the platform was told.
+#[derive(Default)]
+struct HitAreas {
+    areas: std::collections::BTreeMap<u64, (WindowHitArea, IntRect)>,
+    changed: bool,
 }
 
 /// Offscreen images' request numbers.
@@ -3250,6 +3324,24 @@ impl PlatformCallbacks for AppCallbacks {
     }
     fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
         self.content_min.borrow_mut().set(owner, size);
+    }
+    fn window_action(&self, action: WindowAction, at: Offset) {
+        self.window_actions.borrow_mut().push((action, at));
+    }
+    fn set_window_hit_area(&self, owner: u64, area: Option<(WindowHitArea, Rect)>) {
+        let mut h = self.hit_areas.borrow_mut();
+        // (whole pixels, rounded as Compose's bounds are)
+        let area = area.map(|(a, r)| {
+            let px = |v: f32| (v + 0.5).floor() as i32;
+            (a, IntRect::new(px(r.left), px(r.top), px(r.right), px(r.bottom)))
+        });
+        let before = match area {
+            Some(a) => h.areas.insert(owner, a),
+            None => h.areas.remove(&owner),
+        };
+        if before != area {
+            h.changed = true;
+        }
     }
     fn screen_size(&self) -> Option<IntSize> {
         self.content_min.borrow().screen_px()

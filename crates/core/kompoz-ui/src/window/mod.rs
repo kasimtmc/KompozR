@@ -28,6 +28,7 @@
 
 pub mod app_icon;
 pub mod application;
+pub mod chrome;
 mod desktop_popup;
 mod dialog;
 pub mod fullscreen;
@@ -48,6 +49,9 @@ pub use menu::{
     KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuScope, item_at, same_items, shortcut_item, shortcut_matches,
 };
 
+pub use chrome::{
+    RESIZER_THICKNESS, ResizeEdge, WindowAction, WindowButton, WindowHitArea, WindowInputShape, window_shadow_insets,
+};
 pub use desktop_popup::{
     PopupPositionProviderAtPosition, remember_component_rect_position_provider, remember_cursor_position_provider,
     remember_popup_position_provider_at_position,

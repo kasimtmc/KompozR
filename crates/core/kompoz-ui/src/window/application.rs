@@ -28,7 +28,7 @@ use super::menu::{MenuBarScope, MenuItem, MenuItemKind, item_at, same_items, sho
 use crate::alignment::Alignment;
 use crate::draw::Painter;
 use crate::input::KeyEvent;
-use kompoz_graphics::{Dp, DpSize, IntOffset, Offset};
+use kompoz_graphics::{Dp, DpSize, IntOffset, Offset, ShapeShadow};
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KompozitionLocalContext, MutableState, SavedValue, Saver, SideEffect,
     current_kompozition_local_context, kompozable, kompozable_block, mutable_confined_state_of,
@@ -339,6 +339,10 @@ pub struct WindowProperties {
     pub undecorated: bool,
     pub transparent: bool,
     pub resizable: bool,
+    /// (stage 20, KompozR's own) An undecorated transparent window's rounded corners (0: square).
+    pub corner_radius: Dp,
+    /// (stage 20, KompozR's own) The shadow around an undecorated transparent window, outside its bounds.
+    pub shadow: Option<ShapeShadow>,
     pub enabled: bool,
     pub focusable: bool,
     pub always_on_top: bool,
@@ -359,6 +363,8 @@ impl PartialEq for WindowProperties {
             && self.undecorated == o.undecorated
             && self.transparent == o.transparent
             && self.resizable == o.resizable
+            && self.corner_radius == o.corner_radius
+            && self.shadow == o.shadow
             && self.enabled == o.enabled
             && self.focusable == o.focusable
             && self.always_on_top == o.always_on_top
@@ -375,6 +381,8 @@ impl fmt::Debug for WindowProperties {
             .field("undecorated", &self.undecorated)
             .field("transparent", &self.transparent)
             .field("resizable", &self.resizable)
+            .field("corner_radius", &self.corner_radius)
+            .field("shadow", &self.shadow)
             .field("enabled", &self.enabled)
             .field("focusable", &self.focusable)
             .field("always_on_top", &self.always_on_top)
@@ -392,6 +400,8 @@ impl Default for WindowProperties {
             undecorated: false,
             transparent: false,
             resizable: true,
+            corner_radius: Dp(0.0),
+            shadow: None,
             enabled: true,
             focusable: true,
             always_on_top: false,
@@ -803,6 +813,14 @@ impl KompozWindow {
 /// the window's (X11's `_NET_WM_ICON`; Wayland's xdg-toplevel-icon, else the app's by its desktop entry; macOS's Dock
 /// shows the main window's, else the first window's that has one; Windows: its taskbar button's, its caption's and
 /// Alt+Tab's, at the sizes of the window's DPI).
+/// (stage 20, KompozR's own) `corner_radius` and `shadow` shape an undecorated transparent window (an app drawing
+/// its own title bar and frame): its content clipped to corners rounded by `corner_radius`, `shadow` (Compose's
+/// `Shadow` of `Modifier.dropShadow`) around it outside its bounds — the room for it kept around the window while it
+/// floats, outside its geometry (what the window manager places, snaps and resizes) and its input (the clicks there
+/// going to what is behind it); on macOS the system's own shadow instead. Ignored on other windows.
+/// An undecorated resizable window is resized from a band 8 dp inside its edges (Compose Desktop's
+/// `UndecoratedWindowResizer`), reaching as far out into its shadow where it has one; `Modifier.window_resize_handle`
+/// places handles of the app's own.
 /// `popup` makes it a tray icon's panel, at the point the icon was clicked ([`WindowPopup`]: no title bar, above the
 /// others, closed as Escape goes unused or the focus goes elsewhere).
 /// `on_preview_key_event` and `on_key_event` see the window's keys before and after its focused path. Its menu bar:
@@ -817,6 +835,8 @@ pub fn Window(
     #[default(false)] undecorated: bool,
     #[default(false)] transparent: bool,
     #[default(true)] resizable: bool,
+    #[default(Dp(0.0))] corner_radius: Dp,
+    #[default(None)] shadow: Option<ShapeShadow>,
     #[default(true)] enabled: bool,
     #[default(true)] focusable: bool,
     #[default(false)] always_on_top: bool,
@@ -833,6 +853,8 @@ pub fn Window(
         undecorated,
         transparent,
         resizable,
+        corner_radius,
+        shadow,
         enabled,
         focusable,
         always_on_top,

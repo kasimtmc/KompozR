@@ -21,7 +21,11 @@
 //! `on_close_request`, the main window going on. And a transparent, undecorated window with an icon and a menu
 //! bar (xdg-toplevel-icon, KDE's appmenu where a global menu's registrar is on the session bus): see-through where
 //! it draws nothing, its menu bar drawn and driven by the keyboard, or left to the global menu (its shortcut still
-//! the app's), no protocol error.
+//! the app's), no protocol error. (stage 20) And an undecorated transparent window with rounded corners (14 dp) and
+//! a shadow of KompozR's own over the main window, read back from what kwin shows (spectacle through the test kwin's
+//! own session bus: its ScreenShot2): the shadow following the rounded corners (no rectangular corner of it outside
+//! them), nothing of the window outside them, its input region the rounded window (more than one rectangle) and its
+//! geometry the window without the room for its shadow; with its shadow off, none at all.
 
 #![allow(non_snake_case)]
 
@@ -388,6 +392,28 @@ fn Extras() {
     );
 }
 
+/// (stage 20) An undecorated, transparent, resizable window (160 by 100 dp, blue, its corners rounded by 14 dp; a
+/// shadow of KompozR's own, 12 dp round it, unless `KOMPOZ_TEST_NO_SHADOW` says none) over the main window (white).
+#[kompozable]
+fn Rounded() {
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    let shadow = std::env::var("KOMPOZ_TEST_NO_SHADOW")
+        .is_err()
+        .then(|| ShapeShadow::new(12.dp(), 0.dp(), DpOffset::Zero, Color::Black, None, 0.6, BlendMode::SrcOver));
+    kompoz_ui::window::Window(
+        on_close_request = || {},
+        title = "Köşeli".to_string(),
+        transparent = true,
+        undecorated = true,
+        corner_radius = 14.dp(),
+        shadow = shadow,
+        state = kompoz_ui::window::remember_window_state(size = DpSize(160.dp(), 100.dp())),
+        content = |_: &kompoz_ui::window::FrameWindowScope| {
+            Box(modifier = Modifier.fill_max_size().background(Color::Blue));
+        },
+    );
+}
+
 /// A tray icon's panel over the main window (white): `Window(popup = WindowPopup(anchor = …, focus_on_hover = true,
 /// dismiss_on_focus_loss = …))` (the last as `KOMPOZ_TEST_PANEL_STAYS` says), 120 by 90 dp, green, closed by its
 /// `on_close_request` (its focus lost, an unused Escape).
@@ -703,6 +729,7 @@ const CHILD: &str = "KOMPOZ_WAYLAND_TEST_CHILD";
 struct Compositor {
     child: Child,
     socket: String,
+    work: PathBuf,
 }
 
 impl Compositor {
@@ -745,8 +772,12 @@ impl Compositor {
             .collect(),
             other => other.split_whitespace().chain(["--socket", &socket]).map(str::to_string).collect(),
         };
+        // (stage 20) The compositor's session bus's address written down: what a screenshot of what it shows is
+        // asked on (kwin's ScreenShot2).
         let mut c = Command::new("dbus-run-session");
-        c.arg("--").args(&command);
+        c.args(["--", "sh", "-c", "echo \"$DBUS_SESSION_BUS_ADDRESS\" > \"$0\"; exec \"$@\""])
+            .arg(work.join("bus"))
+            .args(&command);
         c.env("XDG_CONFIG_HOME", &config)
             .env("XDG_DATA_HOME", work.join("data"))
             .env("XDG_CACHE_HOME", work.join("cache"));
@@ -781,9 +812,32 @@ impl Compositor {
             assert!(start.elapsed() < Duration::from_secs(20), "the compositor didn't start (see compositor.log)");
             std::thread::sleep(Duration::from_millis(50));
         }
-        let compositor = Compositor { child, socket: socket.clone() };
+        let compositor = Compositor { child, socket: socket.clone(), work: work.to_path_buf() };
         std::thread::sleep(Duration::from_millis(300)); // (its globals and outputs set up)
         compositor
+    }
+}
+
+impl Compositor {
+    /// (stage 20) What kwin shows, as a PNG at `path` (spectacle through its session bus: kwin's ScreenShot2, which
+    /// lets spectacle take shots); false where it can't be had (another compositor, no spectacle).
+    fn screenshot(&self, path: &Path) -> bool {
+        let chosen = std::env::var("KOMPOZ_TEST_COMPOSITOR").unwrap_or_default();
+        if !matches!(chosen.trim(), "" | "kwin") {
+            return false;
+        }
+        let Ok(bus) = std::fs::read_to_string(self.work.join("bus")) else { return false };
+        let status = Command::new("timeout")
+            .args(["20", "spectacle", "-b", "-n", "-f", "-o"])
+            .arg(path)
+            .env("DBUS_SESSION_BUS_ADDRESS", bus.trim())
+            .env("WAYLAND_DISPLAY", &self.socket)
+            .env("QT_QPA_PLATFORM", "wayland")
+            .env("XDG_CONFIG_HOME", self.work.join("config"))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status();
+        status.is_ok_and(|s| s.success()) && path.exists()
     }
 }
 
@@ -836,6 +890,8 @@ enum Drive {
     Extras(bool),
     /// (stage 19) The Counter minimized for real, its frames going on.
     Minimized,
+    /// (stage 20) An undecorated transparent window with rounded corners, its shadow KompozR's (`true`) or none.
+    Rounded(bool),
     /// (stage 19) Picture-in-picture entered as the window is minimized: a layer surface (`true`) or a toplevel.
     Pip(bool),
 }
@@ -892,6 +948,103 @@ fn check_clipboard(out: Option<String>, without_data_control: bool) {
     let support = if without_data_control { "WhileFocused" } else { "InBackground" };
     let line = format!("kompoz-test: clipboard changed ({support}): kompoz-pano");
     assert!(out.lines().any(|l| l.contains(&line)), "{line} not logged:\n{out}");
+}
+
+/// (stage 20) The rounded window on `compositor` with `env`, what kwin shows read back 4 s after it starts
+/// (`shown.png`): what it logged; none for the shot where it can't be had (another compositor, no spectacle).
+fn run_rounded(compositor: &Compositor, work: &Path, env: &[(&str, &str)]) -> (String, bool) {
+    let shot = work.join("shown.png");
+    std::thread::scope(|threads| {
+        let taken = threads.spawn(|| {
+            std::thread::sleep(Duration::from_secs(4)); // (both windows shown)
+            compositor.screenshot(&shot)
+        });
+        let out = run_app(compositor, work, "rounded", "wait 600;quit", env);
+        (out, taken.join().unwrap())
+    })
+}
+
+/// (stage 20) What the compositor shows (a PNG decoded once): its pixels' darkness (255 less their channels' mean:
+/// the shadow over the white main window), and whether one is the window's blue.
+struct Shown {
+    width: usize,
+    height: usize,
+    pixels: Vec<u8>,
+}
+
+impl Shown {
+    fn read(path: &Path) -> Shown {
+        let bytes = std::fs::read(path).unwrap_or_else(|_| panic!("no {}", path.display()));
+        let image = decode_image(&bytes, ImageRequestSize::default()).expect("a PNG");
+        Shown { width: image.width() as usize, height: image.height() as usize, pixels: image.pixels().to_vec() }
+    }
+
+    fn rgba(&self, x: usize, y: usize) -> [u8; 4] {
+        let at = (y * self.width + x) * 4;
+        [self.pixels[at], self.pixels[at + 1], self.pixels[at + 2], self.pixels[at + 3]]
+    }
+
+    fn at(&self, x: usize, y: usize) -> (i32, bool) {
+        let [r, g, b, _] = self.rgba(x, y);
+        (255 - (r as i32 + g as i32 + b as i32) / 3, b > 200 && r < 60 && g < 60)
+    }
+}
+
+/// (stage 20) The rounded window checked in what kwin shows: found by its blue (160 by 100), over the main window's
+/// white; outside its rounded corners nothing of it; its shadow (where it has one) as dark at the middle of its side
+/// as it is round it, much lighter off its corner than at its side at the same distance (a rectangular shadow's
+/// corner is as dark there: the "ears"), none at all where it has none; its input region the rounded window (several
+/// rectangles) and its geometry the window itself (`WAYLAND_DEBUG`).
+fn check_rounded(work: &Path, out: &str, shot: bool, shadow: bool) {
+    for line in ["the connection broke", "GPU validation:", "no window"] {
+        assert!(!out.contains(line), "{line:?} in:\n{out}");
+    }
+    // (the window's geometry inside its surface: the room for its shadow, 12 dp round it, left out — or none)
+    let geometry = out.lines().filter(|l| l.contains("xdg_surface") && l.contains("set_window_geometry(")).count();
+    assert!(geometry > 0, "no window geometry set");
+    if shadow {
+        assert!(out.contains("set_window_geometry(12, 12, 160, 100)"), "the geometry the window's:\n{out}");
+    }
+    assert!(out.contains("set_input_region(wl_region"), "an input region set");
+    let added = out.lines().filter(|l| l.contains("-> wl_region") && l.contains(".add(")).count();
+    assert!(added > 3, "the input region's rounded corners: {added} rectangles");
+    if !shot {
+        println!("  (no shot of what the compositor shows: kwin and spectacle only; the pixels unchecked)");
+        return;
+    }
+    let shown = Shown::read(&work.join("shown.png"));
+    let blue: Vec<(usize, usize)> = (0..shown.height)
+        .flat_map(|y| (0..shown.width).map(move |x| (x, y)))
+        .filter(|&(x, y)| shown.at(x, y).1)
+        .collect();
+    assert!(!blue.is_empty(), "the window not shown");
+    let x0 = blue.iter().map(|p| p.0).min().unwrap();
+    let x1 = blue.iter().map(|p| p.0).max().unwrap();
+    let y0 = blue.iter().map(|p| p.1).min().unwrap();
+    let y1 = blue.iter().map(|p| p.1).max().unwrap();
+    assert_eq!((x1 - x0 + 1, y1 - y0 + 1), (160, 100), "the window's size as shown");
+    // (over the main window: white farther out)
+    for (x, y) in
+        [(x0 - 30, (y0 + y1) / 2), (x1 + 30, (y0 + y1) / 2), ((x0 + x1) / 2, y0 - 30), ((x0 + x1) / 2, y1 + 30)]
+    {
+        assert!(shown.at(x, y).0 < 8, "not over the main window's white at {x},{y}: {:?}", shown.rgba(x, y));
+    }
+    // Outside the rounded corners: nothing of the window.
+    for (x, y) in [(x0, y0), (x0 + 1, y0 + 1), (x1, y0), (x0, y1), (x1 - 1, y1 - 1)] {
+        assert!(!shown.at(x, y).1, "the window's blue outside its rounded corner at {x},{y}");
+    }
+    let side = shown.at(x0 - 3, (y0 + y1) / 2).0;
+    let corner = shown.at(x0 - 3, y0 - 3).0;
+    let corners = [corner, shown.at(x1 + 3, y0 - 3).0, shown.at(x0 - 3, y1 + 3).0, shown.at(x1 + 3, y1 + 3).0];
+    println!("  (darkness beside it {side}, off its corners {corners:?})");
+    if shadow {
+        assert!(side >= 20, "its shadow beside it: {side}");
+        for c in corners {
+            assert!(c * 2 < side, "a rectangular shadow's corner off the rounded one: {c} by its side's {side}");
+        }
+    } else {
+        assert!(side < 8 && corners.iter().all(|&c| c < 8), "a shadow where it has none: {side}, {corners:?}");
+    }
 }
 
 /// The Counter on `compositor` with `env`, driven by `script`: what it logged.
@@ -1087,6 +1240,9 @@ fn main() -> ExitCode {
         if child == "extras" {
             return App::new("Ekstralar").size(360.dp(), 480.dp()).run(Extras);
         }
+        if child == "rounded" {
+            return App::new("Ana pencere").size(780.dp(), 560.dp()).run(Rounded);
+        }
         if child == "panel" {
             return App::new("Panel testi").size(360.dp(), 480.dp()).run(Panel);
         }
@@ -1189,6 +1345,10 @@ fn main() -> ExitCode {
             vec![("KOMPOZ_WAYLAND_IGNORE", "ext_data_control_manager_v1")],
         ));
     }
+    // (stage 20) An undecorated transparent window's rounded corners and shadow, read back from what kwin shows.
+    for (name, shadow) in [("rounded: lavapipe, its shadow KompozR's", true), ("rounded: lavapipe, no shadow", false)] {
+        runs.push((name, Drive::Rounded(shadow), vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")]));
+    }
     // (stage 19) A minimized window composing; picture-in-picture on a layer surface, and without layer-shell.
     runs.push(("counter: lavapipe, minimized for real", Drive::Minimized, vec![("VK_DRIVER_FILES", lavapipe)]));
     runs.push((
@@ -1256,6 +1416,14 @@ fn main() -> ExitCode {
                 Drive::Clipboard => {
                     let out = run_with_copier(&compositor, &work, &env);
                     check_clipboard(out, env.iter().any(|(k, _)| *k == "KOMPOZ_WAYLAND_IGNORE"));
+                }
+                Drive::Rounded(shadow) => {
+                    let mut env = env.clone();
+                    if !shadow {
+                        env.push(("KOMPOZ_TEST_NO_SHADOW", "1"));
+                    }
+                    let (out, shot) = run_rounded(&compositor, &work, &env);
+                    check_rounded(&work, &out, shot, shadow);
                 }
                 Drive::Minimized => {
                     let out = run_counter(&compositor, &work, &env, minimized_script(&work));

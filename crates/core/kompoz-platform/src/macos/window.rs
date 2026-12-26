@@ -1227,6 +1227,15 @@ impl PlatformCallbacks for MacCallbacks {
     }
 }
 
+/// (stage 20) A title bar's double click's action from `AppleActionOnDoubleClick`'s value (none: never set, Zoom).
+fn caption_double_click_of(value: Option<&str>) -> Option<WindowAction> {
+    match value {
+        Some("Minimize") => Some(WindowAction::Minimize),
+        Some("None") => None,
+        _ => Some(WindowAction::ToggleMaximize), // ("Maximize", "Fill", or none)
+    }
+}
+
 impl Platform for MacWindow {
     fn option(&self, name: &str) -> Option<String> {
         kompoz_runtime::environment::var(name)
@@ -1283,6 +1292,11 @@ impl Platform for MacWindow {
         if spec.transparent {
             window.setOpaque(false);
             window.setBackgroundColor(Some(&NSColor::clearColor()));
+        }
+        // (stage 20) An undecorated transparent window's shadow is macOS's own, of what the window paints (its
+        // rounded corners too): there with `shadow`, none without it.
+        if spec.undecorated && spec.transparent && spec.popup.is_none() {
+            window.setHasShadow(spec.shadow.is_some());
         }
         if spec.always_on_top {
             window.setLevel(NSFloatingWindowLevel);
@@ -1437,6 +1451,7 @@ impl Platform for MacWindow {
             language: preferred_language().unwrap_or_default(),
             // (The system's title bar: AppKit draws it.)
             title_bar: None,
+            shadow_margin: [0; 4], // (the system draws the shadow: `WindowSpec::shadow`)
         }
     }
 
@@ -1605,7 +1620,16 @@ impl Platform for MacWindow {
             WindowAction::ToggleMaximize => window.zoom(None),
             WindowAction::Close => self.state.push(Event::CloseRequest),
             WindowAction::Menu => {}
+            WindowAction::CaptionDoubleClick => {} // (the core's: what the system's settings say)
         }
+    }
+
+    /// (stage 20) What a double click on a title bar does as System Settings say (Desktop & Dock's "Double-click a
+    /// window's title bar to": `AppleActionOnDoubleClick`, Zoom by default; "Do Nothing" none).
+    fn caption_double_click(&self) -> Option<WindowAction> {
+        let defaults = objc2_foundation::NSUserDefaults::standardUserDefaults();
+        let action = defaults.stringForKey(&NSString::from_str("AppleActionOnDoubleClick")).map(|s| s.to_string());
+        caption_double_click_of(action.as_deref())
     }
 
     /// Its frame's top left to `x`, `y` points of the desktop's space (from the first screen's top left, down: AWT's
@@ -1703,5 +1727,19 @@ impl Platform for MacWindow {
         let v = self.screen()?.visibleFrame();
         let top = services::primary_screen_height(self.shared.mtm) - (v.origin.y + v.size.height);
         Some((v.origin.x.round() as i32, top.round() as i32, v.size.width.round() as i32, v.size.height.round() as i32))
+    }
+}
+
+#[cfg(test)]
+mod caption_double_click_tests {
+    use super::*;
+
+    #[test]
+    fn a_title_bars_double_click_does_what_system_settings_say() {
+        assert_eq!(caption_double_click_of(None), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Maximize")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Fill")), Some(WindowAction::ToggleMaximize));
+        assert_eq!(caption_double_click_of(Some("Minimize")), Some(WindowAction::Minimize));
+        assert_eq!(caption_double_click_of(Some("None")), None);
     }
 }

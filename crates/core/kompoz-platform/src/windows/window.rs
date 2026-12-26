@@ -52,7 +52,7 @@ use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState};
 use kompoz_ui::semantics::{SemanticsAction, SemanticsProperties};
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowHitArea, WindowId, WindowPlacement, WindowPopup};
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::{Rc, Weak};
@@ -144,7 +144,7 @@ pub struct Shared {
     windows: RefCell<Vec<Rc<WindowState>>>,
     routed: RefCell<VecDeque<(Route, Event)>>,
     stepper: RefCell<Option<Rc<dyn Fn(StepKind)>>>,
-    cursors: RefCell<[Option<Cursor>; 9]>,
+    cursors: RefCell<[Option<Cursor>; 11]>,
     /// The root core's id.
     app_id: WindowId,
     /// The desktop's settings (the apps' theme, the accent, the text size …), followed.
@@ -179,7 +179,7 @@ impl Shared {
             windows: RefCell::new(Vec::new()),
             routed: RefCell::new(VecDeque::new()),
             stepper: RefCell::new(None),
-            cursors: RefCell::new([None; 9]),
+            cursors: RefCell::new([None; 11]),
             app_id,
             desktop: Desktop::new(),
             probed: Cell::new(None),
@@ -313,6 +313,16 @@ impl Shared {
             PointerIcon::ResizeVertical => (6, wm::IDC_SIZENS),
             PointerIcon::NotAllowed => (7, wm::IDC_NO),
             PointerIcon::Wait => (8, wm::IDC_WAIT),
+            // (Windows' resize cursors are a side's or a diagonal's, both ends alike.)
+            PointerIcon::Resize(edge) => {
+                use kompoz_ui::window::ResizeEdge as E;
+                match edge {
+                    E::Left | E::Right => (5, wm::IDC_SIZEWE),
+                    E::Top | E::Bottom => (6, wm::IDC_SIZENS),
+                    E::TopLeft | E::BottomRight => (9, wm::IDC_SIZENWSE),
+                    E::TopRight | E::BottomLeft => (10, wm::IDC_SIZENESW),
+                }
+            }
         };
         let mut cursors = self.cursors.borrow_mut();
         if cursors[i].is_none() {
@@ -551,6 +561,14 @@ pub struct WindowState {
     /// whether it lets the pointer through to what is behind it now (WS_EX_LAYERED | WS_EX_TRANSPARENT).
     drawn: RefCell<Option<kompoz_ui::DisplayFrame>>,
     through: Cell<bool>,
+    /// (stage 20) The room an undecorated transparent window keeps around itself for its shadow while it floats, dp:
+    /// left, top, right, bottom (`WindowSpec::shadow`; none: no shadow). Its client area is the window and that room.
+    shadow_dp: Cell<Option<[f32; 4]>>,
+    /// (stage 20) An undecorated window's rounded corners' radius, dp (`WindowSpec::corner_radius`): a transparent
+    /// one's input follows them (the pointer outside them let through), an opaque one is rounded by DWM.
+    corner_radius: Cell<f32>,
+    /// (stage 20) What the parts of the window's own chrome are, where (client px): its hit test's answers there.
+    hit_areas: RefCell<Vec<(WindowHitArea, IntRect)>>,
     /// `KOMPOZ_SCALE`: px per dp instead of the DPI's.
     scale_override: Cell<Option<f64>>,
     /// WM_NCMOUSELEAVE asked for (the pointer over KompozR's caption).
@@ -622,6 +640,9 @@ impl WindowState {
             surface: RefCell::new(None),
             drawn: RefCell::new(None),
             through: Cell::new(false),
+            shadow_dp: Cell::new(None),
+            corner_radius: Cell::new(0.0),
+            hit_areas: RefCell::new(Vec::new()),
             scale_override: Cell::new(None),
             tracking_nc_leave: Cell::new(false),
             menus: RefCell::new(None),
@@ -779,15 +800,56 @@ impl WindowState {
             0
         };
         let scale = self.scale();
-        let resizer =
-            if resizing && self.popup() { (frame::RESIZER_THICKNESS.0 as f64 * scale).round() as i32 } else { 0 };
-        let f = HitFrame { width, height, scale: scale as f32, top_band, resizer, title_bar: bar.as_ref() };
+        // (An undecorated window's band is KompozR's own resize handles: `areas`.)
+        let resizer = if resizing && self.popup() && self.frame.get() == Frame::Own {
+            (frame::RESIZER_THICKNESS.0 as f64 * scale).round() as i32
+        } else {
+            0
+        };
+        let areas = self.hit_areas.borrow();
+        let f =
+            HitFrame { width, height, scale: scale as f32, top_band, resizer, title_bar: bar.as_ref(), areas: &areas };
         frame::hit(&f, x, y)
     }
 
-    /// (stage 20) Whether its last frame paints at (x, y), client px, a pixel's center (none: no frame drawn yet).
+    /// (stage 20) Whether the window takes the pointer at (x, y), client px, as its last frame paints there (a
+    /// pixel's center; none: no frame drawn yet): a part of its own chrome takes it (a resize handle, a title bar's
+    /// button), the room around it for its shadow doesn't (the shadow lets the pointer through to what is behind it).
     fn paints_at(&self, x: i32, y: i32) -> Option<bool> {
+        if frame::area_at(&self.hit_areas.borrow(), x, y).is_some() {
+            return Some(true);
+        }
+        let (width, height) = self.size.get();
+        let margin = self.shadow_margin();
+        if frame::in_margin(margin, width, height, x, y) {
+            return Some(false);
+        }
+        // (outside its rounded corners: let through)
+        let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
+        let radius = if floating && !self.in_pip() { self.corner_radius.get() } else { 0.0 };
+        if radius > 0.0
+            && !kompoz_ui::window::WindowInputShape::new(
+                width,
+                height,
+                margin,
+                0,
+                (radius as f64 * self.scale()) as f32,
+            )
+            .contains(x, y)
+        {
+            return Some(false);
+        }
         self.drawn.borrow().as_ref().map(|f| f.paints_at(x as f32 + 0.5, y as f32 + 0.5))
+    }
+
+    /// (stage 20) The room the window keeps around itself now for its shadow, client px (left, top, right, bottom):
+    /// its shadow's while it floats, none otherwise (maximized, minimized, full screen, picture-in-picture).
+    pub(super) fn shadow_margin(&self) -> [i32; 4] {
+        let floating = self.placement.get() == WindowPlacement::Floating && self.windowed.get().is_none();
+        match self.shadow_dp.get() {
+            Some(m) if floating && !self.in_pip() => m.map(|d| (d as f64 * self.scale()).round() as i32),
+            _ => [0; 4],
+        }
     }
 
     /// (stage 20) A transparent window shown through DirectComposition lets the pointer through where the cursor is
@@ -840,6 +902,12 @@ impl WindowState {
         match frame {
             Frame::System => caption(hwnd, dark, desktop.accent_palette().as_ref(), desktop.accent_on_title_bars()),
             Frame::Own => {
+                dark_mode(hwnd, dark);
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
+            }
+            // (stage 20) An opaque undecorated window asking rounded corners: DWM's (Windows 11's radius, its shadow
+            // and border); a transparent one draws its own corners and shadow.
+            Frame::None if self.corner_radius.get() > 0.0 && self.transparency.get() == Transparency::Opaque => {
                 dark_mode(hwnd, dark);
                 hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
             }
@@ -1239,7 +1307,7 @@ impl WindowHandler for WindowState {
             // KompozR's caption's buttons: their mouse messages the app's (not Windows' old buttons' tracking); the
             // pointer over the caption followed (the buttons' hover ends), its presses Windows' (a drag moves the
             // window, a double click maximizes it, the secondary button shows the system menu).
-            wm::WM_NCMOUSEMOVE if framed && self.frame.get() == Frame::Own => {
+            wm::WM_NCMOUSEMOVE if framed && (self.frame.get() == Frame::Own || frame::is_button(w as isize)) => {
                 self.caption_mouse(hwnd, message, l);
                 frame::is_button(w as isize).then_some(0)
             }
@@ -1361,7 +1429,8 @@ impl WindowHandler for WindowState {
                     && self.windowed.get().is_none()
                     && !self.in_pip()
                 {
-                    let (fw, fh) = self.outer_size(hwnd, w, h);
+                    let [l, t, r, b] = self.shadow_margin();
+                    let (fw, fh) = self.outer_size(hwnd, w + l + r, h + t + b);
                     m.set_min_track_size(fw, fh);
                 }
                 // (A popup maximized over its monitor's work area, not over the taskbar too.)
@@ -1816,6 +1885,12 @@ impl Platform for Win32Window {
         state.through.set(false);
         state.panel.set(spec.popup);
         state.resizable.set(spec.resizable);
+        state.shadow_dp.set(spec.shadow.as_ref().filter(|_| spec.undecorated && spec.transparent).map(|s| {
+            let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
+            [l.0, t.0, r.0, b.0]
+        }));
+        state.hit_areas.borrow_mut().clear();
+        state.corner_radius.set(if spec.undecorated { spec.corner_radius.0.max(0.0) } else { 0.0 });
         state
             .scale_override
             .set(self.option("KOMPOZ_SCALE").and_then(|v| v.trim().parse::<f64>().ok()).filter(|&s| s > 0.0));
@@ -1889,8 +1964,9 @@ impl Platform for Win32Window {
         state.dpi.set(hwnd.dpi());
         state.show_menus(hwnd);
         let scale = self.scale();
-        let width = ((spec.width.0 as f64 * scale).round() as i32).max(1);
-        let height = ((spec.height.0 as f64 * scale).round() as i32).max(1);
+        let [ml, mt, mr, mb] = state.shadow_margin();
+        let width = ((spec.width.0 as f64 * scale).round() as i32).max(1) + ml + mr;
+        let height = ((spec.height.0 as f64 * scale).round() as i32).max(1) + mt + mb;
         let (fw, fh) = state.outer_size(hwnd, width, height);
         // (SWP_FRAMECHANGED: the client area as the frame has it, WM_NCCALCSIZE asked again.)
         let flags = wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE | wm::SWP_FRAMECHANGED;
@@ -2015,6 +2091,7 @@ impl Platform for Win32Window {
             language: preferred_language().unwrap_or_default(),
             // (KompozR's own frame's: the app draws the caption in Windows' style; the system's frame: DWM does.)
             title_bar: self.state.title_bar(),
+            shadow_margin: self.state.shadow_margin(),
         }
     }
 
@@ -2028,9 +2105,18 @@ impl Platform for Win32Window {
         if hwnd.is_none() {
             return;
         }
-        let (fw, fh) = self.state.outer_size(hwnd, width.max(1), height.max(1));
+        // (the window itself: the room for its shadow around it)
+        let [l, t, r, b] = self.state.shadow_margin();
+        let (fw, fh) = self.state.outer_size(hwnd, width.max(1) + l + r, height.max(1) + t + b);
         hwnd.set_pos(None, 0, 0, fw, fh, wm::SWP_NOMOVE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
         self.state.place_panel(hwnd); // (a panel at the bottom grows upwards)
+    }
+
+    /// (stage 20) The parts of the window's own chrome: its hit test's answers there; what it lets through
+    /// followed again.
+    fn set_window_hit_areas(&mut self, areas: &[(WindowHitArea, IntRect)]) {
+        *self.state.hit_areas.borrow_mut() = areas.to_vec();
+        self.state.follow_cursor(self.hwnd());
     }
 
     /// What KompozR's title bar asks (Linux's): moved by the mouse it was dragged with (Windows'
@@ -2070,6 +2156,7 @@ impl Platform for Win32Window {
                 hwnd.show(if hwnd.is_maximized() { wm::SW_RESTORE } else { wm::SW_MAXIMIZE });
             }
             WindowAction::Close => self.state.push(Event::CloseRequest),
+            WindowAction::CaptionDoubleClick => {} // (the core's: maximizing or restoring, Windows' own)
             WindowAction::Menu => {
                 let (ox, oy) = hwnd.client_origin();
                 let (sx, sy) = (ox + x.round() as i32, oy + y.round() as i32);
@@ -2279,7 +2366,8 @@ impl Platform for Win32Window {
     fn set_position(&mut self, x: i32, y: i32) {
         let hwnd = self.hwnd();
         if !hwnd.is_none() {
-            hwnd.set_pos(None, x, y, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
+            let [l, t, ..] = self.state.shadow_margin();
+            hwnd.set_pos(None, x - l, y - t, 0, 0, wm::SWP_NOSIZE | wm::SWP_NOZORDER | wm::SWP_NOACTIVATE);
         }
     }
 
@@ -2365,7 +2453,8 @@ impl Platform for Win32Window {
         let hwnd = self.hwnd();
         (!hwnd.is_none() && !hwnd.is_minimized()).then(|| {
             let r = hwnd.window_rect();
-            (r.left, r.top)
+            let [l, t, ..] = self.state.shadow_margin();
+            (r.left + l, r.top + t)
         })
     }
 

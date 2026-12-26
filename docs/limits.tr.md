@@ -37,6 +37,11 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
   penceresinde klavye varken kopyalayabilir: wl_data_device'ın seçimini yalnızca odaktaki istemci belirleyebilir.
   Bunlardan biri varsa (KDE Plasma, wlroots birleştiricileri) arka planda ve hiçbir pencere açık değilken de kopyalar.
 - Kalem bir pencereyi başlık çubuğundan taşıyamaz: basışı, taşımanın sıra numarası olarak birleştiriciye verilmez.
+- (aşama 20) Çerçevesiz bir pencerenin gölgesi (`Window(shadow = …)`) ve yuvarlak köşeleri, KDE Plasma'nın kwin'inin
+  gösterdiğinden geri okundu (görüntü testlerinde kendine ait bir kwin ile); GNOME'un Mutter'ına, Sway'e ve Weston'a
+  bakılmadı. Girdi bölgesi gölgenin yerinin ve yuvarlak köşelerin gerektirdiği gibi ayarlanır; bunların üstünden
+  arkadaki pencereye bir tıklama test birleştiricisinde betiklenemez (uygulamanın kendi betiği uygulamanın içine
+  tıklar) ve elle denenmedi.
 
 ## Linux (X11)
 
@@ -44,6 +49,10 @@ beklenir; burada yazmayan bir fark, bildirilmeye değer bir hatadır.
 - Pano, `MULTIPLE` ve `TIMESTAMP` hedeflerini yanıtlamaz.
 - X giriş yöntemi açılırken sürecin yerel ayarı bir anlığına değiştirilir (SDL'nin yaptığı gibi); o sırada başka
   bir iş parçacığı yerel ayarı okursa bu güvenli değildir.
+- (aşama 20) Çerçevesiz bir pencerenin X11'deki gölgesi ve yuvarlak köşeleri bir birleştirme yöneticisi (onun 32 bitlik
+  görseli) ve girdisi için X Shape uzantısı ister; `_GTK_FRAME_EXTENTS`'i (pencerenin gölge yeri olmadan geometrisi)
+  KWin, Mutter ve GTK'yi bilen pencere yöneticileri izler, ötekiler gölgenin yerini de pencereyle birlikte yerleştirir
+  ve yaslar. Yalnızca XWayland altında sınandı, Xorg'da elle denenmedi.
 - (aşama 20) Xorg altında bir dokunmatik yüzeyin dokunarak tıklamayla çift dokunuşu bir tıklama olabilir: Xorg'un
   libinput sürücüsü olaylara gönderdiği anın zamanını verir, libinput'un beklettiği ilk dokunuşun bırakılışı sonraki
   basılışın zamanını alır, Compose'un 40 ms'lik çift dokunma alt süresinin altında kalır. Wayland'de bileşikçinin
@@ -71,7 +80,12 @@ uygulaması Microsoft'un Japonca giriş yöntemiyle, Ekran Okuyucusu (Narrator) 
   denenmedi; yüksek karşıtlık yalnızca birim testleriyle sınandı.
 - Pencere çerçevesi (yerleşim düzenleri açılır penceresi, Mica, koyu başlık çubukları, saydam pencereler)
   yalnızca sürekli tümleştirme testleriyle sınandı; `KOMPOZ_DECORATIONS=kompoz` ile Windows 10'un ince üst
-  kenarlığı çizilmez.
+  kenarlığı çizilmez. (aşama 20) Çerçevesiz bir pencerenin boyutlandırma şeridi, başlık çubuğu düğmelerinin Windows'a
+  bildirilmesi (`Modifier.windowCaptionButton`: uygulamanın Büyüt düğmesinin üstünde yaslama düzenleri), gölge yerinin
+  işaretçiyi geçirmesi ve opak çerçevesiz bir pencerenin yuvarlak köşeleri (Windows 11'in kendi yarıçapı:
+  `cornerRadius` orada yalnızca onları açar) birim testleriyle ve sürekli tümleştirmenin gerçek Windows'unda sınandı,
+  elle denenmedi. Katmanlı bir pencere (wine) piksellerinin alfasıyla isabeti kendisi sınar: orada boyutlandırma şeridi
+  yalnızca pencerenin çizdiği yerdedir.
 - Saydam bir pencere DirectComposition üzerinden gösterilir (çizicinin bağdaştırıcısı dokularını paylaşıyorsa hiçbir
   kare geri okunmaz; paylaşmıyorsa, sürekli tümleştirmenin lavapipe'ındaki gibi, geri okunup yüklenir);
   DirectComposition'ın olmadığı yerde (wine) katmanlı bir penceredir ve değişen her karede karenin tamamı geri okunur.
@@ -103,6 +117,10 @@ hiç çalışmadı.
 - Sürekli tümleştirmede bazı pencere durumu adımları (simge durumuna küçültme, tam ekran, etkinleştirme) sanal
   Mac'te atlanabilir; o adımlar o zaman bir şey kanıtlamaz.
 - Kalemin eğimi okunur ama iletilmez (işaretçi olayları Compose'daki gibi yalnızca basıncı taşır).
+- (aşama 20) Çerçevesiz bir pencerenin gölgesi macOS'un kendisinindir, pencerenin çizdiğinden çıkarılır:
+  `Window(shadow = …)` onu açar ya da kapatır; yarıçapı, rengi, kayması ve yayılması izlenmez. Boyutlandırma şeridi ve
+  başlık çubuğunda çift tıklama (Sistem Ayarları'nın `AppleActionOnDoubleClick`'i) yalnızca sürekli tümleştirmenin
+  sanal Mac'inde sınandı; macOS'ta sağ tıklama için pencere menüsü yoktur.
 - (aşama 20) Çift tıklama süresi (`NSEvent.doubleClickInterval`) ölçüler güncellenirken okunur: AppKit onun
   değiştiğini bildirmez, Sistem Ayarları'ndaki bir değişiklik açık bir pencereye sonraki ölçü değişikliğiyle ulaşır.
 

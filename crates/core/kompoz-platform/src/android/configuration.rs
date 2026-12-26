@@ -108,6 +108,7 @@ impl Configuration {
             dark_theme: self.dark,
             language: self.languages.first().map(|tag| language_of(tag)).unwrap_or_default(),
             title_bar: None,
+            shadow_margin: [0; 4],
         }
     }
 }

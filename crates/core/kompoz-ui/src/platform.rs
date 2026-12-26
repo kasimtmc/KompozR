@@ -177,6 +177,10 @@ pub enum PointerIcon {
     /// A stylus over a field it can write into by hand (Compose's `handwritingPointerIcon`: Android 14's
     /// `PointerIcon.TYPE_HANDWRITING`; the text cursor where the platform has none).
     Handwriting,
+    /// (stage 20) Resizing a window from an edge or corner (AWT's `N_RESIZE_CURSOR`… that Compose Desktop's
+    /// undecorated windows' resizer shows; CSS's `n-resize`…): the desktop's own cursor for it — Windows' and older
+    /// macOS's have one for both ends of a side or a diagonal.
+    Resize(crate::window::ResizeEdge),
 }
 
 /// Whether the platform's input method takes handwriting from a stylus over a text field (Compose's
@@ -589,6 +593,19 @@ pub trait PlatformCallbacks {
     /// under); a platform whose windows the system sizes keeps none.
     fn set_content_min_size(&self, owner: u64, size: Option<IntSize>) {
         let _ = (owner, size);
+    }
+    /// (stage 20, KompozR's own) What a window's own chrome asks of the window the host is in (an undecorated
+    /// window's title bar and frame the app draws: `WindowDraggableArea`, `Modifier.window_resize_handle`), at `at`
+    /// (px in the window): done by the platform's app core once the host's events are handled (the window manager's
+    /// move, resizing, maximizing, menu). Nothing where the platform has no windows of the app's to move.
+    fn window_action(&self, action: crate::window::WindowAction, at: Offset) {
+        let _ = (action, at);
+    }
+    /// (stage 20, KompozR's own) What a part of the window's own chrome is to the window system, `owner` its
+    /// node's number: `area` at `bounds` (px in the window), or none (it left the tree). Windows answers its hit test
+    /// there by it (`HTMAXBUTTON`: its snap layouts; `HTLEFT`…: its own sizing); elsewhere nothing needs it.
+    fn set_window_hit_area(&self, owner: u64, area: Option<(crate::window::WindowHitArea, Rect)>) {
+        let _ = (owner, area);
     }
     /// (stage 19, KompozR's own) The size of the screen the window is on, px (none: not told): a `SmoothScaling`
     /// asks its window to show whole only what can fit on it.

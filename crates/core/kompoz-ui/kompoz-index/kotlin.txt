@@ -11,6 +11,7 @@ item	ACTIVITY_RECOGNITION	ACTIVITY_RECOGNITION	Constant	permissions	ManifestPerm
 item	ALL	ALL	Constant	semantics::accessibility	TreeOptions		None	TreeOptions	
 item	ALL	ALL	Constant	user_dirs	UserDirectory		None	[UserDirectory; 9]	REACHABLE
 item	ALL	ALL	Constant	window::app_icon	AppIconSource		None	[AppIconSource; 3]	REACHABLE
+item	ALL	ALL	Constant	window::chrome	ResizeEdge		None	[ResizeEdge; 8]	REACHABLE
 item	APPLICATION	APPLICATION	Constant	window::application	WindowId		None	WindowId	REACHABLE
 item	Above	Above	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
 item	Absolute	Absolute	Variant	alignment	Alignment		None	Alignment	REACHABLE
@@ -110,10 +111,13 @@ item	Bookmark	Bookmark	Constant	input::key	Key		None	Key
 item	Boolean	Boolean	Variant	semantics::properties	FillableData		None	FillableData	
 param	0	0	bool	none		0
 item	Bottom	Bottom	Constant	alignment	Alignment		None	VerticalAlignment	REACHABLE
+item	Bottom	Bottom	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomCenter	BottomCenter	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	BottomEnd	BottomEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	BottomLeft	BottomLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	BottomLeft	BottomLeft	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomRight	BottomRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	BottomRight	BottomRight	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	BottomStart	BottomStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	Break	Break	Constant	input::key	Key		None	Key	
 item	BrightnessDown	BrightnessDown	Constant	input::key	Key		None	Key	
@@ -123,6 +127,8 @@ item	Browser	Browser	Constant	input::key	Key		None	Key
 item	BrushPainter	BrushPainter	Function	draw::painter			None	BrushPainter	REACHABLE
 param	brush	brush	impl Into<Brush>	none		0
 item	Button	Button	Variant	semantics::properties	Role		None	Role	
+item	Button	Button	Variant	window::chrome	WindowHitArea		None	WindowHitArea	REACHABLE
+param	0	0	WindowButton	none		0
 item	Button1	Button1	Constant	input::key	Key		None	Key	
 item	Button10	Button10	Constant	input::key	Key		None	Key	
 item	Button11	Button11	Constant	input::key	Key		None	Key	
@@ -181,6 +187,7 @@ param	image	image	&ImageBitmap	none		0
 item	CapsLock	CapsLock	Constant	input::key	Key		None	Key	
 item	CapsLock	CapsLock	Constant	input::pointer	PointerKeyboardModifiers		None	u32	
 item	CaptionBar	CaptionBar	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
+item	CaptionDoubleClick	CaptionDoubleClick	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
 item	Captions	Captions	Constant	input::key	Key		None	Key	
 item	Captured	Captured	Variant	focus	FocusState		None	FocusState	REACHABLE
 item	Carousel	Carousel	Variant	semantics::properties	Role		None	Role	
@@ -218,6 +225,8 @@ item	ClipMetadata	new	Function	clipboard	ClipMetadata		None	ClipMetadata	REACHAB
 param	mime_types	mimeTypes	Vec<String>	none		0
 item	ClipboardChangedEffect	ClipboardChangedEffect	Function	clipboard_watch			None	()	KOMPOZABLE|REACHABLE
 param	on_change	onChange	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	Close	Close	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
+item	Close	Close	Variant	window::chrome	WindowButton		None	WindowButton	REACHABLE
 item	Coarse	Coarse	Variant	media_query	PointerPrecision		None	PointerPrecision	REACHABLE
 item	Collapse	Collapse	Variant	semantics::accessibility	SemanticsAction		None	SemanticsAction	
 item	Collapse	Collapse	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
@@ -716,6 +725,7 @@ item	Left	Left	Constant	alignment	AbsoluteAlignment		None	HorizontalAlignment	RE
 item	Left	Left	Variant	back	SwipeEdge		None	SwipeEdge	REACHABLE
 item	Left	Left	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Left	Left	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
+item	Left	Left	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	LeftBracket	LeftBracket	Constant	input::key	Key		None	Key	
 item	Light	Light	Variant	platform	SystemTheme		None	SystemTheme	REACHABLE
 item	Lines	Lines	Variant	draw::style	PointMode		None	PointMode	
@@ -786,6 +796,7 @@ item	Main	Main	Variant	input::pointer	PointerEventPass		None	PointerEventPass
 item	MandatorySystemGestures	MandatorySystemGestures	Variant	platform	InsetsKind		None	InsetsKind	REACHABLE
 item	MannerMode	MannerMode	Constant	input::key	Key		None	Key	
 item	MaxTextLength	MaxTextLength	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<i32>	
+item	Maximize	Maximize	Variant	window::chrome	WindowButton		None	WindowButton	REACHABLE
 item	Maximized	Maximized	Variant	window::application	WindowPlacement		None	WindowPlacement	REACHABLE
 item	MeasureResult	new	Function	layout::measure	MeasureResult		None	MeasureResult	
 param	width	width	i32	none		0
@@ -814,6 +825,7 @@ item	MediaStop	MediaStop	Constant	input::key	Key		None	Key
 item	MediaTopMenu	MediaTopMenu	Constant	input::key	Key		None	Key	
 item	Medium	Medium	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
 item	Menu	Menu	Constant	input::key	Key		None	Key	
+item	Menu	Menu	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
 item	Menu	Menu	Method	window::menu	MenuBarScope		Ref	()	NAMED|REACHABLE
 param	text	text	String	none		0
 param	mnemonic	mnemonic	Option<char>	rust	None	0
@@ -834,6 +846,8 @@ item	Meta	Meta	Constant	input::pointer	PointerKeyboardModifiers		None	u32
 item	MetaLeft	MetaLeft	Constant	input::key	Key		None	Key	
 item	MetaRight	MetaRight	Constant	input::key	Key		None	Key	
 item	MicrophoneMute	MicrophoneMute	Constant	input::key	Key		None	Key	
+item	Minimize	Minimize	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
+item	Minimize	Minimize	Variant	window::chrome	WindowButton		None	WindowButton	REACHABLE
 item	Minus	Minus	Constant	input::key	Key		None	Key	
 item	Modifier	Modifier	Value	modifier			None	Modifier	REACHABLE
 item	ModifierLocal	new	Function	modifier::local	ModifierLocal		None	ModifierLocal<T>	CONST
@@ -849,6 +863,7 @@ item	Move	Move	Constant	draganddrop	DragAndDropTransferAction		None	DragAndDropT
 item	Move	Move	Variant	input::indirect	IndirectPointerEventType		None	IndirectPointerEventType	
 item	Move	Move	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	Move	Move	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
+item	Move	Move	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
 item	MoveEnd	MoveEnd	Constant	input::key	Key		None	Key	
 item	MoveHome	MoveHome	Constant	input::key	Key		None	Key	
 item	Muhenkan	Muhenkan	Constant	input::key	Key		None	Key	
@@ -1112,6 +1127,7 @@ item	READ_MEDIA_VIDEO	READ_MEDIA_VIDEO	Constant	permissions	ManifestPermission		
 item	READ_MEDIA_VISUAL_USER_SELECTED	READ_MEDIA_VISUAL_USER_SELECTED	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	READ_PHONE_STATE	READ_PHONE_STATE	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
 item	RECORD_AUDIO	RECORD_AUDIO	Constant	permissions	ManifestPermission		None	&'static str	REACHABLE
+item	RESIZER_THICKNESS	RESIZER_THICKNESS	Value	window::chrome			None	Dp	REACHABLE
 item	RadioButton	RadioButton	Variant	semantics::properties	Role		None	Role	
 item	RadioButton	RadioButton	Variant	window::menu	MenuItemKind		None	MenuItemKind	REACHABLE
 param	selected	selected	bool	none		0
@@ -1135,12 +1151,19 @@ item	RenderVectorGroup	RenderVectorGroup	Function	draw::vector			None	()	INLINE|
 param	group	group	impl Into<VectorGroup>	none		0
 param	configs	configs	HashMap<String, Rc<dyn VectorConfig>>	rust	HashMap::new()	0
 item	RequestFocus	RequestFocus	Constant	semantics::properties	SemanticsActions		None	SemanticsPropertyKey<AccessibilityAction<ActionFn>>	
+item	Resize	Resize	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
+param	0	0	crate::window::ResizeEdge	none		0
+item	Resize	Resize	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
+param	0	0	ResizeEdge	none		0
+item	Resize	Resize	Variant	window::chrome	WindowHitArea		None	WindowHitArea	REACHABLE
+param	0	0	ResizeEdge	none		0
 item	ResizeHorizontal	ResizeHorizontal	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	ResizeVertical	ResizeVertical	Variant	platform	PointerIcon		None	PointerIcon	REACHABLE
 item	Right	Right	Constant	alignment	AbsoluteAlignment		None	HorizontalAlignment	REACHABLE
 item	Right	Right	Variant	back	SwipeEdge		None	SwipeEdge	REACHABLE
 item	Right	Right	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Right	Right	Variant	focus::beyond_bounds	BeyondBoundsDirection		None	BeyondBoundsDirection	
+item	Right	Right	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	RightBracket	RightBracket	Constant	input::key	Key		None	Key	
 item	Ro	Ro	Constant	input::key	Key		None	Key	
 item	Role	Role	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<Role>	
@@ -1332,14 +1355,18 @@ item	ThumbsUp	ThumbsUp	Constant	input::key	Key		None	Key
 item	Time	Time	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Toggle	Toggle	Variant	semantics::properties	ContentDataType		None	ContentDataType	
 item	Toggle2D3D	Toggle2D3D	Constant	input::key	Key		None	Key	
+item	ToggleMaximize	ToggleMaximize	Variant	window::chrome	WindowAction		None	WindowAction	REACHABLE
 item	ToggleOff	ToggleOff	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	ToggleOn	ToggleOn	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	ToggleableState	ToggleableState	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ToggleableState>	
 item	Top	Top	Constant	alignment	Alignment		None	VerticalAlignment	REACHABLE
+item	Top	Top	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopCenter	TopCenter	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	TopEnd	TopEnd	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	TopLeft	TopLeft	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	TopLeft	TopLeft	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopRight	TopRight	Constant	alignment	AbsoluteAlignment		None	Alignment	REACHABLE
+item	TopRight	TopRight	Variant	window::chrome	ResizeEdge		None	ResizeEdge	REACHABLE
 item	TopStart	TopStart	Constant	alignment	Alignment		None	Alignment	REACHABLE
 item	Touch	Touch	Variant	input::pointer	PointerType		None	PointerType	
 item	Touch	Touch	Variant	platform	InputMode		None	InputMode	REACHABLE
@@ -1482,6 +1509,8 @@ param	icon	icon	Option<Rc<dyn Painter>>	rust	None	0
 param	undecorated	undecorated	bool	rust	false	0
 param	transparent	transparent	bool	rust	false	0
 param	resizable	resizable	bool	rust	true	0
+param	corner_radius	cornerRadius	Dp	rust	Dp(0.0)	0
+param	shadow	shadow	Option<ShapeShadow>	rust	None	0
 param	enabled	enabled	bool	rust	true	0
 param	focusable	focusable	bool	rust	true	0
 param	always_on_top	alwaysOnTop	bool	rust	false	0
@@ -1489,6 +1518,12 @@ param	popup	popup	Option<WindowPopup>	rust	None	0
 param	on_preview_key_event	onPreviewKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	on_key_event	onKeyEvent	impl Fn(&KeyEvent) -> bool + 'static	rust	| _: &KeyEvent | false	0	Fn	1	&KeyEvent	bool		0	0
 param	content	content	impl Fn(&FrameWindowScope) + 'static	none		0	Fn	1	&FrameWindowScope	()	FrameWindowScope	0	0
+item	WindowInputShape	new	Function	window::chrome	WindowInputShape		None	WindowInputShape	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
+param	margin	margin	[i32; 4]	none		0
+param	band	band	i32	none		0
+param	radius	radius	f32	none		0
 item	WindowPopup	WindowPopup	Function	window::application			None	WindowPopup	NAMED|REACHABLE
 param	anchor	anchor	Option<IntOffset>	rust	None	0
 param	dismiss_on_focus_loss	dismissOnFocusLoss	bool	rust	true	0
@@ -1726,6 +1761,12 @@ param	size	size	Size	none		0
 param	layout_direction	layoutDirection	LayoutDirection	none		0
 param	density	density	Density	none		0
 field	at	at	layout::shown_area	ShownAreaMoved	std::cell::Cell<IntOffset>
+item	at	at	Function	window::chrome	ResizeEdge		None	Option<ResizeEdge>	REACHABLE
+param	x	x	f32	none		0
+param	y	y	f32	none		0
+param	width	width	f32	none		0
+param	height	height	f32	none		0
+param	thickness	thickness	f32	none		0
 item	attachNodeBase	attach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
@@ -2084,6 +2125,9 @@ item	contains	contains	Method	modifier::local	ModifierLocalMap		Ref	bool
 param	local	local	&'static ModifierLocal<T>	none		0
 item	contains	contains	Method	semantics::configuration	SemanticsConfiguration		Ref	bool	
 param	key	key	SemanticsPropertyKey<T>	none		0
+item	contains	contains	Method	window::chrome	WindowInputShape		Ref	bool	REACHABLE
+param	x	x	i32	none		0
+param	y	y	i32	none		0
 item	containsAll	contains_all	Method	layout::subcompose	SlotIdsSet		Ref	bool	
 param	slot_ids	slotIds	&[SlotKey]	none		0
 item	containsImportantForAccessibility	contains_important_for_accessibility	Method	semantics::configuration	SemanticsConfiguration		Ref	bool	
@@ -2112,6 +2156,7 @@ param	y	y	Option<f32>	none		0
 item	copyText	copy_text	Method	semantics::properties	SemanticsConfiguration		RefMut	()	NAMED
 param	label	label	Option<String>	rust	None	0
 param	action	action	impl Fn() -> bool + 'static	none		0	Fn	0	bool		0	0
+field	cornerRadius	corner_radius	window::application	WindowProperties	Dp
 item	coroutineScope	coroutine_scope	Method	input::nested_scroll	NestedScrollDispatcher		Ref	CoroutineScope	
 item	coroutineScope	coroutine_scope	Method	modifier::node	NodeCx		Ref	CoroutineScope	
 item	coroutineScope	coroutine_scope	Method	modifier::node	NodeHandle		Ref	Option<CoroutineScope>	
@@ -2153,6 +2198,7 @@ param	local	local	&'static KompozitionLocal<T>	none		0
 item	cursor	cursor	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	icon	icon	PointerIcon	none		0
 field	cursorBlinkInterval	cursor_blink_interval	platform	ViewConfiguration	Option<std::time::Duration>
+item	cursorName	cursor_name	Method	window::chrome	ResizeEdge		Value	&'static str	REACHABLE
 item	cursorRect	cursor_rect	Method	platform_text_layout	PlatformTextLayout		Ref	Rect	REACHABLE
 param	offset	offset	usize	none		0
 item	custom	custom	Function	alignment	Alignment		None	Alignment	REACHABLE
@@ -3481,6 +3527,9 @@ item	isVisible	is_visible	Method	platform	SystemInsets		Ref	bool	REACHABLE
 param	kind	kind	InsetsKind	none		0
 item	isVisible	is_visible	Method	platform	SystemInsetsHolder		Ref	bool	REACHABLE
 param	kind	kind	InsetsKind	none		0
+item	isWhole	is_whole	Method	window::chrome	WindowInputShape		Ref	bool	REACHABLE
+param	width	width	i32	none		0
+param	height	height	i32	none		0
 item	isWindowFocused	is_window_focused	Method	platform	WindowInfo		Ref	bool	REACHABLE
 item	itemAt	item_at	Function	window::menu			None	Option<MenuItem>	REACHABLE
 param	items	items	&[MenuItem]	none		0
@@ -4572,6 +4621,7 @@ item	quickReject	quick_reject	Method	graphics_context		GraphicsContext	Ref	bool	
 param	rect	rect	Rect	none		0
 item	radius	radius	Property	draw::modifiers	ShadowScope		Ref	f32	REACHABLE|SETTER
 field	radius	radius	graphics_context	ShadowLight	f32
+field	radius	radius	window::chrome	WindowInputShape	f32
 field	range	range	semantics::accessibility	AccessibilityNode	Option<ProgressBarRangeInfo>
 field	range	range	semantics::properties	ProgressBarRangeInfo	RangeInclusive<f32>
 item	rangeBounds	range_bounds	Method	platform_text_layout	PlatformTextLayout		Ref	Rect	REACHABLE
@@ -4634,6 +4684,8 @@ param	size	size	IntSize	none		0
 param	block	block	impl FnOnce(&mut DrawScope<'_>)	none		0	FnOnce	1	&mut DrawScope<'_>	()	DrawScope	0	0
 field	rect	rect	platform_text_layout	CharacterBounds	Rect
 field	rect	rect	platform_text_layout	LineBounds	Rect
+field	rect	rect	window::chrome	WindowInputShape	[i32; 4]
+item	rects	rects	Method	window::chrome	WindowInputShape		Ref	Vec<[i32; 4]>	REACHABLE
 field	refreshing	refreshing	strings	Strings	String
 item	registerOnLayoutRectChanged	register_on_layout_rect_changed	Method	spatial	NodeCx		Ref	RegistrationHandle	REACHABLE
 param	throttle_millis	throttleMillis	i64	none		0
@@ -5446,6 +5498,9 @@ item	setWallpaperTonalPalette	set_wallpaper_tonal_palette	Function	platform			No
 param	palette	palette	Option<DynamicTonalPalette>	none		0
 item	setWindowFocused	set_window_focused	Method	host	KompozHost		Ref	()	REACHABLE
 param	focused	focused	bool	none		0
+item	setWindowHitArea	set_window_hit_area	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
+param	owner	owner	u64	none		0
+param	area	area	Option<(crate::window::WindowHitArea, Rect)>	none		0
 item	setWindowKeyHandlers	set_window_key_handlers	Method	host	KompozHost		Ref	()	REACHABLE
 param	handlers	handlers	Option<(Rc<dyn Fn(&KeyEvent) -> bool>, Rc<dyn Fn(&KeyEvent) -> bool>)>	none		0
 item	setWindowOffset	set_window_offset	Method	host	KompozHost		Ref	()	REACHABLE
@@ -5461,6 +5516,7 @@ param	shape	shape	Arc<dyn Shape>	rust	Arc::new(RectangleShape)	0
 param	clip	clip	Option<bool>	rust	None	0
 param	ambient_color	ambientColor	Color	rust	DefaultShadowColor	0
 param	spot_color	spotColor	Color	rust	DefaultShadowColor	0
+field	shadow	shadow	window::application	WindowProperties	Option<ShapeShadow>
 item	shadowElevation	shadow_elevation	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
 field	shadowElevation	shadow_elevation	draw::graphics_layer	GraphicsLayerProperties	f32
 item	shadowElevation	shadow_elevation	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
@@ -5523,6 +5579,7 @@ param	area	area	Option<&dyn ShownArea>	none		0
 param	layout	layout	IntSize	none		0
 item	sideEffect	side_effect	Method	modifier::node	NodeCx		Ref	()	
 param	effect	effect	impl FnOnce() + 'static	none		0	FnOnce	0	()		0	0
+item	sides	sides	Method	window::chrome	ResizeEdge		Value	(bool, bool, bool, bool)	REACHABLE
 item	singleInstanceClaim	single_instance_claim	Function	single_instance			None	Option<SingleInstanceClaim>	REACHABLE
 field	singleLine	single_line	platform	ImeOptions	bool
 item	size	size	Method	draw	DrawScope		Ref	Size	REACHABLE
@@ -6029,6 +6086,9 @@ item	widthPixels	width_pixels	Method	configuration	DisplayMetrics		Ref	i32	REACH
 field	widthPx	width_px	configuration	WindowFacts	i32
 item	window	window	Method	window::application	FrameWindowScope		Ref	KompozWindow	REACHABLE
 item	window	window	Method	window::application	SingleWindowApplicationScope		Ref	KompozWindow	REACHABLE
+item	windowAction	window_action	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
+param	action	action	crate::window::WindowAction	none		0
+param	at	at	Offset	none		0
 item	windowColorMode	window_color_mode	Method	activity_window	Modifier		Value	Modifier	NAMED|REACHABLE
 param	color_mode	colorMode	i32	none		0
 item	windowHeight	window_height	Method	media_query	UiMediaScope		Ref	Dp	REACHABLE
@@ -6037,6 +6097,8 @@ field	windowPosture	window_posture	media_query	MediaInfo	Posture
 item	windowPosture	window_posture	Method	media_query	UiMediaScope		Ref	Posture	REACHABLE
 item	windowRegistry	window_registry	Method	host	KompozHost		Ref	&WindowRegistry	REACHABLE
 item	windowRoot	window_root	Method	window	LayoutNode		Value	Rc<LayoutNode>	REACHABLE
+item	windowShadowInsets	window_shadow_insets	Function	window::chrome			None	(Dp, Dp, Dp, Dp)	REACHABLE
+param	shadow	shadow	&ShapeShadow	none		0
 item	windowState	window_state	Method	window::fullscreen	WindowFullscreen		Ref	WindowState	REACHABLE
 item	windowToLocal	window_to_local	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
 param	relative_to_window	relativeToWindow	Offset	none		0
@@ -6605,6 +6667,7 @@ copy	PointerPrecision
 copy	PointerType
 copy	PopupProperties
 copy	ProcessResult
+copy	ResizeEdge
 copy	Role
 copy	RotaryScrollEvent
 copy	ScrollPosition
@@ -6628,9 +6691,13 @@ copy	VerticalAlignmentLine
 copy	ViewConfiguration
 copy	ViewingDistance
 copy	WheelScrollAmount
+copy	WindowAction
 copy	WindowBehavior
+copy	WindowButton
 copy	WindowFacts
+copy	WindowHitArea
 copy	WindowId
+copy	WindowInputShape
 copy	WindowManagerLayoutParams
 copy	WindowPlacement
 copy	WindowPopup
@@ -6998,6 +7065,7 @@ package	PredictiveBackHandler
 package	PreviewParameterProvider
 package	ProcessResult
 package	ProgressBarRangeInfo
+package	RESIZER_THICKNESS
 package	RadioButtonItem
 package	RecomposeHighlighterNode
 package	RecordedFrame
@@ -7005,6 +7073,7 @@ package	RectRulers
 package	RegistrationHandle
 package	RelativeLayoutBounds
 package	RenderVectorGroup
+package	ResizeEdge
 package	Resources
 package	Role
 package	RootGroupName
@@ -7102,13 +7171,17 @@ package	VerticalRuler
 package	ViewConfiguration
 package	WheelScrollAmount
 package	Window
+package	WindowAction
 package	WindowBehavior
+package	WindowButton
 package	WindowContent
 package	WindowControlNode
 package	WindowFacts
 package	WindowFullscreen
+package	WindowHitArea
 package	WindowId
 package	WindowInfo
+package	WindowInputShape
 package	WindowInsetsAnimation
 package	WindowInsetsRulers
 package	WindowKeyHandlers
@@ -7327,6 +7400,7 @@ package	currentSystemDensity
 package	currentSystemTheme
 package	currentValueOf
 package	cursor
+package	cursorName
 package	cursorRect
 package	customActions
 package	cutText
@@ -7703,6 +7777,7 @@ package	isTertiaryPressed
 package	isTransparent
 package	isTraversalGroup
 package	isVisible
+package	isWhole
 package	isWindowFocused
 package	itemAt
 package	itemCount
@@ -8057,6 +8132,7 @@ package	recordNode
 package	recordSized
 package	recordWith
 package	rectOutline
+package	rects
 package	registerOnLayoutRectChanged
 package	relaidOutCount
 package	relativeTimeSpanString
@@ -8346,6 +8422,7 @@ package	setViewportSize
 package	setWake
 package	setWallpaperTonalPalette
 package	setWindowFocused
+package	setWindowHitArea
 package	setWindowKeyHandlers
 package	setWindowOffset
 package	setWindowPositionOnScreen
@@ -8372,6 +8449,7 @@ package	showTextSubstitution
 package	showTextToolbar
 package	shownRoom
 package	sideEffect
+package	sides
 package	singleInstanceClaim
 package	size
 package	skew
@@ -8527,15 +8605,18 @@ package	wideColorGamut
 package	width
 package	widthPixels
 package	window
+package	windowAction
 package	windowColorMode
 package	windowFocused
 package	windowHeight
+package	windowHitArea
 package	windowKeyHandlers
 package	windowOffset
 package	windowPositionOnScreen
 package	windowPosture
 package	windowRegistry
 package	windowRoot
+package	windowShadowInsets
 package	windowState
 package	windowToLocal
 package	windowTransform
@@ -8802,6 +8883,7 @@ outside	PopupPositionProviderAtPosition	window
 outside	PopupProperties	window
 outside	ProcessResult	input
 outside	ProgressBarRangeInfo	semantics
+outside	RESIZER_THICKNESS	window::chrome
 outside	RecordedFrame	display_list
 outside	RectRulers	layout
 outside	RegistrationHandle	spatial
@@ -8881,12 +8963,15 @@ outside	VerticalRuler	layout
 outside	ViewConfiguration	platform
 outside	ViewingDistance	media_query
 outside	WheelScrollAmount	platform
+outside	WindowAction	window::chrome
 outside	WindowBehavior	window
 outside	WindowContent	window::application
 outside	WindowControlNode	activity_window
 outside	WindowFacts	configuration
+outside	WindowHitArea	window::chrome
 outside	WindowId	window::application
 outside	WindowInfo	platform
+outside	WindowInputShape	window::chrome
 outside	WindowInsetsAnimation	layout
 outside	WindowInsetsRulers	layout
 outside	WindowKeyHandlers	host
@@ -9000,6 +9085,7 @@ outside	visible_parts	platform
 outside	wallpaper_tonal_palette	platform
 outside	when_app_resumes	permissions
 outside	when_node_released	input
+outside	window_shadow_insets	window::chrome
 outside	window_transform	platform_text_layout
 module	AbsoluteAlignment	alignment
 module	Alignment	alignment
@@ -9125,6 +9211,7 @@ module	PopupPositionProvider	window
 module	Posture	media_query
 module	PrecomposedSlotHandle	layout
 module	PredictiveBackHandler	back
+module	ResizeEdge	window::chrome
 module	Resources	configuration
 module	Role	semantics
 module	SecondInstance	single_instance
@@ -9149,6 +9236,7 @@ module	TransformOrigin	layout
 module	UserDirectory	user_dirs
 module	VectorPainter	draw::painter
 module	VerticalAlignment	alignment
+module	WindowButton	window::chrome
 module	WindowFullscreen	window::fullscreen
 module	WindowManagerLayoutParams	activity_window
 module	WindowPlacement	window::application

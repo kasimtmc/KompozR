@@ -315,26 +315,6 @@ const _: () = {
 };
 
 const _: () = {
-    use crate::platform::PointerIcon;
-    impl ::kompoz_runtime::kt::KtToString for PointerIcon {
-        fn kt_write(&self, out: &mut String) {
-            out.push_str(match self {
-                Self::Default => "Default",
-                Self::Hand => "Hand",
-                Self::Text => "Text",
-                Self::Crosshair => "Crosshair",
-                Self::Move => "Move",
-                Self::ResizeHorizontal => "ResizeHorizontal",
-                Self::ResizeVertical => "ResizeVertical",
-                Self::NotAllowed => "NotAllowed",
-                Self::Wait => "Wait",
-                Self::Handwriting => "Handwriting",
-            });
-        }
-    }
-};
-
-const _: () = {
     use crate::platform::HapticFeedbackType;
     impl ::kompoz_runtime::kt::KtToString for HapticFeedbackType {
         fn kt_write(&self, out: &mut String) {
@@ -542,6 +522,37 @@ const _: () = {
                 Self::Floating => "Floating",
                 Self::Maximized => "Maximized",
                 Self::Fullscreen => "Fullscreen",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window::chrome::ResizeEdge;
+    impl ::kompoz_runtime::kt::KtToString for ResizeEdge {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Top => "Top",
+                Self::Bottom => "Bottom",
+                Self::Left => "Left",
+                Self::Right => "Right",
+                Self::TopLeft => "TopLeft",
+                Self::TopRight => "TopRight",
+                Self::BottomLeft => "BottomLeft",
+                Self::BottomRight => "BottomRight",
+            });
+        }
+    }
+};
+
+const _: () = {
+    use crate::window::chrome::WindowButton;
+    impl ::kompoz_runtime::kt::KtToString for WindowButton {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Minimize => "Minimize",
+                Self::Maximize => "Maximize",
+                Self::Close => "Close",
             });
         }
     }

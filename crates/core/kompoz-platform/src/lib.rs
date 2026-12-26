@@ -114,8 +114,8 @@ pub use app::{
     App, AppConfig, AppContent, AppCore, AppWindows, CaptionPart, DISPLAY_PLATFORMS, DisplayPlatform, Event, GpuApi,
     GpuBackend, GpuFallback, GpuPriority, MakeWindow, MenuBarShown, Metrics, MouseButton, Next, PIP_MAX_ACTIONS,
     PipBackend, PipChange, PipControls, PipFrame, PipOverlay, PipOverlayAction, PipRequest, PipWindow, PipWindowFrame,
-    Platform, PresentThread, ResizeEdge, TitleBar, TitleBarColors, TitleBarStyle, TrayImage, TrayMenuItem,
-    WindowAction, WindowActions, WindowButton, WindowFrame, WindowSpec, active_gpu, active_gpu_name, application,
-    button_action, button_icon, caption_button_colors, caption_button_icon, caption_part, set_pip_backend,
-    single_window_application,
+    Platform, PresentThread, ResizeEdge, ShapedWindowFrame, TitleBar, TitleBarColors, TitleBarStyle, TrayImage,
+    TrayMenuItem, WindowAction, WindowActions, WindowButton, WindowChrome, WindowFrame, WindowSpec, active_gpu,
+    active_gpu_name, application, button_action, button_icon, caption_button_colors, caption_button_icon, caption_part,
+    resizer_handles, set_pip_backend, single_window_application,
 };

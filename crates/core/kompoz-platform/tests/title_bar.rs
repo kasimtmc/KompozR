@@ -13,8 +13,9 @@ use kompoz_foundation::prelude::*;
 use kompoz_graphics::material_color::palettes::{DynamicTonalPalette, palette_tone};
 use kompoz_graphics::*;
 use kompoz_platform::{
-    CaptionPart, TitleBar, TitleBarColors, TitleBarStyle, WindowAction, WindowActions, WindowButton, WindowFrame,
-    button_action, button_icon, caption_button_colors, caption_button_icon, caption_part,
+    CaptionPart, ShapedWindowFrame, TitleBar, TitleBarColors, TitleBarStyle, WindowAction, WindowActions, WindowButton,
+    WindowChrome, WindowFrame, button_action, button_icon, caption_button_colors, caption_button_icon, caption_part,
+    resizer_handles,
 };
 use kompoz_runtime::*;
 use kompoz_test::*;
@@ -22,6 +23,7 @@ use kompoz_ui::Modifier;
 use kompoz_ui::input::PointerButton;
 use kompoz_ui::semantics::Role;
 use kompoz_ui::strings::Strings;
+use kompoz_ui::window::{ResizeEdge, WindowHitArea};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -173,14 +175,15 @@ fn the_buttons_and_gestures_ask_the_window() {
     rule.main_clock().advance_time_by(500);
     rule.wait_for_idle();
     assert!(taken(&acts).is_empty());
-    // A double click (the mouse's, a finger's): maximized, or restored.
+    // A double click (the mouse's, a finger's): what the platform's settings say (stage 20: the core resolves
+    // `CaptionDoubleClick`, maximizing or restoring by default).
     rule.on_root().perform_mouse_input(|m| m.double_click_with(Offset::new(150.0, 20.0), PointerButton::Primary));
     rule.wait_for_idle();
-    assert_eq!(taken(&acts), [(WindowAction::ToggleMaximize, Offset::Zero)]);
+    assert_eq!(taken(&acts), [(WindowAction::CaptionDoubleClick, Offset::Zero)]);
     rule.main_clock().advance_time_by(500);
     rule.on_root().perform_touch_input(|t| t.double_click_with(Offset::new(120.0, 30.0), 100));
     rule.wait_for_idle();
-    assert_eq!(taken(&acts), [(WindowAction::ToggleMaximize, Offset::Zero)]);
+    assert_eq!(taken(&acts), [(WindowAction::CaptionDoubleClick, Offset::Zero)]);
     rule.main_clock().advance_time_by(500);
     // A drag (the mouse's, a finger's): moved, from where it passed the slop.
     rule.on_root().perform_mouse_input(|m| {
@@ -398,6 +401,93 @@ fn the_colors_are_the_systems() {
     check(seeded_light, seeded_light.on_surface_variant);
 }
 
+/// A platform recording the window actions it is asked and the chrome's parts as they are told.
+#[derive(Default)]
+struct ChromePlatform {
+    actions: RefCell<Vec<(WindowAction, Offset)>>,
+    areas: RefCell<std::collections::BTreeMap<u64, (WindowHitArea, Rect)>>,
+}
+
+impl kompoz_ui::platform::PlatformCallbacks for ChromePlatform {
+    fn window_action(&self, action: WindowAction, at: Offset) {
+        self.actions.borrow_mut().push((action, at));
+    }
+    fn set_window_hit_area(&self, owner: u64, area: Option<(WindowHitArea, Rect)>) {
+        match area {
+            Some(a) => self.areas.borrow_mut().insert(owner, a),
+            None => self.areas.borrow_mut().remove(&owner),
+        };
+    }
+}
+
+impl ChromePlatform {
+    fn edge(&self, e: ResizeEdge) -> Rect {
+        self.areas.borrow().values().find(|(a, _)| *a == WindowHitArea::Resize(e)).map(|(_, r)| *r).unwrap()
+    }
+}
+
+fn handle(h: &[[i32; 4]; 8], e: ResizeEdge) -> [i32; 4] {
+    h[ResizeEdge::ALL.iter().position(|&x| x == e).unwrap()]
+}
+
+/// (stage 20) The band that resizes an undecorated window: 8 dp inside its edges (Compose Desktop's
+/// `UndecoratedWindowResizer`), as far out into the room for its shadow, its corners squares; at the window's
+/// density; its handles told to the platform; a press on one resizing the window from its edge; gone while the
+/// window isn't resizable.
+fn an_undecorated_windows_band_resizes_it() {
+    // (The handles' rectangles, px: a 400 by 300 drawable, no room, 8 px.)
+    let h = resizer_handles(400, 300, [0; 4], 8);
+    assert_eq!(handle(&h, ResizeEdge::Top), [8, 0, 384, 8]);
+    assert_eq!(handle(&h, ResizeEdge::BottomRight), [392, 292, 8, 8]);
+    // (with 16 px of room around: the band reaches 8 px out, 8 px in)
+    let h = resizer_handles(432, 332, [16; 4], 8);
+    assert_eq!(handle(&h, ResizeEdge::Left), [8, 24, 16, 284]);
+    assert_eq!(handle(&h, ResizeEdge::TopLeft), [8, 8, 16, 16]);
+    let chrome = mutable_state_of(WindowChrome::default());
+    let acts = Acts::default();
+    let log = acts.clone();
+    let act: WindowActions = Rc::new(move |action, at| log.borrow_mut().push((action, at)));
+    let shown = chrome.clone();
+    let content: Rc<dyn Content> = Rc::new(kompozable_lambda!(|| {
+        Box(modifier = Modifier.fill_max_size().test_tag("content"));
+    }));
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        ShapedWindowFrame(shown.get(), None, "Sayaç".to_string(), act.clone(), None, None, content.clone());
+    }));
+    let p = Rc::new(ChromePlatform::default());
+    rule.host().set_callbacks(p.clone());
+    rule.wait_for_idle();
+    assert!(p.areas.borrow().is_empty());
+    // Resizable: 8 dp at density 1 (the rule's window is 400 by 800).
+    chrome.set(WindowChrome { resizer: true, ..WindowChrome::default() });
+    rule.wait_for_idle();
+    assert_eq!(p.areas.borrow().len(), 8);
+    assert_eq!(p.edge(ResizeEdge::Left), rect(0.0, 8.0, 8.0, 784.0));
+    assert_eq!(p.edge(ResizeEdge::BottomRight), rect(392.0, 792.0, 8.0, 8.0));
+    // A press on the left one: resized from the left.
+    rule.on_root().perform_mouse_input(|m| {
+        m.move_to(Offset::new(4.0, 400.0));
+        m.press_button(PointerButton::Primary);
+        m.release_button(PointerButton::Primary);
+    });
+    rule.wait_for_idle();
+    let asked = p.actions.borrow().clone();
+    assert_eq!(asked, [(WindowAction::Resize(ResizeEdge::Left), Offset::Zero)]);
+    // At density 2: 16 px; with 24 px of room for a shadow around the window: reaching 16 px into it.
+    rule.host().set_density(Density::new(2.0, 1.0));
+    chrome.set(WindowChrome { resizer: true, margin: [24; 4], ..WindowChrome::default() });
+    rule.wait_for_idle();
+    assert_eq!(p.edge(ResizeEdge::Top), rect(40.0, 8.0, 320.0, 32.0));
+    assert_eq!(p.edge(ResizeEdge::TopLeft), rect(8.0, 8.0, 32.0, 32.0));
+    // (the content inside the room, px)
+    assert_eq!(bounds(rule.on_node_with_tag("content")), rect(24.0, 24.0, 352.0, 752.0));
+    // Not resizable any more (maximized, say): no band.
+    rule.host().set_density(Density::new(1.0, 1.0));
+    chrome.set(WindowChrome::default());
+    rule.wait_for_idle();
+    assert!(p.areas.borrow().is_empty());
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let tests: &[(&str, fn())] = &[
@@ -409,6 +499,7 @@ fn main() {
         ("the_colors_are_the_systems", the_colors_are_the_systems),
         ("windows_style_is_windows_caption", windows_style_is_windows_caption),
         ("windows_buttons_fill_under_the_pointer", windows_buttons_fill_under_the_pointer),
+        ("an_undecorated_windows_band_resizes_it", an_undecorated_windows_band_resizes_it),
     ];
     kompoz_test_runner::run(tests);
 }

@@ -79,6 +79,38 @@ pub fn cursor(icon: PointerIcon) -> Retained<NSCursor> {
         PointerIcon::ResizeHorizontal => NSCursor::resizeLeftRightCursor(),
         PointerIcon::ResizeVertical => NSCursor::resizeUpDownCursor(),
         PointerIcon::NotAllowed => NSCursor::operationNotAllowedCursor(),
+        PointerIcon::Resize(edge) => resize_cursor(edge),
+    }
+}
+
+/// (stage 20) The cursor for resizing a window's frame from `edge`: macOS 15's frame resize cursor for that position
+/// (outward and inward), else the older side cursors (a corner: the crosshair AppKit had for it before).
+#[allow(deprecated)]
+fn resize_cursor(edge: kompoz_ui::window::ResizeEdge) -> Retained<NSCursor> {
+    use kompoz_ui::window::ResizeEdge as E;
+    use objc2_app_kit::{NSCursorFrameResizeDirections, NSCursorFrameResizePosition as P};
+    let position = match edge {
+        E::Top => P::Top,
+        E::Bottom => P::Bottom,
+        E::Left => P::Left,
+        E::Right => P::Right,
+        E::TopLeft => P::TopLeft,
+        E::TopRight => P::TopRight,
+        E::BottomLeft => P::BottomLeft,
+        E::BottomRight => P::BottomRight,
+    };
+    // (macOS 15's frame resize cursors; before it, the side's cursors and a crosshair at the corners)
+    // SAFETY: `respondsToSelector:` asked of the NSCursor class, a selector and a BOOL.
+    let modern: bool = unsafe {
+        objc2::msg_send![objc2::class!(NSCursor), respondsToSelector: objc2::sel!(frameResizeCursorFromPosition:inDirections:)]
+    };
+    if modern {
+        return NSCursor::frameResizeCursorFromPosition_inDirections(position, NSCursorFrameResizeDirections::All);
+    }
+    match edge {
+        E::Left | E::Right => NSCursor::resizeLeftRightCursor(),
+        E::Top | E::Bottom => NSCursor::resizeUpDownCursor(),
+        _ => NSCursor::crosshairCursor(),
     }
 }
 

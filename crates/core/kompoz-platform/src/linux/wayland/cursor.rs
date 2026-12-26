@@ -22,6 +22,7 @@ pub(super) fn shape_of(icon: PointerIcon) -> WpCursorShapeDeviceV1Shape {
         PointerIcon::ResizeVertical => Shape::NS_RESIZE,
         PointerIcon::NotAllowed => Shape::NOT_ALLOWED,
         PointerIcon::Wait => Shape::WAIT,
+        PointerIcon::Resize(edge) => resize_shape(super::window::xdg_resize_edge(edge)),
     }
 }
 
@@ -38,6 +39,7 @@ pub(super) fn theme_names(icon: PointerIcon) -> &'static [&'static str] {
         PointerIcon::ResizeVertical => &["ns-resize", "sb_v_double_arrow", "v_double_arrow"],
         PointerIcon::NotAllowed => &["not-allowed", "crossed_circle", "forbidden"],
         PointerIcon::Wait => &["wait", "watch"],
+        PointerIcon::Resize(edge) => resize_theme_names(super::window::xdg_resize_edge(edge)),
     }
 }
 
@@ -240,11 +242,17 @@ mod tests {
             PointerIcon::ResizeVertical,
             PointerIcon::NotAllowed,
             PointerIcon::Wait,
+            PointerIcon::Resize(kompoz_ui::window::ResizeEdge::TopLeft),
         ] {
             assert!(!theme_names(icon).is_empty());
             assert_ne!(shape_of(icon), WpCursorShapeDeviceV1Shape(0));
         }
         assert_eq!(shape_of(PointerIcon::Hand), WpCursorShapeDeviceV1Shape::POINTER);
         assert_eq!(theme_names(PointerIcon::Text)[0], "text");
+        use kompoz_ui::window::ResizeEdge;
+        for edge in ResizeEdge::ALL {
+            assert_eq!(theme_names(PointerIcon::Resize(edge))[0], edge.cursor_name());
+        }
+        assert_eq!(shape_of(PointerIcon::Resize(ResizeEdge::Left)), WpCursorShapeDeviceV1Shape::W_RESIZE);
     }
 }

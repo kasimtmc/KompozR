@@ -36,6 +36,10 @@
 //!   (In-process: asking from another process through ApplicationServices' AXUIElement needs the Accessibility
 //!   permission, which CI's runners may not give.)
 //!
+//! - (stage 20) undecorated transparent windows with rounded corners (14 dp), one with a shadow and one without:
+//!   macOS's own shadow on the first alone (`hasShadow`, read on the main thread from inside the app), no room for a
+//!   shadow round either (its frame the window's size), KompozR drawing none (outside its rounded corner clear).
+//!
 //! Each run: the app ended as its script says (the last as its reader asks), a renderer on Metal for each window,
 //! nothing wrong logged.
 
@@ -163,6 +167,63 @@ mod on_macos {
                 Box(modifier = Modifier.padding_sides(top = 40.dp()).size(60.dp()).background(Color::Red));
             },
         );
+    }
+
+    /// (stage 20) Two undecorated transparent windows rounded by 14 dp (blue): "Gölgeli" with a shadow, "Gölgesiz"
+    /// without one; over the main window (white).
+    #[kompozable]
+    pub fn Shaped() {
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        for (title, shadow) in [("Gölgeli", true), ("Gölgesiz", false)] {
+            let shadow = shadow.then(|| {
+                ShapeShadow::new(12.dp(), 0.dp(), DpOffset::Zero, Color::Black, None, 0.6, BlendMode::SrcOver)
+            });
+            Window(
+                on_close_request = || {},
+                title = title.to_string(),
+                transparent = true,
+                undecorated = true,
+                corner_radius = 14.dp(),
+                shadow = shadow,
+                state = remember_window_state(size = DpSize(200.dp(), 150.dp())),
+                content = |_: &FrameWindowScope| {
+                    Box(modifier = Modifier.fill_max_size().background(Color::Blue));
+                },
+            );
+        }
+    }
+
+    /// (stage 20) The shaped windows read on the main thread once they are shown: each one's `hasShadow` and frame
+    /// size, logged (`kompoz-test: shaped <title> <shadow> <width>x<height>`).
+    pub fn read_the_shapes() {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let seen = ax::on_main(|mtm| {
+            let windows = objc2_app_kit::NSApplication::sharedApplication(mtm).windows();
+            windows
+                .iter()
+                .map(|w| {
+                    let size = w.frame().size;
+                    format!("kompoz-test: shaped {} {} {}x{}", w.title(), w.hasShadow(), size.width, size.height)
+                })
+                .collect::<Vec<_>>()
+        });
+        for line in seen {
+            eprintln!("{line}");
+        }
+    }
+
+    pub fn undecorated_windows_with_rounded_corners() {
+        let dir = dir("shaped");
+        let script = "wait 40;@Gölgeli: shot shaped.png;sleep 4000;quit";
+        let log = run_app("shaped", &dir, script);
+        println!("{log}");
+        check_log(&log, 3);
+        assert!(log.contains("kompoz-test: shaped Gölgeli true 200x150"), "macOS's shadow, no room for it:\n{log}");
+        assert!(log.contains("kompoz-test: shaped Gölgesiz false 200x150"), "no shadow:\n{log}");
+        let shaped = shot(&dir, "shaped.png");
+        assert_eq!((shaped.width, shaped.height), (200, 150), "the window alone, no room round it");
+        assert_eq!(pixel(&shaped, 1, 1)[3], 0, "outside its rounded corner: clear (no shadow of KompozR's)");
+        assert_eq!(pixel(&shaped, 100, 75), [0, 0, 255, 255], "its content");
     }
 
     /// The app `which` run with `script` in `dir`: what it logged. Fails if it doesn't end well within two minutes.
@@ -1717,6 +1778,10 @@ fn main() -> std::process::ExitCode {
                 std::thread::spawn(on_macos::use_the_panel);
                 App::new("Panelli").size(300.dp(), 200.dp()).run(on_macos::TrayPanel)
             }
+            Some("shaped") => {
+                std::thread::spawn(on_macos::read_the_shapes);
+                app.run(on_macos::Shaped)
+            }
             Some("bundled") => App::new("KompozBildirim").size(360.dp(), 480.dp()).run(on_macos::TrayIcons),
             _ => app.run(on_macos::Extras),
         };
@@ -1725,7 +1790,7 @@ fn main() -> std::process::ExitCode {
         println!("skipped: KOMPOZ_DISPLAY_TESTS=1 runs it");
         return std::process::ExitCode::SUCCESS;
     }
-    let tests: [(&str, fn()); 8] = [
+    let tests: [(&str, fn()); 9] = [
         ("the_counter_in_a_window", on_macos::the_counter_in_a_window),
         ("several_windows", on_macos::several_windows),
         (
@@ -1737,6 +1802,7 @@ fn main() -> std::process::ExitCode {
         ("tray_icons_in_the_status_bar", on_macos::tray_icons_in_the_status_bar),
         ("a_tray_panel_at_its_status_item", on_macos::a_tray_panel_at_its_status_item),
         ("notifications_from_a_bundle", on_macos::notifications_from_a_bundle),
+        ("undecorated_windows_with_rounded_corners", on_macos::undecorated_windows_with_rounded_corners),
     ];
     let outcome = kompoz_test_runner::Runner::new().run(&tests);
     if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }

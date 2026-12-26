@@ -274,6 +274,37 @@ impl Display {
         true
     }
 
+    /// (stage 20) `window`'s input: the rectangles `rects` alone (`x, y, width, height`: the pointer elsewhere goes
+    /// to what is under the window), or (none) all of it again. Whether it could be set.
+    pub fn set_input_shape(&self, window: Window, rects: Option<&[(i32, i32, u32, u32)]>) -> bool {
+        let Some(shape) = self.x.shape.as_ref().filter(|_| self.has_shapes()) else { return false };
+        match rects {
+            Some(rects) => {
+                let mut list: Vec<XRectangle> = rects
+                    .iter()
+                    .map(|&(x, y, w, h)| XRectangle { x: x as i16, y: y as i16, width: w as u16, height: h as u16 })
+                    .collect();
+                // SAFETY: the display is open; the rectangles are a valid array of `len` of them.
+                unsafe {
+                    (shape.combine_rectangles)(
+                        self.raw,
+                        window,
+                        SHAPE_INPUT,
+                        0,
+                        0,
+                        list.as_mut_ptr(),
+                        list.len() as c_int,
+                        SHAPE_SET,
+                        UNSORTED,
+                    )
+                };
+            }
+            // SAFETY: the display is open; no mask: the default input (all of the window).
+            None => unsafe { (shape.combine_mask)(self.raw, window, SHAPE_INPUT, 0, 0, 0, SHAPE_SET) },
+        }
+        true
+    }
+
     pub fn destroy_window(&self, window: Window) {
         // SAFETY: the display is open (a window not there is an X error, ignored).
         unsafe { (self.x.x.destroy_window)(self.raw, window) };

@@ -845,6 +845,9 @@ kompoz-foundation/layout_modifiers kompozable VerticalLeaf rrr crates/core/kompo
 * lambdas VerticalPager 15/14:page_content:F1 crates/core/kompoz-foundation/src/pager/pager.rs
 * super VerticalScrollableClipShape - Shape
 * kompozable VerticalScrollbar rdddd crates/core/kompoz-foundation/src/scrollbar.rs
+* super WindowChromeElement - ModifierNodeElement
+* super WindowChromeNode - GlobalPositionAwareModifierNode
+* super WindowChromeNode - ModifierNode
 * method WindowDraggableArea dd crates/core/kompoz-foundation/src/window.rs FrameWindowScope as WindowDraggableAreaScope
 * method-lambdas WindowDraggableArea 2/1:content:F0 crates/core/kompoz-foundation/src/window.rs FrameWindowScope as WindowDraggableAreaScope
 * fn WindowInsets dddd crates/core/kompoz-foundation/src/layout/window_insets.rs

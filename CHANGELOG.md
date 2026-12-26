@@ -5,6 +5,42 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### An undecorated window's own frame: its resize band, its title bar as the system's, rounded corners and a shadow (stage 20)
+
+- An undecorated `resizable` window is resized from its edges on every desktop: KompozR's band 8 dp inside them
+  (`RESIZER_THICKNESS`, Compose Desktop's `UndecoratedWindowResizer`), there while the window floats, with the
+  system's resize cursor for each side and corner (`PointerIcon::Resize(ResizeEdge)`: cursor-shape-v1 and the
+  theme's names on Wayland, the cursor font on X11, `IDC_SIZE*` on Windows, AppKit's frame resize cursors on macOS)
+  and the window manager doing the resizing. Before, X11 had no band at all, Wayland showed KompozR's decoration
+  edges (a rectangular shadow round a transparent window too: "ears" outside rounded corners) and Windows' band let
+  the pointer through a transparent window where it drew nothing. `Modifier.windowResizeHandle(edge)` (KompozR's own)
+  makes any layout such a handle.
+- `WindowDraggableArea` is a whole title bar: a double click is the title bar's (`WindowAction::CaptionDoubleClick`,
+  resolved by `Platform::caption_double_click`: KDE's `kwinrc` `[Windows] TitlebarDoubleClickCommand`, GNOME's
+  `action-double-click-titlebar`, macOS's `AppleActionOnDoubleClick`; maximize or restore where nothing says), the
+  secondary button's press the window manager's menu there. KompozR's own title bar's double click follows the
+  desktop the same way.
+- `Modifier.windowCaptionButton(button)` (KompozR's own) tells Windows a button of the app's own title bar is its
+  minimize, maximize or close button (`HTMINBUTTON`, `HTMAXBUTTON`: Windows 11's snap layouts, `HTCLOSE`), its hover,
+  press and click still the app's; the window's own chrome is answered first in `WM_NCHITTEST`
+  (`Platform::set_window_hit_areas`, `PlatformCallbacks::set_window_hit_area`, `WindowHitArea`).
+- `Window(cornerRadius, shadow)` (KompozR's own) on a transparent undecorated window: its corners rounded, a shadow
+  (Compose's `Shadow`) drawn by KompozR in room kept round the window (`Metrics::shadow_margin`,
+  `window_shadow_insets`), the window's geometry told without it (Wayland's `set_window_geometry`, X11's
+  `_GTK_FRAME_EXTENTS`; on Windows the room lets the pointer through) and its input the rounded window and the band
+  reaching 8 dp into the shadow (`WindowInputShape`: Wayland's input region, X11's input shape, Windows' hit test);
+  none of it maximized or full screen. macOS's own shadow is turned on or off by `shadow`; an opaque undecorated
+  window on Windows 11 gets the system's rounded corners from `cornerRadius`. The frame is
+  `ShapedWindowFrame(WindowChrome, …)` (`resizer_handles` places the band).
+- `ResizeEdge`, `WindowButton` and `WindowAction` are kompoz-ui's (`kompoz_ui::window`), re-exported by
+  kompoz-platform as before; `PointerIcon` has no Kotlin `toString` table any more (a variant carries data).
+- Tests: the band's handles at two densities and in the shadow's room, a press resizing from its edge;
+  `WindowDraggableArea`'s double click, right click and drag and the caption buttons' areas with a platform of the
+  test's; Windows' hit test of the chrome's areas and the shadow's room; the input shape's rectangles; the desktop's
+  double click settings; on KDE Plasma's kwin the rounded window's shadow read back from what the compositor shows
+  (no rectangular corner of it, none without a shadow), its input region and geometry; the guide's custom title bar
+  in Kotlin and in Rust.
+
 ### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 
 - Windows: a transparent window's clicks go through where it draws nothing by the drawings' shapes, no longer by

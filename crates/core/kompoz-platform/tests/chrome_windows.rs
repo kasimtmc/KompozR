@@ -12,6 +12,12 @@
 //! - `KOMPOZ_DECORATIONS=kompoz`: KompozR's title bar in Windows' style over the main window and a `Window` (the
 //!   system's colors), the menu bar drawn below it, its Close button the `Window`'s close request.
 //!
+//! - (stage 20, Windows only) an undecorated transparent window's own frame (rounded corners, a shadow of
+//!   KompozR's, its own title bar's Maximize marked `Modifier.window_caption_button`): Windows' hit test of the real
+//!   window (WM_NCHITTEST) answers its resize band inside the window's edges and reaching into the shadow's room,
+//!   HTMAXBUTTON over its Maximize (the snap layouts), the client area inside; the real mouse beyond the band, on the
+//!   shadow, passes to the window behind it; the window's position and size its own, the room round them.
+//!
 //! What only a real Windows shows (the CI's windows job runs this test there too): DWM's composition of the
 //! transparent window over the desktop, the snap layouts' flyout over Maximize, Mica and the dark caption.
 
@@ -80,6 +86,38 @@ mod on_windows {
         );
     }
 
+    /// (stage 20) An undecorated transparent resizable window, "Gölgeli", at 420, 40 dp (its geometry: the room for
+    /// its shadow, 12 dp, round it), 200 by 150, its corners rounded by 14 dp, blue; its own title bar 40 dp high, its
+    /// Maximize the 40 dp at the right end of it.
+    #[kompozable]
+    pub fn Shaped() {
+        Box(modifier = Modifier.fill_max_size().background(Color::White));
+        Window(
+            on_close_request = || {},
+            title = "Gölgeli".to_string(),
+            transparent = true,
+            undecorated = true,
+            corner_radius = 14.dp(),
+            shadow =
+                Some(ShapeShadow::new(12.dp(), 0.dp(), DpOffset::Zero, Color::Black, None, 0.6, BlendMode::SrcOver)),
+            state = remember_window_state(
+                position = WindowPosition::Absolute { x: 420.dp(), y: 40.dp() },
+                size = DpSize(200.dp(), 150.dp()),
+            ),
+            content = |_: &FrameWindowScope| {
+                Box(
+                    modifier = Modifier.fill_max_size().background(Color::Blue),
+                    content = || {
+                        Box(modifier = Modifier
+                            .offset(160.dp(), 0.dp())
+                            .size(40.dp())
+                            .window_caption_button(kompoz_ui::window::WindowButton::Maximize));
+                    },
+                );
+            },
+        );
+    }
+
     /// The app run with `script` in `dir` and the environment `env`: what it logged.
     fn run_app(dir: &Path, script: &str, env: &[(&str, &str)]) -> String {
         finish(start_app(dir, script, env))
@@ -90,7 +128,7 @@ mod on_windows {
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .current_dir(dir)
-            .env(CHILD, "1")
+            .env(CHILD, env.iter().find(|(k, _)| *k == CHILD).map_or("1", |(_, v)| v))
             .env("KOMPOZ_SCALE", "1")
             .env("KOMPOZ_SCRIPT", script)
             .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
@@ -432,6 +470,72 @@ mod on_windows {
         assert_eq!(back, (window, back.1 & !through), "taken again over its square ({:#x})", back.1);
     }
 
+    /// (stage 20) The undecorated window's own frame as Windows hit-tests it (WM_NCHITTEST at screen points, sent
+    /// to the real window) and the real mouse on its shadow.
+    pub fn an_undecorated_windows_own_frame() {
+        use windows::Win32::Foundation::{LPARAM, POINT, RECT, WPARAM};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            FindWindowW, GetWindowRect, HTCLIENT, HTLEFT, HTMAXBUTTON, HTTOP, HTTOPLEFT, SendMessageW, WM_NCHITTEST,
+            WindowFromPoint,
+        };
+        if under_wine() {
+            println!("  (under wine: the window layered, Windows hit-tests its pixels itself)");
+            return;
+        }
+        let dir = dir_of("chrome-windows-shaped");
+        let child = start_app(&dir, "wait 40;sleep 8000;quit", &[(CHILD, "shaped")]);
+        let deadline = Instant::now() + Duration::from_secs(90);
+        // SAFETY: a lookup of a top-level window by its title.
+        let window = loop {
+            if let Ok(h) = unsafe { FindWindowW(None, windows_core::w!("Gölgeli")) }
+                && !h.is_invalid()
+            {
+                break h;
+            }
+            assert!(Instant::now() < deadline, "no window titled Gölgeli");
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        std::thread::sleep(Duration::from_secs(3));
+        // SAFETY: queries of the window.
+        let rect = unsafe {
+            let mut rect = RECT::default();
+            let _ = GetWindowRect(window, &mut rect);
+            rect
+        };
+        // (its geometry: 12 px of room for the shadow round it, at scale 1)
+        let (left, top) = (rect.left + 12, rect.top + 12);
+        // SAFETY: a message to the window, answered by its procedure (screen coordinates in its lParam).
+        let hit = |x: i32, y: i32| unsafe {
+            let l = ((y as u32 & 0xffff) << 16) | (x as u32 & 0xffff);
+            SendMessageW(window, WM_NCHITTEST, Some(WPARAM(0)), Some(LPARAM(l as isize))).0 as u32
+        };
+        let answers = [
+            hit(left + 3, top + 75),
+            hit(left - 4, top + 75),
+            hit(left + 100, top + 2),
+            hit(left + 2, top + 2),
+            hit(left + 180, top + 20),
+            hit(left + 100, top + 75),
+        ];
+        // The real mouse on the shadow beyond the band: the window behind it.
+        let shadow = (left - 11, top + 75);
+        mouse_to(shadow.0, shadow.1);
+        std::thread::sleep(Duration::from_millis(500));
+        // SAFETY: the window at a point.
+        let under = unsafe { WindowFromPoint(POINT { x: shadow.0, y: shadow.1 }) };
+        mouse_to(0, 0);
+        let log = finish(child);
+        println!("{log}");
+        assert_eq!((rect.right - rect.left, rect.bottom - rect.top), (224, 174), "the window and the room round it");
+        assert_eq!((left, top), (420, 40), "its position the window's own");
+        assert_eq!(
+            answers,
+            [HTLEFT, HTLEFT, HTTOP, HTTOPLEFT, HTMAXBUTTON, HTCLIENT],
+            "the band inside, the band in the shadow's room, the top, the corner, Maximize, the client area"
+        );
+        assert_ne!(under, window, "the shadow beyond the band lets the pointer through");
+    }
+
     pub fn kompozr_s_own_frame() {
         let dir = dir_of("chrome-windows-own");
         // (Menülü's Close: its title bar's last 46 dp of its 240.)
@@ -463,7 +567,10 @@ mod on_windows {
 #[cfg(windows)]
 fn main() -> std::process::ExitCode {
     use kompoz_graphics::UnitExt;
-    if std::env::var_os(on_windows::CHILD).is_some() {
+    if let Some(child) = std::env::var_os(on_windows::CHILD) {
+        if child == "shaped" {
+            return kompoz_platform::App::new("Gölge").size(360.dp(), 480.dp()).run(on_windows::Shaped);
+        }
         return kompoz_platform::App::new("Çerçeveler").size(360.dp(), 480.dp()).run(on_windows::Chrome);
     }
     if std::env::var_os("KOMPOZ_DISPLAY_TESTS").is_none_or(|v| v != "1") {
@@ -478,6 +585,7 @@ fn main() -> std::process::ExitCode {
             "a_click_where_the_transparent_window_draws_nothing_reaches_the_window_behind",
             on_windows::a_click_where_the_transparent_window_draws_nothing_reaches_the_window_behind,
         ),
+        ("an_undecorated_windows_own_frame", on_windows::an_undecorated_windows_own_frame),
     ];
     let outcome = kompoz_test_runner::Runner::new().run(tests);
     if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }

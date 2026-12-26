@@ -6,7 +6,10 @@
 //! window (a 32-bit visual) with an icon and a menu bar: its menu bar drawn and driven by the keyboard, or, with a
 //! global menu's registrar on the session bus, registered with it by the X window's id (the bar not drawn, its
 //! item's shortcut still the app's). (stage 19) And picture-in-picture: the window above the others, sticky, out of
-//! the taskbar, at 16:9. Run in a process of its own (this test run again).
+//! the taskbar, at 16:9. (stage 20) And an undecorated transparent window with rounded corners and a shadow of
+//! KompozR's: its X window the window and 12 px of room round it for the shadow (`_GTK_FRAME_EXTENTS` telling the
+//! window manager so, where there is one), the shadow drawn there following the rounded corners, nothing of the window
+//! outside them. Run in a process of its own (this test run again).
 
 #![allow(non_snake_case)]
 
@@ -33,6 +36,25 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 const CHILD: &str = "KOMPOZ_X11_WINDOWS_CHILD";
+
+/// (stage 20) An undecorated transparent window, "Gölgeli X11" (160 by 120 dp, blue), its corners rounded by 14 dp,
+/// a shadow of KompozR's 12 dp round it.
+#[kompozable]
+fn Shaped() {
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    Window(
+        on_close_request = || {},
+        title = "Gölgeli X11".to_string(),
+        transparent = true,
+        undecorated = true,
+        corner_radius = 14.dp(),
+        shadow = Some(ShapeShadow::new(12.dp(), 0.dp(), DpOffset::Zero, Color::Black, None, 0.6, BlendMode::SrcOver)),
+        state = remember_window_state(size = DpSize(160.dp(), 120.dp())),
+        content = |_: &FrameWindowScope| {
+            Box(modifier = Modifier.fill_max_size().background(Color::Blue));
+        },
+    );
+}
 
 /// The main window white; a click shows "İkinci" (160 by 120 dp at 40, 50, red) and "Üçüncü" (maximized, blue); the
 /// second's close request takes it out.
@@ -424,8 +446,87 @@ fn pip_on_x11() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// (stage 20) The shaped window: its frame (the window and the room round it, the shadow there following its
+/// rounded corners), and the room told the window manager (xprop, where there is one and a window manager).
+#[cfg(target_os = "linux")]
+fn shaped_on_x11() {
+    let dir: PathBuf = std::env::temp_dir().join(format!("kompoz-x11-shaped-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = format!("wait 40;@Gölgeli X11: shot {}/shaped.png;sleep 3000;quit", dir.display());
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .env(CHILD, "shaped")
+        .env("KOMPOZ_ATSPI", "0")
+        .env("KOMPOZ_PLATFORM", "x11")
+        .env("KOMPOZ_GPU_VALIDATION", "1")
+        .env("KOMPOZ_SCALE", "1")
+        .env("KOMPOZ_SCRIPT", script)
+        .env("VK_DRIVER_FILES", lavapipe_icd())
+        .env("KOMPOZ_NO_WALLPAPER_COLORS", "1")
+        .env("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
+        .env_remove("KOMPOZ_HEADLESS")
+        .env_remove("WAYLAND_DISPLAY")
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("the app starts");
+    let deadline = Instant::now() + Duration::from_secs(90);
+    while !dir.join("shaped.png").exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let xprop = |args: &[&str]| {
+        let out = Command::new("xprop").args(args).output().ok()?;
+        Some(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
+    };
+    let managed = xprop(&["-root", "_NET_SUPPORTING_WM_CHECK"]).filter(|w| w.contains("window id #"));
+    let extents = managed.map(|_| {
+        let clients = xprop(&["-root", "_NET_CLIENT_LIST"]).unwrap_or_default();
+        let id = clients
+            .split(['#', ','])
+            .skip(1)
+            .map(str::trim)
+            .find(|id| xprop(&["-id", id, "_NET_WM_NAME"]).is_some_and(|n| n.contains("\"Gölgeli X11\"")))
+            .unwrap_or_else(|| panic!("the app's window among {clients:?}"))
+            .to_string();
+        xprop(&["-id", &id, "_GTK_FRAME_EXTENTS"]).unwrap_or_default()
+    });
+    let status = child.wait().expect("the app's status");
+    let mut log = String::new();
+    if let Some(mut e) = child.stderr.take() {
+        use std::io::Read;
+        let _ = e.read_to_string(&mut log);
+    }
+    assert!(status.success(), "the app failed ({status}):\n{log}");
+    for line in ["GPU validation:", "no window", "kompoz: vulkan:", "X error"] {
+        assert!(!log.lines().any(|l| l.contains(line)), "logged '{line}':\n{log}");
+    }
+    if log.contains("no 32-bit visual") {
+        println!("  (no compositing manager: the window opaque, its shape unchecked)");
+        let _ = std::fs::remove_dir_all(&dir);
+        return;
+    }
+    let shaped = shot(&dir, "shaped.png");
+    assert_eq!((shaped.width, shaped.height), (184, 144), "the window and 12 px of room round it");
+    assert_eq!(pixel(&shaped, 92, 72), [0, 0, 255, 255], "its content");
+    let side = pixel(&shaped, 9, 72)[3];
+    let corner = pixel(&shaped, 9, 9)[3];
+    println!("  (the shadow's alpha beside it {side}, off its corner {corner})");
+    assert!(side >= 20, "its shadow beside it: {side}");
+    assert!(corner * 2 < side, "a rectangular shadow's corner off the rounded one: {corner} by {side}");
+    assert_ne!(pixel(&shaped, 13, 13)[2], 255, "nothing of the window outside its rounded corner");
+    match extents {
+        Some(e) => assert!(e.contains("= 12, 12, 12, 12"), "the room told the window manager: {e:?}"),
+        None => println!("  (no window manager, or no xprop: _GTK_FRAME_EXTENTS not checked)"),
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 fn main() -> ExitCode {
     if let Some(child) = std::env::var_os(CHILD) {
+        if child == "shaped" {
+            return App::new("Gölge X11").size(360.dp(), 480.dp()).run(Shaped);
+        }
         if child == "pip" {
             return App::new("PiP X11").size(360.dp(), 480.dp()).run(PictureInPicture);
         }
@@ -445,6 +546,8 @@ fn main() -> ExitCode {
     tests.push(("extras_on_x11", extras_on_x11));
     #[cfg(target_os = "linux")]
     tests.push(("pip_on_x11", pip_on_x11));
+    #[cfg(target_os = "linux")]
+    tests.push(("shaped_on_x11", shaped_on_x11));
     let outcome = kompoz_test_runner::Runner::new().run(&tests);
     if outcome.passed() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

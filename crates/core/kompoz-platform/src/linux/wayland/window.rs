@@ -118,7 +118,7 @@ pub(super) fn pixels(points: i32, scale: f64) -> i32 {
 
 /// The refresh rate of the outputs the window is on, the fastest (or of the first that says, before it is on any);
 /// (stage 19) xdg-shell's resize edge for `edge`.
-fn xdg_resize_edge(edge: crate::app::ResizeEdge) -> XdgToplevelResizeEdge {
+pub(super) fn xdg_resize_edge(edge: crate::app::ResizeEdge) -> XdgToplevelResizeEdge {
     use crate::app::ResizeEdge as E;
     match edge {
         E::Top => XdgToplevelResizeEdge::TOP,
@@ -164,6 +164,11 @@ impl WaylandPlatform {
         self.win.out_of_sight = false; // (its new surface's callbacks awaited anew)
         self.win.awaiting_callback = false;
         self.win.undecorated = app.undecorated || app.popup.is_some() || app.picture_in_picture.is_some();
+        self.win.shadow_insets = app.shadow.as_ref().filter(|_| app.undecorated && app.transparent).map(|s| {
+            let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(s);
+            [l, t, r, b].map(|d| d.0.round() as i32) // (a point a dp)
+        });
+        self.win.corner_radius = if app.undecorated && app.transparent { app.corner_radius.0.max(0.0) } else { 0.0 };
         self.win.configured = false;
         self.win.state = WindowState::default();
         self.win.pending_state = WindowState::default();
@@ -224,6 +229,7 @@ impl WaylandPlatform {
             icon: None,
             appmenu: None,
             edges: Default::default(),
+            input_shape: None,
             frame_callback: None,
             inhibitor: None,
             exported,
@@ -302,6 +308,7 @@ impl WaylandPlatform {
             icon: None,
             appmenu: None,
             edges: Default::default(),
+            input_shape: None,
             frame_callback: None,
             inhibitor: None,
             exported: None,
@@ -457,6 +464,27 @@ impl WaylandPlatform {
         }
     }
 
+    /// (stage 20) The room the window keeps around itself now for its shadow, points (left, top, right, bottom): its
+    /// shadow's while it floats, none otherwise (maximized, full screen, tiled; picture-in-picture).
+    pub(super) fn shadow_margin(&self) -> [i32; 4] {
+        match self.win.shadow_insets {
+            Some(m) if self.win.state.floating() && self.win.pip.is_none() => m,
+            _ => [0; 4],
+        }
+    }
+
+    /// (stage 20) The window's rounded corners' radius now, points: its own while it floats, none otherwise
+    /// (maximized, full screen, tiled to a side, picture-in-picture: square).
+    pub(super) fn corner_radius(&self) -> f32 {
+        if self.win.state.floating() && self.win.pip.is_none() { self.win.corner_radius } else { 0.0 }
+    }
+
+    /// (stage 20) The surface's size, points: the window and the room around it for its shadow.
+    pub(super) fn surface_size(&self) -> (i32, i32) {
+        let [l, t, r, b] = self.shadow_margin();
+        (self.win.width + l + r, self.win.height + t + b)
+    }
+
     /// The window's scale, px per point (a window without a surface — the app's composition, a hidden window —
     /// the outputs' largest).
     pub(super) fn scale(&self) -> f64 {
@@ -482,7 +510,8 @@ impl WaylandPlatform {
     pub(super) fn apply_size(&mut self) {
         let scale = self.scale();
         self.win.scale_cell.set(scale);
-        self.win.drawable.set((pixels(self.win.width, scale), pixels(self.win.height, scale)));
+        let (width, height) = self.surface_size();
+        self.win.drawable.set((pixels(width, scale), pixels(height, scale)));
         // (The cursors at the scale of the window the pointer is in.)
         if self.pointer_window.is_none_or(|w| w == self.win.id) {
             self.shared.cursor.borrow_mut().set_scale(scale.ceil() as i32);
@@ -492,7 +521,7 @@ impl WaylandPlatform {
         match &w.viewport {
             Some(viewport) => {
                 w.surface.set_buffer_scale(1);
-                viewport.set_destination(self.win.width, self.win.height);
+                viewport.set_destination(width, height);
             }
             None => w.surface.set_buffer_scale(self.win.buffer_scale.max(1)),
         }
@@ -607,8 +636,12 @@ impl WaylandPlatform {
             resized = true;
         }
         let was = self.win.state;
+        let margin = self.shadow_margin();
         self.win.state = self.win.pending_state;
         let state_changed = was != self.win.state;
+        // (stage 20) The room for the shadow gone as the window stops floating, back as it floats again: the surface
+        // resized with it.
+        resized |= margin != self.shadow_margin();
         if self.win.state.floating() {
             (self.win.floating_width, self.win.floating_height) = (self.win.width, self.win.height);
         }
@@ -733,10 +766,13 @@ impl WaylandPlatform {
             }
             WindowAction::Close => self.win.events.push_back(Event::CloseRequest),
             WindowAction::Menu => {
+                // (the menu's place in the window's geometry, which leaves out the room for its shadow)
+                let [l, t, ..] = self.shadow_margin();
                 if let Some(seat) = seat {
-                    toplevel.show_window_menu(seat, self.press_serial, x as i32, y as i32);
+                    toplevel.show_window_menu(seat, self.press_serial, x as i32 - l, y as i32 - t);
                 }
             }
+            WindowAction::CaptionDoubleClick => {} // (the core's: what the desktop says it does)
         }
     }
 
