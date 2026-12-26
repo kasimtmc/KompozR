@@ -97,6 +97,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `secrets` | The secret store | |
 | `folder-watch` | Watching folders | |
 | `storage-volumes` | Storage volumes | |
+| `broadcast` | Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen (nothing on the desktops and the web) | |
 | `authentication` | The authentication prompt | |
 | `haptics` | Haptics | |
 | `camera` | The camera | |

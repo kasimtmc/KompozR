@@ -97,6 +97,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `secrets` | Gizli bilgi deposu | |
 | `folder-watch` | Klasörleri izlemek | |
 | `storage-volumes` | Depolama birimleri | |
+| `broadcast` | Android'in yayın alıcıları: ekrandayken uygulamanın durumundan yanıtlanan sıralı bir yayın (masaüstlerinde ve web'de bir şey yapmaz) | |
 | `authentication` | Kimlik doğrulama istemi | |
 | `haptics` | Dokunsal geri bildirim | |
 | `camera` | Kamera | |

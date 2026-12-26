@@ -64,6 +64,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
+| [`broadcast`](#broadcast) | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
 | [`audio`](#audio) | `kompoz-audio` | `kompoz::audio` | `dev.kompozr.audio` |  |
@@ -1010,6 +1011,19 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** şu adlar: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
 - **Android:** Gradle modülü `:kompoz-storage-volumes` (`android/`); ad alanı `dev.kompozr.storage.volumes`; en düşük SDK 29; derlendiği SDK 36
+
+### `broadcast`
+
+- **Rehber:** [10. Platform hizmetleri: Ekrandayken bir yayını yanıtlamak](guide/tr/10-platform-services.md#ekrandayken-bir-yayını-yanıtlamak)
+
+#### kompoz-broadcast
+
+*Android's broadcast receivers (BroadcastReceiver, IntentFilter, Intent, ContextCompat.registerReceiver, an ordered broadcast's result) for KompozR apps, a KompozR library installing its own backend: Context.registerReceiver on Android, its receiver answering synchronously from the app's state on the UI thread; nothing is delivered on the desktops and the web*
+
+- Rust `kompoz::broadcast` · Kotlin `dev.kompozr.broadcast`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `BroadcastReceiver`, `BroadcastReceiverCallbacks`, `ContextCompat`, `ContextReceivers`, `Handler`, `Intent`, `IntentFilter`, `Looper`
+- **Android:** Gradle modülü `:kompoz-broadcast` (`android/`); ad alanı `dev.kompozr.broadcast`; en düşük SDK 29; derlendiği SDK 36; izinleri `${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
 
 ### `authentication`
 

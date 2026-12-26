@@ -30,7 +30,7 @@ full = [
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
     "gles", "audio", "datastore", "datastore-serde", "mime",
-    "file-icons", "textviewer", "pdf", "hyphenation-patterns",
+    "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -141,6 +141,8 @@ media-control = ["dep:kompoz-media-control", "dep:kompoz-media-session", "media"
 secrets = ["dep:kompoz-secrets"]
 folder-watch = ["dep:kompoz-folder-watch"]
 storage-volumes = ["dep:kompoz-storage-volumes"]
+# (stage 20) Android's broadcast receivers: an ordered broadcast answered from the app's state while it is on screen
+broadcast = ["dep:kompoz-broadcast"]
 authentication = ["dep:kompoz-authentication"]
 haptics = ["dep:kompoz-haptics"]
 # (stage 20) The app's settings and data kept in files: Jetpack DataStore (Preferences DataStore, a typed DataStore<T>);
@@ -273,6 +275,7 @@ kompoz-secrets = { path = "../../libs/kompoz-secrets", version = "0.4.0", option
 kompoz-datastore = { path = "../../libs/kompoz-datastore", version = "0.4.0", optional = true }
 kompoz-folder-watch = { path = "../../libs/kompoz-folder-watch", version = "0.4.0", optional = true }
 kompoz-storage-volumes = { path = "../../libs/kompoz-storage-volumes", version = "0.4.0", optional = true }
+kompoz-broadcast = { path = "../../libs/kompoz-broadcast", version = "0.4.0", optional = true }
 kompoz-authentication = { path = "../../libs/kompoz-authentication", version = "0.4.0", optional = true }
 kompoz-haptics = { path = "../../libs/kompoz-haptics", version = "0.4.0", optional = true }
 # (stage 20: the sound output — Android's AudioTrack — and the platforms' outputs the media engine's sound plays

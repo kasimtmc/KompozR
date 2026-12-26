@@ -1,0 +1,29 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
+// platform can't blur, a stronger tint of its own keeps its text readable.
+@Kompozable
+fun ApplicationScope.GlassPanel() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        transparent = true,
+        undecorated = true,
+        backdrop = WindowBackdrop.Blur.copy(cornerRadius = 12.dp),
+        state = rememberWindowState(size = DpSize(320.dp, 200.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.2f else 0.85f)
+        Box(Modifier.fillMaxSize().background(tint, RoundedCornerShape(12.dp)).padding(16.dp)) {
+            Text(if (blurred) "Blurred behind" else "Just transparent")
+        }
+    }
+}

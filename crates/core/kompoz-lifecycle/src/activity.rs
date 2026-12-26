@@ -8,7 +8,7 @@
 //! MyActivity : ComponentActivity()`) is a [`ComponentActivity`] of owners of its own, made as Android makes an
 //! activity's — created and restored at once (KompozR has no `onCreate`: its saved state registry is restored, with
 //! nothing, as it is made) —, of no window. Kotlin's `Activity` is this class (KompozR's activities are all component
-//! activities).
+//! activities); (stage 20) its constants, the result codes (`Activity.RESULT_OK`), are [`Activity`]'s.
 
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
@@ -24,6 +24,21 @@ use crate::{
     Lifecycle, LifecycleOwner, LifecycleRegistry, SavedState, SavedStateHandleSupport, SavedStateRegistry,
     SavedStateRegistryController, SavedStateRegistryOwner, ViewModelStore, ViewModelStoreOwner,
 };
+
+/// (stage 20) Android's `android.app.Activity`'s constants: the result codes an activity or an ordered broadcast's
+/// receiver gives back (`resultCode = Activity.RESULT_OK`, kompoz-broadcast's). The activity itself is a
+/// [`ComponentActivity`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Activity;
+
+impl Activity {
+    /// The operation was cancelled (0).
+    pub const RESULT_CANCELED: i32 = 0;
+    /// The operation succeeded (-1).
+    pub const RESULT_OK: i32 = -1;
+    /// The first of the app's own result codes (1).
+    pub const RESULT_FIRST_USER: i32 = 1;
+}
 
 /// What an activity is made of: its lifecycle, its ViewModels, its saved state.
 pub trait ActivityOwners: LifecycleOwner + ViewModelStoreOwner + SavedStateRegistryOwner {}

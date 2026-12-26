@@ -1420,6 +1420,22 @@ Android telefon).
 - Masaüstünde açılır pencereler ve iletişim kutuları penceresinin katmanlarıdır (kendi pencereleri değil): onların
   `LocalWindowInfo`'su pencereninkidir.
 
+## Yayın alıcıları
+
+- Yalnızca uygulama çalışırken çalışma zamanında kaydedilen alıcılar (`registerReceiver`,
+  `ContextCompat.registerReceiver`): manifestte bildirilen alıcı, uygulamayı başlatan yayın ve `goAsync()` yok (yanıt,
+  `onReceive`'in dönerken bıraktığıdır). Yayın göndermek (`sendBroadcast`, `sendOrderedBroadcast`) yok.
+- `onReceive` UI iş parçacığında çalışır: `registerReceiver`'a verilen bir `Handler` ana döngünün olmalıdır
+  (`Handler(Looper.getMainLooper())`, var olan tek `Looper`); UI iş parçacığı dışında kaydedilen bir alıcı kaydedilmez.
+- Bir sonucun ve bir intent'in ekleri KompozR'ın `Bundle`'ıdır (kaydedilen durumun değerleri): bir tam sayı sığıyorsa
+  `Int`, sığmıyorsa `Long` olarak, bir kayan noktalı sayı `Double` olarak (Android'in verdiği bir `Float` ondalık
+  değeriyle gelir), bir `Char` `String` olarak geçer; türleri karışık bir liste ve `Bundle` dışındaki bir `Parcelable`
+  (bir `Uri` metni olarak gelir) taşınmaz. Bir intent'in `data`'sı metnidir (`dataString`); bileşeni, türü, klip
+  verisi ve seçicisi okunmaz.
+- Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Android'de yalnızca öykünücüde
+  denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
+  uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
+
 ## Akıcı ölçekleme
 
 - Canlı boyutlandırma yalnızca Linux'ta ölçüldü: iç içe bir KWin'de (Wayland ve Xwayland'i, 16 ms arayla 230
@@ -1500,6 +1516,37 @@ Android telefon).
   elle denenmedi. Başsız tam ekran ya da büyütülmüş bir pencere başsız ekranı kaplar (`KOMPOZ_HEADLESS_SCREEN`,
   varsayılanı 1920x1080; panelleri yoktur) ve yeniden serbest kalınca kendi boyutuna döner; orada bunu kendiliğinden
   yapan bir tuş yoktur (F11 masaüstündeki gibi uygulamanındır: bir betiğin `key F11`'i uygulamanın işleyişine ulaşır).
+
+## Pencere arka planları
+
+`Window(backdrop = …)` KompozR'ın kendisinindir (Compose for Desktop'ta yoktur). `transparent` bir pencere ister;
+opak bir pencerenin arka planı bırakılır (bir kez günlüğe yazılır). `LocalWindowBackdrop.current.isBlurred` sistemin
+şu an bulanıklaştırıp bulanıklaştırmadığını söyler.
+
+- Wayland: bileşikleyici bulanıklık yeteneğiyle sunuyorsa ext-background-effect-v1 (`set_blur_region`; KWin 6.5 ve
+  sonrası), yoksa KDE'nin `org_kde_kwin_blur`'ı (eski KWin); bölge, yüzeyin yuvarlak dikdörtgeninin satır satır
+  dikdörtgenleridir (köşeler tam mantıksal piksellerle basamaklanır). Malzemeyi bileşikleyici seçmez: her malzeme
+  bileşikleyicinin tek bulanıklığıdır, gücü kullanıcınındır (KWin'in bulanıklık efektinin ayarları). GNOME'un
+  Mutter'ı, Weston ve wlroots bileşikleyicileri (bu yazıldığında) iki protokolü de sunmaz: pencere yalnızca saydam
+  kalır. KWin 6.8'de elle denendi (ext-background-effect); KDE'nin kendi protokolü yalnızca onu artık sunmayan
+  KWin'in sanal oturumuyla.
+- X11: pencerede KWin'in `_KDE_NET_WM_BLUR_BEHIND_REGION`'ı (yuvarlak bölgesi dikdörtgenlerle); KWin'in bulanıklık
+  efekti yüklüyken okunur (efekt özelliği kök pencerede duyurur; KompozR onun gelip gidişini izler). Öteki pencere
+  yöneticileri ve bileşikleyiciler (picom'un kendi kuralları dışında) onu yok sayar. KWin'in Xwayland'inde elle
+  denendi.
+- Windows 11 22H2 ve sonrası: saydam bir pencerenin DirectComposition içeriğinin arkasında DWM'nin sistem arka planı
+  (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` ve macOS'un malzemeleri en yakınına eşlenir), DWM'nin
+  çerçevesi istemci alanına genişletilmiş olarak (onunla ince bir kenarlık ve DWM'nin gölgesi gelir). Köşeler
+  DWM'nindir (`cornerRadius`'a göre yuvarlak, küçük ya da kare: 2 dp'nin altı kare, 6 dp'nin altı küçük), tam yarıçap
+  değil. Acrylic yalnızca pencere etkinken görünür (DWM etkin olmayanı düz doldurur); saydamlık efektleri kapalıyken ya
+  da yüksek karşıtlıkta DWM onu yine düz doldurur (`isBlurred` yanlış). Cam pencerenindir: işaretçi, saydam bir
+  pencerenin boş yerlerinden geçtiği gibi ondan geçmez. Windows 10, wine ve katmanlı bir pencere (DirectComposition'ın
+  olmadığı yerde): yalnızca saydam. Yalnızca CI'nın Windows'unda (ve özniteliği reddeden wine'da) denendi.
+- macOS: uygulamanın görünümünün altında bir NSVisualEffectView (pencerenin arkasıyla karışan, hep etkin tutulan);
+  malzemesi arka planınkidir (`Blur` `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`,
+  `MicaAlt` `underPageBackground`), köşeleri katmanıyla yuvarlanır. Saydamlığı azalt açıkken AppKit düz bir renk çizer
+  (`isBlurred` yanlış). Yalnızca CI'nın macOS'unda denendi.
+- Web ve Android: hiçbir şey (pencere, sayfa ya da etkinlik olduğu gibi kalır).
 
 ## Araçlar ve düzenleyiciler
 

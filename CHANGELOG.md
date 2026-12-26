@@ -40,6 +40,35 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   double click settings; on KDE Plasma's kwin the rounded window's shadow read back from what the compositor shows
   (no rectangular corner of it, none without a shadow), its input region and geometry; the guide's custom title bar
   in Kotlin and in Rust.
+### Window backdrops: frosted glass behind a transparent window (stage 20)
+
+- `Window(backdrop = …)`, `singleWindowApplication(backdrop = …)` (Rust: `Window(backdrop = …)`,
+  `single_window_application(backdrop = …)`), KompozR's own (Compose for Desktop has none): `WindowBackdrop`
+  (`None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material, cornerRadius)`, `copy(material,
+  cornerRadius)`) of a `WindowBackdropMaterial` (the blur, Windows 11's materials and macOS's NSVisualEffectView
+  ones; each platform maps the others to its nearest) and a corner radius (the blurred region rounded while the window
+  floats). A transparent window's only: an opaque one's is left out, logged once. `LocalWindowBackdrop.current` (a
+  `WindowBackdropInfo`: `isBlurred`, `backdrop`) tells the content whether the system blurs behind it now, followed
+  live.
+- Wayland: ext-background-effect-v1's blur region where the compositor offers it with its blur capability, else KDE's
+  `org_kde_kwin_blur` (both generated from local protocol files); the region the surface's rounded rectangle as rows
+  of rectangles, given again as the window's size or state changes and for every window as the compositor's support
+  comes or goes (the capability's event, the global's removal and return). X11: KWin's
+  `_KDE_NET_WM_BLUR_BEHIND_REGION`, its blur effect followed on the root window. Windows 11: DWM's system backdrop
+  behind the DirectComposition content, its frame extended, DWM's corners and dark mode, shown with the transparency
+  effects (`EnableTransparency`, not high contrast); the glass isn't clicked through. macOS: an NSVisualEffectView
+  behind the app's view (behind-window blending), its corners rounded, shown unless Reduce transparency is on.
+  Elsewhere (GNOME, Weston, Windows 10, wine, the web, Android) the window stays just transparent.
+- `Platform::set_backdrop` and `Platform::backdrop_shown` (a platform of one's own), `WindowSpec::backdrop`,
+  `WindowProperties::backdrop`; `kompoz_platform::app::backdrop` works out the regions and the platforms' requests.
+  The headless platform blurs on request (`HeadlessShared::set_blurs`). `single_window_content` takes the backdrop.
+- Tests: the regions (rows merged, the radius at most half the shorter side, square while maximized), each platform's
+  request (DWM's values, the corners' preference, the NSVisualEffectView materials, KWin's words); a headless window's
+  backdrop followed (an opaque one's left out, the compositor's blur turned on and off, changed live); on a real
+  display ext-background-effect's requests (`WAYLAND_DEBUG`: the effect, its region's rows) with KWin's virtual
+  session, KDE's protocol where offered, and X11's property read by `xprop` on Xwayland; Windows' attributes read back,
+  changed live and taken back, the glass hit-tested (CI); macOS's view and its content's answer (CI). The guide's
+  window section (en, tr) with a glass panel in Kotlin and Rust; the limits per platform.
 
 ### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 
@@ -66,6 +95,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   reads a module's exports (`linked::set_export_reader`; kompoz-platform-sys no longer depends on kompoz-web).
   Tests: the runtime's own table in its section and its classes' names, a library's (`Lifecycle.State`) through
   the umbrella's tests; the goldens without the tables.
+
+### Answering a broadcast while on screen: Android's broadcast receivers, a KompozR library (stage 20)
+
+- New KompozR library kompoz-broadcast (umbrella feature `broadcast`, in `full`): Android's receivers registered at
+  run time as Compose code registers them, so that an app answers another app's ordered broadcast synchronously
+  from its state while it is on screen (Raf answering Konrul's `com.plyg.airlink.action.FLUNG` with the selected
+  files' URIs). `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) }` (Rust
+  `BroadcastReceiver::new` with `BroadcastReceiverCallbacks`, or `BroadcastReceiver::from_fn`), its result as
+  Android's (`resultCode`, `resultData`, `getResultExtras`, `setResultExtras`, `setResult`, `abortBroadcast`,
+  `isOrderedBroadcast` …, `IllegalStateException` outside `onReceive`); `IntentFilter` (actions, categories, data
+  schemes, `priority`, `matches`); `Intent` (its action, data, package, categories, flags and extras with Android's
+  getters); `context.registerReceiver` / `unregisterReceiver` (the `ContextReceivers` trait on `Context`) and
+  `ContextCompat.registerReceiver` with the senders' permission and `RECEIVER_EXPORTED` / `RECEIVER_NOT_EXPORTED`
+  (androidx's checks); `Handler(Looper.getMainLooper())`. Used inside `LifecycleResumeEffect` with
+  `LocalContext.current` and `onPauseOrDispose { context.unregisterReceiver(receiver) }`.
+- On Android each receiver is a `BroadcastReceiver` of the library's Gradle module (`dev.kompozr.broadcast`)
+  registered with the application's context on the main thread, KompozR's UI thread, where `onReceive` runs too: the
+  Rust receiver is called there and then, and what it sets is the broadcast's result as it returns (no handoff, no
+  wait). Before Android 13 a receiver not exported gets androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. The
+  broadcast and its result cross JNI in a small binary format of the library's (its Rust and Kotlin halves tested
+  against the same bytes: `cargo test -p kompoz-broadcast`, the module's JVM unit test). Desktops and the web: a
+  documented no-op that compiles everywhere. `FakeBroadcasts` (`set_broadcast_receivers_backend`) sends broadcasts
+  in tests: priorities, permissions, exported flags, abort and result chaining as Android's.
+- kompoz-lifecycle has Android's `Bundle` now (the saved state; its `BundleGetters` / `BundleSetters` moved from
+  kompoz-navigation, which re-exports them), with string and int array lists, arrays, nested bundles, `putAll`,
+  `remove` and `bundleOf(vararg pairs)`; and `Activity`'s result codes (`Activity.RESULT_OK`, `RESULT_CANCELED`,
+  `RESULT_FIRST_USER`).
+- Tests: the registration's lifecycle (resumed registers, paused and leaving the composition unregister) and the
+  result's plumbing over the fake (`tests/broadcast.rs`); the guide's example in Kotlin and Rust; on CI the
+  emulator's `cargo xtask android broadcast-check` (the showcase answering `am broadcast` while resumed, its
+  priorities, permissions and extras, nothing once paused).
 
 ### The language server's shutdown; the tools' gaps (stage 20)
 

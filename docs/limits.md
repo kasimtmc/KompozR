@@ -1351,6 +1351,22 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - Desktop popups and dialogs are layers of their window (not windows of their own): their `LocalWindowInfo` is the
   window's.
 
+## Broadcast receivers
+
+- Only receivers registered at run time (`registerReceiver`, `ContextCompat.registerReceiver`) while the app runs:
+  no receiver declared in the manifest, no broadcast that starts the app, and no `goAsync()` (an answer is the one
+  `onReceive` leaves as it returns). Sending broadcasts (`sendBroadcast`, `sendOrderedBroadcast`) isn't there.
+- `onReceive` runs on the UI thread: a `Handler` given to `registerReceiver` must be the main looper's
+  (`Handler(Looper.getMainLooper())`, the only `Looper` there is); a receiver registered off the UI thread isn't.
+- A result's and an intent's extras are KompozR's `Bundle` (the saved state's values): a whole number crosses as an
+  `Int` when it fits and a `Long` when not, a float as a `Double` (a `Float` Android gives comes as its decimal
+  value), a `Char` as a `String`; a list of mixed types and a `Parcelable` other than a `Bundle` (a `Uri` comes as
+  its text) aren't carried. An intent's `data` is its text (`dataString`); its component, type, clip data and
+  selector aren't read.
+- Desktops and the web have no broadcasts: registering does nothing and no receiver is called. Tried on Android only
+  in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
+  result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
+
 ## Smooth scaling
 
 - Live resizing has been measured only on Linux: in a nested KWin (Wayland and its Xwayland, 230 resizes 16 ms apart)
@@ -1426,6 +1442,35 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
   (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
   key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
+
+## Window backdrops
+
+`Window(backdrop = …)` is KompozR's own (Compose for Desktop has none). It needs a `transparent` window; an opaque
+one's backdrop is left out (logged once). `LocalWindowBackdrop.current.isBlurred` says whether the system blurs now.
+
+- Wayland: ext-background-effect-v1 (`set_blur_region`) where the compositor offers it with its blur capability (KWin
+  6.5 on), else KDE's `org_kde_kwin_blur` (older KWin); the region is the surface's rounded rectangle as rectangles a
+  row at a time (the corners stepped by whole logical pixels). The material is not the compositor's to choose: every
+  material is the compositor's one blur, its strength the user's (KWin's blur effect settings). GNOME's Mutter, Weston
+  and wlroots compositors offer neither protocol (as of this writing): the window stays just transparent. Tried by
+  hand on KWin 6.8 (ext-background-effect); KDE's own protocol only with KWin's virtual session, which no longer
+  offers it.
+- X11: KWin's `_KDE_NET_WM_BLUR_BEHIND_REGION` on the window (its rounded region in rectangles), read while KWin's
+  blur effect is loaded (it announces the property on the root window; KompozR follows it coming and going). Other
+  window managers and compositors (picom's own rules aside) ignore it. Tried by hand on KWin's Xwayland.
+- Windows 11 22H2 on: DWM's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` and macOS's
+  materials map to the nearest), behind the DirectComposition content of a transparent window, DWM's frame extended
+  over the client area (a thin border and DWM's shadow come with it). The corners are DWM's (round, small or square by
+  `cornerRadius`: under 2 dp square, under 6 dp small), not the exact radius. Acrylic shows only while the window is
+  active (DWM fills an inactive one plainly); with the transparency effects off or in high contrast DWM fills it
+  plainly too (`isBlurred` false). The glass is the window's: the pointer isn't let through it as through a
+  transparent window's empty parts. Windows 10, wine and a layered window (where DirectComposition can't be had): just
+  transparent. Tried only on CI's Windows (and wine, which refuses the attribute).
+- macOS: an NSVisualEffectView under the app's view (behind-window blending, kept active), its material the
+  backdrop's (`Blur` is `underWindowBackground`, `Acrylic` `hudWindow`, `Mica` `windowBackground`, `MicaAlt`
+  `underPageBackground`), its corners rounded by its layer. With Reduce transparency on AppKit draws a plain color
+  (`isBlurred` false). Tried only on CI's macOS.
+- The web and Android: nothing (the window, the page or the activity stays as it is).
 
 ## Tools and editors
 

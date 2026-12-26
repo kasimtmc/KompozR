@@ -90,6 +90,94 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. A tray icon's `onAction` runs on Windows' double click, as Compose Desktop's does; `Tray(actionOnSingleClick = true)` makes it a single click there (a double click is then still one action, Enter on the icon too; the menu stays the right click's). On Linux a single click already is the action (the StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click, as KompozR's item doesn't say it is only a menu; the menu is the right click's) and on macOS clicks are single too, as Compose Desktop has them there (the left click opens the menu, the right click is the action; without a menu the left click is the action as well): the parameter changes nothing on either. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
 
+### A window's backdrop: frosted glass
+
+`Window(backdrop = …)` (and `singleWindowApplication(backdrop = …)`, `single_window_application(backdrop = …)` in
+Rust) asks the system to blur what is behind a transparent window: KompozR's own — Compose for Desktop has no such
+parameter. `WindowBackdrop.Blur` is the plain blur every platform that can blur has; `WindowBackdrop.Mica`,
+`Acrylic` and `MicaAlt` are Windows 11's materials (`Mica` the app's main window's, `Acrylic` a popup's or a
+panel's, `MicaAlt` a tabbed window's), and `WindowBackdrop(material, cornerRadius)` names any of
+`WindowBackdropMaterial`'s, macOS's NSVisualEffectView materials among them (`Sidebar`, `HudWindow`, `Popover`,
+`Menu`, `Titlebar`, …). Each platform maps the others to its nearest one. `cornerRadius` rounds the blurred region's
+corners (`WindowBackdrop.Blur.copy(cornerRadius = 12.dp)`), square while the window is maximized or full screen. The
+window must be `transparent`: an opaque one's backdrop is left out (and logged once), as its own background would
+cover it.
+
+`LocalWindowBackdrop.current` tells the content what it got: `isBlurred` is true while the system blurs behind the
+window, a state followed live (the compositor's blur turned off or on, Windows' transparency effects, macOS's Reduce
+transparency), so the content can draw a stronger tint of its own where nothing is blurred. Where the platform can't
+blur, the window simply stays transparent: GNOME (Mutter), Weston and other compositors without the protocols, Windows
+10, the web and Android. How each platform does it: [the limits](../../limits.md#window-backdrops).
+
+<!-- example: kr/platform/backdrop.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
+// platform can't blur, a stronger tint of its own keeps its text readable.
+@Kompozable
+fun ApplicationScope.GlassPanel() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        transparent = true,
+        undecorated = true,
+        backdrop = WindowBackdrop.Blur.copy(cornerRadius = 12.dp),
+        state = rememberWindowState(size = DpSize(320.dp, 200.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.2f else 0.85f)
+        Box(Modifier.fillMaxSize().background(tint, RoundedCornerShape(12.dp)).padding(16.dp)) {
+            Text(if (blurred) "Blurred behind" else "Just transparent")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/backdrop.rs -->
+```rust
+use kompoz::prelude::*;
+use std::sync::Arc;
+
+// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
+// platform can't blur, a stronger tint of its own keeps its text readable.
+#[kompozable]
+pub fn GlassPanel(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        transparent = true,
+        undecorated = true,
+        backdrop = WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
+        state = remember_window_state(size = DpSize(320.dp(), 200.dp())),
+        content = {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            let tint = Color::White.copy(alpha = if blurred { 0.2 } else { 0.85 });
+            Box(
+                modifier = Modifier
+                    .fill_max_size()
+                    .background(tint, shape = Arc::new(RoundedCornerShape(12.dp())))
+                    .padding(16.dp()),
+                content = { Text(if blurred { "Blurred behind" } else { "Just transparent" }) },
+            );
+        },
+    );
+}
+```
+
+Rust's names: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material
+= …, corner_radius = …)`; `.copy(corner_radius = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (a
+`WindowBackdropInfo`: `is_blurred()`, `backdrop()`). A platform of your own blurs through `Platform::set_backdrop` and
+says whether it does with `Platform::backdrop_shown`.
+
 ### A window of its own look
 
 `Window(undecorated = true)` has no frame of the system's: the app draws its own title bar, and Compose Desktop's `WindowDraggableArea` (in the window's `FrameWindowScope`) makes an area of it move the window when dragged. In KompozR that area is a whole title bar: a double click does what the desktop says a title bar's double click does (KDE's `kwinrc`, GNOME's `action-double-click-titlebar`, macOS's System Settings; maximizing or restoring the window where nothing says, and on Windows), and the secondary button's press opens the window manager's menu there (Wayland's `show_window_menu`, X11's `_GTK_SHOW_WINDOW_MENU`, Windows' system menu; macOS has none). An undecorated window that is `resizable` (the default) is resized from its edges as any window: KompozR lays a band 8 dp wide inside them over the content, as Compose Desktop's `UndecoratedWindowResizer` does, with the system's resize cursor for each side and corner, the window manager doing the resizing (its snapping and tiling with it); it is there while the window floats (not maximized, nor full screen). `Modifier.windowResizeHandle(edge)` (KompozR's own) makes any layout such a handle: a grip in a corner, a frame drawn inset.
@@ -1739,6 +1827,82 @@ pub fn BackupTargets() {
 ```
 
 On Android these are StorageManager's volumes (a card or a USB drive's path needs all files access to be read by path), told again by its `StorageVolumeCallback` on Android 11 and later (the media broadcasts before). On Linux they are the mounts a file manager shows (GIO's rules: the root, what is mounted under `/media`, `/run/media`, `/mnt` and the home folder, removable media and network shares), followed through `/proc/self/mountinfo`; on Windows the drives with letters, followed by `WM_DEVICECHANGE`; on macOS NSFileManager's mounted volumes, followed by NSWorkspace's notifications. The web has none (`isAvailable()` is false). See [what KompozR doesn't do](../../limits.md).
+
+## Answering a broadcast while on screen
+
+Another app may ask yours something while yours is on screen, by an ordered broadcast it expects answered there and then: a sharing app asking a file manager for the files selected, say. The `kompoz-broadcast` library (feature `broadcast`) has Android's receivers as Compose code registers them: `object : BroadcastReceiver() { override fun onReceive(context: Context, intent: Intent) { … } }` registered with `ContextCompat.registerReceiver(context, receiver, IntentFilter(action), permission, null, ContextCompat.RECEIVER_EXPORTED)` (or `context.registerReceiver(receiver, filter, flags)`) inside a `LifecycleResumeEffect`, unregistered in its `onPauseOrDispose { context.unregisterReceiver(receiver) }`, with `LocalContext.current` the context. In `onReceive` the receiver reads the `Intent` (`action`, `getStringExtra`, `getStringArrayListExtra`, `extras` …) and sets the result as Android's receivers do: `resultCode = Activity.RESULT_OK`, `resultData`, `setResultExtras(bundleOf(key to value, …))`, `getResultExtras(true)`, `setResult(code, data, extras)`, `abortBroadcast()`. An `IntentFilter` has its actions, categories, data schemes and `priority`; the permission given is the one a sender must hold to reach the receiver.
+
+<!-- example: kr/platform/broadcast.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.broadcast.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+@Kompozable
+fun FlingAnswer(selected: List<String>) {
+    val context = LocalContext.current
+    val currentSelected by rememberUpdatedState(selected)
+    LifecycleResumeEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                resultCode = Activity.RESULT_OK
+                setResultExtras(bundleOf("com.plyg.airlink.extra.URIS" to currentSelected.toMutableList()))
+            }
+        }
+        ContextCompat.registerReceiver(
+            context, receiver, IntentFilter("com.plyg.airlink.action.FLUNG"),
+            "com.plyg.permission.AIRLINK_API", null, ContextCompat.RECEIVER_EXPORTED,
+        )
+        onPauseOrDispose { context.unregisterReceiver(receiver) }
+    }
+    Text("${selected.size} selected")
+}
+```
+
+<!-- example: rs/platform/broadcast.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::configuration::Context;
+
+// A file manager's answer to another app's ordered broadcast: while the app is on screen (resumed), a receiver of
+// FLUNG — only senders holding the permission reach it — answers there and then with the selected files' URIs.
+#[kompozable]
+pub fn FlingAnswer(selected: Vec<String>) {
+    let context = LocalContext.current();
+    let current_selected = remember_updated_state!(selected.clone());
+    LifecycleResumeEffect(
+        context.clone(),
+        effects = move |scope: &LifecycleResumePauseEffectScope| {
+            let current_selected = current_selected.clone();
+            let receiver = BroadcastReceiver::from_fn(move |receiver: &BroadcastReceiver, _: &Context, _: &Intent| {
+                receiver.set_result_code(Activity::RESULT_OK);
+                let extras = Bundle::new();
+                extras.put_string_array_list("com.plyg.airlink.extra.URIS", Some(current_selected.get()));
+                receiver.set_result_extras(Some(extras));
+            });
+            ContextCompat::register_receiver_with_permission(
+                &context,
+                &receiver,
+                &IntentFilter::with_action("com.plyg.airlink.action.FLUNG"),
+                Some("com.plyg.permission.AIRLINK_API"),
+                None,
+                ContextCompat::RECEIVER_EXPORTED,
+            );
+            let context = context.clone();
+            scope.on_pause_or_dispose(move |_| context.unregister_receiver(&receiver))
+        },
+    );
+    Text(format!("{} selected", selected.len()));
+}
+```
+
+`onReceive` runs on the UI thread (Android's main thread, where the receiver is registered), so it reads the app's state as it is at that moment and its answer is the broadcast's result as soon as it returns: no thread is waited for. `rememberUpdatedState` gives the receiver, registered once while resumed, the latest value. On Android each receiver is a `BroadcastReceiver` registered with the application's context (before Android 13 a receiver not exported is given androidx's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, as `ContextCompat` does); the permission a sender holds is the app's to declare in its manifest (`<uses-permission>`), and for a signature permission the app must be signed by the permission's owner. A result's extras cross as a `Bundle` of Android's own types. On desktops and the web there are no broadcasts: registering does nothing and no receiver is ever called. Tests set a `FakeBroadcasts` (`set_broadcast_receivers_backend`) and send broadcasts to the app themselves. See [what KompozR doesn't do](../../limits.md).
 
 ## Files' types and icons
 

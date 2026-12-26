@@ -65,6 +65,10 @@
 //!     kompoz-datastore checked (datastore.rs): a preferences file androidx DataStore wrote put in the showcase app's
 //!     DataStore folder, the app run with its DataStore check asked for (the file read, edits from many coroutines),
 //!     its log followed to its verdict, the file read back: DataStore's bytes, the check's preferences after them
+//! cargo xtask android broadcast-check [--serial <device>] [--apk <apk>] [--out <dir>]
+//!     kompoz-broadcast checked (broadcast.rs): the showcase app run with its broadcast check asked for (receivers
+//!     registered while resumed), an ordered broadcast sent from the shell answered from the app's state (priorities,
+//!     permissions, the result's extras), and once the app is paused, not answered
 //! cargo xtask android foreground [--serial <device>]
 //!     fails if the device's screen shows another app in use (phone.rs): what every task that runs the app on a
 //!     phone (not an emulator) checks first, so the user's own apps are never interrupted
@@ -81,6 +85,7 @@
 
 mod audio;
 mod bridges;
+mod broadcast;
 mod ci;
 mod datastore;
 mod filekit;
@@ -150,6 +155,10 @@ pub fn run(workspace: &Path, args: &[&str]) -> Result<(), String> {
             phone::guard(&options)?;
             datastore::run(workspace, &options)
         }
+        "broadcast-check" => {
+            phone::guard(&options)?;
+            broadcast::run(workspace, &options)
+        }
         "window-check" => {
             phone::guard(&options)?;
             window::run(workspace, &options)
@@ -187,6 +196,7 @@ const USAGE: &str = "usage: cargo xtask android build|install [--abi <abi>]… [
                      cargo xtask android unit-tests [--online] [--max-workers <n>] | \
                      cargo xtask android resources-check --apk <apk> [--bridges <dir>] [--serial <device>] | \
                      cargo xtask android datastore-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
+                     cargo xtask android broadcast-check [--serial <device>] [--apk <apk>] [--out <dir>] | \
                      cargo xtask android foreground [--serial <device>] | cargo xtask android latency [--serial \
                      <device>] [--seconds <s>] [--script <script>] [--option N=V]… | cargo xtask android cold-start \
                      [--serial <device>] [--runs <n>]";

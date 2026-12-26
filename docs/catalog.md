@@ -64,6 +64,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
+| [`broadcast`](#broadcast) | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
 | [`authentication`](#authentication) | `kompoz-authentication` | `kompoz::authentication` | `dev.kompozr.authentication` |  |
 | [`haptics`](#haptics) | `kompoz-haptics` | `kompoz::haptics` | `dev.kompozr.haptics` |  |
 | [`audio`](#audio) | `kompoz-audio` | `kompoz::audio` | `dev.kompozr.audio` |  |
@@ -1010,6 +1011,19 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Counterpart:** none, KompozR's own
 - **In `kompoz::prelude`:** these names: `LocalStorageManager`, `StorageManager`, `StorageVolume`, `StorageVolumeChange`, `StorageVolumeChangeHandler`, `StorageVolumeKind`, `StorageVolumeState`, `remember_storage_volumes`
 - **Android:** Gradle module `:kompoz-storage-volumes` (`android/`); namespace `dev.kompozr.storage.volumes`; lowest SDK 29; compiled against SDK 36
+
+### `broadcast`
+
+- **Guide:** [10. Platform services: Answering a broadcast while on screen](guide/en/10-platform-services.md#answering-a-broadcast-while-on-screen)
+
+#### kompoz-broadcast
+
+*Android's broadcast receivers (BroadcastReceiver, IntentFilter, Intent, ContextCompat.registerReceiver, an ordered broadcast's result) for KompozR apps, a KompozR library installing its own backend: Context.registerReceiver on Android, its receiver answering synchronously from the app's state on the UI thread; nothing is delivered on the desktops and the web*
+
+- Rust `kompoz::broadcast` · Kotlin `dev.kompozr.broadcast`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `BroadcastReceiver`, `BroadcastReceiverCallbacks`, `ContextCompat`, `ContextReceivers`, `Handler`, `Intent`, `IntentFilter`, `Looper`
+- **Android:** Gradle module `:kompoz-broadcast` (`android/`); namespace `dev.kompozr.broadcast`; lowest SDK 29; compiled against SDK 36; permissions `${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`
 
 ### `authentication`
 

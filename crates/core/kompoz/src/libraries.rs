@@ -34,6 +34,21 @@ macro_rules! __kompoz_feature_authentication {
     };
 }
 
+#[cfg(feature = "broadcast")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_broadcast {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "broadcast"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_broadcast {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `broadcast` library (feature `broadcast` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "camera")]
 #[doc(hidden)]
 #[macro_export]

@@ -61,6 +61,9 @@ item	ON_STOP	OnStop	Variant	lifecycle	LifecycleEvent		None	LifecycleEvent
 item	Object	Object	Variant	viewmodel::store	AnyKey		None	AnyKey	
 param	0	0	&'static str	none		0
 item	PictureInPictureParams.Builder	PictureInPictureParamsBuilder	Function	picture_in_picture			None	PictureInPictureParamsBuilder	
+item	RESULT_CANCELED	RESULT_CANCELED	Constant	activity	Activity		None	i32	
+item	RESULT_FIRST_USER	RESULT_FIRST_USER	Constant	activity	Activity		None	i32	
+item	RESULT_OK	RESULT_OK	Constant	activity	Activity		None	i32	
 item	RESUMED	Resumed	Variant	lifecycle	LifecycleState		None	LifecycleState	
 item	Rational	Rational	Function	picture_in_picture			None	Rational	
 param	numerator	numerator	i32	none		0
@@ -186,6 +189,8 @@ item	asOnRequeryFactory	as_on_requery_factory	Method	viewmodel::provider		ViewMo
 item	aspectRatio	aspect_ratio	Method	picture_in_picture	PictureInPictureParams		Ref	Option<Rational>	
 item	build	build	Method	picture_in_picture	PictureInPictureParamsBuilder		Ref	PictureInPictureParams	
 item	build	build	Method	viewmodel::provider	InitializerViewModelFactoryBuilder		Ref	Rc<dyn ViewModelProviderFactory>	
+item	bundleOf	bundle_of	Function	saved_state::bundle			None	Bundle	
+param	pairs	pairs	Vec<(String, Option<Rc<dyn KtObject>>)>	none		1
 item	canonicalName	canonical_name	Method	viewmodel	KClass		Ref	&'static str	
 item	clear	clear	Method	saved_state	SavedStateWriter		Ref	()	
 item	clear	clear	Method	viewmodel::store	ViewModelStore		Ref	()	
@@ -227,6 +232,8 @@ item	contains	contains	Method	viewmodel::handle	SavedStateHandle		Ref	bool
 param	key	key	&str	none		0
 item	contains	contains	Method	viewmodel::provider	CreationExtras		Ref	bool	
 param	key	key	&CreationExtrasKey<T>	none		0
+item	containsKey	contains_key	Method	saved_state::bundle		BundleGetters	Ref	bool	
+param	key	key	&str	none		0
 item	contentDeepEquals	content_deep_equals	Method	saved_state	SavedStateReader		Ref	bool	
 param	other	other	&SavedState	none		0
 item	contentDeepHashCode	content_deep_hash_code	Method	saved_state	SavedStateReader		Ref	i32	
@@ -340,11 +347,17 @@ item	get	get	Method	viewmodel::store	ViewModelStore		Ref	Option<Rc<dyn ViewModel
 param	key	key	impl Into<AnyKey>	none		0
 item	getBoolean	get_boolean	Method	saved_state	SavedStateReader		Ref	bool	
 param	key	key	&str	none		0
+item	getBoolean	get_boolean	Method	saved_state::bundle		BundleGetters	Ref	bool	
+param	key	key	&str	none		0
 item	getBooleanArray	get_boolean_array	Method	saved_state	SavedStateReader		Ref	Vec<bool>	
+param	key	key	&str	none		0
+item	getBooleanArray	get_boolean_array	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<bool>>	
 param	key	key	&str	none		0
 item	getBooleanArrayOrNull	get_boolean_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<bool>>	
 param	key	key	&str	none		0
 item	getBooleanOrNull	get_boolean_or_null	Method	saved_state	SavedStateReader		Ref	Option<bool>	
+param	key	key	&str	none		0
+item	getBundle	get_bundle	Method	saved_state::bundle		BundleGetters	Ref	Option<Bundle>	
 param	key	key	&str	none		0
 item	getChar	get_char	Method	saved_state	SavedStateReader		Ref	char	
 param	key	key	&str	none		0
@@ -372,7 +385,11 @@ item	getCloseable	get_closeable	Method	viewmodel	ViewModelImpl		Ref	Option<Rc<T>
 param	key	key	&str	none		0
 item	getDouble	get_double	Method	saved_state	SavedStateReader		Ref	f64	
 param	key	key	&str	none		0
+item	getDouble	get_double	Method	saved_state::bundle		BundleGetters	Ref	f64	
+param	key	key	&str	none		0
 item	getDoubleArray	get_double_array	Method	saved_state	SavedStateReader		Ref	Vec<f64>	
+param	key	key	&str	none		0
+item	getDoubleArray	get_double_array	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<f64>>	
 param	key	key	&str	none		0
 item	getDoubleArrayOrNull	get_double_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<f64>>	
 param	key	key	&str	none		0
@@ -380,7 +397,11 @@ item	getDoubleOrNull	get_double_or_null	Method	saved_state	SavedStateReader		Ref
 param	key	key	&str	none		0
 item	getFloat	get_float	Method	saved_state	SavedStateReader		Ref	f32	
 param	key	key	&str	none		0
+item	getFloat	get_float	Method	saved_state::bundle		BundleGetters	Ref	f32	
+param	key	key	&str	none		0
 item	getFloatArray	get_float_array	Method	saved_state	SavedStateReader		Ref	Vec<f32>	
+param	key	key	&str	none		0
+item	getFloatArray	get_float_array	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<f32>>	
 param	key	key	&str	none		0
 item	getFloatArrayOrNull	get_float_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<f32>>	
 param	key	key	&str	none		0
@@ -388,7 +409,11 @@ item	getFloatOrNull	get_float_or_null	Method	saved_state	SavedStateReader		Ref	O
 param	key	key	&str	none		0
 item	getInt	get_int	Method	saved_state	SavedStateReader		Ref	i32	
 param	key	key	&str	none		0
+item	getInt	get_int	Method	saved_state::bundle		BundleGetters	Ref	i32	
+param	key	key	&str	none		0
 item	getIntArray	get_int_array	Method	saved_state	SavedStateReader		Ref	Vec<i32>	
+param	key	key	&str	none		0
+item	getIntArray	get_int_array	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<i32>>	
 param	key	key	&str	none		0
 item	getIntArrayOrNull	get_int_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<i32>>	
 param	key	key	&str	none		0
@@ -398,9 +423,15 @@ item	getIntListOrNull	get_int_list_or_null	Method	saved_state	SavedStateReader		
 param	key	key	&str	none		0
 item	getIntOrNull	get_int_or_null	Method	saved_state	SavedStateReader		Ref	Option<i32>	
 param	key	key	&str	none		0
+item	getIntegerArrayList	get_integer_array_list	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<i32>>	
+param	key	key	&str	none		0
 item	getLong	get_long	Method	saved_state	SavedStateReader		Ref	i64	
 param	key	key	&str	none		0
+item	getLong	get_long	Method	saved_state::bundle		BundleGetters	Ref	i64	
+param	key	key	&str	none		0
 item	getLongArray	get_long_array	Method	saved_state	SavedStateReader		Ref	Vec<i64>	
+param	key	key	&str	none		0
+item	getLongArray	get_long_array	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<i64>>	
 param	key	key	&str	none		0
 item	getLongArrayOrNull	get_long_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<i64>>	
 param	key	key	&str	none		0
@@ -439,7 +470,13 @@ param	key	key	&str	none		0
 param	initial_value	initialValue	T	none		0
 item	getString	get_string	Method	saved_state	SavedStateReader		Ref	String	
 param	key	key	&str	none		0
+item	getString	get_string	Method	saved_state::bundle		BundleGetters	Ref	Option<String>	
+param	key	key	&str	none		0
 item	getStringArray	get_string_array	Method	saved_state	SavedStateReader		Ref	Vec<String>	
+param	key	key	&str	none		0
+item	getStringArray	get_string_array	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<String>>	
+param	key	key	&str	none		0
+item	getStringArrayList	get_string_array_list	Method	saved_state::bundle		BundleGetters	Ref	Option<Vec<String>>	
 param	key	key	&str	none		0
 item	getStringArrayOrNull	get_string_array_or_null	Method	saved_state	SavedStateReader		Ref	Option<Vec<String>>	
 param	key	key	&str	none		0
@@ -488,6 +525,7 @@ item	isSeamlessResizeEnabled	is_seamless_resize_enabled	Method	picture_in_pictur
 item	isTopResumed	is_top_resumed	Method	picture_in_picture	TopResumedActivityChangedInfo		Ref	bool	
 item	isTopResumedActivity	is_top_resumed_activity	Method	activity		ComponentActivity	Ref	bool	
 item	java	java	Method	viewmodel	KClass		Ref	KClass	
+item	keySet	key_set	Method	saved_state::bundle		BundleGetters	Ref	Vec<String>	
 item	keys	keys	Method	viewmodel::handle	SavedStateHandle		Ref	Vec<String>	
 item	keys	keys	Method	viewmodel::store	ViewModelStore		Ref	Vec<AnyKey>	
 item	kotlinSimpleName	kotlin_simple_name	Method	viewmodel	KClass		Value	KClass	
@@ -591,12 +629,20 @@ param	key	key	impl Into<AnyKey>	none		0
 param	view_model	viewModel	Rc<dyn ViewModel>	none		0
 item	putAll	put_all	Method	saved_state	SavedStateWriter		Ref	()	
 param	from	from	&SavedState	none		0
+item	putAll	put_all	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	bundle	bundle	&Bundle	none		0
 item	putBoolean	put_boolean	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	bool	none		0
+item	putBoolean	put_boolean	Method	saved_state::bundle		BundleSetters	Ref	()	
 param	key	key	&str	none		0
 param	value	value	bool	none		0
 item	putBooleanArray	put_boolean_array	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl IntoIterator<Item = bool>	none		0
+item	putBundle	put_bundle	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	Option<Bundle>	none		0
 item	putChar	put_char	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	char	none		0
@@ -615,10 +661,16 @@ param	value	value	impl IntoIterator<Item = impl Into<String>>	none		0
 item	putDouble	put_double	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	f64	none		0
+item	putDouble	put_double	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	f64	none		0
 item	putDoubleArray	put_double_array	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl IntoIterator<Item = f64>	none		0
 item	putFloat	put_float	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+param	value	value	f32	none		0
+item	putFloat	put_float	Method	saved_state::bundle		BundleSetters	Ref	()	
 param	key	key	&str	none		0
 param	value	value	f32	none		0
 item	putFloatArray	put_float_array	Method	saved_state	SavedStateWriter		Ref	()	
@@ -627,18 +679,30 @@ param	value	value	impl IntoIterator<Item = f32>	none		0
 item	putInt	put_int	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	i32	none		0
+item	putInt	put_int	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	i32	none		0
 item	putIntArray	put_int_array	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl IntoIterator<Item = i32>	none		0
+item	putIntArray	put_int_array	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	Option<Vec<i32>>	none		0
 item	putIntList	put_int_list	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl IntoIterator<Item = i32>	none		0
 item	putLong	put_long	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	i64	none		0
+item	putLong	put_long	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	i64	none		0
 item	putLongArray	put_long_array	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl IntoIterator<Item = i64>	none		0
+item	putLongArray	put_long_array	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	Option<Vec<i64>>	none		0
 item	putNull	put_null	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 item	putSavedState	put_saved_state	Method	saved_state	SavedStateWriter		Ref	()	
@@ -653,9 +717,18 @@ param	value	value	impl IntoIterator<Item = SavedState>	none		0
 item	putString	put_string	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl Into<String>	none		0
+item	putString	put_string	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	Option<String>	none		0
 item	putStringArray	put_string_array	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl IntoIterator<Item = impl Into<String>>	none		0
+item	putStringArray	put_string_array	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	Option<Vec<String>>	none		0
+item	putStringArrayList	put_string_array_list	Method	saved_state::bundle		BundleSetters	Ref	()	
+param	key	key	&str	none		0
+param	value	value	Option<Vec<String>>	none		0
 item	putStringList	put_string_list	Method	saved_state	SavedStateWriter		Ref	()	
 param	key	key	&str	none		0
 param	value	value	impl IntoIterator<Item = impl Into<String>>	none		0
@@ -706,6 +779,8 @@ param	default_args	defaultArgs	SavedState	rust	SavedState::new()	0
 param	default_creation_extras	defaultCreationExtras	Option<CreationExtras>	rust	None	0
 param	default_factory	defaultFactory	Option<Rc<dyn ViewModelProviderFactory>>	rust	None	0
 item	remove	remove	Method	saved_state	SavedStateWriter		Ref	()	
+param	key	key	&str	none		0
+item	remove	remove	Method	saved_state::bundle		BundleSetters	Ref	()	
 param	key	key	&str	none		0
 item	remove	remove	Method	viewmodel::handle	SavedStateHandle		Ref	Option<T>	TURBOFISH
 param	key	key	&str	none		0
@@ -947,6 +1022,8 @@ deref	OwnOwners	SavedStateRegistryOwner
 deref	OwnOwners	ViewModelStoreOwner
 deref	ReferenceToken	AutoCloseable
 deref	Registry	LifecycleImpl
+deref	SavedState	BundleGetters
+deref	SavedState	BundleSetters
 deref	SavedState	Saveable
 deref	SavedStateHandleAttacher	LifecycleEventObserver
 deref	SavedStateHandleAttacher	LifecycleObserver
@@ -1044,9 +1121,11 @@ fn-bounds	repeat	Lifecycle	with_created	2	R		B	FnOnce() -> R
 fn-bounds	repeat	Lifecycle	with_resumed	2	R		B	FnOnce() -> R
 fn-bounds	repeat	Lifecycle	with_started	2	R		B	FnOnce() -> R
 fn-bounds	repeat	Lifecycle	with_state_at_least	2	R		B	FnOnce() -> R
+alias	Bundle	SavedState
 base	ComponentActivity	ComponentActivity	1		1	component_activity_impl	0	0
 base	ViewModel	ViewModel	0		1	view_model_impl	0	0
 param-bounds	ViewModelLazy	1	1	ViewModel
+copy	Activity
 copy	ActivityInfo
 copy	KClass
 copy	LifecycleDestroyedException
@@ -1058,10 +1137,14 @@ copy	Rational
 copy	SavedStateViewModelFactory
 copy	TopResumedActivityChangedInfo
 supertraits-only	ActivityOwners
+package	Activity
 package	ActivityInfo
 package	ActivityOwners
 package	ActivityWindow
 package	AnyKey
+package	Bundle
+package	BundleGetters
+package	BundleSetters
 package	CloseableCoroutineScope
 package	ComponentActivity
 package	ComponentActivityImpl
@@ -1152,6 +1235,7 @@ package	asOnRequeryFactory
 package	aspectRatio
 package	autoEnterEnabled
 package	build
+package	bundleOf
 package	canonicalName
 package	clear
 package	clearAllKeys
@@ -1165,6 +1249,7 @@ package	componentActivityImpl
 package	configuredSaver
 package	consumeRestoredStateForKey
 package	contains
+package	containsKey
 package	contentDeepEquals
 package	contentDeepHashCode
 package	contentDeepToString
@@ -1201,6 +1286,7 @@ package	getBoolean
 package	getBooleanArray
 package	getBooleanArrayOrNull
 package	getBooleanOrNull
+package	getBundle
 package	getChar
 package	getCharArray
 package	getCharArrayOrNull
@@ -1226,6 +1312,7 @@ package	getIntArrayOrNull
 package	getIntList
 package	getIntListOrNull
 package	getIntOrNull
+package	getIntegerArrayList
 package	getLong
 package	getLongArray
 package	getLongArrayOrNull
@@ -1244,6 +1331,7 @@ package	getSavedStateProvider
 package	getStateFlow
 package	getString
 package	getStringArray
+package	getStringArrayList
 package	getStringArrayOrNull
 package	getStringList
 package	getStringListOrNull
@@ -1276,6 +1364,7 @@ package	isSeamlessResizeEnabled
 package	isTopResumed
 package	isTopResumedActivity
 package	java
+package	keySet
 package	keys
 package	kotlinSimpleName
 package	launchWhenCreated
@@ -1317,6 +1406,7 @@ package	put
 package	putAll
 package	putBoolean
 package	putBooleanArray
+package	putBundle
 package	putChar
 package	putCharArray
 package	putCharSequence
@@ -1337,6 +1427,7 @@ package	putSavedStateArray
 package	putSavedStateList
 package	putString
 package	putStringArray
+package	putStringArrayList
 package	putStringList
 package	putValue
 package	qualifiedName
