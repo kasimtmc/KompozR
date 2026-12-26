@@ -84,3 +84,4 @@ changed **::Modifier::drop_shadow ui.graphics.shadow's Shadow (stage 20): `dropS
 changed **::Modifier::inner_shadow the same: `innerShadow` takes a `ShapeShadow`
 changed **::ShadowScope::* the same: a style's `dropShadow`/`innerShadow` take ShapeShadows
 changed **::KeyframesSpec a clone of a keyframes spec is the same spec (stage 20): a private identity field, compared by pointer as Kotlin compares the one object
+changed kompoz_media_engine::software_video::SourceOpener a source that cannot be read says why (stage 20): `Result<…, (SessionErrorKind, String)>`, not an `Option`, so an http(s) URL with no answer fails as ExoPlayer's HttpDataSource does (NetworkError), a bad status or a missing file as the source's
