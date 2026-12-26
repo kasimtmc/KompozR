@@ -5,6 +5,45 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Compose's Painter; ui.graphics.shadow's Shadow; more Kotlin gaps closed (stage 20)
+
+- `Painter` has Compose's shape: `intrinsic_size`, `on_draw(&self, &mut DrawScope)` and the hooks `apply_alpha`,
+  `apply_color_filter` and `apply_layout_direction` (each `-> bool`, `false` by default), which the provided `draw`
+  offers the alpha, the color filter and the layout direction to before it makes a layer for what the painter didn't
+  take, as Compose's `Painter.draw` does. A Kotlin `object : Painter()` or class overriding `DrawScope.onDraw()`,
+  `applyAlpha`, `applyColorFilter` or `applyLayoutDirection` implements the trait whole. `AppliedPaint` keeps what a
+  painter took; the built-in painters (bitmap, color, brush, vector, Coil's, the QR code's, SVG's) take their alpha
+  and filter through it. `ColorPainter` is no longer `Copy`. The showcase's rings painter is Kotlin again, and the
+  sample app's GraphicsForms runs whole in kotlin_material_sources.rs.
+- Compose's `androidx.compose.ui.graphics.shadow.Shadow` is `ShapeShadow` (radius, spread, offset in dp; a color or
+  a brush, an alpha, a blend mode; a solid brush its color, the alpha within 0..1): `Shadow(radius = …)` and
+  `Shadow(radius = …, brush = …)` in Kotlin, `ShapeShadow(…)`/`shape_shadow_of_brush(…)` in Rust,
+  `lerp_shape_shadow`. `Modifier.dropShadow`, `innerShadow` and a style's `dropShadow`/`innerShadow` take it (they
+  took text's pixel `Shadow`), turned into pixels at the density where they draw. `lerp_brush_nullable` is Compose's
+  `Interpolatable.lerp` of two brushes either missing.
+- Int's and Long's `sign` and `absoluteValue` in Kotlin (kt's `KtInteger`).
+- `AnnotatedString.Builder()`, `AnnotatedString.Builder(capacity)`, `AnnotatedString.Builder(text: String)` and
+  `AnnotatedString.Builder(text: AnnotatedString)` (Rust's `new`, `with_capacity`, `of_text`, `of_annotated`): a
+  nested type's constructor called by `Owner.Nested(…)` gives the local its type, its members known.
+- An indexed array field's element has its type (`ColorMatrix().values[1].toInt()`).
+- A `Set` where an `Iterable` or a `Collection` is taken, of the same elements or narrower ones (`Set<Dog>` as
+  `Iterable<Animal>`): its elements in a list, each made the wider type.
+- A value smart-cast to a case the API has as an enum's variant (`is EditCommand.CommitText` in a `when` or an
+  `if`) reads the variant's fields as its properties (`command.text`, `command.newCursorPosition`).
+- `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` is a `static`, as the policy is a `const fn`'s call
+  (a const function's arguments may be such calls themselves); `kompozitionLocalOf(policy, defaultFactory)` and
+  the locals' `defaultFactory` parameters have Compose's names.
+- `retain { … }` (and `retain(keys) { … }`) of a value implementing `RetainObserver` — a class of the file or an
+  API type — is `retain_observer` (`retain_observer_keyed`): it is told its callbacks, as Compose's `retain` tells
+  them.
+- ScrollForms' `try { … } finally { … }` is written as the sample writes it, and AppShellForms' desktop `MenuBar`
+  (`CheckboxItem`, `RadioButtonItem`, `Item` with key shortcuts) runs in its Kotlin test.
+- `remember_view_model_store_nav_entry_decorator_removing` is `#[deprecated]` with Compose's message.
+- A lambda given to a local of a function type taking a function (`label("ad") { "-$it" }` of a
+  `(String, (Int) -> String) -> Unit`) is typed as that parameter and shared as its closure holds it.
+- `KeyframesSpec` and `KeyframesWithSplineSpec` are `Clone`: a clone is the same spec, equal to it (Kotlin's
+  reference to the one object, which a lambda capturing it holds); another spec, even of the same keyframes, isn't.
+
 ### `retain { }`; scopes recomposed in the slot table's order; const policies; Java's hexadecimal floats (stage 20)
 
 - Compose's runtime-retain: `retain { … }` and `retain(keys) { … }` (Rust: `retain`, `retain_keyed`; a value told

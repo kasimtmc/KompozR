@@ -570,6 +570,12 @@ fn numbers_and_math() {
     assert_eq!(sqrt(16f32), 4.0f32);
     assert!((sin(PI / 2.0) - 1.0).abs() < 1e-12);
     assert_eq!(sign(-3.0f32), -1.0);
+    // (Int's and Long's `sign` and `absoluteValue`: an Int, and MIN_VALUE its own absolute value, as Kotlin's)
+    {
+        use super::math::KtInteger;
+        assert_eq!(((-3).sign(), 7.sign(), 0.sign(), (-9i64).sign(), i64::MAX.sign()), (-1, 1, 0, -1, 1));
+        assert_eq!(((-4).absolute_value(), (-4i64).absolute_value(), i32::MIN.absolute_value()), (4, 4, i32::MIN));
+    }
     assert!((2f32.pow(3.0) - 8.0).abs() < 1e-5); // (Miri adds its noise to powf)
     assert_eq!(to_char(65), 'A');
 }

@@ -562,6 +562,35 @@ impl Gen<'_, '_> {
                         let v = self.loose_arg(a);
                         self.shared_value(v, a, Some(&format!("{ptr}<dyn {t}>")), span)
                     }
+                    // ((stage 20) a lambda given to a parameter of a function type — `label("ad") { "-$it" }` of a
+                    // `(String, (Int) -> String) -> Unit` —: its parameters typed as the function type's, kept (a
+                    // closure's parameter holds it), shared: a closure's parameter of a function type is an `Rc<dyn Fn…>`)
+                    (_, Some(Ty::Fun(ft))) if a.value.is_lambda() && ft.receiver.is_none() => {
+                        let info = LInfo {
+                            kind: index::LambdaKind::Fn,
+                            inputs: ft.params.iter().map(|p| self.rust_of_ty(p, span).to_string()).collect(),
+                            output: if ft.ret == Ty::Unit {
+                                "()".to_string()
+                            } else {
+                                self.rust_of_ty(&ft.ret, span).to_string()
+                            },
+                            receiver: None,
+                            receiver_value: None,
+                            suspend: ft.suspend,
+                            boxed: false,
+                            stored: true,
+                            measure_policy: false,
+                            typed: true,
+                            twin: false,
+                            file_inline: false,
+                            snapshot_block: false,
+                            crossinline: None,
+                        };
+                        let l = a.value.lambda().expect("a lambda");
+                        let label = n.name.clone();
+                        let closure = self.lambda_for(l, Some(&info), Some(&label), false);
+                        quote_spanned!(span=> ::std::rc::Rc::new(#closure))
+                    }
                     // (its lambda labeled with its name: `return@f`)
                     _ => self.with_label(&n.name, |me| me.loose_arg(a)),
                 });
@@ -4619,9 +4648,9 @@ fn generic_result_of(kotlin: &str, type_args: usize) -> Option<String> {
                 && i.owner.is_empty()
                 && names_type_param(i.ret)
                 && !i.ret.starts_with("impl ")
-                // (a shared trait object of it, or it — `viewModel<T>()`, `decodeFromSavedState<T>(…)` —: what Rust
-                // can't infer the parameter of from its use)
-                && (i.ret.contains("dyn ") || i.ret == "T")
+                // (a shared trait object of it, or it — `viewModel<T>()`, `decodeFromSavedState<T>(…)` —, or a type of
+                // it — (stage 20) `spring<Float>(…)`'s `SpringSpec<T>`, whose `T` only a defaulted parameter names —:
+                // what Rust can't infer the parameter of from its use)
                 && !i.params.iter().any(|p| p.default == crate::index::Default::None && names_type_param(p.ty))
                 && !i.ret.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| {
                     w.len() == 1 && w != "T" && w.chars().all(|c| c.is_ascii_uppercase())
