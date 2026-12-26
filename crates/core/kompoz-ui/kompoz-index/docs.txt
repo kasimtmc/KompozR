@@ -709,6 +709,7 @@ doc	platform	ImageRequestSize	allow_animation	An animated GIF's or WebP's other 
 doc	platform	ImageRequestSize	allow_hdr	An Ultra HDR picture's gain map kept with it (shown in HDR).
 doc	draw::canvas	Paint	alpha	Its color's alpha.
 doc	draw::modifiers	Modifier	alpha	Faded to `alpha` (Compose's `Modifier.alpha`: a graphics layer of it, clipped); nothing at 1.
+doc	draw::painter	AppliedPaint	alpha	The alpha kept (1 before any).
 doc	strings	Strings	am	A time picker's.
 doc	window	LayoutNode	anchor	The node it is a popup of (the node it was composed in), if it is a popup's root.
 doc	platform	SystemInsets	animation	How `kind` is moving, if it is: its entry in `animations`, else (the keyboard) `imeAnimating`'s.
@@ -723,10 +724,13 @@ doc	input::processor	ProcessResult	any_movement_consumed	A change that moved was
 doc	window::app_icon		app_icon_painter	The icon `source` gives the app now: the first given of it (none: none).
 doc	permissions		app_resumed	The app was resumed (the host's lifecycle moved to `RESUMED`): what waited for it told, the permission states read again.
 doc	window::application	SingleWindowApplicationScope	application_scope	The application's scope alone.
-doc	draw::painter		applies_alpha	Whether it fades itself (Compose's applyAlpha returning true).
-doc	draw::painter		applies_color_filter	Whether it filters its colors itself (Compose's applyColorFilter returning true).
 doc	layout::subcompose	PausedPrecomposition	apply	Applies it (Compose's `apply`): its content goes into the layout, kept as precomposed. The handle disposes of it, premeasures it.
 doc	text_input	TextEditState	apply	Applies `command` to it, as Compose's command applies to its EditingBuffer (the selection comes out in order).
+doc	draw::painter		apply_alpha	Told the alpha it is about to be drawn with (Compose's applyAlpha): true if it applies it itself, false (by default) to have `draw` fade it through a layer.
+doc	draw::painter	AppliedPaint	apply_alpha	Keeps `alpha` (applyAlpha's answer: applied).
+doc	draw::painter		apply_color_filter	Told the color filter it is about to be drawn through (Compose's applyColorFilter; none: none): true if it applies it itself, false (by default) to have `draw` draw it through a layer filtering it.
+doc	draw::painter	AppliedPaint	apply_color_filter	Keeps `colorFilter` (applyColorFilter's answer: applied).
+doc	draw::painter		apply_layout_direction	Told the layout direction it is about to be drawn in (Compose's applyLayoutDirection): true if it draws by it (nothing is done for it otherwise).
 doc	semantics::modifier		apply_semantics	Sets its properties (Compose's `SemanticsPropertyReceiver.applySemantics`).
 doc	layout::lookahead	Modifier	approach_layout	An approach layout (Compose's `Modifier.approachLayout`): in a `LookaheadScope` (or as a lookahead root of its own outside one), its layout is measured in lookahead first as if it weren't there; then `isMeasurementApproachInProgress` is asked with the lookahead size, and `approachMeasure` measures and places what it wraps on the way there (its scope's `lookaheadSize`; placing, its coordinates against its lookahead coordinates). `isPlacementApproachInProgress` (none: false) says whether its placement is still on its way; once both are done, what it wraps is measured and placed as in lookahead.
 param	isPlacementApproachInProgress	(none: false) says whether its placement is still on its way
@@ -737,6 +741,7 @@ doc	layout::subcompose		are_compatible	Whether a slot kept with `reusableSlotId`
 doc	display_list	DisplayFrame	areas	Its damage as separate rects (px, whole pixels), each to be drawn again clipped to itself (after the moves).
 doc	display_list	DisplayList	areas	The last `end()`'s damage as separate rects (px, whole pixels), each to be drawn again clipped to itself (after the moves).
 doc	single_instance	SecondInstance	args	Its command line, the program first (as `App`'s `args`); on Android the program's name, then the intent's data URI where it has one; on macOS the URLs the system opened the app with.
+doc	draw::painter	dyn Painter	as_any	The painter itself, to downcast to its type (`painter.asAny().downcastRef<VectorPainter>()`).
 doc	modifier		as_approach_layout	An approach layout node's (Compose's `Nodes.ApproachMeasure`): its node is a layout node too.
 doc	draw	DrawScope	at	A scope of `size` over `canvas`, its top left at `origin` there.
 doc	modifier::node_base		attach_node_base	Attaches a node of Kotlin's `Modifier.Node` class: its place kept, then its `onAttach` (ModifierNodeBase::on_attach). What its `ModifierNode.onAttach` does.
@@ -843,6 +848,7 @@ doc	clipboard	ClipItem	coerce_to_text	What it is as text (Android's `Item.coerce
 doc	semantics::configuration	SemanticsConfiguration	collapse_peer	Another node's properties taken in as if set here (Compose's `collapsePeer`): those not set here yet, and for an action set on both, what this one lacks.
 doc	semantics::accessibility	AccessibilityNode	collection_info	It is a collection: its rows and columns (-1 where unknown: a lazy one's).
 doc	semantics::accessibility	AccessibilityNode	collection_item_info	Its place in the collection above it: its own (Compose's `collectionItemInfo`), else, among the selectables of a selectable group that isn't lazy, its index among them (Compose's `setCollectionItemInfo`).
+doc	draw::painter	AppliedPaint	color_filter	The color filter kept (none before any).
 doc	configuration	Configuration	color_mode	The screen's color gamut and dynamic range (`COLOR_MODE_*` bits).
 doc	autofill	AutofillManager	commit	The form was sent: the platform may save what was entered (Compose's `commit`).
 doc	host	KompozHost	commit_content	Content an input method commits (an image or a file a keyboard sends, with its link URI: Android's `InputConnection.commitContent`; Linux's input methods send none) to the open session's editor: whether it took it (a state-based field under a `contentReceiver`).
@@ -973,7 +979,7 @@ doc	strings	Strings	drag_handle	A bottom sheet's.
 doc	draganddrop	PlatformDragAndDrop	draw	Draws the decoration into `canvas`, from its top left (what a platform makes its drag icon of).
 doc	draw	LayoutNode	draw	Draws it (Compose's `LayoutNode.draw`): asked first whether the canvas keeps what it drew last frame (then nothing more), then between `beginNode` and `endNode`, through its coordinators, what it reads observed (a change draws it again).
 doc	draw::bitmap		draw	`bitmap` drawn into by `draws` (over what it holds, a unit a pixel), now: its new pixels stored (`ImageBitmap.store`) or kept by the renderer (`ImageBitmap.drawnOnRenderer`).
-doc	draw::painter		draw	Draws it into the top left `size` of `scope` (Compose's member extension `DrawScope.draw` of Painter, the scope its first parameter): faded by `alpha` and through `colorFilter`, by itself where it applies them, else through a layer of them; nothing for an alpha of 0 or an empty size.
+doc	draw::painter		draw	Draws it into the top left `size` of `scope` (Compose's member extension `DrawScope.draw` of Painter, the scope its first parameter): `alpha`, `colorFilter` and the scope's layout direction offered to it first (the `apply_…` hooks, at every draw — Compose's at a change, the same for a painter that answers by what it is told), what it doesn't apply itself applied through a layer; nothing for an alpha of 0 or an empty size.
 doc	host	KompozHost	draw	Draws the tree, then the overlays, into `canvas`.
 doc	draw::canvas	Canvas	draw_arc	Part of the oval in a rect (sorted): from `startAngle` through `sweepAngle` (degrees, 0 at 3 o'clock, clockwise), through its center with `useCenter`.
 doc	draw::scope	DrawScope	draw_arc	Part of the oval in a rect: from `startAngle` through `sweepAngle` (degrees, 0 at 3 o'clock, clockwise); `useCenter` closes it through the center (a pie slice), else straight across its ends (filled) or not at all (outlined) (Compose's drawArc).
@@ -1554,7 +1560,7 @@ doc	platform_text_input	PlatformTextInputMethodRequest	on_commit_content	What ta
 doc	modifier::chain	LayoutNode	on_deactivate	The node deactivated by its composition (Compose's `onDeactivate`): a subcomposing layout's slots kept to be reused, its modifier's nodes reset and detached, itself left out of the semantics until it is reused.
 doc	input		on_density_change	Its layout's density changed (Compose's `onDensityChange`): by default, what is under way is cancelled.
 doc	modifier::node_base		on_detach	Called as it is detached, before its coroutine scope is cancelled (Compose's `onDetach()`).
-doc	draw::painter		on_draw	Draws it into `scope` (its size the painter's), faded by `alpha` and through `colorFilter` where it applies them itself (else 1 and none).
+doc	draw::painter		on_draw	Draws it into `scope`, its size the painter's (Compose's `DrawScope.onDraw()`): with the alpha and color filter it took itself, if it did (`applyAlpha` and `applyColorFilter` are told them first).
 doc	draw::modifiers	CacheDrawScope	on_draw_behind	Draws `block` behind the content each frame.
 doc	draw::modifiers	CacheDrawScope	on_draw_with_content	Draws `block` each frame, the content where it says (`drawContent`).
 doc	layout::visibility	Modifier	on_drawn_over_changed	`onOcclusionsChanged` counting only the layouts drawn after it that draw something themselves (a background, a border, text, an image, a draw modifier): a container laid over it whose children are what shows (a player's overlay `Box`) is told as those children, not as its whole box. KompozR's own: what a platform layer laid over the layout cuts itself by (X11's video layer).
@@ -2438,11 +2444,12 @@ type	draw::modifiers	DrawWithContentModifier	The node of `drawWithContent` (Comp
 type	draw::modifiers	LayerBlockNode	The node of the graphics layer modifiers (Compose's SimpleGraphicsLayerModifier and BlockGraphicsLayerModifier): what it wraps placed through a layer of its block; a new block places it again (not measured).
 type	draw::modifiers	ShadowScope	What a shadow block sets (Compose's ShadowScope), px; the density (it derefs to it) to set them by.
 type	draw::modifiers	ShapeShadowNode	The node of `dropShadow` and `innerShadow` (Compose's SimpleDropShadowNode, BlockInnerShadowNode, …): the shape's shadow drawn through the context's `drawShapeShadow`, then the content.
+type	draw::painter	AppliedPaint	The alpha and color filter a built-in painter applies itself (Compose's painters' `alpha` and `colorFilter` fields, set by applyAlpha and applyColorFilter as it is drawn): not part of what the painter is (equal to every other), as Compose's equals leaves them out.
 type	draw::painter	BitmapPainter	A bitmap's pixels from `srcOffset`, `srcSize`, sampled as `filterQuality` says (Compose's BitmapPainter): its intrinsic size the source's.
 type	draw::painter	BrushPainter	A brush filling what it is given (Compose's BrushPainter): its intrinsic size the brush's.
 type	draw::painter	ColorPainter	A color filling what it is given (Compose's ColorPainter): no intrinsic size.
 type	draw::painter	DrawPainter	Drawing of one's own as a painter: `onDraw` into the size it is given (an alpha below 1 or a color filter through a layer), its intrinsic size as given. Equal only to itself.
-type	draw::painter	Painter	Something drawn into whatever size it is given (Compose's Painter): its intrinsic size (unspecified: none, as a color's) sizes `Image` and `Modifier.paint`. A painter that fades itself (`appliesAlpha`) or filters its colors itself (`appliesColorFilter`) is given the alpha and the filter; for one that doesn't, `draw` draws it through a layer of them. Built-in painters are equal when what they draw is; others only to themselves (`painterEq`).
+type	draw::painter	Painter	Something drawn into whatever size it is given (Compose's Painter): its intrinsic size (unspecified: none, as a color's) sizes `Image` and `Modifier.paint`. `draw` offers the alpha, the color filter and the layout direction it draws with to the painter first (`applyAlpha`, `applyColorFilter`, `applyLayoutDirection`); what it doesn't apply itself (they answer false) is applied by drawing it through a layer, then `onDraw` draws it. Built-in painters are equal when what they draw is; others only to themselves (`painterEq`).\n\nA painter of one's own (Kotlin's `object : Painter()`) implements `intrinsicSize` and `onDraw`, and the `apply_…` hooks it answers; one that applies the alpha or the filter itself keeps it (in a `Cell`: `&self`) for its `onDraw`.
 type	draw::painter	PainterNode	The node of `Modifier.paint` (Compose's PainterNode).
 type	draw::painter	VectorPainter	A vector drawn into the size it is given (Compose's VectorPainter): through a bitmap it was drawn into and kept (for each size and config), as a mask in its one color where it paints in one, tinted by a color filter, else by its own tint; mirrored right to left if it says so. Its intrinsic size its default size in px. A painter of a vector given is equal to another when the vectors are; one of composable content (`rememberVectorPainter`) draws the vector its content made last (read as it draws: a new one draws again, nothing composed) and is equal to the painters of that content.
 type	draw::picture	Picture	What was drawn into it, in order; replayed into any context (`replay`), whose light, translations and clips it draws under then (an elevation shadow is cast from the light of the context replayed into, as a RenderNode's is). It rejects nothing.

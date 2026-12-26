@@ -761,6 +761,32 @@ impl Gen<'_, '_> {
     /// (stage 16 K6) The pattern of an API enum's variant a Kotlin type names — a case of a sealed type the API has as
     /// an enum (`DragData.Text`: `DragData::Text { .. }`, whatever the variant holds) —; none for another type.
     pub(crate) fn api_variant_pattern(&self, ty: &Type, span: proc_macro2::Span) -> Option<TokenStream> {
+        let item = self.api_variant(ty)?;
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        Some(quote_spanned!(span=> #e::#v { .. }))
+    }
+
+    /// (stage 20) A value smart-cast to an API enum's variant (a local narrowed by `is`, see
+    /// [`Gen::api_variant_pattern`]): its field `name` by its Kotlin name (`command.text` of an
+    /// `EditCommand.CommitText`), the variant's field bound by a `match` and cloned, of the field's type.
+    pub(crate) fn variant_field(&mut self, receiver: &Expr, name: &Ident, loc: Loc) -> Option<Out> {
+        let ExprKind::Name(n) = &receiver.kind else { return None };
+        let local = self.local(&n.name)?;
+        let item = local.variant?;
+        let p = item.params.iter().find(|p| p.kotlin == name.name)?;
+        let span = self.span(loc);
+        let (e, v) = (ident(item.owner, span), ident(item.rust, span));
+        let f = ident(p.rust, span);
+        let value = ident(&local.rust, span);
+        let ts = quote_spanned!(span=> match &#value {
+            #e::#v { #f, .. } => ::core::clone::Clone::clone(#f),
+            _ => ::core::unreachable!(),
+        });
+        Some(Out::plain(ts, Ty::from_rust(p.ty)))
+    }
+
+    /// (stage 20) The API enum's variant a Kotlin type names (see [`Gen::api_variant_pattern`]).
+    pub(crate) fn api_variant(&self, ty: &Type) -> Option<&'static crate::index::Item> {
         let TypeKind::Named(segs) = &ty.kind else { return None };
         let [outer @ .., last] = segs.as_slice() else { return None };
         if outer.is_empty() {
@@ -780,9 +806,7 @@ impl Gen<'_, '_> {
         let owner = crate::index::rust_type(&kotlin)
             .map(str::to_string)
             .unwrap_or_else(|| super::last_segment(&kotlin).to_string());
-        let item = lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)?;
-        let (e, v) = (ident(&owner, span), ident(item.rust, span));
-        Some(quote_spanned!(span=> #e::#v { .. }))
+        lookup(&last.name.name).iter().find(|i| i.kind == Kind::Variant && i.owner == owner)
     }
 
     /// `x as T` / `x as? T`: through kt's `KtAs` (a value of `T` itself, or a shared trait object's crate saying which
@@ -1442,6 +1466,10 @@ impl Gen<'_, '_> {
             let m = ident(&name.name, self.span(name.loc));
             let ty = Ty::named(if name.name == "dp" { "Dp" } else { "TextUnit" });
             return Out::plain(quote_spanned!(span=> #n.#m()), ty);
+        }
+        // ((stage 20) a local smart-cast to an API enum's variant: its field)
+        if !safe && let Some(out) = self.variant_field(receiver, name, loc) {
+            return out;
         }
         let recv = self.expr(receiver);
         let recv = super::call::int_receiver(receiver, recv, span);

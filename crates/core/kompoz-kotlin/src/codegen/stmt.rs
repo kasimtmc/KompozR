@@ -174,6 +174,8 @@ impl Gen<'_, '_> {
         let at = self.local(&n.name).and_then(|l| l.at);
         self.declare(&n.name, rust, LocalKind::Val, tty);
         self.set_local_at(&n.name, at);
+        let variant = self.api_variant(ty);
+        self.set_local_variant(&n.name, variant);
         Some(quote_spanned! {span=>
             let #i = match #cast {
                 ::core::option::Option::Some(__kz_cast) => __kz_cast,
@@ -1759,6 +1761,8 @@ impl Gen<'_, '_> {
                 let at = self.local(&n.name).and_then(|l| l.at);
                 self.declare(&n.name, rust, LocalKind::Val, tty);
                 self.set_local_at(&n.name, at);
+                let variant = self.api_variant(ty);
+                self.set_local_variant(&n.name, variant);
                 quote_spanned!(span=> let ::core::option::Option::Some(#i) = #cast)
             }
             // ((stage 14 WPA) `this is T`: the receiver's smart cast)
@@ -1879,6 +1883,8 @@ impl Gen<'_, '_> {
                 let i = ident(&rust, span);
                 self.declare(&name, rust, LocalKind::Val, tty);
                 self.set_local_at(&name, at);
+                let variant = self.api_variant(&ty);
+                self.set_local_variant(&name, variant);
                 let body = self.braced(&b.body, tail);
                 self.pop_scope();
                 let kw = if k == 0 { quote_spanned!(span=> if) } else { quote_spanned!(span=> else if) };

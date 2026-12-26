@@ -434,8 +434,9 @@ fn a_kt_files_styles() {
     // (its layer moved 4 dp right, the content 8 dp in by the padding)
     let inside = bounds(&rule, "kart iç");
     assert_eq!((inside.left, inside.top, inside.width()), (12.0, 4.0, 48.0));
-    // (a drop shadow under it)
+    // (a drop shadow under it: `Shadow(radius = 2.dp, …)`, ui.graphics.shadow's, 2 px at density 1)
     assert_eq!(c.shadows.len(), 1);
+    assert_eq!(c.shadows[0].shadow.blur_radius, 2.0);
     let center = card.center();
     rule.host().pointer_move(center, -1, 0);
     rule.wait_for_idle();

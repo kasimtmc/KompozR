@@ -409,9 +409,9 @@ fn placeholders_errors_and_fallbacks_are_painters() {
     let model = mutable_state_of(Some("a.png".to_string()));
     let told: Rc<RefCell<Vec<String>>> = Rc::new(RefCell::new(Vec::new()));
     let (m, t) = (model.clone(), told.clone());
-    let red: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter { color: Color::Red });
-    let blue: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter { color: Color::Blue });
-    let green: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter { color: Color::Green });
+    let red: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter(Color::Red));
+    let blue: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter(Color::Blue));
+    let green: Rc<dyn Painter> = Rc::new(kompoz_ui::draw::ColorPainter(Color::Green));
     let painters = (red.clone(), blue.clone(), green.clone());
     let seen: Rc<RefCell<Option<Rc<AsyncImagePainter>>>> = Rc::new(RefCell::new(None));
     let sn = seen.clone();

@@ -163,7 +163,7 @@ pub mod ext {
         KtListOfNullable as _, KtMapEntry as _, KtMapExt as _, KtMutableList as _, KtPair as _, KtTriple as _,
     };
     pub use super::delegate::{KtDelegate as _, KtInc as _, KtMutableDelegate as _};
-    pub use super::math::{KtFloat as _, KtNumber as _};
+    pub use super::math::{KtFloat as _, KtInteger as _, KtNumber as _};
     pub use super::null::KtScope as _;
     pub use super::random::KtShuffle as _;
     pub use super::regex::KtToRegex as _;

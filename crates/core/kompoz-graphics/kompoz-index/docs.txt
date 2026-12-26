@@ -207,6 +207,11 @@ doc	brush		ShaderBrush	A brush painting `shader` whatever the size (Compose's Sh
 doc	shadow		Shadow	A text's shadow: of `color`, moved by `offset`, blurred by `blurRadius` (px).
 default	color	Color(0xFF000000)
 default	blurRadius	0.0f
+doc	shadow		ShapeShadow	A shape's shadow of `color` (Compose's `Shadow(radius, color, …)` of ui.graphics.shadow): an unspecified color black.
+default	blendMode	DefaultBlendMode
+doc	shadow		shape_shadow_of_brush	A shape's shadow painted by `brush` (Compose's `Shadow(radius, brush, …)` of ui.graphics.shadow).
+default	blendMode	DefaultBlendMode
+doc	shadow	ShapeShadow	new	Every field given, as Compose's internal constructor takes them: a solid brush its color, the alpha within 0..=1.
 doc	geometry		Size	Compose's `Size(width, height)`.
 doc	colorimetry	SdrCurve	Smpte240	7: SMPTE 240M's (shown as BT.1886's: its camera curve is BT.709's but for its constants).
 doc	brush		SolidColor	A brush of one color (Compose's SolidColor).
@@ -620,12 +625,14 @@ doc	geometry		lerp	Between two values.
 doc	material_color::utils::math_utils		lerp	From `start` (`amount` 0) to `stop` (1).
 doc	shape		lerp	This `fraction` of the way to `other` (none: to nothing, as a shape takes it), or `null` where it can't be (Compose's Interpolatable.lerp; by default it can't).
 doc	brush		lerp_brush	Between two brushes (Compose's Interpolatable.lerp): equal ones switch half way; else `start`'s lerp to `stop`, or `stop`'s back to `start`, or (neither can) a switch half way.
+doc	brush		lerp_brush_nullable	Between two brushes either of which may be missing (Compose's `Interpolatable.lerp(a, b, t)`): equal ones switch half way; else `a`'s interpolation to `b` (a missing one as transparent), or `b`'s back to `a`, or a switch half way.
 doc	shape		lerp_corner_size	A corner `fraction` of the way from `start` to `stop`: their sizes in px mixed when it is resolved (Compose's lerp of CornerSize).
 doc	unit		lerp_dp	Between two lengths.
 doc	vector::node		lerp_path_nodes	Path data `fraction` of the way from `start` to `stop`, as an animated vector's pathData animates: each number in between, an arc's flag set while it is anywhere but 0 (as Android interpolates its flags as numbers and draws them as set unless 0). Lists that can't morph (`canMorph`) go from one to the other halfway.
 doc	image::content_scale		lerp_scale_factor	Between two scale factors (Compose's lerp).
 doc	shadow		lerp_shadow	Between two shadows (Compose's lerp(Shadow, Shadow, fraction)): the color, offset, blur, spread and alpha along, the brush and blend mode the nearer one's.
 doc	shape		lerp_shape	Between two shapes (Compose's Interpolatable.lerp): equal ones switch half way; else `start`'s lerp to `stop`, or `stop`'s back to `start`, or (neither can) a switch half way.
+doc	shadow		lerp_shape_shadow	Between two shapes' shadows (Compose's `lerp(Shadow, Shadow, t)` of ui.graphics.shadow): none for none and none; a missing one as the other made transparent; the radius, spread, offset, color and alpha along, the brushes interpolated (Compose's Interpolatable), the blend mode the nearer one's.
 doc	unit		lerp_text_unit	Between two text lengths of one unit (Compose's lerp(TextUnit, TextUnit, fraction)); of two units, or an unspecified one, panics.
 doc	material_color::contrast	Contrast	lighter	A tone at least `ratio` lighter than `tone`, or -1 where there is none.
 doc	material_color::contrast	Contrast	lighter_unsafe	`Contrast.lighter`, or 100 where there is none (the most contrast lighter can give).
@@ -864,6 +871,7 @@ doc	material_shapes	RoundedPolygon	to_path_into	Its outline into `path` (emptied
 doc	vector::parser	PathParser	to_path_into	The path its nodes draw, into `target` (emptied, its fill type kept).
 doc	vector::to_path		to_path_into	The path the nodes draw, into `target` (emptied, its fill type kept), as Compose's toPath(target): relative nodes from the current point, reflective ones mirroring the last control point of a node of their kind (else starting at the current point), H and V keeping the other coordinate, a close going back to its contour's start. An arc becomes cubics of at most an eighth of a turn, as Compose's (its radii made bigger, as SVG has it, where they can't reach its end); where a radius is 0, a line (as SVG has it; Compose's arithmetic would make the path not finite).
 doc	image::bitmap	ImageBitmap	to_pixel_map	Its pixels read into a `PixelMap` (Compose's toPixelMap, into a buffer of its own).
+doc	shadow	ShapeShadow	to_px	The shadow in px at `density`, as it is drawn.
 doc	shape	CornerSize	to_px	Its size in px for a shape of `shapeSize` (Compose's toPx).
 doc	unit	Density	to_px	`dp.toPx()`.
 doc	unit	Density	rect_to_px	`dpRect.toRect()`.
@@ -890,6 +898,7 @@ doc	material_shapes::rounded_polygon	RoundedPolygon	transformed	Its points (and 
 doc	material_shapes	RoundedPolygon	transformed_by	Its points through `matrix` (material3's internal RoundedPolygon.transformed(matrix)).
 doc	path::curves	Conic	transformed_weight	The weight of the conic `pts`, w, through a projective map (rows m0..m8).
 doc	path::path	Path	translate	Every point moved.
+doc	shadow	ShapeShadow	transparent_copy	The same, transparent and without its brush (Compose's `transparentCopy`): what a missing shadow is interpolated as.
 doc	brush	Vertices	triangles	Its triangles, each three indices into its positions, in the order they are drawn.
 doc	image::bitmap	ImageBitmap	try_new	The same, none for a size `sizeOk` refuses.
 doc	brush	BlurRadiusSpec	uniform	The same everywhere: a `BlurEffect`.
@@ -1082,6 +1091,7 @@ type	path::stroke	StrokeCap	How an open contour's ends are drawn (Compose's Stro
 type	path::stroke	StrokeJoin	How a stroke's segments are joined (Compose's StrokeJoin): their outer edges met (a miter, up to the miter limit), a round corner, or cut straight across.
 type	projective	Projective	A projective transform of the plane: (x, y, 1) to (x', y', w), row by row, the point x' / w, y' / w.
 type	shadow	Shadow	A shadow (Compose's Shadow, for text and, with spread, for dropShadow/innerShadow): its color, how far it is moved and how much it is blurred (px), and how much bigger (a drop shadow) or smaller (an inner one's hole) the shape is.
+type	shadow	ShapeShadow	How a drop shadow or an inner shadow of a shape is drawn (Compose's `androidx.compose.ui.graphics.shadow.Shadow`, what `Modifier.dropShadow`, `Modifier.innerShadow` and a style's `dropShadow`/`innerShadow` take): its blur radius, how much the shape grows (a drop shadow) or its hole shrinks (an inner one) and how far it is moved, in dp; its color, or a brush painting it instead (a solid one taken as its color), its alpha (within 0..=1) and blend mode. Kotlin's other `Shadow`, text's, is `Shadow` (px): this one is in dp, turned to px where it is drawn.\n\nKotlin's `Shadow` as a written type is text's: leave the type of a shape's shadow out (`val s = Shadow(radius = …)`), as Kotlin infers it.
 type	shape	CornerBasedShape	Any of the shapes made of four `CornerSize`s (Compose's CornerBasedShape, as a theme's shapes hold them).
 type	shape	CornerSize	A corner's size (Compose's CornerSize): dp, px, a percentage of the shape's shorter side, none (`ZeroCornerSize`), or one between two others (`lerpCornerSize`). `CornerSize(16.dp)`, `CornerSize(4.0)` (px), `CornerSize(50)` (percent).
 type	shape	GenericShape	A shape made by a path built in its size and layout direction, then closed (Compose's GenericShape): `GenericShape(|path, size, _| { path.moveTo(size.width / 2.0, 0.0); … })`. Equal only to itself and its copies.

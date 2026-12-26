@@ -1,5 +1,6 @@
 //! (stage 17 K12) The covariance of Kotlin's own generic types: a `List<Dog>` is a `List<Animal>` (`List<out E>`), as
-//! are `Set<out E>`, `Map<K, out V>`'s values, `Collection`/`Iterable` (lists here), `Pair<out A, out B>`, a nullable
+//! are `Set<out E>`, `Map<K, out V>`'s values, `Collection`/`Iterable` (lists here; (stage 20) a set given as one,
+//! `Set<Dog>` as `Iterable<Animal>` or `Iterable<Dog>`, its elements in a list), `Pair<out A, out B>`, a nullable
 //! of one, a function type's result (`() -> Dog` an `() -> Animal`) and its parameters the other way (`(Animal) ->
 //! Unit` a `(Dog) -> Unit`), each nested in the others (`List<List<Dog>>`). Rust's types are invariant: where the
 //! wider type is taken, the value is mapped — each element made the wider type by its own coercion ([`Gen::coerce`]:
@@ -168,6 +169,12 @@ impl Gen<'_, '_> {
             _ => match (shape(from), target(to)) {
                 (Some((Shape::List(a), _)), Some((Shape::List(b), _)))
                 | (Some((Shape::Set(a), _)), Some((Shape::Set(b), _))) => self.part_coerces(&a, &b),
+                // ((stage 20) a set where an `Iterable` or a `Collection` is taken — a list here, a view of one —:
+                // its elements in a list, made the wider type if they aren't it, as Kotlin's `Set<out E>` is a
+                // `Collection<E>`)
+                (Some((Shape::Set(a), _)), Some((Shape::List(b), Some(_)))) => {
+                    self.part_coerces(&a, &b) || (a != Ty::Unknown && self.same(&a, &b))
+                }
                 (Some((Shape::Map(ka, a), _)), Some((Shape::Map(kb, b), _))) => {
                     (ka == kb || self.same(&ka, &kb)) && self.part_coerces(&a, &b)
                 }
@@ -244,7 +251,7 @@ impl Gen<'_, '_> {
         };
         let x = self.fresh("x", span);
         match (from_shape, to_shape) {
-            (Shape::List(a), Shape::List(b)) => {
+            (Shape::List(a) | Shape::Set(a), Shape::List(b)) => {
                 let m = self.part_coerce(quote_spanned!(span=> #x), &a, &b, span);
                 let list = quote_spanned!(span=> ::core::iter::Iterator::collect::<::std::vec::Vec<_>>(
                     ::core::iter::Iterator::map(::core::iter::IntoIterator::into_iter(#elements), |#x| #m)));

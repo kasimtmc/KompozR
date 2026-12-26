@@ -1,6 +1,6 @@
 //! (stage 13 WP3) The NavHost in Kotlin's syntax, as a Compose user writes it: a sample app's Navigator
 //! (`navigation_as_compose_writes_it`) and AppShellForms (`app_shell_as_compose_writes_it`,
-//! whole but its desktop MenuBar — stage 15/16's, D7), and navigation-compose 2.10.2's NavigationSamples.kt,
+//! whole: its window's MenuBar too), and navigation-compose 2.10.2's NavigationSamples.kt,
 //! SizeTransformSample.kt and SharedElementSample.kt, from kr/nav_host.kr (kompoz_file!). The same behaviour
 //! crates/libs/kompoz-navigation/tests/nav_host.rs checks in Rust.
 
@@ -12,6 +12,9 @@ mod common;
 
 use kompoz::prelude::*;
 use kompoz::test::KompozTestRule;
+use kompoz::ui::window::{
+    FrameWindowScope, KeyShortcut, KompozWindow, MenuItemKind, WindowProperties, WindowRequest, WindowState,
+};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -56,14 +59,24 @@ fn navigation_as_compose_writes_it() {
     rule.on_node_with_text("a 4").assert_exists();
 }
 
-/// A sample app's AppShellForms (whole but its MenuBar: stage 15/16's).
+/// A sample app's AppShellForms, whole: its window's menu bar the request holds (what the platform's app core
+/// shows), clicked by where its items are, its shortcut.
 fn app_shell_as_compose_writes_it() {
     let h = held();
     let hc = h.clone();
+    let request = Rc::new(WindowRequest::new(
+        WindowProperties { title: "Kabuk".into(), ..WindowProperties::default() },
+        WindowState::default(),
+        Rc::new(|| {}),
+        Rc::new(|_: &FrameWindowScope| {}),
+        Default::default(),
+    ));
+    let r = request.clone();
     let rule = KompozTestRule::with_viewport(
         kompozable_lambda!(move || {
             let hc = hc.clone();
-            AppShellApp(move |nav: NavHostController| *hc.borrow_mut() = Some(nav));
+            let window = FrameWindowScope::new(KompozWindow::new(&r));
+            window.AppShellApp(move |nav: NavHostController| *hc.borrow_mut() = Some(nav));
         }),
         IntSize::new(600, 800),
     );
@@ -71,13 +84,55 @@ fn app_shell_as_compose_writes_it() {
     let nav = nav_of(&h);
     rule.on_node_with_text("kabuk ekranı").assert_exists();
     rule.on_node_with_text("sekme kabuk").assert_exists();
-    rule.on_node_with_text("eylem 7").assert_exists();
+    rule.on_node_with_text("koyu false boy 1 eylem 7").assert_exists();
+    // The menu bar: "Görünüm" with its checkbox (its shortcut), a separator, a radio button and "Geri", disabled
+    // with nothing to go back to.
+    let menus = request.menu_bar_menus().expect("the window's menu bar");
+    assert_eq!(menus.iter().map(|m| m.text.as_str()).collect::<Vec<_>>(), ["Görünüm"]);
+    let items: Vec<&str> = menus[0].items.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(items, ["Koyu", "", "Büyük", "Geri"]);
+    assert_eq!(menus[0].items[0].kind, MenuItemKind::Checkbox { checked: false });
+    assert_eq!(
+        menus[0].items[0].shortcut,
+        Some(KeyShortcut { key: Key::D, ctrl: true, meta: false, alt: false, shift: false })
+    );
+    assert_eq!(menus[0].items[2].kind, MenuItemKind::RadioButton { selected: false });
+    assert!(!menus[0].items[3].enabled);
     rule.on_node_with_text("Hesap").perform_click();
     rule.wait_for_idle();
     rule.advance_time_by(1000);
     rule.wait_for_idle();
     rule.on_node_with_text("hesap 0").assert_exists();
     rule.on_node_with_text("sekme hesap").assert_exists();
+    // The checkbox clicked (Görünüm › Koyu), the radio button; "Geri" enabled now, the account's entry over the shell's.
+    assert!(request.click_menu_bar_item(&[0, 0]));
+    rule.wait_for_idle();
+    rule.on_node_with_text("koyu true boy 1 eylem 7").assert_exists();
+    assert!(request.click_menu_bar_item(&[0, 2]));
+    rule.wait_for_idle();
+    rule.on_node_with_text("koyu true boy 2 eylem 7").assert_exists();
+    let menus = request.menu_bar_menus().unwrap();
+    assert_eq!(menus[0].items[0].kind, MenuItemKind::Checkbox { checked: true });
+    assert_eq!(menus[0].items[2].kind, MenuItemKind::RadioButton { selected: true });
+    assert!(menus[0].items[3].enabled);
+    // "Geri" by its shortcut (Alt+Left): back to the shell's screen, "Geri" disabled again.
+    let alt_left = kompoz::ui::input::KeyEvent::new(
+        Key::DirectionLeft,
+        kompoz::ui::input::KeyEventType::KeyDown,
+        kompoz::ui::input::KeyModifiers::Alt,
+    );
+    assert!(request.menu_bar_key(&alt_left, true));
+    rule.wait_for_idle();
+    rule.advance_time_by(1000);
+    rule.wait_for_idle();
+    rule.on_node_with_text("kabuk ekranı").assert_exists();
+    rule.on_node_with_text("sekme kabuk").assert_exists();
+    assert!(!request.menu_bar_menus().unwrap()[0].items[3].enabled);
+    rule.on_node_with_text("Hesap").perform_click();
+    rule.wait_for_idle();
+    rule.advance_time_by(1000);
+    rule.wait_for_idle();
+    rule.on_node_with_text("hesap 0").assert_exists();
     // (a rail: its items one under another at the start)
     let at = |t: &str| rule.on_node_with_text(t).get_unclipped_bounds_in_root();
     let (home, account) = (at("Kabuk"), at("Hesap"));

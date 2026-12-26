@@ -835,6 +835,28 @@ item	Shadow	Shadow	Function	shadow			None	Shadow	NAMED|REACHABLE
 param	color	color	Color	rust	DefaultShadowColor	0
 param	offset	offset	Offset	rust	Offset::Zero	0
 param	blur_radius	blurRadius	f32	rust	0.0	0
+item	Shadow	ShapeShadow	Function	shadow			None	ShapeShadow	NAMED|REACHABLE
+param	radius	radius	Dp	none		0
+param	color	color	Color	rust	Color::Black	0
+param	spread	spread	Dp	rust	Dp(0.0)	0
+param	offset	offset	DpOffset	rust	DpOffset::Zero	0
+param	alpha	alpha	f32	rust	1.0	0
+param	blend_mode	blendMode	BlendMode	rust	BlendMode::SrcOver	0
+item	Shadow	shape_shadow_of_brush	Function	shadow			None	ShapeShadow	NAMED|REACHABLE
+param	radius	radius	Dp	none		0
+param	brush	brush	Brush	none		0
+param	spread	spread	Dp	rust	Dp(0.0)	0
+param	offset	offset	DpOffset	rust	DpOffset::Zero	0
+param	alpha	alpha	f32	rust	1.0	0
+param	blend_mode	blendMode	BlendMode	rust	BlendMode::SrcOver	0
+item	ShapeShadow	new	Function	shadow	ShapeShadow		None	ShapeShadow	REACHABLE
+param	radius	radius	Dp	none		0
+param	spread	spread	Dp	none		0
+param	offset	offset	DpOffset	none		0
+param	color	color	Color	none		0
+param	brush	brush	Option<Brush>	none		0
+param	alpha	alpha	f32	none		0
+param	blend_mode	blendMode	BlendMode	none		0
 item	Size	Size	Function	geometry			None	Size	CONST|REACHABLE
 param	width	width	f32	none		0
 param	height	height	f32	none		0
@@ -1056,6 +1078,7 @@ field	allowAnimation	allow_animation	image::sample	ImageRequestSize	bool
 field	allowHdr	allow_hdr	image::sample	ImageRequestSize	bool
 item	alpha	alpha	Method	color	Color		Value	f32	CONST|REACHABLE
 field	alpha	alpha	shadow	Shadow	f32
+field	alpha	alpha	shadow	ShapeShadow	f32
 item	alphaFromArgb	alpha_from_argb	Function	material_color::utils::color_utils			None	i32	REACHABLE
 param	argb	argb	u32	none		0
 field	alternativeImagePrimaries	alternative_image_primaries	image::gainmap	Gainmap	Option<GainmapPrimaries>
@@ -1163,6 +1186,7 @@ param	mode	mode	BlendMode	none		0
 field	blendMode	blend_mode	brush	CompositeShaderBrush	BlendMode
 item	blendMode	blend_mode	Method	brush	Shader		Ref	BlendMode	REACHABLE
 field	blendMode	blend_mode	shadow	Shadow	BlendMode
+field	blendMode	blend_mode	shadow	ShapeShadow	BlendMode
 item	blue	blue	Method	color	Color		Value	f32	CONST|REACHABLE
 item	blue	blue	Property	colorimetry	HdrMetadata		Ref	(f32, f32)	REACHABLE
 item	blueFromArgb	blue_from_argb	Function	material_color::utils::color_utils			None	i32	REACHABLE
@@ -1189,6 +1213,7 @@ item	bounds	bounds	Method	brush	Vertices		Ref	Rect	REACHABLE
 item	bounds	bounds	Method	path::outline	Outline		Ref	Rect	
 field	brush	brush	brush	BorderStroke	Brush
 field	brush	brush	shadow	Shadow	Option<Brush>
+field	brush	brush	shadow	ShapeShadow	Option<Brush>
 item	bstar	bstar	Method	material_color::hct::cam16	Cam16		Ref	f64	
 item	bt1886	bt1886	Method	colorimetry	SdrCurve		Value	bool	CONST|REACHABLE
 field	buffer	buffer	external	ExternalImage	&'a ExternalBuffer
@@ -1305,6 +1330,7 @@ item	coldest	coldest	Method	material_color::temperature	TemperatureCache		Ref	Hc
 field	color	color	brush	ColorStop	Color
 item	color	color	Method	color		ColorArgs	Value	Color	REACHABLE
 field	color	color	shadow	Shadow	Color
+field	color	color	shadow	ShapeShadow	Color
 item	colorAt	color_at	Method	brush	Brush		Ref	Color	REACHABLE
 param	p	p	Offset	none		0
 param	area	area	Rect	none		0
@@ -2263,6 +2289,10 @@ item	lerpBrush	lerp_brush	Function	brush			None	Brush	REACHABLE
 param	start	start	&Brush	none		0
 param	stop	stop	&Brush	none		0
 param	fraction	fraction	f32	none		0
+item	lerpBrushNullable	lerp_brush_nullable	Function	brush			None	Option<Brush>	REACHABLE
+param	a	a	Option<&Brush>	none		0
+param	b	b	Option<&Brush>	none		0
+param	t	t	f32	none		0
 item	lerpCornerRadius	lerp_corner_radius	Function	geometry			None	CornerRadius	REACHABLE
 param	start	start	CornerRadius	none		0
 param	stop	stop	CornerRadius	none		0
@@ -2299,6 +2329,10 @@ item	lerpShape	lerp_shape	Function	shape			None	Arc<dyn Shape>	REACHABLE
 param	start	start	&Arc<dyn Shape>	none		0
 param	stop	stop	&Arc<dyn Shape>	none		0
 param	fraction	fraction	f32	none		0
+item	lerpShapeShadow	lerp_shape_shadow	Function	shadow			None	Option<ShapeShadow>	REACHABLE
+param	a	a	Option<&ShapeShadow>	none		0
+param	b	b	Option<&ShapeShadow>	none		0
+param	t	t	f32	none		0
 item	lerpSize	lerp_size	Function	geometry			None	Size	REACHABLE
 param	start	start	Size	none		0
 param	stop	stop	Size	none		0
@@ -2563,6 +2597,7 @@ param	vertical	vertical	i32	none		0
 field	offset	offset	external	DmaBufPlane	u64
 field	offset	offset	external	PlaneLayout	usize
 field	offset	offset	shadow	Shadow	Offset
+field	offset	offset	shadow	ShapeShadow	DpOffset
 item	offsetEffect	offset_effect	Function	brush	RenderEffect		None	RenderEffect	REACHABLE
 param	render_effect	renderEffect	Option<&RenderEffect>	none		0
 param	offset	offset	Offset	none		0
@@ -2784,6 +2819,7 @@ field	radius	radius	brush	ProgressiveBlur	f32
 field	radius	radius	brush	RadialGradient	f32
 item	radius	radius	Method	brush	Shader		Ref	f32	REACHABLE
 field	radius	radius	material_shapes::rounded_polygon	CornerRounding	f32
+field	radius	radius	shadow	ShapeShadow	Dp
 field	ratioMax	ratio_max	image::gainmap	Gainmap	[f32; 3]
 item	ratioMax	ratio_max	Method	image::gainmap	Gainmap		Ref	[f32; 3]	
 field	ratioMin	ratio_min	image::gainmap	Gainmap	[f32; 3]
@@ -3093,6 +3129,7 @@ field	specVersion	spec_version	material_color::dynamiccolor::dynamic_scheme	Dyna
 item	split	split	Method	material_shapes::cubic	Cubic		Ref	(Cubic, Cubic)	
 param	t	t	f32	none		0
 field	spread	spread	shadow	Shadow	f32
+field	spread	spread	shadow	ShapeShadow	Dp
 item	src	src	Method	brush	Shader		Ref	Option<&Shader>	REACHABLE
 field	srcBrush	src_brush	brush	CompositeShaderBrush	Arc<Brush>
 item	srgbComponents	srgb_components	Method	color	Color		Value	[f32; 4]	REACHABLE
@@ -3283,6 +3320,8 @@ param	start_x	startX	i32	rust	0	0
 param	start_y	startY	i32	rust	0	0
 param	width	width	i32	rust	self.width()	0
 param	height	height	i32	rust	self.height()	0
+item	toPx	to_px	Method	shadow	ShapeShadow		Ref	Shadow	REACHABLE
+param	density	density	&Density	none		0
 item	toPx	to_px	Method	shape	CornerSize		Ref	f32	REACHABLE
 param	shape_size	shapeSize	Size	none		0
 param	density	density	&Density	none		0
@@ -3388,6 +3427,7 @@ param	x	x	f32	none		0
 param	y	y	f32	none		0
 field	translationX	translation_x	vector::image_vector	VectorGroup	f32
 field	translationY	translation_y	vector::image_vector	VectorGroup	f32
+item	transparentCopy	transparent_copy	Method	shadow	ShapeShadow		Ref	ShapeShadow	REACHABLE
 item	triangles	triangles	Method	brush	Vertices		Ref	Vec<[usize; 3]>	REACHABLE
 field	trimPathEnd	trim_path_end	vector::image_vector	VectorPath	f32
 field	trimPathOffset	trim_path_offset	vector::image_vector	VectorPath	f32
@@ -3897,6 +3937,7 @@ package	ShaderKind
 package	Shadow
 package	Shape
 package	ShapeEq
+package	ShapeShadow
 package	Size
 package	SkConic
 package	SmpteC
@@ -4281,6 +4322,7 @@ package	labInvf
 package	length
 package	lerp
 package	lerpBrush
+package	lerpBrushNullable
 package	lerpCornerRadius
 package	lerpCornerSize
 package	lerpDp
@@ -4290,6 +4332,7 @@ package	lerpRect
 package	lerpScaleFactor
 package	lerpShadow
 package	lerpShape
+package	lerpShapeShadow
 package	lerpSize
 package	lerpTextUnit
 package	lineTo
@@ -4585,6 +4628,7 @@ package	transformed
 package	transformedBy
 package	translate
 package	translateBy
+package	transparentCopy
 package	triangles
 package	uniforms
 package	union
@@ -4907,6 +4951,7 @@ module	ShaderKind	brush
 module	Shadow	shadow
 module	Shape	shape
 module	ShapeEq	shape
+module	ShapeShadow	shadow
 module	Size	geometry
 module	SolidColor	brush
 module	StampedPathEffectStyle	path
@@ -4988,6 +5033,7 @@ module	image_sample_size	image
 module	lerp	geometry
 module	lerp	material_color::utils::math_utils
 module	lerp_brush	brush
+module	lerp_brush_nullable	brush
 module	lerp_color	color
 module	lerp_corner_radius	geometry
 module	lerp_corner_size	shape
@@ -4998,6 +5044,7 @@ module	lerp_rect	geometry
 module	lerp_scale_factor	image
 module	lerp_shadow	shadow
 module	lerp_shape	shape
+module	lerp_shape_shadow	shadow
 module	lerp_size	geometry
 module	lerp_text_unit	unit
 module	max	unit
@@ -5017,6 +5064,7 @@ module	rounded_corner_shape_px	shape
 module	save_jpeg	image
 module	save_png	image
 module	scale_down	image
+module	shape_shadow_of_brush	shadow
 module	stroke_outline	path
 module	tintable_with_alpha_mask	vector
 module	to_path	vector

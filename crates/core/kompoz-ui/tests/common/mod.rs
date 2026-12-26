@@ -29,3 +29,17 @@ pub fn settle(rule: &kompoz_test::KompozTestRule) {
     rule.wait_for_idle();
     clock.set_auto_advance(was);
 }
+
+/// A shape's shadow (dp) that draws as `s` (px) at the tests' density, 1.
+pub fn dp_shadow(s: &kompoz_graphics::Shadow) -> kompoz_graphics::ShapeShadow {
+    use kompoz_graphics::{Dp, DpOffset, ShapeShadow};
+    ShapeShadow::new(
+        Dp(s.blur_radius),
+        Dp(s.spread),
+        DpOffset::new(Dp(s.offset.x), Dp(s.offset.y)),
+        s.color,
+        s.brush.clone(),
+        s.alpha,
+        s.blend_mode,
+    )
+}

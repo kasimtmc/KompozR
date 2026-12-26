@@ -301,10 +301,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - No platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a configuration
   change: KompozR's activity is kept across configuration changes (`configChanges`), so there is nothing to retain
   across; the root's store is the forgetful one.
-- In the Kotlin syntax, `retain { … }` of a value implementing `RetainObserver` isn't told its callbacks (as
-  `remember { … }` of a `RememberObserver` isn't): `retainObserver { … }` is (Rust's `retain_observer`). A top-level
-  `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` is a thread-local there, not a `static` (in Rust it
-  can be one).
 
 ## Navigation
 
@@ -392,6 +388,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   - (stage 20) A public field of an API struct is read as Kotlin's property, a copy of its value; it isn't
     written (`action.enabled = false` is an error saying to make a new value): the struct is a Rust value, where
     Kotlin would share one object.
+  - (stage 20) Compose's two `Shadow` classes are KompozR's `Shadow` (text's, in pixels) and `ShapeShadow`
+    (`ui.graphics.shadow`'s, in dp, what `dropShadow`, `innerShadow` and a style's shadows take). `Shadow(radius =
+    …)` and `Shadow(radius = …, brush = …)` make the second, any other `Shadow(…)` the first; a type written `Shadow`
+    is text's, so a variable of the second is written `ShapeShadow` or left to inference.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
 

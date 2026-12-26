@@ -463,6 +463,7 @@ param	x	x	N	none		0
 item	absolutePath	absolute_path	Method	kt::java_io	JavaFile		Ref	String	REACHABLE
 item	absoluteValue	absolute_value	Method	kt::duration	Duration		Ref	Duration	REACHABLE
 item	absoluteValue	absolute_value	Method	kt::math		KtFloat	Value	Self	REACHABLE
+item	absoluteValue	absolute_value	Method	kt::math		KtInteger	Value	Self	REACHABLE
 item	acos	acos	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
 item	add	add	Method	collections	SnapshotStateList		Ref	()	
@@ -1266,10 +1267,10 @@ item	keys	keys	Method	kt::mutable	MapView		Ref	SetView<K>	REACHABLE
 item	keys	keys	Method	kt::mutable	MutableMap		Ref	SetView<K>	REACHABLE
 field	kind	kind	saved_value	SerialDescriptor	SerialKind
 item	kompozitionLocalOf	kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
-param	default	default	fn() -> T	none		0	Fn	0	T		0	0
-item	kompozitionLocalOfWithPolicy	kompozition_local_of_with_policy	Function	local			None	KompozitionLocal<T>	CONST
+param	default	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
+item	kompozitionLocalOf	kompozition_local_of_with_policy	Function	local			None	KompozitionLocal<T>	CONST
 param	policy	policy	SnapshotMutationPolicy<T>	none		0
-param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+param	default	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
 item	kompozitionLocalWithComputedDefaultOf	kompozition_local_with_computed_default_of	Function	local			None	KompozitionLocal<T>	CONST
 param	compute	compute	fn(&KompozitionLocalAccessorScope) -> T	none		0	Fn	1	&KompozitionLocalAccessorScope	T	KompozitionLocalAccessorScope	0	0
 item	kotlinNames	kotlin_names	Method	kt::object	KtRuntimeClass		Ref	Option<KtClassNames>	REACHABLE
@@ -2092,6 +2093,7 @@ param	random	random	&Random	none		0
 item	sign	sign	Function	kt::math			None	F	REACHABLE
 param	x	x	F	none		0
 item	sign	sign	Method	kt::math		KtFloat	Value	Self	REACHABLE
+item	sign	sign	Method	kt::math		KtInteger	Value	i32	REACHABLE
 field	simple	simple	kt::object	KtClassNames	Option<&'static str>
 item	simpleRustName	simple_rust_name	Method	kt::object	KtRuntimeClass		Ref	&'static str	REACHABLE
 item	sin	sin	Function	kt::math			None	F	REACHABLE
@@ -2151,7 +2153,7 @@ param	ignore_case	ignoreCase	bool	kotlin	false	0
 item	stateChanged	state_changed	Function	snapshot			None	()	
 param	key	key	StateKey	none		0
 item	staticKompozitionLocalOf	static_kompozition_local_of	Function	local			None	KompozitionLocal<T>	CONST
-param	default	default	fn() -> T	none		0	Fn	0	T		0	0
+param	default	defaultFactory	fn() -> T	none		0	Fn	0	T		0	0
 item	stats	stats	Method	composer::composition	Composition		Ref	RecompositionStats	
 item	step	step	Function	kt::range			None	KtProgression<T>	REACHABLE
 param	progression	progression	KtProgression<T>	none		0
@@ -3027,7 +3029,6 @@ package	isPrimitive
 package	isRetainingExitedValues
 package	key
 package	kompozitionLocalOf
-package	kompozitionLocalOfWithPolicy
 package	kompozitionLocalWithComputedDefaultOf
 package	len
 package	listSaver

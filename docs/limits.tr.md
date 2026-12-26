@@ -320,10 +320,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Hiçbir platform, Compose'un Android etkinliğinin bir yapılandırma değişikliği için yaptığı gibi köke bir
   `RetainedValuesStore` kurmaz: KompozR'ın etkinliği yapılandırma değişikliklerinde korunur (`configChanges`), bu
   yüzden arasında saklanacak bir şey yoktur; kökün deposu unutkan depodur.
-- Kotlin yazımında, `RetainObserver` uygulayan bir değerin `retain { … }`'i geri çağrılarını almaz (bir
-  `RememberObserver`'ın `remember { … }`'i almadığı gibi): `retainObserver { … }` alır (Rust'taki `retain_observer`).
-  Üst düzeyde `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` orada bir iş parçacığı yereli olur,
-  `static` olmaz (Rust'ta olabilir).
 
 ## Gezinme
 
@@ -417,6 +413,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   - (aşama 20) Arayüzün bir yapısının açık bir alanı Kotlin'in özelliği olarak, değerinin bir kopyası olarak okunur;
     ona yazılmaz (`action.enabled = false`, değerle yeni bir tane yapmayı söyleyen bir hatadır): yapı bir Rust
     değeridir, Kotlin ise tek bir nesneyi paylaşırdı.
+  - (aşama 20) Compose'un iki `Shadow` sınıfı KompozR'ın `Shadow`'u (metninki, piksel olarak) ve `ShapeShadow`'udur
+    (`ui.graphics.shadow`'unki, dp olarak; `dropShadow`, `innerShadow` ve bir stilin gölgelerinin aldığı).
+    `Shadow(radius = …)` ve `Shadow(radius = …, brush = …)` ikincisini, başka her `Shadow(…)` birincisini yapar;
+    `Shadow` diye yazılan bir tür metninkidir, bu yüzden ikincisinin bir değişkeni `ShapeShadow` diye yazılır ya da
+    türü çıkarıma bırakılır.
   - Üst düzeydeki bir `var`, sabit olmayan üst düzey bir `val` ve bir `object`'in durumu her iş parçacığının
     kendisinindir: başka bir iş parçacığındaki kod (`withContext(Dispatchers.IO)` içinde) orada yeniden yapılmış bir
     kopyasını görür.

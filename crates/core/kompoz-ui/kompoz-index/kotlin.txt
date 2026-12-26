@@ -1545,6 +1545,7 @@ item	alpha	alpha	Property	draw::modifiers	BlurScope		Ref	f32	REACHABLE|SETTER
 item	alpha	alpha	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	alpha	alpha	f32	none		0
 item	alpha	alpha	Property	draw::modifiers	ShadowScope		Ref	f32	REACHABLE|SETTER
+item	alpha	alpha	Method	draw::painter	AppliedPaint		Ref	f32	REACHABLE
 field	alpha	alpha	graphics_context	ElevationShadow	f32
 item	alpha	alpha	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
 field	alpha	alpha	layout::window_insets_rulers	WindowInsetsAnimation	f32
@@ -1578,13 +1579,21 @@ item	appIconPainter	app_icon_painter	Function	window::app_icon			None	Option<Rc<
 param	source	source	AppIconSource	none		0
 item	appResumed	app_resumed	Function	permissions			None	()	REACHABLE
 item	applicationScope	application_scope	Method	window::application	SingleWindowApplicationScope		Ref	ApplicationScope	REACHABLE
-item	appliesAlpha	applies_alpha	Method	draw::painter		Painter	Ref	bool	REACHABLE
-item	appliesColorFilter	applies_color_filter	Method	draw::painter		Painter	Ref	bool	REACHABLE
 item	apply	apply	Method	layout::subcompose	PausedPrecomposition		Ref	PrecomposedSlotHandle	
 item	apply	apply	Method	text_input	TextEditState		RefMut	()	REACHABLE
 param	command	command	&EditCommand	none		0
+item	applyAlpha	apply_alpha	Method	draw::painter		Painter	Ref	bool	REACHABLE
+param	alpha	alpha	f32	none		0
+item	applyAlpha	apply_alpha	Method	draw::painter	AppliedPaint		Ref	bool	REACHABLE
+param	alpha	alpha	f32	none		0
+item	applyColorFilter	apply_color_filter	Method	draw::painter		Painter	Ref	bool	REACHABLE
+param	color_filter	colorFilter	Option<ColorFilter>	none		0
+item	applyColorFilter	apply_color_filter	Method	draw::painter	AppliedPaint		Ref	bool	REACHABLE
+param	color_filter	colorFilter	Option<ColorFilter>	none		0
 item	applyFocusProperties	apply_focus_properties	Method	focus		FocusPropertiesModifierNode	RefMut	()	REACHABLE
 param	properties	properties	&mut FocusProperties	none		0
+item	applyLayoutDirection	apply_layout_direction	Method	draw::painter		Painter	Ref	bool	REACHABLE
+param	layout_direction	layoutDirection	LayoutDirection	none		0
 item	applySemantics	apply_semantics	Method	semantics::modifier		SemanticsModifierNode	RefMut	()	
 param	config	config	&mut SemanticsConfiguration	none		0
 item	approachLayout	approach_layout	Method	layout::lookahead	Modifier		Value	Modifier	NAMED
@@ -1607,7 +1616,7 @@ item	areas	areas	Method	display_list		RecordedFrame	Ref	&[Rect]	REACHABLE
 item	areas	areas	Method	display_list	DisplayFrame		Ref	&[Rect]	REACHABLE
 item	areas	areas	Method	display_list	DisplayList		Ref	&[Rect]	REACHABLE
 item	args	args	Property	single_instance	SecondInstance		Ref	Vec<String>	REACHABLE
-item	asAny	as_any	Method	draw::painter		Painter	Ref	&dyn Any	REACHABLE
+item	asAny	as_any	Method	draw::painter	dyn Painter		Ref	&dyn Any	REACHABLE
 item	asAny	as_any	Method	layout::modifiers		LayoutIdKey	Ref	&dyn Any	
 item	asAny	as_any	Method	layout::subcompose		SlotId	Ref	&dyn Any	
 item	asAny	as_any	Method	modifier		AnyElement	Ref	&dyn Any	REACHABLE
@@ -1940,6 +1949,7 @@ field	color	color	draw::painter	ColorPainter	Color
 item	colorFilter	color_filter	Property	draw::canvas	Paint		Ref	Option<ColorFilter>	SETTER
 item	colorFilter	color_filter	Method	draw::graphics_layer	GraphicsLayer		Ref	Option<ColorFilter>	
 field	colorFilter	color_filter	draw::graphics_layer	GraphicsLayerProperties	Option<ColorFilter>
+item	colorFilter	color_filter	Method	draw::painter	AppliedPaint		Ref	Option<ColorFilter>	REACHABLE
 item	colorFilter	color_filter	Property	layout::layer	GraphicsLayerScope		Ref	Option<ColorFilter>	SETTER
 item	colorMode	color_mode	Method	configuration	Configuration		Ref	i32	REACHABLE
 field	colorMode	color_mode	configuration	ConfigurationValues	i32
@@ -2697,7 +2707,7 @@ param	on_draw	onDraw	impl Fn(&mut ContentDrawScope<'_>) + 'static	none		0	Fn	1	&
 item	drawnNodes	drawn_nodes	Method	display_list	DisplayList		Ref	usize	REACHABLE
 item	dropShadow	drop_shadow	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
-param	shadow	shadow	Shadow	none		0
+param	shadow	shadow	ShapeShadow	none		0
 item	dropShadow	drop_shadow_block	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 param	block	block	impl Fn(&mut ShadowScope) + 'static	none		0	Fn	1	&mut ShadowScope	()	ShadowScope	0	0
@@ -3140,7 +3150,7 @@ field	information	information	strings	Strings	String
 item	innerCoordinates	inner_coordinates	Method	node::layout_node	LayoutNode		Ref	crate::layout::LayoutCoordinates	
 item	innerShadow	inner_shadow	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
-param	shadow	shadow	Shadow	none		0
+param	shadow	shadow	ShapeShadow	none		0
 item	innerShadow	inner_shadow_block	Method	draw::modifiers	Modifier		Value	Modifier	REACHABLE
 param	shape	shape	impl Shape + 'static	none		0
 param	block	block	impl Fn(&mut ShadowScope) + 'static	none		0	Fn	1	&mut ShadowScope	()	ShadowScope	0	0
@@ -3887,8 +3897,6 @@ param	cx	cx	&NodeCx	none		0
 item	onDetach	on_detach	Method	modifier::node_base		ModifierNodeBase	Ref	()	
 item	onDraw	on_draw	Method	draw::painter		Painter	Ref	()	REACHABLE
 param	scope	scope	&mut DrawScope<'_>	none		0
-param	alpha	alpha	f32	none		0
-param	color_filter	colorFilter	Option<&ColorFilter>	none		0
 item	onDrawBehind	on_draw_behind	Method	draw::modifiers	CacheDrawScope		Ref	DrawResult	REACHABLE
 param	block	block	impl Fn(&mut DrawScope<'_>) + 'static	none		0	Fn	1	&mut DrawScope<'_>	()	DrawScope	0	0
 item	onDrawWithContent	on_draw_with_content	Method	draw::modifiers	CacheDrawScope		Ref	DrawResult	REACHABLE
@@ -6374,7 +6382,6 @@ copy	ClipOp
 copy	ClipboardWatchSupport
 copy	CollectionInfo
 copy	CollectionItemInfo
-copy	ColorPainter
 copy	CompositingStrategy
 copy	ContentDataType
 copy	CornerRadii
@@ -6488,6 +6495,7 @@ package	AppIconListener
 package	AppIconSource
 package	ApplicationControl
 package	ApplicationScope
+package	AppliedPaint
 package	ApproachIntrinsicMeasureScope
 package	ApproachLayoutModifierNode
 package	ApproachLayoutModifierNodeImpl
@@ -6988,10 +6996,11 @@ package	any
 package	appIconPainter
 package	appResumed
 package	applicationScope
-package	appliesAlpha
-package	appliesColorFilter
 package	apply
+package	applyAlpha
+package	applyColorFilter
 package	applyFocusProperties
+package	applyLayoutDirection
 package	applySemantics
 package	approachLayout
 package	approachLookaheadMeasure
@@ -8390,6 +8399,7 @@ outside	AnyElement	modifier
 outside	AppIconListener	window::app_icon
 outside	AppIconSource	window::app_icon
 outside	ApplicationControl	window::application
+outside	AppliedPaint	draw::painter
 outside	ApproachLayoutModifierNodeImpl	layout
 outside	ApproachMeasureBlock	layout
 outside	AutofillManager	autofill

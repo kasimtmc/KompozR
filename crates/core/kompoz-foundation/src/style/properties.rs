@@ -8,7 +8,7 @@
 
 use super::animations::StyleAnimations;
 use kompoz_graphics::{
-    BlendMode, Brush, Color, ColorFilter, RectangleShape, Shadow, Shape, SolidColor, TextUnit, lerp, lerp_color,
+    BlendMode, Brush, Color, ColorFilter, RectangleShape, ShapeShadow, Shape, SolidColor, TextUnit, lerp, lerp_color,
     lerp_shape,
 };
 use kompoz_text::{
@@ -355,8 +355,8 @@ pub(crate) fn without_object(set: u32, id: ObjectId) -> u32 {
 /// several interpolated may leave a place empty).
 #[derive(Clone, Debug)]
 pub(crate) enum ShadowValue {
-    One(Shadow),
-    Many(Rc<[Option<Shadow>]>),
+    One(ShapeShadow),
+    Many(Rc<[Option<ShapeShadow>]>),
 }
 
 /// Compose compares the property with `==`: a shadow by its value, an array by its identity.
@@ -1747,19 +1747,6 @@ fn lerp_maybe_nan(a: f32, b: f32, t: f32) -> f32 {
     }
 }
 
-/// Compose's `Interpolatable.lerp(a, b, t)` of two brushes, either missing: equal ones switch half way; else
-/// `a`'s interpolation to `b` (a missing one as transparent), or `b`'s back to `a`, or a switch half way.
-fn interpolatable_brush(a: Option<&Brush>, b: Option<&Brush>, t: f32) -> Option<Brush> {
-    if a == b {
-        return if t < 0.5 { a.cloned() } else { b.cloned() };
-    }
-    let mut result = a.and_then(|a| a.lerp(b, t));
-    if result.is_none() {
-        result = b.and_then(|b| b.lerp(a, 1.0 - t));
-    }
-    result.or_else(|| if t < 0.5 { a.cloned() } else { b.cloned() })
-}
-
 /// Between two brushes, or a brush and a color (made a solid brush) (Compose's style `lerp` of brushes).
 fn lerp_brush_or_color(
     left_brush: &Option<Brush>,
@@ -1774,7 +1761,7 @@ fn lerp_brush_or_color(
         (Some(l), None) => (l.clone(), SolidColor(right_color)),
         (Some(l), Some(r)) => (l.clone(), r.clone()),
     };
-    interpolatable_brush(Some(&a), Some(&b), t).or_else(|| Some(if t < 0.5 { a } else { b }))
+    kompoz_graphics::lerp_brush_nullable(Some(&a), Some(&b), t).or_else(|| Some(if t < 0.5 { a } else { b }))
 }
 
 /// Compose's style `lerp` of shapes: the ends themselves at 0 and 1.
@@ -1812,46 +1799,18 @@ fn lerp_color_filter(a: Option<&ColorFilter>, b: Option<&ColorFilter>, fraction:
     }
 }
 
-/// Compose's `lerp(Shadow?, Shadow?, t)` (graphics' shadows): a missing end as the other made transparent.
-fn lerp_shadow_nullable(a: Option<&Shadow>, b: Option<&Shadow>, t: f32) -> Option<Shadow> {
-    match (a, b) {
-        (None, None) => None,
-        (None, Some(b)) => Some(lerp_shadow_non_null(&transparent_copy(b), b, t)),
-        (Some(a), None) => Some(lerp_shadow_non_null(a, &transparent_copy(a), t)),
-        (Some(a), Some(b)) => Some(lerp_shadow_non_null(a, b, t)),
-    }
-}
-
-/// Compose's `Shadow.transparentCopy`: transparent, its brush dropped.
-fn transparent_copy(s: &Shadow) -> Shadow {
-    Shadow { color: Color::Transparent, brush: None, ..s.clone() }
-}
-
-/// Compose's `lerpNonNull` of shadows.
-fn lerp_shadow_non_null(a: &Shadow, b: &Shadow, t: f32) -> Shadow {
-    Shadow {
-        color: lerp_color(a.color, b.color, t),
-        offset: kompoz_graphics::lerp_offset(a.offset, b.offset, t),
-        blur_radius: lerp(a.blur_radius, b.blur_radius, t),
-        spread: lerp(a.spread, b.spread, t),
-        brush: interpolatable_brush(a.brush.as_ref(), b.brush.as_ref(), t),
-        alpha: lerp(a.alpha, b.alpha, t),
-        blend_mode: if t < 0.5 { a.blend_mode } else { b.blend_mode },
-    }
-}
-
 /// Compose's `lerpShadows`: one and one, or several place by place.
 fn lerp_shadows(a: Option<&ShadowValue>, b: Option<&ShadowValue>, t: f32) -> Option<ShadowValue> {
     if a.is_none() && b.is_none() {
         return None;
     }
-    let many = |v: Option<&ShadowValue>| -> Option<Rc<[Option<Shadow>]>> {
+    let many = |v: Option<&ShadowValue>| -> Option<Rc<[Option<ShapeShadow>]>> {
         match v {
             Some(ShadowValue::Many(m)) => Some(m.clone()),
             _ => None,
         }
     };
-    let one = |v: Option<&ShadowValue>| -> Option<Shadow> {
+    let one = |v: Option<&ShadowValue>| -> Option<ShapeShadow> {
         match v {
             Some(ShadowValue::One(s)) => Some(s.clone()),
             _ => None,
@@ -1859,9 +1818,9 @@ fn lerp_shadows(a: Option<&ShadowValue>, b: Option<&ShadowValue>, t: f32) -> Opt
     };
     let (am, bm) = (many(a), many(b));
     if am.is_none() && bm.is_none() {
-        return lerp_shadow_nullable(one(a).as_ref(), one(b).as_ref(), t).map(ShadowValue::One);
+        return kompoz_graphics::lerp_shape_shadow(one(a).as_ref(), one(b).as_ref(), t).map(ShadowValue::One);
     }
-    let arr = |m: Option<Rc<[Option<Shadow>]>>, v: Option<&ShadowValue>| -> Vec<Option<Shadow>> {
+    let arr = |m: Option<Rc<[Option<ShapeShadow>]>>, v: Option<&ShadowValue>| -> Vec<Option<ShapeShadow>> {
         match m {
             Some(m) => m.to_vec(),
             None => vec![one(v)],
@@ -1869,11 +1828,11 @@ fn lerp_shadows(a: Option<&ShadowValue>, b: Option<&ShadowValue>, t: f32) -> Opt
     };
     let (av, bv) = (arr(am, a), arr(bm, b));
     let size = av.len().max(bv.len());
-    let result: Vec<Option<Shadow>> = (0..size)
+    let result: Vec<Option<ShapeShadow>> = (0..size)
         .map(|i| {
             let left = av.get(i).cloned().flatten();
             let right = bv.get(i).cloned().flatten();
-            lerp_shadow_nullable(left.as_ref(), right.as_ref(), t)
+            kompoz_graphics::lerp_shape_shadow(left.as_ref(), right.as_ref(), t)
         })
         .collect();
     Some(ShadowValue::Many(result.into()))

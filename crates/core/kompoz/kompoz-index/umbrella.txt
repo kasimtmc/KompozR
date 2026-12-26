@@ -329,6 +329,7 @@ catalog	AppShortcut	kompoz_material_icons_extended
 catalog	AppbarContent	kompoz_material3
 catalog	ApplicationControl	kompoz_ui
 catalog	ApplicationScope	kompoz_ui
+catalog	AppliedPaint	kompoz_ui
 catalog	ApplyObserver	kompoz_runtime
 catalog	ApproachIntrinsicMeasureScope	kompoz_ui
 catalog	ApproachLayoutModifierNode	kompoz_ui
@@ -4546,6 +4547,7 @@ catalog	ShapeFunction	kompoz_qr
 catalog	ShapeLine	kompoz_material_icons_extended
 catalog	ShapeRequest	kompoz_text
 catalog	ShapeScope	kompoz_foundation
+catalog	ShapeShadow	kompoz_graphics
 catalog	ShapeShadowNode	kompoz_ui
 catalog	ShapedGlyph	kompoz_text
 catalog	ShapedRun	kompoz_text
@@ -6058,8 +6060,6 @@ catalog	appendSelectableInfoToBuilder	kompoz_foundation
 catalog	appendTo	kompoz_text
 catalog	application	kompoz_platform
 catalog	applicationScope	kompoz_ui
-catalog	appliesAlpha	kompoz_ui
-catalog	appliesColorFilter	kompoz_ui
 catalog	appliesTo	kompoz_resources
 catalog	apply	kompoz_foundation
 catalog	apply	kompoz_graphics
@@ -6068,13 +6068,16 @@ catalog	apply	kompoz_runtime
 catalog	apply	kompoz_text
 catalog	apply	kompoz_ui
 catalog	apply	kompoz_video
+catalog	applyAlpha	kompoz_ui
 catalog	applyBrush	kompoz_graphics
+catalog	applyColorFilter	kompoz_ui
 catalog	applyColors	kompoz_video
 catalog	applyCompositionDecoration	kompoz_foundation
 catalog	applyExifOrientation	kompoz_graphics
 catalog	applyFocusProperties	kompoz_ui
 catalog	applyImage	kompoz_graphics
 catalog	applyImeEditCommand	kompoz_foundation
+catalog	applyLayoutDirection	kompoz_ui
 catalog	applyMediaInfo	kompoz_media_engine
 catalog	applyMediaInfo	kompoz_media_hls
 catalog	applySegmentIndex	kompoz_media_engine
@@ -9478,7 +9481,6 @@ catalog	kindOf	kompoz_storage_volumes
 catalog	knows	kompoz_media_engine
 catalog	kompozable	kompoz_navigation
 catalog	kompozitionLocalOf	kompoz_runtime
-catalog	kompozitionLocalOfWithPolicy	kompoz_runtime
 catalog	kompozitionLocalWithComputedDefaultOf	kompoz_runtime
 catalog	kotlinSimpleName	kompoz_lifecycle
 catalog	krKb	kompoz_video
@@ -9589,6 +9591,7 @@ catalog	length	kompoz_vico
 catalog	lerp	kompoz_graphics
 catalog	lerpBaselineShift	kompoz_text
 catalog	lerpBrush	kompoz_graphics
+catalog	lerpBrushNullable	kompoz_graphics
 catalog	lerpCornerRadius	kompoz_graphics
 catalog	lerpCornerSize	kompoz_graphics
 catalog	lerpDp	kompoz_graphics
@@ -9601,6 +9604,7 @@ catalog	lerpRect	kompoz_graphics
 catalog	lerpScaleFactor	kompoz_graphics
 catalog	lerpShadow	kompoz_graphics
 catalog	lerpShape	kompoz_graphics
+catalog	lerpShapeShadow	kompoz_graphics
 catalog	lerpSize	kompoz_graphics
 catalog	lerpSpanStyle	kompoz_text
 catalog	lerpTextForegroundStyle	kompoz_text
@@ -13367,6 +13371,7 @@ catalog	translationY	kompoz_foundation
 catalog	translationY	kompoz_ui
 catalog	transmuxAudio	kompoz_media_transformer
 catalog	transmuxVideo	kompoz_media_transformer
+catalog	transparentCopy	kompoz_graphics
 catalog	traversalIndex	kompoz_ui
 catalog	traverseAncestorGestures	kompoz_foundation
 catalog	traverseAncestors	kompoz_ui

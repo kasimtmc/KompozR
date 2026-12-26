@@ -298,12 +298,13 @@ kompoz! {
         val state = rememberPullToRefreshState()
         val search = rememberSearchBarState()
         val query = rememberTextFieldState()
-        // (the source's `try { log += "içinde "; a.snapTo(3f) } finally { log += "sonunda" }`: Kotlin's try is stage
-        // 14's in KompozR's Kotlin syntax — its path when nothing throws, as written in order)
         LaunchedEffect(Unit) {
-            log = log + "içinde "
-            a.snapTo(3f)
-            log = log + "sonunda"
+            try {
+                log += "içinde "
+                a.snapTo(3f)
+            } finally {
+                log += "sonunda"
+            }
         }
         Column {
             TopAppBar(title = { Text("belge") }, actions = {
@@ -351,29 +352,31 @@ fn scroll_forms_as_compose_writes_them() {
     rule.on_node_with_text("Sil").assert_exists();
 }
 
-// ---- GraphicsForms' Material lines ---------------------------------------------------------------------------------
+// ---- GraphicsForms -------------------------------------------------------------------------------------------------
 
-kompoz! {
-    // The wavy and contained indicators by name and MaterialShapes.Heart as a shape (the source's other lines are
-    // animation's, graphics' and its object expression's: see this file's doc).
-    @Kompozable
-    fun GraphicsFormsMaterial() {
-        Column {
-            LinearWavyProgressIndicator(progress = { 0.5f }, modifier = Modifier.width(100.dp).testTag("dalga"), amplitude = { 0.5f }, stopSize = 0.dp)
-            CircularWavyProgressIndicator(trackColor = Color.Gray)
-            ContainedLoadingIndicator(progress = { 0.3f }, modifier = Modifier.testTag("kap"), containerColor = Color.Yellow)
-            Box(modifier = Modifier.size(20.dp).background(Color.Red, MaterialShapes.Heart.toShape()).testTag("kalp"))
-        }
-    }
-}
+kompoz_file!("tests/kr/graphics_forms.kr");
 
 fn graphics_forms_as_compose_writes_them() {
-    let rule = KompozTestRule::with_viewport(GraphicsFormsMaterial, IntSize::new(400, 800));
+    let rule = KompozTestRule::with_viewport(GraphicsForms, IntSize::new(400, 800));
     rule.wait_for_idle();
+    rule.on_node_with_text("kare 2 yay 200 bit 48 satır 2").assert_exists();
+    rule.on_node_with_text("gri 5 matris 2 akış true").assert_exists();
+    rule.on_node_with_text("ad-7").assert_exists();
+    rule.main_clock().advance_time_by(500);
+    rule.wait_for_idle();
+    rule.on_node_with_text("durum true").assert_exists();
+    rule.on_node_with_tag("giren").assert_exists();
     assert!(near(bounds(&rule, "dalga").width(), 100.0) && near(bounds(&rule, "kap").width(), 48.0));
+    // (the object expression's painter: its intrinsic size the box's, 20 x 10)
+    let painted = bounds(&rule, "boya");
+    assert!(near(painted.width(), 20.0) && near(painted.height(), 10.0), "{painted:?}");
     rule.on_node_with_tag("kalp").assert_exists();
-    // (the heart filled in red: a path, not a rect)
-    assert!(rule.draw().path_colors.contains(&Color::Red));
+    rule.on_node_with_tag("büyüteç").assert_exists();
+    rule.on_node_with_content_description("şerit").assert_exists();
+    let c = rule.draw();
+    // (the heart filled in red: a path, not a rect; the painter's half drawn in blue, 10 x 10)
+    assert!(c.path_colors.contains(&Color::Red));
+    assert!(c.rect_colors.contains(&Color::Blue));
 }
 
 tests![

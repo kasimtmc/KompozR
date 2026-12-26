@@ -842,6 +842,9 @@ impl Gen<'_, '_> {
         if n.name == "mutableStateOf" && !self.is_local(&n.name) && self.file.function(&n.name).is_none() {
             return Some(self.mutable_state_of(n, args, loc));
         }
+        if n.name == "retain" && !self.is_local(&n.name) && self.file.function(&n.name).is_none() {
+            return self.retain_observer(n, args, loc);
+        }
         let keyed = match n.name.as_str() {
             "remember" => "rememberKeyed",
             "rememberSaveable" => "rememberSaveableKeyed",
@@ -866,6 +869,44 @@ impl Gen<'_, '_> {
         };
         let ret = lambda.and_then(|a| a.value.lambda()).map(|l| self.peek_block(&l.body)).unwrap_or(Ty::Unknown);
         let ts = self.identified(quote_spanned!(span=> #name(#keys_ts, #init)), loc, true);
+        Some(Out::plain(ts, ret))
+    }
+
+    /// (stage 20) `retain { … }` (and `retain(keys) { … }`) of a value that is a `RetainObserver` (a class of the
+    /// text implementing it, or an API type that does): the runtime's `retain_observer` (`retain_observer_keyed`),
+    /// which tells it of its retention as Compose's `retain` does; the value given back the retained one's clone (a
+    /// class's object: the same object). None for another value: the index's `retain`.
+    fn retain_observer(&mut self, n: &Ident, args: &[ArgRef], loc: Loc) -> Option<Out> {
+        let span = self.span(loc);
+        let lambda = args.iter().find(|a| a.value.is_lambda())?;
+        let ret = self.peek_block(&lambda.value.lambda()?.body);
+        let observer = match &ret {
+            Ty::Named(t, _) => match self.user_class(t).map(|c| c.rust.clone()) {
+                Some(rust) => self.decl_of(&rust).is_some_and(|d| {
+                    self.ancestors(&d)
+                        .iter()
+                        .any(|a| matches!(&a.kind, super::hierarchy::SuperKind::Api(r) if r == "RetainObserver"))
+                }),
+                None => crate::index::api_subtype(t, "RetainObserver"),
+            },
+            _ => false,
+        };
+        if !observer {
+            return None;
+        }
+        let keys: Vec<&ArgRef> = args.iter().filter(|a| !a.value.is_lambda() && a.name.is_none()).collect();
+        let kotlin = if keys.is_empty() { "retainObserver" } else { "retainObserverKeyed" };
+        let item = *free_functions(kotlin).collect::<Vec<_>>().first()?;
+        let c = Callee::from_item(item);
+        let name = ident(item.rust, self.span(n.loc));
+        let init = self.arg_value(lambda, c.params.last(), false);
+        let call = if keys.is_empty() {
+            quote_spanned!(span=> #name(#init))
+        } else {
+            let keys_ts = self.keys_tuple(&keys, span);
+            quote_spanned!(span=> #name(#keys_ts, #init))
+        };
+        let ts = self.identified(quote_spanned!(span=> ::core::clone::Clone::clone(&*#call)), loc, true);
         Some(Out::plain(ts, ret))
     }
 

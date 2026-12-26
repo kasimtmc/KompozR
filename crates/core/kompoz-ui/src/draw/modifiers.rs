@@ -20,7 +20,7 @@ use crate::platform::LocalPlatform;
 use crate::unit::Constraints;
 use kompoz_graphics::{
     BlendMode, BlurEffect, BlurRadiusSpec, Brush, Color, ColorFilter, Density, Dp, IntOffset, IntSize, LayoutDirection,
-    Offset, Outline, Rect, RectangleShape, RenderEffect, Shape, Size, TileMode,
+    Offset, Outline, Rect, RectangleShape, RenderEffect, Shape, ShapeShadow, Size, TileMode,
 };
 use kompoz_runtime::{KotlinProperties, named};
 use std::cell::{Cell, RefCell};
@@ -561,7 +561,7 @@ impl Modifier {
 
     /// The shadow of `shape` under it (Compose's `Modifier.dropShadow`): its outline spread, moved and blurred, in
     /// its color or brush, at its alpha, by its blend mode; before what comes after.
-    pub fn drop_shadow(self, shape: impl Shape + 'static, shadow: Shadow) -> Modifier {
+    pub fn drop_shadow(self, shape: impl Shape + 'static, shadow: ShapeShadow) -> Modifier {
         self.then_element(ShapeShadowElement {
             shape: Arc::new(shape),
             shadow: Some(shadow),
@@ -588,7 +588,7 @@ impl Modifier {
 
     /// The shadow of `shape` inside it (Compose's `Modifier.innerShadow`): its color where the outline worn away by
     /// the spread and moved isn't, blurred, cut to the outline; over what comes before, under what comes after.
-    pub fn inner_shadow(self, shape: impl Shape + 'static, shadow: Shadow) -> Modifier {
+    pub fn inner_shadow(self, shape: impl Shape + 'static, shadow: ShapeShadow) -> Modifier {
         self.then_element(ShapeShadowElement { shape: Arc::new(shape), shadow: Some(shadow), block: None, inner: true })
     }
 
@@ -923,7 +923,7 @@ type ShadowBlock = Rc<dyn Fn(&mut ShadowScope)>;
 
 struct ShapeShadowElement {
     shape: Arc<dyn Shape>,
-    shadow: Option<Shadow>,
+    shadow: Option<ShapeShadow>,
     block: Option<ShadowBlock>,
     inner: bool,
 }
@@ -964,7 +964,7 @@ impl ModifierNodeElement for ShapeShadowElement {
 /// shape's shadow drawn through the context's `draw_shape_shadow`, then the content.
 pub struct ShapeShadowNode {
     shape: Arc<dyn Shape>,
-    shadow: Option<Shadow>,
+    shadow: Option<ShapeShadow>,
     block: Option<ShadowBlock>,
     inner: bool,
 }
@@ -976,7 +976,7 @@ impl ModifierNode for ShapeShadowNode {
 impl DrawModifierNode for ShapeShadowNode {
     fn draw(&mut self, scope: &mut ContentDrawScope) {
         let shadow = match (&self.shadow, &self.block) {
-            (Some(s), _) => s.clone(),
+            (Some(s), _) => s.to_px(&scope.density),
             (None, Some(block)) => {
                 let mut s = ShadowScope::new(scope.density);
                 block(&mut s);

@@ -2287,9 +2287,9 @@ param	icon_visible	iconVisible	Rc<dyn Fn() -> bool>	none		0	Fn	0	bool		0	0
 param	is_left	isLeft	bool	none		0
 param	color	color	Color	none		0
 item	dropShadow	drop_shadow	Method	style::scope		ShadowScope	Ref	()	
-param	value	value	Shadow	none		0
+param	value	value	ShapeShadow	none		0
 item	dropShadow	drop_shadows	Method	style::scope		ShadowScope	Ref	()	
-param	value	value	&[Shadow]	none		1
+param	value	value	&[ShapeShadow]	none		1
 item	edit	edit	Method	text::input::text_field_state	TextFieldState		Ref	()	ASYNC_TWIN
 param	block	block	impl FnOnce(&mut TextFieldBuffer)	none		0	FnOnce	1	&mut TextFieldBuffer	()	TextFieldBuffer	0	0
 item	editAsUser	edit_as_user	Method	text::input::text_field_state	TextFieldState		Ref	()	
@@ -2874,9 +2874,9 @@ param	selectable_id	selectableId	u64	none		0
 field	initialValue	initial_value	text::input::internal::text_prepared_selection	SelectionMovementDeletionContext	TextFieldCharSequence
 field	initialWedgeAffinity	initial_wedge_affinity	text::input::internal::text_prepared_selection	SelectionMovementDeletionContext	SelectionWedgeAffinity
 item	innerShadow	inner_shadow	Method	style::scope		ShadowScope	Ref	()	
-param	value	value	Shadow	none		0
+param	value	value	ShapeShadow	none		0
 item	innerShadow	inner_shadows	Method	style::scope		ShadowScope	Ref	()	
-param	value	value	&[Shadow]	none		1
+param	value	value	&[ShapeShadow]	none		1
 item	innerTextFieldCoordinates	inner_text_field_coordinates	Method	text::text_layout_result_proxy	TextLayoutResultProxy		Ref	Option<LayoutCoordinates>	REACHABLE
 item	inputSession	input_session	Method	text::core_text_field	LegacyTextFieldState		Ref	Option<Rc<TextInputSession>>	REACHABLE
 item	inputText	input_text	Method	text::selection::layout	SelectableInfo		Ref	&str	

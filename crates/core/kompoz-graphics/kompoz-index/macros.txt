@@ -24,6 +24,7 @@
 * fn Shadow ddd crates/core/kompoz-graphics/src/shadow.rs
 * super Shape - KtClassOf
 * super Shape - ShapeEq
+* fn ShapeShadow rddddd crates/core/kompoz-graphics/src/shadow.rs
 * fn Stroke ddddd crates/core/kompoz-graphics/src/draw_style.rs
 * super Xyz - ColorSpace
 * fn absolute_cut_corner_shape_dp dddd crates/core/kompoz-graphics/src/shape.rs
@@ -67,6 +68,7 @@
 * method-lambdas second_background 1/0:f:V1 crates/core/kompoz-graphics/src/material_color/dynamiccolor/mod.rs DynamicColorBuilder
 * method-lambdas shader 2/1:block:V2 crates/core/kompoz-graphics/src/brush.rs BlurRadiusSpec
 * method-lambdas shader_brush 2/0:create_shader:V1 crates/core/kompoz-graphics/src/brush.rs Brush
+* fn shape_shadow_of_brush rrdddd crates/core/kompoz-graphics/src/shadow.rs
 * method-lambdas take_or_else 1/0:block:v0 crates/core/kompoz-graphics/src/color.rs Color
 * method-lambdas take_or_else 1/0:block:v0 crates/core/kompoz-graphics/src/image/content_scale.rs ScaleFactor
 * method-lambdas take_or_else 1/0:other:v0 crates/core/kompoz-graphics/src/geometry.rs Offset

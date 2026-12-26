@@ -11,7 +11,7 @@ use super::state::{StyleState, StyleStateKey};
 use super::styles::CustomStyle;
 use crate::layout::PaddingValues;
 use kompoz_animation::AnimationSpec;
-use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, DpSize, Offset, Shadow, Shape, TextUnit};
+use kompoz_graphics::{Brush, Color, ColorFilter, Density, Dp, DpSize, Offset, ShapeShadow, Shape, TextUnit};
 use kompoz_runtime::KompozitionLocal;
 use kompoz_text::{
     BaselineShift, FontFamily, FontStyle, FontSynthesis, FontWeight, Hyphens, LineBreak, TextAlign, TextDecoration,
@@ -528,12 +528,12 @@ pub trait ShapeScope {
 /// The shadows under and inside the shape (Compose's foundation.style ShadowScope; ui's drop shadow block scope is
 /// `kompoz_ui::draw::ShadowScope`).
 pub trait ShadowScope {
-    fn drop_shadow(&self, value: Shadow);
+    fn drop_shadow(&self, value: ShapeShadow);
     /// Kotlin: `dropShadow(vararg value: Shadow)`
-    fn drop_shadows(&self, value: &[Shadow]);
-    fn inner_shadow(&self, value: Shadow);
+    fn drop_shadows(&self, value: &[ShapeShadow]);
+    fn inner_shadow(&self, value: ShapeShadow);
     /// Kotlin: `innerShadow(vararg value: Shadow)`
-    fn inner_shadows(&self, value: &[Shadow]);
+    fn inner_shadows(&self, value: &[ShapeShadow]);
 }
 
 /// Animations of the properties set in a block (Compose's AnimateStyleScope).
@@ -847,10 +847,10 @@ delegate! {
     ForegroundScope { fn foreground(&self, value: Color); fn foreground_brush(&self, value: Brush); }
     ShapeScope { fn shape(&self, value: Arc<dyn Shape>); }
     ShadowScope {
-        fn drop_shadow(&self, value: Shadow);
-        fn drop_shadows(&self, value: &[Shadow]);
-        fn inner_shadow(&self, value: Shadow);
-        fn inner_shadows(&self, value: &[Shadow]);
+        fn drop_shadow(&self, value: ShapeShadow);
+        fn drop_shadows(&self, value: &[ShapeShadow]);
+        fn inner_shadow(&self, value: ShapeShadow);
+        fn inner_shadows(&self, value: &[ShapeShadow]);
     }
     TextStyleScope { fn text_style(&self, value: TextStyle); }
     ContentColorScope { fn content_color(&self, value: Color); fn content_brush(&self, value: Brush); }

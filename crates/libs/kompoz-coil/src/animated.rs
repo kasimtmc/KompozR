@@ -6,8 +6,7 @@ use kompoz_graphics::{
     ColorFilter, FilterQuality, ImageAnimation, ImageAnimationFrames, ImageBitmap, Rect, RgbaImage, Size,
 };
 use kompoz_runtime::{MutableState, mutable_confined_state_of_with_policy, never_equal_policy};
-use kompoz_ui::draw::{BitmapPainter, DrawScope, Painter};
-use std::any::Any;
+use kompoz_ui::draw::{AppliedPaint, BitmapPainter, DrawScope, Painter};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
@@ -172,6 +171,7 @@ pub struct AnimatedImagePainter {
     player: Rc<Player>,
     filter_quality: FilterQuality,
     size: Size,
+    paint: AppliedPaint,
 }
 
 impl AnimatedImagePainter {
@@ -201,7 +201,7 @@ impl AnimatedImagePainter {
             on_end,
         });
         let size = Size::new(image.width() as f32, image.height() as f32);
-        Some(AnimatedImagePainter { player, filter_quality, size })
+        Some(AnimatedImagePainter { player, filter_quality, size, paint: AppliedPaint::default() })
     }
 
     /// Whether it is playing: started, and not at its end (Android's `Animatable.isRunning`).
@@ -217,7 +217,7 @@ impl Painter for AnimatedImagePainter {
     fn intrinsic_size(&self) -> Size {
         self.size
     }
-    fn on_draw(&self, scope: &mut DrawScope<'_>, alpha: f32, color_filter: Option<&ColorFilter>) {
+    fn on_draw(&self, scope: &mut DrawScope<'_>) {
         self.player.tick.get(); // (read: the draw comes again as the next frame is due)
         let size = scope.size();
         let area = Rect::from_offset_size(scope.origin(), size);
@@ -226,15 +226,13 @@ impl Painter for AnimatedImagePainter {
             self.player.shown();
         }
         let image = self.player.image.borrow().clone();
-        BitmapPainter::with_quality(image, self.filter_quality).on_draw(scope, alpha, color_filter);
+        let (alpha, color_filter) = (self.paint.alpha(), self.paint.color_filter());
+        BitmapPainter::with_quality(image, self.filter_quality).draw(scope, size, alpha, color_filter.as_ref());
     }
-    fn applies_alpha(&self) -> bool {
-        true
+    fn apply_alpha(&self, alpha: f32) -> bool {
+        self.paint.apply_alpha(alpha)
     }
-    fn applies_color_filter(&self) -> bool {
-        true
-    }
-    fn as_any(&self) -> &dyn Any {
-        self
+    fn apply_color_filter(&self, color_filter: Option<ColorFilter>) -> bool {
+        self.paint.apply_color_filter(color_filter)
     }
 }

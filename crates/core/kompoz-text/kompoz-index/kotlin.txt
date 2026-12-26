@@ -8,6 +8,13 @@ item	All	All	Variant	platform_style	EmojiSupportMatch		None	EmojiSupportMatch	RE
 item	Animated	Animated	Constant	style	TextMotion		None	TextMotion	REACHABLE
 item	AnnotatedString	new	Function	annotated_string	AnnotatedString		None	AnnotatedString	REACHABLE
 param	text	text	impl Into<Arc<str>>	none		0
+item	AnnotatedString.Builder	new	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
+item	AnnotatedString.Builder	of_annotated	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
+param	text	text	&AnnotatedString	none		0
+item	AnnotatedString.Builder	of_text	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
+param	text	text	&str	none		0
+item	AnnotatedString.Builder	with_capacity	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
+param	capacity	capacity	usize	none		0
 item	AnyOverlap	AnyOverlap	Variant	text_granularity	TextInclusionStrategy		None	TextInclusionStrategy	REACHABLE
 item	Asset	Asset	Variant	font::font	FontSource		None	FontSource	
 param	0	0	Arc<str>	none		0
@@ -1471,7 +1478,6 @@ item	name	name	Method	font::family	GenericFontFamily		Value	Option<&'static str>
 item	name	name	Method	font::font	DeviceFontFamilyName		Ref	&str	
 item	needsDensity	needs_density	Method	font::variation	FontVariationSetting		Ref	bool	
 item	needsDensity	needs_density	Method	font::variation	FontVariationSettings		Ref	bool	
-item	new	new	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
 item	new	new	Function	annotated_string	Range		None	Range<T>	REACHABLE
 param	item	item	T	none		0
 param	start	start	usize	none		0
@@ -1992,8 +1998,6 @@ item	withAnnotation	with_annotation	Method	annotated_string	AnnotatedStringBuild
 param	tag	tag	impl Into<String>	none		0
 param	annotation	annotation	impl Into<String>	none		0
 param	block	block	impl FnOnce(&mut AnnotatedStringBuilder) -> R	none		0	FnOnce	1	&mut AnnotatedStringBuilder	R	AnnotatedStringBuilder	0	0
-item	withCapacity	with_capacity	Function	annotated_string	AnnotatedStringBuilder		None	AnnotatedStringBuilder	REACHABLE
-param	capacity	capacity	usize	none		0
 item	withDirection	with_direction	Function	bidi	BidiParagraph		None	BidiParagraph	REACHABLE
 param	text	text	&str	none		0
 param	direction	direction	ResolvedTextDirection	none		0
