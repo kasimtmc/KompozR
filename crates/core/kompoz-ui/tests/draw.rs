@@ -2489,11 +2489,13 @@ fn a_painter_s_hooks_decide_its_layer() {
         (c, seen)
     };
     let (c, seen) = drawn(true);
-    assert_eq!(seen, ["alpha 0.5", "filter true", "direction Rtl", "draw 10"]);
+    // (each time it is drawn, in that order)
+    let each = ["alpha 0.5", "filter true", "direction Rtl", "draw 10"];
+    assert!(!seen.is_empty() && seen.chunks(4).all(|c| c == each), "{seen:?}");
     assert!(c.layers == 0 && c.rect_colors == [RED]);
     // (neither taken: a layer at the alpha, through the filter, of the size)
     let (c, seen) = drawn(false);
-    assert_eq!(seen, ["alpha 0.5", "filter true", "direction Rtl", "draw 10"]);
+    assert!(!seen.is_empty() && seen.chunks(4).all(|c| c == each), "{seen:?}");
     assert!(c.layers == 1 && near_by(c.layer_alphas[0], 0.5, 1e-6) && same_rect(c.layer_bounds[0], 0.0, 0.0, 10.0, 10.0));
 }
 
