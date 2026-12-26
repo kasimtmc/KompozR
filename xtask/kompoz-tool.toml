@@ -1,5 +1,6 @@
 # The kompoz tool KompozR's app-facing xtask commands run (`cargo xtask new | package | windows-dist | dev | check |
-# preview | web build|serve`, xtask/src/tool.rs), and the revision CI installs (`cargo xtask tool install`) and tests
-# on this checkout (`cargo xtask tool test`). Moved forward with a change of the tool's that KompozR's CI needs.
+# preview | web build|serve`, xtask/src/tool.rs; the pages `web test|webview-check|media-check` serve), and the revision
+# CI installs (`cargo xtask tool install`) and tests on this checkout (`cargo xtask tool test`). Moved forward with a
+# change of the tool's that KompozR's CI needs.
 repository = "https://github.com/kasimtmc/kompoz-tool"
-rev = "22648d1fbfb1831b614d30f4276b551d3210d95a"
+rev = "5a25ce6e7604ec1b3389117c2d346c5a97ec63cc"
