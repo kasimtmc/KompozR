@@ -2869,6 +2869,8 @@ catalog	LocalSystemInsets	kompoz_ui
 catalog	LocalSystemTheme	kompoz_ui
 catalog	LocalTaxi	kompoz_material_icons_extended
 catalog	LocalTextContextMenu	kompoz_foundation
+catalog	LocalTextContextMenuDropdownProvider	kompoz_foundation
+catalog	LocalTextContextMenuToolbarProvider	kompoz_foundation
 catalog	LocalTextInputService	kompoz_ui
 catalog	LocalTextSelectionColors	kompoz_foundation
 catalog	LocalTextStyle	kompoz_material3
@@ -4591,6 +4593,7 @@ catalog	ShortcutEvent	kompoz_zoomable
 catalog	ShouldPauseCallback	kompoz_runtime
 catalog	ShouldStartDragAndDrop	kompoz_ui
 catalog	ShowChart	kompoz_material_icons_extended
+catalog	ShowTextContextMenuFuture	kompoz_foundation
 catalog	Shower	kompoz_material_icons_extended
 catalog	Shown	kompoz_media_session
 catalog	ShownArea	kompoz_ui
@@ -5065,11 +5068,14 @@ catalog	TextComponent	kompoz_vico
 catalog	TextContextMenu	kompoz_foundation
 catalog	TextContextMenuAction	kompoz_foundation
 catalog	TextContextMenuArea	kompoz_foundation
+catalog	TextContextMenuBuilderScope	kompoz_foundation
 catalog	TextContextMenuComponent	kompoz_foundation
 catalog	TextContextMenuData	kompoz_foundation
+catalog	TextContextMenuDataProvider	kompoz_foundation
 catalog	TextContextMenuItem	kompoz_foundation
 catalog	TextContextMenuItems	kompoz_foundation
 catalog	TextContextMenuKey	kompoz_foundation
+catalog	TextContextMenuProvider	kompoz_foundation
 catalog	TextContextMenuSession	kompoz_foundation
 catalog	TextDecoration	kompoz_text
 catalog	TextDecorationScope	kompoz_foundation
@@ -6060,6 +6066,7 @@ catalog	appendRange	kompoz_foundation
 catalog	appendRange	kompoz_text
 catalog	appendSelectableInfo	kompoz_foundation
 catalog	appendSelectableInfoToBuilder	kompoz_foundation
+catalog	appendTextContextMenuComponents	kompoz_foundation
 catalog	appendTo	kompoz_text
 catalog	application	kompoz_platform
 catalog	applicationScope	kompoz_ui
@@ -6949,6 +6956,7 @@ catalog	content	kompoz_ui
 catalog	content	kompoz_webview
 catalog	contentAlignment	kompoz_animation
 catalog	contentAlignment	kompoz_zoomable
+catalog	contentBounds	kompoz_foundation
 catalog	contentBrush	kompoz_foundation
 catalog	contentColor	kompoz_foundation
 catalog	contentColor	kompoz_material3
@@ -7198,6 +7206,7 @@ catalog	darkColorScheme	kompoz_material3
 catalog	darkPixel	kompoz_qr
 catalog	darkTheme	kompoz_wallpaper_colors
 catalog	data	kompoz_coil
+catalog	data	kompoz_foundation
 catalog	data	kompoz_jewel
 catalog	data	kompoz_qr
 catalog	dataToJsonString	kompoz_webview
@@ -7886,6 +7895,7 @@ catalog	filterChipElevation	kompoz_material3
 catalog	filterMimeTypes	kompoz_ui
 catalog	filterPath	kompoz_graphics
 catalog	filterRequest	kompoz_navigation3
+catalog	filterTextContextMenuComponents	kompoz_foundation
 catalog	filterToOne	kompoz_test
 catalog	filterWithValidation	kompoz_foundation
 catalog	filtered	kompoz_test
@@ -11939,6 +11949,7 @@ catalog	sensitiveContent	kompoz_ui
 catalog	sentenceBreaks	kompoz_text
 catalog	separatingHorizontalHingeBounds	kompoz_material3_adaptive
 catalog	separatingVerticalHingeBounds	kompoz_material3_adaptive
+catalog	separator	kompoz_foundation
 catalog	serialName	kompoz_navigation3
 catalog	serialize	kompoz_navigation3
 catalog	serialize	kompoz_runtime
@@ -12666,6 +12677,7 @@ catalog	showSelectionHandleStart	kompoz_foundation
 catalog	showSelectionToolbar	kompoz_foundation
 catalog	showSnackbar	kompoz_material3
 catalog	showSoftwareKeyboard	kompoz_ui
+catalog	showTextContextMenu	kompoz_foundation
 catalog	showTextSubstitution	kompoz_ui
 catalog	showTextToolbar	kompoz_foundation
 catalog	showTextToolbar	kompoz_ui

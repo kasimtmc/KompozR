@@ -4,7 +4,7 @@
 
 Every composable, modifier and state function of KompozR, grouped as Compose groups them, by crate and module. Names are Kotlin's, as Compose's documentation has them; in Rust a function's name is the same and a parameter's, a method's or a modifier's is in snake case (`fillMaxSize` → `fill_max_size`). This file is written by `cargo xtask components-list` from the API index (CI checks it), so it is what the crates have. Türkçesi: [components.tr.md](components.tr.md).
 
-In all: 345 composables, 257 modifiers, 182 state and effects.
+In all: 345 composables, 259 modifiers, 182 state and effects.
 
 ## runtime
 
@@ -104,6 +104,7 @@ In all: 345 composables, 257 modifiers, 182 state and effects.
 - *scrollable_area*: `scrollableArea`
 - *selection*: `selectable`, `selectableGroup`, `selectableIndicationWith`, `selectableWith`, `toggleable`, `toggleableIndicationWith`, `toggleableWith`, `triStateToggleable`, `triStateToggleableIndicationWith`, `triStateToggleableWith`
 - *style*: `styleable`, `styleableWith`
+- *text*: `appendTextContextMenuComponents`, `filterTextContextMenuComponents`
 
 **State and effects**
 

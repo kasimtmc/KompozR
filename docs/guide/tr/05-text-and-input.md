@@ -66,6 +66,8 @@ pub fn Headline(author: String, title: String) {
 
 Bağlantılar (`withLink`, `LinkAnnotation`), satır içi içerik, metni kendiniz çizmek için `TextMeasurer`, kendiliğinden boyutlanan metin ve `SelectionContainer` da vardır.
 
+Madde imli listeler bir AnnotatedString'in paragraflarıdır (`withBulletList`, `withBulletListItem`, bir `Bullet`'ın biçimi, boyutu ve fırçası) ve Android'in çizdiği gibi çizilir. `Hyphens.Auto`, sözcükleri metnin yerel ayarının Knuth–Liang örüntüleriyle, Android'in Minikin'i gibi hecelerinden böler: Android'in kendi örüntüleri, Linux dağıtımlarının kurduğu heceleme sözlükleri (libhyphen'inkiler, `hyphen-*` paketleri), macOS ve iOS'ta CoreFoundation'ınkiler ya da bir uygulamanın verdiği örüntüler (`PatternHyphenator::from_tex`, `HyphenatorMap::system().add`).
+
 ## Akıcı değişen metin
 
 Sürekli değişen bir metin bir satırdan ikiye geçip geri dönebilir; o zaman altındaki her şey sıçrar. `SmoothText { … }` (KompozR'ın kendisinin; Compose'da yoktur) içindeki her metnin yeni yüksekliğine kayarak geçmesini sağlar, altındakiler de onunla birlikte yumuşakça kayar: bütün uygulama için uygulamanın içeriğinin, yalnızca bir ekran ya da tek bir metin için onların çevresine konur. `SmoothText(TextTransitionDefaults.crossfade())` ayrıca eski sözcükleri yenileri gelirken soldurur; ara sıra değişen bir metne (bir durum yazısına) uyar, her karede değişen bir metne (kaydırmayı izleyen bir sayıya) uymaz, solma onu hep yarı görünür bırakırdı.
@@ -188,6 +190,8 @@ pub fn NameField() {
 ```
 
 Giriş her platformun kendi giriş yönteminden geçer: Wayland'in text-input'u, X11'in XIM'i, Windows'un TSF ve IMM'si, macOS'un NSTextInputClient'ı, Android'in InputConnection'ı, webin bileşim (composition) olayları; Android'in yazılım klavyesi ve IME eylemleri, `KeyboardOptions` ve `KeyboardActions`, parolalar için `BasicSecureTextField`, giriş ve çıkış dönüşümleri.
+
+Bir metin alanında ya da `SelectionContainer`'da sağ tıklama, onun metin bağlam menüsünü açar (kes, kopyala, yapıştır, tümünü seç). `KompozFoundationFlags::set_is_new_context_menu_enabled(true)` ile bu, Compose 1.12'nin yeni metin bağlam menüsüdür: uygulama kendi öğelerini `Modifier.appendTextContextMenuComponents { item(...) }` ile ekler, öğeleri `Modifier.filterTextContextMenuComponents` ile çıkarır, `LocalTextContextMenuDropdownProvider` ya da `LocalTextContextMenuToolbarProvider` vererek menüyü kendisi gösterebilir. Bir URL'ye, e-posta adresine ya da telefon numarasına çift tıklamak ya da uzun basmak onu bütünüyle seçer (akıllı seçim, `KompozFoundationFlags::is_smart_selection_enabled`).
 
 ## Yazılan metin nasıl gelir
 

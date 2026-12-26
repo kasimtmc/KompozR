@@ -70,14 +70,14 @@ impl TextContextMenuBuilderScope {
     /// Kotlin: `item(key, label, enabled, leadingIcon, onClick)`
     pub fn item(
         &mut self,
-        key: TextContextMenuKey,
+        key: impl Into<TextContextMenuKey>,
         label: impl Into<String>,
         #[default(true)] enabled: bool,
         #[default(None)] leading_icon: Option<LeadingIcon>,
         on_click: impl Fn(&dyn TextContextMenuSession) + 'static,
     ) {
         self.add_component(TextContextMenuComponent::Item(TextContextMenuItem {
-            key,
+            key: key.into(),
             label: label.into(),
             enabled,
             leading_icon,

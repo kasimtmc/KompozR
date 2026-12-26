@@ -284,16 +284,21 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Text and text input
 
-- Compose 1.12's new text context menu (`isNewContextMenuEnabled`, Android's default in Compose) is not ported; every
-  platform uses the desktop's context menu and text toolbar.
-- Android's smart selection (`PlatformSelectionBehaviors`) is not ported.
+- Compose 1.12's new text context menu is off by default on every platform (Compose for desktop's default; Compose's
+  Android default is on). Its default toolbar is the host's text toolbar, which shows only the standard items (cut,
+  copy, paste, select all, autofill): an app's own items show in the dropdown, or in a toolbar of its own given as
+  `LocalTextContextMenuToolbarProvider`.
+- Smart selection is KompozR's own on every platform: it finds URLs, email addresses and phone numbers, not Android's
+  TextClassifier entities (addresses, dates, flight numbers), and offers no entity's actions (call, open the map) in the
+  menu.
 - Characters Unicode shows as text by default follow the system's own font order on Android, as in Compose: ↕ and ↔ are
   text, ☀, ☎, ♥ and ❤ emoji (U+FE0E and U+FE0F choose). On Windows, macOS and Linux they are text wherever a text font
   has them; on Windows and macOS this has not been compared with Compose Multiplatform.
 - A pen's tilt, rotation and a touch's contact size are not passed on on any platform (Compose carries pressure
   only).
-- `Hyphens.Auto` hyphenates nothing: KompozR ships no hyphenation patterns and no platform's are used.
-- Bulleted lists in text (`withBulletList`) are not ported.
+- `Hyphens.Auto` hyphenates with the platform's patterns: none on Windows and the web, and on Linux only the languages
+  whose hyphenation dictionaries (`hyphen-*` packages) are installed, unless the app gives patterns; KompozR bundles no
+  pattern data.
 
 ## Runtime
 

@@ -647,6 +647,8 @@ item	LocalScrollConfig	LocalScrollConfig	Value	gestures::mouse_wheel			None	Komp
 item	LocalScrollbarStyle	LocalScrollbarStyle	Value	scrollbar			None	KompozitionLocal<ScrollbarStyle>	REACHABLE
 item	LocalSelectionRegistrar	LocalSelectionRegistrar	Value	text::selection::registrar			None	KompozitionLocal<Option<SelectionRegistrarRef>>	
 item	LocalTextContextMenu	LocalTextContextMenu	Value	text::context_menu_area			None	KompozitionLocal<Rc<dyn TextContextMenu>>	REACHABLE
+item	LocalTextContextMenuDropdownProvider	LocalTextContextMenuDropdownProvider	Value	text::context_menu::provider			None	KompozitionLocal<Option<Rc<dyn TextContextMenuProvider>>>	REACHABLE
+item	LocalTextContextMenuToolbarProvider	LocalTextContextMenuToolbarProvider	Value	text::context_menu::provider			None	KompozitionLocal<Option<Rc<dyn TextContextMenuProvider>>>	REACHABLE
 item	LocalTextSelectionColors	LocalTextSelectionColors	Value	text::selection::colors			None	KompozitionLocal<TextSelectionColors>	
 item	LocalTextTransition	LocalTextTransition	Value	text::text_transition			None	KompozitionLocal<TextTransition>	
 item	MacOS	MacOS	Variant	text::key_mapping	DesktopPlatform		None	DesktopPlatform	
@@ -1218,6 +1220,8 @@ param	previous_handle_position	previousHandlePosition	Offset	none		0
 param	selectable_id	selectableId	u64	none		0
 item	appendSelectableInfoToBuilder	append_selectable_info_to_builder	Method	text::selection::selectable		Selectable	Ref	()	
 param	builder	builder	&mut SelectionLayoutBuilder	none		0
+item	appendTextContextMenuComponents	append_text_context_menu_components	Method	text::context_menu::modifier	Modifier	TextContextMenuModifiers	Value	Modifier	NAMED|REACHABLE
+param	builder	builder	impl Fn(&mut TextContextMenuBuilderScope) + 'static	none		0	Fn	1	&mut TextContextMenuBuilderScope	()	TextContextMenuBuilderScope	0	0
 item	apply	apply_custom_style	Method	style::scope		CustomStyleScopeExt	Ref	()	
 param	style	style	&St	none		0	Fn	1	&S	()		0	0
 item	applyCompositionDecoration	apply_composition_decoration	Function	text::text_field_delegate			None	TransformedText	REACHABLE
@@ -1757,6 +1761,8 @@ param	insets	insets	WindowInsets	none		0
 item	consumeWindowInsets	consume_window_insets_padding_values	Method	layout::window_insets_padding	Modifier	WindowInsetsPaddingModifiers	Value	Modifier	NAMED
 param	padding_values	paddingValues	PaddingValues	none		0
 item	containerLayoutCoordinates	container_layout_coordinates	Method	text::selection::manager	SelectionManager		Ref	Option<LayoutCoordinates>	
+item	contentBounds	content_bounds	Method	text::context_menu::provider		TextContextMenuDataProvider	Ref	Rect	REACHABLE
+param	destination_coordinates	destinationCoordinates	&LayoutCoordinates	none		0
 item	contentBrush	content_brush	Method	style::scope		ContentColorScope	Ref	()	
 param	value	value	Brush	none		0
 item	contentColor	content_color	Method	style::scope		ContentColorScope	Ref	()	
@@ -1887,6 +1893,7 @@ item	cut	cut	Method	text::selection::text_field_selection_manager	TextFieldSelec
 item	cutWithResult	cut_with_result	Method	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState		Ref	Option<AnnotatedString>	
 item	cutWithResult	cut_with_result	Method	text::selection::text_field_selection_manager	TextFieldSelectionManager		Ref	Option<AnnotatedString>	REACHABLE
 item	cutoutPath	cutout_path	Function	layout::window_insets	WindowInsets		None	Option<Path>	
+item	data	data	Method	text::context_menu::provider		TextContextMenuDataProvider	Ref	TextContextMenuData	REACHABLE
 item	decoration	decoration	Method	text::basic_text_field		TextFieldDecorator	Ref	()	
 param	inner_text_field	innerTextField	&dyn Fn()	none		0	Fn	0	()		0	0
 item	decorationBoxCoordinates	decoration_box_coordinates	Method	text::text_layout_result_proxy	TextLayoutResultProxy		Ref	Option<LayoutCoordinates>	REACHABLE
@@ -2167,6 +2174,8 @@ item	fillSize	fill_size	Method	style::scope		SizeScopeExt	Ref	()
 item	fillUnspecifiedValuesWith	fill_unspecified_values_with	Method	text::keyboard_options	KeyboardOptions		Ref	KeyboardOptions	
 param	other	other	Option<&KeyboardOptions>	none		0
 item	fillWidth	fill_width	Method	style::scope		SizeScopeExt	Ref	()	
+item	filterTextContextMenuComponents	filter_text_context_menu_components	Method	text::context_menu::modifier	Modifier	TextContextMenuModifiers	Value	Modifier	NAMED|REACHABLE
+param	filter	filter	impl Fn(&TextContextMenuComponent) -> bool + 'static	none		0	Fn	1	&TextContextMenuComponent	bool		0	0
 item	filterWithValidation	filter_with_validation	Function	text::validating_offset_mapping			None	TransformedText	REACHABLE
 param	visual_transformation	visualTransformation	&VisualTransformation	none		0
 param	text	text	&AnnotatedString	none		0
@@ -2673,6 +2682,7 @@ param	direction	direction	ResolvedTextDirection	none		0
 param	handles_crossed	handlesCrossed	bool	none		0
 item	isMouseOrTouchPad	is_mouse_or_touch_pad	Function	text::selection::gestures			None	bool	
 param	event	event	&PointerEvent	none		0
+item	isNewContextMenuEnabled	is_new_context_menu_enabled	Function	flags	KompozFoundationFlags		None	bool	
 item	isNonEmptySelection	is_non_empty_selection	Method	text::selection::manager	SelectionManager		Ref	bool	
 item	isPasteAllowed	is_paste_allowed	Method	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState		Ref	bool	
 item	isPasteAllowed	is_paste_allowed	Method	text::selection::text_field_selection_manager	TextFieldSelectionManager		Ref	bool	REACHABLE
@@ -2698,6 +2708,7 @@ param	end	end	Offset	none		0
 item	isSelectionHandleInVisibleBound	is_selection_handle_in_visible_bound	Method	text::selection::text_field_selection_manager	TextFieldSelectionManager		Ref	bool	REACHABLE
 param	is_start_handle	isStartHandle	bool	none		0
 item	isSingleLine	is_single_line	Method	text::input::text_field_line_limits	TextFieldLineLimits		Ref	bool	
+item	isSmartSelectionEnabled	is_smart_selection_enabled	Function	flags	KompozFoundationFlags		None	bool	
 item	isSmoothScrollingEnabled	is_smooth_scrolling_enabled	Method	gestures::mouse_wheel		ScrollConfig	Ref	bool	
 item	isStartHandle	is_start_handle	Method	text::selection::layout	SelectionLayout		Ref	bool	
 item	isTappableElementVisible	is_tappable_element_visible	Function	layout::window_insets	WindowInsets		None	bool	
@@ -2733,6 +2744,12 @@ item	item	item	Function	text::context_menu	TextContextMenuComponent		None	TextCo
 param	kind	kind	TextContextMenuItems	none		0
 param	enabled	enabled	bool	none		0
 param	on_click	onClick	impl Fn() + 'static	none		0	Fn	0	()		0	0
+item	item	item	Method	text::context_menu::builder	TextContextMenuBuilderScope		RefMut	()	NAMED|REACHABLE
+param	key	key	impl Into<TextContextMenuKey>	none		0
+param	label	label	impl Into<String>	none		0
+param	enabled	enabled	bool	rust	true	0
+param	leading_icon	leadingIcon	Option<Rc<dyn Fn(kompoz_graphics::Color)>>	rust	None	0	Fn	1	kompoz_graphics::Color	()		0	0
+param	on_click	onClick	impl Fn(&dyn TextContextMenuSession) + 'static	none		0	Fn	1	&dyn TextContextMenuSession	()		0	0
 item	itemCount	item_count	Method	lazy::layout::interval		LazyLayoutIntervalContent	Ref	i32	
 item	itemCount	item_count	Method	lazy::layout::item_provider		LazyLayoutItemProvider	Ref	i32	
 item	itemCount	item_count	Method	lazy::layout::scroll_scope		LazyLayoutScrollScope	Ref	i32	
@@ -3693,6 +3710,8 @@ param	before_content_padding	beforeContentPadding	i32	none		0
 param	after_content_padding	afterContentPadding	i32	none		0
 param	item_index	itemIndex	i32	none		0
 param	item_count	itemCount	i32	none		0
+item	position	position	Method	text::context_menu::provider		TextContextMenuDataProvider	Ref	Offset	REACHABLE
+param	destination_coordinates	destinationCoordinates	&LayoutCoordinates	none		0
 item	positionAt	position_at	Method	gestures::anchored_draggable		DraggableAnchors	Ref	f32	
 param	index	index	usize	none		0
 item	positionOf	position_of	Method	gestures::anchored_draggable		DraggableAnchors	Ref	f32	
@@ -4194,6 +4213,7 @@ param	selectable_id	selectableId	u64	none		0
 param	layout_coordinates_provider	layoutCoordinatesProvider	Rc<dyn Fn() -> Option<LayoutCoordinates>>	none		0	Fn	0	Option<LayoutCoordinates>		0	0
 item	selectionPreviewHighlightRange	selection_preview_highlight_range	Method	text::core_text_field	LegacyTextFieldState		Ref	TextRange	REACHABLE
 item	selectionWedgeAffinity	selection_wedge_affinity	Method	text::input::internal::transformed_text_field_state	TransformedTextFieldState		Ref	SelectionWedgeAffinity	REACHABLE
+item	separator	separator	Method	text::context_menu::builder	TextContextMenuBuilderScope		RefMut	()	REACHABLE
 item	set	set	Method	style::state	MutableStyleState		Ref	()	
 param	key	key	&StyleStateKey<T>	none		0
 param	value	value	T	none		0
@@ -4280,9 +4300,13 @@ item	setIsInTouchMode	set_is_in_touch_mode	Method	text::input::internal::selecti
 param	touch	touch	bool	none		0
 item	setIsInheritedTextStyleEnabled	set_is_inherited_text_style_enabled	Function	flags	KompozFoundationFlags		None	()	
 param	value	value	bool	none		0
+item	setIsNewContextMenuEnabled	set_is_new_context_menu_enabled	Function	flags	KompozFoundationFlags		None	()	
+param	value	value	bool	none		0
 item	setIsPressed	set_is_pressed	Method	style::state	MutableStyleState		Ref	()	
 param	value	value	bool	none		0
 item	setIsSelected	set_is_selected	Method	style::state	MutableStyleState		Ref	()	
+param	value	value	bool	none		0
+item	setIsSmartSelectionEnabled	set_is_smart_selection_enabled	Function	flags	KompozFoundationFlags		None	()	
 param	value	value	bool	none		0
 item	setIsWindowAndTextFieldFocused	set_is_window_and_text_field_focused	Method	text::input::internal::selection::text_field_selection_state	TextFieldSelectionState		Ref	()	
 param	focused	focused	bool	none		0
@@ -4405,6 +4429,8 @@ item	showKeyboardOnFocusOrDefault	show_keyboard_on_focus_or_default	Method	text:
 item	showSelectionHandleEnd	show_selection_handle_end	Method	text::core_text_field	LegacyTextFieldState		Ref	bool	REACHABLE
 item	showSelectionHandleStart	show_selection_handle_start	Method	text::core_text_field	LegacyTextFieldState		Ref	bool	REACHABLE
 item	showSelectionToolbar	show_selection_toolbar	Method	text::selection::text_field_selection_manager	TextFieldSelectionManager		Ref	()	REACHABLE
+item	showTextContextMenu	show_text_context_menu	Method	text::context_menu::provider		TextContextMenuProvider	Ref	ShowTextContextMenuFuture	REACHABLE|SUSPEND
+param	data_provider	dataProvider	Rc<dyn TextContextMenuDataProvider>	none		0
 item	showTextToolbar	show_text_toolbar	Method	text::input::internal::selection::text_field_selection_state		TextToolbarHandler	Ref	()	
 param	selection_state	selectionState	&Rc<TextFieldSelectionState>	none		0
 param	rect	rect	Rect	none		0
@@ -5089,6 +5115,12 @@ item	zoomBy	zoom_by	Method	gestures::transformable_state		TransformableStateExte
 param	zoom_factor	zoomFactor	f32	none		0
 param	centroid	centroid	Offset	rust	Offset::Unspecified	0
 deref	AdapterEditorState	TextEditorState
+deref	AddComponentsElement	ModifierNodeElement
+deref	AddComponentsNode	ModifierNode
+deref	AddComponentsNode	TraversableNode
+deref	AddLocalizedComponentsElement	ModifierNodeElement
+deref	AddLocalizedComponentsNode	ModifierNode
+deref	AddLocalizedComponentsNode	TraversableNode
 deref	Alignment	ScopeAlignment
 deref	AlignmentLineOffsetElement	ModifierNodeElement
 deref	AlignmentLineOffsetNode	LayoutModifierNode
@@ -5115,7 +5147,9 @@ deref	BackgroundNode	DrawModifierNode
 deref	BackgroundNode	ModifierNode
 deref	BackgroundNode	ObserverModifierNode
 deref	BackgroundNode	SemanticsModifierNode
+deref	BasicSession	TextContextMenuSession
 deref	BasicTextContextMenu	TextContextMenu
+deref	BasicTextContextMenuProvider	TextContextMenuProvider
 deref	BasicTooltipState	KtClassOf
 deref	BasicTooltipStateImpl	BasicTooltipState
 deref	BorderElement	ModifierNodeElement
@@ -5178,6 +5212,7 @@ deref	BuildScope	TranslationScope
 deref	BuildScope	ZIndexScope
 deref	ChangeList	KtClassOf
 deref	ChangeTracker	ChangeList
+deref	ClickDataProvider	TextContextMenuDataProvider
 deref	ClickableCore	GestureConnection
 deref	ClickableElement	ModifierNodeElement
 deref	ClickableNode	KeyInputModifierNode
@@ -5198,6 +5233,7 @@ deref	ContentInViewCore	BringIntoViewResponder
 deref	ContentInViewNode	LayoutAwareModifierNode
 deref	ContentInViewNode	ModifierNode
 deref	ContentPaddingScopeExt	ContentPaddingScope
+deref	ContextMenuPopupPositionProvider	PopupPositionProvider
 deref	ContextMenuRepresentation	KtClassOf
 deref	CopyDisabledToolbar	TextToolbar
 deref	CoreTextFieldMeasurePolicy	MeasurePolicy
@@ -5233,6 +5269,7 @@ deref	DefaultScrollConfig	ScrollConfig
 deref	DefaultScrollScope	ScrollScope
 deref	DefaultScrollable2DState	Scrollable2DState
 deref	DefaultScrollableState	ScrollableState
+deref	DefaultTextContextMenuToolbarProvider	TextContextMenuProvider
 deref	DefaultTransformScope	TransformScope
 deref	DefaultTransformableState	TransformableState
 deref	DelegatingAnimationSpec	AnimationSpec
@@ -5288,6 +5325,9 @@ deref	FillCrossAxisSizeNode	ParentDataModifierNode
 deref	FillElement	ModifierNodeElement
 deref	FillNode	LayoutModifierNode
 deref	FillNode	ModifierNode
+deref	FilterComponentsElement	ModifierNodeElement
+deref	FilterComponentsNode	ModifierNode
+deref	FilterComponentsNode	TraversableNode
 deref	FlexBoxChildDataNode	ModifierNode
 deref	FlexBoxChildDataNode	ParentDataModifierNode
 deref	FlexBoxChildElement	ModifierNodeElement
@@ -5311,6 +5351,8 @@ deref	FocusedBoundsObserverElement	ModifierNodeElement
 deref	FocusedBoundsObserverNode	ModifierNode
 deref	FocusedBoundsObserverNode	TraversableNode
 deref	FractionLazyLayoutCacheWindow	LazyLayoutCacheWindow
+deref	GestureElement	ModifierNodeElement
+deref	GestureNode	GlobalPositionAwareModifierNode
 deref	GestureNode	ModifierNode
 deref	GestureNode	TraversableNode
 deref	GridCellsCalculator	KtClassOf
@@ -5447,6 +5489,7 @@ deref	MagnifierNode	GlobalPositionAwareModifierNode
 deref	MagnifierNode	ModifierNode
 deref	MagnifierNode	ObserverModifierNode
 deref	MagnifierNode	SemanticsModifierNode
+deref	MaintainWindowPositionPopupPositionProvider	PopupPositionProvider
 deref	MarqueeModifierElement	ModifierNodeElement
 deref	MarqueeModifierNode	DrawModifierNode
 deref	MarqueeModifierNode	FocusEventModifierNode
@@ -5654,6 +5697,8 @@ deref	TextAutoSize	KtClassOf
 deref	TextAutoSize	TextAutoSizeEq
 deref	TextAutoSizeLayoutScope	Density
 deref	TextContextMenu	KtClassOf
+deref	TextContextMenuDataProvider	KtClassOf
+deref	TextContextMenuProvider	KtClassOf
 deref	TextContextMenuSession	KtClassOf
 deref	TextFieldCoreModifier	ModifierNodeElement
 deref	TextFieldCoreModifierNode	DrawModifierNode
@@ -5716,6 +5761,10 @@ deref	TextStyleStyleScope	TextIndentScope
 deref	TextStyleStyleScope	TextMotionScope
 deref	TextStyleStyleScope	TextStyleScope
 deref	ToggleableElement	ModifierNodeElement
+deref	ToolbarHandlerElement	ModifierNodeElement
+deref	ToolbarHandlerNode	ModifierNode
+deref	ToolbarHandlerShared	TextContextMenuDataProvider
+deref	ToolbarSession	TextContextMenuSession
 deref	TouchSelectionObserver	TextDragObserver
 deref	TransformInput	KtClassOf
 deref	TransformOriginScopeExt	TransformOriginScope
@@ -6281,6 +6330,8 @@ package	LocalScrollConfig
 package	LocalScrollbarStyle
 package	LocalSelectionRegistrar
 package	LocalTextContextMenu
+package	LocalTextContextMenuDropdownProvider
+package	LocalTextContextMenuToolbarProvider
 package	LocalTextSelectionColors
 package	LocalTextTransition
 package	MagnifierNode
@@ -6406,6 +6457,7 @@ package	SelectionState
 package	SelectionWedgeAffinity
 package	ShadowScope
 package	ShapeScope
+package	ShowTextContextMenuFuture
 package	SimpleLayout
 package	SingleLineCodepointTransformation
 package	SizeScope
@@ -6448,11 +6500,14 @@ package	TextAutoSizeLayoutScope
 package	TextContextMenu
 package	TextContextMenuAction
 package	TextContextMenuArea
+package	TextContextMenuBuilderScope
 package	TextContextMenuComponent
 package	TextContextMenuData
+package	TextContextMenuDataProvider
 package	TextContextMenuItem
 package	TextContextMenuItems
 package	TextContextMenuKey
+package	TextContextMenuProvider
 package	TextContextMenuSession
 package	TextDecorationScope
 package	TextDelegate
@@ -6579,6 +6634,7 @@ package	appendInfo
 package	appendRange
 package	appendSelectableInfo
 package	appendSelectableInfoToBuilder
+package	appendTextContextMenuComponents
 package	apply
 package	applyCompositionDecoration
 package	applyImeEditCommand
@@ -6741,6 +6797,7 @@ package	constraints
 package	consume
 package	consumeWindowInsets
 package	containerLayoutCoordinates
+package	contentBounds
 package	contentBrush
 package	contentColor
 package	contentEquals
@@ -6781,6 +6838,7 @@ package	cursorHandleGestures
 package	customAs
 package	cut
 package	cutWithResult
+package	data
 package	decoration
 package	decorationBoxCoordinates
 package	decoratorNodeCoordinates
@@ -6875,6 +6933,7 @@ package	fillParentMaxWidth
 package	fillSize
 package	fillUnspecifiedValuesWith
 package	fillWidth
+package	filterTextContextMenuComponents
 package	filterWithValidation
 package	findCommonPrefixAndSuffix
 package	firstInfo
@@ -7465,6 +7524,7 @@ package	selectionPreviewHighlight
 package	selectionPreviewHighlightRange
 package	selectionRange
 package	selectionWedgeAffinity
+package	separator
 package	set
 package	setAutofillHighlightOn
 package	setClipboard
@@ -7558,6 +7618,7 @@ package	showKeyboardOnFocusOrDefault
 package	showSelectionHandleEnd
 package	showSelectionHandleStart
 package	showSelectionToolbar
+package	showTextContextMenu
 package	showTextToolbar
 package	showToolbar
 package	shownItemCount
@@ -7919,6 +7980,7 @@ outside	SelectionRegistrar	text::selection
 outside	SelectionRegistrarImpl	text::selection
 outside	SelectionRegistrarRef	text::selection
 outside	SelectionWedgeAffinity	text::input::internal::transformed_text_field_state
+outside	ShowTextContextMenuFuture	text::context_menu::provider
 outside	SimpleLayout	text::selection
 outside	SingleLineCodepointTransformation	text::input::internal::codepoint_transformation
 outside	SnapFlingBehavior	gestures::snapping
@@ -7931,12 +7993,7 @@ outside	TapIndicationDelay	clickable
 outside	TextAutoSizeEq	text
 outside	TextAutoSizeLayoutScope	text
 outside	TextContextMenuAction	text::context_menu_area
-outside	TextContextMenuComponent	text::context_menu
-outside	TextContextMenuData	text::context_menu
-outside	TextContextMenuItem	text::context_menu
 outside	TextContextMenuItems	text::context_menu
-outside	TextContextMenuKey	text::context_menu
-outside	TextContextMenuSession	text::context_menu
 outside	TextDelegate	text::text_delegate
 outside	TextDeleteType	text::input::internal::undo
 outside	TextDragObserver	text::long_press_text_drag_observer
@@ -8285,6 +8342,8 @@ module	LocalOverscrollFactory	overscroll
 module	LocalScrollConfig	gestures
 module	LocalScrollbarStyle	scrollbar
 module	LocalTextContextMenu	text::context_menu_area
+module	LocalTextContextMenuDropdownProvider	text::context_menu::provider
+module	LocalTextContextMenuToolbarProvider	text::context_menu::provider
 module	LocalTextSelectionColors	text::selection
 module	LocalTextTransition	text
 module	MarqueeAnimationMode	basic_marquee
@@ -8384,6 +8443,14 @@ module	TextAutoSize	text
 module	TextAutoSizeDefaults	text
 module	TextContextMenu	text::context_menu_area
 module	TextContextMenuArea	text::context_menu_area
+module	TextContextMenuBuilderScope	text::context_menu::builder
+module	TextContextMenuComponent	text::context_menu
+module	TextContextMenuData	text::context_menu
+module	TextContextMenuDataProvider	text::context_menu::provider
+module	TextContextMenuItem	text::context_menu
+module	TextContextMenuKey	text::context_menu
+module	TextContextMenuProvider	text::context_menu::provider
+module	TextContextMenuSession	text::context_menu
 module	TextDecorationScope	style
 module	TextDirectionScope	style
 module	TextFieldBuffer	text::input

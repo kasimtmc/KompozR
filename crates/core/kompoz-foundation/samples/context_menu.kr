@@ -72,3 +72,36 @@ fun TextContextMenuAreaSample() {
         }
     }
 }
+
+@Sample(BasicTextField)
+@Kompozable
+fun AppendItemToTextContextMenuSample() {
+    // With the new text context menu on (KompozFoundationFlags.isNewContextMenuEnabled), the field's menu ends with
+    // a "Clear" item of the app's, between separators.
+    val state = rememberTextFieldState("Right click this text")
+    BasicTextField(
+        state = state,
+        modifier = Modifier.width(240.dp).appendTextContextMenuComponents {
+            separator()
+            item(key = "clear", label = "Clear") { session ->
+                state.clearText()
+                session.close()
+            }
+            separator()
+        },
+    )
+}
+
+@Sample(SelectionContainer)
+@Kompozable
+fun FilterTextContextMenuSample() {
+    // With the new text context menu on (KompozFoundationFlags.isNewContextMenuEnabled), the menus of the texts
+    // below have no "Select all".
+    SelectionContainer(
+        modifier = Modifier.filterTextContextMenuComponents { component ->
+            component.key() != TextContextMenuKey.SelectAll
+        }
+    ) {
+        Text("Select some of this text, then right click it.")
+    }
+}

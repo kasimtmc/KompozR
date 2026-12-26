@@ -41,6 +41,13 @@ impl From<&str> for TextContextMenuKey {
     }
 }
 
+impl From<String> for TextContextMenuKey {
+    /// An app's own key (`TextContextMenuKey::Other`).
+    fn from(key: String) -> TextContextMenuKey {
+        TextContextMenuKey::Other(key.into())
+    }
+}
+
 /// An open text context menu (Compose's TextContextMenuSession): what an item's click is given to close it.
 pub trait TextContextMenuSession: kompoz_runtime::kt::KtClassOf {
     fn close(&self);
