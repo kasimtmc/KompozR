@@ -9,9 +9,11 @@
 
 pub mod appmenu;
 pub mod cursor_shape_v1;
+pub mod ext_background_effect_v1;
 pub mod ext_data_control_v1;
 pub mod fractional_scale_v1;
 pub mod idle_inhibit_unstable_v1;
+pub mod kde_blur;
 pub mod pointer_gestures_unstable_v1;
 pub mod tablet_v2;
 pub mod text_input_unstable_v3;
@@ -28,9 +30,11 @@ pub mod xdg_toplevel_icon_v1;
 
 pub use self::appmenu::*;
 pub use self::cursor_shape_v1::*;
+pub use self::ext_background_effect_v1::*;
 pub use self::ext_data_control_v1::*;
 pub use self::fractional_scale_v1::*;
 pub use self::idle_inhibit_unstable_v1::*;
+pub use self::kde_blur::*;
 pub use self::pointer_gestures_unstable_v1::*;
 pub use self::tablet_v2::*;
 pub use self::text_input_unstable_v3::*;
@@ -50,6 +54,7 @@ use crate::linux::wayland::ffi::{Args, ObjectId, RawEvent};
 /// An event of any interface's object (the interface's event enum, by its name).
 #[derive(Debug)]
 pub enum Event {
+    ExtBackgroundEffectManagerV1(ExtBackgroundEffectManagerV1Event),
     ExtDataControlDeviceV1(ExtDataControlDeviceV1Event),
     ExtDataControlSourceV1(ExtDataControlSourceV1Event),
     ExtDataControlOfferV1(ExtDataControlOfferV1Event),
@@ -103,6 +108,9 @@ impl Event {
         let RawEvent { sender, interface, opcode, args } = raw;
         let mut args = Args::new(args);
         let event = match interface.name().to_bytes() {
+            b"ext_background_effect_manager_v1" => {
+                Event::ExtBackgroundEffectManagerV1(ExtBackgroundEffectManagerV1Event::decode(opcode, &mut args)?)
+            }
             b"ext_data_control_device_v1" => {
                 Event::ExtDataControlDeviceV1(ExtDataControlDeviceV1Event::decode(opcode, &mut args)?)
             }

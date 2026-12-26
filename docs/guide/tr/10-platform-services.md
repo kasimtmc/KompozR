@@ -90,6 +90,95 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (yerleşim, konum, boyut; sıcak yeniden başlatmada korunur), `MenuBar` (pencerenin menü çubuğu), `Popup` ve `Dialog`, sistemin çizmediği yerde KompozR'ın kendi başlık çubuğu da vardır. Bir tepsi simgesinin `onAction`'ı Windows'ta, Compose Desktop'takindeki gibi çift tıklamada çalışır; `Tray(actionOnSingleClick = true)` onu orada tek tıklama yapar (çift tıklama yine tek eylemdir, simgedeki Enter de; menü sağ tıklamanın kalır). Linux'ta tek tıklama zaten eylemdir (StatusNotifierItem'ın `Activate`'i: KompozR'ın öğesi yalnızca bir menü olduğunu söylemediğinden KDE Plasma ve öteki konaklar onu sol tıklamada gönderir; menü sağ tıklamanındır), macOS'ta da tıklamalar Compose Desktop'taki gibi tektir (sol tıklama menüyü açar, sağ tıklama eylemdir; menü yoksa sol tıklama da eylemdir): parametre ikisinde de bir şey değiştirmez. Android'de ve webde uygulama tek penceredir: `App::new(…).run(Content)` her platform için programdır.
 
+### Pencerenin arka planı: buzlu cam
+
+`Window(backdrop = …)` (ve `singleWindowApplication(backdrop = …)`, Rust'ta `single_window_application(backdrop = …)`)
+sistemden saydam bir pencerenin arkasındakini bulanıklaştırmasını ister: KompozR'ın kendisinindir — Compose for
+Desktop'ta böyle bir parametre yoktur. `WindowBackdrop.Blur`, bulanıklaştırabilen her platformdaki düz bulanıklıktır;
+`WindowBackdrop.Mica`, `Acrylic` ve `MicaAlt` Windows 11'in malzemeleridir (`Mica` uygulamanın ana penceresininki,
+`Acrylic` bir açılır pencerenin ya da panelinki, `MicaAlt` sekmeli bir pencereninki), `WindowBackdrop(material,
+cornerRadius)` ise `WindowBackdropMaterial`'ın herhangi birini adlandırır, macOS'un NSVisualEffectView malzemeleri de
+aralarındadır (`Sidebar`, `HudWindow`, `Popover`, `Menu`, `Titlebar`, …). Her platform ötekileri kendisinin en
+yakınına eşler. `cornerRadius` bulanık bölgenin köşelerini yuvarlar (`WindowBackdrop.Blur.copy(cornerRadius =
+12.dp)`); pencere büyütülmüş ya da tam ekranken köşeler kare olur. Pencere `transparent` olmalıdır: opak bir
+pencerenin kendi arka planı onu örteceğinden arka planı bırakılır (bir kez günlüğe yazılır).
+
+`LocalWindowBackdrop.current` içeriğe ne aldığını söyler: `isBlurred`, sistem pencerenin arkasını bulanıklaştırdıkça
+doğrudur; canlı izlenen bir durumdur (bileşikleyicinin bulanıklığı kapatılıp açıldıkça, Windows'un saydamlık
+efektleri, macOS'un Saydamlığı azalt ayarı), böylece içerik bir şey bulanıklaşmayan yerde kendi daha koyu tonunu
+çizebilir. Platformun bulanıklaştıramadığı yerde pencere yalnızca saydam kalır: GNOME (Mutter), Weston ve protokolleri
+olmayan öteki bileşikleyiciler, Windows 10, web ve Android. Her platformun bunu nasıl yaptığı:
+[sınırlar](../../limits.tr.md#pencere-arka-planları).
+
+<!-- example: kr/platform/backdrop.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
+// platform can't blur, a stronger tint of its own keeps its text readable.
+@Kompozable
+fun ApplicationScope.GlassPanel() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        transparent = true,
+        undecorated = true,
+        backdrop = WindowBackdrop.Blur.copy(cornerRadius = 12.dp),
+        state = rememberWindowState(size = DpSize(320.dp, 200.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.2f else 0.85f)
+        Box(Modifier.fillMaxSize().background(tint, RoundedCornerShape(12.dp)).padding(16.dp)) {
+            Text(if (blurred) "Blurred behind" else "Just transparent")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/backdrop.rs -->
+```rust
+use kompoz::prelude::*;
+use std::sync::Arc;
+
+// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
+// platform can't blur, a stronger tint of its own keeps its text readable.
+#[kompozable]
+pub fn GlassPanel(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        transparent = true,
+        undecorated = true,
+        backdrop = WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
+        state = remember_window_state(size = DpSize(320.dp(), 200.dp())),
+        content = {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            let tint = Color::White.copy(alpha = if blurred { 0.2 } else { 0.85 });
+            Box(
+                modifier = Modifier
+                    .fill_max_size()
+                    .background(tint, shape = Arc::new(RoundedCornerShape(12.dp())))
+                    .padding(16.dp()),
+                content = { Text(if blurred { "Blurred behind" } else { "Just transparent" }) },
+            );
+        },
+    );
+}
+```
+
+Rust'taki adlar: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`;
+`WindowBackdrop(material = …, corner_radius = …)`; `.copy(corner_radius = …)`), `WindowBackdropMaterial`,
+`LocalWindowBackdrop` (bir `WindowBackdropInfo`: `is_blurred()`, `backdrop()`). Kendi platformunuz
+`Platform::set_backdrop` ile bulanıklaştırır, bunu yapıp yapmadığını `Platform::backdrop_shown` ile söyler.
+
 ## Farenin ayarları
 
 Çift tıklama, bir sürüklemenin başlaması ve metin imlecinin yanıp sönmesi, sistemin kendi uygulamalarındaki gibi sistemin ayarlarına uyar: çift dokunmanın süresi (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, `combinedClickable`'ın `onDoubleClick`'inin ve `detectTapGestures`'ın `onDoubleTap`'inin beklediği) sistemin çift tıklama süresidir, dokunma eşiği sürükleme eşiğidir. Windows `GetDoubleClickTime`'ı, sürükleme dikdörtgenini ve imlecin yanıp sönmesini okur; macOS `NSEvent.doubleClickInterval`'ı; Android ViewConfiguration'ını. Linux'ta her masaüstünün kendi yeri okunur ve değiştikçe izlenir: KDE Plasma'da kdeglobals'ın `[KDE]` grubu (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, Qt'nin KDE temasının okuduğu gibi, ayarlanmamış bir anahtar için onun varsayılanları), GNOME'da ve GTK masaüstlerinde ayarlar portalı üzerinden GSettings'in `org.gnome.desktop.peripherals.mouse`'u (`double-click`, `drag-threshold`) ve `org.gnome.desktop.interface`'i (`cursor-blink`, `cursor-blink-time`), X11'de de önce, GTK'nin okuduğu gibi XSETTINGS yöneticisinin `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` ve `Net/CursorBlinkTime`'ı. Hiçbiri bir şey söylemiyorsa çift tıklama süresi GTK'nin, GNOME'un, Qt'nin ve KDE'nin varsayılanı olan 400 ms'dir (Compose for Desktop sistem ne derse desin Android'in 300 ms'sini tutar). Webde sistemin bir değeri yoktur: Compose'un 300 ms'si.

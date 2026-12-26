@@ -158,6 +158,7 @@ impl WaylandPlatform {
         self.win.width = (app.width.0.round() as i32).max(1);
         self.win.height = (app.height.0.round() as i32).max(1);
         self.win.popup = app.popup;
+        self.win.backdrop = app.backdrop;
         self.win.pip = app.picture_in_picture;
         self.win.layer_drag = None;
         self.win.minimized = false; // (stage 19: a window opened again — picture-in-picture's — as it is asked)
@@ -227,6 +228,8 @@ impl WaylandPlatform {
             frame_callback: None,
             inhibitor: None,
             exported,
+            blur: None,
+            blur_applied: None,
             role: Role::Toplevel { decoration, toplevel, xdg_surface },
             viewport,
             _fractional: fractional,
@@ -305,6 +308,8 @@ impl WaylandPlatform {
             frame_callback: None,
             inhibitor: None,
             exported: None,
+            blur: None,
+            blur_applied: None,
             role: Role::Layer(layer),
             viewport,
             _fractional: fractional,
@@ -496,6 +501,7 @@ impl WaylandPlatform {
             }
             None => w.surface.set_buffer_scale(self.win.buffer_scale.max(1)),
         }
+        self.apply_backdrop(); // (stage 20: its region at its size)
     }
 
     fn scale_changed(&mut self) {
@@ -627,6 +633,9 @@ impl WaylandPlatform {
         }
         if resized || state_changed {
             self.update_edges(); // (where they are, whether they are, how active their shadows are)
+        }
+        if state_changed {
+            self.apply_backdrop(); // (stage 20: its corners square while it is maximized, full screen or tiled)
         }
         // Restored after it was minimized: shown again by the compositor (activated, or no longer suspended).
         if self.win.minimized

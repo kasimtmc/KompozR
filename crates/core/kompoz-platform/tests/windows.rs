@@ -3,7 +3,8 @@
 //! reach it by its title ("@Title: command"); the user closing it is its `on_close_request` (the main window's ends
 //! the app); its state is followed both ways (size, minimized, placement, position, to the front); hidden, its
 //! composition and state stay; `application { }` ends with `exit_application` or with its last window; an app of
-//! windows' script quits after its windows ran what it handed them (stage 20 WP4c: the tray icon's tests are
+//! windows' script quits after its windows ran what it handed them; (stage 20) a transparent window's backdrop given to
+//! the platform, what its content reads of it following the platform (stage 20 WP4c: the tray icon's tests are
 //! kompoz-tray's). One device-holding test after another
 //! on this thread; without a device they are skipped, unless `KOMPOZ_GPU_REQUIRED=1`.
 
@@ -771,6 +772,7 @@ fn a_single_window_application_ends_with_its_window() {
         true,
         true,
         false,
+        kompoz_ui::window::WindowBackdrop::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |scope: &SingleWindowApplicationScope| {
@@ -824,6 +826,7 @@ fn a_realtime_scripts_click_in_a_window_is_a_click() {
             true,
             true,
             false,
+            kompoz_ui::window::WindowBackdrop::None,
             Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
             Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
             Rc::new(move |_: &SingleWindowApplicationScope| {
@@ -863,6 +866,7 @@ fn an_app_of_windows_quits_after_its_windows_shots() {
         true,
         true,
         false,
+        kompoz_ui::window::WindowBackdrop::None,
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(|_: &kompoz_ui::input::KeyEvent| false),
         Rc::new(move |_: &SingleWindowApplicationScope| {
@@ -988,6 +992,77 @@ fn f11_takes_the_main_window_full_screen_and_back() {
     assert_eq!(seen, ["false 300x200", "true 800x600", "false 300x200"], "full screen and back, once each");
 }
 
+/// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`): given to the platform as the window
+/// opens and as it changes; what the content reads of it (`LocalWindowBackdrop`) follows the platform — blurred while
+/// its compositor blurs, not once its blur is turned off —; an opaque window's backdrop is left out (nothing given,
+/// nothing blurred).
+fn a_windows_backdrop_follows_the_compositor() {
+    let backdrop = mutable_state_of(WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Blur });
+    let seen: Seen = Rc::default();
+    let (b, s) = (backdrop.clone(), seen.clone());
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        for (title, transparent) in [("Glass", true), ("Plain", false)] {
+            let s = s.clone();
+            Window(
+                on_close_request = || {},
+                title = title.to_string(),
+                undecorated = true,
+                transparent = transparent,
+                backdrop = b.get(),
+                state = remember_window_state(size = DpSize(Dp(100.0), Dp(80.0))),
+                content = move |_: &FrameWindowScope| {
+                    let info = LocalWindowBackdrop.current();
+                    let line = format!("{title}: {} {:?}", info.is_blurred(), info.backdrop().material);
+                    let s = s.clone();
+                    SideEffect(move || s.borrow_mut().push(line.clone()));
+                    Box(modifier = Modifier.fill_max_size());
+                },
+            );
+        }
+    })));
+    let platform = HeadlessPlatform::new();
+    let shared = platform.shared();
+    let queue = platform.queue();
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start(), "the app starts");
+    let mut step = || {
+        for _ in 0..3 {
+            for (id, e) in queue.take() {
+                windows.handle(id, &e);
+            }
+            windows.sync();
+            for core in windows.cores_mut() {
+                core.frame(None);
+            }
+            windows.sync();
+        }
+        let last = |title: &str| seen.borrow().iter().rev().find(|l| l.starts_with(title)).cloned().unwrap_or_default();
+        (last("Glass"), last("Plain"))
+    };
+    // No compositor blur yet: asked for, not blurred; the opaque window's left out.
+    assert_eq!(step(), ("Glass: false Some(Blur)".to_string(), "Plain: false None".to_string()));
+    assert_eq!(
+        shared.window_titled("Glass").unwrap().backdrop,
+        WindowBackdrop { corner_radius: Dp(12.0), ..WindowBackdrop::Blur }
+    );
+    assert_eq!(shared.window_titled("Plain").unwrap().backdrop, WindowBackdrop::None);
+    // The compositor blurs, then no longer (its blur effect turned off), then again.
+    shared.set_blurs(true);
+    assert_eq!(step(), ("Glass: true Some(Blur)".to_string(), "Plain: false None".to_string()));
+    shared.set_blurs(false);
+    assert_eq!(step().0, "Glass: false Some(Blur)");
+    shared.set_blurs(true);
+    assert_eq!(step().0, "Glass: true Some(Blur)");
+    // Another backdrop: given to the platform; none: nothing blurred.
+    backdrop.set(WindowBackdrop::Mica);
+    assert_eq!(step().0, "Glass: true Some(Mica)");
+    assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::Mica);
+    backdrop.set(WindowBackdrop::None);
+    assert_eq!(step().0, "Glass: false None");
+    assert_eq!(shared.window_titled("Glass").unwrap().backdrop, WindowBackdrop::None);
+    windows.quit();
+}
+
 fn main() {
     kompoz_runtime::set_ui_thread();
     let required = std::env::var_os("KOMPOZ_GPU_REQUIRED").is_some_and(|v| v == "1");
@@ -1015,6 +1090,7 @@ fn main() {
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
+        ("a_windows_backdrop_follows_the_compositor", a_windows_backdrop_follows_the_compositor),
         ("a_single_window_application_ends_with_its_window", a_single_window_application_ends_with_its_window),
         ("an_app_of_windows_quits_after_its_windows_shots", an_app_of_windows_quits_after_its_windows_shots),
         ("f11_takes_the_main_window_full_screen_and_back", f11_takes_the_main_window_full_screen_and_back),

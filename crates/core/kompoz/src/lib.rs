@@ -866,6 +866,9 @@ pub mod prelude {
     pub use kompoz_ui::shell::{ShellError, open_uri_for_result, show_in_folder};
     pub use kompoz_ui::user_dirs::{UserDirectory, user_directory, user_directory_path};
     pub use kompoz_ui::window::{FullscreenEffect, LocalWindowFullscreen, WindowFullscreen};
+    // (stage 20) KompozR's own: a transparent window's backdrop (frosted glass, the platforms' materials) and what the
+    // content reads of it
+    pub use kompoz_ui::window::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
     // (stage 18 H: haptic patterns, their players, the ready-made effects; stage 20 WP4: the KompozR library
     // kompoz-haptics)
     #[cfg(feature = "haptics")]

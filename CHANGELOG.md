@@ -5,6 +5,36 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Window backdrops: frosted glass behind a transparent window (stage 20)
+
+- `Window(backdrop = …)`, `singleWindowApplication(backdrop = …)` (Rust: `Window(backdrop = …)`,
+  `single_window_application(backdrop = …)`), KompozR's own (Compose for Desktop has none): `WindowBackdrop`
+  (`None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material, cornerRadius)`, `copy(material,
+  cornerRadius)`) of a `WindowBackdropMaterial` (the blur, Windows 11's materials and macOS's NSVisualEffectView
+  ones; each platform maps the others to its nearest) and a corner radius (the blurred region rounded while the window
+  floats). A transparent window's only: an opaque one's is left out, logged once. `LocalWindowBackdrop.current` (a
+  `WindowBackdropInfo`: `isBlurred`, `backdrop`) tells the content whether the system blurs behind it now, followed
+  live.
+- Wayland: ext-background-effect-v1's blur region where the compositor offers it with its blur capability, else KDE's
+  `org_kde_kwin_blur` (both generated from local protocol files); the region the surface's rounded rectangle as rows
+  of rectangles, given again as the window's size or state changes and for every window as the compositor's support
+  comes or goes (the capability's event, the global's removal and return). X11: KWin's
+  `_KDE_NET_WM_BLUR_BEHIND_REGION`, its blur effect followed on the root window. Windows 11: DWM's system backdrop
+  behind the DirectComposition content, its frame extended, DWM's corners and dark mode, shown with the transparency
+  effects (`EnableTransparency`, not high contrast); the glass isn't clicked through. macOS: an NSVisualEffectView
+  behind the app's view (behind-window blending), its corners rounded, shown unless Reduce transparency is on.
+  Elsewhere (GNOME, Weston, Windows 10, wine, the web, Android) the window stays just transparent.
+- `Platform::set_backdrop` and `Platform::backdrop_shown` (a platform of one's own), `WindowSpec::backdrop`,
+  `WindowProperties::backdrop`; `kompoz_platform::app::backdrop` works out the regions and the platforms' requests.
+  The headless platform blurs on request (`HeadlessShared::set_blurs`). `single_window_content` takes the backdrop.
+- Tests: the regions (rows merged, the radius at most half the shorter side, square while maximized), each platform's
+  request (DWM's values, the corners' preference, the NSVisualEffectView materials, KWin's words); a headless window's
+  backdrop followed (an opaque one's left out, the compositor's blur turned on and off, changed live); on a real
+  display ext-background-effect's requests (`WAYLAND_DEBUG`: the effect, its region's rows) with KWin's virtual
+  session, KDE's protocol where offered, and X11's property read by `xprop` on Xwayland; Windows' attributes read back,
+  changed live and taken back, the glass hit-tested (CI); macOS's view and its content's answer (CI). The guide's
+  window section (en, tr) with a glass panel in Kotlin and Rust; the limits per platform.
+
 ### Clicks through a transparent window by the shapes drawn; `::class` names registered by each library (stage 20)
 
 - Windows: a transparent window's clicks go through where it draws nothing by the drawings' shapes, no longer by

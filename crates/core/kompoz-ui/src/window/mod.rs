@@ -24,10 +24,12 @@
 //! [`application`]; `singleWindowApplication`'s scope), their menus (a tray icon's: stage 20 WP4c, the KompozR
 //! library kompoz-tray's) and a window's menu bar ([`menu`], [`FrameWindowScope::MenuBar`]) are asked for here and shown by the platform's app
 //! core; a tray icon's panel too (`Window(popup = WindowPopup(anchor = at))` at the point its `on_action` is given:
-//! [`WindowPopup`], KompozR's).
+//! [`WindowPopup`], KompozR's); (stage 20) a transparent window's backdrop blurred by the system behind it
+//! (`Window(backdrop = WindowBackdrop.Blur)`: [`backdrop`], KompozR's).
 
 pub mod app_icon;
 pub mod application;
+pub mod backdrop;
 mod desktop_popup;
 mod dialog;
 pub mod fullscreen;
@@ -48,6 +50,7 @@ pub use menu::{
     KeyShortcut, MenuBarScope, MenuItem, MenuItemKind, MenuScope, item_at, same_items, shortcut_item, shortcut_matches,
 };
 
+pub use backdrop::{LocalWindowBackdrop, WindowBackdrop, WindowBackdropInfo, WindowBackdropMaterial};
 pub use desktop_popup::{
     PopupPositionProviderAtPosition, remember_component_rect_position_provider, remember_cursor_position_provider,
     remember_popup_position_provider_at_position,

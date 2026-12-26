@@ -38,6 +38,7 @@
 //!   for whole scales, `zxdg_decoration_manager_v1` for KompozR's decorations, `zwlr_layer_shell_v1` for a panel as a
 //!   plain window).
 
+mod backdrop;
 mod cursor;
 mod data_control;
 mod data_device;
@@ -257,6 +258,9 @@ struct Window {
     inhibitor: Option<ZwpIdleInhibitorV1>,
     /// It exported (xdg-foreign): its handle the portal's dialogs' parent ([`Shared::exported`]).
     exported: Option<ZxdgExportedV2>,
+    /// (stage 20) Its backdrop's blur (ext-background-effect's or KDE's), and what it was last given.
+    blur: Option<backdrop::Blur>,
+    blur_applied: Option<backdrop::BlurApplied>,
     role: Role,
     viewport: Option<WpViewport>,
     _fractional: Option<WpFractionalScaleV1>,
@@ -612,6 +616,8 @@ pub(crate) struct WindowData {
     /// (stage 20) Where its frames are presented while a GPU device presents to it ([`Platform::presenting`]): its
     /// surface's commits go there ([`Window::commit`]).
     presenting: Option<crate::app::PresentThread>,
+    /// (stage 20) Its backdrop as its `Window` asks for it (`WindowSpec::backdrop`, then `set_backdrop`).
+    backdrop: kompoz_ui::window::WindowBackdrop,
 }
 
 /// (stage 19) A picture-in-picture layer surface followed by the pointer: from an edge (resized) or not (moved); the
@@ -699,6 +705,7 @@ impl WindowData {
             pip_margins: (0, 0),
             layer_drag: None,
             presenting: None,
+            backdrop: kompoz_ui::window::WindowBackdrop::None,
         }
     }
 
@@ -767,6 +774,8 @@ pub struct WaylandPlatform {
     routed: VecDeque<(Route, Event)>,
     devices: Devices,
     outputs: Vec<OutputObject>,
+    /// (stage 20) The compositor's ways to blur behind a window (its backdrop's).
+    blur: backdrop::BlurManagers,
     globals: Globals,
     shared: Rc<Shared>,
     keyboard: Keyboard,
@@ -853,6 +862,7 @@ impl WaylandPlatform {
             routed: VecDeque::new(),
             devices: Devices::default(),
             outputs: Vec::new(),
+            blur: backdrop::BlurManagers::default(),
             globals: Globals::default(),
             shared,
             keyboard: Keyboard::new(compose),
@@ -1304,6 +1314,7 @@ impl WaylandPlatform {
             E::ZxdgToplevelDecorationV1(e) => self.on_decoration(e),
             E::ZwlrLayerSurfaceV1(e) => self.on_layer_surface(e),
             E::ZxdgOutputV1(e) => self.on_xdg_output(sender, e),
+            E::ExtBackgroundEffectManagerV1(e) => self.on_background_effect(e),
             E::WlCallback(WlCallbackEvent::Done { .. })
                 if self.outgoing.as_ref().is_some_and(|o| o.is_check(sender)) =>
             {
@@ -1366,6 +1377,7 @@ impl WaylandPlatform {
                 }
                 // (Taken while the others are bound, given back after.)
                 let Some(taken) = self.globals.registry.take() else { return };
+                let mut blur_came = false;
                 let registry = &taken;
                 let g = &mut self.globals;
                 fn bind<T: Object>(registry: &WlRegistry, name: u32, version: u32, most: u32) -> Option<T> {
@@ -1405,6 +1417,14 @@ impl WaylandPlatform {
                     "xdg_toplevel_icon_manager_v1" => g.toplevel_icons = bind(registry, name, version, 1),
                     "zwlr_layer_shell_v1" => g.layer_shell = bind(registry, name, version, 4),
                     "zxdg_output_manager_v1" => g.xdg_outputs = bind(registry, name, version, 3),
+                    // (stage 20) A window's backdrop blurred: the staging protocol first, else KDE's.
+                    "ext_background_effect_manager_v1" => {
+                        self.blur.ext = bind(registry, name, version, 1).map(|m| (name, m));
+                    }
+                    "org_kde_kwin_blur_manager" => {
+                        self.blur.kwin = bind(registry, name, version, 1).map(|m| (name, m));
+                        blur_came = true;
+                    }
                     "wl_seat" if g.seat.is_none() => g.seat = bind(registry, name, version, 8).map(Rc::new),
                     "wl_output" => {
                         if let Some(output) = bind(registry, name, version, 2) {
@@ -1421,6 +1441,9 @@ impl WaylandPlatform {
                 }
                 self.globals.registry = Some(taken);
                 self.attach_seat();
+                if blur_came {
+                    self.apply_backdrops(); // (KWin's blur effect turned on again: its manager back)
+                }
                 // (each output's place in the compositor's space, whichever global came first)
                 if let Some(manager) = &self.globals.xdg_outputs {
                     for o in self.outputs.iter_mut().filter(|o| o.xdg_output.is_none()) {
@@ -1429,7 +1452,9 @@ impl WaylandPlatform {
                 }
             }
             WlRegistryEvent::GlobalRemove { name } => {
-                self.outputs.retain(|o| o.name != name);
+                if !self.blur_global_removed(name) {
+                    self.outputs.retain(|o| o.name != name);
+                }
             }
         }
     }
@@ -1899,6 +1924,16 @@ impl Platform for WaylandPlatform {
         }
         shown
     }
+
+    /// (stage 20) Blurred behind by ext-background-effect, else KDE's blur, where the compositor has either.
+    fn set_backdrop(&mut self, backdrop: &kompoz_ui::window::WindowBackdrop) {
+        self.win.backdrop = *backdrop;
+        self.apply_backdrop();
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.backdrop_blurred()
+    }
 }
 
 impl WaylandPlatform {
@@ -2112,5 +2147,11 @@ impl Platform for WaylandWindow {
     }
     fn set_menu_bar(&mut self, menus: Option<&[TrayMenuItem]>) -> MenuBarShown {
         self.on().set_menu_bar(menus)
+    }
+    fn set_backdrop(&mut self, backdrop: &kompoz_ui::window::WindowBackdrop) {
+        self.on().set_backdrop(backdrop);
+    }
+    fn backdrop_shown(&self) -> bool {
+        self.on().backdrop_shown()
     }
 }

@@ -55,8 +55,9 @@ use kompoz_ui::platform::{
 use kompoz_ui::strings::{Strings, is_rtl_language};
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
-    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowFullscreen, WindowFullscreen, WindowPlacement,
-    WindowPopup, WindowPosition, WindowProperties, WindowRequest, WindowState,
+    ApplicationScope, FrameWindowScope, KompozWindow, LocalWindowBackdrop, LocalWindowFullscreen, WindowBackdrop,
+    WindowBackdropInfo, WindowFullscreen, WindowPlacement, WindowPopup, WindowPosition, WindowProperties,
+    WindowRequest, WindowState,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -184,6 +185,8 @@ struct Applied {
     /// The menu bar's version the platform was last given (none: not yet, or to give again).
     menu_bar: Option<u64>,
     properties: Option<WindowProperties>,
+    /// (stage 20) The backdrop the platform was last told (as the window opened, or since).
+    backdrop: Option<WindowBackdrop>,
 }
 
 /// The app core on platform `P`: made with the app's configuration and content (the main window's,
@@ -333,6 +336,10 @@ pub struct AppCore<P: Platform> {
     /// (stage 19) The window's full screen as its content asks for it (`LocalWindowFullscreen`): a `Window`'s over its
     /// state; the main window's over a state of the core's, whose placement it keeps ([`sync_main_placement`]).
     fullscreen: WindowFullscreen,
+    /// (stage 20) The window's backdrop as the platform shows it (`LocalWindowBackdrop`), followed between frames; and
+    /// whether an opaque window's backdrop, left out, was told in the log.
+    backdrop: WindowBackdropInfo,
+    backdrop_told: bool,
 }
 
 /// (stage 19) The activity in picture-in-picture on a desktop.
@@ -443,6 +450,8 @@ impl<P: Platform> AppCore<P> {
             gpu_started: None,
             gpu_skipped: 0,
             fullscreen: WindowFullscreen::new(WindowState::default(), true),
+            backdrop: WindowBackdropInfo::new(),
+            backdrop_told: false,
         }
     }
 
@@ -791,11 +800,15 @@ impl<P: Platform> AppCore<P> {
         let pip_act: Rc<dyn Fn(PipRequest)> = Rc::new(move |r| pip_queue.borrow_mut().push(r));
         // (stage 19) The window's full screen, the content's to ask for (no title bar of KompozR's while in it).
         let fullscreen = self.fullscreen.clone();
+        // (stage 20) The window's backdrop as the platform shows it, for the content to follow.
+        let backdrop = self.backdrop.clone();
         let framed = kompozable_lambda!(move || {
             let pip = pip_overlay.get().map(|o| (o, pip_act.clone()));
             let bar = title_bar.get().filter(|_| !fullscreen.is_fullscreen());
             let (title, act, menu_bar, content) = (title.get(), act.clone(), menu_bar.clone(), content.clone());
-            KompozitionLocalProvider(&[LocalWindowFullscreen.provides(fullscreen.clone())], move || {
+            let locals =
+                [LocalWindowFullscreen.provides(fullscreen.clone()), LocalWindowBackdrop.provides(backdrop.clone())];
+            KompozitionLocalProvider(&locals, move || {
                 PipWindowFrame(bar.clone(), title.clone(), act.clone(), menu_bar.clone(), pip.clone(), content.clone());
             });
         });
@@ -880,6 +893,7 @@ impl<P: Platform> AppCore<P> {
                 front: state.to_front_requests(),
                 menu_bar: None,
                 properties: Some(request.properties()),
+                backdrop: self.applied.backdrop, // (as the window opened with it)
             };
         }
         self.update_metrics();
@@ -975,6 +989,7 @@ impl<P: Platform> AppCore<P> {
             let p = request.properties();
             let (placement, minimized, position, size) = request.state().peek();
             spec.id = request.id();
+            spec.backdrop = effective_backdrop(&p);
             spec.title = p.title;
             if size.is_specified() {
                 (spec.width, spec.height) = (size.width, size.height);
@@ -1165,6 +1180,7 @@ impl<P: Platform> AppCore<P> {
         // nothing, what is behind the window shows).
         surface.transparent = spec.transparent && !self.is_application();
         surface.gpu_only = attempt.gpu_only;
+        self.applied.backdrop = Some(spec.backdrop); // (stage 20: the window opened with it)
         self.window_open = !self.is_application();
         (self.secure.told, self.secure.until) = (false, None); // (a new window)
         self.content_min.borrow_mut().reapply(); // (its least size given again: a new platform window knows none)
@@ -2780,6 +2796,13 @@ impl<P: Platform> AppCore<P> {
             self.title.set(p.title.clone()); // (KompozR's own title bar shows it)
             self.platform.set_title(&p.title);
         }
+        // (stage 20) Its backdrop as the platform shows it now (none while it is hidden), for the content.
+        let backdrop = effective_backdrop(&p);
+        if !p.backdrop.is_none() && backdrop.is_none() && !self.backdrop_told {
+            self.backdrop_told = true;
+            self.logf(&format!("kompoz: the window '{}' isn't transparent: its backdrop is left out", p.title));
+        }
+        self.backdrop.update(backdrop, self.window_open && !backdrop.is_none() && self.platform.backdrop_shown());
         if !self.window_open {
             return; // (hidden: the rest as it is shown again)
         }
@@ -2850,6 +2873,12 @@ impl<P: Platform> AppCore<P> {
         if before.always_on_top != p.always_on_top {
             self.platform.set_always_on_top(p.always_on_top);
         }
+        if self.applied.backdrop != Some(backdrop) {
+            self.platform.set_backdrop(&backdrop);
+            // (what the platform shows of it, for the content at once)
+            self.backdrop.update(backdrop, !backdrop.is_none() && self.platform.backdrop_shown());
+        }
+        self.applied.backdrop = Some(backdrop);
         let same_icon = match (&before.icon, &p.icon) {
             (None, None) => true,
             (Some(a), Some(b)) => a.painter_eq(&**b),
@@ -2868,6 +2897,12 @@ impl<P: Platform> AppCore<P> {
     pub fn painted(&self, painter: &dyn kompoz_ui::draw::Painter, size: i32) -> Option<TrayImage> {
         paint_image(painter, size)
     }
+}
+
+/// (stage 20) The backdrop a `Window`'s parameters ask the platform for: its own where it is transparent, else none
+/// (an opaque window draws its own background over it).
+fn effective_backdrop(p: &WindowProperties) -> WindowBackdrop {
+    if p.transparent { p.backdrop } else { WindowBackdrop::None }
 }
 
 /// Whether `e` ends a press under way (a release, a cancel): what a `Window` that isn't enabled still hears, as a

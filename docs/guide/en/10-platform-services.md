@@ -90,6 +90,94 @@ pub fn main() -> ExitCode {
 
 `singleWindowApplication`, `rememberWindowState` (placement, position, size, kept across a hot restart), `MenuBar` (the window's menu bar), `Popup` and `Dialog`, and KompozR's own title bar where the system draws none are there too. A tray icon's `onAction` runs on Windows' double click, as Compose Desktop's does; `Tray(actionOnSingleClick = true)` makes it a single click there (a double click is then still one action, Enter on the icon too; the menu stays the right click's). On Linux a single click already is the action (the StatusNotifierItem's `Activate`, which KDE Plasma and the other hosts send on a left click, as KompozR's item doesn't say it is only a menu; the menu is the right click's) and on macOS clicks are single too, as Compose Desktop has them there (the left click opens the menu, the right click is the action; without a menu the left click is the action as well): the parameter changes nothing on either. On Android and the web the app is one window: `App::new(…).run(Content)` is the program for every platform.
 
+### A window's backdrop: frosted glass
+
+`Window(backdrop = …)` (and `singleWindowApplication(backdrop = …)`, `single_window_application(backdrop = …)` in
+Rust) asks the system to blur what is behind a transparent window: KompozR's own — Compose for Desktop has no such
+parameter. `WindowBackdrop.Blur` is the plain blur every platform that can blur has; `WindowBackdrop.Mica`,
+`Acrylic` and `MicaAlt` are Windows 11's materials (`Mica` the app's main window's, `Acrylic` a popup's or a
+panel's, `MicaAlt` a tabbed window's), and `WindowBackdrop(material, cornerRadius)` names any of
+`WindowBackdropMaterial`'s, macOS's NSVisualEffectView materials among them (`Sidebar`, `HudWindow`, `Popover`,
+`Menu`, `Titlebar`, …). Each platform maps the others to its nearest one. `cornerRadius` rounds the blurred region's
+corners (`WindowBackdrop.Blur.copy(cornerRadius = 12.dp)`), square while the window is maximized or full screen. The
+window must be `transparent`: an opaque one's backdrop is left out (and logged once), as its own background would
+cover it.
+
+`LocalWindowBackdrop.current` tells the content what it got: `isBlurred` is true while the system blurs behind the
+window, a state followed live (the compositor's blur turned off or on, Windows' transparency effects, macOS's Reduce
+transparency), so the content can draw a stronger tint of its own where nothing is blurred. Where the platform can't
+blur, the window simply stays transparent: GNOME (Mutter), Weston and other compositors without the protocols, Windows
+10, the web and Android. How each platform does it: [the limits](../../limits.md#window-backdrops).
+
+<!-- example: kr/platform/backdrop.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.DpSize
+import dev.kompozr.graphics.dp
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
+// platform can't blur, a stronger tint of its own keeps its text readable.
+@Kompozable
+fun ApplicationScope.GlassPanel() {
+    Window(
+        onCloseRequest = ::exitApplication,
+        title = "Glass",
+        transparent = true,
+        undecorated = true,
+        backdrop = WindowBackdrop.Blur.copy(cornerRadius = 12.dp),
+        state = rememberWindowState(size = DpSize(320.dp, 200.dp)),
+    ) {
+        val blurred = LocalWindowBackdrop.current.isBlurred
+        val tint = Color.White.copy(alpha = if (blurred) 0.2f else 0.85f)
+        Box(Modifier.fillMaxSize().background(tint, RoundedCornerShape(12.dp)).padding(16.dp)) {
+            Text(if (blurred) "Blurred behind" else "Just transparent")
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/backdrop.rs -->
+```rust
+use kompoz::prelude::*;
+use std::sync::Arc;
+
+// A frosted glass panel: a transparent window whose backdrop blurs what is behind it, its corners rounded; where the
+// platform can't blur, a stronger tint of its own keeps its text readable.
+#[kompozable]
+pub fn GlassPanel(app: ApplicationScope) {
+    Window(
+        on_close_request = { app.exit_application() },
+        title = "Glass".to_string(),
+        transparent = true,
+        undecorated = true,
+        backdrop = WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
+        state = remember_window_state(size = DpSize(320.dp(), 200.dp())),
+        content = {
+            let blurred = LocalWindowBackdrop.current().is_blurred();
+            let tint = Color::White.copy(alpha = if blurred { 0.2 } else { 0.85 });
+            Box(
+                modifier = Modifier
+                    .fill_max_size()
+                    .background(tint, shape = Arc::new(RoundedCornerShape(12.dp())))
+                    .padding(16.dp()),
+                content = { Text(if blurred { "Blurred behind" } else { "Just transparent" }) },
+            );
+        },
+    );
+}
+```
+
+Rust's names: `WindowBackdrop` (`WindowBackdrop::None`, `Blur`, `Acrylic`, `Mica`, `MicaAlt`; `WindowBackdrop(material
+= …, corner_radius = …)`; `.copy(corner_radius = …)`), `WindowBackdropMaterial`, `LocalWindowBackdrop` (a
+`WindowBackdropInfo`: `is_blurred()`, `backdrop()`). A platform of your own blurs through `Platform::set_backdrop` and
+says whether it does with `Platform::backdrop_shown`.
+
 ## The mouse's settings
 
 A double click, a drag's start and the text cursor's blink follow the system's settings, as its own apps do: the double tap's timeout (`LocalViewConfiguration.current.doubleTapTimeoutMillis`, what `combinedClickable`'s `onDoubleClick` and `detectTapGestures`' `onDoubleTap` wait for) is the system's double click time, the touch slop its drag threshold. Windows reads `GetDoubleClickTime`, the drag rectangle and the caret's blink; macOS `NSEvent.doubleClickInterval`; Android its ViewConfiguration. On Linux each desktop's own place is read and followed as it changes: on KDE Plasma kdeglobals' `[KDE]` group (`DoubleClickInterval`, `StartDragDist`, `CursorBlinkRate`, as Qt's KDE theme reads them, its defaults for a key not set), on GNOME and the GTK desktops GSettings' `org.gnome.desktop.peripherals.mouse` (`double-click`, `drag-threshold`) and `org.gnome.desktop.interface` (`cursor-blink`, `cursor-blink-time`) through the settings portal, and on X11 the XSETTINGS manager's `Net/DoubleClickTime`, `Net/DoubleClickDistance`, `Net/DndDragThreshold`, `Net/CursorBlink` and `Net/CursorBlinkTime` first, as GTK reads them. Where none says, the double click time is 400 ms, GTK's, GNOME's, Qt's and KDE's default (Compose for Desktop keeps Android's 300 ms whatever the system says). The web has no system value: Compose's 300 ms.

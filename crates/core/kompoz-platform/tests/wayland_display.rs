@@ -21,7 +21,9 @@
 //! `on_close_request`, the main window going on. And a transparent, undecorated window with an icon and a menu
 //! bar (xdg-toplevel-icon, KDE's appmenu where a global menu's registrar is on the session bus): see-through where
 //! it draws nothing, its menu bar drawn and driven by the keyboard, or left to the global menu (its shortcut still
-//! the app's), no protocol error.
+//! the app's), no protocol error. (stage 20) And a transparent window's backdrop: ext-background-effect's blur region
+//! (its rounded corners as rectangles), or KDE's own blur, asked for where the compositor offers it (`WAYLAND_DEBUG`),
+//! the content told whether it is blurred.
 
 #![allow(non_snake_case)]
 
@@ -386,6 +388,90 @@ fn Extras() {
             Box(modifier = Modifier.padding_sides(top = 40.dp()).size(60.dp()).background(Color::Red));
         },
     );
+}
+
+/// (stage 20) A transparent, undecorated window with a backdrop (KompozR's `Window(backdrop = …)`: a blur, its
+/// corners 12 dp), over the main window (white): what its content reads of it (`LocalWindowBackdrop`) logged as it
+/// changes; a translucent white card, inset 20 dp, its content.
+#[kompozable]
+fn Backdrop() {
+    Box(modifier = Modifier.fill_max_size().background(Color::White));
+    kompoz_ui::window::Window(
+        on_close_request = || {},
+        title = "Buzlu".to_string(),
+        transparent = true,
+        undecorated = true,
+        backdrop = kompoz_ui::window::WindowBackdrop::Blur.copy(corner_radius = 12.dp()),
+        state = kompoz_ui::window::remember_window_state(size = DpSize(200.dp(), 150.dp())),
+        content = |_: &kompoz_ui::window::FrameWindowScope| {
+            let info = kompoz_ui::window::LocalWindowBackdrop.current();
+            let line = format!("kompoz-test: blurred {} {:?}", info.is_blurred(), info.backdrop().material);
+            SideEffect(move || eprintln!("{line}"));
+            Box(modifier = Modifier
+                .padding(20.dp())
+                .fill_max_size()
+                .background(Color::White.copy(alpha = 0.5), shape = Arc::new(RoundedCornerShape(12.dp()))));
+        },
+    );
+}
+
+/// The backdrop's script: a shot of the window, quit.
+fn backdrop_script(work: &Path) -> String {
+    format!("wait 40;@Buzlu: shot {0}/glass.png;wait 5;quit", work.display())
+}
+
+/// The backdrop's run checked from the protocol's traffic (`WAYLAND_DEBUG`): with ext-background-effect (KWin 6.5
+/// on), its surface's effect asked for and its blur region given — a region of rectangles: its rounded corners'
+/// rows inset, the middle the whole width (the window's points at scale 1) —; else, with
+/// KDE's own blur (`ext` false: the staging global ignored), KDE's blur made, its region given and committed; where
+/// the compositor has neither, nothing asked. What the content read: blurred where the compositor says it blurs (its
+/// capability's event, or KDE's manager there); the window's pixels see-through around the card; nothing wrong
+/// logged.
+fn check_backdrop(work: &Path, out: &str, ext: bool) {
+    for line in ["the connection broke", "GPU validation:", "no window", "couldn't be opened", "protocol error"] {
+        assert!(!out.lines().any(|l| l.contains(line)), "logged '{line}':\n{out}");
+    }
+    let requests: Vec<&str> = out.lines().filter(|l| l.contains(" -> ")).collect();
+    let sent = |what: &str| requests.iter().any(|l| l.contains(what));
+    assert!(
+        out.contains("kompoz-test: blurred false Some(Blur)") || out.contains("kompoz-test: blurred true Some(Blur)")
+    );
+    let blurred = out.lines().rfind(|l| l.contains("kompoz-test: blurred")).unwrap_or_default().to_string();
+    // (12 points' corners: the first row inset 9, whole rows from the 9th — the arc's last rows inset by less than
+    // half a point)
+    let (first, middle) = ("add(9, 0, 182, 1)", "add(0, 9, 200, 132)");
+    if ext {
+        let offered = out.contains("\"ext_background_effect_manager_v1\"");
+        let blurs =
+            out.lines().any(|l| l.contains("ext_background_effect_manager_v1#") && l.contains("capabilities(1)"));
+        if !offered || !blurs {
+            println!("  (no ext-background-effect blur on this compositor: nothing asked)");
+            assert!(!sent("get_background_effect("), "no effect asked for where it doesn't blur");
+            assert!(blurred.contains("blurred false"), "{blurred}");
+            return;
+        }
+        assert!(sent("get_background_effect("), "the surface's effect asked for:\n{out}");
+        assert!(sent(".set_blur_region(wl_region#"), "its blur region given");
+        assert!(sent(middle), "the region's middle the whole width");
+        assert!(sent(first), "its top row inset by the corners");
+        assert!(blurred.contains("blurred true"), "the content told it is blurred: {blurred}");
+    } else {
+        if !out.contains("\"org_kde_kwin_blur_manager\"") {
+            println!("  (no KDE blur on this compositor: nothing asked)");
+            assert!(!sent("org_kde_kwin_blur_manager#"), "no blur made where there is none");
+            assert!(blurred.contains("blurred false"), "{blurred}");
+            return;
+        }
+        assert!(sent("org_kde_kwin_blur_manager#") && sent(".create(new id org_kde_kwin_blur#"), "KDE's blur made");
+        assert!(sent(".set_region(wl_region#") && sent("org_kde_kwin_blur#") && sent(".commit()"), "its region given");
+        assert!(sent(middle), "the region's middle the whole width");
+        assert!(blurred.contains("blurred true"), "the content told it is blurred: {blurred}");
+    }
+    let glass = work.join("glass.png");
+    assert_eq!(png_size(&glass), (200, 150));
+    assert_eq!(pixel(&glass, 5, 5)[3], 0, "see-through around the card (the compositor blurs behind it)");
+    let card = pixel(&glass, 100, 75)[3];
+    assert!((100..=160).contains(&card), "the card translucent: alpha {card}");
 }
 
 /// A tray icon's panel over the main window (white): `Window(popup = WindowPopup(anchor = …, focus_on_hover = true,
@@ -838,6 +924,8 @@ enum Drive {
     Minimized,
     /// (stage 19) Picture-in-picture entered as the window is minimized: a layer surface (`true`) or a toplevel.
     Pip(bool),
+    /// (stage 20) A transparent window's backdrop: ext-background-effect (`true`), or KDE's own blur.
+    Backdrop(bool),
 }
 
 /// The Counter's script: shots before and after a click on its button (70, 70 dp: in it with a title bar above it
@@ -1111,6 +1199,9 @@ fn main() -> ExitCode {
         if child == "pip" {
             return App::new("Resim içinde resim").size(360.dp(), 480.dp()).run(PictureInPicture);
         }
+        if child == "backdrop" {
+            return App::new("Arka plan").size(360.dp(), 480.dp()).run(Backdrop);
+        }
         return App::new("Sayaç").size(360.dp(), 480.dp()).run(Counter);
     }
     if std::env::var("KOMPOZ_DISPLAY_TESTS").as_deref() != Ok("1") {
@@ -1211,6 +1302,22 @@ fn main() -> ExitCode {
             vec![("VK_DRIVER_FILES", intel), ("WAYLAND_DEBUG", "1")],
         ));
     }
+    // (stage 20) A window's backdrop blurred: ext-background-effect, and KDE's own blur with the staging global
+    // ignored.
+    runs.push((
+        "backdrop: lavapipe, ext-background-effect",
+        Drive::Backdrop(true),
+        vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1")],
+    ));
+    runs.push((
+        "backdrop: lavapipe, KDE's blur",
+        Drive::Backdrop(false),
+        vec![
+            ("VK_DRIVER_FILES", lavapipe),
+            ("WAYLAND_DEBUG", "1"),
+            ("KOMPOZ_WAYLAND_IGNORE", "ext_background_effect_manager_v1"),
+        ],
+    ));
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,
@@ -1264,6 +1371,10 @@ fn main() -> ExitCode {
                 Drive::Pip(layer) => {
                     let out = run_app(&compositor, &work, "pip", &pip_script(&work), &env);
                     check_pip(&work, &out, layer);
+                }
+                Drive::Backdrop(ext) => {
+                    let out = run_app(&compositor, &work, "backdrop", &backdrop_script(&work), &env);
+                    check_backdrop(&work, &out, ext);
                 }
                 Drive::Panel(stays) => {
                     let mut env = env.clone();

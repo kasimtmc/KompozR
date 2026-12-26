@@ -27,7 +27,7 @@ use kompoz_ui::KompozHost;
 use kompoz_ui::clipboard::ClipEntry;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup, WindowRequest};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup, WindowRequest};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::process::ExitCode;
@@ -144,6 +144,8 @@ pub struct HeadlessWindow {
     pub icon: Option<TrayImage>,
     /// Its menu bar's menus as the platform was last given them (none: none).
     pub menu_bar: Option<Vec<TrayMenuItem>>,
+    /// (stage 20) Its backdrop as the platform was last given it (`Window(backdrop = …)`, KompozR's).
+    pub backdrop: WindowBackdrop,
 }
 
 /// What the headless platform's windows share: the loop's queue, a clipboard of the app's own, the settings given
@@ -160,6 +162,8 @@ pub struct HeadlessShared {
     options: RefCell<HashMap<String, String>>,
     focused: Cell<Option<WindowId>>,
     windows: RefCell<BTreeMap<WindowId, HeadlessWindow>>,
+    /// (stage 20) Whether the windows' backdrops are shown, as a compositor that blurs shows them (a test's).
+    blurs: Cell<bool>,
 }
 
 impl HeadlessShared {
@@ -203,6 +207,15 @@ impl HeadlessShared {
     /// Whether the app follows the clipboard now.
     pub fn watching_clipboard(&self) -> bool {
         self.watching_clipboard.get()
+    }
+
+    /// (stage 20) The windows' backdrops shown from now on (`true`), as a compositor that blurs shows them, or no
+    /// longer (its blur turned off): each window woken to follow it.
+    pub fn set_blurs(&self, blurs: bool) {
+        self.blurs.set(blurs);
+        for &id in self.windows.borrow().keys() {
+            self.queue.post_to(id, Event::Wake);
+        }
     }
 
     /// The focus to `window`, from the window that had it (each told).
@@ -379,6 +392,7 @@ impl Platform for HeadlessPlatform {
                 fronted: 0,
                 icon: None,
                 menu_bar: None,
+                backdrop: window.backdrop,
             },
         );
         let drawable = self.size.clone();
@@ -517,6 +531,15 @@ impl Platform for HeadlessPlatform {
 
     fn set_always_on_top(&mut self, on_top: bool) {
         self.with_window(|w| w.always_on_top = on_top);
+    }
+
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.with_window(|w| w.backdrop = *backdrop);
+    }
+
+    /// (stage 20) As a test's compositor does ([`HeadlessShared::set_blurs`]), for a window with a backdrop.
+    fn backdrop_shown(&self) -> bool {
+        self.shared.blurs.get() && self.shared.windows.borrow().get(&self.window).is_some_and(|w| !w.backdrop.is_none())
     }
 
     fn set_icon(&mut self, icon: Option<&TrayImage>) {

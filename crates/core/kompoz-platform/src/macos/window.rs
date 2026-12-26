@@ -31,14 +31,15 @@ use kompoz_ui::draganddrop::{DragAndDropTransferAction, PlatformDragAndDrop};
 use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
 use kompoz_ui::platform::{ImeOptions, PlatformCallbacks, PointerIcon, TextEditState, ViewConfiguration};
-use kompoz_ui::window::{WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2::{AnyThread, Message};
 use objc2_app_kit::{
-    NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask, NSEventPhase, NSEventSubtype,
-    NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType, NSPopUpMenuWindowLevel, NSScreen, NSView,
-    NSWindowCollectionBehavior, NSWindowSharingType, NSWindowStyleMask,
+    NSAutoresizingMaskOptions, NSColor, NSDragOperation, NSDraggingInfo, NSDraggingItem, NSEvent, NSEventButtonMask,
+    NSEventPhase, NSEventSubtype, NSFloatingWindowLevel, NSNormalWindowLevel, NSPointingDeviceType,
+    NSPopUpMenuWindowLevel, NSScreen, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
+    NSVisualEffectView, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWindowSharingType, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString};
 use std::cell::{Cell, RefCell};
@@ -138,6 +139,11 @@ pub struct WindowState {
     /// The primary button's last press: what a window drag (`WindowDraggableArea`) is handed to the Window Server
     /// with.
     last_press: RefCell<Option<Retained<NSEvent>>>,
+    /// (stage 20) A transparent window's content view: the app's view over its backdrop's visual effect view (made
+    /// as its backdrop asks for one), both as big as it; its backdrop as its `Window` asks for it.
+    container: RefCell<Option<Retained<NSView>>>,
+    effect: RefCell<Option<Retained<NSVisualEffectView>>>,
+    backdrop: Cell<WindowBackdrop>,
     /// (stage 19) The activity's picture-in-picture: what the window was (to go back to); where it is to go once
     /// out of full screen (AppKit leaves it by an animation); a resize by the mouse from an edge under way (the edge,
     /// the frame and the pointer on the screen at its press).
@@ -194,6 +200,9 @@ impl WindowState {
             rotating: Cell::new(false),
             last_mouse: RefCell::new(None),
             last_press: RefCell::new(None),
+            container: RefCell::new(None),
+            effect: RefCell::new(None),
+            backdrop: Cell::new(WindowBackdrop::None),
             #[cfg(feature = "picture-in-picture")]
             pip: RefCell::new(None),
             #[cfg(feature = "picture-in-picture")]
@@ -754,6 +763,56 @@ impl WindowState {
         self.push(Event::CloseRequest);
     }
 
+    /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`) as AppKit shows it: an
+    /// NSVisualEffectView under the app's view (behind-window blending, always active: a blur of what is behind the
+    /// window, tinted by its material, as the system's own sidebars and HUDs are), its corners rounded by its radius
+    /// (points: KompozR's dp) while the window floats, square while it is zoomed or full screen; the window's shadow
+    /// fitted to it. None asked: the view taken away, the window just transparent.
+    pub fn apply_backdrop(&self) {
+        let (Some(container), Some(view)) = (self.container.borrow().clone(), self.view()) else { return };
+        let backdrop = self.backdrop.get();
+        let Some(material) = backdrop.material else {
+            if let Some(effect) = self.effect.borrow_mut().take() {
+                effect.removeFromSuperview();
+            }
+            if let Some(window) = self.window() {
+                window.invalidateShadow();
+            }
+            return;
+        };
+        let mtm = objc2::MainThreadOnly::mtm(&*view);
+        let effect = self
+            .effect
+            .borrow_mut()
+            .get_or_insert_with(|| {
+                let effect = NSVisualEffectView::initWithFrame(mtm.alloc(), container.bounds());
+                effect.setAutoresizingMask(
+                    NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+                );
+                effect.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+                effect.setState(NSVisualEffectState::Active);
+                effect.setWantsLayer(true);
+                container.addSubview_positioned_relativeTo(&effect, NSWindowOrderingMode::Below, Some(&view));
+                effect
+            })
+            .clone();
+        effect.setMaterial(NSVisualEffectMaterial(crate::app::backdrop::ns_visual_effect_material(material)));
+        let radius =
+            if self.placement.get() == WindowPlacement::Floating { backdrop.corner_radius.0.max(0.0) } else { 0.0 };
+        if let Some(layer) = effect.layer() {
+            layer.setCornerRadius(radius as f64);
+            layer.setMasksToBounds(radius > 0.0);
+        }
+        if let Some(window) = self.window() {
+            window.invalidateShadow();
+        }
+    }
+
+    /// (stage 20) Whether AppKit blurs behind the window: its visual effect view there, Reduce transparency off.
+    pub fn backdrop_shown(&self) -> bool {
+        self.effect.borrow().is_some() && self.window().is_some() && !services::reduce_transparency()
+    }
+
     /// The window resized: zoomed (AppKit's maximized) or not any more.
     pub fn placement_changed(&self) {
         let Some(window) = self.window() else { return };
@@ -765,10 +824,12 @@ impl WindowState {
             (true, WindowPlacement::Floating) => {
                 self.placement.set(WindowPlacement::Maximized);
                 self.push(Event::Maximized);
+                self.apply_backdrop(); // (stage 20: its corners square while zoomed)
             }
             (false, WindowPlacement::Maximized) => {
                 self.placement.set(WindowPlacement::Floating);
                 self.push(Event::Restored);
+                self.apply_backdrop();
             }
             _ => {}
         }
@@ -809,6 +870,7 @@ impl WindowState {
     pub fn full_screen_changed(&self, full: bool) {
         self.placement.set(if full { WindowPlacement::Fullscreen } else { WindowPlacement::Floating });
         self.push(Event::MetricsChanged);
+        self.apply_backdrop(); // (stage 20: its corners square while full screen)
         self.placement_changed();
         // (stage 19) Picture-in-picture asked while full screen: now, out of it.
         #[cfg(feature = "picture-in-picture")]
@@ -1274,7 +1336,21 @@ impl Platform for MacWindow {
         let (width, height) = (spec.width.0.max(1.0) as f64, spec.height.0.max(1.0) as f64);
         let window = KompozWindow::new(mtm, style, width, height, spec.focusable);
         let view = KompozView::new(mtm, state, width, height);
-        window.setContentView(Some(&view));
+        if spec.transparent {
+            // (stage 20) Its view in a container of its own: what its backdrop's visual effect view goes under.
+            let frame = NSRect::new(NSPoint::new(0.0, 0.0), NSSize::new(width, height));
+            let container = NSView::initWithFrame(mtm.alloc(), frame);
+            container.setAutoresizesSubviews(true);
+            view.setAutoresizingMask(
+                NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+            );
+            container.addSubview(&view);
+            window.setContentView(Some(&container));
+            *state.container.borrow_mut() = Some(container);
+        } else {
+            state.container.borrow_mut().take();
+            window.setContentView(Some(&view));
+        }
         window.setDelegate(Some(ProtocolObject::from_ref(&*view)));
         window.makeFirstResponder(Some(&view));
         window.setTitle(&NSString::from_str(&spec.title));
@@ -1319,6 +1395,9 @@ impl Platform for MacWindow {
             None => window.center(),
         }
         state.frame_changed(&view);
+        state.backdrop.set(spec.backdrop);
+        state.effect.borrow_mut().take();
+        state.apply_backdrop();
         state.refresh_rate.set(services::refresh_rate(window.screen().as_deref()));
         *state.link.borrow_mut() = DisplayLink::new(&view, &state.tick);
         if state.link.borrow().is_none() {
@@ -1363,6 +1442,8 @@ impl Platform for MacWindow {
         let view = self.state.view.borrow_mut().take();
         self.state.last_mouse.borrow_mut().take();
         self.state.last_press.borrow_mut().take();
+        self.state.effect.borrow_mut().take();
+        self.state.container.borrow_mut().take();
         if let Some(window) = window {
             window.setDelegate(None);
             window.orderOut(None);
@@ -1654,6 +1735,16 @@ impl Platform for MacWindow {
         if let Some(window) = self.window() {
             window.setLevel(if on_top { NSFloatingWindowLevel } else { NSNormalWindowLevel });
         }
+    }
+
+    /// (stage 20) An NSVisualEffectView behind the app's view of a transparent window, its material the backdrop's.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        self.state.backdrop.set(*backdrop);
+        self.state.apply_backdrop();
+    }
+
+    fn backdrop_shown(&self) -> bool {
+        self.state.backdrop_shown()
     }
 
     #[cfg(feature = "picture-in-picture")]

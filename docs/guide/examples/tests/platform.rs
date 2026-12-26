@@ -1,4 +1,4 @@
-//! The platform-services part: windows, a tray icon and a notification; the clipboard, its changes followed; a single
+//! The platform-services part: windows, a tray icon and a notification; a window's backdrop; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
 //! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
 //! test's own); the WebView;
@@ -24,6 +24,7 @@ use std::rc::Rc;
 mod kotlin {
     use kompoz::prelude::*;
     kompoz_file!("kr/platform/windows.kr");
+    kompoz_file!("kr/platform/backdrop.kr");
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
     kompoz_file!("kr/platform/single_instance.kr");
@@ -56,6 +57,8 @@ mod kotlin {
 mod audio_track;
 #[path = "../rs/platform/authentication.rs"]
 mod authentication;
+#[path = "../rs/platform/backdrop.rs"]
+mod backdrop;
 #[path = "../rs/platform/broadcast.rs"]
 mod broadcast;
 #[path = "../rs/platform/clipboard.rs"]
@@ -152,6 +155,42 @@ fn windows_kotlin() {
 }
 fn windows_rust() {
     messenger(false);
+}
+
+/// (stage 20) The glass panel's window: transparent, undecorated, its backdrop a blur with 12 dp corners; closing it
+/// ends the app.
+fn glass_panel(kotlin: bool) {
+    use kotlin::ApplicationScopeGlassPanelExt;
+    let exited = Rc::new(Cell::new(false));
+    let app = {
+        let exited = exited.clone();
+        ApplicationScope::new(Rc::new(move || exited.set(true)))
+    };
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            if kotlin {
+                app.GlassPanel();
+            } else {
+                backdrop::GlassPanel(app.clone());
+            }
+        }),
+        IntSize::new(400, 400),
+    );
+    let registry = rule.host().window_registry().clone();
+    let window = registry.windows()[0].clone();
+    assert_eq!(window.title(), "Glass");
+    let properties = window.properties();
+    assert!(properties.transparent && properties.undecorated);
+    assert_eq!(properties.backdrop, WindowBackdrop { corner_radius: 12.dp(), ..WindowBackdrop::Blur });
+    window.close_requested();
+    assert!(exited.get());
+}
+
+fn backdrop_kotlin() {
+    glass_panel(true);
+}
+fn backdrop_rust() {
+    glass_panel(false);
 }
 
 // ---- haptics --------------------------------------------------------------------------------------------------------
@@ -1244,6 +1283,8 @@ fn desktop_services_rust() {
 guide_examples::checks!(
     windows_kotlin,
     windows_rust,
+    backdrop_kotlin,
+    backdrop_rust,
     clipboard_kotlin,
     clipboard_rust,
     clipboard_watch_kotlin,

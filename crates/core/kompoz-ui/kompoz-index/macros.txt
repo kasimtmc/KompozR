@@ -320,9 +320,10 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * super VectorConfig - KtClassOf
 * super VectorPainter - Painter
 * super VirtualLayoutNode - Node
-* kompozable Window rdddddddddddddr crates/core/kompoz-ui/src/window/application.rs
-* lambdas Window 15/0:on_close_request:F0,12:on_preview_key_event:V1,13:on_key_event:V1,14:content:F1 crates/core/kompoz-ui/src/window/application.rs
+* kompozable Window rddddddddddddddr crates/core/kompoz-ui/src/window/application.rs
+* lambdas Window 16/0:on_close_request:F0,13:on_preview_key_event:V1,14:on_key_event:V1,15:content:F1 crates/core/kompoz-ui/src/window/application.rs
 * kompozable WindowBackHandler rrr crates/core/kompoz-ui/src/navigationevent.rs
+* fn WindowBackdrop rd crates/core/kompoz-ui/src/window/backdrop.rs
 * super WindowControlElement - ModifierNodeElement
 * super WindowControlNode - GlobalPositionAwareModifierNode
 * super WindowControlNode - ModifierNode
@@ -357,6 +358,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas collapse 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * lambdas content_needs_scroll_axis 1/0:child:v0 crates/core/kompoz-ui/src/layout/content_needs.rs
 * lambdas content_needs_text_width 4/3:zero:v0 crates/core/kompoz-ui/src/layout/content_needs.rs
+* method copy dd crates/core/kompoz-ui/src/window/backdrop.rs WindowBackdrop
 * method copy_text dr crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas copy_text 2/1:action:V0 crates/core/kompoz-ui/src/semantics/properties.rs SemanticsConfiguration
 * method-lambdas create_paused_precomposition 2/1:content:F0 crates/core/kompoz-ui/src/layout/subcompose.rs SubcomposeLayoutState

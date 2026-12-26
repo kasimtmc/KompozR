@@ -18,7 +18,7 @@ use kompoz_ui::input::KeyModifiers;
 use kompoz_ui::media_query::MediaInfo;
 use kompoz_ui::motion_duration_scale::MotionDurationScale;
 use kompoz_ui::platform::PlatformCallbacks;
-use kompoz_ui::window::{MenuItemKind, WindowId, WindowPlacement, WindowPopup};
+use kompoz_ui::window::{MenuItemKind, WindowBackdrop, WindowId, WindowPlacement, WindowPopup};
 use std::rc::Rc;
 
 /// A window as it is opened (the app's from its configuration, a `Window`'s from its request and state): its
@@ -52,6 +52,9 @@ pub struct WindowSpec {
     /// [`PipChange::Reopen`]): small, above the others where the platform can keep it there, out of the taskbar,
     /// undecorated, as [`PipWindow`] says. Read as it opens.
     pub picture_in_picture: Option<PipWindow>,
+    /// (stage 20) What the system draws behind the window (`Window`'s `backdrop`, KompozR's; none where it isn't
+    /// `transparent`), applied as it opens; changed later by [`Platform::set_backdrop`].
+    pub backdrop: WindowBackdrop,
 }
 
 /// (stage 19) The window as the activity's picture-in-picture on a desktop (Android's small window in a corner of
@@ -129,6 +132,7 @@ impl WindowSpec {
             popup: None,
             app_title: title.to_string(),
             picture_in_picture: None,
+            backdrop: WindowBackdrop::None,
         }
     }
 }
@@ -510,6 +514,19 @@ pub trait Platform {
     /// Kept above the others.
     fn set_always_on_top(&mut self, on_top: bool) {
         let _ = on_top;
+    }
+    /// (stage 20) What the system draws behind the transparent window as its `Window` asks now (KompozR's
+    /// [`WindowBackdrop`]; [`WindowBackdrop::None`]: nothing): told as it changes after the window opened (as it opens:
+    /// [`WindowSpec::backdrop`]). The platform keeps its region as the window's size and placement change (its corners
+    /// square while maximized or full screen: [`super::backdrop`]). Nothing where the system has no such thing.
+    fn set_backdrop(&mut self, backdrop: &WindowBackdrop) {
+        let _ = backdrop;
+    }
+    /// (stage 20) Whether the system blurs behind the window now: its backdrop asked for and shown (the compositor
+    /// offering it and its blur on). Asked between frames: what the content reads (`LocalWindowBackdrop`), followed
+    /// as the compositor's support comes and goes.
+    fn backdrop_shown(&self) -> bool {
+        false
     }
     /// (stage 19) How this platform turns its window into the activity's picture-in-picture
     /// ([`set_picture_in_picture`](Platform::set_picture_in_picture)); asked once, as the core starts.
