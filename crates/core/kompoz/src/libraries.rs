@@ -214,6 +214,21 @@ macro_rules! __kompoz_feature_haptics {
     };
 }
 
+#[cfg(feature = "hyphenation-patterns")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_hyphenation_patterns {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "hyphenation-patterns"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_hyphenation_patterns {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `hyphenation-patterns` library (feature `hyphenation-patterns` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "icons")]
 #[doc(hidden)]
 #[macro_export]

@@ -204,6 +204,9 @@ pub use kompoz_mime as mime;
 pub use kompoz_pdf as pdf;
 #[cfg(feature = "textviewer")]
 pub use kompoz_textviewer as textviewer;
+// (stage 20: hyphenation patterns, what Hyphens.Auto hyphenates with where the platform has none)
+#[cfg(feature = "hyphenation-patterns")]
+pub use kompoz_hyphenation_patterns as hyphenation_patterns;
 // (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
 #[cfg(feature = "media")]
 pub use kompoz_media_engine as media_engine;
@@ -348,6 +351,9 @@ kompoz_platform::link_libraries!(kompoz_filekit);
 kompoz_platform::link_libraries!(kompoz_preview);
 #[cfg(feature = "pdf")]
 kompoz_platform::link_libraries!(kompoz_pdf);
+// (stage 20: the hyphenation patterns, found by the hyphenator map through their linked section)
+#[cfg(feature = "hyphenation-patterns")]
+kompoz_text::link_hyphenation_patterns!(kompoz_hyphenation_patterns);
 #[cfg(feature = "secrets")]
 kompoz_platform::link_libraries!(kompoz_secrets);
 #[cfg(feature = "datastore")]

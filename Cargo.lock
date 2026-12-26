@@ -635,6 +635,7 @@ dependencies = [
  "kompoz-gpu-gles",
  "kompoz-graphics",
  "kompoz-haptics",
+ "kompoz-hyphenation-patterns",
  "kompoz-jewel",
  "kompoz-kotlin-macro",
  "kompoz-kotstep",

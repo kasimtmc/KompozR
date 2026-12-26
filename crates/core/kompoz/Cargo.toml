@@ -30,7 +30,7 @@ full = [
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-colors", "pip",
     "gles", "audio", "datastore", "datastore-serde", "mime",
-    "file-icons", "textviewer", "pdf",
+    "file-icons", "textviewer", "pdf", "hyphenation-patterns",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -101,6 +101,9 @@ mime = ["dep:kompoz-mime"]
 file-icons = ["dep:kompoz-file-icons", "mime", "icons"]
 textviewer = ["dep:kompoz-textviewer", "material3"]
 pdf = ["dep:kompoz-pdf"]
+# (stage 20) Hyphenation patterns for Hyphens.Auto: every language of kompoz-hyphenation-patterns (to link only some,
+# add that crate with default-features = false and the languages' features, and anchor it)
+hyphenation-patterns = ["dep:kompoz-hyphenation-patterns", "kompoz-hyphenation-patterns/all"]
 preview = ["dep:kompoz-preview"]
 # Video frames and their drawing (the media engine's, mpv's and the transformer's)
 video = ["dep:kompoz-video"]
@@ -232,6 +235,8 @@ kompoz-mime = { path = "../../libs/kompoz-mime", version = "0.4.0", optional = t
 kompoz-file-icons = { path = "../../libs/kompoz-file-icons", version = "0.4.0", optional = true, default-features = false }
 kompoz-textviewer = { path = "../../libs/kompoz-textviewer", version = "0.4.0", optional = true }
 kompoz-pdf = { path = "../../libs/kompoz-pdf", version = "0.4.0", optional = true }
+# (stage 20: hyphenation patterns, a feature a language)
+kompoz-hyphenation-patterns = { path = "../../libs/kompoz-hyphenation-patterns", version = "0.4.0", optional = true, default-features = false }
 kompoz-preview = { path = "../../libs/kompoz-preview", version = "0.4.0", optional = true }
 # (stage 17: Nucleus's media-engine and media-player: playback, the video player)
 kompoz-video = { path = "../../libs/kompoz-video", version = "0.4.0", optional = true }

@@ -45,6 +45,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`file-icons`](#file-icons) | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
 | [`textviewer`](#textviewer) | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
 | [`pdf`](#pdf) | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
+| [`hyphenation-patterns`](#hyphenation-patterns) | `kompoz-hyphenation-patterns` | `kompoz::hyphenation_patterns` |  |  |
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
 | [`video`](#video) | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
@@ -682,6 +683,17 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Sistem kütüphaneleri:**
   - PDFium (Linux, Windows, macOS; isteğe bağlı): Chrome's PDF engine (its C API, fpdfview.h): the system's, the app's own beside its program, or KOMPOZ_PDFIUM_LIBRARY's; without it or Poppler, PdfRenderer::open says PDF rendering is unavailable
   - Poppler GLib `>=0.18` (Linux, Windows, macOS; isteğe bağlı): Poppler's GLib API drawing into cairo (Debian/Ubuntu: libpoppler-glib8; Fedora: poppler-glib; Arch: poppler-glib): used where PDFium isn't there
+
+### `hyphenation-patterns`
+
+- **Rehber:** [5. Metin ve giriş: Heceleme örüntüleri](guide/tr/05-text-and-input.md#heceleme-örüntüleri)
+
+#### kompoz-hyphenation-patterns
+
+*KompozR's hyphenation patterns (stage 20): each language's TeX patterns as the minikin .hyb file Hyphens.Auto reads, Android's languages from Android's own files and the other languages of hyph-utf8 whose licences are permissive, a feature a language*
+
+- Rust `kompoz::hyphenation_patterns`
+- **`kompoz::prelude` içinde:** adlarından hiçbiri (yollarıyla anılır)
 
 ### `preview`
 

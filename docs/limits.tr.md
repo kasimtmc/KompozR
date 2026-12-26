@@ -333,9 +333,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   sırasını izler: ↕ ve ↔ metin, ☀, ☎, ♥ ve ❤ emoji olur (U+FE0E ve U+FE0F seçer). Windows, macOS ve Linux'ta bir metin
   yazı tipinde bulundukları sürece metindirler; Windows ve macOS'ta bu, Compose Multiplatform'la karşılaştırılmadı.
 - Kalemin eğimi ve dönüşü ile dokunuşun temas boyutu hiçbir platformda iletilmez (Compose yalnızca basıncı taşır).
-- `Hyphens.Auto` platformun örüntüleriyle böler: Windows'ta ve webde hiç yoktur, Linux'ta yalnızca heceleme sözlükleri
-  (`hyphen-*` paketleri) kurulu dillerde vardır; uygulama örüntü vermedikçe böyledir. KompozR örüntü verisi
-  içermez.
+- `hyphenation-patterns` kütüphanesinde Macarca, Ermenice ve Letonca örüntüler yoktur (lisansları yalnızca GPL, LGPL
+  ya da MPL'dir), Rumence de yoktur (lisans belirtilmemiş), Fince olarak da yalnızca hyph-utf8'in "okul" Fincesi
+  (`fi-x-school`) vardır; platformda da yoksa (Windows, web, `hyphen-*` sözlükleri kurulu olmayan Linux) bu diller
+  yalnızca uygulamanın verdiği örüntülerle hecelenir. Rusça ve İsveççesi Android'inkiler değil hyph-utf8'inkilerdir
+  (Android'inkiler LGPL ve MPL), bu yüzden birkaç sözcük Android'dekinden farklı bölünür.
 
 ## Çalışma zamanı
 

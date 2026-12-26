@@ -66,7 +66,26 @@ pub fn Headline(author: String, title: String) {
 
 Links (`withLink`, `LinkAnnotation`), inline content, `TextMeasurer` for drawing text yourself, auto-sized text and `SelectionContainer` are there too.
 
-Bulleted lists are paragraphs of an AnnotatedString (`withBulletList`, `withBulletListItem`, a `Bullet`'s shape, size and brush), drawn as Android draws them. `Hyphens.Auto` hyphenates words with the Knuth–Liang patterns of the text's locale, as Android's Minikin does: Android's own patterns, the hyphenation dictionaries Linux distributions install (libhyphen's, `hyphen-*` packages), CoreFoundation's on macOS and iOS, or patterns an app gives (`PatternHyphenator::from_tex`, `HyphenatorMap::system().add`).
+Bulleted lists are paragraphs of an AnnotatedString (`withBulletList`, `withBulletListItem`, a `Bullet`'s shape, size and brush), drawn as Android draws them. `Hyphens.Auto` hyphenates words with the Knuth–Liang patterns of the text's locale, as Android's Minikin does (see [Hyphenation patterns](#hyphenation-patterns)).
+
+## Hyphenation patterns
+
+`Hyphens.Auto` (with `LineBreak.Paragraph` or `Heading`) breaks a word that doesn't fit at the points the Knuth–Liang patterns of the text's locale give, as Android's Minikin does, with Android's table of languages: the fewest letters each keeps before and after a point (two and three in English), its aliases (`en` hyphenates as British English, `de` as the 1996 orthography, `no` as Bokmål, a script's languages as its main one's), a locale looked up from its most specific tag down. Where its patterns come from, first found first:
+
+1. **What the app gives**: `HyphenatorMap::system().add("tr", hyphenator)`, a `PatternHyphenator` read from a minikin `.hyb` file (`from_hyb`), TeX's patterns (`from_tex`) or a libhyphen dictionary (`from_libhyphen`); `add_alias("la", "la-x-classic")` makes a language hyphenate as another.
+2. **The `hyphenation-patterns` library** (crate kompoz-hyphenation-patterns), if the app has it: 71 languages' patterns carried in the program, the same everywhere — Android's languages from the very files Android ships (AOSP's `external/hyphenation-patterns`), and the other languages of TeX's hyph-utf8 whose licences allow it: Turkish, Russian, Swedish, Esperanto, Icelandic, Kazakh, Serbo-Croatian (Serbian in both scripts and Bosnian), Upper Sorbian, Occitan, Romansh, Ancient and polytonic Greek, Pinyin and more. Each language is a feature named by its tag (`en-us`, `de-1996`, `tr`, …): the umbrella's feature `hyphenation-patterns` brings them all; to carry only some, add the crate yourself with `default-features = false` and those languages, and anchor it once in `main.rs` with `kompoz::text::link_hyphenation_patterns!(kompoz_hyphenation_patterns);`. Together they are 1.6 MB; most languages are a few kilobytes (Turkish 1.1 KB, French 8 KB, American English 58 KB, German 118 KB).
+3. **The platform's**: Android's own (`/system/usr/hyphen-data`); on Linux and the BSDs the hyphenation dictionaries of the languages installed (libhyphen's, the `hyphen-*` packages); on macOS and iOS CoreFoundation's hyphenation. Windows and the web have none: there only the first two hyphenate.
+
+A locale with none of them is broken after its hyphens and soft hyphens only.
+
+```toml
+[dependencies]
+kompoz = { version = "0.4", features = ["material3"] }
+# Turkish and American English only (the umbrella's `hyphenation-patterns` would bring every language)
+kompoz-hyphenation-patterns = { version = "0.4", default-features = false, features = ["tr", "en-us"] }
+```
+
+**Licences.** The library carries only patterns whose licences are compatible with KompozR's: MIT, BSD, the LaTeX Project Public License, the Unicode data licence, the FSF's all-permissive licence, the Unlicense, and permissive terms of their authors'. Hungarian, Armenian and Latvian are left out (GPL, LGPL or MPL only), as are Romanian (no licence given) and the Finnish of hyph-utf8 (distribution only; its MIT "school" Finnish, `fi-x-school`, is there); Android's Russian (LGPL) and Swedish (MPL) are hyph-utf8's instead. Catalan stays as Android hyphenates it, by rule. Each language's notice is in the crate's `THIRD-PARTY-NOTICES.txt`: an app that ships the patterns ships that file with its other notices. `cargo xtask hyphen-patterns` makes the data from the patterns' sources, the way AOSP makes Android's (`--check` makes it again and compares).
 
 ## Text that changes smoothly
 

@@ -328,3 +328,10 @@ crates/libs/kompoz-flac is written from RFC 9639 (FLAC) and RFC 1321 (MD5; its c
 the RFC's formula); crates/libs/kompoz-mp3 from ISO/IEC 11172-3 and ISO/IEC 13818-3 (their tables written in the
 standards' own form; MPEG-2.5's bands as its crate says). Neither holds code or tables of another decoder; libFLAC,
 FFmpeg and mpg123 are only run by their tests, to compare their output.
+
+xtask/src/hyphen_patterns.rs ports AOSP's frameworks/minikin/tools/mk_hyb_file.py (the Android Open Source Project),
+Copyright (C) 2015 The Android Open Source Project, licensed under the Apache License, Version 2.0. The hyphenation
+patterns in crates/libs/kompoz-hyphenation-patterns (data/, made from sources/: AOSP's external/hyphenation-patterns
+and hyph-utf8's TeX patterns) are each under their own licence, as that crate's THIRD-PARTY-NOTICES.txt gives it
+(MIT, BSD, the LaTeX Project Public License, the Unicode data licence, the FSF's all-permissive licence, the
+Unlicense and their authors' permissive terms).

@@ -24,6 +24,7 @@ library	kompoz_gpu	core	-	0
 library	kompoz_gpu_gles	gles	gles	1
 library	kompoz_graphics	core	-	0
 library	kompoz_haptics	haptics	haptics	1
+library	kompoz_hyphenation_patterns	hyphenation-patterns	hyphenation-patterns	1
 library	kompoz_jewel	jewel	jewel	1
 library	kompoz_kotlin_macro	core	-	0
 library	kompoz_kotstep	kotstep	kotstep	1
@@ -2341,6 +2342,7 @@ catalog	Hub	kompoz_material_icons_extended
 catalog	HueSlider	kompoz_colorpicker
 catalog	Hvac	kompoz_material_icons_extended
 catalog	HyphenationLocale	kompoz_text
+catalog	HyphenationPatterns	kompoz_text
 catalog	HyphenationType	kompoz_text
 catalog	Hyphenator	kompoz_text
 catalog	HyphenatorMap	kompoz_text
@@ -5968,6 +5970,7 @@ catalog	addPath	kompoz_graphics
 catalog	addPath	kompoz_ui
 catalog	addPathNodes	kompoz_graphics
 catalog	addPathOf	kompoz_graphics
+catalog	addPatterns	kompoz_text
 catalog	addPointerInputChange	kompoz_ui
 catalog	addPointerInputChangeOffset	kompoz_ui
 catalog	addPosition	kompoz_ui
@@ -9843,6 +9846,7 @@ catalog	lineTo	kompoz_graphics
 catalog	lineToRelative	kompoz_graphics
 catalog	linearized	kompoz_graphics
 catalog	linkInteractionListener	kompoz_text
+catalog	linkedPatterns	kompoz_text
 catalog	list	kompoz_filekit
 catalog	listIndent	kompoz_richtext
 catalog	listIndexOrDefault	kompoz_ui

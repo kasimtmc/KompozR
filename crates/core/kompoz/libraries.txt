@@ -62,6 +62,7 @@ library mime mime kompoz_mime
 library file-icons file-icons kompoz_file_icons
 library textviewer textviewer kompoz_textviewer
 library pdf pdf kompoz_pdf
+library hyphenation-patterns hyphenation-patterns kompoz_hyphenation_patterns
 library preview preview kompoz_preview
 library mpv mpv kompoz_mpv
 library video video kompoz_video
