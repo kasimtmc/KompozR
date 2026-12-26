@@ -1,0 +1,11 @@
+package guide.graphics
+
+import dev.kompozr.graphics.*
+
+// A file's "Resolution" row in its details: the picture's size as shown (a camera's portrait photo, stored on its
+// side, turned by its EXIF orientation), read from the file's header alone, nothing decoded. Null for what isn't an
+// image.
+fun resolution(path: String): String? {
+    val size = imageSize(path) ?: return null
+    return "${size.width} × ${size.height}"
+}

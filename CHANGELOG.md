@@ -61,6 +61,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   protocol's traffic on a nested KWin (with and without cursor-shape-v1), the empty cursor made on an X display. The
   guide's glass window with `WindowFrameStyle` in Kotlin and Rust, the hidden pointer (en, tr).
 
+### An image file's size from its header alone, nothing decoded (stage 20)
+
+- `imageSize(path)`, `imageSizeOfBytes(bytes)` (Rust: `image_size`, `image_size_of_bytes`, `image_size_of_reader`
+  over any `Read + Seek`): Android's `BitmapFactory.Options(inJustDecodeBounds = true)` with the file's EXIF
+  orientation applied, the size a file manager's details show where the bitmap it decodes is scaled down. JPEG (its
+  first SOF marker, any kind, progressive too, past the APPn segments), PNG (IHDR), WebP (`VP8 `, `VP8L`, `VP8X`), GIF
+  (its logical screen grown by its first frame, as its decoder takes it), BMP (a top-down one's negative height, OS/2's
+  header), HEIC and AVIF (their primary item's `ispe`, `irot` and `imir`; where the boxes can't be read, the platform's
+  decoder's size: BitmapFactory, WIC, ImageIO). `decode_image_bounds(reader, policy)` gives an `ImageBounds`: the size
+  as stored, the orientation as the policy reads it, the MIME type (BitmapFactory's `outWidth`, `outHeight`,
+  `outMimeType`); `ImageBounds::size` the size as shown.
+- Only the head is read, a few kilobytes at a time; what lies between (a JPEG's big APPn segments, a WebP's picture
+  before its `EXIF` chunk, a PNG's chunks before its `eXIf`, a HEIF's `mdat` before its `meta`) is seeked past. On
+  Android a `content://` URI is opened by its file descriptor (KompozContent's `openContent`), read whole only where
+  the provider gives a pipe.
+- `exif_orientation`, what `decode_image_oriented` turns a picture by, is now read by the same code over the file's
+  head, so the size and a full decode can't disagree; a HEIF's boxes are read without indexing past their end (an
+  empty last box of a `meta` read alone).
+- Tests: each format's size against its full decode (every test picture, by every policy), orientations 5-8 swapping
+  the sides in JPEG, PNG, WebP and HEIF, a HEIF's `irot`/`imir` before its EXIF, a counting reader reading at most 32
+  KB of 24 MB files of each layout, every truncation and broken headers (none, no panic), the platform's decoder asked
+  only for a HEIF that can't be read, a `content://` opener; the `image_size` fuzz target. The guide's images section
+  (en, tr) with a details row in Kotlin and Rust.
+
 ### Window backdrops: frosted glass behind a transparent window (stage 20)
 
 - `Window(backdrop = …)`, `singleWindowApplication(backdrop = …)` (Rust: `Window(backdrop = …)`,

@@ -16,7 +16,7 @@ import java.nio.IntBuffer
 
 /**
  * What a KompozR app reads from the network and other apps: an http(s) URL's body
- * through HttpURLConnection, a `content://` URI's bytes through the ContentResolver, and the pictures our decoders
+ * through HttpURLConnection, a `content://` URI's bytes (or its file descriptor) through the ContentResolver, and the pictures our decoders
  * lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
  * loader's), attached to the VM; the app's context is the application's, kept as the first activity is created.
  */
@@ -61,6 +61,22 @@ internal object KompozContent {
         } catch (e: Exception) {
             Log.w("kompoz", "can't read $text: $e")
             null
+        }
+    }
+
+    /**
+     * A `content://` URI's document opened for reading through its provider: its file descriptor, detached (the
+     * caller's to close: an image's header read from it without the rest), or -1.
+     */
+    @JvmStatic
+    fun openContent(uri: ByteArray): Int {
+        val c = context ?: return -1
+        val text = uri.toString(Charsets.UTF_8)
+        return try {
+            c.contentResolver.openFileDescriptor(Uri.parse(text), "r")?.detachFd() ?: -1
+        } catch (e: Exception) {
+            Log.w("kompoz", "can't open $text: $e")
+            -1
         }
     }
 

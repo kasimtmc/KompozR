@@ -77,6 +77,7 @@ pub(crate) const TARGETS: &[Target] = &[
     // (fuzz/seeds/path_data: path data of every command)
     Target { name: "path_data", group: "graphics", seeds: &[] },
     Target { name: "image", group: "graphics", seeds: IMAGES },
+    Target { name: "image_size", group: "graphics", seeds: IMAGES },
     Target {
         name: "av1",
         group: "codecs",
