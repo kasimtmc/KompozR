@@ -1439,9 +1439,11 @@ jobs:
         run: |
           pwsh -NoProfile -File scripts/windows-clear-desktop.ps1
           cargo test -p kompoz-platform --test desktop_windows
-      # (The frames through the app core: Windows' menu bar, a layered transparent window's frames, KompozR's own
-      # title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check WM_NCCALCSIZE,
-      # WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators and UpdateLayeredWindow on a real DWM.)
+      # (The frames through the app core: Windows' menu bar, a transparent window's frames — (stage 20) shown through
+      # DirectComposition, its pixels on the screen as DWM composes it: its square, and what is behind where it draws
+      # nothing —, KompozR's own title bar with KOMPOZ_DECORATIONS=kompoz. The lib's tests, with the workspace's, check
+      # WM_NCCALCSIZE, WM_NCHITTEST — snap layouts' HTMAXBUTTON —, the accelerators, the transparent window's
+      # DirectComposition styles and sink, and (wine's) UpdateLayeredWindow.)
       - name: The windows' frames, menu bars and transparent windows (lavapipe)
         if: success() || failure()
         env:

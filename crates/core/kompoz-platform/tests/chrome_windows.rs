@@ -1,12 +1,16 @@
 //! The windows' frames on Windows through the app core (`KOMPOZ_DISPLAY_TESTS=1`; on Windows, and under wine here;
 //! skipped otherwise), each run in a process of its own (this test run again):
 //! - the system's frame: a `Window`'s menu bar is Windows' own (not drawn: its content from the top); a transparent
-//!   undecorated window is layered, its frames shown with their alpha (what it doesn't draw clear);
+//!   undecorated window's frames shown with their alpha (what it doesn't draw clear): through DirectComposition, or
+//!   layered under wine;
+//! - (stage 20, Windows only) the transparent window on the screen as DWM composes it: shown through DirectComposition
+//!   (no redirection surface, not layered), its red square red and, where it draws nothing, what is behind it (the
+//!   screen's pixel there the same as just above the window);
 //! - `KOMPOZ_DECORATIONS=kompoz`: KompozR's title bar in Windows' style over the main window and a `Window` (the
 //!   system's colors), the menu bar drawn below it, its Close button the `Window`'s close request.
 //!
-//! What only a real Windows shows (the CI's windows job runs this test there too): DWM's composition of the layered
-//! window over the desktop, the snap layouts' flyout over Maximize, Mica and the dark caption.
+//! What only a real Windows shows (the CI's windows job runs this test there too): DWM's composition of the
+//! transparent window over the desktop, the snap layouts' flyout over Maximize, Mica and the dark caption.
 
 #![allow(non_snake_case)]
 
@@ -75,6 +79,11 @@ mod on_windows {
 
     /// The app run with `script` in `dir` and the environment `env`: what it logged.
     fn run_app(dir: &Path, script: &str, env: &[(&str, &str)]) -> String {
+        finish(start_app(dir, script, env))
+    }
+
+    /// The app started with `script` in `dir` and the environment `env`.
+    fn start_app(dir: &Path, script: &str, env: &[(&str, &str)]) -> std::process::Child {
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .current_dir(dir)
@@ -91,7 +100,11 @@ mod on_windows {
         for (name, value) in env {
             command.env(name, value);
         }
-        let mut child = command.spawn().expect("the app starts");
+        command.spawn().expect("the app starts")
+    }
+
+    /// The app waited for (two minutes at most): what it logged, checked.
+    fn finish(mut child: std::process::Child) -> String {
         let deadline = Instant::now() + Duration::from_secs(120);
         let status = loop {
             if let Some(status) = child.try_wait().expect("the app's status") {
@@ -148,13 +161,85 @@ mod on_windows {
         let menu = shot(&dir, "menu.png");
         assert_eq!(pixel(&menu, 5, 5), [0, 0, 255, 255]);
         assert_eq!(menu.width, 240);
-        // The layered window: clear where it draws nothing, its square red; its frames shown (nothing logged).
+        // The transparent window: clear where it draws nothing, its square red; its frames shown (nothing logged).
         let clear = shot(&dir, "clear.png");
         assert_eq!((clear.width, clear.height), (200, 150));
         assert_eq!(pixel(&clear, 100, 20)[3], 0, "what the transparent window doesn't draw is clear");
         assert_eq!(pixel(&clear, 30, 70), [255, 0, 0, 255]);
         // The main window: no title bar of KompozR's.
         assert_eq!(pixel(&shot(&dir, "main.png"), 5, 5), [255, 255, 255, 255]);
+    }
+
+    /// Whether this runs under wine (its ntdll's own export).
+    fn under_wine() -> bool {
+        use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
+        // SAFETY: queries of the process's ntdll.
+        unsafe {
+            GetModuleHandleW(windows_core::w!("ntdll.dll"))
+                .is_ok_and(|m| GetProcAddress(m, windows_core::s!("wine_get_version")).is_some())
+        }
+    }
+
+    /// The screen's pixel at `(x, y)` as DWM composes it (RGB).
+    fn screen_pixel(x: i32, y: i32) -> [u8; 3] {
+        use windows::Win32::Graphics::Gdi::{GetDC, GetPixel, ReleaseDC};
+        // SAFETY: the screen's DC, read and let go of.
+        let c = unsafe {
+            let dc = GetDC(None);
+            let c = GetPixel(dc, x, y).0;
+            ReleaseDC(None, dc);
+            c
+        };
+        [c as u8, (c >> 8) as u8, (c >> 16) as u8]
+    }
+
+    fn near(a: [u8; 3], b: [u8; 3]) -> bool {
+        a.iter().zip(b).all(|(&x, y)| x.abs_diff(y) <= 8)
+    }
+
+    /// (stage 20) The transparent window on the screen: shown through DirectComposition whole (made without a
+    /// redirection surface, not layered: no frame read back), DWM showing its red square and, where it draws
+    /// nothing, what is behind it.
+    pub fn the_transparent_window_shows_what_is_behind() {
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            FindWindowW, GWL_EXSTYLE, GetWindowLongW, GetWindowRect, WS_EX_LAYERED, WS_EX_NOREDIRECTIONBITMAP,
+        };
+        if under_wine() {
+            println!("  (under wine: no DirectComposition, the window layered; checked by the_systems_frame)");
+            return;
+        }
+        let dir = dir_of("chrome-windows-behind");
+        let child = start_app(&dir, "wait 40;sleep 8000;quit", &[]);
+        let deadline = Instant::now() + Duration::from_secs(90);
+        // SAFETY: a lookup of a top-level window by its title.
+        let window = loop {
+            if let Ok(h) = unsafe { FindWindowW(None, windows_core::w!("Saydam")) }
+                && !h.is_invalid()
+            {
+                break h;
+            }
+            assert!(Instant::now() < deadline, "no window titled Saydam");
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        std::thread::sleep(Duration::from_secs(3));
+        // SAFETY: queries of the window.
+        let (ex, rect) = unsafe {
+            let mut rect = RECT::default();
+            let _ = GetWindowRect(window, &mut rect);
+            (GetWindowLongW(window, GWL_EXSTYLE) as u32, rect)
+        };
+        let square = screen_pixel(rect.left + 30, rect.top + 70);
+        let clear = screen_pixel(rect.left + 100, rect.top + 20);
+        let behind = screen_pixel(rect.left + 100, rect.top - 4);
+        let log = finish(child);
+        println!("{log}");
+        assert_ne!(ex & WS_EX_NOREDIRECTIONBITMAP.0, 0, "shown through DirectComposition: {ex:#x}");
+        assert_eq!(ex & WS_EX_LAYERED.0, 0, "not layered: {ex:#x}");
+        assert!(!log.contains("it is layered"), "{log}");
+        assert!(near(square, [255, 0, 0]), "the square on the screen: {square:?}");
+        assert!(rect.top >= 4, "the window's top {}", rect.top);
+        assert!(near(clear, behind), "what the window doesn't draw shows what is behind: {clear:?}, {behind:?}");
     }
 
     pub fn kompozr_s_own_frame() {
@@ -198,6 +283,7 @@ fn main() -> std::process::ExitCode {
     let tests: &[(&str, fn())] = &[
         ("the_systems_frame", on_windows::the_systems_frame),
         ("kompozr_s_own_frame", on_windows::kompozr_s_own_frame),
+        ("the_transparent_window_shows_what_is_behind", on_windows::the_transparent_window_shows_what_is_behind),
     ];
     let outcome = kompoz_test_runner::Runner::new().run(tests);
     if outcome.passed() { std::process::ExitCode::SUCCESS } else { std::process::ExitCode::FAILURE }
