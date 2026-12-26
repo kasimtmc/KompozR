@@ -62,6 +62,27 @@ pub struct LinkedCrate {
     pub web_files: Vec<PathBuf>,
     /// Its Android module, where it declares one whose folder is a Gradle module.
     pub android: Option<AndroidModule>,
+    /// The kompoz tool's prebuilt packages it needs, by platform (`[package.metadata.kompoz.prebuilt]`: `linux`,
+    /// `windows`, `macos`, `android`, `web`).
+    pub prebuilt: Vec<(String, Vec<String>)>,
+    /// The system libraries it loads (`[[package.metadata.kompoz.system]]`).
+    pub system: Vec<SystemLibrary>,
+}
+
+/// A system library a crate loads, as its manifest says: what the packaging reads of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SystemLibrary {
+    /// What it is (`libmpv`, `GStreamer`).
+    pub name: String,
+    /// Where it is loaded (`linux`, `windows`, …).
+    pub platforms: Vec<String>,
+    /// The files loaded (`libmpv.so.2`).
+    pub files: Vec<String>,
+    /// Its licence (SPDX), where the manifest says.
+    pub license: Option<String>,
+    /// The prebuilt package that has it (one of the crate's `prebuilt`), shipped with the app where installed; none:
+    /// the system's alone.
+    pub shipped: Option<String>,
 }
 
 /// The crates of an app's build for a target, in the order `cargo tree` meets them (the app first; a crate before
@@ -79,6 +100,34 @@ impl Linked {
 
     pub fn has_library(&self, library: &str) -> bool {
         self.crates.iter().any(|c| c.library.as_deref() == Some(library))
+    }
+
+    /// The prebuilt packages the crates need on `os` (`linux`, `windows`, …; a target's OS), in the crates' order,
+    /// each once.
+    pub fn prebuilt(&self, os: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for names in self.crates.iter().flat_map(|c| c.prebuilt.iter().filter(|(o, _)| o == os).map(|(_, n)| n)) {
+            for name in names {
+                if !out.contains(name) {
+                    out.push(name.clone());
+                }
+            }
+        }
+        out
+    }
+
+    /// The system libraries the crates load on `os`, with the library each is for (its crate's, else the crate's
+    /// name), each once.
+    pub fn system_libraries(&self, os: &str) -> Vec<(&SystemLibrary, &str)> {
+        let mut out: Vec<(&SystemLibrary, &str)> = Vec::new();
+        for c in &self.crates {
+            for s in c.system.iter().filter(|s| s.platforms.iter().any(|p| p == os)) {
+                if !out.iter().any(|(o, _)| o.name == s.name) {
+                    out.push((s, c.library.as_deref().unwrap_or(&c.name)));
+                }
+            }
+        }
+        out
     }
 
     /// The crates with an Android module, by its project's path.
@@ -189,6 +238,24 @@ pub fn linked_of(metadata: &Json, tree: &str, table: &Table) -> Linked {
             web_module: web.get("module").as_str().map(|m| dir.join(m)),
             web_files: web.get("files").as_array().iter().filter_map(Json::as_str).map(|f| dir.join(f)).collect(),
             android: android_module(p),
+            prebuilt: kompoz
+                .get("prebuilt")
+                .members()
+                .iter()
+                .map(|(os, names)| (os.clone(), names.strings()))
+                .collect(),
+            system: kompoz
+                .get("system")
+                .as_array()
+                .iter()
+                .map(|s| SystemLibrary {
+                    name: s.get("name").as_str().unwrap_or_default().to_string(),
+                    platforms: s.get("platforms").strings(),
+                    files: s.get("files").strings(),
+                    license: s.get("license").as_str().map(String::from),
+                    shipped: s.get("shipped").as_str().map(String::from),
+                })
+                .collect(),
         });
     }
     Linked { crates }
@@ -218,7 +285,10 @@ mod tests {
          "metadata":{"kompoz":{"part":"core"}}},
         {"name":"kompoz-media-session","version":"0.4.0","manifest_path":"/k/kompoz-media-session/Cargo.toml",
          "metadata":{"kompoz":{"part":"library","core":"0.4.0",
-                               "web":{"module":"src/web/session.js","files":["src/web/worker.js"]}}}},
+                               "web":{"module":"src/web/session.js","files":["src/web/worker.js"]},
+                               "prebuilt":{"linux":["gstreamer-core","gstreamer-base"],"windows":["x"]},
+                               "system":[{"name":"GStreamer","platforms":["linux"],"files":["libgstreamer-1.0.so.0"],"license":"LGPL-2.1-or-later"},
+                                         {"name":"Other","platforms":["windows"],"shipped":"x"}]}}},
         {"name":"kompoz-maps","version":"1.0.0","manifest_path":"/m/Cargo.toml",
          "metadata":{"kompoz":{"part":"library","core":"0.4"}}},
         {"name":"libc","version":"0.2.1","manifest_path":"/r/libc/Cargo.toml"},
@@ -271,6 +341,22 @@ mod tests {
         // (without a table every KompozR library is named by its crate, the core's crates by nothing)
         let bare = linked_of(&crate::json::parse(METADATA).unwrap(), TREE, &Table::default());
         assert_eq!(bare.libraries(), BTreeSet::from(["kompoz-maps", "kompoz-media-session"]));
+    }
+
+    #[test]
+    fn the_prebuilt_packages_and_system_libraries_are_the_crates_own() {
+        let linked = linked();
+        assert_eq!(linked.prebuilt("linux"), ["gstreamer-core", "gstreamer-base"]);
+        assert_eq!(linked.prebuilt("windows"), ["x"]);
+        assert!(linked.prebuilt("macos").is_empty());
+        let linux = linked.system_libraries("linux");
+        assert_eq!(linux.len(), 1);
+        assert_eq!(
+            (linux[0].0.name.as_str(), linux[0].0.license.as_deref(), linux[0].1),
+            ("GStreamer", Some("LGPL-2.1-or-later"), "media-control")
+        );
+        assert_eq!(linux[0].0.files, ["libgstreamer-1.0.so.0"]);
+        assert_eq!(linked.system_libraries("windows")[0].0.shipped.as_deref(), Some("x"));
     }
 
     #[test]

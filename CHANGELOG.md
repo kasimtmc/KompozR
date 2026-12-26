@@ -42,6 +42,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The JetBrains plugin: Settings, Tools, KompozR applied with another server path, arguments or shadow bridge
   restarts the open projects' servers for their open files (stopped, then started as a load starts them); only the
   kompoz tool's path changed, nothing restarts.
+- `cargo xtask versions` keeps an Android table's `project` (with the comment before it) when it writes the table
+  again from the module's build.gradle.kts: the key is the manifest's own, not the module's.
+- New standard keys for the prebuilt packages and the licences, which the kompoz tool now reads from the crates an
+  app links instead of its own tables: `[package.metadata.kompoz.prebuilt]` (`linux`, `windows`, `macos`,
+  `android`, `web`: the tool's prebuilt packages a crate needs there; `kompoz add` installs them, `kompoz dev` and
+  the packages use them), and a system library's `license` (SPDX: the app's licence report lists it) and `shipped`
+  (the prebuilt package that has it). Declared by kompoz-mpv (libmpv), kompoz-media (GStreamer), kompoz-webview
+  (WPE WebKit) and kompoz-gpu (Windows' Vulkan loader and, a new system library of its own, Mesa's lavapipe).
+  `kompoz-api-index`'s `LinkedCrate::prebuilt` and `system` (`SystemLibrary`), `Linked::prebuilt` and
+  `Linked::system_libraries` read them.
+- `cargo xtask web test`, `webview-check` and `media-check` build the apps' pages with the kompoz tool (`kompoz web
+  build`, `--threads` for the media check): one implementation of the page, the tool's. The xtask's copy (the web
+  build, the page's files, libraries.js, the threaded decoding module) is gone; the tool's threaded module now has
+  the codec libraries the app links, as the xtask's had. CI's web job installs the pinned tool before them.
 
 ### Hyphenation, bulleted lists, the new text context menu and smart selection (stage 20)
 

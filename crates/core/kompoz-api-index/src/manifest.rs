@@ -129,6 +129,22 @@ pub const PACKAGE: &[Key] = &[
     key("system.files", Type::Texts, "the files loaded (`libmpv.so.2`, `libmpv-2.dll`)"),
     key("system.required", Type::Bool, "whether the package fails without it (else it says it is unavailable)"),
     key("system.note", Type::Text, "what else to know (the plugins it needs, a version's gain)"),
+    key(
+        "system.license",
+        Type::Text,
+        "its licence (SPDX): the app's licence report lists it where an app links the package",
+    ),
+    key(
+        "system.shipped",
+        Type::Text,
+        "the prebuilt package (one of `prebuilt`'s) that has it, shipped with the app where installed",
+    ),
+    key("prebuilt", Type::Table, "the kompoz tool's prebuilt packages it needs, by platform (`linux = [\"libmpv\"]`)"),
+    key("prebuilt.linux", Type::Texts, "those it needs on Linux"),
+    key("prebuilt.windows", Type::Texts, "those it needs on Windows"),
+    key("prebuilt.macos", Type::Texts, "those it needs on macOS"),
+    key("prebuilt.android", Type::Texts, "those it needs on Android"),
+    key("prebuilt.web", Type::Texts, "those it needs on the web"),
 ];
 
 /// The platforms a system library's `platforms` names.

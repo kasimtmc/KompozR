@@ -133,5 +133,13 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `system.files` | texts | the files loaded (`libmpv.so.2`, `libmpv-2.dll`) |
 | `system.required` | true or false | whether the package fails without it (else it says it is unavailable, or falls back) |
 | `system.note` | text | what else to know (the plugins it needs, what a newer version gains) |
+| `system.license` | text | its licence (SPDX: `LGPL-2.1-or-later`): the app's licence report (`kompoz package`'s `licenses/`) lists it where the app links the package |
+| `system.shipped` | text | the prebuilt package (one of `prebuilt`'s) that has it (`libmpv`, `gstreamer-core`): shipped with the app where it is installed for the target, and what `kompoz doctor` looks for where the system hasn't the library; without it the library is the system's alone |
+| `prebuilt` | table | the kompoz tool's prebuilt packages it needs, by platform: `linux`, `windows`, `macos`, `android`, `web`, each an array of the packages' names (`linux = ["gstreamer-core", "gstreamer-base"]`); `kompoz add` installs them, `kompoz dev` and the packages use them |
+| `prebuilt.linux` | texts | those on Linux |
+| `prebuilt.windows` | texts | those on Windows |
+| `prebuilt.macos` | texts | those on macOS |
+| `prebuilt.android` | texts | those on Android |
+| `prebuilt.web` | texts | those on the web |
 
 The guide's part 1 ("Versions and compatibility") says how the core requirement, the tested set and the compatibility matrix work together.

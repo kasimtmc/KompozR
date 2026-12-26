@@ -179,6 +179,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Sistem kütüphaneleri:**
   - Vulkan loader (Linux, Android; gerekli): Vulkan 1.1; on Linux without a GPU driver Mesa's lavapipe
   - Vulkan loader (Windows; isteğe bağlı): Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe
+  - Mesa's lavapipe (Windows; isteğe bağlı): Vulkan on the CPU where the computer has no Vulkan driver (with LLVM, zlib, Zstandard); kompoz windows-dist ships it
 
 ### kompoz-macros
 

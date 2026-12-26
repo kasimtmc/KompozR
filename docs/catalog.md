@@ -179,6 +179,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 - **System libraries:**
   - Vulkan loader (Linux, Android; required): Vulkan 1.1; on Linux without a GPU driver Mesa's lavapipe
   - Vulkan loader (Windows; optional): Vulkan 1.1, else Direct3D 11 (WARP); cargo xtask windows-dist ships the loader and lavapipe
+  - Mesa's lavapipe (Windows; optional): Vulkan on the CPU where the computer has no Vulkan driver (with LLVM, zlib, Zstandard); kompoz windows-dist ships it
 
 ### kompoz-macros
 

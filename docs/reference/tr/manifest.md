@@ -133,5 +133,13 @@ note = "playbin3; gst-plugins-base and -good for the common formats"
 | `system.files` | metinler | yüklenen dosyalar (`libmpv.so.2`, `libmpv-2.dll`) |
 | `system.required` | doğru ya da yanlış | paketin onsuz başarısız olup olmadığı (yoksa kullanılamadığını söyler ya da başka yola geçer) |
 | `system.note` | metin | bilinmesi gereken başka şeyler (gereken eklentiler, daha yeni bir sürümün kazandırdıkları) |
+| `system.license` | metin | lisansı (SPDX: `LGPL-2.1-or-later`): uygulama paketi bağladığında uygulamanın lisans raporu (`kompoz package`'ın `licenses/`'ı) onu listeler |
+| `system.shipped` | metin | onu içeren hazır paket (`prebuilt`'tekilerden biri: `libmpv`, `gstreamer-core`): hedef için kuruluysa uygulamayla birlikte taşınır ve sistemde kütüphane yoksa `kompoz doctor` onu arar; o yoksa kütüphane yalnızca sistemindir |
+| `prebuilt` | tablo | kompoz aracının gerektirdiği hazır paketleri, platforma göre: `linux`, `windows`, `macos`, `android`, `web`, her biri paket adlarının bir dizisi (`linux = ["gstreamer-core", "gstreamer-base"]`); `kompoz add` onları kurar, `kompoz dev` ve paketler onları kullanır |
+| `prebuilt.linux` | metinler | Linux'takiler |
+| `prebuilt.windows` | metinler | Windows'takiler |
+| `prebuilt.macos` | metinler | macOS'takiler |
+| `prebuilt.android` | metinler | Android'dekiler |
+| `prebuilt.web` | metinler | web'dekiler |
 
 Rehberin 1. bölümü ("Sürümler ve uyumluluk") çekirdek gereksiniminin, test edilmiş kümenin ve uyumluluk matrisinin birlikte nasıl çalıştığını anlatır.
