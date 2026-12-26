@@ -31,6 +31,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   frame was only partly drawn again. Its keys are spread by SplitMix64's finalizer now. This was what tripped the
   headless showcase's keep check in its menu bar test once enough tests had run before it (and why the SmoothText
   demo was taken out of the components screen); a keep check's mismatch of segments says what each side drew there.
+  The "Akıcı ölçekleme" section shows its SmoothText demo again: a status that grows to more lines and back, with
+  and without the crossfade.
 - The Compose Multiplatform strings.xml escapes (`\n`, `\t`, `\uXXXX`, `\\`, and the ones kept as written) have
   unit tests in `kompoz-macros`; `kompoz-material3`'s time picker tests are split by topic into one test program's
   modules, and `cargo xtask kotlin-index` finds a declared test target without a `path` as Cargo does (its
