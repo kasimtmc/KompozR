@@ -3,7 +3,9 @@
 # The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
 # <scope> <kind> <name> <parameters> <owner>
 * super DefaultResourceReader - ResourceReader
+* super Raster - GraphicsContext
 * super Recorder - GraphicsContext
+* super Renderer - BitmapRenderer
 * super ResourceReader - KtClassOf
 * super SvgPainter - Painter
 * kompozable default_remember_environment - crates/libs/kompoz-resources/src/environment.rs

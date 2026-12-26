@@ -3,7 +3,7 @@
 //! time), JPEG read and written, GIF, BMP and WebP's animations read here (not each platform's decoders: BitmapFactory,
 //! WIC, the browser, libpng, libjpeg-turbo, libwebp).
 
-use super::animation::{ImageAnimation, decode_first_frame};
+use super::animation::ImageAnimation;
 use super::bitmap::ImageBitmap;
 use super::colors::{Conversion, FileColors, ImageColors};
 use super::exif::{ExifOrientationPolicy, apply_exif_orientation, exif_orientation};
@@ -89,29 +89,10 @@ pub fn decode_image_oriented(
         image_sample_size(w, h, size)
     };
     let mut sampled = 1;
-    let (mut image, colors) = if size.jpeg_dct_scaling && is_jpeg(bytes) {
-        // To 1/8 at most as it is decoded, then by averaging. (Both round sizes up: the same size as at once.)
-        let mut rest = 1;
-        let image = guarded(|| {
-            super::jpeg::decode_jpeg(bytes, |width, height| {
-                let sample = sample_size(width, height);
-                sampled = sample;
-                rest = (sample / 8).max(1);
-                sample.min(8) as usize
-            })
-        })?;
-        (image.scaled_down(rest), jpeg_colors(bytes))
-    } else if let Some(decoded) = decode_streamed(bytes, &mut |width, height| {
+    let (mut image, colors) = decode_sampled(bytes, size.jpeg_dct_scaling, &mut |width, height| {
         sampled = sample_size(width, height);
         sampled
-    }) {
-        // (PNG, WebP: scaled down as their rows are decoded.)
-        decoded?
-    } else {
-        let (image, colors) = decode_rgba(bytes)?;
-        sampled = sample_size(image.width, image.height);
-        (image.scaled_down(sampled), colors)
-    };
+    })?;
     // (Its curves made sRGB's once it is scaled down: fewer pixels. Nothing for sRGB's own, Display P3's too.)
     let (conversion, colors) = colors.map_or((Conversion::None, None), |c| c.conversion(256));
     conversion.convert(&mut image.rgba);
@@ -142,17 +123,38 @@ pub fn decode_exact_size(bitmap: ImageBitmap, original: (i32, i32), size: ImageR
     }
 }
 
-/// A PNG or a WebP decoded and scaled down as its rows come, by what `sample` says for its size (stored, as the
-/// file has it); none for other files (outer none), or none for one that can't be decoded (inner).
-#[allow(clippy::type_complexity)]
-fn decode_streamed(
+/// An image file's bytes decoded (JPEG, PNG, WebP, GIF, BMP, by what the bytes are) 1/`sample` the size, what
+/// `sample` says for its size (as stored); and what the file says its samples are (none: sRGB). The pixels those of
+/// the whole picture then [`scale_down`](super::scale_down), to the bit (but a JPEG's where `jpeg_dct_scaling` has
+/// it scaled down to 1/8 at most in the decoder first); yet every file's rows scaled down as they are decoded, the
+/// whole picture never held. None for other files, or one that can't be decoded.
+fn decode_sampled(
     bytes: &[u8],
+    jpeg_dct_scaling: bool,
     sample: &mut dyn FnMut(i32, i32) -> i32,
-) -> Option<Option<(RgbaImage, Option<FileColors>)>> {
-    if bytes.starts_with(PNG_SIGNATURE) {
-        Some(super::png_decoder::decode_sampled(bytes, sample))
-    } else if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        Some(decode_webp_sampled(bytes, sample).map(|image| (image, webp_colors(bytes))))
+) -> Option<(RgbaImage, Option<FileColors>)> {
+    if bytes.len() < 12 {
+        return None;
+    }
+    if is_jpeg(bytes) {
+        // (To 1/8 at most as it is decoded, where it may be, then by averaging: both round sizes up, the same size as
+        // at once.)
+        let image = guarded(|| {
+            super::jpeg::decode_jpeg(bytes, |width, height| {
+                let sample = sample(width, height).max(1) as usize;
+                let by_dct = if jpeg_dct_scaling { sample.min(8) } else { 1 };
+                (by_dct, sample / by_dct)
+            })
+        })?;
+        Some((image, jpeg_colors(bytes)))
+    } else if bytes.starts_with(PNG_SIGNATURE) {
+        super::png_decoder::decode_sampled(bytes, sample)
+    } else if &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
+        decode_webp_sampled(bytes, sample).map(|image| (image, webp_colors(bytes)))
+    } else if is_gif(bytes) {
+        super::animation::gif_first_frame_sampled(bytes, sample).map(|image| (image, None))
+    } else if bytes.starts_with(b"BM") {
+        guarded(|| super::bmp_decoder::decode_bmp_sampled(bytes, sample)).map(|image| (image, None))
     } else {
         None
     }
@@ -162,26 +164,6 @@ pub(super) fn is_jpeg(bytes: &[u8]) -> bool {
     bytes.len() >= 12 && bytes.starts_with(&[0xFF, 0xD8, 0xFF])
 }
 
-/// An image file's bytes decoded whole, as stored, and what the file says its samples are (none: sRGB).
-fn decode_rgba(bytes: &[u8]) -> Option<(RgbaImage, Option<FileColors>)> {
-    if bytes.len() < 12 {
-        return None;
-    }
-    if is_jpeg(bytes) {
-        guarded(|| super::jpeg::decode_jpeg(bytes, |_, _| 1)).map(|image| (image, jpeg_colors(bytes)))
-    } else if &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WEBP" {
-        decode_first_frame(bytes).or_else(|| decode_webp(bytes, None)).map(|image| (image, webp_colors(bytes)))
-    } else if is_gif(bytes) {
-        decode_first_frame(bytes).map(|image| (image, None))
-    } else if bytes.starts_with(PNG_SIGNATURE) {
-        super::png_decoder::decode(bytes)
-    } else if bytes.starts_with(b"BM") {
-        super::bmp_decoder::decode_bmp(bytes).map(|image| (image, None))
-    } else {
-        None
-    }
-}
-
 /// An image file's bytes decoded whole (Compose's ByteArray.decodeToImageBitmap; where it throws, none).
 pub fn decode_to_image_bitmap(bytes: &[u8]) -> Option<ImageBitmap> {
     decode_image(bytes, ImageRequestSize::default())
@@ -189,21 +171,9 @@ pub fn decode_to_image_bitmap(bytes: &[u8]) -> Option<ImageBitmap> {
 
 pub(super) const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
 
-/// A WebP (lossy, lossless, with alpha; an animated one's first frame is [`decode_first_frame`]'s) as RGBA; none if
-/// it isn't `expected` big, where that is said.
-pub(super) fn decode_webp(bytes: &[u8], expected: Option<(u32, u32)>) -> Option<RgbaImage> {
-    let picture = super::webp::Picture::of_file(bytes)?;
-    let (w, h) = (picture.width, picture.height);
-    if !size_ok(w as u64, h as u64) || expected.is_some_and(|size| size != (w as u32, h as u32)) {
-        return None;
-    }
-    let mut out = Shrink::new(w, h, 1)?;
-    guarded(|| picture.decode_rows(&mut |_, row| out.row(row)))?;
-    out.finish()
-}
-
-/// A still WebP decoded 1/`sample` the size (asked of its width and height) as its rows come: as [`decode_webp`]
-/// then [`scale_down`](super::scale_down) make it, to the bit. An animated one's first frame the same way.
+/// A still WebP (lossy, lossless, with alpha) decoded 1/`sample` the size (asked of its width and height) as its rows
+/// come: as the whole picture then [`scale_down`](super::scale_down) make it, to the bit. An animated one's first
+/// frame the same way.
 fn decode_webp_sampled(bytes: &[u8], sample: &mut dyn FnMut(i32, i32) -> i32) -> Option<RgbaImage> {
     let Some(picture) = super::webp::Picture::of_file(bytes) else {
         return super::animation::webp_first_frame_sampled(bytes, sample);

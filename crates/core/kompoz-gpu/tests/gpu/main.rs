@@ -123,6 +123,7 @@ const ON_THE_DEVICE: &[(&str, fn(&mut Gpu))] = &[
     ("drawn_twice_in_a_frame_alike", submit::drawn_twice_in_a_frame_alike),
     ("paths_share_their_masks", submit::paths_share_their_masks),
     ("a_path_keeps_its_coverage", submit::a_path_keeps_its_coverage),
+    ("a_path_is_the_same_kept_or_not", submit::a_path_is_the_same_kept_or_not),
     ("transforms_carry_everything", frames::transforms_carry_everything),
     ("primitives_draw_alone_as_among_others", frames::primitives_draw_alone_as_among_others),
     ("kept_frames_move_what_scrolled", frames::kept_frames_move_what_scrolled),

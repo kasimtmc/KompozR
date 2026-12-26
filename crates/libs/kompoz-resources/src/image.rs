@@ -216,11 +216,44 @@ async fn load_svg_painter(
     let path = resource.get_resource_item_by_environment(environment)?.path.clone();
     let load = || async {
         let bytes = reader.read(&path).await?;
-        let painter = SvgPainter::decode(&bytes, density).map_err(ImageResourceError::Svg)?;
+        let mut painter = SvgPainter::decode(&bytes, density).map_err(ImageResourceError::Svg)?;
+        // (its images' files, beside it: those that can't be read show nothing, as a browser's broken image)
+        for href in painter.image_files() {
+            if let Some(file) = relative_resource_path(&path, &href)
+                && let Ok(bytes) = reader.read(&file).await
+            {
+                painter.set_image_file(&href, &bytes);
+            }
+        }
         Ok::<_, ImageResourceError>(Rc::new(painter))
     };
     let cache = SVG_CACHE.with(Rc::clone);
     cache.get_or_load(path.clone(), load).await
+}
+
+/// The resource path an SVG at `base` names by `href` (a URL relative to it: `../` going up, a leading `/` from
+/// the resources' root); none for one of a scheme (`http:`, `file:`), a fragment alone, or one going above the root.
+pub(crate) fn relative_resource_path(base: &str, href: &str) -> Option<String> {
+    let href = href.split(['#', '?']).next().unwrap_or("").trim();
+    if href.is_empty() || href.split('/').next().is_some_and(|first| first.contains(':')) {
+        return None;
+    }
+    let mut parts: Vec<&str> = if href.starts_with('/') {
+        Vec::new()
+    } else {
+        base.split('/').collect::<Vec<_>>().split_last().map(|(_, dir)| dir.to_vec()).unwrap_or_default()
+    };
+    for seg in href.split('/') {
+        match seg {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            s => parts.push(s),
+        }
+    }
+    let joined = parts.join("/");
+    Some(String::from_utf8(crate::svg::percent_decoded(&joined)).unwrap_or(joined))
 }
 
 /// A drawable's bytes for `environment`, read by the default reader (CMP's `getDrawableResourceBytes`).

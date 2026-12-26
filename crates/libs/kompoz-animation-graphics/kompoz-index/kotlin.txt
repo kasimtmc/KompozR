@@ -6,6 +6,7 @@ item	AnimatedImageVector.animatedVectorResource	animated_vector_resource	Functio
 param	resource	resource	DrawableResource	none		0
 item	XmlResources	XmlResources	FunInterface	vector::compat::resources			None	XmlResources	
 param	block	block	impl XmlResources	none		0	Fn	1	&ResourceReference	Option<String>		0	0
+item	density	density	Method	vector::compat::resources		XmlResources	Ref	Density	
 field	exception	exception	vector::compat::resources	XmlResourceError	&'static str
 item	fromAnimatedVectorXml	from_animated_vector_xml	Function	vector::animated_image_vector	AnimatedImageVector		None	Result<AnimatedImageVector, XmlResourceError>	
 param	xml	xml	&str	none		0
@@ -18,6 +19,7 @@ item	loadAnimatedVectorResource	load_animated_vector_resource	Function	res::anim
 param	resource	resource	&DrawableResource	none		0
 param	reader	reader	&dyn ResourceReader	none		0
 param	environment	environment	&ResourceEnvironment	none		0
+param	density	density	Density	none		0
 field	message	message	vector::compat::resources	XmlResourceError	String
 field	name	name	vector::compat::resources	ResourceReference	String
 field	package	package	vector::compat::resources	ResourceReference	Option<String>
@@ -31,6 +33,7 @@ field	type	type	vector::compat::resources	ResourceReference	String
 item	vectorAt	vector_at	Method	vector::animated_image_vector	AnimatedImageVector		Ref	ImageVector	
 param	millis	millis	f32	none		0
 deref	CombinedSpec	AnimationSpec
+deref	DrawableResources	XmlResources
 deref	NoXmlResources	XmlResources
 deref	ReversedSpec	AnimationSpec
 deref	StateVectorConfig	VectorConfig
@@ -43,6 +46,7 @@ package	NoXmlResources
 package	ResourceReference
 package	XmlResourceError
 package	XmlResources
+package	density
 package	imageVector
 package	loadAnimatedVectorResource
 package	rememberAnimatedVectorPainter

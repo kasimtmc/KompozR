@@ -229,8 +229,19 @@ fn animated_vectors_play_their_animations() {
     assert_eq!(arc_at(0.0), arc(5.0, 5.0, 0.0, false, true, 10.0, 0.0));
     assert_eq!(arc_at(50.0), arc(5.0, 6.5, 0.0, false, true, 10.0, 0.0));
     assert_eq!(arc_at(100.0), arc(5.0, 8.0, 0.0, false, true, 10.0, 0.0));
-    // A vector drawable read the same way, whether in an animated one or not.
-    assert_eq!(ImageVector::from_vector_xml(ANIMATED).unwrap(), avd.image_vector());
+    // A vector drawable read the same way, whether in an animated one or not: by the resources' one reader, as
+    // Android's resources read it.
+    let root = kompoz_resources::vector::xmldom::parse_xml(ANIMATED).unwrap();
+    fn vector_in(e: &kompoz_resources::vector::xmldom::Element) -> Option<&kompoz_resources::vector::xmldom::Element> {
+        if e.node_name == "vector" { Some(e) } else { e.child_elements().find_map(vector_in) }
+    }
+    let drawable = kompoz_resources::vector::element_to_android_image_vector(
+        vector_in(&root).unwrap(),
+        Density::new(1.0, 1.0),
+        &|_| None,
+    )
+    .unwrap();
+    assert_eq!(drawable, avd.image_vector());
     // The same one; another read of it: another.
     assert!(avd.clone() == avd && read(ANIMATED) != avd);
 }

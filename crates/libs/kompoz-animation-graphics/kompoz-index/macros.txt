@@ -3,6 +3,7 @@
 # The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]).
 # <scope> <kind> <name> <parameters> <owner>
 * super CombinedSpec - AnimationSpec
+* super DrawableResources - XmlResources
 * super NoXmlResources - XmlResources
 * super ReversedSpec - AnimationSpec
 * super StateVectorConfig - VectorConfig

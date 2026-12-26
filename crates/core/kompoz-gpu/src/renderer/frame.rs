@@ -22,6 +22,19 @@ impl Renderer {
     /// target: Device::swapchain_turns), upside down after that if `flipped`: all of it, or with `regions` (its
     /// texels') only those, each where it goes in the target.
     pub fn blit(&mut self, texture: TextureId, quarter_turns: i32, flipped: bool, regions: Option<&[IRect]>) {
+        self.blit_at(texture, (0, 0), quarter_turns, flipped, regions);
+    }
+
+    /// [`blit`](Renderer::blit) with its top left corner at `at` (the target's px, after its turn): a bitmap's tile
+    /// drawn over what it held, where the tile is in the bitmap.
+    pub(super) fn blit_at(
+        &mut self,
+        texture: TextureId,
+        at: (i32, i32),
+        quarter_turns: i32,
+        flipped: bool,
+        regions: Option<&[IRect]>,
+    ) {
         let (w, h) = (texture.width() as f32, texture.height() as f32);
         let mut p = Prim {
             bounds: [0.0, 0.0, w, h],
@@ -43,6 +56,8 @@ impl Renderer {
             p.xform[3] = -p.xform[3];
             p.extra[1] = (if quarter_turns & 1 != 0 { w } else { h }) - p.extra[1];
         }
+        p.extra[0] += at.0 as f32;
+        p.extra[1] += at.1 as f32;
         // (Texel for pixel, on any GPU.)
         let inputs = Inputs {
             texture: Some(texture),

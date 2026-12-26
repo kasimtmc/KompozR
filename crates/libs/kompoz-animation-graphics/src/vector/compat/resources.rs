@@ -6,7 +6,7 @@
 //! them (`getFloat` of an integer, `getColor` of a color state list, `peekValue`'s type).
 
 use super::xml::{ANDROID_NS, XmlElement, XmlPullParser, read_document};
-use kompoz_graphics::Color;
+use kompoz_graphics::{Color, Density};
 use std::fmt;
 use std::rc::Rc;
 
@@ -47,8 +47,14 @@ impl fmt::Display for ResourceReference {
 ///
 /// The framework's public interpolators (`@android:interpolator/…`, `@android:anim/…_interpolator`) are always
 /// there and aren't asked for; other `@android:` resources are.
+///
+/// [`density`](XmlResources::density) is what a vector drawable's sizes in px are read at (Compose's
+/// `LocalDensity`, as `painterResource` reads a vector drawable): a px a dp unless it says otherwise.
 pub trait XmlResources {
     fn resolve(&self, reference: &ResourceReference) -> Option<String>;
+    fn density(&self) -> Density {
+        Density::new(1.0, 1.0)
+    }
 }
 
 impl<F: Fn(&ResourceReference) -> Option<String>> XmlResources for F {

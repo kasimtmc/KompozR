@@ -180,6 +180,17 @@ fn threads_give_the_pixels_one_does() {
         assert!(big[..row] == small[..row] && big[149 * row..] == small[2 * row..], "1/{sample}");
         assert!(big[row..149 * row].chunks(row).all(|r| *r == small[row..2 * row]), "1/{sample}");
     }
+    // Averaged as the threads' bands of rows are made (a band ending inside the rows an output row averages, its
+    // chroma's last row waiting for the next band's): the whole picture scaled down, to the bit.
+    let big = repeated(150);
+    let whole = whole(&big);
+    // (At 1/1024 an output row averages the rows of several bands.)
+    for sample in [2, 4, 8, 16, 64, 1024] {
+        let image = decode_image(&big, ImageRequestSize::new(w as i32 / sample, 0, false)).unwrap();
+        let reference = scale_down(&whole, sample);
+        assert_eq!((image.width(), image.height()), (reference.width(), reference.height()), "1/{sample}");
+        assert!(image.pixels() == reference.pixels(), "1/{sample}");
+    }
 }
 
 /// Files some programs write: no Huffman tables (motion JPEG's frames: the standard's are meant), bytes after the end,

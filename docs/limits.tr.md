@@ -229,8 +229,6 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   KompozR'ın `cargo xtask shaders` komutuyla derlenir; bu, KompozR'ın deposunun bir kopyasını ve gölgelendirici
   araçlarını (Slang, SPIRV-Cross, spirv-val, glslang) ister; `kompoz` aracının bunun için bir komutu yoktur.
   Derlenmiş dosyalar depoya işlenir; kütüphaneyi derlemek için bu araçların hiçbiri gerekmez.
-- Bir NVIDIA RTX GPU'da çizgiyle çizilmiş bir yolun son pikselinin saydamlığı çizicinin bir durumunda 18, ötekinde 17
-  görüldü (başvuru resimlerinin hoşgörüsü içinde); nedeni araştırılmadı.
 - Bir karodan (4096 px; aygıtın dokuları daha küçükse daha az) büyük bir bitmap'e karolar hâlinde çizilir, karolar
   hâlinde tutulur ve çizilir. Tuttuğu, hepsini tutan tek bir dokunun tuttuğuyla bit bit aynıdır (bir bitmap'in
   çiziminin her pikseli bitmap'te bulunduğu yerden hesaplanır, resimlerin dokuları kaynakta bulundukları yerden
@@ -242,11 +240,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   birine kadarında). Bir arka plan efekti (altındakinin bulanıklaştırılması) bir karonun parçasından en çok 16 px
   öteye okur; bir resim gölgelendiricisi, bir maske ya da bir ağ böyle bir bitmap'i bir karoya küçültülmüş olarak
   örnekler.
-- Daha küçük istenen bir resim çözülürken küçültülür, hiçbir zaman bütünüyle tutulmaz: PNG (geçmeli olan da) ve WebP
-  (kayıplı, kayıpsız, alfalı, animasyonlu olanın ilk karesi) satır satır; pikselleri, bütün resmin ortalamasıyla
-  bitine kadar aynıdır (1/8'e çözülen 3000 x 2000'lik biri 24 MB yerine en çok 0,7 ile 2,2 MB tutar). JPEG'ler, bir
-  istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) küçültülür (aşamalı olanın gereken katsayıları yine
-  tutulur: 37 MP için 1/2'de yaklaşık 70 MB); yoksa JPEG, GIF ve BMP önce bütünüyle çözülür. Animasyonlu bir WebP'nin
+- Daha küçük istenen bir resim çözülürken küçültülür, hiçbir zaman bütünüyle tutulmaz: PNG (geçmeli olan da), WebP
+  (kayıplı, kayıpsız, alfalı, animasyonlu olanın ilk karesi), JPEG, GIF (geçmeli olan da, animasyonlu olanın ilk
+  karesi) ve BMP satır satır (JPEG, iş parçacıklarının her biriyle blok satırı blok satırı); pikselleri, bütün resmin
+  ortalamasıyla bitine kadar aynıdır (1/8'e çözülen 3000 x 2000'lik biri 24 MB yerine en çok 0,4 ile 2,2 MB tutar).
+  Bir istek ya da yükleyicisi öyle derse (`allowJpegDctScaling(true)`) JPEG önce ters DCT'leriyle en çok 1/8'ine
+  küçültülür. Aşamalı bir JPEG'in gereken katsayıları yine tutulur (DCT ile 1/2'de 37 MP için yaklaşık 70 MB; DCT'siz
+  hepsi), bileşenleri ayrı taramalarda gelen birinin de örnekleri. Animasyonlu bir WebP'nin
   ya da GIF'in tuvali oynarken bütünüyle tutulur (kareleri gösterilirken küçültülür). HEIC ve AVIF'i sistemin çözücüsü
   küçük çözer (Windows'un kendi küçültmesi, macOS'un küçük resimleri, Android'in `inSampleSize`'ı), ama HEVC ve AV1
   çözücüleri içeride bütün kareyi çözer, o arada onu tutarlar (4000 x 3000'lik bir HEIC: Windows'ta, istenen boyut ne
@@ -270,10 +270,13 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Bellek önbelleği yerel bir dosyanın değiştiğini, resmi yeniden gösterilirken görür, gösterilip dururken değil;
   yalnız zamanından ve boyutundan anlar, `content://` olanınkini de sağlayıcısında böyle bir sütun varsa. Uygulamanın
   varlıklarına ve http(s) adreslerine bakılmaz.
-- SVG resimleri (kaynakların `.svg`'leri): `text`, `image` ve `foreignObject` öğeleri çizilmez; `filter`, `mask`,
-  `pattern` ve `marker` okunmaz (değiştirecekleri şey onlarsız çizilir).
-- Animasyonlu bir vektör (`<animated-vector>`), `painterResource`'un kullandığından daha eski bir vektör okuyucusuyla
-  okunur; bu okuyucu vektörün `alpha`'sını yollarının saydamlığına katar, Compose ise ayrı tutar.
+- SVG resimleri (kaynakların `.svg`'leri): `feImage`, `feDiffuseLighting`, `feSpecularLighting`,
+  `feConvolveMatrix` ve `feDisplacementMap` süzgeç adımları atlanır (süzgeç onlarsız sürer); bir süzgeç bölgesinin
+  pikselleri üzerinde CPU'da yapılır, çizildiği yer için GPU'dan bir kez geri okunarak. Işınsal bir geçişin odak
+  noktası alınmaz. Yazı bir parça bir satırda soldan sağa dizilir; `textLength`, `lengthAdjust`, `baseline-shift` ve
+  süslemeler yoktur. Bir `foreignObject`'in XHTML'i yazısı olarak çizilir, bir blok bir paragraf, CSS'siz. Bir
+  işaretçinin özellikleri kendisininkidir, atalarınınkiler devralınmaz. Kaynakların dışındaki bir resim dosyası (bir
+  http(s) adresi) okunmaz.
 - Aritmetik kodlamalı, 12 bit örnekli, kayıpsız ya da hiyerarşik JPEG'leri KompozR'ın çözücüsü çözmez.
 - Renk profilleri: bir JPEG'in, PNG'nin ya da WebP'nin ICC profili, bir matris ve eğrilerse ya da grinin eğrisiyse
   okunur; yalnız tablolardan oluşan (yazıcıların, kimi tarayıcıların), CMYK ya da bozuk bir profil dikkate alınmaz,

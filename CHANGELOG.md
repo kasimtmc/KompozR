@@ -140,6 +140,39 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   protocol error on the surface and check the error is told, kept and that what follows is quiet, and that an
   interface's name is never read from memory outside a loaded object.
 
+### Graphics: SVG text, images, filters, masks, patterns and markers; one vector drawable reader; paths the same kept or not; images decoded smaller as they come (stage 20)
+
+- SVG pictures draw what Skia's SVG module leaves out or never had: text (`text`, `tspan` with its x, y, dx, dy and
+  rotate lists, `textPath`; text-anchor, fonts, letter and word spacing, fills and strokes of colors, gradients and
+  patterns; blanks collapsed unless `xml:space="preserve"`), images (`data:` URLs, base64 or not, and files beside
+  the SVG read by its resource reader; pictures and SVGs of their own, fitted as `preserveAspectRatio` says), a
+  `foreignObject`'s SVG and its XHTML's text, a paragraph a block, masks (luminance or alpha, their units and rects),
+  patterns (their tile drawn once at the pixels it covers, repeated; `href`, viewBox and content units), markers
+  (start, mid and end at a path's vertices, `orient` auto and auto-start-reverse, `markerUnits`, viewBox, clipped
+  unless overflow is visible) and filters: their region and primitives' subregions, named results, and
+  `feGaussianBlur`, `feOffset`, `feColorMatrix`, `feFlood`, `feComposite` (arithmetic too), `feMerge`, `feBlend`
+  (all sixteen modes), `feDropShadow`, `feComponentTransfer`, `feMorphology`, `feTile` and `feTurbulence`, done in
+  linearRGB or sRGB as `color-interpolation-filters` says, each filtered picture kept for where it is drawn.
+
+- One reader of Android vector drawables: an animated vector's drawable (animation-graphics' `AnimatedImageVector`,
+  `animatedVectorResource`) is read by kompoz-resources' reader, the one `painterResource` and
+  `decodeToImageVector` read with, as Android's resources read it (`element_to_android_image_vector`: color
+  references resolved by the caller's resources, `tint` and `tintMode`, a miter limit of 4 where none is given,
+  `#ARGB` with its alpha, Android's units for its size, a viewport that isn't positive or a radial gradient without
+  a radius an error). The vector's `alpha` is no longer folded into its paths' alphas (Compose reads none).
+  kompoz-graphics' own reader, `ImageVector::from_vector_xml` and `from_vector_xml_with`, is gone;
+  `XmlResources` has a `density` (a px a dp unless it says otherwise) and `load_animated_vector_resource` takes
+  the density its drawable's px sizes are read at (`animatedVectorResource` gives `LocalDensity`'s).
+- GPU renderer: every path is placed where its origin goes to a 64th of a pixel, kept in the kept paths' mask or
+  drawn into the frame's: a path's coverage is the same either way (a stroke's end pixels were a step of 255 apart
+  between the two, as alpha 18 and 17 on an RTX). A bitmap's tile drawn over what it held copies it with the
+  renderer's blit (`blit_at`), not a copy of its own.
+- Images: a JPEG, a GIF and a BMP asked for smaller are now scaled down as their rows are decoded and never held
+  whole, as PNG and WebP already were: a JPEG without `allowJpegDctScaling` (decoded at full size, each thread's
+  band of rows averaged as it comes, the bands joined), whatever is left after a DCT-scaled JPEG's 1/8, a still
+  GIF or an animated GIF's first frame (interlaced too), and BMP. The pixels are those of the whole picture
+  averaged, to the bit. A 3000 x 2000 one decoded to 1/8 holds 0.4 to 1.9 MB at most instead of 24 MB.
+
 ### Samples in hovers, Kotlin's type names in the editors (stage 20)
 
 - Every composable with a Kotlin form (519 of KompozR's, in 45 crates) has a sample, as Compose's `@sample`s:

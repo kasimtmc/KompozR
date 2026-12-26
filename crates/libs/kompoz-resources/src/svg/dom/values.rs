@@ -132,6 +132,19 @@ pub(super) fn parse_number_or_percent(s: &str) -> Option<f32> {
     sc.at_end().then_some(v)
 }
 
+/// An angle in degrees: a number, or one in `deg`, `grad`, `rad` or `turn`.
+pub(super) fn parse_angle(s: &str) -> Option<f32> {
+    let mut sc = Scanner::new(s);
+    sc.skip_ws();
+    let v = sc.number()?;
+    let k = [("deg", 1.0), ("grad", 0.9), ("rad", 180.0 / std::f32::consts::PI), ("turn", 360.0)]
+        .into_iter()
+        .find(|(w, _)| sc.eat_word(w))
+        .map_or(1.0, |(_, k)| k);
+    sc.skip_ws();
+    sc.at_end().then_some(v * k)
+}
+
 /// A number list (blanks and commas between).
 pub(super) fn parse_numbers(s: &str) -> Option<Vec<f32>> {
     let mut sc = Scanner::new(s);

@@ -1881,11 +1881,6 @@ item	fromValue	from_value	Function	color	Color		None	Color	CONST|REACHABLE
 param	value	value	u64	none		0
 item	fromValues	from_values	Function	brush	ColorMatrix		None	ColorMatrix	CONST|REACHABLE
 param	values	values	[f32; 20]	none		0
-item	fromVectorXml	from_vector_xml	Function	vector::vector_xml	ImageVector		None	Option<ImageVector>	
-param	xml	xml	&str	none		0
-item	fromVectorXmlWith	from_vector_xml_with	Function	vector::vector_xml	ImageVector		None	Option<ImageVector>	
-param	xml	xml	&str	none		0
-param	color_reference	colorReference	&dyn Fn(&str) -> Option<Color>	none		0	Fn	1	&str	Option<Color>		0	0
 item	fromVertices	from_vertices	Function	material_shapes::rounded_polygon	RoundedPolygon		None	RoundedPolygon	
 param	vertices	vertices	&[f32]	none		0
 param	rounding	rounding	CornerRounding	none		0

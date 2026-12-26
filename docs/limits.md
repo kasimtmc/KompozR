@@ -211,8 +211,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   `cargo xtask shaders`, which needs KompozR's checkout and the shader tools (Slang, SPIRV-Cross, spirv-val,
   glslang); the `kompoz` tool has no command for it. The compiled files are committed, so building the library
   needs none of them.
-- On an NVIDIA RTX GPU a stroked path's end pixel was seen with alpha 18 in one renderer state and 17 in another
-  (within the reference pictures' tolerance); why has not been investigated.
 - A bitmap bigger than a tile (4096 px, less where the device's textures are smaller) is drawn into, kept and drawn
   in tiles. What it holds is what one texture of all of it holds, bit for bit (each pixel of a bitmap's drawing is
   worked out from where it is in the bitmap, images' texels fetched where they are in the source), but for meshes
@@ -223,11 +221,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   filtering rounds per texture: at up to a sixth of the pixels on SwiftShader). A backdrop effect (a blur of what is
   under it) reads no further than 16 px past a tile's part; an image shader, a mask or a mesh samples such a bitmap
   scaled down to one tile.
-- An image asked for smaller is scaled down as it is decoded, never held whole: PNG (interlaced too) and WebP (lossy,
-  lossless, with alpha, an animated one's first frame) a row at a time, their pixels those of the whole image averaged
-  to the bit (a 3000 x 2000 one decoded to 1/8 holds 0.7 to 2.2 MB at most instead of 24 MB). JPEGs are where a
-  request or its loader says so (`allowJpegDctScaling(true)`; a progressive one still keeps the coefficients it needs:
-  at 1/2, about 70 MB for 37 MP); else a JPEG, a GIF and a BMP are decoded whole first. An animated WebP's or GIF's
+- An image asked for smaller is scaled down as it is decoded, never held whole: PNG (interlaced too), WebP (lossy,
+  lossless, with alpha, an animated one's first frame), JPEG, GIF (interlaced too, an animated one's first frame) and
+  BMP a row at a time (a JPEG a row of blocks at a time, by each of its threads), their pixels those of the whole image
+  averaged to the bit (a 3000 x 2000 one decoded to 1/8 holds 0.4 to 2.2 MB at most instead of 24 MB). Where a request
+  or its loader says so (`allowJpegDctScaling(true)`) a JPEG is scaled down to 1/8 at most by its inverse DCTs first.
+  A progressive JPEG still keeps the coefficients it needs (at 1/2 by DCT, about 70 MB for 37 MP; all of them
+  without), and one whose components come in scans of their own keeps their samples. An animated WebP's or GIF's
   canvas is held whole while it plays (its frames scaled as they are shown). HEIC and AVIF are decoded smaller by the
   system's decoder (Windows' own scaling, macOS' thumbnails, Android's `inSampleSize`), but HEVC and AV1 decoders
   decode the whole frame inside, so they hold it meanwhile (a 4000 x 3000 HEIC: 158 MiB at most on Windows, whatever
@@ -251,10 +251,13 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - The memory cache sees that a local file changed when an image of it is shown anew, not while it stays shown, and
   only by its time and size; a `content://` one only where its provider has such a column; the app's assets and
   http(s) URLs aren't looked at.
-- SVG pictures (resources' `.svg`): `text`, `image` and `foreignObject` elements are not drawn, and `filter`, `mask`,
-  `pattern` and `marker` are not read (what they would change is drawn without them).
-- An animated vector (`<animated-vector>`) is read by an older vector reader than the one `painterResource` uses,
-  which folds the vector's `alpha` into its paths' alphas; Compose keeps it apart.
+- SVG pictures (resources' `.svg`): the filter primitives `feImage`, `feDiffuseLighting`, `feSpecularLighting`,
+  `feConvolveMatrix` and `feDisplacementMap` are left out (a filter goes on without them), and a filter is done on
+  the CPU over the region's pixels, read back from the GPU once for where it is drawn. A radial gradient's focal
+  point isn't taken. Text is laid out left to right on one line a chunk, without `textLength`, `lengthAdjust`,
+  `baseline-shift` or decorations; a `foreignObject`'s XHTML is drawn as its text, a paragraph a block, without
+  CSS. A marker's properties are its own and its ancestors' aren't inherited. An image file outside the resources
+  (an http(s) URL) isn't read.
 - JPEGs with arithmetic coding, 12-bit samples or lossless or hierarchical frames aren't decoded by KompozR's decoder.
 - Color profiles: a JPEG's, PNG's or WebP's ICC profile is read where it is a matrix and curves, or gray's curve;
   one of tables alone (printers', some scanners'), of CMYK, or a broken one is left out, the picture taken as sRGB. A
