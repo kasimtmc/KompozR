@@ -1596,6 +1596,217 @@ pub fn BackupTargets() {
 
 Android'de bunlar StorageManager'ın birimleridir (bir kartın ya da USB sürücünün yolundan okumak tüm dosyalara erişim ister); Android 11 ve sonrasında `StorageVolumeCallback`'i (öncesinde ortam yayınları) değişiklikleri söyler. Linux'ta bir dosya yöneticisinin gösterdiği bağlamalardır (GIO'nun kuralları: kök, `/media`, `/run/media`, `/mnt` ve ev klasörü altına bağlananlar, çıkarılabilir ortamlar ve ağ paylaşımları), `/proc/self/mountinfo` üzerinden izlenir; Windows'ta harfi olan sürücüler, `WM_DEVICECHANGE` ile izlenir; macOS'ta NSFileManager'ın bağlı birimleri, NSWorkspace'in bildirimleriyle izlenir. Web'de hiç yok (`isAvailable()` yanlış). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
+## Dosyaların türleri ve simgeleri
+
+`mime` kütüphanesi (kompoz-mime crate'i) Android'in `MimeTypeMap`'i ve `URLConnection`'ın tahminleridir, her platformda aynı tablo: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` `"application/pdf"`'tir; `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` ve `MimeTypeMap.getFileExtensionFromUrl(url)` Android'dekiler gibidir. `guessContentTypeFromName(name)` bir adı okur (uzantısını, `.tar.gz` gibi olanları ve `Makefile`, `Dockerfile`, `.bashrc` gibi adları); `guessContentTypeFromBytes(bytes)` bir dosyanın ilk baytlarını okur — resimler, ses ve video kapsayıcıları, PDF, ZIP ve ondan yapılan biçimler (APK, JAR, OpenDocument ve Office dosyaları, EPUB), arşivler, çalıştırılabilir dosyalar, yazı tipleri, SQLite ve metin (bir betiğin `#!`'i, HTML, SVG, XML) —; `guessContentTypeFromFile(path)` ikisini de yapar, bir klasörün türü `MIME_TYPE_DIR`'dir (`inode/directory`; Android'in kendi `vnd.android.document/directory`'si `ANDROID_MIME_TYPE_DIR`). FileKit'in `PlatformFile.mimeType()`'ı da aynı tabloyu okur.
+
+`file-icons` kütüphanesi (kompoz-file-icons crate'i) bir dosyayı bir `FileType`'a çevirir — `Folder`, `Image`, `Video`, `Audio`, `Pdf`, `Archive`, `Code`, `Text`, `Document`, `Spreadsheet`, `Presentation`, `Ebook`, `Apk`, `Font`, `Executable`, `DiskImage`, `Calendar`, `Contact`, `Email`, `Subtitles`, `Database`, `Model`, `Key` ya da `Unknown` —: MIME türüne (`FileType.ofMimeType`), adına (`ofFileName`, `ofExtension`), ikisine (`FileType.of(name, mimeType, isDirectory)`) ya da baytlarına (`ofFile(path)`) göre; ve onun Material simgesini her temada verir: `filledIcon()`, `outlinedIcon()`, `roundedIcon()`, `sharpIcon()`, `twoToneIcon()` (her biri o temanın `icons-<tema>` özelliğiyle; genişletilmiş setin simgeleri, bir belgeninki, bir kitabınki ve düz bir dosyanınki otomatik aynalananlar).
+
+<!-- example: kr/platform/file_types.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.file.icons.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.mime.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+@Kompozable
+fun FileRow(name: String) {
+    val type = FileType.ofFileName(name)
+    val mimeType = guessContentTypeFromName(name) ?: "unknown"
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(type.outlinedIcon(), contentDescription = null)
+        Spacer(Modifier.width(8.dp))
+        Column {
+            Text(name)
+            Text(mimeType, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/file_types.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A file manager's row: the file type's icon (by its name), its name and its MIME type.
+#[kompozable]
+pub fn FileRow(name: String) {
+    let file_type = FileType::of_file_name(&name);
+    let mime_type = kompoz::mime::guess_content_type_from_name(&name).unwrap_or("unknown");
+    Row(
+        vertical_alignment = Alignment::CenterVertically,
+        content = || {
+            VectorIcon(file_type.outlined_icon(), None);
+            Spacer(Modifier.width(8.dp()));
+            Column(
+                content = || {
+                    Text(name.clone());
+                    Text(mime_type, style = MaterialTheme::typography().body_small);
+                },
+            );
+        },
+    );
+}
+```
+
+## Büyük metin dosyalarını görüntüleme
+
+`textviewer` kütüphanesi (kompoz-textviewer crate'i) bir metin ya da kod dosyasını ne kadar büyük olursa olsun gösterir: `TextViewer(state)`, `rememberTextViewerState(path)` ile (ya da bellekteki baytların veya uygulamanın kendi `TextDocumentSource`'unun bir `TextDocument`'i için `rememberTextViewerState(document)`). Dosya hiçbir zaman bütün olarak okunmaz: satırları arayüz iş parçacığının dışında parça parça bulunur (geldikçe gösterilir; `isLoading()` ve `loadProgress()` ne kadar ilerlediğini söyler), bir satır gösterildiğinde okunur (birkaç blok saklanır), 4 KiB'tan uzun bir satır kendi satırlarına bölünür. Görüntüleyicide metin yana kaydıkça yerinde duran bir kenar boşluğunda satır numaraları (`lineNumbers`), kaydırılan ya da kaydırılmayan uzun satırlar (`softWrap`), seçme ve kopyalama (`selectable`), masaüstlerinde bir kaydırma çubuğu (`scrollbar`), eş aralıklı bir yazı stili (`TextViewerDefaults.textStyle()`) ve temadan gelen renkler (`TextViewerDefaults.colors()`, ya da sizin bir `TextViewerColors`'unuz) vardır.
+
+Sözdizimi renklendirmesi basittir ve satır satır yapılır (anahtar sözcükler, türler, dizgeler, yorumlar, sayılar, ek açıklamalar; sonraki satırlara süren bir blok yorumu ya da dizge): `SyntaxLanguage`'da Rust, Kotlin, Java, C, C++, C#, JavaScript, TypeScript, Python, Go, Swift, Dart, kabuk, Ruby, PHP, Lua, SQL, JSON, YAML, TOML, XML/HTML, CSS ve makefile'lar vardır; dosyanın adına (`SyntaxLanguage.forFileName`) ya da ilk satırına (bir `#!`) göre seçilir; `state.setLanguage(…)` başka birini koyar, sizin bir diliniz de anahtar sözcükleri, yorumları ve dizgeleri verilmiş bir `SyntaxLanguage(name)`'dir. `state.search(query, ignoreCase)` her eşleşmeyi arayüz iş parçacığının dışında bulur (`matchCount()`, `matches()`; en çok bir milyon), işaretler, ilkine kaydırır; `nextMatch()`, `previousMatch()`, `selectMatch(i)`, `scrollToLine(n)` onu taşır.
+
+<!-- example: kr/platform/text_viewer.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.textviewer.*
+import dev.kompozr.ui.*
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+@Kompozable
+fun LogViewer(path: String) {
+    val state = rememberTextViewerState(path)
+    val scope = rememberCoroutineScope()
+    val query = rememberTextFieldState()
+    // A search for what is typed, run again as it changes.
+    LaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(state = query, modifier = Modifier.weight(1f))
+            Text("${state.matchCount()} found")
+            TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }
+        }
+        val error = state.error()
+        if (error != null) {
+            Text("Can't open it: $error")
+        }
+        TextViewer(state, modifier = Modifier.weight(1f))
+    }
+}
+```
+
+<!-- example: rs/platform/text_viewer.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A log file viewed however big it is: its rows read in pieces as they are shown, line numbers, a search field and
+// a button to the next match.
+#[kompozable]
+pub fn LogViewer(path: String) {
+    let state = remember_text_viewer_state(path);
+    let scope = remember_coroutine_scope();
+    let query = remember_text_field_state();
+    // A search for what is typed, run again as it changes.
+    let typed = query.text().to_string();
+    LaunchedEffect(typed.clone(), {
+        let state = state.clone();
+        async move { state.search(&typed, true) }
+    });
+    Column(
+        modifier = Modifier.fill_max_size(),
+        content = || {
+            Row(
+                vertical_alignment = Alignment::CenterVertically,
+                content = || {
+                    OutlinedTextField(query.clone(), modifier = Modifier.weight(1.0));
+                    Text(format!("{} found", state.match_count()));
+                    let (scope, s) = (scope.clone(), state.clone());
+                    TextButton(
+                        on_click = move || {
+                            let s = s.clone();
+                            scope.launch(async move { s.next_match().await });
+                        },
+                        content = || Text("Next"),
+                    );
+                },
+            );
+            if let Some(error) = state.error() {
+                Text(format!("Can't open it: {error}"));
+            }
+            TextViewer(state.clone(), modifier = Modifier.weight(1.0));
+        },
+    );
+}
+```
+
+## PDF sayfaları
+
+`pdf` kütüphanesi (kompoz-pdf crate'i) bir PDF belgesinin sayfalarını Android'in `android.graphics.pdf.PdfRenderer`'ının API'siyle bit eşlemlere çizer: `PdfRenderer.open(path)` (bir yol; Android'de bir `content://` URI'si de; şifreli bir belge için `openWithPassword`), `pageCount()`, `openPage(i)` genişliği (`width`) ve yüksekliği (`height`) punto (1/72 inç) cinsinden bir `PdfPage`, `page.render(width, height, mode)` bir `ImageBitmap` (sayfanın arkası beyaz; `PdfRenderMode.ForDisplay` ya da `ForPrint`), `renderScaled(scale)` punto başına bir piksel sayısıyla. Çizmek bekletir: bir kompozisyonda `rememberPdfDocument(path)` belgeyi arayüz iş parçacığının dışında açar (`error()`, `isLoading()`, `pageCount()`, `pageSize(i)`), `rememberPdfPage(document, pageIndex, width)` bir sayfanın bit eşlemidir (bir durum olarak), `PdfPageImage(document, pageIndex)` de bir sayfayı yerleştirildiği genişlikte, yüksekliği sayfanın en-boy oranıyla gösterir.
+
+<!-- example: kr/platform/pdf_pages.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.pdf.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+@Kompozable
+fun PdfPages(path: String) {
+    val document = rememberPdfDocument(path)
+    val error = document.error()
+    if (error != null) {
+        Text("Can't show it: $error")
+    } else if (document.isLoading()) {
+        Text("Opening…")
+    } else {
+        Text("${document.pageCount()} pages")
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(document.pageCount()) { index ->
+                PdfPageImage(document, index, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/pdf_pages.rs -->
+```rust
+use kompoz::prelude::*;
+
+// A PDF document's pages one under the other, each rendered at the width it is shown at; why it can't be shown,
+// where it can't (no PDF engine on this system, a damaged file).
+#[kompozable]
+pub fn PdfPages(path: String) {
+    let document = remember_pdf_document(path);
+    if let Some(error) = document.error() {
+        Text(format!("Can't show it: {error}"));
+    } else if document.is_loading() {
+        Text("Opening…");
+    } else {
+        Text(format!("{} pages", document.page_count()));
+        LazyColumn(
+            vertical_arrangement = Arrangement::spaced_by(8.dp()),
+            content = |scope: &mut LazyListScope| {
+                let document = document.clone();
+                scope.items(
+                    document.page_count(),
+                    item_content = move |index: i32| {
+                        PdfPageImage(document.clone(), index, modifier = Modifier.fill_max_width());
+                    },
+                );
+            },
+        );
+    }
+}
+```
+
+Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle modülü, `:kompoz-pdf`; parola Android 15 ister); Linux'ta, Windows'ta ve macOS'te uygulama çalışırken yüklenen, hiç bağlanmayan bir PDF motoru — PDFium (`libpdfium.so`, `pdfium.dll`, `libpdfium.dylib`; sistemin ya da uygulamanın programının yanındaki kendi kopyası; `KOMPOZ_PDFIUM_LIBRARY` bir dosya adı verir), yoksa Poppler'ın GLib API'si (cairo ile `libpoppler-glib.so.8`: Debian ve Ubuntu'da `libpoppler-glib8`, Fedora ve Arch'ta `poppler-glib`). Hangisinin çizdiğini `currentPdfEngine()` söyler; hiçbiri yoksa `PdfRenderer.open` `PdfError.Unsupported` ile başarısız olur ve nedenini `pdfUnavailableReason()` söyler. `KOMPOZ_PDF_ENGINE=pdfium|poppler|none` birini seçer. Web'de motor yok: pdf.js tarayıcınınki olurdu, o da çevrim dışı yok. Sizin bir motorunuz (MuPDF, bir testinki) `setPdfBackend`'e verilen bir `PdfBackend`'dir. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+
 ## Android: etkinlik olmadan ve yeniden yapılan bir etkinlik
 
 KompozR'ın yerel yanı etkinlikle değil, uygulamanın süreciyle başlar: `KompozRuntime.ensureStarted(context)` uygulamanın kitaplık dosyasını yükler ve ona varlıklarını, dosyalarını ve önbelleğini, medya motorlarının bağlamını ve ana iş parçacığında bir kuyruk verir. `KompozActivity` onu çağırır, `KompozApplication` (sürecle başlatmak için bir uygulamanın `<application>`'ındaki `android:name`'i), `KompozService` ve bildirimlerin alıcısı ile iş hizmeti de: uygulamanın arayüzü kapalıyken basılan bir bildirim düğmesi Rust kodunu etkinlik olmadan çalıştırır. `android_app!(App, Content, process = on_start)` süreç başlarken `on_start`'ı bir kez çalıştırır (`set_background_notification_action_handler`, `register_service` için bir yer); `android::runtime::run_on_main_thread` ve `spawn_on_main_thread` işi ana iş parçacığında çalıştırır, orada bir etkinlik olsun ya da olmasın.

@@ -1035,6 +1035,31 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Drags, flings, pinches, the mouse wheel, hovering and a pie's turning were tried in headless tests only, with
   injected pointer events, not by hand in a window or on a device.
 
+## Files' types, huge text files and PDF pages
+
+- `kompoz-mime`'s table is Android's (MimeTypeMap's, about 330 extensions) with a few common ones added; its guesses by
+  bytes read the first 16 KiB and know the common formats only (no libmagic database): a format it doesn't know is
+  text when its bytes are text, else `application/octet-stream`. A ZIP's kind (APK, JAR, OpenDocument, Office, EPUB)
+  is told by its first entries' names.
+- `kompoz-file-icons`' kinds are KompozR's own grouping (no Compose or Android counterpart); its icons are Material's
+  extended set's, so a theme's icons build into the app with that theme's feature.
+- `kompoz-textviewer` highlights line by line with simple rules (keywords, strings, comments, numbers, annotations), not
+  a parser: a language's every construct isn't told (Rust's lifetimes, Kotlin's string templates' code, a here-doc),
+  and a string or comment going on over a cut long line is told again from the cut. Text is read as UTF-8 (a BOM
+  skipped; UTF-16 files aren't decoded). Long lines (over 4 KiB) are cut into rows of their own, numbered with the
+  line's number. A selection is of the rows composed: copying more than a screen's rows goes through `state.text(from,
+  to)`. Tabs are shown as 4 spaces' width, not as tab stops. Search is of plain text (no regular expressions), within
+  a row (a match over a cut long line's rows isn't found), at most a million matches.
+- `kompoz-pdf`: the desktops have no PDF engine of their own here: PDFium or Poppler's GLib API is loaded at run time
+  where installed (neither is part of KompozR, and the kompoz tool doesn't fetch or ship one yet), else documents
+  can't be opened (`PdfError.Unsupported`). macOS's own PDFKit and Windows' `Windows.Data.Pdf` aren't used. PDFium was
+  checked only by its API here (no PDFium on the development machines); Poppler on Linux. The web has none (pdf.js
+  would need to be the app's own script, and isn't there offline). Pages are rendered whole into bitmaps (no tiles, no
+  text layer, no links, forms or selection); a password needs Android 15 there. A page rendered meanwhile can't be
+  cancelled: its result is dropped.
+- Android's `KompozPdf` (`:kompoz-pdf`) and the PDF composables have run in headless tests only, with a test's engine,
+  not yet on a device or the emulator.
+
 ## File dialogs
 
 - Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.

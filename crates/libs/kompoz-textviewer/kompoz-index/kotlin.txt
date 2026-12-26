@@ -1,0 +1,340 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_textviewer's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_textviewer
+item	Annotation	Annotation	Variant	syntax	TokenClass		None	TokenClass	
+item	BLOCK_CACHE	BLOCK_CACHE	Value	document			None	usize	
+item	BlockComment	BlockComment	Variant	syntax	HighlightState		None	HighlightState	
+param	rule	rule	u8	none		0
+param	depth	depth	u16	none		0
+item	Comment	Comment	Variant	syntax	TokenClass		None	TokenClass	
+item	HIGHLIGHT_LOOKBACK_BLOCKS	HIGHLIGHT_LOOKBACK_BLOCKS	Value				None	u64	REACHABLE
+item	INDEX_STEP	INDEX_STEP	Value	document			None	usize	
+item	Keyword	Keyword	Variant	syntax	TokenClass		None	TokenClass	
+item	MAX_MATCHES	MAX_MATCHES	Value	viewer			None	usize	
+item	MAX_ROW_BYTES	MAX_ROW_BYTES	Value	document			None	usize	
+item	Normal	Normal	Variant	syntax	HighlightState		None	HighlightState	
+item	Number	Number	Variant	syntax	TokenClass		None	TokenClass	
+item	Plain	Plain	Variant	syntax	TokenClass		None	TokenClass	
+item	ROWS_PER_BLOCK	ROWS_PER_BLOCK	Value	document			None	usize	
+item	String	String	Variant	syntax	HighlightState		None	HighlightState	
+param	rule	rule	u8	none		0
+item	String	String	Variant	syntax	TokenClass		None	TokenClass	
+item	TAB_WIDTH	TAB_WIDTH	Value	document			None	usize	
+item	TextViewer	TextViewer	Function	viewer			None	()	KOMPOZABLE|NAMED
+param	state	state	TextViewerState	none		0
+param	modifier	modifier	Modifier	rust	Modifier	0
+param	line_numbers	lineNumbers	bool	rust	true	0
+param	soft_wrap	softWrap	bool	rust	false	0
+param	selectable	selectable	bool	rust	true	0
+param	scrollbar	scrollbar	bool	rust	true	0
+param	text_style	textStyle	Option<TextStyle>	rust	None	0
+param	colors	colors	Option<TextViewerColors>	rust	None	0
+item	Type	Type	Variant	syntax	TokenClass		None	TokenClass	
+item	annotation	annotation	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+param	start	start	&str	none		0
+field	annotation	annotation	viewer	TextViewerColors	Color
+field	annotations	annotations	syntax	SyntaxLanguage	Vec<String>
+field	background	background	viewer	TextViewerColors	Color
+item	blockComment	block_comment	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+param	open	open	&str	none		0
+param	close	close	&str	none		0
+field	blockComments	block_comments	syntax	SyntaxLanguage	Vec<(String, String)>
+item	builtIn	built_in	Function	syntax	SyntaxLanguage		None	Vec<SyntaxLanguage>	
+item	byteLen	byte_len	Method	document	TextDocument		Ref	u64	
+item	c	c	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+field	capitalizedTypes	capitalized_types	syntax	SyntaxLanguage	bool
+item	capitalizedTypes	capitalized_types	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+field	class	class	syntax	Token	TokenClass
+item	clearSearch	clear_search	Method	viewer	TextViewerState		Ref	()	
+field	close	close	syntax	StringRule	String
+item	colors	colors	Function	viewer	TextViewerDefaults		None	TextViewerColors	
+field	comment	comment	viewer	TextViewerColors	Color
+item	cpp	cpp	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	csharp	csharp	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	css	css	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+field	currentMatch	current_match	viewer	TextViewerColors	Color
+item	currentMatch	current_match	Method	viewer	TextViewerState		Ref	Option<TextMatch>	
+item	currentMatchIndex	current_match_index	Method	viewer	TextViewerState		Ref	Option<usize>	
+item	dart	dart	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	document	document	Method	viewer	TextViewerState		Ref	Option<Arc<TextDocument>>	
+field	end	end	document	TextMatch	usize
+field	end	end	syntax	Token	usize
+field	endsLine	ends_line	document	TextRow	bool
+item	error	error	Method	viewer	TextViewerState		Ref	Option<String>	
+field	escape	escape	syntax	StringRule	Option<char>
+item	findInRow	find_in_row	Function	document			None	Vec<(usize, usize)>	
+param	text	text	&str	none		0
+param	query	query	&str	none		0
+param	ignore_case	ignoreCase	bool	none		0
+item	forFileName	for_file_name	Function	syntax	SyntaxLanguage		None	Option<SyntaxLanguage>	
+param	name	name	&str	none		0
+item	forFirstLine	for_first_line	Function	syntax	SyntaxLanguage		None	Option<SyntaxLanguage>	
+param	line	line	&str	none		0
+item	fromBytes	from_bytes	Function	document	TextDocument		None	TextDocument	
+param	bytes	bytes	impl Into<Arc<[u8]>>	none		0
+param	name	name	impl Into<String>	none		0
+item	fromSource	from_source	Function	document	TextDocument		None	TextDocument	
+param	source	source	Box<dyn TextDocumentSource>	none		0
+param	name	name	impl Into<String>	none		0
+item	go	go	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+field	gutterBackground	gutter_background	viewer	TextViewerColors	Color
+item	highlight	highlight	Method	syntax	SyntaxLanguage		Ref	(Vec<Token>, HighlightState)	
+param	text	text	&str	none		0
+param	state	state	HighlightState	none		0
+param	ends_line	endsLine	bool	none		0
+item	horizontalScrollState	horizontal_scroll_state	Method	viewer	TextViewerState		Ref	ScrollState	
+field	ignoreCase	ignore_case	syntax	SyntaxLanguage	bool
+item	ignoreCase	ignore_case	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+item	indexAll	index_all	Method	document	TextDocument		Ref	std::io::Result<()>	
+item	indexMore	index_more	Method	document	TextDocument		Ref	std::io::Result<bool>	
+param	budget	budget	usize	none		0
+item	indexProgress	index_progress	Method	document	TextDocument		Ref	f32	
+field	isContinuation	is_continuation	document	TextRow	bool
+item	isEmpty	is_empty	Method	document		TextDocumentSource	Ref	bool	
+item	isIndexed	is_indexed	Method	document	TextDocument		Ref	bool	
+item	isLoading	is_loading	Method	viewer	TextViewerState		Ref	bool	
+item	isSearchTruncated	is_search_truncated	Method	viewer	TextViewerState		Ref	bool	
+item	isSearching	is_searching	Method	viewer	TextViewerState		Ref	bool	
+item	java	java	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	javascript	javascript	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	json	json	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+field	keyword	keyword	viewer	TextViewerColors	Color
+field	keywords	keywords	syntax	SyntaxLanguage	Vec<String>
+item	keywords	keywords	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+param	words	words	&[&str]	none		0
+item	kotlin	kotlin	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	language	language	Method	viewer	TextViewerState		Ref	Option<SyntaxLanguage>	
+item	len	len	Method	document		TextDocumentSource	Ref	u64	
+item	lineComment	line_comment	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+param	start	start	&str	none		0
+field	lineComments	line_comments	syntax	SyntaxLanguage	Vec<String>
+item	lineCount	line_count	Method	document	TextDocument		Ref	u64	
+item	lineCount	line_count	Method	viewer	TextViewerState		Ref	u64	
+field	lineNumber	line_number	document	TextRow	u64
+field	lineNumber	line_number	viewer	TextViewerColors	Color
+item	listState	list_state	Method	viewer	TextViewerState		Ref	LazyListState	
+item	load	load	Method	viewer	TextViewerState		Ref	()	SUSPEND
+param	document	document	Arc<TextDocument>	none		0
+item	loadProgress	load_progress	Method	viewer	TextViewerState		Ref	f32	
+item	lua	lua	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	makefile	makefile	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	matchCount	match_count	Method	viewer	TextViewerState		Ref	usize	
+item	matches	matches	Method	viewer	TextViewerState		Ref	Rc<Vec<TextMatch>>	
+item	maxColumns	max_columns	Method	document	TextDocument		Ref	usize	
+field	multiline	multiline	syntax	StringRule	bool
+item	multiline	multiline	Method	syntax	StringRule		Value	StringRule	
+item	name	name	Method	document	TextDocument		Ref	&str	
+field	name	name	syntax	SyntaxLanguage	String
+field	nameCharacters	name_characters	syntax	SyntaxLanguage	String
+item	nameCharacters	name_characters	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+param	characters	characters	&str	none		0
+field	nestedComments	nested_comments	syntax	SyntaxLanguage	bool
+item	nestedComments	nested_comments	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+item	new	new	Function	syntax	StringRule		None	StringRule	
+param	open	open	&str	none		0
+param	close	close	&str	none		0
+item	new	new	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+param	name	name	&str	none		0
+item	new	new	Function	viewer	TextViewerState		None	TextViewerState	
+param	list	list	LazyListState	none		0
+param	horizontal	horizontal	ScrollState	none		0
+item	nextMatch	next_match	Method	viewer	TextViewerState		Ref	()	SUSPEND
+field	number	number	viewer	TextViewerColors	Color
+field	numbers	numbers	syntax	SyntaxLanguage	bool
+item	of	of	Method	viewer	TextViewerColors		Ref	Color	
+param	class	class	TokenClass	none		0
+item	open	open	Function	document	TextDocument		None	std::io::Result<TextDocument>	
+param	path	path	impl AsRef<Path>	none		0
+field	open	open	syntax	StringRule	String
+item	open	open	Method	viewer	TextViewerState		Ref	()	SUSPEND
+param	path	path	impl Into<String>	none		0
+item	php	php	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	plainText	plain_text	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	previousMatch	previous_match	Method	viewer	TextViewerState		Ref	()	SUSPEND
+item	python	python	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	raw	raw	Method	syntax	StringRule		Value	StringRule	
+item	readAt	read_at	Method	document		TextDocumentSource	Ref	std::io::Result<usize>	
+param	offset	offset	u64	none		0
+param	buf	buf	&mut [u8]	none		0
+item	rememberTextViewerState	remember_text_viewer_state	Function	viewer			None	TextViewerState	KOMPOZABLE
+param	path	path	impl Into<String>	none		0
+item	rememberTextViewerState	remember_text_viewer_state_of	Function	viewer			None	TextViewerState	KOMPOZABLE
+param	document	document	Arc<TextDocument>	none		0
+item	row	row	Method	document	TextDocument		Ref	Option<TextRow>	
+param	row	row	u64	none		0
+field	row	row	document	TextMatch	u64
+item	row	row	Method	viewer	TextViewerState		Ref	Option<crate::TextRow>	
+param	row	row	u64	none		0
+item	rowCount	row_count	Method	document	TextDocument		Ref	u64	
+item	rowCount	row_count	Method	viewer	TextViewerState		Ref	u64	
+item	rowOfLine	row_of_line	Method	document	TextDocument		Ref	u64	
+param	line_number	lineNumber	u64	none		0
+item	rows	rows	Method	document	TextDocument		Ref	Vec<TextRow>	
+param	from	from	u64	none		0
+param	to	to	u64	none		0
+item	ruby	ruby	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	runSearch	run_search	Method	viewer	TextViewerState		Ref	()	SUSPEND
+item	rust	rust	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	scrollToLine	scroll_to_line	Method	viewer	TextViewerState		Ref	()	SUSPEND
+param	line_number	lineNumber	u64	none		0
+item	scrollToRow	scroll_to_row	Method	viewer	TextViewerState		Ref	()	SUSPEND
+param	row	row	u64	none		0
+item	search	search	Method	viewer	TextViewerState		Ref	()	
+param	query	query	&str	none		0
+param	ignore_case	ignoreCase	bool	none		0
+field	searchMatch	search_match	viewer	TextViewerColors	Color
+item	searchQuery	search_query	Method	viewer	TextViewerState		Ref	String	
+item	searchRows	search_rows	Function	document			None	Vec<TextMatch>	
+param	document	document	&TextDocument	none		0
+param	query	query	&str	none		0
+param	ignore_case	ignoreCase	bool	none		0
+param	from	from	u64	none		0
+param	to	to	u64	none		0
+param	limit	limit	usize	none		0
+item	selectMatch	select_match	Method	viewer	TextViewerState		Ref	()	SUSPEND
+param	index	index	usize	none		0
+item	setLanguage	set_language	Method	viewer	TextViewerState		Ref	()	
+param	language	language	Option<SyntaxLanguage>	none		0
+item	shell	shell	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+field	short	short	syntax	StringRule	bool
+item	short	short	Method	syntax	StringRule		Value	StringRule	
+item	sql	sql	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+field	start	start	document	TextMatch	usize
+field	start	start	syntax	Token	usize
+item	string	string	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+param	rule	rule	StringRule	none		0
+field	string	string	viewer	TextViewerColors	Color
+field	strings	strings	syntax	SyntaxLanguage	Vec<StringRule>
+item	swift	swift	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	text	text	Method	document	TextDocument		Ref	String	
+param	from	from	u64	none		0
+param	to	to	u64	none		0
+field	text	text	document	TextRow	String
+field	text	text	viewer	TextViewerColors	Color
+item	text	text	Method	viewer	TextViewerState		Ref	String	
+param	from	from	u64	none		0
+param	to	to	u64	none		0
+item	textStyle	text_style	Function	viewer	TextViewerDefaults		None	TextStyle	
+item	toml	toml	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+field	typeName	type_name	viewer	TextViewerColors	Color
+field	types	types	syntax	SyntaxLanguage	Vec<String>
+item	types	types	Method	syntax	SyntaxLanguage		Value	SyntaxLanguage	
+param	words	words	&[&str]	none		0
+item	typescript	typescript	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	xml	xml	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+item	yaml	yaml	Function	syntax	SyntaxLanguage		None	SyntaxLanguage	
+deref	BytesSource	TextDocumentSource
+deref	FileSource	TextDocumentSource
+type	HighlightState	HighlightState
+type	StringRule	StringRule
+type	SyntaxLanguage	SyntaxLanguage
+type	TextDocument	TextDocument
+type	TextDocumentSource	TextDocumentSource
+type	TextMatch	TextMatch
+type	TextRow	TextRow
+type	TextViewerColors	TextViewerColors
+type	TextViewerDefaults	TextViewerDefaults
+type	TextViewerState	TextViewerState
+type	Token	Token
+type	TokenClass	TokenClass
+thread-safe	TextDocumentSource
+copy	HighlightState
+copy	TextMatch
+copy	TextViewerColors
+copy	Token
+copy	TokenClass
+package	BLOCK_CACHE
+package	HIGHLIGHT_LOOKBACK_BLOCKS
+package	HighlightState
+package	INDEX_STEP
+package	MAX_MATCHES
+package	MAX_ROW_BYTES
+package	ROWS_PER_BLOCK
+package	StringRule
+package	SyntaxLanguage
+package	TAB_WIDTH
+package	TextDocument
+package	TextDocumentSource
+package	TextMatch
+package	TextRow
+package	TextViewer
+package	TextViewerColors
+package	TextViewerDefaults
+package	TextViewerState
+package	Token
+package	TokenClass
+package	annotation
+package	blockComment
+package	byteLen
+package	capitalizedTypes
+package	clearSearch
+package	currentMatch
+package	currentMatchIndex
+package	document
+package	error
+package	findInRow
+package	highlight
+package	horizontalScrollState
+package	ignoreCase
+package	indexAll
+package	indexMore
+package	indexProgress
+package	isEmpty
+package	isIndexed
+package	isLoading
+package	isSearchTruncated
+package	isSearching
+package	keywords
+package	language
+package	len
+package	lineComment
+package	lineCount
+package	listState
+package	load
+package	loadProgress
+package	matchCount
+package	matches
+package	maxColumns
+package	multiline
+package	name
+package	nameCharacters
+package	nestedComments
+package	nextMatch
+package	of
+package	open
+package	previousMatch
+package	raw
+package	readAt
+package	rememberTextViewerState
+package	row
+package	rowCount
+package	rowOfLine
+package	rows
+package	runSearch
+package	scrollToLine
+package	scrollToRow
+package	search
+package	searchQuery
+package	searchRows
+package	selectMatch
+package	setLanguage
+package	short
+package	string
+package	text
+package	types
+outside	BLOCK_CACHE	
+outside	HIGHLIGHT_LOOKBACK_BLOCKS	
+outside	HighlightState	
+outside	INDEX_STEP	
+outside	MAX_MATCHES	
+outside	MAX_ROW_BYTES	
+outside	ROWS_PER_BLOCK	
+outside	StringRule	
+outside	TAB_WIDTH	
+outside	TextDocumentSource	
+outside	TextRow	
+outside	Token	
+outside	TokenClass	
+outside	find_in_row	
+outside	search_rows	

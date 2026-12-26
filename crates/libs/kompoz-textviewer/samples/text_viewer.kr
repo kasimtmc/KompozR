@@ -1,0 +1,38 @@
+// Samples of kompoz-textviewer: a huge text or code file viewed with line numbers and its language's colors,
+// searched from a field.
+package dev.kompozr.textviewer.samples
+
+import dev.kompozr.coroutines.*
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.textviewer.*
+import dev.kompozr.ui.*
+
+@Sample(TextViewer)
+@Kompozable
+fun TextViewerSample() {
+    val state = rememberTextViewerState("/var/log/pacman.log")
+    TextViewer(state, modifier = Modifier.fillMaxSize(), softWrap = true)
+}
+
+@Sample(rememberTextViewerState)
+@Kompozable
+fun RememberTextViewerStateSample() {
+    val state = rememberTextViewerState("/home/user/project/src/main.rs")
+    val scope = rememberCoroutineScope()
+    val query = rememberTextFieldState()
+    LaunchedEffect(query.text.toString()) { state.search(query.text.toString(), true) }
+    Column(Modifier.fillMaxSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextField(state = query, modifier = Modifier.weight(1f))
+            Text("${state.currentMatchIndex()?.plus(1) ?: 0} / ${state.matchCount()}")
+            TextButton(onClick = { scope.launch { state.nextMatch() } }) { Text("Next") }
+        }
+        if (state.isLoading()) {
+            LinearProgressIndicator(progress = { state.loadProgress() }, modifier = Modifier.fillMaxWidth())
+        }
+        TextViewer(state, modifier = Modifier.weight(1f))
+    }
+}
+

@@ -1,0 +1,58 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_mime's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_mime
+item	ANDROID_MIME_TYPE_DIR	ANDROID_MIME_TYPE_DIR	Value				None	&str	REACHABLE
+item	MIME_TYPE_DIR	MIME_TYPE_DIR	Value				None	&str	REACHABLE
+item	OCTET_STREAM	OCTET_STREAM	Value				None	&str	REACHABLE
+item	SNIFF_LENGTH	SNIFF_LENGTH	Value				None	usize	REACHABLE
+item	canonicalMimeType	canonical_mime_type	Function				None	String	REACHABLE
+param	mime_type	mimeType	&str	none		0
+item	compareMimeTypes	compare_mime_types	Function				None	bool	REACHABLE
+param	concrete_type	concreteType	&str	none		0
+param	desired_type	desiredType	&str	none		0
+item	getExtensionFromMimeType	get_extension_from_mime_type	Method		MimeTypeMap		Ref	Option<&'static str>	REACHABLE
+param	mime_type	mimeType	&str	none		0
+item	getFileExtensionFromUrl	get_file_extension_from_url	Function		MimeTypeMap		None	String	REACHABLE
+param	url	url	&str	none		0
+item	getMimeTypeFromExtension	get_mime_type_from_extension	Method		MimeTypeMap		Ref	Option<&'static str>	REACHABLE
+param	extension	extension	&str	none		0
+item	getSingleton	get_singleton	Function		MimeTypeMap		None	&'static MimeTypeMap	REACHABLE
+item	guessContentTypeFromBytes	guess_content_type_from_bytes	Function	magic			None	Option<&'static str>	
+param	bytes	bytes	&[u8]	none		0
+item	guessContentTypeFromFile	guess_content_type_from_file	Function				None	Option<&'static str>	REACHABLE
+param	path	path	impl AsRef<std::path::Path>	none		0
+item	guessContentTypeFromName	guess_content_type_from_name	Function				None	Option<&'static str>	REACHABLE
+param	name	name	&str	none		0
+item	hasExtension	has_extension	Method		MimeTypeMap		Ref	bool	REACHABLE
+param	extension	extension	&str	none		0
+item	hasMimeType	has_mime_type	Method		MimeTypeMap		Ref	bool	REACHABLE
+param	mime_type	mimeType	&str	none		0
+item	normalizeMimeType	normalize_mime_type	Function				None	String	REACHABLE
+param	mime_type	mimeType	&str	none		0
+type	MimeTypeMap	MimeTypeMap
+package	ANDROID_MIME_TYPE_DIR
+package	MIME_TYPE_DIR
+package	MimeTypeMap
+package	OCTET_STREAM
+package	SNIFF_LENGTH
+package	canonicalMimeType
+package	compareMimeTypes
+package	getExtensionFromMimeType
+package	getMimeTypeFromExtension
+package	guessContentTypeFromBytes
+package	guessContentTypeFromFile
+package	guessContentTypeFromName
+package	hasExtension
+package	hasMimeType
+package	normalizeMimeType
+outside	ANDROID_MIME_TYPE_DIR	
+outside	MIME_TYPE_DIR	
+outside	OCTET_STREAM	
+outside	SNIFF_LENGTH	
+outside	canonical_mime_type	
+outside	compare_mime_types	
+outside	guess_content_type_from_bytes	
+outside	guess_content_type_from_file	
+outside	guess_content_type_from_name	
+outside	normalize_mime_type	

@@ -124,6 +124,21 @@ macro_rules! __kompoz_feature_datatable {
     };
 }
 
+#[cfg(feature = "file-icons")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_icons {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "file-icons"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_file_icons {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `file-icons` library (feature `file-icons` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "filekit")]
 #[doc(hidden)]
 #[macro_export]
@@ -544,6 +559,21 @@ macro_rules! __kompoz_feature_media_streaming {
     };
 }
 
+#[cfg(feature = "mime")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_mime {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "mime"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_mime {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `mime` library (feature `mime` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "motion")]
 #[doc(hidden)]
 #[macro_export]
@@ -616,6 +646,21 @@ macro_rules! __kompoz_feature_notifications {
 macro_rules! __kompoz_feature_notifications {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `notifications` library (feature `notifications` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "pdf")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_pdf {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "pdf"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_pdf {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `pdf` library (feature `pdf` of `kompoz`)"));
     };
 }
 
@@ -856,6 +901,21 @@ macro_rules! __kompoz_feature_test {
 macro_rules! __kompoz_feature_test {
     ($name:literal) => {
         ::core::compile_error!(::core::concat!("`", $name, "` needs the `test` library (feature `test` of `kompoz`)"));
+    };
+}
+
+#[cfg(feature = "textviewer")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_textviewer {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "textviewer"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_textviewer {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `textviewer` library (feature `textviewer` of `kompoz`)"));
     };
 }
 

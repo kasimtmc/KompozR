@@ -194,6 +194,16 @@ pub use kompoz_webview as webview;
 // (stage 16: vinceglb's FileKit: the system's file dialogs, PlatformFile)
 #[cfg(feature = "filekit")]
 pub use kompoz_filekit as filekit;
+// (stage 20: files' MIME types — Android's MimeTypeMap, URLConnection's guesses by name and by bytes —, a file type's
+// Material icon, a huge text or code file viewed, PDF pages rendered)
+#[cfg(feature = "file-icons")]
+pub use kompoz_file_icons as file_icons;
+#[cfg(feature = "mime")]
+pub use kompoz_mime as mime;
+#[cfg(feature = "pdf")]
+pub use kompoz_pdf as pdf;
+#[cfg(feature = "textviewer")]
+pub use kompoz_textviewer as textviewer;
 // (stage 17: Nucleus's media-engine — playback without UI, the engine contract — and media-player — the video player)
 #[cfg(feature = "media")]
 pub use kompoz_media_engine as media_engine;
@@ -336,6 +346,8 @@ kompoz_platform::link_libraries!(kompoz_webview);
 kompoz_platform::link_libraries!(kompoz_filekit);
 #[cfg(feature = "preview")]
 kompoz_platform::link_libraries!(kompoz_preview);
+#[cfg(feature = "pdf")]
+kompoz_platform::link_libraries!(kompoz_pdf);
 #[cfg(feature = "secrets")]
 kompoz_platform::link_libraries!(kompoz_secrets);
 #[cfg(feature = "datastore")]
@@ -631,6 +643,22 @@ pub mod prelude {
     // (stage 16: io.github.vinceglb.filekit's dialogs and files: rememberFilePickerLauncher…, FileKit, PlatformFile)
     #[cfg(feature = "filekit")]
     pub use kompoz_filekit::prelude::*;
+    // (stage 20: android.webkit.MimeTypeMap; a file type and its icon; the text viewer; android.graphics.pdf's
+    // PdfRenderer and the PDF pages' composables)
+    #[cfg(feature = "file-icons")]
+    pub use kompoz_file_icons::FileType;
+    #[cfg(feature = "mime")]
+    pub use kompoz_mime::MimeTypeMap;
+    #[cfg(feature = "pdf")]
+    pub use kompoz_pdf::{
+        PdfDocumentState, PdfError, PdfPage, PdfPageImage, PdfRenderMode, PdfRenderer, remember_pdf_document,
+        remember_pdf_page,
+    };
+    #[cfg(feature = "textviewer")]
+    pub use kompoz_textviewer::{
+        SyntaxLanguage, TextDocument, TextMatch, TextViewer, TextViewerColors, TextViewerDefaults, TextViewerState,
+        remember_text_viewer_state, remember_text_viewer_state_of,
+    };
     // (stage 17: dev.nucleusframework.mediaplayer — rememberVideoPlayerState, VideoPlayerSurface, MediaItem,
     // MediaTrack, SubtitleTrack, createMediaPlaybackState…; its `RepeatMode` is `media_engine::RepeatMode`, the
     // prelude's the animations' as before — the Kotlin syntax names the player's by its path, or by the file's import

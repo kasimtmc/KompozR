@@ -39,6 +39,9 @@ mod kotlin {
     kompoz_file!("kr/platform/notifications.kr");
     kompoz_file!("kr/platform/permissions.kr");
     kompoz_file!("kr/platform/storage_volumes.kr");
+    kompoz_file!("kr/platform/file_types.kr");
+    kompoz_file!("kr/platform/text_viewer.kr");
+    kompoz_file!("kr/platform/pdf_pages.kr");
     kompoz_file!("kr/platform/webview.kr");
     kompoz_file!("kr/platform/video.kr");
     kompoz_file!("kr/platform/media_engine.kr");
@@ -62,6 +65,8 @@ mod datastore;
 mod desktop_services;
 #[path = "../rs/platform/dragdrop.rs"]
 mod dragdrop;
+#[path = "../rs/platform/file_types.rs"]
+mod file_types;
 #[path = "../rs/platform/files.rs"]
 mod files;
 #[path = "../rs/platform/gpu_backend.rs"]
@@ -76,6 +81,8 @@ mod media_probe;
 mod mpv;
 #[path = "../rs/platform/notifications.rs"]
 mod notifications;
+#[path = "../rs/platform/pdf_pages.rs"]
+mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
 mod permissions;
 #[path = "../rs/platform/qr.rs"]
@@ -88,6 +95,8 @@ mod single_instance;
 mod software_decoders;
 #[path = "../rs/platform/storage_volumes.rs"]
 mod storage_volumes;
+#[path = "../rs/platform/text_viewer.rs"]
+mod text_viewer;
 #[path = "../rs/platform/video.rs"]
 mod video;
 #[path = "../rs/platform/webview.rs"]
@@ -402,6 +411,109 @@ fn storage_volumes_kotlin() {
 }
 fn storage_volumes_rust() {
     backup_targets(kompozable_lambda!(|| storage_volumes::BackupTargets()));
+}
+
+// ---- files: their types and icons, huge text files, PDF pages -------------------------------------------------------
+
+/// A row of a PDF and one of a file of no known type: their MIME types shown.
+fn file_row(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    rule.on_node_with_text("report.pdf").assert_exists();
+    rule.on_node_with_text("application/pdf").assert_exists();
+    rule.on_node_with_text("unknown").assert_exists();
+}
+
+fn file_types_kotlin() {
+    file_row(kompozable_lambda!(|| {
+        kotlin::FileRow("report.pdf".to_string());
+        kotlin::FileRow("data.zzz".to_string());
+    }));
+}
+fn file_types_rust() {
+    file_row(kompozable_lambda!(|| {
+        file_types::FileRow("report.pdf".to_string());
+        file_types::FileRow("data.zzz".to_string());
+    }));
+}
+
+/// Waits (the clock and the background work going) until `done` holds.
+fn wait_until(rule: &KompozTestRule, done: impl Fn(&KompozTestRule) -> bool) {
+    for _ in 0..500 {
+        rule.wait_for_idle();
+        if done(rule) {
+            return;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("never came");
+}
+
+/// A log of 10 000 lines: its first rows shown, a search's matches counted; a file that isn't there says why.
+fn log_viewer<C: Content + 'static>(content: impl Fn(String) -> C) {
+    let path = std::env::temp_dir().join(format!("guide-log-{}.txt", std::process::id()));
+    let log: String =
+        (1..=10_000).map(|i| format!("{i}: {}\n", if i % 1000 == 0 { "ERROR disk" } else { "ok" })).collect();
+    std::fs::write(&path, log).unwrap();
+    let rule = KompozTestRule::new(content(path.to_string_lossy().into_owned()));
+    wait_until(&rule, |r| named_args!(r.on_node_with_text("1: ok", use_unmerged_tree = true)).exists());
+    let field = rule.on_node(kompoz::test::has_set_text_action());
+    field.perform_text_input("error");
+    wait_until(&rule, |r| r.on_node_with_text("10 found").exists());
+    drop(rule);
+    std::fs::remove_file(&path).unwrap();
+    let rule = KompozTestRule::new(content("/nonexistent/guide.log".into()));
+    wait_until(&rule, |r| named_args!(r.on_node_with_text("Can't open it", substring = true)).exists());
+}
+
+fn text_viewer_kotlin() {
+    log_viewer(|path| kompozable_lambda!(move || kotlin::LogViewer(path.clone())));
+}
+fn text_viewer_rust() {
+    log_viewer(|path| kompozable_lambda!(move || text_viewer::LogViewer(path.clone())));
+}
+
+/// A PDF document of the test's engine: its three pages counted and shown; a damaged one says why.
+fn pdf_pages<C: Content + 'static>(content: impl Fn(String) -> C) {
+    use kompoz::pdf::{PdfBackend, PdfBackendDocument, PdfEngine, PdfError, PdfRenderMode, set_pdf_backend};
+    struct Engine;
+    struct Document;
+    impl PdfBackend for Engine {
+        fn engine(&self) -> PdfEngine {
+            PdfEngine::Other
+        }
+        fn open(&self, source: &str, _: Option<&str>) -> Result<Box<dyn PdfBackendDocument>, PdfError> {
+            if source == "damaged.pdf" {
+                return Err(PdfError::NotPdf("no trailer".into()));
+            }
+            Ok(Box::new(Document))
+        }
+    }
+    impl PdfBackendDocument for Document {
+        fn page_count(&self) -> i32 {
+            3
+        }
+        fn page_size(&self, _: i32) -> Result<(f32, f32), PdfError> {
+            Ok((595.0, 842.0))
+        }
+        fn render(&self, _: i32, w: i32, h: i32, _: PdfRenderMode) -> Result<Vec<u8>, PdfError> {
+            Ok(vec![255; (w * h * 4) as usize])
+        }
+    }
+    set_pdf_backend(Some(std::sync::Arc::new(Engine)));
+    let rule = KompozTestRule::new(content("manual.pdf".into()));
+    wait_until(&rule, |r| r.on_node_with_text("3 pages").exists());
+    drop(rule);
+    let rule = KompozTestRule::new(content("damaged.pdf".into()));
+    wait_until(&rule, |r| named_args!(r.on_node_with_text("Can't show it: not a PDF", substring = true)).exists());
+    drop(rule);
+    set_pdf_backend(None);
+}
+
+fn pdf_pages_kotlin() {
+    pdf_pages(|path| kompozable_lambda!(move || kotlin::PdfPages(path.clone())));
+}
+fn pdf_pages_rust() {
+    pdf_pages(|path| kompozable_lambda!(move || pdf_pages::PdfPages(path.clone())));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -1103,6 +1215,12 @@ guide_examples::checks!(
     permissions_rust,
     storage_volumes_kotlin,
     storage_volumes_rust,
+    file_types_kotlin,
+    file_types_rust,
+    text_viewer_kotlin,
+    text_viewer_rust,
+    pdf_pages_kotlin,
+    pdf_pages_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,

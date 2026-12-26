@@ -1086,6 +1086,32 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Sürükleme, fırlatma, iki parmakla ve fare tekerleğiyle yakınlaştırma, fareyle üzerinde durma ve pastanın dönüşü
   yalnızca başsız testlerde, verilen imleç olaylarıyla denendi; bir pencerede ya da aygıtta elle denenmedi.
 
+## Dosyaların türleri, büyük metin dosyaları ve PDF sayfaları
+
+- `kompoz-mime`'ın tablosu Android'inkidir (MimeTypeMap'in, 330 kadar uzantı), birkaç yaygın uzantı eklenmiştir;
+  baytlara göre tahmini ilk 16 KiB'ı okur ve yalnızca yaygın biçimleri tanır (libmagic veritabanı yok): tanımadığı bir
+  biçim, baytları metinse metindir, değilse `application/octet-stream`. Bir ZIP'in türü (APK, JAR, OpenDocument,
+  Office, EPUB) ilk girdilerinin adlarından anlaşılır.
+- `kompoz-file-icons`'ın türleri KompozR'ın kendi gruplamasıdır (Compose'da ya da Android'de karşılığı yok); simgeleri
+  Material'ın genişletilmiş setinindir, bir temanın simgeleri uygulamaya o temanın özelliğiyle derlenir.
+- `kompoz-textviewer` satır satır, basit kurallarla renklendirir (anahtar sözcükler, dizgeler, yorumlar, sayılar, ek
+  açıklamalar), bir ayrıştırıcıyla değil: bir dilin her yapısı tanınmaz (Rust'ın ömürleri, Kotlin'in dizge
+  şablonlarındaki kod, bir here-doc), kesilen uzun bir satırın üstünden süren bir dizge ya da yorum kesimden yeniden
+  anlaşılır. Metin UTF-8 olarak okunur (BOM atlanır; UTF-16 dosyalar çözülmez). Uzun satırlar (4 KiB'tan uzun) kendi
+  satırlarına kesilir, satırın numarasıyla numaralanır. Seçim, oluşturulmuş satırlarındır: bir ekrandan fazla satırı
+  kopyalamak `state.text(from, to)` ile olur. Sekmeler sekme durakları olarak değil, 4 boşluk genişliğinde gösterilir.
+  Arama düz metindir (düzenli ifade yok), bir satırın içindedir (kesilmiş uzun bir satırın satırlarına yayılan
+  eşleşme bulunmaz), en çok bir milyon eşleşme.
+- `kompoz-pdf`: masaüstlerinin burada kendi PDF motoru yok: kuruluysa PDFium ya da Poppler'ın GLib API'si çalışma
+  anında yüklenir (ikisi de KompozR'ın parçası değildir, kompoz aracı da henüz birini getirmez ya da paketlemez),
+  yoksa belgeler açılamaz (`PdfError.Unsupported`). macOS'in kendi PDFKit'i ve Windows'un `Windows.Data.Pdf`'i
+  kullanılmaz. PDFium burada yalnızca API'siyle denetlendi (geliştirme makinelerinde PDFium yok); Poppler Linux'ta.
+  Web'de motor yok (pdf.js uygulamanın kendi betiği olmalıydı, çevrim dışı da yok). Sayfalar bit eşlemlere bütün
+  olarak çizilir (döşeme yok, metin katmanı yok, bağlantı, form ya da seçim yok); parola orada Android 15 ister.
+  Çizilmekte olan bir sayfa iptal edilemez: sonucu atılır.
+- Android'in `KompozPdf`'i (`:kompoz-pdf`) ve PDF bileşenleri yalnızca başsız testlerde, bir testin motoruyla çalıştı;
+  henüz bir cihazda ya da öykünücüde değil.
+
 ## Dosya pencereleri
 
 - Windows (`IFileDialog`) ve macOS (`NSOpenPanel`/`NSSavePanel`) pencereleri yalnızca sürekli tümleştirmede

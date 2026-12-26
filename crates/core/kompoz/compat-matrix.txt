@@ -32,6 +32,7 @@ tested	kompoz-datastore	0.4.0	0.4.0
 tested	kompoz-datatable	0.3.0	0.3.0
 tested	kompoz-datatable	0.3.0	0.4.0
 tested	kompoz-datatable	0.4.0	0.4.0
+tested	kompoz-file-icons	0.4.0	0.4.0
 tested	kompoz-filekit	0.3.0	0.3.0
 tested	kompoz-filekit	0.3.0	0.4.0
 tested	kompoz-filekit	0.4.0	0.4.0
@@ -122,6 +123,7 @@ tested	kompoz-media-smoothstreaming	0.4.0	0.4.0
 tested	kompoz-media-transformer	0.3.0	0.3.0
 tested	kompoz-media-transformer	0.3.0	0.4.0
 tested	kompoz-media-transformer	0.4.0	0.4.0
+tested	kompoz-mime	0.4.0	0.4.0
 tested	kompoz-motion	0.3.0	0.3.0
 tested	kompoz-motion	0.3.0	0.4.0
 tested	kompoz-motion	0.4.0	0.4.0
@@ -143,6 +145,7 @@ tested	kompoz-notifications	0.4.0	0.4.0
 tested	kompoz-opus	0.3.0	0.3.0
 tested	kompoz-opus	0.3.0	0.4.0
 tested	kompoz-opus	0.4.0	0.4.0
+tested	kompoz-pdf	0.4.0	0.4.0
 tested	kompoz-pip	0.4.0	0.4.0
 tested	kompoz-placeholder	0.3.0	0.3.0
 tested	kompoz-placeholder	0.3.0	0.4.0
@@ -186,6 +189,7 @@ tested	kompoz-splitpane	0.4.0	0.4.0
 tested	kompoz-storage-volumes	0.3.0	0.3.0
 tested	kompoz-storage-volumes	0.3.0	0.4.0
 tested	kompoz-storage-volumes	0.4.0	0.4.0
+tested	kompoz-textviewer	0.4.0	0.4.0
 tested	kompoz-theora	0.3.0	0.3.0
 tested	kompoz-theora	0.3.0	0.4.0
 tested	kompoz-theora	0.4.0	0.4.0

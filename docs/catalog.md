@@ -40,7 +40,11 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`scaling`](#scaling) | `kompoz-scaling` | `kompoz::scaling` | `dev.kompozr.scaling` | `material3`, `material3-adaptive`, `icons` |
 | [`motion`](#motion) | `kompoz-motion` | `kompoz::motion` | `dev.kompozr.motion` | `material3` |
 | [`webview`](#webview) | `kompoz-webview` | `kompoz::webview` | `dev.kompozr.webview` |  |
-| [`filekit`](#filekit) | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` |  |
+| [`filekit`](#filekit) | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` | `mime` |
+| [`mime`](#mime) | `kompoz-mime` | `kompoz::mime` | `dev.kompozr.mime` |  |
+| [`file-icons`](#file-icons) | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
+| [`textviewer`](#textviewer) | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
+| [`pdf`](#pdf) | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
 | [`video`](#video) | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
@@ -247,11 +251,11 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 ### `icons`
 
 - **Its extra features:**
-  - `icons-filled`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `filled`, `auto-mirrored`; turns on `icons`
-  - `icons-outlined`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `outlined`, `auto-mirrored`; turns on `icons`
-  - `icons-rounded`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `rounded`, `auto-mirrored`; turns on `icons`
-  - `icons-sharp`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `sharp`, `auto-mirrored`; turns on `icons`
-  - `icons-twotone`: adds `kompoz-material-icons-extended`; turns on `kompoz-material-icons-extended`'s features `two-tone`, `auto-mirrored`; turns on `icons`
+  - `icons-filled`: adds `kompoz-material-icons-extended`; turns on `kompoz-file-icons?`'s feature `filled`; turns on `kompoz-material-icons-extended`'s features `filled`, `auto-mirrored`; turns on `icons`
+  - `icons-outlined`: adds `kompoz-material-icons-extended`; turns on `kompoz-file-icons?`'s feature `outlined`; turns on `kompoz-material-icons-extended`'s features `outlined`, `auto-mirrored`; turns on `icons`
+  - `icons-rounded`: adds `kompoz-material-icons-extended`; turns on `kompoz-file-icons?`'s feature `rounded`; turns on `kompoz-material-icons-extended`'s features `rounded`, `auto-mirrored`; turns on `icons`
+  - `icons-sharp`: adds `kompoz-material-icons-extended`; turns on `kompoz-file-icons?`'s feature `sharp`; turns on `kompoz-material-icons-extended`'s features `sharp`, `auto-mirrored`; turns on `icons`
+  - `icons-twotone`: adds `kompoz-material-icons-extended`; turns on `kompoz-file-icons?`'s feature `two-tone`; turns on `kompoz-material-icons-extended`'s features `two-tone`, `auto-mirrored`; turns on `icons`
 - **Guide:** [7. Material 3: A screen](guide/en/07-material3.md#a-screen)
 - **Modules of the umbrella:** `kompoz::Icons`
 - **In `kompoz::prelude`:** the umbrella's `Icons`
@@ -611,6 +615,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 ### `filekit`
 
+- **Turns on:** `mime`
 - **Guide:** [10. Platform services: File dialogs](guide/en/10-platform-services.md#file-dialogs)
 
 #### kompoz-filekit
@@ -623,6 +628,60 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Public submodules:** `file_dialog` (`kompoz::filekit::file_dialog`, `dev.kompozr.filekit.file_dialog`); `linux` (`kompoz::filekit::linux`, in Kotlin its names are the package's; only where `target_os = "linux"`); `macos` (`kompoz::filekit::macos`, in Kotlin its names are the package's; only where `target_os = "macos"`); `windows` (`kompoz::filekit::windows`, in Kotlin its names are the package's; only where `windows`)
 - **Android:** Gradle module `:kompoz-filekit` (`android/`); namespace `dev.kompozr.filekit`; lowest SDK 29; compiled against SDK 36
 - **Web:** its JavaScript module `src/web/filekit.js`
+
+### `mime`
+
+- **Guide:** [10. Platform services: Files' types and icons](guide/en/10-platform-services.md#files-types-and-icons)
+
+#### kompoz-mime
+
+*KompozR's MIME types: Android's MimeTypeMap (a type from a file's extension and back) and URLConnection's guesses (from a name, from a file's first bytes: its magic numbers), the same table on every platform, with no dependency*
+
+- Rust `kompoz::mime` · Kotlin `dev.kompozr.mime`
+- **Counterpart:** Android's MimeTypeMap
+- **In `kompoz::prelude`:** these names: `MimeTypeMap`
+
+### `file-icons`
+
+- **Turns on:** `mime`, `icons`
+- **Guide:** [10. Platform services: Files' types and icons](guide/en/10-platform-services.md#files-types-and-icons)
+
+#### kompoz-file-icons
+
+*KompozR's file icons: what kind of file a MIME type, a name or a file's bytes are (FileType: a folder, an image, a video, a PDF, an archive, code, a spreadsheet, an APK, a font…) and its Material icon in each of Material's themes, over the extended Material icons*
+
+- Rust `kompoz::file_icons` · Kotlin `dev.kompozr.file.icons`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `FileType`
+
+### `textviewer`
+
+- **Turns on:** `material3`
+- **Guide:** [10. Platform services: Viewing huge text files](guide/en/10-platform-services.md#viewing-huge-text-files)
+
+#### kompoz-textviewer
+
+*KompozR's text viewer: huge text and code files shown as they are read (TextViewer, TextViewerState, TextDocument: rows found off the UI thread, a block read as it is shown, never the whole file in memory), with line numbers, simple syntax highlighting (SyntaxLanguage, extensible), search and selection, in a monospace font*
+
+- Rust `kompoz::textviewer` · Kotlin `dev.kompozr.textviewer`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** these names: `SyntaxLanguage`, `TextDocument`, `TextMatch`, `TextViewer`, `TextViewerColors`, `TextViewerDefaults`, `TextViewerState`, `remember_text_viewer_state`, `remember_text_viewer_state_of`
+
+### `pdf`
+
+- **Guide:** [10. Platform services: PDF pages](guide/en/10-platform-services.md#pdf-pages)
+
+#### kompoz-pdf
+
+*KompozR's PDF pages: a PDF document's pages rendered to bitmaps with Android's PdfRenderer API (PdfRenderer, PdfPage, render at a size or a scale) and composables (rememberPdfDocument, rememberPdfPage, PdfPageImage) — Android's own PdfRenderer there, PDFium or Poppler's GLib API loaded at run time on the desktops, none on the web*
+
+- Rust `kompoz::pdf` · Kotlin `dev.kompozr.pdf`
+- **Counterpart:** Android's PdfRenderer
+- **In `kompoz::prelude`:** these names: `PdfDocumentState`, `PdfError`, `PdfPage`, `PdfPageImage`, `PdfRenderMode`, `PdfRenderer`, `remember_pdf_document`, `remember_pdf_page`
+- **Android:** Gradle module `:kompoz-pdf` (`android/`); namespace `dev.kompozr.pdf`; lowest SDK 29; compiled against SDK 36
+- **System libraries:**
+  - PDFium (Linux, Windows, macOS; optional): Chrome's PDF engine (its C API, fpdfview.h): the system's, the app's own beside its program, or KOMPOZ_PDFIUM_LIBRARY's; without it or Poppler, PdfRenderer::open says PDF rendering is unavailable
+  - Poppler GLib `>=0.18` (Linux, Windows, macOS; optional): Poppler's GLib API drawing into cairo (Debian/Ubuntu: libpoppler-glib8; Fedora: poppler-glib; Arch: poppler-glib): used where PDFium isn't there
 
 ### `preview`
 

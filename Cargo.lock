@@ -626,6 +626,7 @@ dependencies = [
  "kompoz-coroutines",
  "kompoz-datastore",
  "kompoz-datatable",
+ "kompoz-file-icons",
  "kompoz-filekit",
  "kompoz-fluent",
  "kompoz-folder-watch",
@@ -666,12 +667,14 @@ dependencies = [
  "kompoz-media-session",
  "kompoz-media-smoothstreaming",
  "kompoz-media-transformer",
+ "kompoz-mime",
  "kompoz-motion",
  "kompoz-mpv",
  "kompoz-navigation",
  "kompoz-navigation3",
  "kompoz-navigationevent",
  "kompoz-notifications",
+ "kompoz-pdf",
  "kompoz-pip",
  "kompoz-placeholder",
  "kompoz-platform",
@@ -692,6 +695,7 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-text",
+ "kompoz-textviewer",
  "kompoz-tray",
  "kompoz-ui",
  "kompoz-unstyled",
@@ -891,12 +895,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-file-icons"
+version = "0.4.0"
+dependencies = [
+ "kompoz-material-icons-core",
+ "kompoz-material-icons-extended",
+ "kompoz-mime",
+ "kompoz-runtime",
+]
+
+[[package]]
 name = "kompoz-filekit"
 version = "0.4.0"
 dependencies = [
  "block2",
  "kompoz-coroutines",
  "kompoz-foundation",
+ "kompoz-mime",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",
@@ -1493,6 +1508,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kompoz-mime"
+version = "0.4.0"
+
+[[package]]
 name = "kompoz-motion"
 version = "0.4.0"
 dependencies = [
@@ -1594,6 +1613,20 @@ dependencies = [
 [[package]]
 name = "kompoz-opus"
 version = "0.4.0"
+
+[[package]]
+name = "kompoz-pdf"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-platform-sys",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-ui",
+]
 
 [[package]]
 name = "kompoz-pip"
@@ -1941,6 +1974,21 @@ dependencies = [
  "read-fonts 0.47.0",
  "skrifa",
  "unicode-bidi",
+]
+
+[[package]]
+name = "kompoz-textviewer"
+version = "0.4.0"
+dependencies = [
+ "kompoz-coroutines",
+ "kompoz-foundation",
+ "kompoz-graphics",
+ "kompoz-material3",
+ "kompoz-runtime",
+ "kompoz-test",
+ "kompoz-test-runner",
+ "kompoz-text",
+ "kompoz-ui",
 ]
 
 [[package]]

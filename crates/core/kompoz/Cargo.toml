@@ -29,7 +29,8 @@ full = [
     "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3", "media-codecs",
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-colors", "pip",
-    "gles", "audio", "datastore", "datastore-serde",
+    "gles", "audio", "datastore", "datastore-serde", "mime",
+    "file-icons", "textviewer", "pdf",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
 # `[dev-dependencies] kompoz = { …, features = ["test"] }`.
@@ -45,23 +46,23 @@ material3-adaptive = ["dep:kompoz-material3-adaptive", "dep:kompoz-material3-ada
 icons = ["dep:kompoz-material-icons-core", "kompoz-material-icons-core/filled", "kompoz-material-icons-core/auto-mirrored"]
 icons-filled = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/filled",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/filled",
 ]
 icons-outlined = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/outlined",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/outlined",
 ]
 icons-rounded = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/rounded",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/rounded",
 ]
 icons-sharp = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/sharp",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/sharp",
 ]
 icons-twotone = [
     "icons", "dep:kompoz-material-icons-extended", "kompoz-material-icons-extended/two-tone",
-    "kompoz-material-icons-extended/auto-mirrored",
+    "kompoz-material-icons-extended/auto-mirrored", "kompoz-file-icons?/two-tone",
 ]
 # Navigation (NavHost) and Navigation 3
 navigation = ["dep:kompoz-navigation"]
@@ -93,7 +94,13 @@ motion = ["dep:kompoz-motion", "material3"]
 # WebView, FileKit (file dialogs, PlatformFile; with `media`, the player's `openFile(PlatformFile)`), previews
 # (@Preview)
 webview = ["dep:kompoz-webview"]
-filekit = ["dep:kompoz-filekit", "kompoz-media-engine?/filekit", "kompoz-media-player?/filekit"]
+filekit = ["dep:kompoz-filekit", "mime", "kompoz-media-engine?/filekit", "kompoz-media-player?/filekit"]
+# (stage 20) Files' MIME types (Android's MimeTypeMap, URLConnection's guesses by name and by bytes); a file type's
+# Material icon (its themes the icons-<theme> features'); a huge text or code file viewed; PDF pages rendered
+mime = ["dep:kompoz-mime"]
+file-icons = ["dep:kompoz-file-icons", "mime", "icons"]
+textviewer = ["dep:kompoz-textviewer", "material3"]
+pdf = ["dep:kompoz-pdf"]
 preview = ["dep:kompoz-preview"]
 # Video frames and their drawing (the media engine's, mpv's and the transformer's)
 video = ["dep:kompoz-video"]
@@ -220,6 +227,11 @@ kompoz-motion = { path = "../../libs/kompoz-motion", version = "0.4.0", optional
 # Compose's @Preview)
 kompoz-webview = { path = "../../libs/kompoz-webview", version = "0.4.0", optional = true }
 kompoz-filekit = { path = "../../libs/kompoz-filekit", version = "0.4.0", optional = true }
+# (stage 20: Raf's requests — MIME types, file icons, a text viewer, PDF pages)
+kompoz-mime = { path = "../../libs/kompoz-mime", version = "0.4.0", optional = true }
+kompoz-file-icons = { path = "../../libs/kompoz-file-icons", version = "0.4.0", optional = true, default-features = false }
+kompoz-textviewer = { path = "../../libs/kompoz-textviewer", version = "0.4.0", optional = true }
+kompoz-pdf = { path = "../../libs/kompoz-pdf", version = "0.4.0", optional = true }
 kompoz-preview = { path = "../../libs/kompoz-preview", version = "0.4.0", optional = true }
 # (stage 17: Nucleus's media-engine and media-player: playback, the video player)
 kompoz-video = { path = "../../libs/kompoz-video", version = "0.4.0", optional = true }

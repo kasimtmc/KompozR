@@ -1,0 +1,64 @@
+[package]
+name = "kompoz-pdf"
+description = "KompozR's PDF pages: a PDF document's pages rendered to bitmaps with Android's PdfRenderer API (PdfRenderer, PdfPage, render at a size or a scale) and composables (rememberPdfDocument, rememberPdfPage, PdfPageImage) — Android's own PdfRenderer there, PDFium or Poppler's GLib API loaded at run time on the desktops, none on the web"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[package.metadata.kompoz.android]
+module = "android"
+namespace = "dev.kompozr.pdf"
+min-sdk = 29
+compile-sdk = 36
+maven = []
+
+# (stage 20) The system's libraries it loads at run time, the versions they must be (kompoz-api-index's `compat`:
+# `kompoz doctor` reports them, the set carries them; `required`: whether it fails without one, else it says so).
+# The first that loads renders: PDFium, else Poppler.
+[[package.metadata.kompoz.system]]
+name = "PDFium"
+platforms = ["linux", "windows", "macos"]
+files = ["libpdfium.so", "pdfium.dll", "libpdfium.dylib"]
+required = false
+note = "Chrome's PDF engine (its C API, fpdfview.h): the system's, the app's own beside its program, or KOMPOZ_PDFIUM_LIBRARY's; without it or Poppler, PdfRenderer::open says PDF rendering is unavailable"
+
+[[package.metadata.kompoz.system]]
+name = "Poppler GLib"
+version = ">=0.18"
+platforms = ["linux", "windows", "macos"]
+files = [
+    "libpoppler-glib.so.8",
+    "libcairo.so.2",
+    "libgobject-2.0.so.0",
+    "libglib-2.0.so.0",
+    "libpoppler-glib-8.dll",
+    "libpoppler-glib.8.dylib",
+]
+required = false
+note = "Poppler's GLib API drawing into cairo (Debian/Ubuntu: libpoppler-glib8; Fedora: poppler-glib; Arch: poppler-glib): used where PDFium isn't there"
+
+[lints]
+workspace = true
+
+[dependencies]
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-foundation = { path = "../../core/kompoz-foundation", version = "0.4.0" }
+kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
+# (stage 20: a KompozR library, registered by being linked; the engines loaded at run time; Android's JNI)
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+kompoz-ui = { path = "../../core/kompoz-ui", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
+[[test]]
+name = "pdf"
+harness = false

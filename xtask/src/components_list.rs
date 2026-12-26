@@ -140,6 +140,17 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_audio", ""),
         ],
     ),
+    // (stage 20: files — their MIME types, Android's MimeTypeMap's; a file type's Material icon; a huge text or code
+    // file viewed; PDF pages, Android's PdfRenderer's)
+    (
+        "files",
+        &[
+            ("kompoz_mime", "Android's MimeTypeMap"),
+            ("kompoz_file_icons", ""),
+            ("kompoz_textviewer", ""),
+            ("kompoz_pdf", "Android's PdfRenderer"),
+        ],
+    ),
 ];
 
 /// What a crate follows (its Compose, AndroidX or other library's counterpart, `GROUPS`' second field): `None` for a

@@ -106,6 +106,11 @@ const API_CRATES: &[&str] = &[
     "kompoz-motion",
     // (stage 16: vinceglb's FileKit: file dialogs, PlatformFile)
     "kompoz-filekit",
+    // (stage 20: Raf's requests — files' MIME types, a file type's icon, a text viewer, PDF pages)
+    "kompoz-mime",
+    "kompoz-file-icons",
+    "kompoz-textviewer",
+    "kompoz-pdf",
     // (stage 20 U4: decoded video frames, their colours and drawing)
     "kompoz-video",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)

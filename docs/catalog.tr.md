@@ -40,7 +40,11 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`scaling`](#scaling) | `kompoz-scaling` | `kompoz::scaling` | `dev.kompozr.scaling` | `material3`, `material3-adaptive`, `icons` |
 | [`motion`](#motion) | `kompoz-motion` | `kompoz::motion` | `dev.kompozr.motion` | `material3` |
 | [`webview`](#webview) | `kompoz-webview` | `kompoz::webview` | `dev.kompozr.webview` |  |
-| [`filekit`](#filekit) | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` |  |
+| [`filekit`](#filekit) | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` | `mime` |
+| [`mime`](#mime) | `kompoz-mime` | `kompoz::mime` | `dev.kompozr.mime` |  |
+| [`file-icons`](#file-icons) | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
+| [`textviewer`](#textviewer) | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
+| [`pdf`](#pdf) | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
 | [`video`](#video) | `kompoz-video` | `kompoz::video` | `dev.kompozr.video` |  |
@@ -247,11 +251,11 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 ### `icons`
 
 - **Ek özellikleri:**
-  - `icons-filled`: `kompoz-material-icons-extended` paketini ekler; `kompoz-material-icons-extended` paketinin `filled`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
-  - `icons-outlined`: `kompoz-material-icons-extended` paketini ekler; `kompoz-material-icons-extended` paketinin `outlined`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
-  - `icons-rounded`: `kompoz-material-icons-extended` paketini ekler; `kompoz-material-icons-extended` paketinin `rounded`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
-  - `icons-sharp`: `kompoz-material-icons-extended` paketini ekler; `kompoz-material-icons-extended` paketinin `sharp`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
-  - `icons-twotone`: `kompoz-material-icons-extended` paketini ekler; `kompoz-material-icons-extended` paketinin `two-tone`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
+  - `icons-filled`: `kompoz-material-icons-extended` paketini ekler; `kompoz-file-icons?` paketinin `filled` özelliğini açar; `kompoz-material-icons-extended` paketinin `filled`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
+  - `icons-outlined`: `kompoz-material-icons-extended` paketini ekler; `kompoz-file-icons?` paketinin `outlined` özelliğini açar; `kompoz-material-icons-extended` paketinin `outlined`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
+  - `icons-rounded`: `kompoz-material-icons-extended` paketini ekler; `kompoz-file-icons?` paketinin `rounded` özelliğini açar; `kompoz-material-icons-extended` paketinin `rounded`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
+  - `icons-sharp`: `kompoz-material-icons-extended` paketini ekler; `kompoz-file-icons?` paketinin `sharp` özelliğini açar; `kompoz-material-icons-extended` paketinin `sharp`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
+  - `icons-twotone`: `kompoz-material-icons-extended` paketini ekler; `kompoz-file-icons?` paketinin `two-tone` özelliğini açar; `kompoz-material-icons-extended` paketinin `two-tone`, `auto-mirrored` özelliklerini açar; `icons` özelliğini açar
 - **Rehber:** [7. Material 3: Bir ekran](guide/tr/07-material3.md#bir-ekran)
 - **Şemsiyedeki modülleri:** `kompoz::Icons`
 - **`kompoz::prelude` içinde:** şemsiyenin `Icons`
@@ -611,6 +615,7 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 
 ### `filekit`
 
+- **Açtıkları:** `mime`
 - **Rehber:** [10. Platform hizmetleri: Dosya pencereleri](guide/tr/10-platform-services.md#dosya-pencereleri)
 
 #### kompoz-filekit
@@ -623,6 +628,60 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - **Herkese açık alt modülleri:** `file_dialog` (`kompoz::filekit::file_dialog`, `dev.kompozr.filekit.file_dialog`); `linux` (`kompoz::filekit::linux`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `target_os = "linux"`); `macos` (`kompoz::filekit::macos`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `target_os = "macos"`); `windows` (`kompoz::filekit::windows`, Kotlin'de adları paketin adlarıdır; yalnızca şu koşulda: `windows`)
 - **Android:** Gradle modülü `:kompoz-filekit` (`android/`); ad alanı `dev.kompozr.filekit`; en düşük SDK 29; derlendiği SDK 36
 - **Web:** JavaScript modülü `src/web/filekit.js`
+
+### `mime`
+
+- **Rehber:** [10. Platform hizmetleri: Dosyaların türleri ve simgeleri](guide/tr/10-platform-services.md#dosyaların-türleri-ve-simgeleri)
+
+#### kompoz-mime
+
+*KompozR's MIME types: Android's MimeTypeMap (a type from a file's extension and back) and URLConnection's guesses (from a name, from a file's first bytes: its magic numbers), the same table on every platform, with no dependency*
+
+- Rust `kompoz::mime` · Kotlin `dev.kompozr.mime`
+- **Karşılığı:** Android's MimeTypeMap
+- **`kompoz::prelude` içinde:** şu adlar: `MimeTypeMap`
+
+### `file-icons`
+
+- **Açtıkları:** `mime`, `icons`
+- **Rehber:** [10. Platform hizmetleri: Dosyaların türleri ve simgeleri](guide/tr/10-platform-services.md#dosyaların-türleri-ve-simgeleri)
+
+#### kompoz-file-icons
+
+*KompozR's file icons: what kind of file a MIME type, a name or a file's bytes are (FileType: a folder, an image, a video, a PDF, an archive, code, a spreadsheet, an APK, a font…) and its Material icon in each of Material's themes, over the extended Material icons*
+
+- Rust `kompoz::file_icons` · Kotlin `dev.kompozr.file.icons`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `FileType`
+
+### `textviewer`
+
+- **Açtıkları:** `material3`
+- **Rehber:** [10. Platform hizmetleri: Büyük metin dosyalarını görüntüleme](guide/tr/10-platform-services.md#büyük-metin-dosyalarını-görüntüleme)
+
+#### kompoz-textviewer
+
+*KompozR's text viewer: huge text and code files shown as they are read (TextViewer, TextViewerState, TextDocument: rows found off the UI thread, a block read as it is shown, never the whole file in memory), with line numbers, simple syntax highlighting (SyntaxLanguage, extensible), search and selection, in a monospace font*
+
+- Rust `kompoz::textviewer` · Kotlin `dev.kompozr.textviewer`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** şu adlar: `SyntaxLanguage`, `TextDocument`, `TextMatch`, `TextViewer`, `TextViewerColors`, `TextViewerDefaults`, `TextViewerState`, `remember_text_viewer_state`, `remember_text_viewer_state_of`
+
+### `pdf`
+
+- **Rehber:** [10. Platform hizmetleri: PDF sayfaları](guide/tr/10-platform-services.md#pdf-sayfaları)
+
+#### kompoz-pdf
+
+*KompozR's PDF pages: a PDF document's pages rendered to bitmaps with Android's PdfRenderer API (PdfRenderer, PdfPage, render at a size or a scale) and composables (rememberPdfDocument, rememberPdfPage, PdfPageImage) — Android's own PdfRenderer there, PDFium or Poppler's GLib API loaded at run time on the desktops, none on the web*
+
+- Rust `kompoz::pdf` · Kotlin `dev.kompozr.pdf`
+- **Karşılığı:** Android's PdfRenderer
+- **`kompoz::prelude` içinde:** şu adlar: `PdfDocumentState`, `PdfError`, `PdfPage`, `PdfPageImage`, `PdfRenderMode`, `PdfRenderer`, `remember_pdf_document`, `remember_pdf_page`
+- **Android:** Gradle modülü `:kompoz-pdf` (`android/`); ad alanı `dev.kompozr.pdf`; en düşük SDK 29; derlendiği SDK 36
+- **Sistem kütüphaneleri:**
+  - PDFium (Linux, Windows, macOS; isteğe bağlı): Chrome's PDF engine (its C API, fpdfview.h): the system's, the app's own beside its program, or KOMPOZ_PDFIUM_LIBRARY's; without it or Poppler, PdfRenderer::open says PDF rendering is unavailable
+  - Poppler GLib `>=0.18` (Linux, Windows, macOS; isteğe bağlı): Poppler's GLib API drawing into cairo (Debian/Ubuntu: libpoppler-glib8; Fedora: poppler-glib; Arch: poppler-glib): used where PDFium isn't there
 
 ### `preview`
 
