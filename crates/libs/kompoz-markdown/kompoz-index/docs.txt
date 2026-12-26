@@ -10,24 +10,36 @@ default	padding	markdownPadding()
 default	components	markdownComponents()
 sample	MarkdownSample	val content = """\n    # Release notes\n\n    This version brings **faster startup** and a few *small* fixes.\n\n    - Smaller binaries\n    - A new `--quiet` flag\n    - [Full changelog](https://example.com/changelog)\n""".trimIndent()\nMarkdown(content = content, modifier = Modifier.fillMaxWidth().padding(16.dp))
 doc	markdown		MarkdownBlocks	A block's children drawn as `Markdown` draws them (inside a component of one's own, around them).
+doc	parser	Block	aligns	Table's columns.
 doc	model	MarkdownComponentModel	alt	An image's.
 doc	model	MarkdownPadding	block	Between blocks.
 doc	model	MarkdownPadding	block_quote	Around a quote's text (start, top, end, bottom).
 doc	model	MarkdownPadding	block_quote_text	Between a quote's blocks.
 doc	markdown		build_markdown_annotated_string	Inlines as styled text (bold, italic, code, links, …), for a component's own Text, in the theme's colors and typography.
 sample	BuildMarkdownAnnotatedStringSample	// Markdown's inline styling (bold, italic, code, links) in a Text of one's own.\nval inlines = remember { parseInlines("Your order **#1042** has shipped: *track it* [here](https://example.com/track).") }\nText(buildMarkdownAnnotatedString(inlines), style = MaterialTheme.typography.bodyLarge)
+doc	model	MarkdownComponents	checkbox	A task item's box.
+doc	parser	Block	checked	A task ListItem's.
+doc	parser	Block	children	BlockQuote's, List's (its items), ListItem's.
+doc	parser	Inline	children	Emphasis', Strong's, Strikethrough's, Link's; Image's: its alt text.
 doc	model	MarkdownColors	code_background	A code block's background: `onSurface` at 8%.
+doc	model	MarkdownComponents	code_block	An indented code block's.
 doc	model	MarkdownPadding	code_block	Inside a code block.
+doc	model	MarkdownComponents	code_fence	A fenced code block's (```).
 doc	model	MarkdownColors	code_text	A code block's: `onSurfaceVariant`.
 doc	model	MarkdownComponentModel	content	The Markdown it was read from.
 doc	model	MarkdownColors	divider_color	A rule's, a quote's bar and a table's lines: `outlineVariant`.
+doc	parser	Block	fenced	CodeBlock's: in ``` or ~~~ (else indented).
+doc	parser	Block	info	CodeBlock's (a fence's language).
 doc	model	MarkdownColors	inline_code_background	```code```'s background: `onSurface` at 10%.
 doc	model	MarkdownColors	inline_code_text	```code```'s: the text's.
+doc	parser	Block	inlines	Paragraph's, Heading's.
+doc	parser	Block	level	Heading's 1..6.
 doc	model	MarkdownColors	link_text	A link's: `primary`.
 doc	model	MarkdownPadding	list	Above and below a list.
 doc	model	MarkdownPadding	list_indent	A nested list's in from its item's text.
 doc	model	MarkdownPadding	list_item_bottom	Below a list's item.
 doc	model	MarkdownPadding	list_item_top	Above a list's item.
+doc	parser	Block	literal	CodeBlock's text, HtmlBlock's.
 doc	model		markdown_color	The colors given, the theme's for the others (mikepenz's `markdownColor(…)`).
 sample	MarkdownStylingSample	Markdown(\n    content = "## Styled\\n\\nLinks like [this one](https://example.com) and `inline code` in the theme's colors.",\n    colors = markdownColor(\n        linkText = MaterialTheme.colorScheme.primary,\n        inlineCodeBackground = MaterialTheme.colorScheme.surfaceVariant,\n    ),\n    typography = markdownTypography(\n        h2 = MaterialTheme.typography.headlineSmall,\n        paragraph = MaterialTheme.typography.bodyLarge,\n    ),\n    padding = markdownPadding(block = 12.dp, listIndent = 16.dp),\n    modifier = Modifier.fillMaxWidth(),\n)
 doc	model		markdown_components	Composables of one's own for kinds of blocks, the default for those not given (mikepenz's `markdownComponents(codeBlock = { model -> … }, …)`).
@@ -36,15 +48,22 @@ doc	model		markdown_padding	The room around blocks, as given (mikepenz's `markdo
 sample	MarkdownStylingSample	Markdown(\n    content = "## Styled\\n\\nLinks like [this one](https://example.com) and `inline code` in the theme's colors.",\n    colors = markdownColor(\n        linkText = MaterialTheme.colorScheme.primary,\n        inlineCodeBackground = MaterialTheme.colorScheme.surfaceVariant,\n    ),\n    typography = markdownTypography(\n        h2 = MaterialTheme.typography.headlineSmall,\n        paragraph = MaterialTheme.typography.bodyLarge,\n    ),\n    padding = markdownPadding(block = 12.dp, listIndent = 16.dp),\n    modifier = Modifier.fillMaxWidth(),\n)
 doc	model		markdown_typography	The styles given, the theme's for the others (mikepenz's `markdownTypography(…)`): headings from `displaySmall` down to `titleMedium`, body text `bodyLarge`, code `bodyMedium` in monospace, quotes italic, links in the primary color underlined; `text` given and `paragraph` not, paragraphs are `text`.
 sample	MarkdownStylingSample	Markdown(\n    content = "## Styled\\n\\nLinks like [this one](https://example.com) and `inline code` in the theme's colors.",\n    colors = markdownColor(\n        linkText = MaterialTheme.colorScheme.primary,\n        inlineCodeBackground = MaterialTheme.colorScheme.surfaceVariant,\n    ),\n    typography = markdownTypography(\n        h2 = MaterialTheme.typography.headlineSmall,\n        paragraph = MaterialTheme.typography.bodyLarge,\n    ),\n    padding = markdownPadding(block = 12.dp, listIndent = 16.dp),\n    modifier = Modifier.fillMaxWidth(),\n)
+doc	parser	Block	marker	List's: '-', '*', '+' or the ordered one's '.' or ')'.
 doc	model	MarkdownComponentModel	node	The block (mikepenz's ASTNode: here the parser's block).
+doc	parser	Block	ordered	List's.
 doc	parser		parse	The blocks of a Markdown document.
 doc	parser		parse_inlines	The inlines of a paragraph's text.
 doc	parser		plain_text	The text of inlines without their markup (an image's alt text, a heading's anchor).
+doc	parser	Block	rows	Table's: the header, then the body; each row its cells.
+doc	parser	Block	start	An ordered List's first number.
 doc	model	MarkdownColors	table_background	A table's background: `surfaceContainerLow`.
 doc	model	MarkdownColors	table_text	A table's text: the text's.
 doc	model	MarkdownColors	text	The text's: `onSurface`.
-doc	parser	Inline	text	A text run.
+doc	parser	Inline	text	Text's, Code's, Html's (the tag as written).
+doc	parser	Block	tight	List's: its items' paragraphs without blank lines between.
+doc	parser	Inline	title	Link's, Image's.
 doc	model	MarkdownComponentModel	url	An image's.
+doc	parser	Inline	url	Link's, Image's.
 type	markdown	MarkdownContext	What the blocks are drawn with: the source, its looks, the components given.
 type	model	MarkdownColors	The colors (mikepenz's `MarkdownColors`; `markdownColor` fills those not given from the theme).
 type	model	MarkdownComponent	A composable drawing a kind of block (mikepenz's `MarkdownComponent`, a `@Composable (MarkdownComponentModel) -> Unit`).

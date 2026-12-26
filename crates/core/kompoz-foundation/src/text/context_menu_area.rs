@@ -39,6 +39,9 @@ pub struct TextContextMenuAction {
 }
 
 impl TextContextMenuAction {
+    /// An action done by `execute`, offered enabled or not.
+    ///
+    /// Kotlin: `TextContextMenuAction(enabled: Boolean, execute: () -> Unit)`
     pub fn new(enabled: bool, execute: impl Fn() + 'static) -> TextContextMenuAction {
         TextContextMenuAction { enabled, execute: Rc::new(execute) }
     }

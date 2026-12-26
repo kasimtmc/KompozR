@@ -1,5 +1,9 @@
 // The list screen (a lazy list, grid or staggered grid) and the item screen.
 
+import dev.kompozr.ui.UiMediaScope.KeyboardKind
+import dev.kompozr.ui.UiMediaScope.PointerPrecision
+import dev.kompozr.ui.UiMediaScope.ViewingDistance
+
 // One row of the 10,000-row list. Skipped whenever the list recomposes and `index` is unchanged.
 @Kompozable
 fun ListRow(index: Int, nav: NavController) {

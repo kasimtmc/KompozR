@@ -1,8 +1,15 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_wallpaper_colors's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_wallpaper_colors
+item	WallpaperColors	new	Function	linux	WallpaperColors		None	WallpaperColors	REACHABLE
+param	dark_theme	darkTheme	bool	none		0
+param	notify	notify	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
+param	options	options	WallpaperOptions	none		0
+field	configHome	config_home	linux	WallpaperOptions	PathBuf
 item	currentPalette	current_palette	Function				None	Option<DynamicTonalPalette>	REACHABLE
+field	desktop	desktop	linux	WallpaperOptions	String
+field	enabled	enabled	linux	WallpaperOptions	bool
 item	findWallpaper	find_wallpaper	Function	linux			None	Option<String>	REACHABLE
 param	dark	dark	bool	none		0
 param	options	options	&WallpaperOptions	none		0
@@ -12,11 +19,8 @@ param	config	config	&str	none		0
 param	activity	activity	&str	none		0
 param	dark	dark	bool	none		0
 param	read_dir	readDir	&dyn Fn(&str) -> Vec<String>	none		0	Fn	1	&str	Vec<String>		0	0
+param	is_file	isFile	&dyn Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
 item	listening	listening	Method	linux	WallpaperColors		Ref	bool	REACHABLE
-item	new	new	Function	linux	WallpaperColors		None	WallpaperColors	REACHABLE
-param	dark_theme	darkTheme	bool	none		0
-param	notify	notify	Arc<dyn Fn() + Send + Sync>	none		0	Fn	0	()		0	0
-param	options	options	WallpaperOptions	none		0
 item	palette	palette	Method			WallpaperSource	Ref	Option<DynamicTonalPalette>	REACHABLE
 item	palette	palette	Method	linux	WallpaperColors		Ref	Option<DynamicTonalPalette>	REACHABLE
 item	paletteOf	palette_of	Function	palette			None	Option<DynamicTonalPalette>	REACHABLE

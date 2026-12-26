@@ -1201,6 +1201,16 @@ fn main() -> ExitCode {
         Drive::Pip(false),
         vec![("VK_DRIVER_FILES", lavapipe), ("WAYLAND_DEBUG", "1"), ("KOMPOZ_WAYLAND_IGNORE", "zwlr_layer_shell_v1")],
     ));
+    if let Some(intel) = intel_icd() {
+        // (stage 20) On Intel's driver, whose WSI presents with explicit sync where the compositor has
+        // linux-drm-syncobj (KWin on a GPU): the window's device rebuilt for picture-in-picture, the platform's commits
+        // between the WSI's presents (a downstream app's connection broke on a commit inside one).
+        runs.push((
+            "pip: intel, a layer surface",
+            Drive::Pip(true),
+            vec![("VK_DRIVER_FILES", intel), ("WAYLAND_DEBUG", "1")],
+        ));
+    }
     runs.push((
         "editor: lavapipe, the protocol logged",
         Drive::Editor,

@@ -12,7 +12,7 @@ fn heartbeat() -> HapticPattern {
 pub fn Heart() {
     let haptics = LocalHapticEngine.current();
     let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
-    let mut strength = remember(mutable_state_of(1.0f32));
+    let strength = remember_slider_state(value = 1.0);
     Column(
         content = {
             Button(
@@ -25,10 +25,10 @@ pub fn Heart() {
                 },
                 content = { Text(if beat.is_playing() { "Stop" } else { "Beat" }) },
             );
-            Slider(
-                value = strength,
+            StateSlider(
+                strength.clone(),
                 on_value_change = {
-                    strength = it;
+                    strength.set_value(it);
                     beat.set_intensity(it);
                 },
             );

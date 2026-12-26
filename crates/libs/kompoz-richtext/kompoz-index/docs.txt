@@ -14,6 +14,7 @@ param	state	's rich text shown, not editable (Compose Rich Editor's `RichText`):
 sample	RichTextSample	val state = rememberRichTextState { setMarkdown("# Welcome\\n\\nThis is **rich** text with a [link](https://example.com).") }\nRichText(state = state, modifier = Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurface)
 doc	editor		RichTextEditor	A filled text field editing `state`'s rich text (Compose Rich Editor's `RichTextEditor`): Material's `TextField(value, onValueChange, …)` with the state's text shown styled, its list markers before items; its keys Ctrl+Z / Ctrl+Shift+Z (Ctrl+Y), Ctrl+B, Ctrl+I, Ctrl+U, Tab and Shift+Tab in a list. The other parameters as the text field's.
 sample	RichTextEditorSample	val state = rememberRichTextState()\nval isBold = state.currentSpanStyle.fontWeight == FontWeight.Bold\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n        FilterChip(\n            selected = isBold,\n            onClick = { state.toggleSpanStyle(SpanStyle(fontWeight = FontWeight.Bold)) },\n            label = { Text("Bold") },\n        )\n        FilterChip(\n            selected = state.isUnorderedList,\n            onClick = { state.toggleUnorderedList() },\n            label = { Text("Bullets") },\n        )\n        TextButton(onClick = { state.history.undo() }, enabled = state.history.canUndo) { Text("Undo") }\n    }\n    RichTextEditor(\n        state = state,\n        modifier = Modifier.fillMaxWidth(),\n        placeholder = { Text("Write something…") },\n        minLines = 4,\n    )\n}
+doc	state	RichTextState	new	An empty rich text, its history keeping 100 steps, typing within half a second one step.
 doc	state	RichTextState	add_link	`text` inserted after the selection, a link to `url`.
 doc	state	RichTextState	add_link_to_selection	The selection's text made a link to `url`.
 doc	state	RichTextState	add_link_to_text_range	`textRange`'s text made a link to `url`.
@@ -48,7 +49,6 @@ doc	state	RichTextState	is_unordered_list	Whether all the selection's paragraphs
 doc	model	HeadingStyle	level	Its level, 1 to 6 (`Normal`: 0).
 doc	state	RichTextHistory	limit	The steps kept (100), the oldest dropped.
 doc	state	RichTextConfig	list_indent	The sp each level of a list goes in (both kinds': the ordered ones' read).
-doc	state	RichTextState	new	An empty rich text, its history keeping 100 steps, typing within half a second one step.
 doc	model	HeadingStyle	of_level	The heading of level 1 to 6 (anything else: `Normal`).
 doc	editor	RichTextEditorDefaults	outlined_rich_text_editor_colors	The outlined editor's colors (Compose Rich Editor's `outlinedRichTextEditorColors(…)`): what isn't given the theme's, as `OutlinedTextFieldDefaults.colors(…)`.
 doc	model	RichModel	paragraph_range	The paragraph's range, without its line break.

@@ -302,12 +302,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 
 ## Runtime
 
-- `retain { }` (Compose's retained values, kept across a configuration change without saving them) is not ported.
-- Scopes invalidated together are recomposed outermost first, by their depth, not in the slot table's order as
-  Compose does; what is composed is the same.
 - `Channel.CONFLATED` is not there (`Channel(capacity, onBufferOverflow)` is).
-- `compositionLocalOf(policy) { … }` can't be a `static` in Rust (its policy functions aren't `const fn`), unlike
-  `compositionLocalOf { … }`.
+- No platform installs a `RetainedValuesStore` at the root, as Compose's Android activity does for a configuration
+  change: KompozR's activity is kept across configuration changes (`configChanges`), so there is nothing to retain
+  across; the root's store is the forgetful one.
+- In the Kotlin syntax, `retain { … }` of a value implementing `RetainObserver` isn't told its callbacks (as
+  `remember { … }` of a `RememberObserver` isn't): `retainObserver { … }` is (Rust's `retain_observer`). A top-level
+  `val X = compositionLocalOf(structuralEqualityPolicy()) { … }` is a thread-local there, not a `static` (in Rust it
+  can be one).
 
 ## Navigation
 
@@ -323,7 +325,6 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Android code's, its `PendingIntent` made from `androidIntentUri`'s intent (`Intent.parseUri`). The app's activity
   needs an intent filter for its links' scheme (the showcase's has `kompoz`; `kompoz new --android`'s has none until
   the app adds its own).
-- A `NavType`'s float and double arguments don't read Java's hexadecimal floats (`0x1.8p1`).
 
 ## Rust syntax
 
@@ -393,6 +394,9 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
     `i128` and `u128` have no Kotlin type: such a value keeps Rust's, and doesn't mix with `Int` and `Long` in
     arithmetic.
   - A member property's `saved { }` key is the class's simple name and the property's.
+  - (stage 20) A public field of an API struct is read as Kotlin's property, a copy of its value; it isn't
+    written (`action.enabled = false` is an error saying to make a new value): the struct is a Rust value, where
+    Kotlin would share one object.
   - A top-level `var`, a top-level `val` that isn't a constant and an `object`'s state are each thread's own: code on
     another thread (inside `withContext(Dispatchers.IO)`) sees a copy made afresh there.
 
@@ -834,7 +838,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - (stage 20 U2) Picture-in-picture, on every platform, needs the `pip` library (kompoz-pip); without it
   `enterPictureInPictureMode` returns false and `maxNumPictureInPictureActions` is 0. The wallpaper's own colors
   (`wallpaperLightColorScheme` …) need the `wallpaper-colors` library (kompoz-wallpaper-colors); without it they are
-  Material's baseline. (The system's own colors, Android 12's and the accent, are the core's.)
+  the accent's schemes (`dynamicLightColorScheme` …), Material's baseline where there is no accent either. (The system's own colors, Android 12's and the accent, are the core's.)
 - (stage 19) Picture-in-picture on desktops and the web (the activity's window, the guide's chapter 10):
   - Wayland can't put a window above the others nor place it. With wlr-layer-shell (KDE Plasma, Sway, Hyprland) the
     window is reopened as an overlay layer surface (its GPU surface made again: a frame's pause), moved and resized
@@ -1154,7 +1158,11 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   line.
 - On X11 the later launch's startup id is set on the window and its `_TIME` is the request's; window managers that
   ignore `_NET_ACTIVE_WINDOW` from applications won't raise it.
-- Not on the web (each tab is its own app) nor headless (each run its own).
+- Not on the web (each tab is its own app). Headless each run is its own unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE`
+  names a group: the headless runs of that group then find each other (their claim is `<app id>.headless.<group>`,
+  on each system's own way), never the app running on the display nor another group's runs. The app's renderer
+  starts even with no window, so the handover's test needs a GPU device: CI runs it on Windows and macOS; Linux's
+  test job has none (skipped there), and it ran on a Linux desktop.
 
 ## Notifications and long jobs
 
@@ -1316,7 +1324,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   local file through KompozR's `KompozFileProvider` (a `content://` URI granted to the app that opens it).
 - Full screen from content: a desktop window and the web (the Fullscreen API: from a press, as the browser asks;
   a page leaves it by Esc itself); on Android the system bars hidden (swiped back in for a moment). The phone and
-  Windows were not tried by hand.
+  Windows were not tried by hand. Headless a window full screen or maximized fills the headless screen
+  (`KOMPOZ_HEADLESS_SCREEN`, 1920x1080 by default; it has no panels) and has its size back as it floats again; no
+  key does it there by itself (F11 is the app's, as on a desktop: a script's `key F11` reaches the app's handling).
 
 ## Tools and editors
 
@@ -1342,7 +1352,10 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   import).
 - kompoz-lsp: (stage 20) hovers and completion show an item's documentation translated from its Rust docs by rule:
   a parameter is listed alone only where the docs give it a sentence of its own (466 parameters of KompozR's), the
-  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead);
+  others are described in the description's text; examples written in Rust are left out (each composable's sample, written in a `.kr` file of its crate's `samples/`, is shown instead:
+  a resolved call's overload's own, each marked with its overload where the name has several, found by translating
+  the sample under a wildcard import of the item's package, not its file's imports — a sample whose call that leaves
+  unresolved is shown for every overload);
   a default Kotlin shows other than the Rust one's translation comes from the item's `Kotlin:` doc line (882
   parameters, the foundation's lazy lists, grids and pagers among them), the others are the Rust defaults
   translated. Signature help opened after a call's completion runs in VS Code and, as Parameter Info, in RustRover

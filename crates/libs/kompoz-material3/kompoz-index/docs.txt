@@ -797,6 +797,7 @@ default	arrangement	WideNavigationRailDefaults.arrangement
 default	contentPadding	WideNavigationRailDefaults.ContentPadding
 sample	ModalWideNavigationRailSample	var selectedItem by rememberSaveable { mutableIntStateOf(0) }\nval items = listOf("Home", "Favorites", "Starred")\nval selectedIcons = listOf(Icons.Filled.Home, Icons.Filled.Favorite, Icons.Filled.Star)\nval unselectedIcons = listOf(Icons.Outlined.Home, Icons.Outlined.FavoriteBorder, Icons.Outlined.Star)\nval state = rememberWideNavigationRailState()\nval scope = rememberCoroutineScope()\n\nRow(Modifier.fillMaxSize()) {\n    // Hidden while collapsed; expanded, it is shown over the content with a scrim.\n    ModalWideNavigationRail(state = state, hideOnCollapse = true) {\n        items.forEachIndexed { index, item ->\n            WideNavigationRailItem(\n                railExpanded = true,\n                icon = {\n                    Icon(\n                        if (selectedItem == index) selectedIcons[index] else unselectedIcons[index],\n                        contentDescription = null,\n                    )\n                },\n                label = { Text(item) },\n                selected = selectedItem == index,\n                onClick = {\n                    selectedItem = index\n                    scope.launch { state.collapse() }\n                },\n            )\n        }\n    }\n\n    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {\n        Button(onClick = { scope.launch { state.expand() } }, Modifier.padding(32.dp)) {\n            Text(text = "${items[selectedItem]} page\\nOpen modal rail", textAlign = TextAlign.Center)\n        }\n    }\n}
 doc	wide_navigation_rail		ModalWideNavigationRailProperties	Compose's `ModalWideNavigationRailProperties(shouldDismissOnBackPress = true)`.
+doc	motion_scheme	MotionScheme	new	A scheme of one's own (Kotlin's `object : MotionScheme { … }`).
 doc	segmented_button		MultiChoiceSegmentedButtonRow	A row of toggleable segmented buttons, each checked on its own (Compose's `MultiChoiceSegmentedButtonRow`): as `SingleChoiceSegmentedButtonRow`, its `content` in a `MultiChoiceSegmentedButtonRowScope`, no selectable group.
 sample	MultiChoiceSegmentedButtonRowSample	val checkedList = remember { mutableStateListOf<Int>() }\nval options = listOf("Favorites", "Starred", "Shared")\nval icons = listOf(Icons.Filled.Favorite, Icons.Filled.Star, Icons.Filled.Share)\nMultiChoiceSegmentedButtonRow {\n    options.forEachIndexed { index, label ->\n        SegmentedButton(\n            shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),\n            icon = {\n                SegmentedButtonDefaults.Icon(active = index in checkedList) {\n                    Icon(\n                        imageVector = icons[index],\n                        contentDescription = null,\n                        modifier = Modifier.size(SegmentedButtonDefaults.IconSize),\n                    )\n                }\n            },\n            onCheckedChange = {\n                if (index in checkedList) checkedList.remove(index) else checkedList.add(index)\n            },\n            checked = index in checkedList,\n        ) {\n            Text(label)\n        }\n    }\n}
 doc	icon_button_defaults	IconButtonWidthOption	Narrow	Narrower than it is tall.
@@ -1406,6 +1407,7 @@ default	disabledContentColor	contentColor.copy(DisabledAlpha)
 doc	card	CardDefaults	card_elevation	A card's elevation (Compose's `CardDefaults.cardElevation`): none, 1 dp hovered, 6 dp dragged.
 doc	tooltip	TooltipDefaults	caret_shape	The default caret shape of tooltips, of `CaretSize` (Compose's `caretShape()`: one shape, shared).
 doc	tooltip	TooltipDefaults	caret_shape_of_size	The caret shape of tooltips of `caretSize` (Compose's `caretShape(caretSize)`; Kotlin's default, the caret size, is `caretShape`'s, what a call without arguments picks).
+doc	tooltip	DefaultTooltipCaretShape	caret_size	The caret's size.
 doc	tooltip	TooltipDefaults	CaretSize	The default caret size of tooltips, 16 × 8 dp.
 doc	carousel::carousel_item_scope	CarouselItemScope	carousel_item_draw_info	The item's draw info — its size, least and most size, mask (Compose's `carouselItemDrawInfo`). It changes at every scroll: read it where content draws or lays out, not in a composition (which would recompose at every change).
 doc	carousel::carousel_parallax_scroll_effect	Modifier	carousel_parallax_scroll_effect	The item at `index` clipped to `shape` along its mask and its content moved by its parallax, as `state` works them out as it enters and leaves the viewport (Compose's `Modifier.carouselParallaxScrollEffect(index, state, shape, border)`); with a `border`, drawn along the masked shape (not moved). Unlike the carousels made of a pager (all their items of a size), it gives any lazy row, column or grid — or a scrollable of one's own — the look of Material's uncontained multi-aspect carousel, its items of any size.\n\nCompose's is a composable (remembering the border's mask shape, for its `Modifier.border`, as its TODO says until `BorderLogic` is public): here the border is drawn by a node of its own with foundation's `BorderRenderer`, working its outline out of the state as it draws, so the modifier needs no composition and a scroll draws again without composing.
@@ -1416,6 +1418,7 @@ doc	icon_button	IconToggleButtonColors	checked_content_color	The content's color
 doc	toggle_button	ToggleButtonColors	checked_content_color	The content's color, checked.
 doc	floating_action_button_menu	ToggleFloatingActionButtonScope	checked_progress	How far checked the button is, 0 to 1 as it animates (Compose's `checkedProgress`; a state read).
 doc	icon_button	IconToggleButtonShapes	checked_shape	The shape while checked.
+doc	split_button	SplitButtonShapes	checked_shape	The shape while checked; `null` keeps `shape`.
 doc	toggle_button	ElevatedToggleButtonDefaults	checked_shape	A checked elevated toggle button's shape (Compose's `checkedShape`): `ToggleButtonDefaults.checkedShape`.
 doc	toggle_button	FilledTonalToggleButtonDefaults	checked_shape	A checked filled tonal toggle button's shape (Compose's `checkedShape`): `ToggleButtonDefaults.checkedShape`.
 doc	toggle_button	OutlinedToggleButtonDefaults	checked_shape	A checked outlined toggle button's shape (Compose's `checkedShape`): `ToggleButtonDefaults.checkedShape`.
@@ -2022,7 +2025,7 @@ doc	flags	KompozMaterial3Flags	is_tab_indicator_offset_node_enabled	The deprecat
 doc	flags	KompozMaterial3Flags	is_updated_timepicker_toggle_enabled	The time pickers' updated AM/PM toggle (on by default): its selected half primary-container with on-primary-container text, its other half surface-container-lowest instead of transparent, and the smaller gap between the time fields and the toggle (Compose 1.6's `isUpdatedTimepickerToggleEnabled`).
 doc	sheet_defaults	SheetState	is_visible	Whether it is visible (Compose's `isVisible`): its anchored state isn't at hidden.
 doc	tooltip		is_visible	Whether the tooltip is shown (Compose's `isVisible`, a state read).
-doc	dynamic_color		is_wallpaper_color_available	Whether the host has the wallpaper's palette (never without the kompoz-wallpaper-colors library).
+doc	dynamic_color		is_wallpaper_color_available	Whether the host has the wallpaper's palette itself (never without the kompoz-wallpaper-colors library): the wallpaper schemes are the wallpaper's, not the system's colors' or the baseline they fall back to.
 doc	menu_defaults	MenuDefaults	item_colors	The text and icon colors of a standard item (Compose's composable `itemColors()` and `itemColors(…)`): what is given replacing the scheme's.
 doc	scroll_field	ScrollFieldState	item_count	How many options it goes round (Compose's `itemCount`).
 doc	menu_defaults	MenuDefaults	item_shape	The shapes the item at `index` of `count` items in a menu or group takes (Compose's composable `itemShape`): of a group, count the group's items; without groups, the menu's.
@@ -2115,7 +2118,6 @@ doc	button_group	ButtonGroupMenuState	new	A menu state, showing if `initialIsSho
 doc	carousel::carousel_state	CarouselState	new	A state at `currentItem`, of the items `itemCount` tells.
 doc	icon_button	IconButtonShapes	new	Its shape at rest and pressed (`pressedShape`: `null` the same `shape` — a button that doesn't morph).
 doc	icon_button	IconToggleButtonShapes	new	Its shapes at rest, pressed and checked (`pressedShape`, `checkedShape`: `null` the same `shape`).
-doc	motion_scheme	MotionScheme	new	A scheme of one's own (Kotlin's `object : MotionScheme { … }`).
 doc	ripples	RippleConfiguration	new	Compose's deprecated `RippleConfiguration(color, rippleAlpha)`.
 doc	slider::state	RangeSliderState	new	`RangeSliderState` with all its parameters, for plain code.
 doc	slider::state	SliderState	new	`SliderState` with all its parameters, for plain code.
@@ -2200,6 +2202,7 @@ doc	chip	SelectableChipElevation	pressed_elevation	Pressed.
 doc	button	ButtonDefaults	pressed_shape	A pressed button's shape, the theme's small corners (Compose's Expressive `pressedShape`).
 doc	icon_button	IconButtonShapes	pressed_shape	The shape while pressed.
 doc	icon_button	IconToggleButtonShapes	pressed_shape	The shape while pressed.
+doc	split_button	SplitButtonShapes	pressed_shape	The shape while pressed; `null` keeps `shape`.
 doc	toggle_button	ElevatedToggleButtonDefaults	pressed_shape	A pressed elevated toggle button's shape (Compose's `pressedShape`): `ToggleButtonDefaults.pressedShape`.
 doc	toggle_button	FilledTonalToggleButtonDefaults	pressed_shape	A pressed filled tonal toggle button's shape (Compose's `pressedShape`): `ToggleButtonDefaults.pressedShape`.
 doc	toggle_button	OutlinedToggleButtonDefaults	pressed_shape	A pressed outlined toggle button's shape (Compose's `pressedShape`): `ToggleButtonDefaults.pressedShape`.
@@ -2402,6 +2405,7 @@ doc	navigation_drawer	DrawerDefaults	shape	The shape of a navigation drawer (Com
 doc	pulltorefresh	PullToRefreshDefaults	shape	The default shape of the indicator (Compose's deprecated `shape`): a circle.
 doc	scroll_field	ScrollFieldDefaults	shape	A scroll field's shape (Compose's composable `shape`): `ShapeDefaults`' large corners, 16 dp.
 doc	snackbar	SnackbarDefaults	shape	A snackbar's shape: the theme's extra small corners (Compose's `shape`).
+doc	split_button	SplitButtonShapes	shape	The shape at rest.
 doc	text_field_defaults	OutlinedTextFieldDefaults	shape	The outlined field's shape (Compose's composable `OutlinedTextFieldDefaults.shape`): the theme's extra small one.
 doc	text_field_defaults	TextFieldDefaults	shape	The filled field's shape (Compose's composable `TextFieldDefaults.shape`): the theme's extra small one, its top corners rounded.
 doc	time_picker_dialog	TimePickerDialogDefaults	shape	The dialog's shape: the theme's extra large corners, 28 dp (Compose's composable `shape`).
@@ -2572,8 +2576,8 @@ doc	time_picker_dialog	TimePickerDialogDefaults	vibrant_container_color	The vibr
 doc	floating_toolbar	FloatingToolbarDefaults	vibrant_floating_toolbar_colors	A vibrant toolbar's colors, each given one other than unspecified in place of the theme's (Compose's `vibrantFloatingToolbarColors()` and `vibrantFloatingToolbarColors(toolbarContainerColor, …)`): the primary container with its content color, the tertiary container for the FAB.
 doc	time_picker_dialog	TimePickerDialogDefaults	vibrant_shape	The vibrant dialog's shape: the theme's extra large corners (Compose's composable `vibrantShape`).
 doc	snackbar_host		visuals	What it shows.
-doc	dynamic_color		wallpaper_dark_color_scheme	Material's dark scheme of the wallpaper's colors, the baseline's where the host has none.
-doc	dynamic_color		wallpaper_light_color_scheme	Material's light scheme of the wallpaper's colors: from the host's wallpaper palette (`LocalWallpaperTonalPalette`), the baseline where it has none (`isWallpaperColorAvailable`).
+doc	dynamic_color		wallpaper_dark_color_scheme	Material's dark scheme of the wallpaper's colors; where the host has none, the system's colors' (`dynamicDarkColorScheme`), and the baseline's where it has none either.
+doc	dynamic_color		wallpaper_light_color_scheme	Material's light scheme of the wallpaper's colors: from the host's wallpaper palette (`LocalWallpaperTonalPalette`); where it has none (`isWallpaperColorAvailable`: no library, no wallpaper read, its picture missing or unreadable), the system's colors' scheme (`dynamicLightColorScheme`: the accent's), and Material's baseline where the system has none either.
 doc	button_group	ButtonGroupScope	weight	`modifier` sized as wide as its `weight`'s share of the width left after the unweighted children (Compose's `Modifier.weight(weight)`; infinity is taken as `Float.MAX_VALUE`).\n\nPanics (Kotlin's IllegalArgumentException) for a weight that isn't greater than zero.
 doc	tab_row	TabPosition	width	Its width (Compose's `width`).
 doc	window_size_class	Material3WindowSizeClass	width_size_class	The width's bucket.
@@ -2691,7 +2695,7 @@ type	modal_bottom_sheet	ModalBottomSheetDefaults	The defaults of `ModalBottomShe
 type	modal_bottom_sheet	ModalBottomSheetProperties	What a modal bottom sheet does (Compose's `ModalBottomSheetProperties`, Compose for desktop's actual): whether back dismisses it (`shouldDismissOnBackPress`) and a click outside it, on its scrim (`shouldDismissOnClickOutside`).
 type	motion_scheme	AnyTypeAnimationSpec	A finite spec of no type in particular (what Kotlin's generic `fun <T> …Spec(): FiniteAnimationSpec<T>` makes): it is a spec of any type (`AnyTypeSpec`). Springs (without a visibility threshold of their own: the type's default, as a generic one has), tweens and snaps are.
 type	motion_scheme	AnyTypeSpec	An `AnyTypeAnimationSpec` as a spec of `T`s (what Kotlin's cast of a scheme's spec is).
-type	motion_scheme	MotionScheme	How a theme's components move (Compose's MotionScheme): Material's `standard` springs (critically damped) or `expressive` ones (spatial ones bounce), or a scheme of one's own (`MotionScheme.new`). Each spec is asked for as a spec of the type it animates: `MaterialTheme.motionScheme().fastSpatialSpec<Dp>()`. Equal only to itself and its copies (Kotlin's objects).
+type	motion_scheme	MotionScheme	How a theme's components move (Compose's MotionScheme): Material's `standard` springs (critically damped) or `expressive` ones (spatial ones bounce), or a scheme of one's own (`MotionScheme`). Each spec is asked for as a spec of the type it animates: `MaterialTheme.motionScheme().fastSpatialSpec<Dp>()`. Equal only to itself and its copies (Kotlin's objects).
 type	motion_scheme	MotionSchemeSpecs	What a motion scheme is made of (Compose's MotionScheme interface): its six specs, of any type.
 type	navigation_bar	NavigationBarDefaults	The navigation bar's defaults (Compose's `NavigationBarDefaults`).
 type	navigation_bar	NavigationBarItemColors	A navigation bar item's colors (Compose's `NavigationBarItemColors`): its icon's and label's, selected, unselected and disabled, and its pill's. Equal by its colors.

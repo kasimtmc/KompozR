@@ -137,8 +137,13 @@ fn section<'a>(text: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> {
 }
 
 /// The files the table makes (their paths from the workspace's root, their text), after checking the table against
-/// the umbrella's manifest and prelude. `packages`: every crate's Kotlin package names (name, crate).
-pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Vec<(String, String)>, String> {
+/// the umbrella's manifest and prelude. `packages`: every crate's Kotlin package names (name, crate); `renamed`: the
+/// Rust names of the types Kotlin names otherwise (name, crate), which Rust's prelude has by them.
+pub fn generate(
+    root: &Path,
+    packages: &BTreeSet<(String, String)>,
+    renamed: &BTreeSet<(String, String)>,
+) -> Result<Vec<(String, String)>, String> {
     let read = |p: &str| fs::read_to_string(root.join(p)).map_err(|e| format!("{p}: {e}"));
     let table = table(root)?;
     let manifest = read(UMBRELLA_MANIFEST)?;
@@ -158,7 +163,10 @@ pub fn generate(root: &Path, packages: &BTreeSet<(String, String)>) -> Result<Ve
     }
     let icons = icon_core(root, &table)?;
     let lib = read(UMBRELLA_LIB)?;
-    check_prelude(&table, &lib, packages, &feature_map)?;
+    // ((stage 20) the names Rust's prelude has: a renamed type's Rust name beside another crate's type of it,
+    // `Posture`, is the table's too)
+    let rust_names: BTreeSet<(String, String)> = packages.union(renamed).cloned().collect();
+    check_prelude(&table, &lib, &rust_names, &feature_map)?;
     // (a `by-import` name is one the prelude has none of, through any glob)
     let in_scope = crate::reachable::prelude_names(root, &lib)?;
     if let Some(n) = table.by_imports.iter().find(|n| in_scope.contains(*n)) {

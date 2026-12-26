@@ -1,8 +1,10 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_camera's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_camera
 item	Back	Back	Variant		CameraFacing		None	CameraFacing	REACHABLE
+item	CameraFeed	new	Function		CameraFeed		None	CameraFeed	REACHABLE
+param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
 item	Denied	Denied	Variant		CameraPermission		None	CameraPermission	REACHABLE
 item	DeniedPermanently	DeniedPermanently	Variant		CameraPermission		None	CameraPermission	REACHABLE
 item	Disconnected	Disconnected	Variant		CameraError		None	CameraError	REACHABLE
@@ -35,12 +37,16 @@ param	permission	permission	CameraPermission	none		0
 item	errorOf	error_of	Function	android			None	CameraError	
 param	code	code	i32	none		0
 param	message	message	String	none		0
+field	facing	facing		CameraRequest	CameraFacing
 item	facingCode	facing_code	Function	android			None	i32	
 param	facing	facing	crate::CameraFacing	none		0
+field	height	height		CameraFrame	i32
+field	height	height		CameraRequest	i32
+field	image	image		CameraFrame	Option<ImageBitmap>
 item	isAvailable	is_available	Method		Camera		Ref	bool	REACHABLE
 item	isGranted	is_granted	Method		CameraPermission		Ref	bool	REACHABLE
-item	new	new	Function		CameraFeed		None	CameraFeed	REACHABLE
-param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
+field	luminance	luminance		CameraFrame	Arc<[u8]>
+field	mirrored	mirrored		CameraFrame	bool
 item	openSettings	open_settings	Method			PlatformCamera	Ref	bool	REACHABLE
 item	openSettings	open_settings	Method		Camera		Ref	bool	REACHABLE
 item	permission	permission	Method			PlatformCamera	Ref	CameraPermission	REACHABLE
@@ -48,6 +54,7 @@ item	permission	permission	Method		Camera		Ref	CameraPermission	REACHABLE
 item	requestPermission	request_permission	Method			PlatformCamera	Ref	()	REACHABLE
 param	done	done	Box<dyn FnOnce(CameraPermission)>	none		0	FnOnce	1	CameraPermission	()		0	0
 item	requestPermission	request_permission	Method		Camera		Ref	CameraPermission	REACHABLE|SUSPEND
+field	rotationDegrees	rotation_degrees		CameraFrame	i32
 item	send	send	Method		CameraFeed		Ref	()	REACHABLE
 param	event	event	CameraEvent	none		0
 item	setCameraBackend	set_camera_backend	Function				None	()	REACHABLE
@@ -58,6 +65,9 @@ param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	
 item	start	start	Method		Camera		Ref	Result<Box<dyn CameraSession>, CameraError>	REACHABLE
 param	request	request	&CameraRequest	none		0
 param	sink	sink	Arc<dyn Fn(CameraEvent) + Send + Sync>	none		0	Fn	1	CameraEvent	()		0	0
+field	timestampNanos	timestamp_nanos		CameraFrame	i64
+field	width	width		CameraFrame	i32
+field	width	width		CameraRequest	i32
 item	withBackend	with_backend	Function		Camera		None	Camera	REACHABLE
 param	backend	backend	Rc<dyn PlatformCamera>	none		0
 item	yuv420ToRgba	yuv420_to_rgba	Function				None	()	REACHABLE

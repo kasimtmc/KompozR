@@ -67,6 +67,8 @@ impl From<Bullet> for Annotation {
 
 /// An item on `start..end` of a text (UTF-8 byte offsets), with a tag (a string annotation's; empty for the
 /// others) (Compose's AnnotatedString.Range).
+///
+/// Kotlin: `AnnotatedString.Range`
 #[derive(Clone, PartialEq, Debug)]
 pub struct Range<T> {
     pub item: T,

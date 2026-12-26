@@ -26,7 +26,7 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
     (
         "runtime",
         &[
-            ("kompoz_runtime", "androidx.compose.runtime (+ runtime-saveable)"),
+            ("kompoz_runtime", "androidx.compose.runtime (+ runtime-saveable, runtime-retain)"),
             ("kompoz_coroutines", "kotlinx.coroutines (Flow, Job, delay)"),
         ],
     ),
@@ -378,17 +378,17 @@ mod tests {
     use super::*;
 
     const FRAGMENTS: [&str; 3] = [
-        "kompoz-kotlin-index 1.1
+        "kompoz-kotlin-index 1.2
 crate\tkompoz_material3
 item\tButton\tButton\tFunction\tbutton\t\t\tNone\t()\tKOMPOZABLE|NAMED
 param\ton_click\tonClick\timpl Fn() + 'static\tnone\t\t0
 ",
-        "kompoz-kotlin-index 1.1
+        "kompoz-kotlin-index 1.2
 crate\tkompoz_foundation
 item\tpadding\tpadding\tMethod\tlayout::padding\tModifier\tPaddingModifiers\tValue\tModifier\t
 item\trememberScrollState\tremember_scroll_state\tFunction\tscroll\t\t\tNone\tScrollState\tKOMPOZABLE|NAMED|REACHABLE
 ",
-        "kompoz-kotlin-index 1.1
+        "kompoz-kotlin-index 1.2
 crate\tkompoz_graphics
 item\tRed\tRed\tConstant\tcolor\tColor\t\tNone\tColor\t
 ",

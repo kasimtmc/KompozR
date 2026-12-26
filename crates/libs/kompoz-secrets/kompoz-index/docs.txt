@@ -5,8 +5,10 @@ crate	kompoz_secrets
 doc		SecretStoreError	InvalidKey	A key or a service the store can't take: empty, or with a NUL in it (a service with a `/`).
 doc		SecretStoreError	Locked	The store is locked and wasn't unlocked (the system asked for no unlocking, or couldn't).
 doc	windows		MAX_SIZE	The largest secret Windows keeps.
+doc		MemorySecretBackend	new	An empty one, without a size limit, its default service `"test"`.
 doc		SecretStoreError	Platform	What the system said went wrong otherwise, in its words.
 doc	linux		SCHEMA	The schema KompozR's items carry (libsecret's `xdg:schema` attribute: how its tools and Seahorse group them).
+doc		SecretCancel	new	A token not cancelled.
 doc			SecretStore	The app's secrets (`SecretStore.new`), or another service's (another app of the same author's, a part of the app's kept apart).
 doc		SecretStoreError	TooLarge	The secret is larger than the platform keeps (Windows' Credential Manager: 2560 bytes).
 doc		SecretStoreError	Unavailable	There is no secret store here: the platform has none (the web), or its service isn't running (no Secret Service on the session bus), or the app isn't let at it (a Flatpak without the permission). Why, in words.
@@ -35,8 +37,6 @@ doc		SecretStoreError	is_unavailable	Whether there is no secret store to ask (`U
 doc		SecretStoreError	is_user_canceled	Whether the user said no (`UserCanceled`).
 doc		MemorySecretBackend	len	How many secrets it keeps, of every service.
 doc			max_size	The largest secret it keeps, if it has a limit.
-doc		MemorySecretBackend	new	An empty one, without a size limit, its default service `"test"`.
-doc		SecretCancel	new	A token not cancelled.
 doc		SecretStore	new	The app's secrets: its service the app's id (`dev.kompozr.showcase`).
 doc		SecretCancel	on_cancel	`f` run once it is cancelled (now, if it was), on the thread cancelling it.
 param	f	run once it is cancelled (now, if it was), on the thread cancelling it
@@ -53,7 +53,7 @@ doc		MemorySecretBackend	with_default_service	Its default service (the app's id 
 doc		MemorySecretBackend	with_max_size	Its largest secret (as Windows' 2560 bytes).
 doc		SecretStore	with_service	The secrets of `service` (an id of the app's own: another app's secrets aren't reached by its name on every platform: Android's are the app's files).
 doc	linux	SecretService	without_prompts	One that never asks the user: a locked collection is `Locked`, a missing default collection `Unavailable`.
-type		MemorySecretBackend	Secrets kept in the process's memory, lost as it ends: a test's backend (and what an app's tests set in place of the system's: `setSecretBackend(MemorySecretBackend.new())`).
+type		MemorySecretBackend	Secrets kept in the process's memory, lost as it ends: a test's backend (and what an app's tests set in place of the system's: `setSecretBackend(MemorySecretBackend())`).
 type		SecretBackend	A platform's secret store: blocking calls, made on `SecretStore`'s worker thread (never the UI thread), one at a time. `service` and `key` are checked before (not empty, no NUL); a value is no larger than `maxSize`.
 type		SecretCancel	Whether the coroutine waiting for an operation was cancelled (its future dropped before the answer came): what a backend that waits for the user (an unlock prompt) takes its prompt away on. Clones are the same token.
 type		SecretStore	One app's secrets in the system's secret store: its service (the app's id unless one is given) and the key of each secret. Any number of stores of the same service are the same secrets.

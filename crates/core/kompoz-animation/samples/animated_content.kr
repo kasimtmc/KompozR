@@ -18,9 +18,11 @@ fun AnimatedContentSample() {
             transitionSpec = {
                 // A bigger number slides in from below, a smaller one from above.
                 val transform = if (targetState > initialState) {
-                    (slideInVertically { height -> height } + fadeIn()) togetherWith (slideOutVertically { height -> -height } + fadeOut())
+                    slideInVertically { height -> height } + fadeIn() togetherWith
+                        slideOutVertically { height -> -height } + fadeOut()
                 } else {
-                    (slideInVertically { height -> -height } + fadeIn()) togetherWith (slideOutVertically { height -> height } + fadeOut())
+                    slideInVertically { height -> -height } + fadeIn() togetherWith
+                        slideOutVertically { height -> height } + fadeOut()
                 }
                 transform using SizeTransform(clip = false)
             },

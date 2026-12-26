@@ -134,7 +134,7 @@ pub fn SyncStatus(sent: i32, total: i32, slow: bool) {
 
 ## Text fields
 
-A text field shows a value and gives back what the user types. Kotlin's `OutlinedTextField(value, onValueChange)` is `StringOutlinedTextField` in Rust; `OutlinedTextField` and `TextField` take a `TextFieldState` (`rememberTextFieldState()`), as Compose's newer fields do.
+A text field keeps what the user types in a `TextFieldState` (`rememberTextFieldState()`), its text read as `state.text`. An `InputTransformation` filters what comes in (`InputTransformation.maxLength(20)` refuses an edit that would make the text longer), `lineLimits` says how many lines it has. The value-based `OutlinedTextField(value, onValueChange)` (`StringOutlinedTextField` in Rust) is deprecated, as in Compose's Material 3 1.6: use the state-based fields, as below.
 
 <!-- example: kr/text_input/field.kr -->
 ```kotlin
@@ -146,17 +146,17 @@ import dev.kompozr.runtime.*
 
 @Kompozable
 fun NameField() {
-    var name by remember { mutableStateOf("") }
+    val name = rememberTextFieldState()
     Column {
-        // The field shows `name`; what the user types comes back through onValueChange.
+        // The field keeps what the user types in `name`; an edit that would make it longer than 20 is refused.
         OutlinedTextField(
-            value = name,
-            onValueChange = { name = it.take(20) },
+            state = name,
             label = { Text("Name") },
-            singleLine = true,
+            inputTransformation = InputTransformation.maxLength(20),
+            lineLimits = TextFieldLineLimits.SingleLine,
         )
-        Text("${name.length} / 20")
-        if (name.isNotBlank()) Text("Hello, $name")
+        Text("${name.text.length} / 20")
+        if (name.text.isNotBlank()) Text("Hello, ${name.text}")
     }
 }
 ```
@@ -168,21 +168,20 @@ use std::rc::Rc;
 
 #[kompozable]
 pub fn NameField() {
-    let mut name = remember(mutable_state_of(String::new()));
+    let name = remember_text_field_state();
     Column(
         content = {
-            // The field shows `name`; what the user types comes back through on_value_change, as `it`. (Kotlin's
-            // OutlinedTextField(value, onValueChange) is StringOutlinedTextField: OutlinedTextField takes a
-            // TextFieldState.)
-            StringOutlinedTextField(
-                name,
-                { name = it.chars().take(20).collect() },
-                label = Some(Rc::new(kompozable_lambda!(|| Text("Name")))),
-                single_line = true,
+            // The field keeps what the user types in `name`; an edit that would make it longer than 20 is refused.
+            OutlinedTextField(
+                name.clone(),
+                label = Some(Rc::new(|_: &dyn TextFieldLabelScope| Text("Name"))),
+                input_transformation = Some(InputTransformation.max_length(20)),
+                line_limits = TextFieldLineLimits::SingleLine,
             );
-            Text(format!("{} / 20", name.chars().count()));
-            if !name.trim().is_empty() {
-                Text(format!("Hello, {name}"));
+            let text = name.text();
+            Text(format!("{} / 20", text.chars().count()));
+            if !text.trim().is_empty() {
+                Text(format!("Hello, {text}"));
             }
         },
     );

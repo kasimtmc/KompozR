@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_coroutines's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_coroutines
@@ -7,10 +7,16 @@ item	BUFFERED	BUFFERED	Constant	channel	Channel		None	usize
 item	Channel	Channel	Function	channel			None	Channel<T>	TURBOFISH
 param	capacity	capacity	usize	kotlin	Channel.RENDEZVOUS	0
 param	on_buffer_overflow	onBufferOverflow	BufferOverflow	kotlin	BufferOverflow.SUSPEND	0
+item	CoroutineContext	new	Function	context	CoroutineContext		None	CoroutineContext	
+item	CoroutineScope	new	Function	executor	CoroutineScope		None	CoroutineScope	
+param	dispatcher	dispatcher	&Dispatcher	none		0
 item	DEFAULT	DEFAULT	Variant	executor	CoroutineStart		None	CoroutineStart	
 item	DROP_LATEST	DropLatest	Variant	channel	BufferOverflow		None	BufferOverflow	
 item	DROP_OLDEST	DropOldest	Variant	channel	BufferOverflow		None	BufferOverflow	
 item	Default	Default	Constant	background	Dispatchers		None	BackgroundDispatcher	
+item	DispatchGate	new	Function	context	DispatchGate		None	DispatchGate	
+param	may_run	mayRun	impl Fn(&std::task::Waker) -> bool + 'static	none		0	Fn	1	&std::task::Waker	bool		0	0
+item	Dispatcher	new	Function	executor	Dispatcher		None	Dispatcher	
 item	Eagerly	Eagerly	Variant	hot	SharingStarted		None	SharingStarted	
 item	IO	IO	Constant	background	Dispatchers		None	BackgroundDispatcher	
 item	LAZY	LAZY	Variant	executor	CoroutineStart		None	CoroutineStart	
@@ -33,11 +39,11 @@ item	UNDISPATCHED	UNDISPATCHED	Variant	executor	CoroutineStart		None	CoroutineSt
 item	UNLIMITED	UNLIMITED	Constant	channel	Channel		None	usize	
 item	Unconfined	Unconfined	Constant	background	Dispatchers		None	MainDispatcher	
 item	WhileSubscribed	WhileSubscribed	Function	hot	SharingStarted		None	SharingStarted	
-param	stop_timeout	stopTimeout	Duration	kotlin	Duration.ZERO	0
-param	replay_expiration	replayExpiration	Duration	kotlin	Duration.INFINITE	0
+param	stop_timeout	stopTimeout	std::time::Duration	kotlin	Duration.ZERO	0
+param	replay_expiration	replayExpiration	std::time::Duration	kotlin	Duration.INFINITE	0
 item	WhileSubscribed	WhileSubscribed	Variant	hot	SharingStarted		None	SharingStarted	
-param	stop_timeout	stopTimeout	Duration	none		0
-param	replay_expiration	replayExpiration	Duration	none		0
+param	stop_timeout	stopTimeout	std::time::Duration	none		0
+param	replay_expiration	replayExpiration	std::time::Duration	none		0
 item	WhileSubscribed	WhileSubscribed_millis	Function	hot	SharingStarted		None	SharingStarted	
 param	stop_timeout_millis	stopTimeoutMillis	i64	kotlin	0	0
 param	replay_expiration_millis	replayExpirationMillis	i64	kotlin	Long.MAX_VALUE	0
@@ -98,11 +104,11 @@ item	currentCoroutineContext	current_coroutine_context	Function	context			None	C
 item	currentEffectCoroutineContext	current_effect_coroutine_context	Function	compose			None	CoroutineContext	
 item	currentJob	current_job	Function	executor			None	Job	
 item	debounce	debounce	Method	flow	Flow		Ref	Flow<T>	
-param	timeout	timeout	Duration	none		0
+param	timeout	timeout	std::time::Duration	none		0
 item	debounce	debounce_millis	Method	flow	Flow		Ref	Flow<T>	
 param	timeout_millis	timeoutMillis	i64	none		0
 item	debounce	debounce	Method	hot		AsFlow	Ref	Flow<T>	
-param	timeout	timeout	Duration	none		0
+param	timeout	timeout	std::time::Duration	none		0
 item	debounce	debounce_millis	Method	hot		AsFlow	Ref	Flow<T>	
 param	timeout_millis	timeoutMillis	i64	none		0
 item	delay	delay	Function	time			None	Delay	SUSPEND
@@ -180,12 +186,6 @@ item	nanos	nanos	Method	time		DelayTime	Value	i64
 item	new	new	Function	channel	Channel		None	Self	
 param	capacity	capacity	usize	none		0
 param	overflow	overflow	BufferOverflow	none		0
-item	new	new	Function	context	CoroutineContext		None	CoroutineContext	
-item	new	new	Function	context	DispatchGate		None	DispatchGate	
-param	may_run	mayRun	impl Fn(&std::task::Waker) -> bool + 'static	none		0	Fn	1	&std::task::Waker	bool		0	0
-item	new	new	Function	executor	CoroutineScope		None	CoroutineScope	
-param	dispatcher	dispatcher	&Dispatcher	none		0
-item	new	new	Function	executor	Dispatcher		None	Dispatcher	
 item	new	new	Function	sync	Mutex		None	Mutex	REACHABLE
 param	locked	locked	bool	none		0
 item	newSupervisor	new_supervisor	Function	executor	CoroutineScope		None	CoroutineScope	
@@ -318,10 +318,10 @@ item	withLock	with_lock	Method	sync	Mutex		Ref	impl Future<Output = T> + 'static
 param	owner	owner	Option<MutexOwner>	kotlin	null	0
 param	action	action	F	none		0	FnOnce	0	T		1	0
 item	withTimeout	with_timeout	Function	scope			None	Result<T, TimeoutCancellation>	SUSPEND
-param	limit	limit	Duration	none		0
+param	limit	limit	std::time::Duration	none		0
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	withTimeoutOrNull	with_timeout_or_null	Function	scope			None	Option<T>	SUSPEND
-param	limit	limit	Duration	none		0
+param	limit	limit	std::time::Duration	none		0
 param	block	block	impl FnOnce(CoroutineScope) -> Fut	none		0	FnOnce	1	CoroutineScope	T	CoroutineScope	1	0
 item	yield	yield	Function	executor			None	()	SUSPEND
 deref	Duration	DelayTime

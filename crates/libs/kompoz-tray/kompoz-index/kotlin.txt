@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_tray's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_tray
@@ -8,6 +8,10 @@ param	at	at	Option<IntOffset>	none		0
 item	MenuItem	MenuItem	Variant		TrayEvent		None	TrayEvent	REACHABLE
 param	tray	tray	u64	none		0
 param	path	path	Vec<usize>	none		0
+item	StatusNotifier	new	Function	linux	StatusNotifier		None	StatusNotifier	REACHABLE
+param	app	app	&str	none		0
+param	address	address	Option<String>	none		0
+param	on_event	onEvent	Arc<dyn Fn(TrayEvent) + Send + Sync>	none		0	Fn	1	TrayEvent	()		0	0
 item	TRAY_SIZES	TRAY_SIZES	Value				None	[i32; 6]	REACHABLE
 item	Tray	Tray	Function				None	()	INLINE|KOMPOZABLE|NAMED|REACHABLE
 param	icon	icon	Rc<dyn Painter>	none		0
@@ -29,15 +33,14 @@ item	handle	handle	Method		TrayRequest		Ref	()	REACHABLE
 param	event	event	&TrayEvent	none		0
 item	icon	icon	Method		TrayRequest		Ref	Rc<dyn Painter>	REACHABLE
 item	iconShown	icon_shown	Method		TrayRequest		Ref	TrayIcon	REACHABLE
+field	id	id		TrayIcon	u64
 item	id	id	Method		TrayRequest		Ref	u64	REACHABLE
+field	images	images		TrayIcon	Vec<TrayImage>
 item	intoAction	into_action	Method			TrayAction	Value	Rc<dyn Fn(Option<IntOffset>)>	REACHABLE
 item	isTraySupported	is_tray_supported	Function				None	bool	REACHABLE
+field	menu	menu		TrayIcon	Vec<TrayMenuItem>
 item	menu	menu	Method		TrayRequest		Ref	Vec<MenuItem>	REACHABLE
 item	new	new	Function		TrayState		None	TrayState	REACHABLE
-item	new	new	Function	linux	StatusNotifier		None	StatusNotifier	REACHABLE
-param	app	app	&str	none		0
-param	address	address	Option<String>	none		0
-param	on_event	onEvent	Arc<dyn Fn(TrayEvent) + Send + Sync>	none		0	Fn	1	TrayEvent	()		0	0
 item	notifications	notifications	Method		RecordingTray		Ref	Vec<(u64, Notification)>	REACHABLE
 item	notify	notify	Method			TrayBackend	Ref	()	REACHABLE
 param	tray	tray	&TrayIcon	none		0
@@ -50,6 +53,7 @@ item	sendNotification	send_notification	Method		TrayState		Ref	()	REACHABLE
 param	notification	notification	Notification	none		0
 item	setTrayBackend	set_tray_backend	Function				None	()	REACHABLE
 param	backend	backend	Option<Rc<dyn TrayBackend>>	none		0
+field	singleClick	single_click		TrayIcon	bool
 item	supported	supported	Method			TrayBackend	Ref	bool	REACHABLE
 item	sync	sync	Method			TrayBackend	Ref	()	REACHABLE
 param	trays	trays	&[TrayIcon]	none		0
@@ -57,6 +61,7 @@ item	sync	sync	Method	linux	StatusNotifier		Ref	()	REACHABLE
 param	trays	trays	&[TrayIcon]	none		0
 item	takeNotifications	take_notifications	Method		TrayRequest		Ref	Vec<Notification>	REACHABLE
 item	takeNotifications	take_notifications	Method		TrayState		Ref	Vec<Notification>	REACHABLE
+field	tooltip	tooltip		TrayIcon	String
 item	tooltip	tooltip	Method		TrayRequest		Ref	Option<String>	REACHABLE
 item	tray	tray	Method		TrayEvent		Ref	u64	REACHABLE
 item	trayBackend	tray_backend	Function				None	Option<Rc<dyn TrayBackend>>	REACHABLE

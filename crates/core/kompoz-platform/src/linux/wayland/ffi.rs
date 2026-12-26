@@ -22,9 +22,9 @@
 
 #![allow(unsafe_code)]
 
-use super::generated::{WL_DISPLAY_INTERFACE, WlBuffer, WlDisplay, WlShm};
+use super::generated::{WL_DISPLAY_INTERFACE, WL_SURFACE_INTERFACE, WlBuffer, WlDisplay, WlShm, WlSurface};
 use crate::linux::sys::Library;
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::VecDeque;
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::fmt;
@@ -33,7 +33,7 @@ use std::marker::PhantomData;
 use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
 use std::ptr::{self, NonNull};
 use std::rc::{Rc, Weak};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 type Ptr = *mut c_void;
 
@@ -250,6 +250,7 @@ const MARSHAL_FLAG_DESTROY: u32 = 1;
 /// libwayland-client's functions, looked up once.
 struct Lib {
     display_connect: unsafe extern "C" fn(*const c_char) -> Ptr,
+    display_connect_to_fd: unsafe extern "C" fn(c_int) -> Ptr,
     display_disconnect: unsafe extern "C" fn(Ptr),
     display_get_fd: unsafe extern "C" fn(Ptr) -> c_int,
     display_dispatch_pending: unsafe extern "C" fn(Ptr) -> c_int,
@@ -289,6 +290,7 @@ impl Lib {
         unsafe {
             Ok(Lib {
                 display_connect: function(l, c"wl_display_connect")?,
+                display_connect_to_fd: function(l, c"wl_display_connect_to_fd")?,
                 display_disconnect: function(l, c"wl_display_disconnect")?,
                 display_get_fd: function(l, c"wl_display_get_fd")?,
                 display_dispatch_pending: function(l, c"wl_display_dispatch_pending")?,
@@ -750,15 +752,118 @@ unsafe extern "C" fn dispatch(
 
 // ---- The connection -------------------------------------------------------------------------------------------------
 
+/// The name of the `wl_interface` at `interface`, read only where the table and its name are in a library (or the
+/// program) loaded now: a protocol error names the object's interface, which may be another library's — the Vulkan
+/// driver's WSI's `wp_linux_drm_syncobj_surface_v1` —, and the driver is unloaded with the GPU device (its tables
+/// gone: reading them would fault). None: not readable so (null; not in a loaded object's memory: a table made at
+/// run time, or a library's unloaded since).
+fn interface_name(interface: *const c_void) -> Option<String> {
+    fn loaded(p: *const c_void) -> bool {
+        let mut info = std::mem::MaybeUninit::<libc::Dl_info>::uninit();
+        // SAFETY: dladdr only looks the address up among the loaded objects' mappings (nothing there is read).
+        !p.is_null() && unsafe { libc::dladdr(p, info.as_mut_ptr()) } != 0
+    }
+    if !loaded(interface) {
+        return None;
+    }
+    // SAFETY: in a loaded object's memory (checked above): a `wl_interface`, whose first field is its name.
+    let name = unsafe { *interface.cast::<*const c_char>() };
+    if !loaded(name.cast()) {
+        return None;
+    }
+    // SAFETY: the name, a C string in a loaded object's memory (checked above).
+    Some(unsafe { CStr::from_ptr(name) }.to_string_lossy().into_owned())
+}
+
+/// A window surface's commits made on another thread — the one presenting its frames
+/// ([`PresentThread`](crate::app::PresentThread)), where the driver's WSI commits the frames with their explicit sync
+/// points, so that a commit of ours never lands in the middle of one of its presents —, each flushed. Sound while the
+/// surface lives: its [`CommitGate`] is closed as the surface goes, and the connection's lock as the display is
+/// disconnected, after which a commit is nothing.
+#[derive(Clone)]
+pub struct RemoteCommit {
+    connected: Arc<Mutex<bool>>,
+    target: Arc<Mutex<Option<CommitTarget>>>,
+}
+
+struct CommitTarget {
+    lib: &'static Lib,
+    display: Ptr,
+    surface: Ptr,
+    opcode: u32,
+    version: u32,
+}
+
+// SAFETY: libwayland's display and proxies may be used from any thread (its display's lock); the pointers are used
+// only under the gate's lock, while the surface lives (the gate closed before it goes), and the connection's, while
+// the display is connected.
+unsafe impl Send for CommitTarget {}
+
+impl RemoteCommit {
+    /// The surface committed and the display flushed (nothing once the surface or the connection is gone).
+    pub fn commit(&self) {
+        let connected = self.connected.lock().unwrap_or_else(PoisonError::into_inner);
+        let target = self.target.lock().unwrap_or_else(PoisonError::into_inner);
+        let (true, Some(t)) = (*connected, target.as_ref()) else { return };
+        // SAFETY: a live proxy (the gate open) of a live display (connected), held so by the locks; wl_surface.commit
+        // has no arguments.
+        unsafe {
+            (t.lib.proxy_marshal_array_flags)(t.surface, t.opcode, ptr::null(), t.version, 0, ptr::null_mut());
+            (t.lib.display_flush)(t.display);
+        }
+    }
+}
+
+/// What lets a window's surface be committed from another thread ([`RemoteCommit`]) while it lives: kept with the
+/// surface, gone before it (a commit after that is nothing).
+pub struct CommitGate {
+    connected: Arc<Mutex<bool>>,
+    target: Arc<Mutex<Option<CommitTarget>>>,
+}
+
+impl CommitGate {
+    pub fn new(connection: &Connection, surface: &WlSurface) -> CommitGate {
+        let opcode = WL_SURFACE_INTERFACE.requests().iter().position(|m| m.name() == c"commit");
+        let raw = surface.proxy().as_ptr();
+        let target = opcode.filter(|_| !raw.is_null()).map(|opcode| CommitTarget {
+            lib: connection.0.lib,
+            display: connection.0.display,
+            surface: raw,
+            opcode: opcode as u32,
+            version: surface.version(),
+        });
+        CommitGate { connected: connection.0.connected.clone(), target: Arc::new(Mutex::new(target)) }
+    }
+
+    pub fn remote(&self) -> RemoteCommit {
+        RemoteCommit { connected: self.connected.clone(), target: self.target.clone() }
+    }
+}
+
+impl Drop for CommitGate {
+    fn drop(&mut self) {
+        // (A commit being sent finishes first; none after.)
+        *self.target.lock().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+}
+
 struct Inner {
     lib: &'static Lib,
     display: Ptr,
     queue: RefCell<VecDeque<RawEvent>>,
     this: Weak<Inner>,
+    /// What broke the connection, as it was first seen: told from then on without asking libwayland again (the
+    /// interface its protocol error names may be another library's — the Vulkan driver's —, unloaded since).
+    broken: OnceCell<String>,
+    /// The display still connected, for the requests sent from another thread ([`RemoteCommit`]): false as it is
+    /// disconnected, set under the lock those requests are sent under.
+    connected: Arc<Mutex<bool>>,
 }
 
 impl Drop for Inner {
     fn drop(&mut self) {
+        // (Other threads' requests done first, none after.)
+        *self.connected.lock().unwrap_or_else(PoisonError::into_inner) = false;
         // (Objects queued go first; their proxies, of a connection going, are left to libwayland.)
         self.queue.get_mut().clear();
         // SAFETY: the display connected by `Connection::connect`, disconnected once; every object of it holds it
@@ -782,7 +887,30 @@ impl Connection {
         if display.is_null() {
             return Err(format!("can't connect to the Wayland display ({})", io::Error::last_os_error()));
         }
-        Ok(Connection(Rc::new_cyclic(|this| Inner { lib, display, queue: RefCell::default(), this: this.clone() })))
+        Ok(Connection::adopt(lib, display))
+    }
+
+    /// The compositor at the other end of `fd`, a connected socket (taken: closed with the connection).
+    pub fn connect_to_fd(fd: OwnedFd) -> Result<Connection, String> {
+        let lib = lib()?;
+        // SAFETY: a connected socket, whose ownership goes to libwayland (closed by `wl_display_disconnect`, or by
+        // the failed connect itself).
+        let display = unsafe { (lib.display_connect_to_fd)(std::os::fd::IntoRawFd::into_raw_fd(fd)) };
+        if display.is_null() {
+            return Err(format!("can't connect to the Wayland display ({})", io::Error::last_os_error()));
+        }
+        Ok(Connection::adopt(lib, display))
+    }
+
+    fn adopt(lib: &'static Lib, display: Ptr) -> Connection {
+        Connection(Rc::new_cyclic(|this| Inner {
+            lib,
+            display,
+            queue: RefCell::default(),
+            this: this.clone(),
+            broken: OnceCell::new(),
+            connected: Arc::new(Mutex::new(true)),
+        }))
     }
 
     /// The display's object (borrowed: libwayland's).
@@ -867,27 +995,27 @@ impl Connection {
     }
 
     /// What broke the connection (a protocol error: the object and interface it was on; or the error number), if it
-    /// is broken.
+    /// is broken. Asked of libwayland until it is; then kept, and told as it was first seen.
     pub fn protocol_error(&self) -> Option<String> {
+        if let Some(why) = self.0.broken.get() {
+            return Some(why.clone());
+        }
         // SAFETY: a live display.
         let e = unsafe { (self.0.lib.display_get_error)(self.0.display) };
         if e == 0 {
             return None;
         }
-        if e != libc::EPROTO {
-            return Some(io::Error::from_raw_os_error(e).to_string());
-        }
-        let mut interface: *const c_void = ptr::null();
-        let mut id = 0u32;
-        // SAFETY: a live display in error; both outputs are written.
-        let code = unsafe { (self.0.lib.display_get_protocol_error)(self.0.display, &mut interface, &mut id) };
-        let name = if interface.is_null() {
-            "?".to_string()
+        let why = if e != libc::EPROTO {
+            io::Error::from_raw_os_error(e).to_string()
         } else {
-            // SAFETY: a `wl_interface` (ours or libwayland's), whose first field is its name, a C string.
-            unsafe { CStr::from_ptr(*interface.cast::<*const c_char>()) }.to_string_lossy().into_owned()
+            let mut interface: *const c_void = ptr::null();
+            let mut id = 0u32;
+            // SAFETY: a live display in error; both outputs are written.
+            let code = unsafe { (self.0.lib.display_get_protocol_error)(self.0.display, &mut interface, &mut id) };
+            let name = interface_name(interface).unwrap_or_else(|| "?".to_string());
+            format!("Wayland protocol error {code} on {name}@{id}")
         };
-        Some(format!("Wayland protocol error {code} on {name}@{id}"))
+        Some(self.0.broken.get_or_init(|| why).clone())
     }
 
     /// The object of another library's `raw` proxy of `T`'s interface, borrowed.
@@ -1252,5 +1380,104 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The messages a fake compositor read off its end of the socket: (object id, opcode) each.
+    fn requests_read(server: &mut std::os::unix::net::UnixStream) -> Vec<(u32, u16)> {
+        use std::io::Read;
+        server.set_nonblocking(true).unwrap();
+        let mut bytes = Vec::new();
+        let mut chunk = [0u8; 4096];
+        while let Ok(n) = server.read(&mut chunk) {
+            if n == 0 {
+                break;
+            }
+            bytes.extend_from_slice(&chunk[..n]);
+        }
+        let word = |at: usize| u32::from_ne_bytes(bytes[at..at + 4].try_into().unwrap());
+        let mut read = Vec::new();
+        let mut at = 0;
+        while at + 8 <= bytes.len() {
+            let (id, second) = (word(at), word(at + 4));
+            read.push((id, (second & 0xffff) as u16));
+            at += (second >> 16) as usize;
+        }
+        read
+    }
+
+    /// An event as the compositor sends it: `wl_display.error` on `object`, with `code` and `message`.
+    fn display_error(object: u32, code: u32, message: &str) -> Vec<u8> {
+        let mut text = message.as_bytes().to_vec();
+        text.push(0);
+        let length = text.len() as u32;
+        text.resize(text.len().next_multiple_of(4), 0);
+        let size = 8 + 4 + 4 + 4 + text.len();
+        let mut e = Vec::new();
+        for word in [1, (size as u32) << 16, object, code, length] {
+            e.extend_from_slice(&u32::to_ne_bytes(word));
+        }
+        e.extend_from_slice(&text);
+        e
+    }
+
+    /// (stage 20) A window surface committed from another thread (where its frames are presented): the commit goes
+    /// out on the wire from there; once its gate is closed (the surface going) a commit is nothing. Then the
+    /// compositor breaks the connection with a protocol error on the surface (the downstream app's
+    /// `wp_linux_drm_syncobj_surface_v1` error 5): the error is told — the object's interface named, read where it
+    /// is a loaded library's —, kept and told again as it was, and what comes after (a flush, commits, objects
+    /// dropped, the connection let go) is quiet, no fault.
+    #[test]
+    fn commits_from_another_thread_and_a_broken_connection() {
+        if lib().is_err() {
+            return; // (no libwayland-client here)
+        }
+        let (client, mut server) = std::os::unix::net::UnixStream::pair().unwrap();
+        let connection = Connection::connect_to_fd(OwnedFd::from(client)).unwrap();
+        let registry = connection.display().get_registry().unwrap();
+        let compositor = registry.bind::<WlCompositor>(1, 4).unwrap();
+        let surface = compositor.create_surface().unwrap();
+        connection.flush().unwrap();
+        assert_eq!(requests_read(&mut server), [(1, 1), (2, 0), (3, 0)]);
+        let gate = CommitGate::new(&connection, &surface);
+        let remote = gate.remote();
+        let sent = remote.clone();
+        std::thread::spawn(move || sent.commit()).join().unwrap();
+        // (wl_surface.commit is request 6 of the surface, object 4)
+        assert_eq!(requests_read(&mut server), [(4, 6)]);
+        drop(gate);
+        std::thread::spawn(move || remote.commit()).join().unwrap();
+        assert_eq!(requests_read(&mut server), []);
+        // The compositor's protocol error.
+        let gate = CommitGate::new(&connection, &surface);
+        assert_eq!(connection.protocol_error(), None);
+        use std::io::Write;
+        server.write_all(&display_error(4, 5, "explicit sync is used, but no release point is set")).unwrap();
+        assert!(connection.roundtrip().is_err());
+        let why = connection.protocol_error();
+        assert_eq!(why.as_deref(), Some("Wayland protocol error 5 on wl_surface@4"));
+        assert_eq!(connection.protocol_error(), why);
+        let flushed = connection.flush().expect_err("a broken connection's flush");
+        assert_eq!(flushed.to_string(), "Wayland protocol error 5 on wl_surface@4");
+        surface.commit();
+        let remote = gate.remote();
+        std::thread::spawn(move || remote.commit()).join().unwrap();
+        assert!(connection.dispatch_pending().is_err());
+        let remote = gate.remote();
+        drop((surface, compositor, registry, gate, connection));
+        // (the display disconnected: a commit left over is nothing)
+        std::thread::spawn(move || remote.commit()).join().unwrap();
+    }
+
+    /// (stage 20) An interface's name read only where its table and the name are in a loaded object's memory: ours
+    /// and libwayland's, not a table elsewhere (made at run time, or a library's unloaded since — the Vulkan
+    /// driver's, after the GPU device went).
+    #[test]
+    fn interface_names_are_read_only_from_loaded_objects() {
+        let ours: *const c_void = ptr::from_ref(&WL_SURFACE_INTERFACE).cast();
+        assert_eq!(interface_name(ours).as_deref(), Some("wl_surface"));
+        assert_eq!(interface_name(ptr::null()), None);
+        let name = Box::new(*b"gone\0");
+        let table: Box<[*const u8; 4]> = Box::new([name.as_ptr(), ptr::null(), ptr::null(), ptr::null()]);
+        assert_eq!(interface_name(table.as_ptr().cast()), None);
     }
 }

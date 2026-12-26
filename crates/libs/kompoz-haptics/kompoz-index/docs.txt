@@ -5,12 +5,14 @@ crate	kompoz_haptics
 doc		HapticPrimitive	ALL	All of them, in Android's order (its number for each: the place here, from 1).
 doc	android	Effect	Envelope	Its points: the intensity, the sharpness, and how long it takes to them in milliseconds.
 doc		HapticEffect	Error	A task failed.
+doc	linux	FeedbackdHaptics	new	Those of the bus at `address`, asked as `appId`.
 doc			HAPTIC_MAX_CONTINUOUS_MILLIS	The longest continuous event, in milliseconds (Core Haptics').
 doc			HAPTIC_TRANSIENT_MILLIS	How long a transient event counts in its pattern's length, in milliseconds: no platform's pulse is longer.
 doc			HapticContinuous	A vibration of `durationMillis`, at most 30 seconds (Core Haptics' hapticContinuous).
 doc			HapticCurvePoint	A `HapticCurvePoint` of its values.
 doc			HapticParameterCurve	A `HapticParameterCurve` of its values.
 doc			HapticPattern	A pattern of `events`, as `HapticPattern.checked` makes it; throws an IllegalArgumentException (panics) saying what is wrong with them.
+doc		HapticStretch	new	All of `pattern`, once, as it is.
 doc			HapticTransient	A tap (Core Haptics' hapticTransient).
 doc		HapticEffect	ImpactHeavy	Large, heavy things met.
 doc		HapticEffect	ImpactLight	Small, light things met.
@@ -33,6 +35,7 @@ doc	android	Vibrator	decode	KompozHaptics's numbers: whether there is one, its a
 doc		HapticEvent	duration_millis	How long it vibrates; 0: a tap.
 doc		HapticPattern	duration_millis	How long it lasts, in milliseconds.
 doc		HapticPattern	events	Its events, in their times' order.
+doc		HapticStretch	from_millis	Where in the pattern it starts, in milliseconds.
 doc	linux		haptics	The session's.
 doc	macos		haptics	The trackpad's.
 doc			haptics_backend	The haptics of this thread: a test's, else the platform's.
@@ -42,17 +45,22 @@ doc		HapticCapabilities	has_sharpness_control	A vibration's sharpness is the har
 doc		HapticCapabilities	has_vibrator	There is a vibrator, which plays patterns.
 doc		HapticEvent	intensity	How strong it is, 0 to 1.
 doc		HapticPlayer	intensity	What the events' intensity is multiplied by (1 at first).
+doc		HapticStretch	intensity	What the events' intensity is multiplied by, 0 to 1.
+doc		HapticStretch	is_changed	Whether the player was changed as it played (a vibration already felt goes on).
+doc		HapticStretch	is_looping	Whether the pattern starts again at its end.
 doc		HapticCapabilities	is_permission_missing	The app's Android manifest doesn't declare `android.permission.VIBRATE`: the rest says there is nothing.
+doc	android	Vibrator	is_permission_missing	The app's manifest doesn't declare `android.permission.VIBRATE`.
 doc		HapticPlayer	is_playing	Whether it plays (a state: what reads it composes again as it changes).
 doc		HapticEvent	is_transient	Whether it is a tap.
-doc		HapticStretch	new	All of `pattern`, once, as it is.
-doc	linux	FeedbackdHaptics	new	Those of the bus at `address`, asked as `appId`.
+doc	shared	Rendered	length	Until the pattern's end.
 doc			not_played	Something was to be played that `capabilities` say can't be: logs why, if the app can do something about it.
 doc		HapticEffect	pattern	What it is made of where the platform has nothing of its own for it, `intensity` (0 to 1) times as strong.
 doc			perform	Performs `effect`, `intensity` (above 0, to 1) times as strong where it can; whether the system was asked to.
 doc		HapticEngine	perform	Performs `effect`, at once, `intensity` (0 to 1) times as strong where the platform can; whether the system was asked to. It stops the player that plays.
 doc		HapticEngine	perform_with	Kotlin's `perform(effect, intensity)`, in plain Rust.
+doc	shared	Rendered	pieces	In their order, apart from each other.
 doc		HapticEngine	play	Plays `pattern` once, now: its player, already started.
+doc		PreparedHaptic	play	Starts it in place of what is felt (nothing left to feel: stops that); whether the system took it.
 doc	android		predefined	Android's predefined effect for `effect` (`VibrationEffect.EFFECT_*`), for a vibrator with neither the primitives nor amplitude control; none: it has no like, the pattern's own pulses are played.
 doc			prepare	`stretch` made ready (asked only where there is a vibrator).
 param	stretch	made ready (asked only where there is a vibrator)
@@ -60,6 +68,7 @@ doc		HapticEngine	prepare	A player of `pattern`, made ready: `start` has only to
 param	isLooping	: the pattern starts again at its end (its `durationMillis`) until the player is stopped
 doc		HapticEngine	prepare_with	Kotlin's `prepare(pattern, isLooping)`, in plain Rust.
 doc		HapticCapabilities	primitives	The primitives it has (Android 11 and later).
+doc	android	Vibrator	primitives	How long each primitive takes, in milliseconds, in `HapticPrimitive.ALL`'s order; none: it hasn't it.
 doc	shared	Tap	pulse_millis	How long a pulse stands for it: a dull tap 30 ms, a crisp one 10.
 doc			remember_haptic_player	A player of `pattern`, made ready as it is composed and stopped as it leaves the composition (or as `pattern` or `isLooping` change, which make another).
 sample	RememberHapticPlayerSample	val heartbeat = remember {\n    HapticPattern(\n        listOf(HapticTransient(), HapticTransient(timeMillis = 150, intensity = 0.6f, sharpness = 0.2f)),\n        durationMillis = 900,\n    )\n}\nval player = rememberHapticPlayer(heartbeat, isLooping = true)\nval intensity = rememberSliderState(value = 1f)\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    Button(onClick = { if (player.isPlaying()) player.stop() else player.start() }) {\n        Text(if (player.isPlaying()) "Stop the heartbeat" else "Start the heartbeat")\n    }\n    Text("Intensity")\n    Slider(state = intensity, onValueChange = {\n        intensity.value = it\n        player.intensity = it\n    })\n}
@@ -70,16 +79,19 @@ doc		HapticPlayer	set_intensity	Multiplies the events' intensity by `value`, 0 t
 doc		HapticPlayer	set_sharpness	Adds `value`, -1 to 1, to the events' sharpness (Core Haptics' hapticSharpnessControl): as it plays too, for what the platform can still sharpen then.
 doc		HapticEvent	sharpness	How crisp it is, from a dull thump (0) to a precise click (1).
 doc		HapticPlayer	sharpness	What is added to the events' sharpness (0 at first).
+doc		HapticStretch	sharpness	What is added to the events' sharpness, -1 to 1.
 doc		HapticPlayer	start	Plays the pattern from its start, now; what was playing stops. False where there is no vibrator (or, on Android, no `VIBRATE` permission), or the system refused.
 doc	shared		steps	The stretch as steps of an amplitude (how long in milliseconds, 0 to 255) to the pattern's end: a tap a pulse, a changing intensity a step every `STEP_MILLIS`. (A vibration's sharpness isn't in it.)
 doc		HapticPlayer	stop	Stops it, at once.
 doc		HapticCapabilities	supports	Whether it has `primitive`.
 doc	shared		switched	The stretch for a motor that is only on or off: when it goes on and off (milliseconds from the stretch's start, in order, apart). An intensity is the share of each `CYCLE_MILLIS` it is on, a tap's the share of its pulse.
+doc	shared	Rendered	taps	In their order, one at a time.
 doc		HapticCurvePoint	time_millis	From the curve's start.
 doc		HapticEvent	time_millis	When it starts, from the pattern's start.
 doc		HapticParameterCurve	time_millis	When it starts, from the pattern's start.
 doc	shared		trackpad_feedback	macOS's NSHapticFeedbackPattern for an effect: 0 generic, 1 alignment (the lightest), 2 a level change.
 doc	android		translate	The effect for `stretch` on `vibrator`, and where in the pattern it ends (none: it loops by itself).
+doc		PreparedHaptic	until_millis	Where in the pattern it ends (the pattern's duration: at the round's end); none: it loops by itself until it is cancelled.
 doc	web::sys		vibrate_pattern	Vibrates on, off, on, … for these milliseconds, in place of what vibrates (none: that stops); whether the browser took it (it doesn't before the user touched the page).
 doc	linux		vibration	`stretch` as feedbackd takes it (empty: nothing to feel), and where in the pattern it ends.
 param	stretch	as feedbackd takes it (empty: nothing to feel), and where in the pattern it ends

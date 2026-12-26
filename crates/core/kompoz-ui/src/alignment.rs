@@ -2,6 +2,7 @@
 //! start or top) to 1 (the end or bottom), mirrored right to left (or not, the absolute ones).
 
 use kompoz_graphics::{IntOffset, IntSize, LayoutDirection};
+use kompoz_runtime::kt::KtToString;
 use std::fmt;
 use std::ops::Add;
 use std::rc::Rc;
@@ -65,12 +66,48 @@ impl PartialEq for Alignment {
     }
 }
 
-impl fmt::Debug for Alignment {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+/// Writes `Name(bias=…)`, the bias as Kotlin writes a `Float` (`-1.0`): the `toString()` of Compose's data classes
+/// `BiasAlignment.Horizontal`, `BiasAlignment.Vertical` and `BiasAbsoluteAlignment.Horizontal`.
+fn write_bias(out: &mut String, name: &str, bias: f32) {
+    out.push_str(name);
+    out.push_str("(bias=");
+    bias.kt_write(out);
+    out.push(')');
+}
+
+/// Writes `Name(horizontalBias=…, verticalBias=…)`: the `toString()` of Compose's data classes `BiasAlignment` and
+/// `BiasAbsoluteAlignment`.
+fn write_biases(out: &mut String, name: &str, horizontal: f32, vertical: f32) {
+    out.push_str(name);
+    out.push_str("(horizontalBias=");
+    horizontal.kt_write(out);
+    out.push_str(", verticalBias=");
+    vertical.kt_write(out);
+    out.push(')');
+}
+
+/// Implements `Debug` as the type's Kotlin `toString()`, Compose's text.
+macro_rules! debug_as_kotlin {
+    ($($t:ty),*) => {$(
+        impl fmt::Debug for $t {
+            fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str(&self.kt_to_string())
+            }
+        }
+    )*};
+}
+
+debug_as_kotlin!(Alignment, HorizontalAlignment, VerticalAlignment, BiasAlignment, BiasAbsoluteAlignment);
+
+/// Compose's text: a bias alignment's data class `toString()` (`BiasAlignment(horizontalBias=-1.0,
+/// verticalBias=-1.0)`); an alignment a function works out has no text of its own in Compose (a lambda's or a
+/// private class's identity), here `Alignment(custom)`.
+impl KtToString for Alignment {
+    fn kt_write(&self, out: &mut String) {
         match self {
-            Alignment::Bias(b) => write!(f, "{b:?}"),
-            Alignment::Absolute(b) => write!(f, "{b:?}"),
-            Alignment::Custom(_) => write!(f, "Alignment(custom)"),
+            Alignment::Bias(b) => b.kt_write(out),
+            Alignment::Absolute(b) => b.kt_write(out),
+            Alignment::Custom(_) => out.push_str("Alignment(custom)"),
         }
     }
 }
@@ -117,12 +154,13 @@ impl PartialEq for HorizontalAlignment {
     }
 }
 
-impl fmt::Debug for HorizontalAlignment {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+/// Compose's text: `Horizontal(bias=-1.0)`, both for `BiasAlignment.Horizontal` and `BiasAbsoluteAlignment.Horizontal`
+/// (data classes of the same simple name); a function's has none of its own in Compose, here `Horizontal(custom)`.
+impl KtToString for HorizontalAlignment {
+    fn kt_write(&self, out: &mut String) {
         match self {
-            HorizontalAlignment::Bias(b) => write!(f, "Horizontal(bias={b})"),
-            HorizontalAlignment::Absolute(b) => write!(f, "AbsoluteHorizontal(bias={b})"),
-            HorizontalAlignment::Custom(_) => write!(f, "Horizontal(custom)"),
+            HorizontalAlignment::Bias(b) | HorizontalAlignment::Absolute(b) => write_bias(out, "Horizontal", *b),
+            HorizontalAlignment::Custom(_) => out.push_str("Horizontal(custom)"),
         }
     }
 }
@@ -160,11 +198,13 @@ impl PartialEq for VerticalAlignment {
     }
 }
 
-impl fmt::Debug for VerticalAlignment {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+/// Compose's text: `Vertical(bias=-1.0)` (`BiasAlignment.Vertical`); a function's has none of its own in Compose,
+/// here `Vertical(custom)`.
+impl KtToString for VerticalAlignment {
+    fn kt_write(&self, out: &mut String) {
         match self {
-            VerticalAlignment::Bias(b) => write!(f, "Vertical(bias={b})"),
-            VerticalAlignment::Custom(_) => write!(f, "Vertical(custom)"),
+            VerticalAlignment::Bias(b) => write_bias(out, "Vertical", *b),
+            VerticalAlignment::Custom(_) => out.push_str("Vertical(custom)"),
         }
     }
 }
@@ -194,7 +234,7 @@ impl Add<HorizontalAlignment> for VerticalAlignment {
 }
 
 /// An alignment by biases, the horizontal one mirrored right to left (Compose's BiasAlignment).
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct BiasAlignment {
     pub horizontal_bias: f32,
     pub vertical_bias: f32,
@@ -224,6 +264,12 @@ impl BiasAlignment {
     }
 }
 
+impl KtToString for BiasAlignment {
+    fn kt_write(&self, out: &mut String) {
+        write_biases(out, "BiasAlignment", self.horizontal_bias, self.vertical_bias);
+    }
+}
+
 impl From<BiasAlignment> for Alignment {
     fn from(b: BiasAlignment) -> Alignment {
         Alignment::Bias(b)
@@ -231,7 +277,7 @@ impl From<BiasAlignment> for Alignment {
 }
 
 /// An alignment by biases from the left, whatever the layout direction (Compose's BiasAbsoluteAlignment).
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, Copy, PartialEq)]
 pub struct BiasAbsoluteAlignment {
     pub horizontal_bias: f32,
     pub vertical_bias: f32,
@@ -256,6 +302,12 @@ impl BiasAbsoluteAlignment {
     }
 }
 
+impl KtToString for BiasAbsoluteAlignment {
+    fn kt_write(&self, out: &mut String) {
+        write_biases(out, "BiasAbsoluteAlignment", self.horizontal_bias, self.vertical_bias);
+    }
+}
+
 impl From<BiasAbsoluteAlignment> for Alignment {
     fn from(b: BiasAbsoluteAlignment) -> Alignment {
         Alignment::Absolute(b)
@@ -274,4 +326,35 @@ impl AbsoluteAlignment {
     pub const BottomRight: Alignment = Alignment::Absolute(BiasAbsoluteAlignment::new(1.0, 1.0));
     pub const Left: HorizontalAlignment = HorizontalAlignment::Absolute(-1.0);
     pub const Right: HorizontalAlignment = HorizontalAlignment::Absolute(1.0);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alignments_are_written_as_compose_writes_them() {
+        assert_eq!(format!("{:?}", Alignment::Start), "Horizontal(bias=-1.0)");
+        assert_eq!(format!("{:?}", Alignment::CenterHorizontally), "Horizontal(bias=0.0)");
+        assert_eq!(format!("{:?}", AbsoluteAlignment::Right), "Horizontal(bias=1.0)");
+        assert_eq!(format!("{:?}", Alignment::Bottom), "Vertical(bias=1.0)");
+        assert_eq!(format!("{:?}", BiasAlignment::vertical(0.25)), "Vertical(bias=0.25)");
+        assert_eq!(format!("{:?}", Alignment::TopStart), "BiasAlignment(horizontalBias=-1.0, verticalBias=-1.0)");
+        assert_eq!(
+            format!("{:?}", AbsoluteAlignment::BottomRight),
+            "BiasAbsoluteAlignment(horizontalBias=1.0, verticalBias=1.0)"
+        );
+        assert_eq!(
+            format!("{:?}", BiasAlignment::new(0.5, -0.0)),
+            "BiasAlignment(horizontalBias=0.5, verticalBias=-0.0)"
+        );
+        // A float's Kotlin text: its shortest digits, with an exponent outside 10⁻³..10⁷.
+        assert_eq!(
+            Alignment::from(BiasAlignment::new(1e-4, 0.1)).kt_to_string(),
+            "BiasAlignment(horizontalBias=1.0E-4, verticalBias=0.1)"
+        );
+        assert_eq!(format!("{:?}", Alignment::custom(|_, _, _| IntOffset::new(0, 0))), "Alignment(custom)");
+        assert_eq!(format!("{:?}", HorizontalAlignment::custom(|_, _, _| 0)), "Horizontal(custom)");
+        assert_eq!(format!("{:?}", VerticalAlignment::custom(|_, _| 0)), "Vertical(custom)");
+    }
 }

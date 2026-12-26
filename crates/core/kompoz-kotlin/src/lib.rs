@@ -153,6 +153,7 @@ pub fn translate(text: &str, base: Pos, spans: &dyn SpanMap, opts: &Options) -> 
     names::check_tokens(&tokens, &mut diags);
     imports::rename_imported_jvm_classes(&mut tokens, &mut diags);
     imports::guava_lists(&mut tokens);
+    imports::nested_class_imports(&mut tokens);
     let mut file = parser::parse(&tokens, &mut diags);
     refine::state_collections(&mut file);
     refine::inherited_sams(&mut file);

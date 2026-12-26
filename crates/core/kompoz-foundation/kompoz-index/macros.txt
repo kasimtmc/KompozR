@@ -819,6 +819,7 @@ kompoz-foundation/selection kompozable Text rdd crates/core/kompoz-foundation/te
 * super TraversablePrefetchStateModifierElement - ModifierNodeElement
 * super TraversablePrefetchStateNode - ModifierNode
 * super TraversablePrefetchStateNode - TraversableNode
+kompoz-foundation/lazy kompozable TreeRowItem r crates/core/kompoz-foundation/tests/lazy.rs
 * super TriStateToggleableElement - ModifierNodeElement
 kompoz-foundation/text_input kompozable UndoStatus r crates/core/kompoz-foundation/tests/text_input.rs
 * super UnionInsetsConsumingElement - ModifierNodeElement

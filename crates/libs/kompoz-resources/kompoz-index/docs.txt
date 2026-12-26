@@ -6,10 +6,12 @@ doc	font		font_resource	A font of a family from a font resource (CMP's `Font(res
 default	variationSettings	FontVariation.Settings(weight, style)
 sample	FontResourceSample	val sansFamily =\n    FontFamily(\n        Font(Res.font.sans_regular, FontWeight.Normal),\n        Font(Res.font.sans_bold, FontWeight.Bold),\n    )\nColumn {\n    Text("Regular text", fontFamily = sansFamily)\n    Text("Bold text", fontFamily = sansFamily, fontWeight = FontWeight.Bold)\n}
 doc	qualifier	DensityQualifier	Hdpi	Kotlin: `HDPI` (240 dpi)
+doc	environment	KompozEnvironment	new	The environment `rememberEnvironment` gives (a composable function: it may read composition locals and remember).
 doc	qualifier	DensityQualifier	Ldpi	Kotlin: `LDPI` (120 dpi)
 doc	environment		LocalKompozEnvironment	How resources' environment is made where they are read (CMP's `LocalComposeEnvironment`, which its tests provide; KompozR's tests do the same: `LocalKompozEnvironment.provides(KompozEnvironment.fixed(…))`).
 doc	reader		LocalResourceReader	The reader composables read resources with (CMP's `LocalResourceReader`, `@ExperimentalResourceApi`; in KompozR no opt-in): the default one unless provided (tests count reads or give files of their own).
 doc	qualifier	DensityQualifier	Mdpi	Kotlin: `MDPI` (160 dpi: 1 px a dp)
+doc	plural	PluralRule	new	A rule of CLDR's syntax (`n % 10 = 1 and n % 100 != 11`).
 doc	qualifier	DensityQualifier	Xhdpi	Kotlin: `XHDPI` (320 dpi)
 doc	qualifier	DensityQualifier	Xxhdpi	Kotlin: `XXHDPI` (480 dpi)
 doc	qualifier	DensityQualifier	Xxxhdpi	Kotlin: `XXXHDPI` (640 dpi)
@@ -58,8 +60,7 @@ doc	resource	Resource	items	Its items, one for each set of qualifiers.
 doc	vector::xmldom	Element	lookup_prefix	The prefix bound to `namespaceUri` where it is (the DOM's `lookupPrefix`), the innermost binding; none if none is (or only the default namespace is).
 doc	plural	PluralCategory	name	Its name as Kotlin writes it (`ONE`).
 doc	qualifier	DensityQualifier	name	Its name as Kotlin writes it (`XXHDPI`).
-doc	environment	KompozEnvironment	new	The environment `rememberEnvironment` gives (a composable function: it may read composition locals and remember).
-doc	plural	PluralRule	new	A rule of CLDR's syntax (`n % 10 = 1 and n % 100 != 11`).
+doc	vector::xmldom	Element	namespaces	The namespace declarations in scope (prefix, URI; the default namespace's prefix empty), outermost first.
 doc	vector::xmldom	Node	node_name	Its node name (the DOM's `nodeName`): an element's qualified name, `#text` for text.
 doc	environment	ResourceEnvironment	of	The environment of a locale, a theme and a density (px a dp).
 doc	ids		painter_resource_of_id	What the drawable of `id` paints with (Compose for Android's `painterResource(id)`): its resource's `painterResource`.

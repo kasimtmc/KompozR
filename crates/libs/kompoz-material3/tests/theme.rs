@@ -181,7 +181,8 @@ fn dynamic_color_comes_from_the_host() {
 
 fn wallpaper_colors_are_a_source_of_their_own() {
     // Where the host has a wallpaper palette, the wallpaper schemes come from it, apart from the system's (accent)
-    // palette and the app's own scheme; without one they are the baseline.
+    // palette and the app's own scheme; without one they fall back to the system's (accent) scheme, and to the
+    // baseline where the host has neither.
     let wall = DynamicTonalPalette::from_seed(Color::hex(0x2E7D32));
     let accent = DynamicTonalPalette::from_seed(Color::hex(0xC2185B));
     let seen = Rc::new(RefCell::new(None));
@@ -205,8 +206,15 @@ fn wallpaper_colors_are_a_source_of_their_own() {
     assert!(system == dynamic_light_color_scheme_of(&accent) && light != system);
     kompoz_ui::platform::set_wallpaper_tonal_palette(None);
     rule.wait_for_idle();
-    let (available, light, _, system) = now();
-    assert!(!available && light == light_color_scheme() && system == dynamic_light_color_scheme_of(&accent));
+    // No wallpaper palette (its picture missing, say), the accent there: the accent's schemes.
+    let (available, light, dark, system) = now();
+    assert!(!available && system == dynamic_light_color_scheme_of(&accent));
+    assert!(light == dynamic_light_color_scheme_of(&accent) && dark == dynamic_dark_color_scheme_of(&accent));
+    // Neither: the baseline.
+    rule.host().set_dynamic_tonal_palette(None);
+    rule.wait_for_idle();
+    let (available, light, dark, _) = now();
+    assert!(!available && light == light_color_scheme() && dark == dark_color_scheme());
 }
 
 fn material_theme_gives_scrollbars_its_on_surface() {

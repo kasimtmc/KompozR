@@ -222,7 +222,9 @@ are `kompoz-wallpaper-colors` (feature `wallpaper-colors`): Android's WallpaperM
 `:kompoz-wallpaper-colors`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
 Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
-`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` are its baseline. Picture-in-picture is `kompoz-pip`
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes (`dynamicLightColorScheme()`
+/ `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
+wallpaper's picture is missing or unreadable (the library logs that once per picture). Picture-in-picture is `kompoz-pip`
 (feature `pip`): Android's system window (its Gradle module `:kompoz-pip`), the desktops' small window with KompozR's
 controls and the browser's Document Picture-in-Picture; it enables kompoz-platform's `picture-in-picture` feature, so
 an app without it builds none of the desktops' picture-in-picture, and there `enterPictureInPictureMode` returns
@@ -301,7 +303,7 @@ pub fn OpenedFiles() {
 }
 ```
 
-The app is known by its id (above): one instance per user and session. On Linux the id is a name on the session bus, with the desktop's `org.freedesktop.Application` interface (so a desktop entry with `DBusActivatable` can activate it too), else an abstract Unix socket; on Windows a named mutex and a named pipe of the session; on macOS a Unix socket in the user's temporary directory, and the system's own: a bundle opened again (its Dock icon, the Finder, `open`) or with URLs comes to the running app as a later launch, whether or not it asked. Android keeps one activity (the manifest's `launchMode`, `singleTask` or `singleTop`): each new intent is a later launch, its VIEW data among the arguments. The web has none, each tab an app of its own; the headless platform has none, each run its own. See [the limits](../../limits.md).
+The app is known by its id (above): one instance per user and session. On Linux the id is a name on the session bus, with the desktop's `org.freedesktop.Application` interface (so a desktop entry with `DBusActivatable` can activate it too), else an abstract Unix socket; on Windows a named mutex and a named pipe of the session; on macOS a Unix socket in the user's temporary directory, and the system's own: a bundle opened again (its Dock icon, the Finder, `open`) or with URLs comes to the running app as a later launch, whether or not it asked. Android keeps one activity (the manifest's `launchMode`, `singleTask` or `singleTop`): each new intent is a later launch, its VIEW data among the arguments. The web has none, each tab an app of its own. On the headless platform (`KOMPOZ_HEADLESS=1`) each run is its own, unless `KOMPOZ_HEADLESS_SINGLE_INSTANCE=<group>` names a group: the headless runs of that group are then a single instance among themselves, a later one handing its launch to the first as above, so a test can check the handover (part 12). They claim `<app id>.headless.<group>`, not the id: a test's run never hands its command line to the app the user has running, nor to another group's runs. See [the limits](../../limits.md).
 
 ## Choosing the GPU backend on Windows
 
@@ -923,13 +925,13 @@ val heartbeat = HapticPattern(
 fun Heart() {
     val haptics = LocalHapticEngine.current
     val beat = rememberHapticPlayer(heartbeat, isLooping = true)
-    var strength by remember { mutableStateOf(1f) }
+    val strength = rememberSliderState(value = 1f)
     Column {
         Button(onClick = { if (beat.isPlaying()) beat.stop() else beat.start() }) {
             Text(if (beat.isPlaying()) "Stop" else "Beat")
         }
-        Slider(value = strength, onValueChange = {
-            strength = it
+        Slider(state = strength, onValueChange = {
+            strength.value = it
             beat.intensity = it
         })
         Button(onClick = { haptics.perform(HapticEffect.Success) }) { Text("Save") }
@@ -954,7 +956,7 @@ fn heartbeat() -> HapticPattern {
 pub fn Heart() {
     let haptics = LocalHapticEngine.current();
     let beat = remember_haptic_player(remember(heartbeat), is_looping = true);
-    let mut strength = remember(mutable_state_of(1.0f32));
+    let strength = remember_slider_state(value = 1.0);
     Column(
         content = {
             Button(
@@ -967,10 +969,10 @@ pub fn Heart() {
                 },
                 content = { Text(if beat.is_playing() { "Stop" } else { "Beat" }) },
             );
-            Slider(
-                value = strength,
+            StateSlider(
+                strength.clone(),
                 on_value_change = {
-                    strength = it;
+                    strength.set_value(it);
                     beat.set_intensity(it);
                 },
             );
@@ -2129,7 +2131,10 @@ fun MpvScreen(url: String) {
     LaunchedEffect(url) { mpv.load(url) }
     Column(modifier = Modifier.fillMaxSize()) {
         MpvPlayer(mpv, modifier = Modifier.fillMaxWidth().weight(1f), surfaceType = MpvSurfaceType.Texture)
-        Slider(value = mpv.progress, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
+        // The slider shows the position as mpv tells it; a drag seeks.
+        val position = rememberSliderState()
+        position.value = mpv.progress
+        Slider(state = position, onValueChange = { mpv.seekToPercent(it * 100.0) }, enabled = mpv.isSeekable)
         Row {
             Button(onClick = { mpv.togglePause() }) { Text(if (mpv.isPaused) "Play" else "Pause") }
             Button(onClick = { mpv.command(listOf("cycle", "sub")) }) { Text("Subtitles") }
@@ -2162,12 +2167,11 @@ pub fn MpvScreen(url: String) {
                 modifier = Modifier.fill_max_width().weight(1.0),
                 surface_type = MpvSurfaceType::Texture,
             );
+            // The slider shows the position as mpv tells it; a drag seeks.
+            let position = remember_slider_state();
+            position.set_value(mpv.progress());
             let m = mpv.clone();
-            Slider(
-                value = mpv.progress(),
-                on_value_change = move |p: f32| m.seek_to_percent(f64::from(p) * 100.0),
-                enabled = mpv.is_seekable(),
-            );
+            StateSlider(position, move |p: f32| m.seek_to_percent(f64::from(p) * 100.0), enabled = mpv.is_seekable());
             Row(content = || {
                 let m = mpv.clone();
                 Button(

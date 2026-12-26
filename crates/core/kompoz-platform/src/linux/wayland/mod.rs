@@ -260,6 +260,9 @@ struct Window {
     role: Role,
     viewport: Option<WpViewport>,
     _fractional: Option<WpFractionalScaleV1>,
+    /// (stage 20) What commits the surface where its frames are presented ([`Window::commit`]): closed before the
+    /// surface goes.
+    commits: ffi::CommitGate,
     surface: Rc<WlSurface>,
 }
 
@@ -271,6 +274,24 @@ enum Role {
 }
 
 impl Window {
+    /// (stage 20) Its surface committed: on the thread presenting its frames while a GPU device presents to it
+    /// (`presenting`), after the frames handed over before, else at once. The driver's WSI commits each frame from
+    /// that thread with its explicit sync points (`wp_linux_drm_syncobj_surface_v1`: an acquire point, then a
+    /// release point, the buffer, the commit); a commit of the UI thread's landing between them commits the acquire
+    /// point without the release point — a protocol error that breaks the connection (a downstream app's, on KDE
+    /// Plasma's KWin and Intel's Mesa driver, as picture-in-picture rebuilt its window's GPU device). What the
+    /// commit applies (a frame callback, a layer surface's size, a toplevel's bounds) may be sent from here first: a
+    /// present of the WSI's commits it, if one comes before.
+    fn commit(&self, presenting: Option<&crate::app::PresentThread>) {
+        match presenting.filter(|t| t.threaded()) {
+            Some(thread) => {
+                let remote = self.commits.remote();
+                thread.run(move || remote.commit());
+            }
+            None => self.surface.commit(),
+        }
+    }
+
     /// Its toplevel (none for a layer surface: a panel has no title, state or icon of the compositor's).
     fn toplevel(&self) -> Option<&XdgToplevel> {
         match &self.role {
@@ -588,6 +609,9 @@ pub(crate) struct WindowData {
     /// A picture-in-picture layer surface moved or resized by the pointer (the compositor's moves and resizes are a
     /// toplevel's alone).
     layer_drag: Option<LayerDrag>,
+    /// (stage 20) Where its frames are presented while a GPU device presents to it ([`Platform::presenting`]): its
+    /// surface's commits go there ([`Window::commit`]).
+    presenting: Option<crate::app::PresentThread>,
 }
 
 /// (stage 19) A picture-in-picture layer surface followed by the pointer: from an edge (resized) or not (moved); the
@@ -674,6 +698,7 @@ impl WindowData {
             pip: None,
             pip_margins: (0, 0),
             layer_drag: None,
+            presenting: None,
         }
     }
 
@@ -1155,7 +1180,7 @@ impl WaylandPlatform {
     fn after_frame(&mut self, id: WindowId, busy: bool, wake_at: Option<i64>) {
         self.select(id);
         if let Some(w) = &self.win.window {
-            w.surface.commit();
+            w.commit(self.win.presenting.as_ref());
         }
         self.win.busy = busy;
         self.win.wake_at = if busy { None } else { wake_at };
@@ -1579,10 +1604,18 @@ impl Platform for WaylandPlatform {
         })
     }
 
+    /// (stage 20) The window's commits go where its frames are presented while a device presents to it.
+    fn presenting(&mut self, thread: Option<crate::app::PresentThread>) {
+        self.win.presenting = thread;
+    }
+
     fn close_window(&mut self) {
         if self.outgoing.is_some() && self.drag_source_window == Some(self.win.id) {
             self.outgoing = None; // (its source and icon go with the window they started from)
         }
+        // (A commit still on its way where the frames were presented is nothing once the surface is gone: its gate
+        // closes with it.)
+        self.win.presenting = None;
         self.win.window = None;
         self.shared.exported.borrow_mut().remove(&self.win.id); // (its export went with it)
         self.shared.layer_hosts.borrow_mut().remove(&self.win.id);
@@ -1887,7 +1920,7 @@ impl WaylandPlatform {
         if let Some(toplevel) = w.toplevel() {
             manager.set_icon(toplevel, made.as_ref().map(|(icon, _)| icon));
         }
-        w.surface.commit();
+        w.commit(self.win.presenting.as_ref());
         w.icon = made; // (the one before goes: its icon, then its buffer)
         let _ = self.connection.flush();
     }
@@ -1917,7 +1950,7 @@ impl WaylandPlatform {
             toplevel.set_min_size(self.win.width, self.win.height);
             toplevel.set_max_size(self.win.width, self.win.height);
         }
-        w.surface.commit();
+        w.commit(self.win.presenting.as_ref());
         let _ = self.connection.flush();
     }
 }
@@ -1992,6 +2025,9 @@ impl Platform for WaylandWindow {
     }
     fn open_window(&mut self, window: &WindowSpec, backend: Backend) -> Result<Surface, String> {
         self.on().open_window(window, backend)
+    }
+    fn presenting(&mut self, thread: Option<crate::app::PresentThread>) {
+        self.on().presenting(thread);
     }
     fn close_window(&mut self) {
         self.on().close_window();

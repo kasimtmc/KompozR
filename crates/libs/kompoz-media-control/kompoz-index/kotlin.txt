@@ -1,4 +1,4 @@
-kompoz-kotlin-index 1.1
+kompoz-kotlin-index 1.2
 # KompozR's API index for the Kotlin front end: kompoz_media_control's fragment. Written by `cargo xtask kotlin-index`
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_media_control
@@ -19,6 +19,9 @@ param	duration	duration	Option<i64>	rust	None	0
 item	MediaPlaybackState	MediaPlaybackState	Function	model			None	MediaPlaybackState	NAMED
 param	status	status	MediaPlaybackStatus	none		0
 param	position_ms	positionMs	Option<i64>	rust	None	0
+item	Mpris	new	Function	mpris	Mpris		None	Mpris	REACHABLE
+param	address	address	Option<String>	none		0
+item	NowPlaying	new	Function	now_playing	NowPlaying		None	NowPlaying	REACHABLE
 item	OpenUri	OpenUri	Variant	model	MediaControlEvent		None	MediaControlEvent	
 param	uri	uri	String	none		0
 item	PAUSED	PAUSED	Variant	model	MediaPlaybackStatus		None	MediaPlaybackStatus	
@@ -30,7 +33,9 @@ item	SetPosition	SetPosition	Variant	model	MediaControlEvent		None	MediaControlE
 param	position_ms	positionMs	i64	none		0
 item	SetVolume	SetVolume	Variant	model	MediaControlEvent		None	MediaControlEvent	
 param	volume	volume	f64	none		0
+item	Smtc	new	Function	smtc	Smtc		None	Smtc	REACHABLE
 item	album	album	Property	model	MediaMetadata		Ref	Option<String>	
+field	album	album	mpris	MprisState	Option<String>
 item	answerCall	answer_call	Function	mpris			None	(Option<MediaControlEvent>, Result<Vec<Value>, (&'static str, String)>)	REACHABLE
 param	state	state	&mut MprisState	none		0
 param	interface	interface	&str	none		0
@@ -38,6 +43,7 @@ param	member	member	&str	none		0
 param	args	args	&[Value]	none		0
 param	now_us	nowUs	i64	none		0
 item	artist	artist	Property	model	MediaMetadata		Ref	Option<String>	
+field	artist	artist	mpris	MprisState	Option<String>
 item	attach	attach	Function	service	MediaControlService		None	()	
 param	callback	callback	impl Fn(MediaControlEvent) + 'static	none		0	Fn	1	MediaControlEvent	()		0	0
 item	close	close	Method	queue	UiQueue		Ref	()	
@@ -48,12 +54,16 @@ item	configure	configure	Function	service	MediaControlService		None	()
 param	dbus_name	dbusName	String	kotlin	MediaControlService.defaultBusName()	0
 param	display_name	displayName	String	kotlin	MediaControlService.defaultDisplayName()	0
 item	coverUrl	cover_url	Property	model	MediaMetadata		Ref	Option<String>	
+field	coverUrl	cover_url	mpris	MprisState	Option<String>
 item	currentPosition	current_position	Method	mpris	MprisState		Ref	i64	REACHABLE
 param	now_us	nowUs	i64	none		0
 item	defaultBusName	default_bus_name	Function	service	MediaControlService		None	String	
 item	defaultDisplayName	default_display_name	Function	service	MediaControlService		None	String	
+field	desktopEntry	desktop_entry	mpris	MprisState	String
 item	detach	detach	Function	service	MediaControlService		None	()	
+field	displayName	display_name	mpris	MprisState	String
 item	duration	duration	Property	model	MediaMetadata		Ref	Option<i64>	
+field	durationUs	duration_us	mpris	MprisState	i64
 item	entries	entries	Function	model	MediaPlaybackStatus		None	Vec<MediaPlaybackStatus>	
 item	installMediaControl	install_media_control	Function	mpris			None	()	REACHABLE
 item	installMediaControl	install_media_control	Function	now_playing			None	()	REACHABLE
@@ -66,14 +76,12 @@ item	localCoverPath	local_cover_path	Function	smtc			None	Option<String>	REACHAB
 param	cover	cover	&str	none		0
 item	metadata	metadata	Method	mpris	MprisState		Ref	Value	REACHABLE
 item	monotonicUs	monotonic_us	Function	mpris			None	i64	REACHABLE
-item	new	new	Function	mpris	Mpris		None	Mpris	REACHABLE
-param	address	address	Option<String>	none		0
-item	new	new	Function	now_playing	NowPlaying		None	NowPlaying	REACHABLE
-item	new	new	Function	smtc	Smtc		None	Smtc	REACHABLE
 item	offsetMs	offset_ms	Method	model	MediaControlEvent		Ref	i64	
 item	ordinal	ordinal	Method	model	MediaPlaybackStatus		Value	i32	
 item	positionMs	position_ms	Method	model	MediaControlEvent		Ref	i64	
 item	positionMs	position_ms	Property	model	MediaPlaybackState		Ref	Option<i64>	
+field	positionUpdatedUs	position_updated_us	mpris	MprisState	i64
+field	positionUs	position_us	mpris	MprisState	i64
 item	properties	properties	Method	mpris	MprisState		Ref	Vec<(String, Value)>	REACHABLE
 param	interface	interface	&str	none		0
 param	now_us	nowUs	i64	none		0
@@ -83,6 +91,8 @@ param	name	name	&str	none		0
 param	now_us	nowUs	i64	none		0
 item	sanitizeMprisSuffix	sanitize_mpris_suffix	Function	service	MediaControlService		None	String	
 param	app_id	appId	&str	none		0
+field	seekPending	seek_pending	mpris	MprisState	bool
+field	seeked	seeked	mpris	PlaybackChange	Option<i64>
 item	send	send	Method	queue	UiSender		Ref	bool	
 param	item	item	T	none		0
 item	sender	sender	Method	queue	UiQueue		Ref	UiSender<T>	
@@ -118,11 +128,16 @@ param	handler	handler	impl Fn(T) + 'static	none		0	Fn	1	T	()		0	0
 item	start	start	Method	service		MediaControlBackend	Ref	bool	
 param	events	events	Arc<dyn Fn(MediaControlEvent) + Send + Sync>	none		0	Fn	1	MediaControlEvent	()		0	0
 item	status	status	Property	model	MediaPlaybackState		Ref	MediaPlaybackStatus	
+field	status	status	mpris	MprisState	MediaPlaybackStatus
+field	statusChanged	status_changed	mpris	PlaybackChange	bool
 item	stop	stop	Method	service		MediaControlBackend	Ref	()	
 item	title	title	Property	model	MediaMetadata		Ref	Option<String>	
+field	title	title	mpris	MprisState	Option<String>
+field	trackCounter	track_counter	mpris	MprisState	u64
 item	trackId	track_id	Method	mpris	MprisState		Ref	String	REACHABLE
 item	uri	uri	Method	model	MediaControlEvent		Ref	String	
 item	volume	volume	Method	model	MediaControlEvent		Ref	f64	
+field	volume	volume	mpris	MprisState	f64
 deref	Mpris	MediaControlBackend
 deref	NowPlaying	MediaControlBackend
 deref	Smtc	MediaControlBackend

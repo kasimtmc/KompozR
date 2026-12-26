@@ -20,17 +20,20 @@ doc	kt::java_util	Calendar	get_instance_in	Java's `Calendar.getInstance(zone)`.
 doc	kt::java_util	Calendar	get_instance_in_for	Java's `Calendar.getInstance(zone, aLocale)`.
 doc	saved_value	SerialKind	Class	Its fields are its elements.
 doc	kt::regex	RegexOption	Comments	Kotlin: `RegexOption.COMMENTS` (white space and `#` comments in the pattern left out).
+doc	composer::composition	Composition	new	A root composition emitting into `root` (none: nodes emitted at the top are kept by no one).
 doc	saved_value	SerialKind	Contextual	A value read and written as its type says (Kotlin's contextual and polymorphic serializers).
 doc	private		DEFAULT_CLOSURE_ID	The identity of a closure parameter's default (its `#[default(…)]` closure, given when no argument is): always the same one, as Kotlin's default lambda (`topBar: @Composable () -> Unit = {}`) is one instance — a default can't capture the other arguments, so each call's default does the same. (Memoized identities count up from 1: never this one.)
 doc	kt::android_os	Build	DEVICE	The industrial design's name (`ro.product.device`).
 doc	kt::java_util	Date	new	Now (Java's `Date()`).
 doc	kt::java_util	Date	of_millis	The instant `date` milliseconds after the epoch (Java's `Date(long)`).
 doc	kt::java_time	DayOfWeek	of	The day of an ISO number, 1 (Monday) to 7 (Sunday) (Java's `DayOfWeek.of`).
+doc	serialization	Decoder	new	A decoder of `value`.
 doc	timing	Part	Device	The GPU device made (the instance, the adapter chosen, the device and its queues, the swapchain).
 doc	remember		DisposableEffect	Runs `effect` after the composition when it enters the composition or when `keys` change (several: a tuple); the cleanup it returns runs when it leaves or runs again.
 sample	DisposableEffectSample	var lastEvent by remember { mutableStateOf("none") }\nval lifecycleOwner = LocalLifecycleOwner.current\n// Observes the lifecycle while this is composed; the observer is removed when the owner changes or this leaves.\nDisposableEffect(lifecycleOwner) {\n    val observer = LifecycleEventObserver { _, event -> lastEvent = event.toString() }\n    lifecycleOwner.lifecycle.addObserver(observer)\n    onDispose {\n        lifecycleOwner.lifecycle.removeObserver(observer)\n    }\n}\nText("Last lifecycle event: $lastEvent")
 doc	kt::regex	RegexOption	DotMatchesAll	Kotlin: `RegexOption.DOT_MATCHES_ALL` (`.` matches line terminators too).
 doc	kt::math		E	Kotlin's `E`.
+doc	serialization	Encoder	new	An encoder of nothing written yet.
 doc	saved_value	SerialKind	Enum	Its entries are its elements (their names).
 doc	kt::android_os	Build	FINGERPRINT	What identifies the build (`ro.build.fingerprint`).
 doc	timing	Part	FontFiles	Font files read and parsed (a family's faces, a face's tables).
@@ -56,6 +59,8 @@ doc	kt::java_util	JavaLocale	with_variant	Java's `Locale(language, country, vari
 doc	kt::java_util	JavaLocale	for_language_tag	The locale of a BCP 47 language tag (Java's `Locale.forLanguageTag`): `und` and one that isn't well formed are the root locale.
 doc	kt::java_util	JavaLocale	get_default	The default locale (Java's `Locale.getDefault()`): the one `setDefault` set, else the system's — `KOMPOZ_LANGUAGE` (KompozR's language over the system's), else POSIX's `LC_ALL`, `LC_MESSAGES`, `LANG` (`tr_TR.UTF-8` is `trTR`), else the first of the languages the system says the user prefers (`systemLanguages`: Windows', Android's, the browser's, macOS's); English's for none (`C`).
 doc	kt::java_util	JavaLocale	set_default	Makes `newLocale` the default (Java's `Locale.setDefault`): the process's, as Java's.
+doc	serialization	KSerializer	new	The serializer `imp` is.
+doc	local	KompozitionLocal	new	A dynamic local (Compose's `compositionLocalOf`) whose default is `default()`, made when first read without a provider (it may panic for a local that must be provided).
 doc	local		KompozitionLocalProvider	Composes `content` with `values` provided to it and to what it calls.
 sample	KompozitionLocalProviderSample	Column {\n    Greeting()  // Hello, Guest!\n    CompositionLocalProvider(LocalUserName provides "Ada") {\n        // Everything composed here reads "Ada", without passing it down as a parameter.\n        Greeting()\n    }\n}
 doc	local		KompozitionLocalProviderContext	Composes `content` with everything `context` holds provided: a dynamic local's holder is the context's, so what reads it here is told as its provider there gives another value.
@@ -67,9 +72,14 @@ doc	kt::mutable	ListView	Live	(stage 16 K3) A live view of another object: its e
 doc	kt::mutable	SetView	Live	A live view of another object: its elements when read, and what removes one from it (none: it can't).
 doc	kt::java_time	LocalDate	of	The date of a year, a month (1 to 12) and a day of the month (Java's `LocalDate.of(year, month, dayOfMonth)`); panics with Java's `DateTimeException` message if there is no such date.
 doc	kt::java_time	LocalDate	of_epoch_day	The date `epochDay` days after 1970-01-01 (Java's `LocalDate.ofEpochDay`).
+doc	retain		LocalRetainedValuesStore	The store `retain` keeps values in (Compose's LocalRetainedValuesStore): the `ForgetfulRetainedValuesStore` unless one was installed. Install one with `LocalRetainedValuesStoreProvider`; one provided through this local directly isn't told when its content enters and exits. When it changes, the values retained under it are adopted by the new store.
+doc	retain		LocalRetainedValuesStoreProvider	Composes `content` with `store` as the `LocalRetainedValuesStore` (Compose's `LocalRetainedValuesStoreProvider`): the values its content retains are kept in `store`, which is told when the content has entered the composition (at the end of the frame) and when it is about to exit (the provider leaving with it), so that it can keep what exits.
+sample	LocalRetainedValuesStoreProviderSample	var visible by remember { mutableStateOf(true) }\n// Made outside the `if`: it lives as long as this composable, and keeps what its content retained while the\n// content is hidden.\nval store = retainManagedRetainedValuesStore()\nColumn {\n    Button(onClick = { visible = !visible }) {\n        Text(if (visible) "Hide the player" else "Show the player")\n    }\n    if (visible) {\n        LocalRetainedValuesStoreProvider(store) {\n            // Shown again, the content gets this same player back, not a new one.\n            val player = retain { Player("Intro") }\n            Text("Ready to play ${player.track}")\n        }\n    }\n}
+doc	retain	RetainedValuesStoreRegistry	LocalRetainedValuesStoreProvider	Composes `content` with the store of `key` installed (made the first time): it keeps what `content` retained while it is away. A key is used once at a time under one registry.\n\n**Panics**\n\nIf the registry was disposed of.
 doc	saveable		LocalSaveableStateRegistry	The registry `rememberSaveable` and what registers values by key keep them in (Compose's LocalSaveableStateRegistry): the host's, or a `SaveableStateHolder` provider's.
 doc	kt::android_os	Build	MANUFACTURER	The device's maker (`ro.product.manufacturer`; `"unknown"` off Android).
 doc	kt::android_os	Build	MODEL	The device's name for its user (`ro.product.model`).
+doc	retain	ManagedRetainedValuesStore	new	A store retaining exited values (enabled), its content not composed yet.
 doc	saved_value	SerialKind	Map	Its two elements are its keys' and values'.
 doc	kt::regex	RegexOption	Multiline	Kotlin: `RegexOption.MULTILINE` (`^` and `$` at line terminators too).
 doc	kt::mutable	ListView	Mutable	A mutable list (a state list too).
@@ -87,7 +97,7 @@ doc	timing	Part	Pipelines	Pipelines made on the frame's thread (not taken made f
 doc	timing	Part	PipelinesAhead	Pipelines made ahead on the warming threads (not on the frame's thread: alongside it).
 doc	serialization		PrimitiveSerialDescriptor	A descriptor of a primitive `kind` named `serialName` (kotlinx's `PrimitiveSerialDescriptor`).
 doc	saveable		ProvideSaveableStateRegistry	Composes `content` with its `rememberSaveable` values kept in `registry`.
-sample	ProvideSaveableStateRegistrySample	// This form's own registry: the rememberSaveable values below are saved in it, not in the screen's.\nval registry = remember { SaveableStateRegistry.new(null) }\nvar saves by remember { mutableStateOf(0) }\nColumn {\n    ProvideSaveableStateRegistry(registry) {\n        var subscribed by rememberSaveable { mutableStateOf(false) }\n        Row {\n            Checkbox(checked = subscribed, onCheckedChange = { subscribed = it })\n            Text("Subscribe to the newsletter")\n        }\n    }\n    Button(onClick = {\n        val saved = registry.performSave()  // what to write to disk, to restore the form from later\n        saves++\n    }) {\n        Text("Save the form (saved $saves times)")\n    }\n}
+sample	ProvideSaveableStateRegistrySample	// This form's own registry: the rememberSaveable values below are saved in it, not in the screen's.\nval registry = remember { SaveableStateRegistry(null) }\nvar saves by remember { mutableStateOf(0) }\nColumn {\n    ProvideSaveableStateRegistry(registry) {\n        var subscribed by rememberSaveable { mutableStateOf(false) }\n        Row {\n            Checkbox(checked = subscribed, onCheckedChange = { subscribed = it })\n            Text("Subscribe to the newsletter")\n        }\n    }\n    Button(onClick = {\n        val saved = registry.performSave()  // what to write to disk, to restore the form from later\n        saves++\n    }) {\n        Text("Save the form (saved $saves times)")\n    }\n}
 doc	kt::android_os	BuildVersion	RELEASE	The system's version for its user (`ro.build.version.release`: `"16"`); off Android the version of `SDK_INT`'s level.
 doc	kt::java_util	JavaLocale	ROOT	Java's `Locale.ROOT`: no language, no country.
 doc	kt::random		Random	A random of `seed` (Kotlin's `Random(seed: Int)`: `XorWowRandom(seed, seed shr 31)`).
@@ -99,6 +109,9 @@ doc	kt::regex	Regex	with_options	`pattern` compiled with `options` (Kotlin's `Re
 doc	kt::regex	Regex	escape	A pattern matching `literal` as it is (Kotlin/JVM's `Regex.escape`: Java's `Pattern.quote`, a `\\Q…\\E` quoting, its own `\\E`s escaped).
 doc	kt::regex	Regex	escape_replacement	A replacement giving `literal` as it is (Kotlin/JVM's `Regex.escapeReplacement`: Java's `Matcher.quoteReplacement`, each `\\` and `$` escaped).
 doc	kt::regex	Regex	from_literal	A regex matching `literal` as it is (Kotlin's `Regex.fromLiteral`: the `LITERAL` option).
+doc	retain		RetainedEffect	Runs `effect` when it is retained — entering the composition first, or when `keys` change (several: a tuple) — and the `onRetire` it returns when it is retired, not when its content only leaves while its store retains it (Compose's `RetainedEffect`: a `DisposableEffect` living as long as a retained value).
+sample	RetainedEffectSample	var track by remember { mutableStateOf("Intro") }\n// A player per track: another track makes another player.\nval player = retain(track) { Player(track) }\n// Started once it is retained and stopped when it is retired: not when its content only goes away for a while\n// and its store keeps it.\nRetainedEffect(player) {\n    player.playing = true\n    onRetire { player.playing = false }\n}\nButton(onClick = { track = if (track == "Intro") "Outro" else "Intro" }) {\n    Text("Playing ${player.track}")\n}
+doc	retain	RetainedValuesStoreRegistry	new	A registry with no store yet.
 doc	context		ReusableContent	Content whose state goes when `key` changes but whose nodes stay (Compose's `ReusableContent`): composed again with another key, the groups it had that match are composed as new ones — what they remembered forgotten, their effects disposed of and run again — and the nodes they emit are reused (`Node.onReuse`) rather than made again.
 sample	ReusableContentSample	var userId by remember { mutableStateOf(1) }\nColumn {\n    // Another user: the draft below is forgotten and starts empty, but the text field's nodes are reused\n    // instead of being made again.\n    ReusableContent(userId) {\n        val draft = rememberTextFieldState()\n        TextField(state = draft, label = { Text("Message to user #$userId") })\n    }\n    Button(onClick = { userId++ }) { Text("Next user") }\n}
 doc	context		ReusableContentHost	Content that can be deactivated and activated again (Compose's `ReusableContentHost`): while `active` it is composed; turned off, what it remembered is forgotten and its effects disposed of, but its groups and nodes are kept, deactivated (`Node.onDeactivate`), until it is active again and composed reusing them, as `ReusableContent` with another key.
@@ -106,12 +119,17 @@ sample	ReusableContentHostSample	var showFilters by remember { mutableStateOf(tr
 doc	saveable	SaveableStateHolder	ReusableSaveableStateProvider	`SaveableStateProvider` as Compose's is made: in `ReusableContent(key)`, so content shown under one key and then another at the same place (a lazy layout's item slot reused for another item) keeps its nodes, its state going with its key and coming back with it.
 doc	kt::android_os	BuildVersion	SDK_INT	The system's API level (`ro.build.version.sdk`, Android's `android.os.Build.VERSION.SDK_INT`); off Android the level KompozR's Android side is compiled against, 36 (`BAKLAVA`): what KompozR's API matches.
 doc	kt::android_os	BuildVersion	SECURITY_PATCH	The security patch level, `YYYY-MM-DD` (`ro.build.version.securityPatch`; empty off Android, as Android's when it isn't set).
+doc	saveable	SaveableStateRegistry	new	A registry giving back `restoredValues` (what `save` wrote before the process ended).
 doc	timing	Part	Segmenting	Text split into words, graphemes and line-break opportunities (ICU4X's segmenters).
+doc	saved_value	SerialDescriptor	new	One of `kind`, without elements.
 doc	timing	Part	Shaping	Runs shaped (harfrust), those the shape cache didn't have.
 doc	remember		SideEffect	Runs after every successful composition of the enclosing scope (after what entered the composition was told so).
 sample	SideEffectSample	val analytics = remember { Analytics() }\nvar userName by remember { mutableStateOf("Ada") }\n// Runs after every successful composition: an object outside the composition kept in step with its state.\nSideEffect {\n    analytics.userName = userName\n}\nButton(onClick = { userName = if (userName == "Ada") "Grace" else "Ada" }) {\n    Text("Signed in as $userName")\n}
 doc	kt::java_text	SimpleDateFormat	new	A format of `pattern` in the default locale (Java's `SimpleDateFormat(pattern)`); panics with Java's `IllegalArgumentException` for a letter that isn't a pattern letter or an open quote.
 doc	kt::java_text	SimpleDateFormat	with_locale	A format of `pattern` in `locale` (Java's `SimpleDateFormat(pattern, locale)`).
+doc	state	SnapshotMutationPolicy	new	A policy of its own: `equivalent(a, b)` says whether `b` changes nothing where `a` is.
+doc	state_observer	SnapshotStateObserver	new	An observer whose deliveries `onChangedExecutor` runs (Compose's `SnapshotStateObserver(onChangedExecutor)`): `{ callback -> callback() }` where snapshots are only applied on this thread.
+doc	snapshot	StateKey	new	A key no other object has.
 doc	kt::format		format	Kotlin's `String.format(String.format, args)` (and `String.format.format(args)`).
 doc	kt		TODO	Kotlin's `TODO()`: a NotImplementedError.
 doc	timing	Part	TextLayout	Text laid out: its paragraph's intrinsics (runs, shaping, line-break opportunities) and its lines.
@@ -187,6 +205,8 @@ doc	kt::java_util	Calendar	clear	Unsets every field: read again, they are those 
 doc	kt::java_util	Calendar	clear_field	Unsets a field (Java's `clear(field)`).
 doc	state_observer	SnapshotStateObserver	clear	Forgets what `scope` read, for every callback (Compose's `clear(scope)`).
 doc	state_observer	SnapshotStateObserver	clear_all	Forgets everything (Compose's `clear()`).
+doc	retain	RetainedValuesStoreRegistry	clear_child	Drops the store of `key`, disposed of (its kept values retired; content of that key still composed keeps nothing when it leaves). The next provider of that key makes a new one.
+doc	retain	RetainedValuesStoreRegistry	clear_children	Drops the stores of the keys `predicate` takes, as `clearChild`.
 doc	state_observer	SnapshotStateObserver	clear_if	Forgets what the scopes `predicate` holds for read (Compose's `clearIf`).
 doc	kt::java_util	Calendar	copy	Another calendar of the same state (Java's `clone`; Rust's `clone` is the same calendar, as Kotlin's reference).
 doc	kt::closeable		close	Closes it (Kotlin's `close()`).
@@ -195,6 +215,7 @@ doc	kt::java_util	Date	compare_to	−1, 0 or 1 as it is before, at or after `ano
 doc	state	MutableState	component1	`val (value, setValue) = state`'s first part (Compose's `component1`): its value.
 doc	state	MutableState	component2	`val (value, setValue) = state`'s second part (Compose's `component2`): what sets it.
 doc	context	CompositionContext	composite_key_hash	The composite key where it was taken (Compose's `compositeKeyHashCode`), which its child compositions' keys continue; 0 once that composition is gone.
+doc	retain		consume_exited_value_or_default	The value kept for `key` taken out of the store, if it keeps one (the last one kept of that key), else `defaultValue`. Called while composing.
 doc	saveable	SaveableStateRegistry	consume_restored	Gives back, once, the value saved under `key` (the first of them if several were), if it was restored with one (Compose's `consumeRestored`).
 doc	kt::range	KtProgression	contains	`x in r`: one of its values (of a counted one), between its bounds (of another).
 doc	kt::regex	Regex	contains_match_in	Whether some part of `input` matches (Kotlin's `containsMatchIn`).
@@ -232,9 +253,13 @@ doc	timing		describe	The totals as a log line's words: `font-scan 12.31 (1) shap
 doc	kt::android_os		describe_contents	What special objects it holds (Android's `CONTENTS_FILE_DESCRIPTOR`): 0 for none.
 doc	saveable	Saver	descriptor	What its values are made of (kotlinx's `KSerializer.descriptor`).
 doc	saved_value		descriptor	What it is made of (kotlinx.serialization's `descriptor` of a serializer): what reads a value of it from something else than its saved value needs (Navigation 3's deep link decoder: a key from a link's arguments). By default a value of its own kind (`SerialKind.Contextual`): its saved value read as it is.
+doc	saved_value	SerialElement	descriptor	What it is (a function: descriptors of recursive types are made when asked).
 doc	serialization		descriptor	What its values are (a primitive's: `PrimitiveSerialDescriptor`).
 doc	serialization		deserialize	The value `decoder` holds, read back.
+doc	retain	ManagedRetainedValuesStore	disable_retaining_exited_values	Keeps no value that exits from now on, as the `ForgetfulRetainedValuesStore`; those kept are retired now.
 doc	composer::composition	Composition	dispose	Disposes of it (Compose's `dispose`): all of it leaves, what it held forgotten last composed first (or abandoned, if it never entered). Dropping it does the same.
+doc	retain	ManagedRetainedValuesStore	dispose	Releases it: its kept values are retired now and it keeps none from now on (as `disableRetainingExitedValues`, for good). Installing it then is harmless: it is a forgetful store. Disposing of it again does nothing.
+doc	retain	RetainedValuesStoreRegistry	dispose	Drops every store, their values retired, and can't be used again. Disposing of it again does nothing.
 doc	kt::range		down_to	Kotlin's `a downTo b`.
 doc	saveable	SaveableStateHolder	downgrade	A weak reference to it (Kotlin's `WeakReference(holder)`: what keeps a key's state to remove later without keeping the holder — navigation's entries' ViewModels).
 doc	kt::java_util	TimeZone	dst_savings	How much daylight saving time moves the clock, milliseconds (Java's `getDSTSavings`).
@@ -245,6 +270,7 @@ doc	saved_value	SerialDescriptor	element_index	The index of the element named `n
 doc	saved_value	SerialDescriptor	element_name	Element `index`'s name (kotlinx's `getElementName`).
 doc	kt::null		elvis	Kotlin's `a ?: b`: `a`'s value, else `b` (made only then). `a ?: return`, `?: throw`, `?: error(…)` are a `match` the generator writes, as their `b` never gives a value.
 doc	remember		emit	Emits a node (what a layout composable does): made by `factory` the first time, configured by `update` at every call, its children emitted by `content`.
+doc	retain	ManagedRetainedValuesStore	enable_retaining_exited_values	Keeps the values that exit when its content next leaves (the default).\n\n**Panics**\n\nIf it was disposed of.
 doc	timing		enabled	Whether the timers are on.
 doc	saved_value	SavedValue	encode	A mark and a version, then a tag byte per value: integers zigzag varints, doubles 8 bytes, strings and lists and maps a varint length, then their contents.
 doc	serialization	Encoder	encode_serializable_value	`value` written by `serializer`.
@@ -324,7 +350,7 @@ doc	kt::object	KtVal	get_ref	Its value, lent for as long as the cell lives (a ba
 doc	snapshot		global_snapshot_changed	Whether the global snapshot has writes not applied yet (a frame is wanted to tell them).
 doc	remember		group	A group of its own around `content`, without a scope: an identity for a composable that runs its content in place (what Compose's inline composables, `Column`, `Row`, get from the compiler).
 doc	kt::regex	MatchResult	group_values	Each group's text, `""` for one that took no part.
-doc	composer::composition	Composition	has_frame_scopes	Whether a scope in it or its child compositions asked to be composed again at a frame (an animation running).
+doc	composer::composition	Composition	has_frame_scopes	Whether a scope in it or its child compositions asked to be composed again at a frame (an animation running), or something waits for a frame's end (Compose's Recomposer counts both as awaiting a frame).
 doc	composer::composition	Composition	has_invalidations	Whether something waits to be recomposed in it or its child compositions (states changed and applied, not recomposed yet).
 doc	kt::java_time	ZonedDateTime	hour	The hour, 0 to 23 (Java's `getHour`, Kotlin's `hour`).
 doc	kt::java_util	JavaLocale	icu_locale	ICU4X's locale this is: its CLDR data's (one that isn't well formed is the root locale's).
@@ -345,6 +371,7 @@ doc	kt::duration	Duration	in_whole_seconds	Kotlin's `inWholeSeconds`.
 doc	kt::android_os	AndroidLocaleList	index_of	Where `locale` is, -1 when it isn't (Android's `indexOf`).
 doc	kt::regex	Regex	matches	Whether all of `input` matches (Kotlin's `matches`; Java's `Matcher.matches`).
 doc	kt::object	KtVal	init	Sets it (as the object is made).
+doc	retain	ForgetfulRetainedValuesStore	instance	The one instance (Compose's `object`), as a store.
 doc	serialization		into_saver	It as a `Saver`.
 doc	composer::composition	Composition	invalidate_all	Everything composed again (the host's environment changed): its content's scope, and its child compositions'.
 doc	composer::composition	Composition	invalidate_frame_scopes	The scopes that asked for this frame (the next, or one by `frameTimeNanos`) queued to run again, in it and its child compositions.
@@ -386,6 +413,7 @@ doc	kt::range	KtProgression	is_open_end	Whether its end is left out (`a..<b` of 
 doc	kt::duration	Duration	is_positive	Kotlin's `isPositive()`.
 doc	saved_value	SerialKind	is_primitive	Whether it is a primitive (kotlinx's `PrimitiveKind`).
 doc	kt::range	KtProgression	is_range	Whether it is a range (`a .. b`) rather than another progression.
+doc	retain	ManagedRetainedValuesStore	is_retaining_exited_values	Whether values exiting the composition now would be kept: retaining is enabled and its content isn't composed (it is leaving, or away).
 doc	kt::java_util	Calendar	is_set	Whether a field has a value, set or computed (Java's `isSet`).
 doc	kt::result		is_success	Kotlin's `isSuccess`.
 doc	remember		key	Gives `content` an explicit identity, e.g. for list items that can move or be removed: its state goes with the key, not with its position.
@@ -453,6 +481,7 @@ doc	kt::java_util	Calendar	minimal_days_in_first_week	The days the year's first 
 doc	kt::collections		minus	Kotlin: `minus(elements: Iterable<T>): List<T>` (`list - other`: every element of the other left out)
 doc	kt::collections		minus_element	Kotlin: `minus(element: T): List<T>` (`list - element`: the first equal one left out)
 doc	kt::java_time	ZonedDateTime	minute	The minute (Java's `getMinute`, Kotlin's `minute`).
+doc	clock	ClockSource	monotonic_millis	The monotonic clock (`performance.now()`: since the page's time origin, never going back).
 doc	clock		monotonic_nanos	The monotonic clock's reading in nanoseconds since its origin (Java's `System.nanoTime`: only differences mean something).
 doc	kt::java_time	LocalDate	month_value	The month, 1 to 12 (Java's `getMonthValue`, Kotlin's `monthValue`).
 doc	kt::java_time	YearMonth	month_value	The month, 1 to 12 (Java's `getMonthValue`, Kotlin's `monthValue`).
@@ -472,27 +501,18 @@ doc	state		mutable_state_of	`mutableStateOf(value)`: a state whose new values co
 doc	state		mutable_state_of_with_policy	`mutableStateOf(value, policy)`.
 doc	kt::java_io	JavaFile	name	Its last part (Java's `name`).
 doc	kt::reflect	KType	name	Its Rust name (`String`).
+doc	saved_value	SerialElement	name	Its name (a field's, `#[saveable(name = …)]`'s; an entry's; `"0"` for a list's items).
 doc	timing	Part	name	Its name in the log.
 doc	private		named	`named((&&Probe(f)).kzNamed())`: the builder of a call with named arguments. (A free function's bound, so what rustc says when it isn't met reads the same in every rustc.)
 doc	kt::java_time	Instant	nano	The nanoseconds within the second (Java's `getNano`, Kotlin's `nano`).
 doc	kt::java_time	ZonedDateTime	nano	The nanoseconds within the second (Java's `getNano`, Kotlin's `nano`).
 doc	kt::java_util	JavaSystem	nano_time	The monotonic clock in nanoseconds (only differences mean something).
 doc	state		never_equal_policy	Never equivalent: every `set` recomposes the readers, the same value too.
-doc	composer::composition	Composition	new	A root composition emitting into `root` (none: nodes emitted at the top are kept by no one).
 doc	kt::delegate	KtLateinit	new	A property of this name, not set yet.
 doc	kt::mutable	MutableList	new	A new empty list.
 doc	kt::mutable	MutableMap	new	A new empty map.
 doc	kt::mutable	MutableSet	new	A new empty set.
 doc	kt::reference	Ref	new	The variable, holding `value`.
-doc	local	KompozitionLocal	new	A dynamic local (Compose's `compositionLocalOf`) whose default is `default()`, made when first read without a provider (it may panic for a local that must be provided).
-doc	saveable	SaveableStateRegistry	new	A registry giving back `saved` (what `save` wrote before the process ended).
-doc	saved_value	SerialDescriptor	new	One of `kind`, without elements.
-doc	serialization	Decoder	new	A decoder of `value`.
-doc	serialization	Encoder	new	An encoder of nothing written yet.
-doc	serialization	KSerializer	new	The serializer `imp` is.
-doc	snapshot	StateKey	new	A key no other object has.
-doc	state	SnapshotMutationPolicy	new	A policy of its own: `equivalent(a, b)` says whether `b` changes nothing where `a` is.
-doc	state_observer	SnapshotStateObserver	new	An observer whose deliveries `onChangedExecutor` runs (Compose's `SnapshotStateObserver(onChangedExecutor)`): `{ callback -> callback() }` where snapshots are only applied on this thread.
 doc	kt::android_os		new_array	An array of `size` of them, null (Kotlin's `newArray(size): Array<T?>`, `arrayOfNulls(size)`).
 doc	local	KompozitionLocal	new_computed	A dynamic local whose default `compute` works out from other locals where it is read (Compose's `compositionLocalWithComputedDefaultOf`): read without a provider, it is computed again each time, reading them there (`scope.currentValue(LocalDensity)`), and those reads subscribe as reading them would.
 doc	collections	SnapshotStateList	new_confined	A list confined to this thread: its items needn't be `Send` or `Sync` (Compose's `mutableStateListOf` holds any objects; see `MutableState.newConfined`).
@@ -507,7 +527,7 @@ doc	kt::random	Random	next_int_until	A number from 0 until `until` (Kotlin's `ne
 doc	kt::null		not_null	Kotlin's `a!!`: the value, else a panic as Kotlin's NullPointerException.
 doc	state_observer	SnapshotStateObserver	notify_changes	Tells the scopes that read one of `changes` (Compose's `notifyChanges`): what an apply of them does.
 doc	clock	Instant	now	Now.
-doc	saved_value	SerialDescriptor	nullable	The same, nullable (kotlinx's `.nullable`).
+doc	saved_value	SerialDescriptor	nullable	Whether its values may be null (Kotlin's `isNullable`: an `Option<T>`'s descriptor is `T`'s, nullable).
 doc	read		observe_reads	Runs `f` with what it reads told to `observer` (and not to the observers outside it).
 doc	state_observer	SnapshotStateObserver	observe_reads	Runs `block`, recording what it reads into `scope` (what it read before forgotten): when one of those states changes, `onValueChangedForScope` is called with the scope (Compose's `observeReads`). The scopes of one callback are told together; a scope is the same as another equal to it. What an `observeReads` nested in `block` reads is that one's alone.
 doc	kt::duration	Duration	of	`value` of `unit` (Kotlin's `value.toDuration(unit)`), clamped to the infinite ends.
@@ -523,11 +543,20 @@ param	millis	milliseconds, in a constant (Rust's: Kotlin writes `2.seconds`)
 doc	kt::android_os	Parcel	of_saved_value	A parcel of the values a saved one holds, read from its start.
 doc	kt::mutable	MutableList	of_state	The state list itself, as a `MutableList` (Compose's `SnapshotStateList` is one): its changes the state's.
 doc	kt::duration	Duration	of_whole	Whole `value`s of `unit`, exactly where it fits (Kotlin's `Int.toDuration(unit)`).
+doc	retain		on_content_entered_composition	Its content entered the composition (at the end of the frame that composed it after the store was installed): the values kept and not asked for are retired. Called by `LocalRetainedValuesStoreProvider`.
+doc	retain		on_content_exit_composition	Its content is about to leave the composition: the store gets ready to keep what exits. Called by `LocalRetainedValuesStoreProvider`.
 doc	composer		on_deactivate	Its content was deactivated (`onDeactivate`: a `ReusableContentHost` turned off, a composition deactivated): kept for reuse, told after the composition, in the order its group's values are forgotten.
 doc	remember		on_dispose	The cleanup of a `DisposableEffect`, run when it leaves the composition or runs again.
+doc	retain		on_entered_composition	The composition uses it: after `onRetained`, or after `onExitedComposition` when its content came back.
+doc	retain		on_exited_composition	The composition no longer uses it; it is kept until `onRetired` or `onEnteredComposition`.
 doc	composer		on_release	It left the composition for good (`onRelease`), told after the composition as its group's values are forgotten: the content it owns (a subcomposing layout's compositions) goes with it.
+doc	retain		on_retained	Made by the calculation of a `retain` whose composition applied (right before `onEnteredComposition`).
+doc	retain		on_retire	What runs when a `RetainedEffect` is retired (Compose's `RetainedEffectScope.onRetire`).
+doc	retain		on_retired	No store keeps it any more (it exited while its store wasn't retaining, its content didn't come back, or its store was disposed of): what it holds can be released.
 doc	composer		on_reuse	Its group is composed again for other content (Compose's `ComposeNodeLifecycleCallback.onReuse`: reusable content whose key changed, a reused composition): it is about to be updated as a new node would be.
+doc	retain		on_unused	Made by the calculation of a `retain` whose composition never applied (Compose's `onAbandoned`): told this and never `onRetained`.
 doc	kt::range	KtProgression	open_end	`start..<end` of what isn't counted (Kotlin's `OpenEndRange`).
+doc	saved_value	SerialElement	optional	Whether it may be left out, its default taken (kotlinx's `isElementOptional`).
 doc	kt::regex	Regex	options	The options it was made with (Kotlin's `options`, a set).
 doc	kt::range		ordered_contains	Whether a range of what isn't counted holds `value`: between its bounds (its end left out of an open one).
 doc	kt::range		ordered_is_empty	Whether a range of what isn't counted holds nothing.
@@ -569,6 +598,7 @@ doc	kt::android_os	Parcel	read_string	Reads a string, `null` for none (Android's
 doc	kt::java_io	JavaFile	read_text	Its text as UTF-8 (kotlin.io's `readText()`); one that can't be read throws (here panics), as Kotlin's.
 doc	kt::android_os	Parcel	read_value	Reads the saved value at the position, moving past it; `Null` past the end.
 doc	composer::composition	Composition	recompose	Runs what has to run again (what read states changed since), then does the same in the child compositions made from its contexts, each after the one it was made from (Compose's Recomposer: parents before children); those deactivated, paused or disposed of are left alone. False if there was nothing to do.
+doc	composer	RecompositionStats	recompositions	Frames that recomposed anything.
 doc	read		record_read	Tells the innermost read observer that `key` was read. States call it as they are read (not peeked).
 doc	kt::android_os	Parcel	recycle	Done with it (Android's `recycle()`): its values dropped.
 doc	snapshot	Snapshot	register_apply_observer	Calls `observer` with what every applied snapshot changed, until the handle is dropped.
@@ -609,12 +639,22 @@ doc	saveable	Saver	restore	Reads a value back (Compose's `Saver.restore`): none 
 doc	saved_value		restore	`null` if it can't: then the value is made anew.
 doc	kt::android_os		restore_parcelable	A parcelable read back from what `saveParcelable` gave, by its class's creator (`CREATOR.createFromParcel`); none for a saved value that isn't a parcel's.
 doc	context	PausedComposition	resume	Composes what is left, pausing at a restartable call when `shouldPause` says so (Compose's `resume`); its first call composes the content. Whether it is complete. Panics once applied or cancelled.
+doc	retain		retain	`retain { … }` (Compose's): `remember` whose value is also kept while its content is away, if its `RetainedValuesStore` retains exited values then, and given back (the same value, not saved and restored) when the content comes back. A value that wants `RetainObserver`'s callbacks goes through `retainObserver`.
+doc	retain		retain_keyed	`retain(keys) { … }` (Compose's): made again (the old value exiting) when `keys` change (several: a tuple); given back only to a call with equal keys.
+doc	retain		retain_managed_retained_values_store	A `ManagedRetainedValuesStore` `retain`ed here (Compose's `retainManagedRetainedValuesStore`): kept as long as the store above keeps it, disposed of when retired; install it with `LocalRetainedValuesStoreProvider`.
+doc	retain		retain_observer	`retain { … }` of a `RetainObserver` (Compose's `retain` of a value implementing it): told when it is retained, enters and exits the composition, and is retired or unused.
+doc	retain	RetainedValue	retain_observer	The value as a `RetainObserver`, if it is one.
+doc	retain		retain_observer_keyed	`retain(keys) { … }` of a `RetainObserver`: made again (the old one exiting) when `keys` change.
+doc	retain		retain_retained_values_store_registry	A `RetainedValuesStoreRegistry` `retain`ed here (Compose's `retainRetainedValuesStoreRegistry`), disposed of (its stores' values retired) when it is retired.
+doc	retain	RetainedEffectResult	retire	Runs the effect's `onRetire`.
+doc	retain	RetainedValue	retire	Tells it it is retired, if it is a `RetainObserver` (what a store does with a value it doesn't keep).
 doc	kt::collections		reverse	Reverses its elements in place (a `Vec`'s own `reverse` does the same where it is called as a method).
 doc	kt::collections	SnapshotStateList	reverse	Reverses its elements in place (one change: its readers told once).
 doc	kt::mutable	MutableList	reverse	Reverses its elements in place.
 doc	kt::range	KtProgression	reversed	`r.reversed()`: from its last to its first.
 doc	kt::math		round	Kotlin's `round(x)`: to the nearest, a half to the even one (Java's `Math.rint`).
 doc	kt::math		round_to_int	Kotlin's `roundToInt()`: half up (Java's `Math.round`), within `Int`'s range; a NaN panics as Kotlin throws.
+doc	kt::object	KtRuntimeClass	rust_name	Rust's name of the type, with its path (`RoundedCornerShape`).
 doc	kt::null		safe	Kotlin's `a.f()`: `f` of the value when there is one. What `f` gives is made nullable; when it is nullable already, the result is that (`Option<Option<U>>`), which `safe` flattens.
 doc	kt::mutable	ListView	same	Whether it is the same list as `other` (Kotlin's `===`).
 doc	kt::mutable	MapView	same	Whether it is the same map as `other` (Kotlin's `===`).
@@ -626,6 +666,7 @@ doc	private		same_id	Whether two identities are the same one (none never is).
 doc	clock	Instant	saturating_duration_since	How long after `earlier` it is, zero if it isn't after.
 doc	saveable	SaveableStateRegistry	save	What it holds, written out (Compose's `performSave`): the values of its `rememberSaveable`s and of its providers, and what it was restored with and wasn't asked for yet.
 doc	saveable	Saver	save	Writes `value` out (Compose's `Saver.save`).
+doc	retain		save_exiting_value	A retained value exiting the composition: kept to be given back by `consumeExitedValueOrDefault` (values of one key given back in the reverse of the order they came in), or retired (`RetainedValue.retire`) if the store doesn't keep it.
 doc	kt::android_os		save_parcelable	A parcelable's saved value: what it writes into a parcel (`writeToParcel(parcel, 0)`), its values a list (what a value of a class implementing `Parcelable` saves, as Android keeps it in a `Bundle`).
 doc	serialization	KSerializer	saver	It as KompozR's serializer: a value saved as it writes it (nothing written: a null), read back by it (none where it throws).
 doc	remember		scoped	Content in a restartable scope of its own (Compose's composable lambdas): when only what it read changes, it alone runs again. It can't be compared, so when its caller runs, it runs.
@@ -691,7 +732,7 @@ doc	composer::composition	Composition	stats	How many scopes ran and were skipped
 doc	kt::range		step	Kotlin's `r step n`.
 doc	kt::range	KtProgression	step_by	`r step n`: the same bounds by `n` (the direction kept). Panics, as Kotlin throws, for `n <= 0`.
 doc	state_observer	SnapshotStateObserver	stop	Stops being told (Compose's `stop`).
-doc	state		structural_equality_policy	Equal by `==`: the default.
+doc	state		structural_equality_policy	Equal by `==`: the default. A `const fn`, as the other policies, so that a local made with one is a `static` (`static LocalX: KompozitionLocal<T> = kompozitionLocalOfWithPolicy(structuralEqualityPolicy(), …)`, Compose's top-level `val LocalX = compositionLocalOf(structuralEqualityPolicy()) { … }`).
 doc	environment		system_languages	The languages the user prefers, as the system says them (BCP 47 tags: `tr-TR`, `en`), the first the most: the platform's (set with `setSystemLanguages`), else the system's own where it can be asked without one (Windows' `GetUserDefaultLocaleName`); none if neither says. The environment's POSIX variables (`LANG` …) are read by those who ask before this, each its own way (they are the user's word over the system's, as on Linux).
 doc	timing		take	The totals since the last take (each part that ran: its nanoseconds and how many times), the totals zeroed.
 doc	snapshot	Snapshot	take_mutable_snapshot	A snapshot to write in too; its writes are seen by others once it is applied. Taken in a mutable snapshot, it sees what that one sees and applies to it.
@@ -749,6 +790,7 @@ doc	local_key	LocalKey	try_with	`f` of this thread's value (made first if it was
 param	f	of this thread's value (made first if it wasn't), or an error if it was dropped as the thread ends
 doc	kt::reflect	KType	type_id	Its `TypeId`.
 doc	kt::reflect		type_of	The type `T` (Kotlin's `typeOf < T > Unit`).
+doc	clock	ClockSource	unix_millis	The wall clock (`Date.now()`: since the Unix epoch).
 doc	clock		unix_time	The wall clock: how long since 1970-01-01T00:00Z it is (negative for a clock set before it).
 doc	saveable	SaveableStateRegistryEntry	unregister	The value no longer saved (Compose's `unregister`).
 doc	kt::range		until	Kotlin's `a until b` and `a..<b`.
@@ -762,6 +804,7 @@ doc	derived	DerivedState	value	Its value (Compose's `state.value`): the same as 
 doc	kt::java_time	DayOfWeek	value	The ISO number, 1 (Monday) to 7 (Sunday) (Java's `getValue`, Kotlin's `value`).
 doc	kt::regex	MatchResult	value	The matched text.
 doc	kt::regex	RegexOption	value	Java's flag of it (Kotlin's `value`).
+doc	retain	RetainedValue	value	The value (an `Rc` of what `retain` returns).
 doc	state	MutableState	value	Its value (Compose's `state.value`, a read that subscribes): the same as `get`.
 doc	state	State	value	Its value (Compose's `state.value`): the same as `get`.
 doc	kt::delegate	KtLazy	value_ref	The value, made now if it isn't yet.
@@ -846,6 +889,7 @@ type	kt::collections	KtMapLike	What Kotlin's `Map` functions (`KtMapExt`) read: 
 type	kt::collections	KtMutableList	Kotlin's `MutableList` functions, on a `Vec` (a `SnapshotStateList` has them itself, taking `&self`). `Vec`'s own `remove(index)` comes first in a method call: Kotlin's `remove(element)` is `KtMutableList.remove(list, x)`.
 type	kt::collections	KtPair	A pair's parts by Kotlin's names (`pair.first`, `pair.second`; a triple's `third`).
 type	kt::collections	KtSet	Kotlin's `Set` (`setOf`, a `LinkedHashSet`): unique elements in the order they were added; equal to another with the same elements in any order. Asks only `PartialEq` of them (a set is small in a UI; floats and data classes go in).
+type	kt::collections	KtSetExt	(stage 20) Kotlin's `Set` operators `plus` and `minus` over anything `KtIterable`: a new read-only set (a `Set`'s `+` is a set, a `List`'s a list — `KtList.plus`). The generated code calls them by path for a set's `+` and `-` (`KtSetExt.setPlus(a, b)`): their names aren't `KtList`'s, which a glob import of `kt` brings into scope beside them, and Kotlin calls them only as operators (hidden from its index).
 type	kt::collections	KtTriple	A triple's `third`.
 type	kt::delegate	KtDelegate	What `val x by d` reads: `d.getValue()` (Kotlin's `getValue` operator), each time `x` is read.
 type	kt::delegate	KtInc	Kotlin's `inc()`/`dec()` operators: what `x++` and `x--` add and take (an `Int` wraps, as Kotlin's).
@@ -926,7 +970,7 @@ type	kt::text	KtToString	A value's text as Kotlin's `toString()` writes it: numb
 type	kt::throwable	KtThrowable	A value that is a Kotlin exception (a user's exception class's object: what `throw` takes, what an `Exception` parameter, field or list holds it as).
 type	kt::throwable	ObjectCast	What gives the object of a user's exception class as another type it is (an open class's shared object).
 type	kt::throwable	Throwable	A Kotlin exception: Kotlin's `Throwable` and every class of it (`Exception`, `IllegalStateException`, a class of the user's deriving from one), a reference to one object (clones are the same exception; `==` is identity).
-type	local	KompozitionLocal	A value handed down the composition: what the nearest provider above gives, else its default (made from `default` when first needed, once per thread). Known by its address: define it once, as a `static`.\n\nA dynamic local (Compose's `compositionLocalOf`, `KompozitionLocal.new`) keeps what its provider gives in a holder the provider sets another value in: reading it in a composable recomposes that composable when the value changes, and reading it elsewhere (a layout node's measure, placement or drawing, through the locals the node keeps) is observed as any state read is, so that phase runs again without anything composing. A static local (Compose's `staticCompositionLocalOf`, `KompozitionLocal.newStatic`) is for values that hardly change: its provider giving another one composes again whoever read it, the layouts that keep it included.\n\nA value may also be computed where it is read (Compose 1.7's computed locals): a provider's `providesComputed`, or a local's computed default (`KompozitionLocal.newComputed`). The computation runs at each read, reading the other locals as they are there (`scope.currentValue(LocalX)`) and any state it likes: those reads are the reader's own, so what it read changing composes (or measures, or draws) that reader again, and nothing else.
+type	local	KompozitionLocal	A value handed down the composition: what the nearest provider above gives, else its default (made from `default` when first needed, once per thread). Known by its address: define it once, as a `static`.\n\nA dynamic local (Compose's `compositionLocalOf`, `KompozitionLocal`) keeps what its provider gives in a holder the provider sets another value in: reading it in a composable recomposes that composable when the value changes, and reading it elsewhere (a layout node's measure, placement or drawing, through the locals the node keeps) is observed as any state read is, so that phase runs again without anything composing. A static local (Compose's `staticCompositionLocalOf`, `KompozitionLocal.newStatic`) is for values that hardly change: its provider giving another one composes again whoever read it, the layouts that keep it included.\n\nA value may also be computed where it is read (Compose 1.7's computed locals): a provider's `providesComputed`, or a local's computed default (`KompozitionLocal.newComputed`). The computation runs at each read, reading the other locals as they are there (`scope.currentValue(LocalX)`) and any state it likes: those reads are the reader's own, so what it read changing composes (or measures, or draws) that reader again, and nothing else.
 type	local	KompozitionLocalAccessorScope	Where a computed value (a provider's `providesComputed`, a local's computed default) reads the other locals (Compose's CompositionLocalAccessorScope): where it is read — the composition reading it, the context of a node reading it, or (outside of both) their defaults.
 type	local	KompozitionLocalContext	Every local provided where it is taken (Compose's CompositionLocalContext and CompositionLocalMap), to read them later or provide them all again somewhere else: content composed elsewhere (another window, a host of its own) that should see the same theme and values. A dynamic local's value is read from it as it is now.
 type	local	ProvidedValue	A value given to a local (`KompozitionLocal.provides`).
@@ -954,6 +998,14 @@ type	private	Unequal	What can't be compared (a value with neither, one the macro
 type	private	Unset	A parameter with a default that wasn't given.
 type	remember	DisposableEffectResult	What a `DisposableEffect` gives back: its cleanup (`onDispose`).
 type	remember	Memoized	A `#[memoized]` parameter: the value given and its identity as a memoized closure (Compose's strong skipping remembers a lambda by what it captures): the same identity while what the closure captures stays the same, none when it wasn't one (or outside a composition).
+type	retain	ForgetfulRetainedValuesStore	The store that keeps nothing (Compose's ForgetfulRetainedValuesStore): installed, `retain` is a `remember` whose value is told `RetainObserver`'s callbacks, retired as soon as it exits. It can be installed anywhere, any number of times; the default `LocalRetainedValuesStore`.
+type	retain	ManagedRetainedValuesStore	The store to install for custom retention periods (Compose's ManagedRetainedValuesStore): installed with `LocalRetainedValuesStoreProvider` (in one place of one composition hierarchy at a time; moved within a frame, or removed and installed again later), it keeps the values its content retained when the provider and its content leave, until they come back — what isn't retained again then is retired — or it is disposed of. It can stop keeping them (`disableRetainingExitedValues`).\n\nOne no longer used has to be disposed of, its values retired; one made with `retainManagedRetainedValuesStore` is disposed of when it is retired itself.
+type	retain	RetainKey	Where a retained value was retained (Compose's RetainKeys): the composite key of its call, its type and its keys. Two are equal when all three are; stores keep values by it.
+type	retain	RetainObserver	What a value `retain`ed is told of its life (Compose's RetainObserver): retained when it is made, it enters and exits the composition (perhaps several times: exited, it can be kept by a store while its content is away), and is retired when no store keeps it any more — or, made by a composition that never applied, unused instead.\n\n`onRetained` and `onEnteredComposition` are told in the order the values were composed in, `onExitedComposition` in the reverse (as `RememberObserver`'s `onRemembered` and `onForgotten`, among them); `onRetired` in no particular order, perhaps much later than it exited. A value given to `retainObserver` is told these instead of `RememberObserver`'s.
+type	retain	RetainedEffectResult	What a `RetainedEffect` gives back: what runs when it is retired (`onRetire`).
+type	retain	RetainedValue	A value as a `RetainedValuesStore` keeps it: the value, and its `RetainObserver` if it is one (a value of `retainObserver`).
+type	retain	RetainedValuesStore	Where `retain`ed values are kept (Compose's RetainedValuesStore): while a retained value is in the composition the composition holds it; when it exits, the store decides whether, how and how long to keep it.\n\nThe pattern of a retention: the store is told its content is about to exit (`onContentExitComposition`); the content leaves, and each value its `retain`s returned is offered to `saveExitingValue`; later the store is installed again with its content, whose `retain`s ask for their values back (`consumeExitedValueOrDefault`); at the end of the frame that composed it the store is told it entered (`onContentEnteredComposition`) and retires what wasn't asked for. A store is installed in one place of one composition hierarchy at a time unless it says otherwise.
+type	retain	RetainedValuesStoreRegistry	A `ManagedRetainedValuesStore` per key, for children that come and go each retaining its own values (Compose's RetainedValuesStoreRegistry: pages of a navigation, tabs, items): each child installed with `LocalRetainedValuesStoreProvider` under its key gets its values back when it comes back, until its key is cleared or the registry is disposed of.\n\nOne no longer used has to be disposed of; one made with `retainRetainedValuesStoreRegistry` is disposed of when it is retired itself.
 type	saveable	SaveableStateHolder	Keeps the `rememberSaveable` values of content shown under different keys (Compose's rememberSaveableStateHolder): `SaveableStateProvider(key) { … }` finds them again when that key comes back; `removeState(key)` forgets them.
 type	saveable	SaveableStateRegistry	A registry of saveable values (Compose's SaveableStateRegistry): the host's (the values of the whole composition, written out with the host's state and given back when the host is made again from it; provide it at the root with `ProvideSaveableStateRegistry`) or a `SaveableStateHolder` provider's. Besides `rememberSaveable`'s, it keeps values registered by key (`registerProvider`), asked for as it saves, and gives back those it was restored with (`consumeRestored`). Clones are the same registry.
 type	saveable	SaveableStateRegistryEntry	What `SaveableStateRegistry.registerProvider` gives (Compose's SaveableStateRegistry.Entry): unregister it when the value goes.

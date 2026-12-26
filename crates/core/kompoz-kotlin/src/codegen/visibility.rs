@@ -4,7 +4,8 @@
 //!
 //! A use is an explicit member access, `x.name` (a bare name outside the hierarchy isn't the member's anyway).
 //! Without the receiver's type at hand it is told by name: a name only protected members of the user's classes
-//! have (no public member of a class of the text or the module, nor an API's, is called so).
+//! have (no public member of a class of the text or the module, nor an API's, is called so; a public field of an
+//! API's struct doesn't count, such a name being any struct's).
 
 use super::Gen;
 use super::class::{ClassAst, ClassDecl};
@@ -28,7 +29,10 @@ impl Gen<'_, '_> {
             }
         }
         // (the API's items have their crate; the translation's own, the overlay's, none)
-        protected.retain(|n, _| !open.contains(n) && super::resolve::lookup(n).iter().all(|i| i.krate.is_empty()));
+        protected.retain(|n, _| {
+            !open.contains(n)
+                && super::resolve::lookup(n).iter().all(|i| i.krate.is_empty() || i.has(crate::index::flags::FIELD))
+        });
         if protected.is_empty() {
             return;
         }

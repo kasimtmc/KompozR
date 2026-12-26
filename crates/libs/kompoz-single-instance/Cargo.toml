@@ -39,9 +39,18 @@ features = [
 ]
 
 [dev-dependencies]
+# (the headless platform the app's launches run on)
+kompoz-platform = { path = "../../core/kompoz-platform" }
+kompoz-runtime = { path = "../../core/kompoz-runtime" }
 kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 
 # The single instance on a D-Bus of the test's own (Linux; skipped without dbus-daemon unless KOMPOZ_DBUS_REQUIRED=1).
 [[test]]
 name = "bus"
+harness = false
+
+# (stage 20) Two headless launches of one app, a single instance among themselves (KOMPOZ_HEADLESS_SINGLE_INSTANCE):
+# the later hands its command line to the first and ends; a headless run of no group is its own.
+[[test]]
+name = "headless"
 harness = false

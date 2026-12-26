@@ -199,3 +199,7 @@ pub fn Stopwatch() {
 ```
 
 Compose'un çalışma zamanının geri kalanı da Compose'daki adlarıyla vardır: `DisposableEffect`, `SideEffect`, `rememberCoroutineScope`, `produceState`, `snapshotFlow`, `rememberUpdatedState`, `CompositionLocal`'lar, `mutableStateListOf` ve `mutableStateMapOf`, `key`, `movableContentOf`. Eşyordamlar Rust'ın `async`'idir: `Flow`, `StateFlow`, `SharedFlow`, `Channel`, `Job`, `withTimeout`, `collectAsState`.
+
+## Saklanan değerler
+
+`retain { … }` bir değeri `remember` gibi tutar; onu çağıran içerik bir süre yokken de, saklandığı `RetainedValuesStore` o sırada saklıyorsa tutar: içerik geri geldiğinde aynı nesneyi geri alır (`rememberSaveable`'daki gibi kaydedilip geri yüklenmez); böylece bir oynatıcı, bir önbellek ya da bir bağlantı, ekranı gizliyken yaşamaya devam eder. Hiçbir depo kurulmamışsa depo unutkan depodur ve `retain` bir `remember`'dır. `retainManagedRetainedValuesStore()`, `LocalRetainedValuesStoreProvider(store) { … }` ile birlikte, içeriğin sakladıklarını içerik yokken tutar; `retainRetainedValuesStoreRegistry()` gelip giden sayfalar ya da sekmeler için anahtar başına bir depo tutar (`registry.LocalRetainedValuesStoreProvider(key) { … }`). `RetainedEffect(key) { …; onRetire { … } }` değeri saklandığında çalışır ve değer emekliye ayrıldığında temizler; içeriği yalnızca bir süreliğine ayrıldığında değil. Rust'ta `RetainObserver`'ın geri çağrılarını isteyen bir değer `retain_observer` ile saklanır (Kotlin yazımında `retainObserver`), `retain(keys) { … }` ise `retain_keyed`'dir.
