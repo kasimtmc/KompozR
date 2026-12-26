@@ -222,7 +222,9 @@ are `kompoz-wallpaper-colors` (feature `wallpaper-colors`): Android's WallpaperM
 `:kompoz-wallpaper-colors`), the Linux desktops' wallpaper (KDE Plasma's config, the GNOME family's settings) and
 Windows' (each monitor's), followed as they change. The core keeps `LocalWallpaperTonalPalette`, which the library sets
 (`kompoz_ui::platform::set_wallpaper_tonal_palette`); without the library it stays `None` and Material 3's
-`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` are its baseline. Picture-in-picture is `kompoz-pip`
+`wallpaperLightColorScheme()` / `wallpaperDarkColorScheme()` fall back to the accent's schemes (`dynamicLightColorScheme()`
+/ `dynamicDarkColorScheme()`), and to its baseline where the system has no accent either — as they do while the
+wallpaper's picture is missing or unreadable (the library logs that once per picture). Picture-in-picture is `kompoz-pip`
 (feature `pip`): Android's system window (its Gradle module `:kompoz-pip`), the desktops' small window with KompozR's
 controls and the browser's Document Picture-in-Picture; it enables kompoz-platform's `picture-in-picture` feature, so
 an app without it builds none of the desktops' picture-in-picture, and there `enterPictureInPictureMode` returns

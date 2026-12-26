@@ -19,6 +19,7 @@ param	config	config	&str	none		0
 param	activity	activity	&str	none		0
 param	dark	dark	bool	none		0
 param	read_dir	readDir	&dyn Fn(&str) -> Vec<String>	none		0	Fn	1	&str	Vec<String>		0	0
+param	is_file	isFile	&dyn Fn(&str) -> bool	none		0	Fn	1	&str	bool		0	0
 item	listening	listening	Method	linux	WallpaperColors		Ref	bool	REACHABLE
 item	palette	palette	Method			WallpaperSource	Ref	Option<DynamicTonalPalette>	REACHABLE
 item	palette	palette	Method	linux	WallpaperColors		Ref	Option<DynamicTonalPalette>	REACHABLE

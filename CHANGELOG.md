@@ -475,6 +475,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   takes a newer minor.
 - `kompoz_api_index::sha256` (`Sha256`): the one SHA-256 of the tools (xtask's own copy moved there).
 
+### A wallpaper whose picture is gone: the next desktop's, else the accent's colors (stage 20)
+
+- KDE Plasma: a desktop whose wallpaper picture was moved or deleted (or a package without pictures) is passed over
+  for the next best desktop's whose picture is there, and Plasma's default (`/usr/share/wallpapers/Next`) where none
+  is; it was chosen all the same and the wallpaper's colors were none. Panels' pictures never count (Plasma doesn't
+  show them). `kompoz_wallpaper_colors::linux::kde_wallpaper_from_config` takes an `is_file` check after `read_dir`
+  (the library is new since 0.4.0: no break against a release).
+- On every desktop (Linux, Windows) a wallpaper picture that is missing or unreadable is logged once per picture
+  (`kompoz: wallpaper colors: wallpaper file missing: <path>`, or `unreadable`), not at each look again.
+- Material 3's `wallpaper_light_color_scheme()` / `wallpaper_dark_color_scheme()` fall back in a chain: the
+  wallpaper's palette, else the system's accent palette (`LocalDynamicTonalPalette`, what
+  `dynamic_*_color_scheme()` read), else the baseline; they were the baseline without the wallpaper's palette.
+  `is_wallpaper_color_available()` still says whether the wallpaper's palette itself is there.
+
 ### The wallpaper's colors and picture-in-picture leave the core (stage 20 U2, breaking)
 
 - The wallpaper's own colors are the KompozR library `kompoz-wallpaper-colors` (umbrella feature `wallpaper-colors`,
