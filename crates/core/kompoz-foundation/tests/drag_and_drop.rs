@@ -461,7 +461,139 @@ fn a_drag_leaving_the_window_goes_to_the_platform() {
     assert_eq!(*completed.borrow(), [Some(DragAndDropTransferAction::Move)]);
 }
 
+/// A file manager's row (Raf's): its presses told, clicks, double clicks and long clicks, and a drag source on the
+/// same node, the source `first` in the chain (the clickable inside it) or last (inside the clickable); a target
+/// below it (40..240 down).
+fn row_with_a_source(log: &Log, first: bool) -> KompozTestRule {
+    let l = log.clone();
+    KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let l = l.clone();
+            Column(move || {
+                let (lp, lc, ld, ll) = (l.clone(), l.clone(), l.clone(), l.clone());
+                let source = |m: Modifier| m.drag_and_drop_source(|_| Some(fruit_data("satır")));
+                let mut row = Modifier.size_wh(200.dp(), 40.dp());
+                if first {
+                    row = source(row);
+                }
+                row = row
+                    .on_pointer_event(PointerEventType::Press, move |_, _| push(&lp, "press"))
+                    .combined_clickable_with(
+                        true,
+                        None,
+                        None,
+                        None,
+                        Some(Rc::new(move || push(&ll, "long click"))),
+                        Some(Rc::new(move || push(&ld, "double click"))),
+                        true,
+                        None,
+                        move || push(&lc, "click"),
+                    );
+                if !first {
+                    row = source(row);
+                }
+                Box(modifier = row);
+                let target: Rc<dyn DragAndDropTarget> = remember(|| {
+                    let ld = l.clone();
+                    Rc::new(Logging {
+                        log: l.clone(),
+                        on_drop: Box::new(move |e: &DragAndDropEvent| {
+                            push(&ld, format!("drop {}", e.text()));
+                            true
+                        }),
+                    }) as Rc<dyn DragAndDropTarget>
+                });
+                Box(modifier = Modifier.fill_max_width().height(200.dp()).drag_and_drop_target(|_| true, target));
+            });
+        }),
+        IntSize::new(400, 400),
+    )
+}
+
+/// A press of the pointer `r#type` on the row held `ms`, then let go; what follows settled (a click waits for the
+/// double tap timeout).
+fn press_for(rule: &KompozTestRule, r#type: PointerType, ms: i64) {
+    rule.host().pointer_down(at(40.0, 20.0), -1, 0, r#type);
+    rule.advance_time_by(ms);
+    rule.host().pointer_up(at(40.0, 20.0), -1, 0);
+}
+
+fn settle(rule: &KompozTestRule) {
+    rule.advance_time_by(1000);
+    rule.wait_for_idle();
+}
+
+fn clicks_and_drags_of_a_drag_source_with_a_clickable() {
+    // As Compose's: a drag source and a clickable share a node. The mouse's drag detector
+    // (`detectDragGestures(matcher = PointerMatcher.mouse(Primary))`) consumes nothing before the touch slop, so
+    // the mouse's clicks, double clicks and long clicks are the clickable's whatever the order, and only a drag
+    // past the slop starts a drag (the clickable then cancelled). A finger's press goes to whichever takes it
+    // first in the main pass — the inner one — and is consumed there (Compose's clickable and the source's
+    // long-press detector both want it unconsumed): with the clickable inside the source a finger clicks, double
+    // clicks and long clicks; with the source inside the clickable a finger's long press drags, and its taps are
+    // the source's (no click), as Compose for desktop's and Android's DragAndDropSource do.
+    for first in [true, false] {
+        let log = new_log();
+        let rule = row_with_a_source(&log, first);
+        let h = rule.host();
+        let order = if first { "source first" } else { "source last" };
+        // The mouse, either order.
+        press_for(&rule, PointerType::Mouse, 50);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "click"], "mouse click, {order}");
+        press_for(&rule, PointerType::Mouse, 50);
+        rule.advance_time_by(100);
+        press_for(&rule, PointerType::Mouse, 50);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "press", "double click"], "mouse double click, {order}");
+        press_for(&rule, PointerType::Mouse, 1000);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "long click"], "mouse long click, {order}");
+        // (a Ctrl+click as the headless script's `click ctrl x y`: moved there, pressed and let go at once)
+        h.set_keyboard_modifiers(KeyModifiers::Ctrl);
+        h.pointer_move(at(40.0, 20.0), -1, 0);
+        h.mouse_button(at(40.0, 20.0), -1, PointerButton::Primary, true);
+        h.mouse_button(at(40.0, 20.0), -1, PointerButton::Primary, false);
+        h.set_keyboard_modifiers(KeyModifiers::None);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "click"], "mouse Ctrl+click, {order}");
+        h.pointer_down(at(40.0, 20.0), -1, 0, PointerType::Mouse);
+        move_to(&rule, at(40.0, 20.0), at(100.0, 150.0), 0);
+        h.pointer_up(at(100.0, 150.0), -1, 0);
+        settle(&rule);
+        assert_eq!(taken(&log), ["press", "started", "entered", "drop satır", "ended taken"], "mouse drag, {order}");
+        assert!(!h.is_dragging_and_dropping());
+        // A finger.
+        press_for(&rule, PointerType::Touch, 50);
+        settle(&rule);
+        let tap: &[&str] = if first { &["press", "click"] } else { &["press"] };
+        assert_eq!(taken(&log), tap, "touch click, {order}");
+        press_for(&rule, PointerType::Touch, 50);
+        rule.advance_time_by(100);
+        press_for(&rule, PointerType::Touch, 50);
+        settle(&rule);
+        let double: &[&str] = if first { &["press", "press", "double click"] } else { &["press", "press"] };
+        assert_eq!(taken(&log), double, "touch double click, {order}");
+        h.pointer_down(at(40.0, 20.0), -1, 0, PointerType::Touch);
+        rule.advance_time_by(1000);
+        if first {
+            assert_eq!(taken(&log), ["press", "long click"], "touch long click, {order}");
+            assert!(!h.is_dragging_and_dropping());
+            h.pointer_up(at(40.0, 20.0), -1, 0);
+        } else {
+            assert_eq!(taken(&log), ["press", "started"], "touch long press, {order}");
+            assert!(h.is_dragging_and_dropping());
+            move_to(&rule, at(40.0, 20.0), at(100.0, 150.0), 0);
+            h.pointer_up(at(100.0, 150.0), -1, 0);
+        }
+        settle(&rule);
+        let after: &[&str] = if first { &[] } else { &["entered", "drop satır", "ended taken"] };
+        assert_eq!(taken(&log), after, "after the long press, {order}");
+    }
+}
+
 tests!(
+    clicks_and_drags_of_a_drag_source_with_a_clickable,
     drag_and_drop_carries_data_from_a_source_to_a_target,
     drops_from_outside_the_app_reach_the_targets,
     a_dragged_item_of_a_scrolled_list_is_drawn_from_where_it_is,
