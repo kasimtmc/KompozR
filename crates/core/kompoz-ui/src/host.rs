@@ -343,6 +343,12 @@ pub struct KompozHost {
     activity: Rc<HostActivity>,
     /// Its window's side (picture-in-picture, the orientation it asks for), over the platform.
     activity_window: Rc<crate::activity_window::HostWindow>,
+    /// (stage 20) The system's theme as the platform last told it (dark or not), and the app's night mode it is
+    /// composed with (the environment's theme is the two together).
+    system_dark: Cell<bool>,
+    night_mode: Cell<crate::night_mode::NightMode>,
+    /// What hears the app's night mode set: the platform told, a frame asked for (which composes with it).
+    _night_mode_listener: crate::night_mode::NightModeListener,
 }
 
 /// A window's key handlers: before the focused path sees a key, after it left it; true takes the key.
@@ -450,17 +456,30 @@ impl KompozHost {
             edge_to_edge_told: Cell::new(None),
             resources: Box::new(move || context_of(&env.peek(), info.container_size.peek()).resources()),
         });
+        let handle = HostHandle {
+            posted: Arc::new(Mutex::new(Vec::new())),
+            waker: Arc::new(Mutex::new(None)),
+            invalid: Arc::new(AtomicBool::new(false)),
+        };
+        let night_mode_listener: crate::night_mode::NightModeListener = {
+            let (platform, handle) = (platform.clone(), handle.clone());
+            Rc::new(move |mode| {
+                platform.get().night_mode_changed(mode);
+                handle.wake();
+            })
+        };
+        crate::night_mode::add_night_mode_listener(&night_mode_listener);
+        let env = environment.clone();
+        let context_menu = Rc::new(crate::context_menu::PlatformContextMenu::with_theme(platform.clone(), move || {
+            env.get().theme == SystemTheme::Dark
+        }));
         let host = KompozHost {
             owner,
             root: root.clone(),
             composition: RefCell::new(None),
             dispatcher,
             platform: platform.clone(),
-            handle: HostHandle {
-                posted: Arc::new(Mutex::new(Vec::new())),
-                waker: Arc::new(Mutex::new(None)),
-                invalid: Arc::new(AtomicBool::new(false)),
-            },
+            handle,
             environment,
             window_info,
             input_mode_manager: InputModeManager::default(),
@@ -487,7 +506,7 @@ impl KompozHost {
             media: UiMediaScope::new(),
             media_info: Cell::new(MediaInfo::default()),
             drag_and_drop,
-            context_menu: Rc::new(crate::context_menu::PlatformContextMenu::new(platform.clone())),
+            context_menu,
             deep_links: DeepLinks::new(),
             second_instances: crate::single_instance::SecondInstances::new(),
             idle_work: IdleWorkQueue::new(),
@@ -502,7 +521,11 @@ impl KompozHost {
                 base: ComponentActivityImpl::of(move || owners.peek() as Rc<dyn ActivityOwners>),
             }),
             activity_window,
+            system_dark: Cell::new(false),
+            night_mode: Cell::new(crate::night_mode::default_night_mode()),
+            _night_mode_listener: night_mode_listener,
         };
+        host.apply_theme();
         host.activity.base.set_window(Some(host.activity_window.clone() as Rc<dyn kompoz_lifecycle::ActivityWindow>));
         host.refresh_configuration();
         // (resumed from the start, as CMP's on a focused window; the platform moves it)
@@ -706,7 +729,11 @@ impl KompozHost {
                 kompoz_runtime::set_global_write_observer(move || w());
             }
         }
-        self.platform.set(callbacks);
+        self.platform.set(callbacks.clone());
+        // (the app's night mode, where it set one before: the platform draws with it from the start)
+        if let Some(mode) = crate::night_mode::night_mode_set() {
+            callbacks.night_mode_changed(mode);
+        }
     }
 
     /// The windows its composition asks for (`Window`) and its keep-alive (a `Tray`'s), as the platform's app core reads
@@ -787,11 +814,29 @@ impl KompozHost {
         self.refresh_configuration();
     }
 
-    /// The system's theme (what `is_system_in_dark_theme` reads).
+    /// The system's theme (what `is_system_in_dark_theme` reads, the app's night mode applied:
+    /// [`set_default_night_mode`](crate::night_mode::set_default_night_mode)).
     pub fn set_system_dark_theme(&self, dark: bool) {
-        set_current_system_theme(if dark { SystemTheme::Dark } else { SystemTheme::Light });
-        self.update_environment(|e| e.theme = if dark { SystemTheme::Dark } else { SystemTheme::Light });
+        self.system_dark.set(dark);
+        self.apply_theme();
+    }
+
+    /// (stage 20) The theme the host composes with: the system's, the app's night mode applied (dark or light
+    /// whatever the system's is where the app set it so) — LocalSystemTheme's, LocalConfiguration's night bits'.
+    fn apply_theme(&self) {
+        let dark = self.night_mode.get().is_dark(self.system_dark.get());
+        let theme = if dark { SystemTheme::Dark } else { SystemTheme::Light };
+        set_current_system_theme(theme);
+        self.update_environment(|e| e.theme = theme);
         self.refresh_configuration();
+    }
+
+    /// (stage 20) The app's night mode taken where it was set since the host last composed with it.
+    fn take_night_mode(&self) {
+        let mode = crate::night_mode::default_night_mode();
+        if self.night_mode.replace(mode) != mode {
+            self.apply_theme();
+        }
     }
 
     /// The platform's own configuration (Android's activity's `resources.configuration`, as it changes): what
@@ -811,7 +856,19 @@ impl KompozHost {
     /// the font scale, the theme, the layout direction, the system's languages, the media's keyboard and pointer).
     fn refresh_configuration(&self) {
         let configuration = match self.platform_configuration.borrow().clone() {
-            Some(own) => own,
+            // (the platform's own with the app's night mode's night bits: Android's configuration has them once the
+            // system applied the app's night mode, the host composes with them from the frame it was set in)
+            Some(mut own) => {
+                if self.night_mode.get() != crate::night_mode::NightMode::FollowSystem {
+                    let night = if self.environment.peek().theme == SystemTheme::Dark {
+                        Configuration::UI_MODE_NIGHT_YES
+                    } else {
+                        Configuration::UI_MODE_NIGHT_NO
+                    };
+                    own.ui_mode = (own.ui_mode & !Configuration::UI_MODE_NIGHT_MASK) | night;
+                }
+                own
+            }
             None => {
                 let env = self.environment.peek();
                 let size = self.viewport.get();
@@ -952,6 +1009,7 @@ impl KompozHost {
     }
 
     fn pass(&self, time_nanos: i64, frame: bool) -> bool {
+        self.take_night_mode();
         if self.frames_paused() {
             self.stopped_pass(time_nanos);
             return false;
@@ -2062,6 +2120,12 @@ impl KompozHost {
     /// `on_dismiss` ([`PlatformContextMenu`](crate::context_menu::PlatformContextMenu)).
     pub fn platform_context_menu_closed(&self, id: u64, picked: Option<&[usize]>) {
         self.context_menu.closed(id, picked);
+    }
+
+    /// (stage 20) The text action `id` ([`PlatformCallbacks::process_text`]: another app's, on an editable text's
+    /// selection) gave back `text`: what ran it puts it in place of the selection.
+    pub fn process_text_result(&self, id: u64, text: String) {
+        self.context_menu.process_text_result(id, text);
     }
 
     /// (stage 20) The platform's own context menu, as the root's `LocalPlatformContextMenu` has it.

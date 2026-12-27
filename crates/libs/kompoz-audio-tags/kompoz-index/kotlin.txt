@@ -82,6 +82,9 @@ item	albumArtist	album_artist	Method		AudioTags		Ref	Option<String>	REACHABLE
 field	albumGain	album_gain	model	ReplayGain	Option<f32>
 field	albumPeak	album_peak	model	ReplayGain	Option<f32>
 item	artist	artist	Method		AudioTags		Ref	Option<String>	REACHABLE
+item	bitrate	bitrate	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	bitsPerSample	bits_per_sample	Method		AudioTags		Ref	Option<u32>	REACHABLE
+item	channels	channels	Method		AudioTags		Ref	Option<u32>	REACHABLE
 item	code	code	Method	model	PictureType		Value	u32	
 item	comment	comment	Method		AudioTags		Ref	Option<String>	REACHABLE
 item	composer	composer	Method		AudioTags		Ref	Option<String>	REACHABLE
@@ -121,6 +124,7 @@ param	picture_type	pictureType	PictureType	none		0
 item	removeRaw	remove_raw	Method		AudioTags		RefMut	()	REACHABLE
 param	key	key	&str	none		0
 item	replayGain	replay_gain	Method		AudioTags		Ref	ReplayGain	REACHABLE
+item	sampleRate	sample_rate	Method		AudioTags		Ref	Option<u32>	REACHABLE
 item	save	save	Method		AudioTags		RefMut	Result<SaveOutcome, TagError>	REACHABLE
 param	path	path	impl AsRef<Path>	none		0
 item	saveFd	save_fd	Method		AudioTags		RefMut	Result<SaveOutcome, TagError>	REACHABLE
@@ -216,6 +220,9 @@ package	album
 package	albumArtist
 package	all
 package	artist
+package	bitrate
+package	bitsPerSample
+package	channels
 package	code
 package	comment
 package	composer
@@ -238,6 +245,7 @@ package	removeAllPictures
 package	removePictures
 package	removeRaw
 package	replayGain
+package	sampleRate
 package	save
 package	saveFd
 package	saveTo

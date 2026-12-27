@@ -1152,6 +1152,14 @@ fn main() {
                 }),
             ),
             ("released_sessions_stop_at_once", Box::new(move || linux::released_sessions_stop_at_once(&clip))),
+            // (stage 20) The player's tap, what a spectrum analyses: the sound heard at the heard clock
+            (
+                "the_audio_tap_holds_the_sound_heard",
+                Box::new({
+                    let dir = dir.clone();
+                    move || common::the_audio_tap_holds_the_sound_heard(fake_sound(), &dir)
+                }),
+            ),
             (
                 "audio_effects_change_the_sound_and_its_level",
                 Box::new({

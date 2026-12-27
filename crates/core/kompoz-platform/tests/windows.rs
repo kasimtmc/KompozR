@@ -728,9 +728,12 @@ fn context_menu_window(ran: Seen) -> AppContent {
 /// (stage 20) The platform's own context menus through the app core (`KOMPOZ_HEADLESS_CONTEXT_MENUS=menu`): a
 /// right click hands the platform the menu after the app's step (its items as the tray's, the anchor in points),
 /// the platform's closing with an item (`Event::ContextMenuClosed`) runs its click; without menus of the
-/// platform's own the fallback is called, at the click in the box's coordinates.
+/// platform's own the fallback is called, at the click in the box's coordinates. (The app dark by its night mode,
+/// the system light: the menu asked dark, the platform told the night mode as it is attached.)
 fn the_platforms_context_menu_goes_through_the_app_core() {
+    use kompoz_ui::night_mode::{NightMode, set_default_night_mode};
     for shows in [true, false] {
+        set_default_night_mode(NightMode::Yes);
         let ran: Seen = Rc::default();
         let mut platform = HeadlessPlatform::new();
         platform.set_option("KOMPOZ_SCRIPT", "wait 3; @Menus: rclick 40 60; wait 4; quit");
@@ -756,21 +759,26 @@ fn the_platforms_context_menu_goes_through_the_app_core() {
                     shared.windows().into_iter().find_map(|(id, w)| w.context_menu.clone().map(|m| (id, m)))
             {
                 // (as the platform tells it: from the window the menu was shown in)
-                windows.handle(window, &Event::ContextMenuClosed { id: menu.0, picked: Some(vec![2, 0]) });
+                windows.handle(window, &Event::ContextMenuClosed { id: menu.id, picked: Some(vec![2, 0]) });
                 told = Some(menu);
             }
             if windows.quitting() {
                 break;
             }
         }
+        let night_modes: Vec<Vec<NightMode>> = shared.windows().into_values().map(|w| w.night_modes).collect();
         windows.quit();
+        set_default_night_mode(NightMode::FollowSystem);
+        assert!(!night_modes.is_empty() && night_modes.iter().all(|m| m == &[NightMode::Yes]), "{night_modes:?}");
         if !shows {
             assert!(told.is_none());
             assert_eq!(*ran.borrow(), ["fallback 40 60"]);
             continue;
         }
-        let (_, anchor, style, items) = told.expect("the platform shown the menu");
+        let menu = told.expect("the platform shown the menu");
+        let (anchor, style, items) = (menu.anchor, menu.style, menu.items);
         assert_eq!(style, kompoz_ui::context_menu::PlatformContextMenuStyle::Menu);
+        assert!(menu.dark, "the app's dark form, the system's light");
         assert_eq!((anchor.left, anchor.top, anchor.width()), (40.0, 60.0, 0.0));
         let texts: Vec<&str> = items.iter().map(|i| i.text.as_str()).collect();
         assert_eq!(texts, ["Open", "", "Sort"]);
@@ -778,6 +786,64 @@ fn the_platforms_context_menu_goes_through_the_app_core() {
         assert_eq!(items[2].items[0].text, "By name");
         assert_eq!(*ran.borrow(), ["by name"]);
     }
+}
+
+/// (stage 20) Other apps' text actions through the app core (`KOMPOZ_HEADLESS_PROCESS_TEXT`): listed as the platform
+/// lists them, one run on an editable text handed to the platform of its window, the text the platform gives back
+/// (`Event::ProcessTextResult`, to that window) given to what ran it.
+fn text_actions_go_through_the_app_core() {
+    let ran: Seen = Rc::default();
+    let mut platform = HeadlessPlatform::new();
+    platform.set_option("KOMPOZ_SCRIPT", "wait 6; quit");
+    platform.set_option("KOMPOZ_HEADLESS_PROCESS_TEXT", "Translate=app/.Translate, Define=dict/.Define");
+    let shared = platform.shared();
+    let queue = platform.queue();
+    let r = ran.clone();
+    let content = AppContent::Window(Rc::new(kompozable_lambda!(move || {
+        let r = r.clone();
+        Window(
+            on_close_request = || {},
+            title = "Actions".to_string(),
+            content = move |_: &FrameWindowScope| {
+                let (r, menu) = (r.clone(), kompoz_ui::context_menu::LocalPlatformContextMenu.current());
+                LaunchedEffect((), async move {
+                    let actions = menu.process_text_actions();
+                    r.borrow_mut().push(actions.iter().map(|a| a.label.as_str()).collect::<Vec<_>>().join(" "));
+                    let result = r.clone();
+                    let started = menu.process_text(&actions[0], "hello", true, move |text| {
+                        result.borrow_mut().push(format!("result {text}"))
+                    });
+                    r.borrow_mut().push(format!("started {started}"));
+                });
+            },
+        );
+    })));
+    let mut windows = headless_windows(platform, &config(), &content);
+    assert!(windows.start());
+    let mut told = false;
+    loop {
+        for (id, e) in queue.take() {
+            windows.handle(id, &e);
+        }
+        windows.sync();
+        for core in windows.cores_mut() {
+            core.frame(None);
+        }
+        windows.sync();
+        if !told && let Some((window, id, ..)) = shared.processed_texts().first().cloned() {
+            windows.handle(window, &Event::ProcessTextResult { id, text: "merhaba".into() });
+            told = true;
+        }
+        if windows.quitting() {
+            break;
+        }
+    }
+    windows.quit();
+    let processed = shared.processed_texts();
+    assert_eq!(processed.len(), 1);
+    let (_, _, component, text, editable) = processed[0].clone();
+    assert_eq!((component.as_str(), text.as_str(), editable), ("app/.Translate", "hello", true));
+    assert_eq!(*ran.borrow(), ["Translate Define", "started true", "result merhaba"]);
 }
 
 /// A transparent window (`Window(transparent = true)`, Compose Desktop's): its pixels where the app draws nothing
@@ -1236,6 +1302,7 @@ fn main() {
         ("a_windows_menu_bar_is_drawn_and_driven", a_windows_menu_bar_is_drawn_and_driven),
         ("a_menu_bar_the_platform_shows", a_menu_bar_the_platform_shows),
         ("the_platforms_context_menu_goes_through_the_app_core", the_platforms_context_menu_goes_through_the_app_core),
+        ("text_actions_go_through_the_app_core", text_actions_go_through_the_app_core),
         ("a_transparent_window_shows_what_is_behind_it", a_transparent_window_shows_what_is_behind_it),
         ("a_windows_backdrop_follows_the_compositor", a_windows_backdrop_follows_the_compositor),
         ("a_windows_frame_style_shapes_it", a_windows_frame_style_shapes_it),

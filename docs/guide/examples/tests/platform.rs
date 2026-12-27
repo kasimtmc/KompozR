@@ -1,7 +1,8 @@
 //! The platform-services part: windows, a tray icon and a notification; a window's backdrop; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
 //! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
-//! test's own); a music file's tags (a sample copied into the test's folder); the WebView;
+//! test's own); a music file's tags (a sample copied into the test's folder); the spectrum of the sound a player plays
+//! (the test engine's); the WebView;
 //! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
@@ -31,6 +32,7 @@ mod kotlin {
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
     kompoz_file!("kr/platform/context_menu.kr");
+    kompoz_file!("kr/platform/night_mode.kr");
     kompoz_file!("kr/platform/single_instance.kr");
     kompoz_file!("kr/platform/gpu_backend.kr");
     kompoz_file!("kr/platform/dragdrop.kr");
@@ -49,6 +51,7 @@ mod kotlin {
     kompoz_file!("kr/platform/text_viewer.kr");
     kompoz_file!("kr/platform/pdf_pages.kr");
     kompoz_file!("kr/platform/audio_tags.kr");
+    kompoz_file!("kr/platform/audio_spectrum.kr");
     kompoz_file!("kr/platform/webview.kr");
     kompoz_file!("kr/platform/video.kr");
     kompoz_file!("kr/platform/media_engine.kr");
@@ -58,6 +61,8 @@ mod kotlin {
     kompoz_file!("kr/platform/desktop_services.kr");
 }
 
+#[path = "../rs/platform/audio_spectrum.rs"]
+mod audio_spectrum;
 #[path = "../rs/platform/audio_tags.rs"]
 mod audio_tags;
 #[path = "../rs/platform/audio_track.rs"]
@@ -96,6 +101,8 @@ mod media_engine;
 mod media_probe;
 #[path = "../rs/platform/mpv.rs"]
 mod mpv;
+#[path = "../rs/platform/night_mode.rs"]
+mod night_mode;
 #[path = "../rs/platform/notifications.rs"]
 mod notifications;
 #[path = "../rs/platform/pdf_pages.rs"]
@@ -733,9 +740,12 @@ fn track_row<C: Content + 'static>(name: &str, content: impl Fn(String, Vec<u8>)
     let cover = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
     let rule = KompozTestRule::new(content(path.to_string_lossy().into_owned(), cover.clone()));
     rule.on_node_with_text("Şarkı Türkçe — Işıl Ğüneş (300 ms)").assert_exists();
+    // (its audio's properties: 8 kHz 16-bit FLAC, its frames' 26.8 kbps)
+    rule.on_node_with_text("Flac · 8.0 kHz · 16-bit · 27 kbps").assert_exists();
     rule.on_node_with_text("Retitle").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("Yeni başlık — Işıl Ğüneş (300 ms)").assert_exists();
+    rule.on_node_with_text("Flac · 8.0 kHz · 16-bit · 27 kbps").assert_exists();
     let tags = AudioTags::read(&path).unwrap();
     assert_eq!(tags.front_cover().unwrap().data, cover);
     assert_eq!(tags.album().as_deref(), Some("Çağ"));
@@ -754,6 +764,59 @@ fn audio_tags_kotlin() {
 }
 fn audio_tags_rust() {
     track_row("rust", |path, cover| kompozable_lambda!(move || audio_tags::TrackRow(path.clone(), cover.clone())));
+}
+
+// ---- the spectrum of the sound playing ------------------------------------------------------------------------------
+
+/// A player (the test engine's) playing a 1.5 kHz tone: the bar of its band (1 to 1.78 kHz, the fifth) the tallest,
+/// drawn again frame by frame as the sound heard moves on; past the tone, the bars fall to nothing.
+fn spectrum_bars<C: Content + 'static>(content: impl Fn(MediaPlaybackState) -> C) {
+    use kompoz::media_engine::engine::{EngineConfig, PlaybackEngine, set_playback_engine_factory};
+    use kompoz::media_engine::test_engine::TestEngine;
+    const RATE: u32 = 48_000;
+    let engine = TestEngine::new();
+    let e = engine.clone();
+    set_playback_engine_factory(Some(Rc::new(move |_: &EngineConfig| e.clone() as Rc<dyn PlaybackEngine>)));
+    let rule = KompozTestRule::new(kompozable_lambda!(|| {}));
+    let player = rule.run_on_idle(create_media_playback_state);
+    rule.set_content(content(player.clone()));
+    rule.main_clock().set_auto_advance(false);
+    player.open_uri("https://example.org/song.flac");
+    rule.wait_for_idle();
+    let session = engine.last();
+    session.ready(10_000, 0, 0);
+    player.play();
+    rule.wait_for_idle();
+    // Two seconds of the tone, decoded ahead (as an engine does), heard as the position moves.
+    let tone: Vec<f32> =
+        (0..2 * RATE as usize).map(|i| 0.5 * (std::f32::consts::TAU * 1500.0 * i as f32 / RATE as f32).sin()).collect();
+    assert!(session.feed_audio(0, RATE, 1, &tone));
+    let mut heights = Vec::new();
+    for frame in 1..=20 {
+        session.set_position_ms(500 + frame * 16);
+        rule.main_clock().advance_time_by_frame();
+        heights = rule.draw().rects.iter().map(|r| r.height()).collect::<Vec<_>>();
+    }
+    assert_eq!(heights.len(), 8, "a bar a band: {heights:?}");
+    let tallest = (0..8).max_by(|a, b| heights[*a].total_cmp(&heights[*b])).unwrap();
+    assert_eq!(tallest, 4, "{heights:?}");
+    assert!(heights[4] > 20.0, "{heights:?}");
+    // Past the tone: nothing heard, the bars fall back (250 ms to fall by two thirds: at rest in about 2.5 s).
+    for frame in 1..=180 {
+        session.set_position_ms(2_500 + frame * 16);
+        rule.main_clock().advance_time_by_frame();
+        heights = rule.draw().rects.iter().map(|r| r.height()).collect::<Vec<_>>();
+    }
+    assert!(heights.iter().all(|h| *h == 0.0), "{heights:?}");
+    drop(rule);
+    set_playback_engine_factory(None);
+}
+
+fn audio_spectrum_kotlin() {
+    spectrum_bars(|player| kompozable_lambda!(move || kotlin::SpectrumBars(player.clone())));
+}
+fn audio_spectrum_rust() {
+    spectrum_bars(|player| kompozable_lambda!(move || audio_spectrum::SpectrumBars(player.clone())));
 }
 
 // ---- the clipboard --------------------------------------------------------------------------------------------------
@@ -859,6 +922,48 @@ fn context_menu(content: impl Content + 'static) {
     rule.on_node_with_text("Delete").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("notes.txt: deleted").assert_exists();
+}
+
+// ---- the app's night mode ------------------------------------------------------------------------------------------
+
+/// A platform hearing the app's night mode.
+#[derive(Default)]
+struct NightModes(RefCell<Vec<NightMode>>);
+
+impl PlatformCallbacks for NightModes {
+    fn night_mode_changed(&self, mode: NightMode) {
+        self.0.borrow_mut().push(mode);
+    }
+}
+
+fn night_mode(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let platform = Rc::new(NightModes::default());
+    rule.host().set_callbacks(platform.clone());
+    // The system dark, the app following it: dark.
+    rule.host().set_system_dark_theme(true);
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is dark").assert_exists();
+    // Light by the app's choice, the system still dark; then dark by it with the system light.
+    rule.on_node_with_text("Light").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is light").assert_exists();
+    rule.host().set_system_dark_theme(false);
+    rule.on_node_with_text("Dark").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is dark").assert_exists();
+    rule.on_node_with_text("System").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is light").assert_exists();
+    assert_eq!(platform.0.borrow().last(), Some(&NightMode::FollowSystem));
+    assert!(platform.0.borrow().ends_with(&[NightMode::No, NightMode::Yes, NightMode::FollowSystem]));
+}
+
+fn night_mode_kotlin() {
+    night_mode(kompozable_lambda!(|| kotlin::ThemeSetting()));
+}
+fn night_mode_rust() {
+    night_mode(kompozable_lambda!(|| night_mode::ThemeSetting()));
 }
 
 fn context_menu_kotlin() {
@@ -1497,6 +1602,8 @@ guide_examples::checks!(
     clipboard_watch_rust,
     context_menu_kotlin,
     context_menu_rust,
+    night_mode_kotlin,
+    night_mode_rust,
     single_instance_kotlin,
     single_instance_rust,
     gpu_backend_kotlin,
@@ -1523,6 +1630,8 @@ guide_examples::checks!(
     pdf_pages_rust,
     audio_tags_kotlin,
     audio_tags_rust,
+    audio_spectrum_kotlin,
+    audio_spectrum_rust,
     dragdrop_kotlin,
     dragdrop_rust,
     files_kotlin,

@@ -36,6 +36,56 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   composed with — the showcase on a 1080 px phone at 2.625 kept the expanded rail of a 1080 dp window, which the
   least size following the content (above) made it overflow. Test: `the_window_in_dp_follows_the_density`.
 
+### A music file's sample rate, bits per sample, bitrate and channels from its headers (stage 20)
+
+- kompoz-audio-tags' `AudioTags` gives, beside `durationMs`, the audio's `sampleRate` (Hz), `bitsPerSample`
+  (lossless and uncompressed audio only: FLAC's STREAMINFO, a PCM or float WAV's `fmt ` — its valid bits where it is
+  `WAVE_FORMAT_EXTENSIBLE` —, an AIFF's or uncompressed AIFF-C's `COMM`, ALAC's `alac` atom, an MP4's FLAC or PCM;
+  none for MP3, AAC, Vorbis and Opus), `bitrate` (bits per second: an MP3's Xing/VBRI average or its frames'
+  constant bitrate, a LAME `Info` file's from its first audio frame; AAC's `esds`/`btrt` average; a WAV's byte rate;
+  otherwise the audio's bytes over its length — FLAC's frames, an MP4's `stsz` samples, an Ogg stream's audio pages,
+  an AIFF's `SSND`) and `channels`, Tını's request: what a player shows as "WAV · 44.1 kHz · 16-bit · 1411 kbps".
+  Read from the headers each format's reader already reads (an MP3's or ADTS frame header; the first sound track's
+  sample entry, AAC's `AudioSpecificConfig` with SBR's and parametric stereo's rate and channels; a Vorbis or Opus
+  identification header, Opus at 48 kHz), nothing decoded; read-only, a save never changes them.
+- Tests: each sample's values (as ffprobe says them), synthetic WAVs (CD audio, 5.1 24-in-32 extensible, float, MP3
+  in a WAV), AIFFs (24-bit, `sowt`, `ima4`), a 96 kHz 24-bit FLAC, MP3s with Xing, VBRI and an Info header in a
+  bigger frame, MPEG-2 mono, ADTS; `AudioSpecificConfig` and `esds` parsing; the properties unchanged by saves that
+  grow the file over a path and an open file. The fuzz target reads them too. The guide's audio tags section (en, tr)
+  with the quality line in its Kotlin and Rust example; the limits (what headers alone can't say).
+
+### The spectrum of the sound a player plays: a KompozR library (stage 20)
+
+- New KompozR library kompoz-audio-spectrum (umbrella feature `audio-spectrum`, in `full`, enabling `media`;
+  KompozR's own, no new dependency), Tını's request — its seek bar's strings vibrating with their band:
+  `rememberAudioSpectrum(player, bands, minHz, maxHz, smoothing, fftSize)` gives an `AudioSpectrumState` changing
+  once a display frame, read in a drawing without composing again: `bands` (log-spaced, 0..1 from -60 to 0 dBFS),
+  `level`, `rms`, `peak`, `beat` (an onset by spectral flux against the last second, fading) and `beats`, `fft`
+  (each bin's magnitude) and `waveform`; `SpectrumSmoothing(attackMs, releaseMs, beatReleaseMs)`. Without Compose,
+  `AudioSpectrum` (`update(frame_time_nanos)`) and `SpectrumAnalyzer` (any samples). The analysis is KompozR's own:
+  a Hann window, a radix-2 real FFT, the bands integrated over their bins. Paused, stopped or seeking, the values
+  fall back to 0 at the release speed; at rest and not playing it asks for no frames.
+- kompoz-media-engine: the player's audio tap (`MediaPlaybackState.audioTap`, `heardAudio(out)`) — the sound each
+  engine plays, after the audio effects, kept with the media time it's heard at, only while observed (an
+  `AudioTapObserver`; nothing kept, no work otherwise) —; `PlaybackSession.set_audio_tap`, `heard_time_us` (the
+  clock the blocks are stamped on, the output's latency counted) and `heard_audio` (an engine measuring it itself).
+  Fed by KompozR's own engine (its sound player, read at its sound clock), GStreamer (the effects probe, by the
+  pad's segment: the time stretcher's spans kept; the sink's position in µs), Media Foundation (its effect, by the
+  samples' time), AVFoundation (the audio mix's taps, put in once a spectrum observes the player), Android's
+  MediaCodec engine (its decoded sound by its presentation time, the AAudio clock) and ExoPlayer (`KompozAudioSink`
+  telling `KompozAudioEffects` each buffer's presentation time and the session its position while observed: no
+  `Visualizer`, no record permission), the web element (its WebAudio graph's analyser, made the first time) and
+  KompozR's own sound on the web. mpv gives no samples: an `MpvPlayer` has none.
+- GStreamer: a seek of a media without a picture lands on the sound's flush (wavparse doesn't keep the seek's
+  number on its flush, so such a seek never landed and the position stayed at its target).
+- Tests: the analysis on synthetic signals (a sine in its band at its level, white noise rising 3 dB an octave and
+  pink noise flat, silence to 0 and the decay, the attack and release times, a click train's beats, the clamps);
+  the spectrum following the heard position, not the decoded one (the test engine), paused and let go; in a Canvas
+  drawn each frame without composing, asleep at rest; end to end on KompozR's own engine with a test device's
+  80 ms latency (a WAV's tones first drawn when heard); the engine's tap holding the samples heard at its clock;
+  GStreamer's tap holding the tone heard and the silence after a seek (also run on Media Foundation and
+  AVFoundation by their suites); the guide's example (Kotlin and Rust) drawing the tone's band and falling back.
+
 ### Tests made deterministic, runnable here, and covering more (stage 20)
 
 - A software sound (`kompoz-media-engine`'s `SoftwareSound::start`) takes the player's settings — volume, speed,
@@ -91,7 +141,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `Item`, `CheckboxItem` and `RadioButtonItem` take `placement`.
 - Windows: `TrackPopupMenuEx` at the anchor (posted to run out of the app's frame, the app stepped by a timer while
   it shows), submenus, checks, radio items, disabled items, icons at the DPI's small icon size, shortcuts' texts;
-  dark in the system's dark theme (uxtheme's `SetPreferredAppMode`). macOS: an `NSMenu` popped up at the anchor in
+  dark in the app's dark theme (uxtheme's `SetPreferredAppMode`). macOS: an `NSMenu` popped up at the anchor in
   the view (the app stepped in its tracking mode), `cancelTracking` to dismiss it. Android: KompozView's
   `KompozContextMenu`, a floating `ActionMode` over the anchor with the app's items (overflow, icons, the system's
   strings for the text actions), closed by a pick, a touch elsewhere (left out) or back as a menu; kept as a text
@@ -99,12 +149,65 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `PlatformContextMenuRepresentation(fallback)` shows `ContextMenuArea`s' menus as the platform's own.
 - A text's touch selection toolbar on Android now shows every enabled item of its context menu, the app's own
   (`appendTextContextMenuComponents`) too, in the floating toolbar, as Compose's Android provider does; the web's
-  page toolbar keeps the five standard items.
+  page toolbar keeps the five standard items. An item's leading icon (a composable) is composed out of sight at 24 dp
+  in the toolbar's text color (`PlatformContextMenu.contentColor`, `PlatformCallbacks::context_menu_content_color`),
+  recorded into a layer and handed to the toolbar as its icon; Android shows it beside the item's text in the
+  overflow panel (items with an icon go in its text assist group, the one whose icons it shows).
+- Nested `platformContextMenu`s: the innermost opens (a file's menu inside its folder's; it was the folder's). The
+  menu handles a press in the main pass after what is inside it: a secondary press only while nothing inside took
+  it, as Compose's `ContextMenuArea`; a long press only while nothing inside claimed it as the press went down
+  (`PointerInputChange.claimLongPressForMenu`, KompozR's own): another menu, or a long-press handler —
+  `combinedClickable(onLongClick)`, `detectTapGestures(onLongPress)`, the drag after a long press, a text's touch
+  selection (`claimLongPress`; they leave it only to a menu inside them, as among themselves in Compose). So a click
+  inside still doesn't stop the menu, while a long click inside wins its long press.
+- Other apps' text actions (Compose 1.8's Android ProcessText items): `PlatformContextMenu.processTextActions()` and
+  `processText(action, text, editable, onResult)` (`ProcessTextAction`; `PlatformCallbacks::process_text_actions`/
+  `process_text`, `KompozHost::process_text_result`, `Event::ProcessTextResult`); a selection container's and a text
+  field's menus list them after their own items (`TextContextMenuKey::ProcessText(n)` to filter them) while smart
+  selection is on, not for a password. Android: `KompozProcessText` lists the `ACTION_PROCESS_TEXT` activities the app
+  may start (the manifest's `<queries>` merged from KompozR's) and runs one on the selection; an editable text's from a
+  transparent activity for its result, which replaces the selection (as Android's text views do). The headless
+  platform lists those `KOMPOZ_HEADLESS_PROCESS_TEXT` gives.
 - Tests: kompoz-ui's menu with a fake platform (items handed over, a submenu's pick routed, dismiss and replace told
   once, a toolbar shown again kept, no menus: no); foundation's modifier (each way of opening, the anchor in the
   window, the fallback's offset, F10 alone not), the representation (shown, picked, shown again; the drawn fallback)
-  and the toolbar with the app's items; the app core on the headless platform; Android's flattened items; a Windows
+  and the toolbar with the app's items, their icons and the text actions (a container's read-only, a field's result
+  put in place, the dropdown's, the flag off); the text actions' results routed once; the app core on the headless
+  platform, the text actions' too; Android's flattened items and text actions; a Windows
   test of the popup menu's items, shown and cancelled by `WM_CANCELMODE` (CI); a macOS display test (CI).
+
+### The app's own light or dark choice reaches what the platform draws: `set_default_night_mode` (stage 20)
+
+- kompoz-ui's `night_mode` (KompozR's own; Compose has none, AndroidX AppCompat's `setDefaultNightMode` is its
+  model): `set_default_night_mode(NightMode::FollowSystem | No | Yes)` and `default_night_mode()`. An app with a
+  theme setting of its own (the file manager Raf's System/Light/Dark) sets it from that setting: every host composes
+  with it (`is_system_in_dark_theme`, `current_system_theme` and `LocalConfiguration`'s `uiMode` night bits answer the
+  app's choice, as Compose's `isSystemInDarkTheme` does on Android under AppCompat's night mode), and each platform
+  draws its own UI light or dark with it, not with the system (`PlatformCallbacks::night_mode_changed`, told at each
+  call and to a platform attached after it). Before, the platform's context menu and the text toolbar followed the
+  system's night mode: in a dark system with the app's "Light" theme, Android's floating toolbar stayed dark.
+- The context menus are asked in the app's form: `PlatformContextMenuRequest::dark`, `Platform::show_context_menu`'s
+  `dark`, and `PlatformCallbacks::context_menu_content_color(style, dark)` answers that form's text color (an icon
+  tinted with `PlatformContextMenu.contentColor` matches the toolbar; read in a composition, it is composed again as
+  the app's theme changes).
+- Android: the app's night mode is its configuration's — `UiModeManager.setApplicationNightMode` from Android 12 (the
+  system keeps it across launches, so the app starts in it), the activity's resources and theme made again with it on
+  Android 10 and 11 (as AppCompat does for an activity taking `uiMode` changes) —, so the theme (a DayNight one), the
+  system bars' icons and the floating toolbars follow it; the activity's `android:isLightTheme` is made the app's
+  (`KompozLightTheme`/`KompozDarkTheme` applied over the manifest's theme where it has no night form), which is what
+  the floating toolbar picks its DeviceDefault light or dark theme by; `contentColor` answers for the form asked.
+- Windows: the windows' frames (`DWMWA_USE_IMMERSIVE_DARK_MODE`, the caption's colors) and the app's popup menus —
+  context menus, the menu bar's, the tray icons', the system menu (uxtheme's preferred app mode) — are the app's
+  light or dark. macOS: the app's appearance (`NSApp.appearance`: Aqua, Dark Aqua, or the system's), so its windows,
+  menus and panels; each context menu's `NSMenu` gets the form asked. X11: `_GTK_THEME_VARIANT` on each window (what
+  Mutter and xfwm4 draw its frame in). The web: the page's `color-scheme` and the text toolbar's look. KompozR's own
+  title bar and menu bar read `is_system_in_dark_theme`, so they follow it everywhere.
+- Tests: kompoz-ui's night mode (set, told to each listener kept), the menu asked in the theme it is made with and its
+  content color, the host (the system dark, the app light: `is_system_in_dark_theme`, the configuration's night
+  bits, the menus asked light and their color, the platform told each mode and a late platform told at once); the app
+  core on the headless platform (a menu asked dark by the app's night mode in a light system, the platform told it);
+  the guide's example in both syntaxes; an X11 display test of `_GTK_THEME_VARIANT` (CI). Android's and the Windows
+  and macOS backends' parts are compile-checked here.
 
 ### Scripts wait for the background work: a video's picture at the same frame on a loaded machine (stage 20)
 

@@ -356,6 +356,7 @@ pub(super) mod page {
     use crate::web::software::{self, Decoder, RemoteOrigin, SharedBytes, Soft, StreamPicture};
     use crate::web::stream::{Manifest, Stream};
     use crate::web::sys;
+    use kompoz_media_engine::audio::AudioTap;
     use kompoz_media_engine::engine::{FailedSession, MediaProbeLoader};
     use kompoz_media_engine::probe::{Budget, Fetched, ProbeOutcome, probe_source};
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
@@ -414,6 +415,8 @@ pub(super) mod page {
         volume: Cell<f32>,
         looping: Cell<bool>,
         to_key: Cell<bool>,
+        /// (stage 20) The player's tap (for the sound KompozR plays, once it does).
+        tap: RefCell<Option<Arc<AudioTap>>>,
     }
 
     enum Origin {
@@ -440,6 +443,7 @@ pub(super) mod page {
                 volume: Cell::new(1.0),
                 looping: Cell::new(false),
                 to_key: Cell::new(false),
+                tap: RefCell::new(None),
             }
         }
 
@@ -729,6 +733,9 @@ pub(super) mod page {
             };
             kompoz_platform_sys::system::log(&format!("kompoz: media: its sound ({}) KompozR's alone", codec.mime()));
             soft.set_volume(ours.volume.get());
+            if let Some(tap) = ours.tap.borrow().clone() {
+                soft.set_audio_tap(tap);
+            }
             *ours.soft.borrow_mut() = Some(Rc::new(soft));
             sys::request_frame();
             return true;
@@ -806,6 +813,9 @@ pub(super) mod page {
             return false;
         };
         soft.set_volume(ours.volume.get());
+        if let Some(tap) = ours.tap.borrow().clone() {
+            soft.set_audio_tap(tap);
+        }
         *ours.soft.borrow_mut() = Some(Rc::new(soft));
         sys::request_frame();
         true
@@ -1660,6 +1670,21 @@ pub(super) mod page {
         }
         fn output_level_db(&self) -> Option<f32> {
             sys::media_level(self.element()?)
+        }
+        /// (stage 20) The sound KompozR plays feeds it; the element's is read from its WebAudio graph
+        /// (`heard_audio`).
+        fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+            if let Some(soft) = self.ours.soft.borrow().as_ref() {
+                soft.set_audio_tap(tap.clone());
+            }
+            *self.ours.tap.borrow_mut() = Some(tap);
+            true
+        }
+        /// (stage 20) The sound the element plays as its WebAudio graph's analyser has it now (the graph made for it
+        /// the first time: a media of another origin without CORS gets none, as for the effects); the sound KompozR
+        /// plays, from the tap.
+        fn heard_audio(&self, out: &mut [f32]) -> Option<u32> {
+            sys::media_heard(self.sound()?, out)
         }
         fn loops_natively(&self) -> bool {
             true

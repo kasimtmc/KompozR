@@ -507,6 +507,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * method-lambdas post 1/0:task:F0 crates/core/kompoz-ui/src/host.rs HostHandle
 * method-lambdas post 1/0:task:F0 crates/core/kompoz-ui/src/host.rs KompozHost
 * method-lambdas precompose 2/1:content:F0 crates/core/kompoz-ui/src/layout/subcompose.rs SubcomposeLayoutState
+* method-lambdas process_text 4/3:on_result:F1 crates/core/kompoz-ui/src/context_menu.rs PlatformContextMenu
 * method record rdr crates/core/kompoz-ui/src/draw/graphics_layer.rs ContentDrawScope
 * method record rdr crates/core/kompoz-ui/src/draw/graphics_layer.rs DrawScope
 * method-lambdas record 2/1:block:f1 crates/core/kompoz-ui/src/draw/modifiers.rs CacheDrawScope

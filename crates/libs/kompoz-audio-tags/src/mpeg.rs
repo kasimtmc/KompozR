@@ -1,5 +1,6 @@
 //! MPEG audio (MP3; AAC in ADTS): ID3v2 at the start (its own tag, written), APEv2 and ID3v1 at the end (updated
-//! where the file has them); the length from a Xing/Info or VBRI header, else from the bitrate.
+//! where the file has them); the length and the bitrate from a Xing/Info or VBRI header, else from the first
+//! frame's bitrate; the sample rate and channels from its header.
 
 use crate::error::{Result, TagError};
 use crate::io::{Plan, Src};
@@ -130,30 +131,62 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
             p.fields.entry(k).or_insert(v);
         }
     }
-    p.duration_ms = duration(src, l.audio, l.end)?;
+    stream(src, l.audio, l.end, &mut p)?;
     Ok(p)
 }
 
-/// The audio's length: from its first frame's Xing/Info or VBRI header (its frame count), else its bitrate.
-fn duration(src: &mut Src<'_>, audio: u64, end: u64) -> Result<Option<i64>> {
+/// AAC's sample rates by their index (ADTS' header, an `AudioSpecificConfig`).
+pub(crate) const AAC_RATES: [u32; 13] =
+    [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
+
+/// AAC's channels by their channel configuration (ADTS' header, an `AudioSpecificConfig`; 0: said elsewhere).
+pub(crate) fn aac_channels(config: u8) -> Option<u32> {
+    match config {
+        1..=6 => Some(u32::from(config)),
+        7 | 12 | 14 => Some(8),
+        11 => Some(7),
+        13 => Some(24),
+        _ => None,
+    }
+}
+
+/// The audio's properties from its first frame: its sample rate and channels from its header; its length and
+/// average bitrate from its Xing or VBRI header (its frame and byte counts; a LAME `Info` header's constant
+/// bitrate from the first audio frame after it), else — a constant bitrate — from its header's bitrate.
+fn stream(src: &mut Src<'_>, audio: u64, end: u64, p: &mut Parsed) -> Result<()> {
     let h = src.read_up_to(audio, 200)?;
-    let Some((bitrate, rate, samples, version)) = frame_header(&h) else { return Ok(None) };
+    let Some((bitrate, rate, samples, version)) = frame_header(&h) else { return Ok(()) };
     if rate == 0 {
-        return Ok(None);
+        // (ADTS: AAC's rate and channels from its header; no length without counting its frames)
+        p.sample_rate = AAC_RATES.get(usize::from((h[2] >> 2) & 0x0F)).copied();
+        p.channels = aac_channels(((h[2] & 1) << 2) | (h[3] >> 6));
+        return Ok(());
     }
     let mono = h[3] >> 6 == 3;
+    p.sample_rate = Some(rate);
+    p.channels = Some(if mono { 1 } else { 2 });
     let side = match (version == 3, mono) {
         (true, false) => 32,
         (true, true) => 17,
         (false, false) => 17,
         (false, true) => 9,
     };
-    // (the frame count; and LAME's encoder delay and padding after a Xing/Info header, the samples it added)
+    // (the frame count and the audio's bytes; and LAME's encoder delay and padding after a Xing/Info header, the
+    // samples it added)
     let mut gap = 0u64;
+    let mut constant = true;
+    let mut bytes = end - audio;
     let frames = {
         let x = 4 + side;
         if h.len() >= x + 12 && (&h[x..x + 4] == b"Xing" || &h[x..x + 4] == b"Info") && h[x + 7] & 1 != 0 {
             let flags = h[x + 7];
+            constant = &h[x..x + 4] == b"Info";
+            if flags & 2 != 0 && h.len() >= x + 16 {
+                let n = u64::from(u32::from_be_bytes([h[x + 12], h[x + 13], h[x + 14], h[x + 15]]));
+                if n > 0 {
+                    bytes = n;
+                }
+            }
             let lame = x
                 + 12
                 + if flags & 2 != 0 { 4 } else { 0 }
@@ -169,17 +202,39 @@ fn duration(src: &mut Src<'_>, audio: u64, end: u64) -> Result<Option<i64>> {
             }
             Some(u32::from_be_bytes([h[x + 8], h[x + 9], h[x + 10], h[x + 11]]))
         } else if h.len() >= 36 + 18 && &h[36..40] == b"VBRI" {
+            constant = false;
+            let n = u64::from(u32::from_be_bytes([h[46], h[47], h[48], h[49]]));
+            if n > 0 {
+                bytes = n;
+            }
             Some(u32::from_be_bytes([h[50], h[51], h[52], h[53]]))
         } else {
             None
         }
     };
     let ms = match frames {
-        Some(n) => (u64::from(n) * u64::from(samples)).saturating_sub(gap) * 1000 / u64::from(rate),
-        None if bitrate > 0 => (end - audio) * 8000 / u64::from(bitrate),
-        None => return Ok(None),
+        Some(n) => {
+            let total = u64::from(n) * u64::from(samples);
+            // (an Info header's file is of a constant bitrate: its first audio frame's, the frame after the
+            // header's — which an encoder may have given a higher bitrate, to hold the header)
+            let next = if constant {
+                let slot = if (h[1] >> 1) & 3 == 3 { 4 } else { 1 };
+                let len = u64::from(samples / 8 / slot * bitrate / rate + slot * u32::from((h[2] >> 1) & 1));
+                frame_header(&src.read_up_to(audio + len, 4)?).filter(|f| f.1 == rate && f.0 > 0).map(|f| f.0)
+            } else {
+                None
+            };
+            p.bitrate = next.or_else(|| crate::average_bitrate(bytes, total, u64::from(rate)));
+            total.saturating_sub(gap) * 1000 / u64::from(rate)
+        }
+        None if bitrate > 0 => {
+            p.bitrate = Some(bitrate);
+            (end - audio) * 8000 / u64::from(bitrate)
+        }
+        None => return Ok(()),
     };
-    Ok(i64::try_from(ms).ok())
+    p.duration_ms = i64::try_from(ms).ok();
+    Ok(())
 }
 
 pub(crate) fn plan(src: &mut Src<'_>, edits: &Edits, _mode: Mode) -> Result<Plan> {

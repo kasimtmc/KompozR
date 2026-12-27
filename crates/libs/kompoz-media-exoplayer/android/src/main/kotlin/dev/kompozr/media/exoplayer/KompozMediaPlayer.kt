@@ -1109,14 +1109,20 @@ internal class KompozMediaPlayer private constructor(
         @JvmStatic private external fun nativeError(session: Long, code: Int, message: ByteArray)
         @JvmStatic private external fun nativeFrame(session: Long, pixels: ByteBuffer, width: Int, height: Int, rowStride: Int)
 
-        /** The audio effects' format, samples and flushes, from ExoPlayer's playback thread ([KompozAudioEffects]). */
+        /**
+         * The audio effects' format, samples (at their presentation time: whether the session's tap is observed is
+         * answered) and flushes, and (stage 20) the sink's position while the tap is observed, from ExoPlayer's playback
+         * thread ([KompozAudioEffects], [KompozAudioSink]).
+         */
         internal fun audioFormat(session: Long, channels: Int, rate: Int) = nativeAudioFormat(session, channels, rate)
-        internal fun processAudio(session: Long, samples: ByteBuffer, count: Int, float: Boolean) =
-            nativeAudio(session, samples, count, float)
+        internal fun processAudio(session: Long, samples: ByteBuffer, count: Int, float: Boolean, timeUs: Long): Boolean =
+            nativeAudio(session, samples, count, float, timeUs)
         internal fun flushAudio(session: Long) = nativeAudioFlush(session)
+        internal fun heardPosition(session: Long, positionUs: Long, speed: Float) = nativeHeard(session, positionUs, speed)
 
         @JvmStatic private external fun nativeAudioFormat(session: Long, channels: Int, rate: Int)
-        @JvmStatic private external fun nativeAudio(session: Long, samples: ByteBuffer, count: Int, float: Boolean)
+        @JvmStatic private external fun nativeAudio(session: Long, samples: ByteBuffer, count: Int, float: Boolean, timeUs: Long): Boolean
         @JvmStatic private external fun nativeAudioFlush(session: Long)
+        @JvmStatic private external fun nativeHeard(session: Long, positionUs: Long, speed: Float)
     }
 }

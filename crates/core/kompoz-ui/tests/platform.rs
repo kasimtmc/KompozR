@@ -950,7 +950,84 @@ fn system_bars_follow_the_apps_theme_edge_to_edge() {
     assert_eq!(told.borrow().len(), count);
 }
 
+/// A platform that shows context menus: the night modes it is told, whether each menu was asked dark, the text
+/// color of the form asked.
+#[derive(Default)]
+struct NightPlatform {
+    modes: RefCell<Vec<kompoz_ui::night_mode::NightMode>>,
+    menus: RefCell<Vec<bool>>,
+}
+
+impl PlatformCallbacks for NightPlatform {
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        self.modes.borrow_mut().push(mode);
+    }
+    fn show_context_menu(&self, menu: &kompoz_ui::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        self.menus.borrow_mut().push(menu.dark);
+        true
+    }
+    fn context_menu_content_color(
+        &self,
+        _: kompoz_ui::context_menu::PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<Color> {
+        Some(if dark { Color::White } else { Color::Black })
+    }
+}
+
+fn the_apps_night_mode_decides_the_theme_and_reaches_the_platform() {
+    // (stage 20) Raf's case: the system dark, the app light by its own choice — `is_system_in_dark_theme`,
+    // LocalConfiguration's night bits, the platform's context menus (asked light, their text color the light
+    // form's) and the platform itself (told each mode set) follow the app; following the system again, the system.
+    use kompoz_ui::configuration::{Configuration, LocalConfiguration};
+    use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenuStyle};
+    use kompoz_ui::night_mode::{NightMode, default_night_mode, set_default_night_mode};
+    use kompoz_ui::platform::{SystemTheme, current_system_theme, is_system_in_dark_theme};
+    let seen = Rc::new(RefCell::new((false, 0, None)));
+    let s = seen.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let menu = LocalPlatformContextMenu.current();
+        let night = LocalConfiguration.current().ui_mode() & Configuration::UI_MODE_NIGHT_MASK;
+        *s.borrow_mut() = (is_system_in_dark_theme(), night, menu.content_color(PlatformContextMenuStyle::Menu));
+        Text("App");
+    }));
+    let platform = Rc::new(NightPlatform::default());
+    let h = rule.host();
+    h.set_callbacks(platform.clone());
+    h.set_system_dark_theme(true);
+    rule.wait_for_idle();
+    assert_eq!(*seen.borrow(), (true, Configuration::UI_MODE_NIGHT_YES, Some(Color::White)));
+    assert!(platform.modes.borrow().is_empty(), "not set: nothing told");
+    set_default_night_mode(NightMode::No);
+    rule.wait_for_idle();
+    assert_eq!(default_night_mode(), NightMode::No);
+    assert_eq!(*seen.borrow(), (false, Configuration::UI_MODE_NIGHT_NO, Some(Color::Black)));
+    assert_eq!(current_system_theme(), SystemTheme::Light);
+    let open = || vec![kompoz_ui::window::MenuItem::item("Open", || {})];
+    h.platform_context_menu().show(Rect::Zero, open(), || {});
+    // The system changing its theme changes nothing while the app decides.
+    h.set_system_dark_theme(false);
+    h.set_system_dark_theme(true);
+    rule.wait_for_idle();
+    assert!(!seen.borrow().0);
+    set_default_night_mode(NightMode::Yes);
+    h.set_system_dark_theme(false);
+    rule.wait_for_idle();
+    assert_eq!(*seen.borrow(), (true, Configuration::UI_MODE_NIGHT_YES, Some(Color::White)));
+    h.platform_context_menu().show(Rect::Zero, open(), || {});
+    set_default_night_mode(NightMode::FollowSystem);
+    rule.wait_for_idle();
+    assert_eq!(*seen.borrow(), (false, Configuration::UI_MODE_NIGHT_NO, Some(Color::Black)));
+    assert_eq!(*platform.modes.borrow(), [NightMode::No, NightMode::Yes, NightMode::FollowSystem]);
+    assert_eq!(*platform.menus.borrow(), [false, true]);
+    // A platform given to a host after the app set its night mode is told it at once.
+    let late = Rc::new(NightPlatform::default());
+    h.set_callbacks(late.clone());
+    assert_eq!(*late.modes.borrow(), [NightMode::FollowSystem]);
+}
+
 tests!(
+    the_apps_night_mode_decides_the_theme_and_reaches_the_platform,
     edit_commands_apply_as_composes_editing_buffer,
     input_methods_place_the_caret_inside_their_composing_text,
     text_input_sessions_take_what_the_input_method_does,

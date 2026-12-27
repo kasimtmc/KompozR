@@ -63,6 +63,7 @@ library file-icons file-icons kompoz_file_icons
 library textviewer textviewer kompoz_textviewer
 library pdf pdf kompoz_pdf
 library audio-tags audio-tags kompoz_audio_tags
+library audio-spectrum audio-spectrum kompoz_audio_spectrum
 library hyphenation-patterns hyphenation-patterns kompoz_hyphenation_patterns
 library preview preview kompoz_preview
 library mpv mpv kompoz_mpv

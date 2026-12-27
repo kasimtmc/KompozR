@@ -146,8 +146,10 @@ pub struct HeadlessWindow {
     /// Its menu bar's menus as the platform was last given them (none: none).
     pub menu_bar: Option<Vec<TrayMenuItem>>,
     /// (stage 20) The context menu of the platform's own shown (`KOMPOZ_HEADLESS_CONTEXT_MENUS`), until it is
-    /// dismissed: its number, anchor (points), style and items. A test closes it with `Event::ContextMenuClosed`.
-    pub context_menu: Option<(u64, Rect, PlatformContextMenuStyle, Vec<TrayMenuItem>)>,
+    /// dismissed. A test closes it with `Event::ContextMenuClosed`.
+    pub context_menu: Option<HeadlessContextMenu>,
+    /// (stage 20) The app's night modes its host told it (`set_default_night_mode`), in order.
+    pub night_modes: Vec<kompoz_ui::night_mode::NightMode>,
     /// (stage 20) Its backdrop as the platform was last given it (`Window(backdrop = …)`, KompozR's).
     pub backdrop: WindowBackdrop,
     /// (stage 20) An undecorated transparent window's shape as it opened (KompozR's `Window(cornerRadius, shadow)`,
@@ -155,6 +157,17 @@ pub struct HeadlessWindow {
     pub corner_radius: kompoz_graphics::Dp,
     pub shadow: Option<kompoz_graphics::ShapeShadow>,
     pub resize_band: bool,
+}
+
+/// (stage 20) A context menu of the platform's own as a headless window shows it: its number, anchor (points),
+/// style, whether it is shown dark (the app's theme, its night mode applied) and its items.
+#[derive(Clone, PartialEq, Debug)]
+pub struct HeadlessContextMenu {
+    pub id: u64,
+    pub anchor: Rect,
+    pub style: PlatformContextMenuStyle,
+    pub dark: bool,
+    pub items: Vec<TrayMenuItem>,
 }
 
 /// What the headless platform's windows share: the loop's queue, a clipboard of the app's own, the settings given
@@ -173,6 +186,8 @@ pub struct HeadlessShared {
     windows: RefCell<BTreeMap<WindowId, HeadlessWindow>>,
     /// (stage 20) Whether the windows' backdrops are shown, as a compositor that blurs shows them (a test's).
     blurs: Cell<bool>,
+    /// (stage 20) The text actions run (`KOMPOZ_HEADLESS_PROCESS_TEXT`'s): window, number, component, text, editable.
+    processed: RefCell<Vec<(WindowId, u64, String, String, bool)>>,
 }
 
 impl HeadlessShared {
@@ -202,6 +217,17 @@ impl HeadlessShared {
     /// The window with the focus.
     pub fn focused(&self) -> Option<WindowId> {
         self.focused.get()
+    }
+
+    /// (stage 20) The text actions the app ran (`KOMPOZ_HEADLESS_PROCESS_TEXT` lists them), in order: the window,
+    /// the action's number, its component, the text and whether it is editable. A test gives an editable text's
+    /// result back with `Event::ProcessTextResult` to that window.
+    pub fn processed_texts(&self) -> Vec<(WindowId, u64, String, String, bool)> {
+        self.processed.borrow().clone()
+    }
+
+    fn option(&self, name: &str) -> Option<String> {
+        self.options.borrow().get(name).cloned().or_else(|| kompoz_runtime::environment::var(name))
     }
 
     /// (stage 19) Another app put `entry` on the clipboard (none: cleared it): the app told, if it follows the
@@ -265,6 +291,39 @@ impl PlatformCallbacks for HeadlessCallbacks {
     }
     fn clipboard_watch_support(&self) -> kompoz_ui::clipboard_watch::ClipboardWatchSupport {
         kompoz_ui::clipboard_watch::ClipboardWatchSupport::InBackground
+    }
+    /// (stage 20) Kept as the window's (`HeadlessWindow::night_modes`) for a test.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        if let Some(w) = self.shared.windows.borrow_mut().get_mut(&self.window) {
+            w.night_modes.push(mode);
+        }
+    }
+    /// (stage 20) None, unless `KOMPOZ_HEADLESS_PROCESS_TEXT` lists some: `label=component`, separated by commas.
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        let listed = self.shared.option("KOMPOZ_HEADLESS_PROCESS_TEXT").unwrap_or_default();
+        listed
+            .split(',')
+            .filter_map(|action| action.split_once('='))
+            .map(|(label, component)| kompoz_ui::context_menu::ProcessTextAction {
+                label: label.trim().to_string(),
+                component: component.trim().to_string(),
+            })
+            .collect()
+    }
+    /// (stage 20) Kept for the test (`HeadlessShared::processed_texts`): started if it is one listed.
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        if !self.process_text_actions().contains(action) {
+            return false;
+        }
+        let run = (self.window, id, action.component.clone(), text.to_string(), editable);
+        self.shared.processed.borrow_mut().push(run);
+        true
     }
 }
 
@@ -335,7 +394,7 @@ impl Default for HeadlessPlatform {
 
 impl Platform for HeadlessPlatform {
     fn option(&self, name: &str) -> Option<String> {
-        self.shared.options.borrow().get(name).cloned().or_else(|| kompoz_runtime::environment::var(name))
+        self.shared.option(name)
     }
 
     fn log(&self, message: &str) {
@@ -402,6 +461,7 @@ impl Platform for HeadlessPlatform {
                 icon: None,
                 menu_bar: None,
                 context_menu: None,
+                night_modes: Vec::new(),
                 backdrop: window.backdrop,
                 corner_radius: window.corner_radius,
                 shadow: window.shadow.clone(),
@@ -581,13 +641,21 @@ impl Platform for HeadlessPlatform {
     }
 
     /// (stage 20) Kept as the window's (`HeadlessWindow::context_menu`) until dismissed or closed by a test.
-    fn show_context_menu(&mut self, id: u64, anchor: Rect, style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
-        self.with_window(|w| w.context_menu = Some((id, anchor, style, items.to_vec())));
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+        items: &[TrayMenuItem],
+    ) {
+        let items = items.to_vec();
+        self.with_window(|w| w.context_menu = Some(HeadlessContextMenu { id, anchor, style, dark, items }));
     }
 
     fn dismiss_context_menu(&mut self, id: u64) {
         self.with_window(|w| {
-            w.context_menu.take_if(|m| m.0 == id);
+            w.context_menu.take_if(|m| m.id == id);
         });
     }
 

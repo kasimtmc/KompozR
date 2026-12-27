@@ -52,6 +52,7 @@ doc	probe::input	Budget	LOCAL	A file on the disk or in memory.
 doc	types		MAX_EQUALIZER_GAIN_DB	The widest boost or cut of an `EqualizerBand`, in dB (wider gains are clamped).
 doc	types		MAX_LOUDNESS_GAIN_DB	The largest `loudnessGainDb`, in dB.
 doc	state		MAX_PLAYBACK_SPEED	Fastest supported `playbackSpeed`. The player's interface's companion has it too (Nucleus's `VideoPlayerState.MAX_PLAYBACK_SPEED`).
+doc	audio::tap		MAX_RATE	The fastest rate the samples are kept at: a faster stream is decimated by an integer factor (96 kHz to 48 kHz, 88.2 kHz to 44.1 kHz, 192 kHz to 48 kHz).
 doc	streaming		MAX_SEGMENTS	The most segments a manifest's track lists: its repeat counts and durations expand no further (a day at one second a segment is 86,400). What keeps a manifest of a few bytes from asking for gigabytes.
 doc	probe::asf		MIME	The container's MIME type.
 doc	probe::avi		MIME	As Media3 names the container.
@@ -89,6 +90,7 @@ doc	types	PlayerTrace	Ended	The end of the media was reached without looping.
 doc	types	PlayerTrace	Restarted	A loop restarted the media.
 doc	downloads	DownloadState	QUEUED	Waiting for its turn.
 doc	probe::input	Budget	REMOTE	A file read over the network.
+doc	audio::tap		RING_FRAMES	How many (mono) samples are kept: about 5.5 s at 48 kHz.
 doc	audio		SILENCE_DB	The level reported for digital silence (and the floor of every level), in dBFS.
 doc	audio		SILENCE_THRESHOLD	A sample quieter than this is silent: ExoPlayer's silence threshold (1024 of 32767, about -30 dBFS).
 doc	audio		SKIP_FAST_AFTER_MS	How long a silence plays before it is played fast, where it can't be jumped over (see `SilenceSkipper.silentNow`).
@@ -162,6 +164,7 @@ doc	test_engine	TestSession	audio_effects_calls	Each `setAudioEffects` it was to
 doc	streaming	StreamTrack	audio_group	HLS: the audio group a variant plays with (`AUDIO`).
 doc	engine	EngineConfig	audio_mode	How the audio mixes with other apps' (mobile).
 doc	engine	EngineConfig	audio_only	The sound of any media without decoding its picture (an audio player).
+doc	state	MediaPlaybackState	audio_tap	(stage 20) The sound this player plays, kept by the time it is heard at while it is observed (`AudioTap.observe`): what kompoz-audio-spectrum analyses. The same tap for every media the player opens.
 doc	probe	MediaProbe	audio_tracks	Its audio tracks, in the file's order.
 doc	probe::codec		av1	An `av1C` record.
 doc	probe::codec		avc	An `avcC` record.
@@ -187,6 +190,7 @@ doc	engine	EngineConfig	cache_config	On-disk caching of streamed media (Android 
 doc	export		can_encode	Whether it encodes `mime` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) into an MP4 file, at 10 bits with `hdr`.
 doc	sound::frames	Header	channels	0: not told.
 doc	audio	SilenceSkipper	clear	Forgets everything seen (a new media).
+doc	audio::tap	AudioTap	clear	Forgets what was kept (a new media opened: what is heard next is none of it).
 doc	engine	VideoOutput	clear	No picture any more (a session released).
 doc	sound::frames	Framer	clear	Everything given so far forgotten (a seek, a gap in the stream).
 doc	time_stretch	TimeStretch	clear	Forgets what it holds (a seek).
@@ -315,7 +319,12 @@ doc	sound::frames	Header	extended	E-AC-3 or DTS-HD: not the plain codec.
 doc	streaming		extension_of	The extension of `url`'s last path segment, dot included and lowercase (`.m4s`), or empty (Nucleus's `extensionOf`: 1 to 5 letters or digits).
 doc	engine	EngineConfig	extension_renderer_mode	(stage 18) Whether KompozR's own video decoders play a picture: where the platform has none (the default), never, or first.
 doc	audio	SilenceSkipper	feed	`frames` frames of audio at `rate` starting at media time `startUs`; `silent(range)` says whether the frames in `range` are all below `SILENCE_THRESHOLD` (the caller reads its own layout).
+doc	test_engine	TestSession	feed_audio	(stage 20) Hands interleaved samples to the player's tap, as an engine does with what it decodes: the first frame heard when the position is `startUs`. False when it wasn't told of a tap.
+doc	audio::tap	AudioTap	feed_buffers	Non-interleaved 32-bit float samples (Core Audio's way), from a real-time thread (never waiting: left out while the reader copies its window): `buffers` each holding `buffer.1` channels interleaved, `frames` of them; `durationUs` the time they cover where it isn't `frames` at `rate` (after a time stretcher: more or less).
 doc	audio	SilenceSkipper	feed_f32	Interleaved float samples of `channels` channels (a convenience over `feed`).
+doc	audio::tap	AudioTap	feed_f32	Interleaved 32-bit float samples of `channels` at `rate`, the first frame heard at `startUs`.
+doc	audio::tap	AudioTap	feed_frames	`frames` frames at `rate`, `mono(i)` frame `i` mixed to one channel, the first heard at `startUs`; `durationUs` the time they cover (none: `frames` at `rate`). Kept only while observed.
+doc	audio::tap	AudioTap	feed_i16	Interleaved 16-bit samples.
 doc	http		fetch	`url`'s body (or `range` of it) and the URL answered; an error naming the status when it isn't 2xx. A `file:` URI or a path is read from the disk.
 doc	http		fetch_text	`url`'s body as text through the platform's client (a manifest), with `headers`; an error naming the status when it isn't 2xx. A `file:` URI or a path is read from the disk.
 doc	engine		fetcher	What fetches side files where the platform fetches asynchronously on the UI thread (the web's), preferred to the HTTP client (`mediaHttpClient`) and the file system when there is one.
@@ -357,6 +366,10 @@ doc	streaming	ByteRange	header	The HTTP `AnnotatedString.Range` header's value a
 doc	loopback	LoopbackRequest	headers	Its headers, names lowercase.
 doc	test_engine	TestSession	headers	The headers it was given.
 doc	types	MediaItem	headers	HTTP request headers sent with every request for `uri`.
+doc	audio::tap	AudioTap	heard	The last `out.len()` samples heard when the heard clock is at `atUs` (mono, oldest first), and their rate; none when nothing kept is heard then (not observed, not decoded yet, long gone). Samples older than what is kept read 0.
+doc	engine		heard_audio	(stage 20) The sound heard now, where the engine measures it itself instead of through the tap (the web's `<video>`: its graph's analyser): the last `out.len()` samples, mixed to mono, and their rate; none to read the tap (the default).
+doc	state	MediaPlaybackState	heard_audio	(stage 20) The sound heard now: the last `out.len()` samples (mixed to mono, oldest first) and their rate — what the listener hears at this moment, the output's latency accounted for —; none when nothing is heard (no media, not decoded there yet), the engine can't give its sound, or the tap isn't observed (`audioTap`).
+doc	engine		heard_time_us	(stage 20) Where the sound heard now is on the clock the tap's blocks are stamped with, in µs: the media's position (what is heard, the output's latency accounted for), the default; an engine stamping its blocks otherwise says so here. None when nothing is heard.
 doc	probe	ProbedVideo	height	Its height as it is shown.
 doc	types	MediaTrack	height	The picture's height (video), 0 otherwise.
 doc	probe::codec		hevc	An `hvcC` record.
@@ -391,6 +404,7 @@ doc	http		is_http	Whether `uri` is an http(s) URL (what the platform's client fe
 doc	state	MediaPlaybackState	is_in_picture_in_picture	Whether the current session's video is in the system's picture-in-picture window.
 doc	state	MediaPlaybackState	is_live	Whether the media is a live stream (no end; duration 0).
 doc	state	MediaPlaybackState	is_loading	Whether a media is opening, or playback waits for data.
+doc	audio::tap	AudioTap	is_observed	Whether anyone observes it: what an engine asks before preparing samples for it.
 doc	state	MediaPlaybackState	is_playing	Whether it plays (true as soon as `play()` returns with a media open).
 doc	downloads	MediaDownloads	is_stored	Whether `uri` is stored whole.
 doc	engine	PicturePart	is_whole	Whether all of it shows (or it says nothing: no size).
@@ -479,6 +493,7 @@ doc	software_video::presenter		now_us	The media's time now, in µs; none while i
 doc	software_video::sound::output	SoundFeed	now_us	The media time being heard now (none before anything was written since the start).
 doc	streaming	Segment	number	Its number in the stream (HLS's media sequence, DASH's `$Number$`): what tells a live stream's new segments from those already seen.
 doc	streaming	Presentation	number_tracks	Numbers the tracks by type in their order (`v:0`, `v:1`, `a:0`, `t:0`, …): the ids the engines report.
+doc	audio::tap	AudioTap	observe	Observes the tap: from now until the observer is dropped, what engines feed is kept (the buffer made now, on the caller's thread, by the first observer).
 doc	codec_mime		of_codec	The MIME type of one RFC 6381 codec (`avc1.64001f`, `mp4a.40.2`, `ec-3`), MP4 sample entry FourCC (`hvc1`, `dtsc`, `Opus`) or Core Audio format id (`aac`, `.mp3`); none for one this doesn't know.
 doc	codec_mime		of_codecs	Of a list of RFC 6381 codecs (`"avc1.64001f,mp4a.40.2"`: a muxed variant's), the MIME type of the first of `kind`.
 doc	codec_mime		of_gstreamer_caps	The MIME type of a stream GStreamer describes by its caps (`gstCapsToString`'s text: `audio/mpeg, mpegversion=(int)4, …`); none for raw or unknown ones.
@@ -670,6 +685,7 @@ doc	audio	AudioEffects	set	From the next buffer on: a gain of `loudnessGainDb` a
 doc	time_stretch	TimeStretch	set	The speed (clamped to 0.25..4) and whether the pitch is kept, from the next samples on.
 doc	util		set_allow_media_player_logging	Turns the media player's log on or off.
 doc	engine		set_audio_effects	Audio processing after decoding: a gain of `loudnessGainDb` (0: none) and peaking filters for `bands` (empty: flat), clamped already.
+doc	engine		set_audio_tap	(stage 20) The player's tap (`AudioTap`), told once as the session is opened: the engine hands it the sound it plays after the effects, each block stamped with its time on `heardTimeUs`'s clock (most engines: their effects' `setTap`), only while it is observed. False where the engine can't (no spectrum: `heardAudio` may still give it).
 doc	software_video::sound::output	SoundFeed	set_channels	The channels of each frame (the device's, as it opens): what the ring held is dropped.
 doc	engine	VideoOutput	set_color_transform	(stage 17 V8) The colour transform applied to the decoder's frames from now on (log footage made viewable, a LUT: `ColorTransform`), the frame showing now converted again.
 doc	state	MediaPlaybackState	set_color_transform	(stage 17 V8) Converts the video's colours on every platform (the renderer's LUT stage): log footage made viewable (`ColorTransform.ToDisplay`: the curve said or the one detected from the media's metadata), a `.cube` LUT, or both; `ColorTransform.None`: as the video's colour tags say (log footage shown as log). This session and the next ones.
@@ -710,6 +726,7 @@ doc	test_engine	TestSession	set_skips_silence	Whether it says it skips silences.
 doc	state	MediaPlaybackState	set_slider_pos	Moves the slider (what a drag shows before it seeks: `seekStart`).
 doc	software_video::sound::output		set_sound_device_opener	Sets the platform's sound output (the platform as it starts; a test's own).
 doc	software_video::sound::player	SoftwareSound	set_speed	The speed, and whether the pitch stays as it is (else it follows the speed, as a tape played faster).
+doc	audio	AudioEffects	set_tap	(stage 20) The tap the processed samples are handed to (`PlaybackSession.setAudioTap`: the player's); the first one set stays.
 doc	state	MediaPlaybackState	set_video_effects	(stage 18) The video effects its surface draws the frames through (ExoPlayer's `setVideoEffects`, from kompoz-media-player's `VideoPlayerState.setVideoEffects`): `look`, their colours, applied by the output after the colour transform; `effects`, what the surface draws them with (none: as they are). This session and the next ones.
 param	effects	, what the surface draws them with (none: as they are)
 doc	engine		set_volume	Output gain, `0 .. 1`, clamped already.
@@ -761,6 +778,11 @@ doc	software_video	CodedFrame	t35	(stage 18) An ITU-T T.35 message carried besid
 doc	engine	VideoOutput	take_change	What it was handed last and wasn't taken yet: a frame, a decoder's frame for the GPU, or no picture any more.
 doc	engine	VideoOutput	take_frame	The frame published last that wasn't taken yet (its pixels; not a decoder's frame for the GPU).
 doc	software_video::sound::codec	SoundDecoder	takes_bytes	Whether its packets are a stream's bytes, not one frame each (`stream`'s).
+doc	audio	AudioEffects	tap	The tap, while someone observes it (what the samples are prepared for).
+doc	audio::tap	AudioTapObserver	tap	The tap observed.
+doc	audio	EffectsProcessor	tap_f32	(stage 20) Interleaved float samples of the stream's format (processed already) handed to the tap, the first frame heard at `startUs` on the session's heard clock, covering `durationUs` of it (none: their frames at the stream's rate; after a time stretcher, more or less); nothing when no one observes it.
+doc	audio	EffectsProcessor	tap_i16	(stage 20) The same of 16-bit samples.
+doc	audio	EffectsProcessor	tapped	(stage 20) The effects' tap, while observed.
 doc	streaming	MediaPlaylistInfo	target_duration_us	Its target duration, in µs: how often a live one is read again.
 doc	streaming	StorePlan	text	The manifest as stored (what references the resources by their stored names).
 doc	streaming	StreamTrack	text_group	HLS: the subtitle group a variant offers (`SUBTITLES`).
@@ -812,6 +834,7 @@ doc	probe::codec		vpc	A `vpcC` record (after its version and flags).
 doc	software_video::sound::output	SoundFeed	wait_for_space	Waits until the ring has room, the time is up, or the writer is interrupted (`interrupt`).
 doc	software_video::presenter	SoftwareVideo	wake	The clock changed (played, paused, its rate): the thread looks at it again at once.
 doc	probe::input	Budget	walk	Whether the whole file may be walked, header by header, for what nothing else tells (a fragmented file's duration without an index): a file on the disk, where a read costs no request.
+doc	audio	EffectsProcessor	wants	(stage 20) Whether the samples are wanted at all: effects to run (`isActive`) or a tap observed (`tapped`).
 doc	software_video::demux	Demuxed	webm	A WebM file (its DocType says so).
 doc	engine	PicturePart	whole	All of a `width` × `height` picture.
 doc	clocked	ClockedMedia	width	Its picture's size as shown (0 × 0: none).
@@ -835,6 +858,8 @@ doc	sound::ts		zero_by_sample	Which of the file's times a player's clock starts 
 type	audio	AudioEffects	The effects asked for: set from any thread, taken by an `EffectsProcessor` on the audio thread.
 type	audio	EffectsProcessor	Runs `AudioEffects` on one stream's samples, on the audio thread.
 type	audio	SilenceSkipper	Skips silences where the engine can't (see the module's notes): fed with the audio as it is decoded, asked where to jump as the position moves.
+type	audio::tap	AudioTap	The sound an engine plays, kept by the time it is heard at (module docs). Shared between the engine's threads and its reader: `MediaPlaybackState` has one, handed to each session it opens.
+type	audio::tap	AudioTapObserver	An observer of an `AudioTap`: while one lives the tap keeps what engines feed it (`AudioTap.observe`).
 type	clocked	ClockedEngine	The engine on a clock (module docs). Clones of its `Rc` are the same engine.
 type	clocked	ClockedMedia	What a media is, for a URI the engine can't read (`ClockedEngine.withMedia`).
 type	downloads	DownloadState	Where a `MediaDownload` stands (Nucleus's `DownloadState`, and `PAUSED`).

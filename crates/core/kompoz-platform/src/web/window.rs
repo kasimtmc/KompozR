@@ -296,6 +296,11 @@ impl PlatformCallbacks for WebCallbacks {
         Some(Arc::new(sys::request_frame))
     }
 
+    /// (stage 20) The app's night mode: the page's `color-scheme`, the text toolbar's look.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        sys::set_night_mode(mode);
+    }
+
     /// The text area over the field (its area from px to CSS pixels), its keyboard for the field's options, the
     /// field's text and selection in it; or let go of (the on-screen keyboard hidden).
     fn text_input(&self, active: bool, area: Rect, state: &TextEditState, options: &ImeOptions) {

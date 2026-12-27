@@ -244,6 +244,33 @@ impl PlatformCallbacks for AndroidCallbacks {
             t.hide_text_toolbar();
         }
     }
+    // (stage 20) The floating toolbar's text color, other apps' text actions (KompozContextMenu's, KompozView's).
+    fn context_menu_content_color(
+        &self,
+        _style: PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<kompoz_graphics::Color> {
+        self.text_input.as_ref()?.context_menu_content_color(dark)
+    }
+    /// (stage 20) The app's night mode: the app's configuration's (KompozActivity's `setAppNightMode`), so its
+    /// theme, the system bars' icons and the floating toolbars follow it.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        if let Some(s) = self.shared.services() {
+            s.set_night_mode(mode);
+        }
+    }
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        self.text_input.as_ref().map(|t| t.process_text_actions()).unwrap_or_default()
+    }
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        self.text_input.as_ref().is_some_and(|t| t.process_text(id, action, text, editable))
+    }
     // Autofill (Compose's AndroidAutofillManager over the AutofillManager): told after the frame (`delegate`).
     fn autofill_focus(&self, id: u64, bounds: Rect, entered: bool) {
         let Some(id) = autofill_id(id) else { return };
@@ -384,9 +411,16 @@ impl Platform for AndroidPlatform {
         (24.0 * density).round().max(1.0) as i32
     }
 
-    fn show_context_menu(&mut self, id: u64, anchor: Rect, style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+        items: &[TrayMenuItem],
+    ) {
         if let Some(t) = &self.shared.text_input {
-            t.show_context_menu(id, anchor, style == PlatformContextMenuStyle::FloatingToolbar, items);
+            t.show_context_menu(id, anchor, style == PlatformContextMenuStyle::FloatingToolbar, dark, items);
         }
     }
 

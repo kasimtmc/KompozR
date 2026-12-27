@@ -436,6 +436,178 @@ fn touch_selection_shows_the_apps_items_in_the_platforms_floating_toolbar() {
     assert_eq!(toolbar.shows.get(), 0);
 }
 
+/// (stage 20) A platform with a floating toolbar of the app's items (Android's) and other apps' text actions
+/// (Android's ACTION_PROCESS_TEXT activities), its toolbars' texts written down with whether each item has an icon
+/// (its intrinsic size), and the actions run (number, component, text, editable).
+#[derive(Default)]
+struct TextActionsPlatform {
+    shown: RefCell<Vec<(u64, Vec<String>, Vec<Option<Size>>)>>,
+    processed: RefCell<Vec<(u64, String, String, bool)>>,
+}
+
+impl PlatformCallbacks for TextActionsPlatform {
+    fn show_context_menu(&self, menu: &kompoz_ui::context_menu::PlatformContextMenuRequest<'_>) -> bool {
+        let texts = menu.items.iter().map(|i| i.text.clone()).collect();
+        let icons = menu.items.iter().map(|i| i.icon.as_ref().map(|p| p.intrinsic_size())).collect();
+        self.shown.borrow_mut().push((menu.id, texts, icons));
+        true
+    }
+    fn context_menu_content_color(
+        &self,
+        _style: kompoz_ui::context_menu::PlatformContextMenuStyle,
+        _dark: bool,
+    ) -> Option<Color> {
+        Some(Color::White)
+    }
+    fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
+        [("Translate", "app/.Translate"), ("Define", "dict/.Define")]
+            .map(|(label, component)| kompoz_ui::context_menu::ProcessTextAction {
+                label: label.into(),
+                component: component.into(),
+            })
+            .to_vec()
+    }
+    fn process_text(
+        &self,
+        id: u64,
+        action: &kompoz_ui::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        self.processed.borrow_mut().push((id, action.component.clone(), text.to_string(), editable));
+        true
+    }
+}
+
+fn the_platforms_text_actions_follow_the_texts_items() {
+    // (stage 20) Other apps' text actions (Compose's Android ProcessText items) after a text's own items, between
+    // separators: a selection container's run on its selection, read-only; a field's on its selection, the text an
+    // action gives back put in its place (as Android's text views do); a value-based field's too. Smart selection
+    // off (Compose's flag): none.
+    let _flags = Flags::set(true, true);
+    let field = TextFieldState::new("eski metin");
+    let value = mutable_state_of(kompoz_text::TextFieldValue::from_text("yeni yazı", TextRange::Zero, None));
+    let (f, v) = (field.clone(), value.clone());
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let (f, v) = (f.clone(), v.clone());
+            Column(
+                content = move || {
+                    SelectionContainer(
+                        content = || BasicText("seçilir metin", modifier = Modifier.test_tag("metin"), style = style()),
+                    );
+                    BasicTextField(
+                        f.clone(),
+                        modifier = Modifier.width(300.dp()).test_tag("alan"),
+                        text_style = style(),
+                    );
+                    let v2 = v.clone();
+                    BasicTextFieldValue(
+                        v.get(),
+                        move |it: kompoz_text::TextFieldValue| v2.set(it),
+                        modifier = Modifier.width(300.dp()).test_tag("eski"),
+                        text_style = style(),
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    let platform = Rc::new(TextActionsPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    let last_shown = || platform.shown.borrow().last().cloned().expect("the platform's toolbar shown");
+    let word = at(bounds(&rule, "metin").left + 4.0, bounds(&rule, "metin").center().y);
+    long_press(&rule, word);
+    let (id, texts, _) = last_shown();
+    assert_eq!(texts, ["Copy", "Select all", "", "Translate", "Define"]);
+    rule.host().platform_context_menu_closed(id, Some(&[4]));
+    rule.wait_for_idle();
+    let (_, component, text, editable) = platform.processed.borrow()[0].clone();
+    assert_eq!((component.as_str(), text.as_str(), editable), ("dict/.Define", "seçilir", false));
+    // A field: its selection's text replaced by the action's.
+    let alan = bounds(&rule, "alan");
+    long_press(&rule, at(alan.left + 4.0, alan.top + 8.0));
+    let (id, texts, _) = last_shown();
+    assert_eq!(&texts[texts.len() - 3..], ["", "Translate", "Define"]);
+    let translate = texts.len() - 2;
+    rule.host().platform_context_menu_closed(id, Some(&[translate]));
+    rule.wait_for_idle();
+    let (action, component, text, editable) = platform.processed.borrow()[1].clone();
+    assert_eq!((component.as_str(), text.as_str(), editable), ("app/.Translate", "eski", true));
+    rule.host().process_text_result(action, "old".into());
+    rule.wait_for_idle();
+    assert_eq!(field.text().to_string(), "old metin");
+    // A value-based field, the same.
+    let eski = bounds(&rule, "eski");
+    long_press(&rule, at(eski.left + 4.0, eski.top + 8.0));
+    let (id, texts, _) = last_shown();
+    rule.host().platform_context_menu_closed(id, Some(&[texts.len() - 2]));
+    rule.wait_for_idle();
+    let (action, _, text, editable) = platform.processed.borrow()[2].clone();
+    assert_eq!((text.as_str(), editable), ("yeni", true));
+    rule.host().process_text_result(action, "new".into());
+    rule.wait_for_idle();
+    assert_eq!(value.peek().text(), "new yazı");
+    // Another word of the container: the action runs on it.
+    long_press(&rule, at(word.x + 8.0 * 8.0, word.y));
+    let (id, _, _) = last_shown();
+    rule.host().platform_context_menu_closed(id, Some(&[3]));
+    rule.wait_for_idle();
+    let (_, component, text, _) = platform.processed.borrow()[3].clone();
+    assert_eq!((component.as_str(), text.as_str()), ("app/.Translate", "metin"));
+    // A right click's dropdown has them too; smart selection off, none (a flag read as the menu is built).
+    secondary_click(&rule, word);
+    rule.on_node_with_text("Translate").assert_exists();
+    escape(&rule);
+    KompozFoundationFlags::set_is_smart_selection_enabled(false);
+    secondary_click(&rule, word);
+    rule.on_node_with_text("Copy").assert_exists();
+    rule.on_node_with_text("Translate").assert_does_not_exist();
+    escape(&rule);
+}
+
+fn the_apps_leading_icons_show_in_the_platforms_toolbar() {
+    // (stage 20) An item's leading icon (a composable) drawn for the platform's floating toolbar: composed out of
+    // sight in the platform's text color, at the toolbar's 24 dp, and handed over as a painter once drawn (the toolbar
+    // shown again with it); items without one have none.
+    let _flags = Flags::set(true, false);
+    let colors: Rc<RefCell<Vec<Color>>> = Rc::new(RefCell::new(Vec::new()));
+    let c = colors.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let c = c.clone();
+            SelectionContainer(
+                modifier =
+                    Modifier.append_text_context_menu_components(move |scope: &mut TextContextMenuBuilderScope| {
+                        let c = c.clone();
+                        let icon: kompoz_foundation::text::context_menu::LeadingIcon = Rc::new(move |color: Color| {
+                            c.borrow_mut().push(color);
+                            named_args!(Box(modifier = Modifier.size(16.dp()).background(color)));
+                        });
+                        scope.separator();
+                        named_args!(scope.item(
+                            key = TextContextMenuKey::from("search"),
+                            label = "Search",
+                            leading_icon = Some(icon),
+                            on_click = |session: &dyn TextContextMenuSession| session.close(),
+                        ));
+                    }),
+                content = || BasicText("seçilir metin", modifier = Modifier.test_tag("metin"), style = style()),
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    let platform = Rc::new(TextActionsPlatform::default());
+    rule.host().set_callbacks(platform.clone());
+    let word = at(bounds(&rule, "metin").left + 4.0, bounds(&rule, "metin").center().y);
+    long_press(&rule, word);
+    rule.wait_for_idle();
+    let (_, texts, icons) = platform.shown.borrow().last().cloned().expect("the platform's toolbar shown");
+    assert_eq!(texts, ["Copy", "Select all", "", "Search"]);
+    assert_eq!(icons, [None, None, None, Some(Size::new(24.0, 24.0))]);
+    assert_eq!(colors.borrow().last(), Some(&Color::White));
+}
+
 fn smart_selection_grows_to_the_entity() {
     // A double click on a URL's word selects the URL; a long press in a field on an email address's word, the
     // address; smart selection off: the word only.
@@ -506,6 +678,8 @@ tests!(
     text_fields_menus_and_an_apps_dropdown_provider,
     touch_selection_shows_the_platform_toolbar,
     touch_selection_shows_the_apps_items_in_the_platforms_floating_toolbar,
+    the_platforms_text_actions_follow_the_texts_items,
+    the_apps_leading_icons_show_in_the_platforms_toolbar,
     smart_selection_grows_to_the_entity,
     smart_selection_off_selects_the_word,
 );

@@ -65,6 +65,7 @@ guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/c
 guide-examples/getting_started kompozable Shelf - docs/guide/examples/rs/getting_started/names.rs
 guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs
 guide-examples/layout lambdas SmoothShell 1/0:on_add:F0 docs/guide/examples/rs/layout/smooth_shell.rs
+guide-examples/platform kompozable SpectrumBars r docs/guide/examples/rs/platform/audio_spectrum.rs
 guide-examples/layout kompozable Staircase rdr docs/guide/examples/rs/layout/staircase.rs
 guide-examples/layout lambdas Staircase 3/2:content:F0 docs/guide/examples/rs/layout/staircase.rs
 guide-examples/state kompozable Stepper rr docs/guide/examples/rs/state/hoisting.rs
@@ -79,6 +80,7 @@ guide-examples/modifiers kompozable Tag rr docs/guide/examples/rs/modifiers/orde
 guide-examples/modifiers lambdas Tag 2/1:on_click:F0 docs/guide/examples/rs/modifiers/order.rs
 guide-examples/layout kompozable TapRuler - docs/guide/examples/rs/layout/density.rs
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
+guide-examples/platform kompozable ThemeSetting - docs/guide/examples/rs/platform/night_mode.rs
 guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/material3/theme.rs
 guide-examples/platform kompozable TitleBar rrr docs/guide/examples/rs/platform/title_bar.rs
 guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs

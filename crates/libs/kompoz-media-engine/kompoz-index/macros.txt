@@ -40,6 +40,7 @@
 * method-lambdas d 1/0:message:v0 crates/libs/kompoz-media-engine/src/util.rs TaggedLogger
 * method-lambdas e 1/0:message:v0 crates/libs/kompoz-media-engine/src/util.rs TaggedLogger
 * method-lambdas feed 4/3:silent:v1 crates/libs/kompoz-media-engine/src/audio.rs SilenceSkipper
+* method-lambdas feed_frames 5/4:mono:v1 crates/libs/kompoz-media-engine/src/audio/tap.rs AudioTap
 * method-lambdas i 1/0:message:v0 crates/libs/kompoz-media-engine/src/util.rs TaggedLogger
 * method open_asset rd crates/libs/kompoz-media-engine/src/state.rs MediaPlaybackState
 * method open_file rd crates/libs/kompoz-media-engine/src/state.rs MediaPlaybackState

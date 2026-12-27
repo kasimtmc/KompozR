@@ -19,6 +19,21 @@ macro_rules! __kompoz_feature_audio {
     };
 }
 
+#[cfg(feature = "audio-spectrum")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_audio_spectrum {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "audio-spectrum"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_audio_spectrum {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `audio-spectrum` library (feature `audio-spectrum` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "audio-tags")]
 #[doc(hidden)]
 #[macro_export]

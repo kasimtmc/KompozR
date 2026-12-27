@@ -110,6 +110,8 @@ const API_CRATES: &[&str] = &[
     "kompoz-pdf",
     // (stage 20: Tını's request — a music file's tags read and written)
     "kompoz-audio-tags",
+    // (stage 20: Tını's request — the spectrum of the sound playing)
+    "kompoz-audio-spectrum",
     // (stage 20 U4: decoded video frames, their colours and drawing)
     "kompoz-video",
     // (stage 17: Nucleus's media-engine and media-player: playback, the video player)

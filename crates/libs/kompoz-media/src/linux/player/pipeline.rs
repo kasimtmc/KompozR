@@ -106,6 +106,18 @@ impl Shared {
         });
     }
 
+    /// (stage 20) The position heard now in µs (the sink's: its latency counted), or the last one known.
+    pub(super) fn query_position_us(&self) -> i64 {
+        let mut position: i64 = 0;
+        // SAFETY: as above.
+        let ok = unsafe { (self.f().gst_element_query_position)(self.pipeline, FORMAT_TIME, &mut position) };
+        if ok != 0 && position >= 0 {
+            self.last_position_ms.store(ms_down(position as u64), Ordering::Relaxed);
+            return position / 1000;
+        }
+        self.last_position_ms.load(Ordering::Relaxed) * 1000
+    }
+
     pub(super) fn query_position(&self) -> i64 {
         let mut position: i64 = 0;
         // SAFETY: as above.
@@ -1135,30 +1147,46 @@ impl Shared {
         if buffer.is_null() || channels == 0 {
             return;
         }
-        // SAFETY: the probe's buffer, its timestamp read; the pad's sticky segment (a new reference, released)
-        // converting it to the media's time.
-        let start = unsafe {
-            let pts = (*buffer).pts;
+        let Some((start_us, _)) = self.media_time_us(pad, buffer) else { return };
+        // SAFETY: the probe's buffer, alive while the probe runs, only read.
+        if let Some(mut mapped) = unsafe { MappedFloats::new(f, buffer, MAP_READ) } {
+            self.skipper.feed_f32(start_us, rate, channels, mapped.samples());
+        }
+    }
+
+    /// (stage 20) A buffer's media time on `pad` (µs; none without a timestamp) and the media time it covers where
+    /// it says (after the time stretcher: its frames at another speed), through the pad's segment.
+    pub(super) fn media_time_us(&self, pad: Ptr, buffer: *mut Buffer) -> Option<(i64, Option<i64>)> {
+        let f = self.f();
+        if buffer.is_null() {
+            return None;
+        }
+        // SAFETY: the probe's buffer, its timestamps read; the pad's sticky segment (a new reference, released)
+        // converting them to the media's time.
+        unsafe {
+            let (pts, duration) = ((*buffer).pts, (*buffer).duration);
             if pts == CLOCK_TIME_NONE {
-                return;
+                return None;
             }
-            let mut start = pts;
+            let (mut start, mut end) = (pts, (duration != CLOCK_TIME_NONE).then(|| pts + duration));
             let event = (f.gst_pad_get_sticky_event)(pad, EVENT_SEGMENT, 0);
             if !event.is_null() {
                 let mut segment: Ptr = std::ptr::null_mut();
                 (f.gst_event_parse_segment)(event, &mut segment);
-                let mut stream: u64 = 0;
-                if !segment.is_null() && (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, pts, &mut stream) > 0
-                {
-                    start = stream;
+                if !segment.is_null() {
+                    let mut stream: u64 = 0;
+                    if (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, pts, &mut stream) > 0 {
+                        start = stream;
+                    }
+                    if let Some(e) = end {
+                        end = ((f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, e, &mut stream) > 0)
+                            .then_some(stream);
+                    }
                 }
                 (f.gst_mini_object_unref)(event);
             }
-            start
-        };
-        // SAFETY: the probe's buffer, alive while the probe runs, only read.
-        if let Some(mut mapped) = unsafe { MappedFloats::new(f, buffer, MAP_READ) } {
-            self.skipper.feed_f32((start / 1000) as i64, rate, channels, mapped.samples());
+            let start_us = (start / 1000) as i64;
+            Some((start_us, end.map(|e| (e / 1000) as i64 - start_us).filter(|d| *d > 0)))
         }
     }
 

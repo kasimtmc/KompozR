@@ -10,6 +10,9 @@
 * super AddLocalizedComponentsElement - ModifierNodeElement
 * super AddLocalizedComponentsNode - ModifierNode
 * super AddLocalizedComponentsNode - TraversableNode
+* super AddPlatformComponentsElement - ModifierNodeElement
+* super AddPlatformComponentsNode - ModifierNode
+* super AddPlatformComponentsNode - TraversableNode
 * super Alignment - ScopeAlignment
 * super AlignmentLineOffsetElement - ModifierNodeElement
 * super AlignmentLineOffsetNode - LayoutModifierNode

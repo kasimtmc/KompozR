@@ -350,8 +350,11 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   her öğesini, uygulamanın kendi öğelerini de gösteren yüzen araç çubuğudur ("Platformun kendi bağlam menüleri"ne
   bakın); web'de yalnızca standart öğeleri (kes, kopyala, yapıştır, tümünü seç, otomatik doldur) gösteren sayfanın
   metin araç çubuğudur: uygulamanın kendi öğeleri orada açılır menüde ya da `LocalTextContextMenuToolbarProvider`
-  olarak verdiği kendi araç çubuğunda görünür. Öğelerin baştaki simgeleri Android'in araç çubuğunda gösterilmez
-  (sırasında yazıları gösterir).
+  olarak verdiği kendi araç çubuğunda görünür. Bir öğenin baştaki simgesi (bir kompozable) Android'in araç çubuğu için
+  onun yazı renginde çizilir ve Android'in simge gösterdiği yerde görünür: taşma panelinde öğenin yazısının yanında,
+  sırasında değil (Android orada yalnızca kendi akıllı eyleminin simgesini gösterir). Android'de başka uygulamaların
+  metin eylemleri (`ACTION_PROCESS_TEXT`: Çevir, bir sözlüğünki) Compose 1.8'den beri olduğu gibi, akıllı seçim
+  açıkken metnin kendi öğelerinin ardından menülerinde yer alır; öteki platformlarda yoktur.
 - Akıllı seçim her platformda KompozR'ın kendisinindir: URL'leri, e-posta adreslerini ve telefon numaralarını bulur,
   Android'in TextClassifier varlıklarını (adresler, tarihler, uçuş numaraları) bulmaz ve menüde bir varlığın
   eylemlerini (ara, haritada aç) sunmaz.
@@ -1157,6 +1160,12 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
   sığıyorsa ISO-8859-1, değilse UTF-16 yazılır. Şifreli çerçeveler korunur, okunmaz. Bu kütüphanenin bilmediği türde
   bir çerçeve yalnızca metin olarak ayarlanabilir (`TXXX:…`, `COMM:…`, `USLT:…`, bir `T…` ya da `W…` çerçevesi) ya da
   kaldırılabilir.
+- Sesin özellikleri (`sampleRate`, `bitsPerSample`, `bitrate`, `channels`, `durationMs`) yalnızca başlıklardan okunur,
+  hiçbir şey çözülmez ya da sayılmaz: ADTS içindeki AAC'ın uzunluğu ve bit hızı yoktur (çerçevelerinin sayılması
+  gerekirdi); Xing ya da VBRI başlığı olmayan değişken bit hızlı bir MP3 ilk çerçevesinin bit hızını ve ondan
+  hesaplanan bir uzunluğu söyler; SBR'sini yalnızca örtük olarak bildiren (`AudioSpecificConfig`'inde değil) HE-AAC,
+  çekirdeğinin hızını, duyulan hızın yarısını söyler; birkaç akışı iç içe geçmiş bir Ogg dosyası bit hızına her akışın
+  sayfalarını katar.
 - Bir MP4'ün kapakları ön kapak olarak okunur ve bir resmin açıklamasını yitirir (`covr`'da ikisi de yok); APEv2 bir
   resmin açıklamasını dosya adının yerinde tutar. ID3v2.2'nin resimleri PNG ya da JPEG olarak yazılır (üç harfli resim
   biçimleri; başka bir tür JPEG diye yazılır).
@@ -1176,6 +1185,28 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
   bir MP3 ilk çerçevesinin bit hızıyla ölçülür.
 - Yazılan dosyalar burada ffprobe/FFmpeg, `flac -t` ve `metaflac` ile denetlendi; henüz foobar2000, Mp3tag, iTunes ya da
   bir cihazda Android'in `MediaMetadataRetriever`'ı ile değil.
+
+## Çalan sesin spektrumu
+
+- mpv'nin istemci API'si örnek vermez: bir `MpvPlayer`'ın spektrumu yoktur (`lavfi` süzgeçleri ölçebilirdi, ama aynı
+  sayıları aynı saatte değil).
+- Web'de öğenin sesi WebAudio grafiği üzerinden çözümlenir; grafik bir spektrum ilk istediğinde yapılır (ses bundan
+  sonra, ses etkilerindeki gibi onun üzerinden çalar): CORS olmadan sunulan başka kökenli bir medyanın spektrumu
+  yoktur. Çözümleyicinin zaman damgası yoktur: grafiğin şu an işlediğini tutar; bu, duyulanın bağlamın çıkış
+  gecikmesi kadar önündedir (birkaç on ms; Bluetooth'ta daha çok).
+- AVFoundation ses karışımını dosyalara uygular, HLS akışlarına değil: macOS'te bir HLS akışının spektrumu yoktur.
+  Muslukları, bir spektrum oynatıcıyı ilk gözlemlediğinde konur (öğenin ses karışımı o çalarken ayarlanır).
+- Media Foundation'ın sesini KompozR'ın efektinden geçiremediği bir medyanın, ya da Android'in ses boşaltmasının ve
+  doğrudan geçişinin (sıkıştırılmış sesin çıkışa olduğu gibi gönderilmesi), ses etkileri olmadığı gibi spektrumu da
+  yoktur.
+- Başka bir hızda, sesi musluklarından sonra geren motorlar (KompozR'ın kendisi, MediaCodec, ExoPlayer, Media
+  Foundation) medyanın sesini kendi perdesinde çözümler; GStreamer'ın ve AVFoundation'ın muslukları germeden
+  sonradır (duyulan). Saatli test motoru ses çalmaz.
+- `beat` bir başlangıçtır (son saniyenin ortalamasının ve yayılımının üstünde spektral akı), bir tempo değil: BPM
+  yok, vuruş ızgarası yok.
+- Burada KompozR'ın kendi motorunda (başsız, saati ve bir test aygıtının gecikmesiyle) ve GStreamer'da denendi; Media
+  Foundation'ın ve AVFoundation'ın muslukları yalnızca CI'da çalışır; MediaCodec'inki ve ExoPlayer'ınki (alıcısının
+  saati) derlenir ve clippy'den geçer ama henüz bir aygıtta çalışmadı.
 
 ## Dosya pencereleri
 
@@ -1606,9 +1637,17 @@ köşeleri düzdür.
   (bir masaüstü portalı ya da bir araç takımının menüsü masaüstününkini değil kendi görünüşünü çizerdi; orada dürüst
   olan uygulamanın kendi menüsüdür). Başsız platform onları yalnızca `KOMPOZ_HEADLESS_CONTEXT_MENUS` öyle derse
   gösterir.
+- İç içe menüler: en içteki açılır. Bir basışın uzun basışında hangi işleyicinin davranacağı KompozR'ın kendi
+  kuralıdır (`PointerInputChange.claimLongPress`/`claimLongPressForMenu`, Compose'da yok); basış inerken, basış
+  tüketilmeden alınır (tüketmek bir üst öğenin tıklamasını da alırdı): bir menü onda yalnızca içindeki hiçbir menü ya
+  da uzun basış işleyicisi onu almadıysa açılır (bir uzun tıklama, `detectTapGestures`'ın `onLongPress`'i, uzun
+  basıştan sonraki bir sürükleme, bir metnin seçimi); bu işleyiciler onu yalnızca içlerindeki bir menüye bırakır,
+  yoksa Compose'daki gibi birlikte davranırlar. Bir ipucunun uzun basışı (Material'ın) yalnızca ipucunu gösterir,
+  hiçbirini almaz: bir ipucunun çapasının çevresindeki menü onunla birlikte açılır.
 - Windows: pencerenin bir açılır menüsü (`TrackPopupMenuEx`), Windows'un menüleri gibi kipli (gösterilirken uygulama
-  bir zamanlayıcıyla adım atmayı sürdürür); koyu teması sistemin temasını uxtheme'in belgelenmemiş
-  `SetPreferredAppMode`/`FlushMenuThemes` işlevleriyle izler (Windows 10 1903'ten itibaren; öncekiler açık). Radyo
+  bir zamanlayıcıyla adım atmayı sürdürür); koyu teması uygulamanın temasını (gece modu uygulanmış) uxtheme'in
+  belgelenmemiş `SetPreferredAppMode`/`FlushMenuThemes` işlevleriyle izler (Windows 10 1903'ten itibaren; öncekiler
+  açık). Radyo
   öğeleri Windows'un noktasını gösterir, simgeler pencerenin DPI'sının küçük simge boyutunda bit eşlemlerdir. CI'ın
   Windows testi gösterip kapatır; elle denenmedi.
 - macOS: görünümde açılan bir `NSMenu` (`popUpMenuPositioningItem:atLocation:inView:`), kipli (uygulama menünün izleme
@@ -1616,13 +1655,58 @@ köşeleri düzdür.
   kapatır); bir öğenin seçilmesi yalnızca elle.
 - Android: yüzen araç çubuğu (yüzen bir `ActionMode`, Android 6'dan itibaren). Alt menüsü yoktur: araç çubuğu bir alt
   menünün öğelerini onun yerinde, ötekilerin arasında listeler; işaret göstermez (bir onay kutusu ya da radyo öğesi
-  orada düz bir öğedir) ve devre dışı öğeleri dışarıda bırakır; simgeler araç çubuğunun gösterdiği gibi görünür. Yeri, Android'in yerleştirdiği
-  gibi çapanın üstüdür (yer yoksa altı). Menü olarak ekranın başka bir yerine dokunulduğunda (o dokunuş dışarıda
-  bırakılır) ya da geri tuşuna basıldığında kapanır; metin seçiminin araç çubuğu kalır. Android'in kendi metin işleme
-  eylemleri (`ACTION_PROCESS_TEXT`: Çevir, başka uygulamaların öğeleri) bir metnin araç çubuğuna eklenmez. Yalnızca
-  derleme denetimleriyle denendi; liderin cihaz adımları bir telefonda denetler.
+  orada düz bir öğedir) ve devre dışı öğeleri dışarıda bırakır. Simgeler yalnızca taşma panelindeki yazıların yanında
+  görünür, araç çubuğunun sırası yazıları gösterir (Android simgeleri yalnızca metin yardımı grubu için gösterir,
+  simgesi olan öğeler o gruba konur; sıra yalnızca kendi akıllı eyleminin simgesini gösterir). Yeri, Android'in
+  yerleştirdiği gibi çapanın üstüdür (yer yoksa altı). Menü olarak ekranın başka bir yerine dokunulduğunda (o dokunuş
+  dışarıda bırakılır) ya da geri tuşuna basıldığında kapanır; metin seçiminin araç çubuğu kalır. Yalnızca derleme
+  denetimleriyle denendi; liderin cihaz adımları bir telefonda denetler.
+- Başka uygulamaların metin eylemleri (`PlatformContextMenu.processTextActions`, Android 6'dan itibaren: uygulamanın
+  başlatabildiği `ACTION_PROCESS_TEXT` etkinlikleri, Compose'un listelediği gibi), `KompozFoundationFlags.isSmartSelectionEnabled`
+  açıkken (Compose'un bayrağı, menü kurulurken okunur) bir seçim kabının ve bir metin alanının öğelerinin ardından
+  gelir; parola alanında gelmez (Android'in metin görünümlerindeki gibi). Salt okunur bir metnin eylemi Compose'un
+  başlattığı gibi başlatılır; düzenlenebilir bir metninki KompozR'ın saydam bir etkinliğinden sonucu için başlatılır,
+  geri verdiği metin Android'in metin görünümlerinin yaptığı gibi seçimin yerine konur (Compose onu bırakır), geri
+  alma geçmişinde tek bir adım olarak. Compose `EXTRA_PROCESS_TEXT_READONLY`'yi metnin düzenlenebilir oluşu olarak
+  gönderir; KompozR onu Android'in metin görünümleri gibi gönderir (salt okunur metin için doğru). Öteki platformlar
+  hiçbirini sunmaz (macOS'un Hizmetler menüsü eklenmez). Yalnızca derleme denetimleriyle ve sahte bir platformla
+  denendi; liderin cihaz adımları bir telefonda denetler.
 - Kısayolların yazıları Windows'un ve macOS'un menülerinde görünür (orada tuş eşdeğerleri olarak), Android'in araç
   çubuğunda görünmez; anımsatıcı harfler yalnızca Windows'un menüsünde.
+
+## Uygulamanın gece modu
+
+`set_default_night_mode` ve `NightMode` KompozR'ın kendisinindir (Compose'da yok; örnekleri AndroidX AppCompat'ın
+`setDefaultNightMode`'u, onun `MODE_NIGHT_AUTO_BATTERY`'si ve kullanımdan kalkmış `MODE_NIGHT_AUTO_TIME`'ı olmadan).
+
+- Uygulamanın `MaterialTheme`'inden ayarlanmaz: bir temanın renkleri "sistem koyu olduğu için koyu" ile "uygulama
+  seçtiği için koyu"yu ayıramaz. Uygulama onu kendi ayarından ayarlar.
+- Gece modu UI iş parçacığınındır (onun her ana makinesinin); başka bir iş parçacığında ayarlanırsa yalnızca o iş
+  parçacığının olur.
+- Android 12 ve sonrası: `UiModeManager.setApplicationNightMode`; sistem onu uygulama için açılışlar arasında saklar —
+  onu ayarlamayı bırakan bir uygulama `NightMode::FollowSystem` ayarlayana dek son modunda kalır. Yapılandırma
+  değişikliği etkinliğe `onConfigurationChanged` olarak yalnızca bildirimindeki `configChanges`'te `uiMode` varsa
+  ulaşır (KompozR'ın örneklerindeki gibi); yoksa etkinlik yeniden yapılır (her böyle değişiklikteki gibi uygulama
+  korunur). Android 10 ve 11: etkinliğin kendi yapılandırması (AppCompat'ın yolu); KompozR'ın öteki etkinlikleri (izin
+  isteği, başka bir uygulamanın metin eylemi) ve başka süreçlerin çizdikleri (sistemin seçicileri, paylaşım sayfası,
+  klavye, bildirimler) orada sisteme uyar. Kayan araç çubukları temalarını etkinliğin `android:isLightTheme`'inden
+  alır; KompozR onu bildirimdeki temanın üstünde uygulamanınki yapar. Yalnızca derleme denetimi; liderin cihaz adımları
+  bir telefonda denetler.
+- Windows: açılır menülerin koyu modu uxtheme'in belgelenmemiş tercih edilen uygulama modudur (Windows 10 1903'ten
+  itibaren) ve sürecindir: Windows'un açık bir sistemde tek bir menüyü ya da tek bir pencerenin menülerini koyu yapmak
+  için belgelenmiş bir yolu yok (`AllowDarkModeForWindow` yalnızca bir pencerenin sistemin koyu moduna uymasına izin
+  verir). Menü çubuğunun şeridi Windows'un çizdiği gibi kalır (açık: koyusu çubuğun uygulamaca çizilmesini ister).
+  Sistemin dosya pencereleri ve ileti kutuları sisteme uyar. Burada derleme denetimi; Windows testleri CI'da çalışır.
+- macOS: uygulamanın görünümü pencerelerini, menülerini, uyarılarını ve panellerini kapsar; başka süreçlerin çizdikleri
+  (bildirimler, korumalı alandaki bir uygulamanın açma ve kaydetme panelleri) onun kapsamında değil. Burada derleme
+  denetimi; macOS testleri CI'da çalışır.
+- Linux: platformun kendi menüsü yok (uygulama kendininkini `is_system_in_dark_theme` ile çizer). X11'de pencerenin
+  çerçevesi, pencere yöneticisi `_GTK_THEME_VARIANT`'ı okuyorsa uyar (Mutter, xfwm4; KWin onun yerine kendi renk
+  düzeni dosyasını okur, o ayarlanmaz). Wayland'da sunucu tarafı bir çerçevenin (KWin'in, xdg-decoration ile)
+  protokolde pencere başına teması yok: masaüstününki kalır (GNOME'da sunucu tarafı çerçeve yok: KompozR'ın kendi
+  başlık çubuğu uyar). Portalın pencereleri (dosya seçici) ve tepsinin menüleri (kabuğun çizdiği) masaüstüne uyar.
+- Web: sayfanın `color-scheme`'i tarayıcının çizdiklerini değiştirir (kaydırma çubukları, form denetimleri); sayfanın
+  kendi CSS medya sorguları (`prefers-color-scheme`) yine sistemin temasını söyler.
 
 ## Araçlar ve düzenleyiciler
 

@@ -442,7 +442,7 @@ class WebMedia {
     // Makes the graph if it is wanted and may be, then sets its effects and the skipping.
     mediaAudio(m) {
         const flat = !m.fx || (m.fx.gainDb === 0 && !m.fx.bands);
-        if (!m.graph && ((flat && !m.skip) || !m.ready || (m.crossOrigin && !m.cors))) return;
+        if (!m.graph && ((flat && !m.skip && !m.tap) || !m.ready || (m.crossOrigin && !m.cors))) return;
         const g = m.graph || (m.graph = this.mediaGraph(m));
         if (!g) return;
         const fx = m.fx || { gainDb: 0, bands: "" };
@@ -517,6 +517,30 @@ class WebMedia {
         for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
         const rms = Math.sqrt(sum / data.length);
         return rms > 0 ? Math.max(-100, 20 * Math.log10(rms)) : -100;
+    }
+
+    // (stage 20) The newest `n` samples of the graph's output (mono: the analyser downmixes), written as floats at `p`
+    // in the module's memory; their rate, 0 without a graph (made now the first time: what a spectrum observes) or
+    // while its context isn't running.
+    mediaHeard(handle, p, n) {
+        const m = this.media.get(handle);
+        if (!m || m.released) return 0;
+        if (!m.tap) {
+            m.tap = true;
+            this.mediaAudio(m);
+        }
+        const g = m.graph;
+        if (!g || g.ctx.state !== "running" || n <= 0) return 0;
+        let size = 32;
+        while (size < n && size < 32768) size *= 2;
+        if (g.output.fftSize < size) g.output.fftSize = size;
+        const data = new Float32Array(g.output.fftSize);
+        g.output.getFloatTimeDomainData(data);
+        const out = new Float32Array(n);
+        const count = Math.min(n, data.length);
+        out.set(data.subarray(data.length - count), n - count);
+        this.glue.view(p, n * 4).set(new Uint8Array(out.buffer));
+        return g.ctx.sampleRate;
     }
 
     // Skipping silences: the element can't look ahead, so a silence is played fast instead of jumped over — once
@@ -1743,6 +1767,7 @@ class WebMedia {
             web_media_drop: (h) => this.mediaDrop(h),
             web_media_effects: (h, gain, bp, bl) => this.mediaEffects(h, gain, s(bp, bl)),
             web_media_level: (h) => this.mediaLevel(h),
+            web_media_heard: (h, p, n) => this.mediaHeard(h, p, n),
             web_media_thumbnail: (id, up, ul, ms, max, hp, hl) =>
                 this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null),
             web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max) => {

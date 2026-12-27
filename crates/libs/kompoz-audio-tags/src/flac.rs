@@ -1,5 +1,5 @@
 //! FLAC: its metadata blocks after `fLaC` (an ID3v2 tag before it kept as it is): the VORBIS_COMMENT block, the
-//! PICTURE blocks, PADDING; the length from STREAMINFO.
+//! PICTURE blocks, PADDING; the length, sample rate, channels and bits per sample from STREAMINFO.
 
 use crate::error::{Result, TagError};
 use crate::io::{Plan, Src};
@@ -61,11 +61,20 @@ fn layout(src: &mut Src<'_>) -> Result<Layout> {
 pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
     let l = layout(src)?;
     let mut parsed = Parsed::new(AudioFormat::Flac);
-    let si = src.read(l.blocks[0].at, 18)?;
-    let rate = u64::from(si[10]) << 12 | u64::from(si[11]) << 4 | u64::from(si[12]) >> 4;
-    let samples = (u64::from(si[13]) & 0x0F) << 32 | u64::from(u32::from_be_bytes([si[14], si[15], si[16], si[17]]));
-    if rate > 0 && samples > 0 {
-        parsed.duration_ms = i64::try_from(samples * 1000 / rate).ok();
+    let si = StreamInfo::parse(&src.read(l.blocks[0].at, 18)?);
+    if si.rate > 0 {
+        parsed.sample_rate = crate::positive(si.rate);
+        parsed.channels = Some(si.channels);
+        parsed.bits_per_sample = Some(si.bits);
+        if si.samples > 0 {
+            parsed.duration_ms = i64::try_from(si.samples * 1000 / si.rate).ok();
+            // (the frames' bytes: from the metadata's end to the file's, an ID3v1 tag after them left out)
+            let mut end = src.len;
+            if end >= l.audio + 128 && src.read(end - 128, 3)? == b"TAG" {
+                end -= 128;
+            }
+            parsed.bitrate = crate::average_bitrate(end - l.audio, si.samples, si.rate);
+        }
     }
     for b in &l.blocks {
         match b.kind {
@@ -84,6 +93,29 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
         }
     }
     Ok(parsed)
+}
+
+/// What a STREAMINFO block says of the audio (its first 18 bytes).
+pub(crate) struct StreamInfo {
+    pub(crate) rate: u64,
+    pub(crate) channels: u32,
+    pub(crate) bits: u32,
+    /// The samples per channel (0: not known).
+    pub(crate) samples: u64,
+}
+
+impl StreamInfo {
+    pub(crate) fn parse(si: &[u8]) -> StreamInfo {
+        if si.len() < 18 {
+            return StreamInfo { rate: 0, channels: 0, bits: 0, samples: 0 };
+        }
+        StreamInfo {
+            rate: u64::from(si[10]) << 12 | u64::from(si[11]) << 4 | u64::from(si[12]) >> 4,
+            channels: u32::from((si[12] >> 1) & 7) + 1,
+            bits: (u32::from(si[12] & 1) << 4 | u32::from(si[13]) >> 4) + 1,
+            samples: (u64::from(si[13]) & 0x0F) << 32 | u64::from(u32::from_be_bytes([si[14], si[15], si[16], si[17]])),
+        }
+    }
 }
 
 fn header(kind: u8, last: bool, len: usize) -> Result<[u8; 4]> {

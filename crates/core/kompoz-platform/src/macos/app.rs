@@ -726,16 +726,17 @@ impl Shared {
         window: WindowId,
         id: u64,
         anchor: Rect,
+        dark: bool,
         items: Vec<TrayMenuItem>,
     ) {
         self.context_menu_asked.set(Some(id));
-        let job = dispatch2::MainThreadBound::new((Rc::downgrade(self), window, id, anchor, items), self.mtm);
+        let job = dispatch2::MainThreadBound::new((Rc::downgrade(self), window, id, anchor, dark, items), self.mtm);
         DispatchQueue::main().exec_async(move || {
             // SAFETY: the main queue's blocks run on the main thread.
             let mtm = unsafe { MainThreadMarker::new_unchecked() };
-            let (shared, window, id, anchor, items) = job.into_inner(mtm);
+            let (shared, window, id, anchor, dark, items) = job.into_inner(mtm);
             if let Some(shared) = shared.upgrade() {
-                shared.track_context_menu(window, id, anchor, &items);
+                shared.track_context_menu(window, id, anchor, dark, &items);
             }
         });
     }
@@ -743,9 +744,9 @@ impl Shared {
     /// (stage 20) The context menu asked for, as AppKit shows a view's (`NSMenu`'s
     /// `popUpMenuPositioningItem:atLocation:inView:`): its items as the menu bar's ([`menu_item`]: checks, submenus,
     /// icons, shortcuts as key equivalents), its top left corner at the anchor's bottom left in the window's view
-    /// (AppKit keeps it on the screen), the app's appearance (dark where it is); then the window's core told the
-    /// item picked, if any.
-    fn track_context_menu(&self, window: WindowId, id: u64, anchor: Rect, items: &[TrayMenuItem]) {
+    /// (AppKit keeps it on the screen), in Aqua or Dark Aqua as the app is (`dark`: its night mode applied, whatever
+    /// the system's appearance is); then the window's core told the item picked, if any.
+    fn track_context_menu(&self, window: WindowId, id: u64, anchor: Rect, dark: bool, items: &[TrayMenuItem]) {
         if self.context_menu_asked.get() != Some(id) {
             return; // (dismissed before it showed)
         }
@@ -756,6 +757,7 @@ impl Shared {
             return;
         };
         let menu = submenu(self.mtm, "");
+        objc2_app_kit::NSAppearanceCustomization::setAppearance(&*menu, services::appearance(dark).as_deref());
         let mut paths: Vec<Vec<usize>> = Vec::new();
         {
             let mut tag_of = |path: &[usize]| {

@@ -835,7 +835,7 @@ Shift+F10. Öğeleri Compose Desktop'ın menü öğeleridir, bir tepsi simgesini
 `Item`, `CheckboxItem`, `RadioButtonItem`, `Separator` ve `Menu` (alt menü); simgeleri, etkin olup olmamaları ve
 işaretleriyle. Her platform onları kendi yoluyla gösterir:
 
-- Windows: işaretçide bir açılır menü (`TrackPopupMenuEx`), sistemin açık ya da koyu temasında; alt menüler,
+- Windows: işaretçide bir açılır menü (`TrackPopupMenuEx`), uygulamanın açık ya da koyu temasında; alt menüler,
   işaretler, devre dışı öğeler, simgeler ve kısayolların yazılarıyla;
 - macOS: pencerede işaretçide açılan bir `NSMenu`;
 - Android: yerin üstünde yüzen araç çubuğu (yüzen bir `ActionMode`); öğeleri yer oldukça sırada, gerisi taşma
@@ -845,6 +845,12 @@ işaretleriyle. Her platform onları kendi yoluyla gösterir:
 Platformun kendi menüsü olmayan yerde — Linux, web — `fallback`, menünün istendiği yerle (parçanın koordinatlarında:
 işaretçi, tuşlarla ise parçanın sol alt köşesi) çağrılır ve uygulama kendi menüsünü gösterir: örneğin bir
 `DropdownMenu`. Seçilen öğenin tıklaması menü kapandıktan sonra UI iş parçacığında çalışır.
+
+Menüler iç içe olabilir: bir klasörün zemininin bir menüsü, içindeki her dosyanın da kendi menüsü olabilir; işaretçinin
+altındaki en içteki açılır — bir dosyanın üstünde dosyanınki, aralarında klasörünki; tuşlar odaktaki parçanın en
+yakınını açar. Bir parçanın içindeki tıklama menüsünü engellemez (tıklama yalnızca birincil düğmeyi alır, bir
+parmağın basışı da basılı tutulunca menüyü yine açar); içindeki uzun tıklama (`combinedClickable(onLongClick = …)`)
+Compose'daki gibi uzun basışı alır, menüye ikincil tıklama kalır.
 
 <!-- example: kr/platform/context_menu.kr -->
 ```kotlin
@@ -962,8 +968,101 @@ her `ContextMenuArea`'nın menüsünü platformun kendisininki olarak gösterir;
 Bir metnin dokunarak seçimi araç çubuğunu da aynı yolla gösterir: Android'de metnin bağlam menüsünün etkin her öğesi —
 uygulamanın `appendTextContextMenuComponents` (Compose 1.8'inki) ile eklediği kendi öğeleri de, gruplarına göre
 ayrılmış olarak — yüzen araç çubuğuna girer; kes, kopyala, yapıştır, tümünü seç ve otomatik doldur sistemin kendi
-yazılarıyla adlanır. Web'de sayfanın araç çubuğu bu beşini tutar; uygulamanın öğeleri orada sağ tıkın açılır
-menüsünde görünür.
+yazılarıyla adlanır. Bir öğenin `leadingIcon`'u araç çubuğu için onun yazı renginde çizilir ve taşma panelinde öğenin
+yazısının yanında görünür. Metnin kendi öğelerinden sonra başka uygulamaların metin eylemleri gelir — Çevir, bir
+sözlüğünki: Compose'un Android menülerindeki gibi Android'in `ACTION_PROCESS_TEXT` etkinlikleri —,
+`KompozFoundationFlags.isSmartSelectionEnabled` açıkken; seçilen biri seçimin üzerinde çalışır, bir metin alanında da
+geri verdiği metin seçimin yerini alır. Anahtarları `TextContextMenuKey.ProcessText`'tir, `filterTextContextMenuComponents`
+onları dışarıda bırakabilsin diye. Web'de sayfanın araç çubuğu beş standart öğeyi tutar; uygulamanın öğeleri orada sağ
+tıkın açılır menüsünde görünür.
+
+## Uygulamanın kendi açık ya da koyu teması: gece modu
+
+Kendi tema ayarı olan bir uygulama — sistemin, açık, koyu — seçimini KompozR'a `setDefaultNightMode(mode)` ile
+söyler (KompozR'ın kendisinin; Compose'da yok, Android'de AndroidX AppCompat'ın
+`AppCompatDelegate.setDefaultNightMode`'u gibi çalışır): `NightMode.FollowSystem` (varsayılan), `NightMode.No` (açık)
+ya da `NightMode.Yes` (koyu). Bundan sonra `isSystemInDarkTheme()` uygulamanın seçimini söyler (Android'de AppCompat'ın
+gece modu altında Compose'unki gibi: yapılandırmanın `uiMode`'u uygulamanınkidir); uygulamanın teması renk düzenini
+eskisi gibi ona göre seçer ve platformun uygulama için çizdiği her şey sisteme göre değil, uygulamaya göre açık ya da
+koyu olur:
+
+- Android: uygulamanın gece modu yapılandırmasınındır (Android 12'den beri `UiModeManager.setApplicationNightMode`;
+  sistem onu açılışlar arasında saklar, uygulama onunla açılır; Android 10 ve 11'de etkinliğin kendisininki); bağlam
+  menülerinin ve metin seçiminin kayan araç çubuğu, sistem çubuklarının simgeleri ve etkinliğin teması (DayNight bir
+  tema) ona uyar;
+- Windows: pencerenin çerçevesi (DWM'nin koyu modu, başlığın renkleri) ve açılır menüler — bağlam menüleri, menü
+  çubuğununkiler, tepsi simgelerininkiler, sistem menüsü;
+- macOS: uygulamanın görünümü (Aqua ya da Dark Aqua); böylece pencereleri, menüleri ve panelleri;
+- X11'de Linux: pencere yöneticisinin pencerenin tema türüne göre çizdiği çerçeve (GNOME'unki, Xfce'ninki); web:
+  sayfanın `color-scheme`'i (tarayıcının açık ya da koyu çizdikleri) ve metin araç çubuğu;
+- her yerde KompozR'ın kendi başlık çubuğu ve menü çubuğu.
+
+`PlatformContextMenu.contentColor` menülerin yazılarının rengini uygulamanın biçiminde söyler; onunla boyanan simgeler
+araç çubuğuna uyar. Gece modu uygulamanındır (her penceresinin); onu uygulamanın ayarından, ayar değiştikçe bir efektte
+ayarlayın — tema `MaterialTheme`'in renklerinden tahmin edilmez; onlar "sistem koyu olduğu için koyu" ile "seçildiği
+için koyu"yu ayıramaz.
+
+<!-- example: kr/platform/night_mode.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `isSystemInDarkTheme()` answers it,
+// and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+@Kompozable
+fun ThemeSetting() {
+    var choice by remember { mutableStateOf(NightMode.FollowSystem) }
+    LaunchedEffect(choice) { setDefaultNightMode(choice) }
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        Column {
+            Text(if (dark) "The app is dark" else "The app is light")
+            Row {
+                TextButton(onClick = { choice = NightMode.FollowSystem }) { Text("System") }
+                TextButton(onClick = { choice = NightMode.No }) { Text("Light") }
+                TextButton(onClick = { choice = NightMode.Yes }) { Text("Dark") }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/night_mode.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `is_system_in_dark_theme()` answers
+// it, and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+#[kompozable]
+pub fn ThemeSetting() {
+    let mut choice = remember(mutable_state_of(NightMode::FollowSystem));
+    LaunchedEffect(choice, {
+        set_default_night_mode(choice);
+    });
+    let dark = is_system_in_dark_theme();
+    MaterialTheme(
+        color_scheme = if dark { dark_color_scheme() } else { light_color_scheme() },
+        content = {
+            Column(
+                content = {
+                    Text(if dark { "The app is dark" } else { "The app is light" });
+                    Row(content = {
+                        TextButton(on_click = { choice = NightMode::FollowSystem }, content = { Text("System") });
+                        TextButton(on_click = { choice = NightMode::No }, content = { Text("Light") });
+                        TextButton(on_click = { choice = NightMode::Yes }, content = { Text("Dark") });
+                    });
+                },
+            );
+        },
+    );
+}
+```
 
 ## Sürükle-bırak
 
@@ -2326,7 +2425,9 @@ Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle 
 
 ## Ses etiketleri
 
-`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, dosya ucuzca söylüyorsa `durationMs`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+
+Sesin özellikleri, hiçbir şey çözülmeden, dosya söylüyorsa başlıklarından okunur (söylemiyorsa her biri `null`): `durationMs`; Hz cinsinden `sampleRate` (bir Opus akışınınki 48000, çözüldüğü hız; HE-AAC'ınki SBR uzantısının söylediği hız); yalnızca kayıpsız ya da sıkıştırılmamış sesin `bitsPerSample`'ı — FLAC, ALAC, PCM ya da kayan noktalı bir WAV (`WAVE_FORMAT_EXTENSIBLE` ise geçerli bitleri), bir AIFF ya da sıkıştırılmamış bir AIFF-C —, böyle bir derinliği olmayan MP3, AAC, Vorbis ve Opus için `null`; saniyedeki bit cinsinden `bitrate` — bir MP3'ün Xing ya da VBRI başlığından ortalaması, yoksa çerçevelerinden sabit bit hızı (LAME `Info` başlıklı bir dosyanınki de), AAC'ın `esds`'i söylüyorsa ortalaması, bir WAV'ın bayt hızı, bunların dışında sesin baytları bölü uzunluğu (FLAC'ın çerçeveleri, bir MP4'ün örnekleri, bir Ogg akışının ses sayfaları, bir AIFF'in `SSND`'si; etiketler, resimler ve dolgu hariç) —; ve `channels`. Bir masaüstü oynatıcının "WAV · 44.1 kHz · 16-bit · 1411 kbps" satırı bu dördüdür. Salt okunurdur: bir kayıt onları hiçbir zaman değiştirmez.
 
 Bir alanın ayarlayıcısı (`tags.title = "…"`, kaldırmak için `null`), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (kendi türündeki resimlerin yerine), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` ve `removeRaw(key)` etiketleri bellekte değiştirir; `save(path)` onları yazar. Bir kaydetme yalnızca dosya okunduğundan beri değişeni yazar: başka her etiket, çerçeve, atom ve yorum — bu kütüphanenin bilmedikleri de — ve ses bayt bayt aynı kalır. Yeni etiketler dosyanın dolgusuna sığıyorsa (FLAC'ın PADDING bloğu, ID3v2'nin dolgusu, MP4'ün `free` atomları, bir Ogg yorum başlığının dolgusu) yerinde yazılır (`SaveOutcome.InPlace`): yalnızca o baytlar. Sığmıyorsa `save(path)` yeni dosyanın tamamını eskisinin yanına yazar, eşitler, ona eskisinin izinlerini verir ve onu eskisinin üzerine yeniden adlandırır (`SaveOutcome.Replaced`): bir kesinti eski dosyayı bütün bırakır. Büyüyen bir dosya yeni dolgu alır; böylece sonraki düzenlemeleri yerinde yapılır.
 
@@ -2350,6 +2451,21 @@ fun trackLine(path: String): String {
     return "$title — $artist (${tags.durationMs ?: 0} ms)"
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+fun qualityLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return ""
+    val tags = read.getOrThrow()
+    var line = "${tags.format}"
+    val rate = tags.sampleRate
+    if (rate != null) line += " · ${rate / 1000}.${rate % 1000 / 100} kHz"
+    val bits = tags.bitsPerSample
+    if (bits != null) line += " · $bits-bit"
+    val bitrate = tags.bitrate
+    if (bitrate != null) line += " · ${(bitrate + 500) / 1000} kbps"
+    return line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
     val tags = AudioTags.read(path).getOrThrow()
@@ -2361,8 +2477,10 @@ fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
 @Kompozable
 fun TrackRow(path: String, cover: ByteArray) {
     var line by remember(path) { mutableStateOf(trackLine(path)) }
+    val quality = remember(path) { qualityLine(path) }
     Column {
         Text(line)
+        Text(quality)
         Button(onClick = {
             retag(path, "Yeni başlık", cover)
             line = trackLine(path)
@@ -2387,6 +2505,22 @@ pub fn track_line(path: &str) -> String {
     format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+pub fn quality_line(path: &str) -> String {
+    let Ok(tags) = AudioTags::read(path) else { return String::new() };
+    let mut line = format!("{:?}", tags.format());
+    if let Some(rate) = tags.sample_rate() {
+        line += &format!(" · {}.{} kHz", rate / 1000, rate % 1000 / 100);
+    }
+    if let Some(bits) = tags.bits_per_sample() {
+        line += &format!(" · {bits}-bit");
+    }
+    if let Some(bitrate) = tags.bitrate() {
+        line += &format!(" · {} kbps", (bitrate + 500) / 1000);
+    }
+    line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
     let mut tags = AudioTags::read(path)?;
@@ -2398,9 +2532,11 @@ pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, Tag
 #[kompozable]
 pub fn TrackRow(path: String, cover: Vec<u8>) {
     let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    let quality = remember_keyed(path.clone(), quality_line(&path));
     Column(
         content = {
             Text(line.clone());
+            Text(quality.clone());
             Button(
                 on_click = {
                     retag(&path, "Yeni başlık", cover.clone()).expect("saved");
@@ -2416,6 +2552,83 @@ pub fn TrackRow(path: String, cover: Vec<u8>) {
 Okumak ve kaydetmek dosyanın G/Ç'sini çağrıldıkları yerde yapar: bir oynatıcı onları arayüz iş parçacığının dışında çağırır (`withContext(Dispatchers.IO)`); örnek kısa kalsın diye bunu yapmıyor. Kotlin'de `Picture`, `dev.kompozr.audio.tags` içe aktarıldığında etiketlerinkidir; ön tanımlı olan Compose'unkidir (Rust'ta: `kompoz::audio_tags::Picture`).
 
 Android'de Depolama Erişim Çerçevesi'yle seçilen bir belgenin yerine yeni bir dosya konamaz: onu `contentResolver.openFileDescriptor(uri, "rw")` ile açıp `fd`'sini `readFd(fd)`'ye ve `saveFd(fd)`'ye verin (Rust'ta: okumaya ve yazmaya açık her dosya üzerinde `save_to`, `save_fd`); tanımlayıcı açık ve sizin kalır. Açık bir dosya üzerinde hiçbir şey yeniden adlandırılmaz; bu yüzden etiketleri büyüten bir kaydetme her biçimin izin verdiği en güvenli yolu izler. Etiketler sesin ardındaysa ya da oraya konabiliyorsa (bir MP3'ün APEv2'si ve ID3v1'i, bir WAV'ın ya da AIFF'in parçası, bir MP4'ün `moov`'u — yenisi sona eklenir, eskisi tek bir 4 baytlık yazmayla `free` atomu yapılır) sesin baytlarına hiç yazılmaz (`SaveOutcome.Resized`): bir kesinti bir MP4'ü, WAV'ı ya da AIFF'i eski ya da yeni etiketleriyle bütün ve çalınabilir bırakır. Etiketlerin sesin önünde kalması gerekiyorsa (bir FLAC'ın üst verisi, bir MP3'ün ID3v2 etiketi, bir Ogg dosyasının yorum başlığı) ses sonundan geriye doğru 1 MiB'lık parçalarla sona doğru taşınır, eşitlenir, yeni etiketler ancak ondan sonra yazılır (`SaveOutcome.Shifted`): taşınırken gelen bir kesinti eski etiketleri ve sesin her baytını dosyada bırakır, büyüme kadar uzun bir kesimi iki kez — yeniden kaydetmekle kurtarılır, ama o zamana dek o noktadan sonrası temiz çalmayabilir. Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free` atomu olarak, yenisini sonda tutar; bir yol üzerinden kaydetme onu sıkı yazar, parça konumları (`stco`, `co64`) onunla birlikte kayar. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
+
+## Çalan sesin spektrumu
+
+`audio-spectrum` kütüphanesi (kompoz-audio-spectrum crate'i; KompozR'ın kendi, `media` üzerine kurulu) bir `MediaPlaybackState`'in çaldığı sesi kare kare çözümler: bir müzik çaların çubukları ya da telleri kendi bantlarıyla titreyen bir konum çubuğu. `rememberAudioSpectrum(player, bands = 32, minHz = 20f, maxHz = 20000f, smoothing = SpectrumSmoothing(), fftSize = 2048)` bir `AudioSpectrumState` verir: `bands`, `minHz` ile `maxHz` arasında logaritmik aralıklı `bands` bandın enerjisidir (1 ile 256 bant; `fftSize` 256 ile 32768 arası, ikinin bir kuvveti), her biri 0..1 (-60 dBFS'den 0 dBFS'ye: bir banttaki tam ölçekli bir sinüs 1 okunur); `level` aynı ölçekte RMS düzeyidir, `rms` ve `peak` doğrusal olanlar; `beat` bir vuruşta (bantların enerjisinde son saniyeninkinin epey üstünde bir sıçrama, spektral akı) 1 olur ve 0'a iner, `beats` onları sayar; `fft` her FFT kutusunun büyüklüğüdür (`fftSize / 2 + 1` tane, her biri bir sinüsün genliği), `waveform` da çözümlenen örnek penceresi (tek kanal, -1..1). `SpectrumSmoothing(attackMs = 20f, releaseMs = 250f, beatReleaseMs = 150f)` bantların ve düzeyin ne hızla yükselip düşeceğini belirler (`SpectrumSmoothing.NONE`: oldukları gibi).
+
+Durum her ekran karesinde bir kez değişir. Bir `Canvas`'ın çiziminde (ya da bir `drawBehind`'da, bir `graphicsLayer`'da) okunursa, bir animasyonun yaptığı gibi hiçbir şeyi yeniden oluşturmadan onu her karede yeniden çizer; bir oluşturulabilirde okunursa onu her karede yeniden oluşturur. Bu, *duyulanın* çözümlemesidir: her motor çaldığı sesi, ses etkilerinden sonra, duyulduğu medya zamanıyla damgalanmış olarak oynatıcının musluğuna verir; spektrum onu dinleyicinin şu an duyduğu konumda okur (çıkışın gecikmesi, motorun konumunun saydığı gibi sayılır). Duraklatılmışken, durmuşken, öğeler arasında ya da konum atlanırken hiçbir şey duyulmaz ve çubuklar bırakma hızıyla 0'a döner; dinginken ve çalmıyorken kare istemeyi bırakır.
+
+Kullanılmadıkça hiçbir maliyeti yoktur: musluk bir spektrum onu gözlemleyene dek hiçbir şey tutmaz (o zaman yaklaşık 5,5 saniyelik tek kanallı örneklerin arabelleği; son spektrum oluşumdan çıkınca bırakılır) ve kütüphaneyi yalnızca onu ekleyen bir uygulama derler. Çözümleme — bir Hann penceresi ve KompozR'ın kendi taban-2 FFT'si, bantlar kapsadıkları kutular üzerinden toplanır — her karede bir kez arayüz iş parçacığında çalışır.
+
+<!-- example: kr/platform/audio_spectrum.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.spectrum.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.dp
+import dev.kompozr.media.engine.MediaPlaybackState
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+@Kompozable
+fun SpectrumBars(player: MediaPlaybackState) {
+    val spectrum = rememberAudioSpectrum(player, bands = 8, minHz = 100f, maxHz = 10000f)
+    Canvas(modifier = Modifier.size(160.dp, 64.dp)) {
+        val bands = spectrum.bands
+        val width = size.width / bands.size
+        for (i in bands.indices) {
+            val height = size.height * bands[i]
+            drawRect(
+                Color(0xFF6750A4),
+                topLeft = Offset(i * width, size.height - height),
+                size = Size(width * 0.8f, height),
+                alpha = 0.6f + 0.4f * spectrum.beat,
+            )
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_spectrum.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::draw::DrawScope;
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+#[kompozable]
+pub fn SpectrumBars(player: MediaPlaybackState) {
+    let spectrum = named_args!(remember_audio_spectrum(player, bands = 8, min_hz = 100.0, max_hz = 10_000.0));
+    Canvas(
+        Modifier.size_wh(160.dp(), 64.dp()),
+        on_draw = move |scope: &mut DrawScope| {
+            let bands = spectrum.bands();
+            let size = scope.size();
+            let width = size.width / bands.len() as f32;
+            for (i, band) in bands.iter().enumerate() {
+                let height = size.height * band;
+                named_args!(scope.draw_rect(
+                    Color(0xFF6750A4_i64),
+                    top_left = Offset::new(i as f32 * width, size.height - height),
+                    size = Size::new(width * 0.8, height),
+                    alpha = 0.6 + 0.4 * spectrum.beat(),
+                ));
+            }
+        },
+    );
+}
+```
+
+Bir video oynatıcının `playerState.playback`'i onun `MediaPlaybackState`'idir; bir ses oynatıcı `createMediaPlaybackState(audioOnly = true)`'dur. Compose olmadan `AudioSpectrum::new(&player, SpectrumConfig { .. })` musluğu gözlemler ve `update(frame_time_nanos)` o karede duyulanı çözümler; `frame()`'i aynı `SpectrumFrame`'dir. `SpectrumAnalyzer` her örneği çözümler (`analyze(samples, rate, dt_s)`), `player.heard_audio(&mut window)` de şu an duyulan örnekleri verir.
+
+KompozR'ın üzerinden çaldığı her motor musluğu besler: kendi motoru (yazılım motoru, her platformda), Linux'ta GStreamer, Windows'ta Media Foundation, macOS'te AVFoundation (medyanın ses karışımı bir spektrum onu gözlemleyince konur), Android'de KompozR'ın MediaCodec motoru ve ExoPlayer (ses zincirleri: `Visualizer` yok, kayıt izni yok), web'de de öğenin WebAudio grafiği (ses etkilerindeki gibi ilk seferde onun için yapılır) ya da KompozR'ın orada çaldığı ses. mpv'nin istemci API'si örnek vermez; bu yüzden bir `MpvPlayer`'ın spektrumu yoktur; CORS olmadan sunulan başka kökenli bir web medyasının da (sayfa sesini okuyamaz), bir AVFoundation HLS akışının da (ses karışımı ona uygulanmaz). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
 ## Android: etkinlik olmadan ve yeniden yapılan bir etkinlik
 

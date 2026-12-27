@@ -256,6 +256,7 @@ doc	focus::requester	FocusRequester	new	A requester of its own, attached to noth
 doc	focus::target	FocusTargetNode	new	A focus target (Compose's `FocusTargetModifierNode(focusability, onFocusChange)`): `onFocusChange` is told its state before and after each change.
 doc	semantics::properties	SemanticsProperties	Focused	Whether it has the focus (a focusable).
 doc	window_layout	FoldingFeature	new	A feature of these bounds (in the window, px), type and state; none where androidx.window's `validateFeatureBounds` refuses them: no size at all, or not starting at the window's top or left edge.
+doc	night_mode	NightMode	FollowSystem	The system's theme (AppCompat's `MODE_NIGHT_FOLLOW_SYSTEM`).
 doc	input::key	Key	Forward	Android's `KEYCODE_FORWARD`.
 doc	input::key	Key	Four	Android's `KEYCODE_4`.
 doc	graphics_context	NodeRecording	Fresh	It is drawn, into the frame kept.
@@ -452,6 +453,7 @@ doc	focus	Focusability	Never	Never (a group: its children can).
 doc	semantics::properties	ContentType	NewPassword	The `newPassword` autofill hint.
 doc	semantics::properties	ContentType	NewUsername	The `newUsername` autofill hint.
 doc	input::key	Key	Nine	Android's `KEYCODE_9`.
+doc	night_mode	NightMode	No	Light, the night mode off (AppCompat's `MODE_NIGHT_NO`).
 doc	shell	ShellError	NoHandler	No app opens it (no browser, no app for the file's type or the link's scheme), in the system's words.
 doc	layout::subcompose		NoIntrinsicsMessage	What asking a subcomposing layout for an intrinsic size panics with (Compose's `NoIntrinsicsMessage`).
 doc	back	SwipeEdge	None	Not a swipe from an edge (a button's).
@@ -530,7 +532,7 @@ doc	semantics::properties	ContentType	PhoneNumberDevice	The `phoneNumberDevice` 
 doc	semantics::properties	ContentType	PhoneNumberNational	The `phoneNational` autofill hint.
 doc	platform	KeyboardType	Phonetic	Text spelled out phonetically.
 doc	input::key	Key	PictureSymbols	Android's `KEYCODE_PICTSYMBOLS`.
-doc	context_menu	PlatformContextMenu	new	The context menu of the platform `platform` is (the host's; a default handle's: none, `show` says no).
+doc	context_menu	PlatformContextMenu	new	The context menu of the platform `platform` is (the host's; a default handle's: none, `show` says no), light or dark as the hosts last were (`currentSystemTheme`).
 doc	window::application	WindowPosition	PlatformDefault	The platform's (Compose's `WindowPosition.PlatformDefault`).
 doc	platform_text_input	PlatformTextInputSession	new	One starting input methods with `start`.
 doc	platform_text_layout	PlatformTextLayout	new	The layout of `text`, shown as `textLayoutResult` lays out what `offsetMapping` maps it to, the layout's coordinates taken to the window's by `transform`; what shows of it and the field's box (`inner_text_field_ bounds`, `decorationBoxBounds`) in the window's coordinates already.
@@ -738,6 +740,7 @@ doc	platform	NativeLayerHandle	X11	An X11 child window over the window's content
 doc	input::key	Key	Y	Android's `KEYCODE_Y`.
 doc	text_format	DateUtils	YEAR_IN_MILLIS	52 weeks (Android's: "not a calendar year").
 doc	input::key	Key	Yen	Android's `KEYCODE_YEN`.
+doc	night_mode	NightMode	Yes	Dark, the night mode on (AppCompat's `MODE_NIGHT_YES`).
 doc	input::key	Key	Z	Android's `KEYCODE_Z`.
 doc	input::key	Key	ZenkakuHankaru	Android's `KEYCODE_ZENKAKU_HANKAKU`.
 doc	graphics_context	CornerRadii	Zero	No corner rounded.
@@ -894,6 +897,8 @@ doc	window::menu	MenuItem	checkbox	(stage 20, KompozR's own; Compose has none) A
 doc	semantics::accessibility	AccessibilityNode	checked	On or off (a toggleable's state, or a selectable's selection); none if neither, or indeterminate.
 doc	node::layout_node	LayoutNode	children	Its children, in the order they were emitted (copied out).
 doc	semantics::node	SemanticsNode	children	Its children in this tree (Compose's `children`): in the merged tree none past a clearing node; a merging node's only those below that merge their own.
+doc	input::pointer	PointerInputChange	claim_long_press	(stage 20, KompozR's own; Compose has none) A long-press handler's (a long click, `detectTapGestures`' `onLongPress`, a drag after a long press, a text's selection) taking the press's long press, as its down is seen in the main pass (a child's handlers before its parent's, a node's later modifiers before its earlier ones): whether it acts on it — not when a context menu inside it took it first (`claimLongPressForMenu`). Handlers of this kind don't keep each other from it: they act on it as in Compose.
+doc	input::pointer	PointerInputChange	claim_long_press_for_menu	(stage 20, KompozR's own; Compose has none) A context menu's taking the press's long press, as its down is seen in the main pass: whether it opens on it — only if nothing inside took it (a long-press handler or a menu), so the innermost opens and a long click inside wins. The press itself stays unconsumed, for the click of a parent (consuming it would take that too).
 doc	draw::picture	Picture	clear	Forgets what it holds.
 doc	semantics::modifier	Modifier	clear_and_set_semantics	Semantics properties set by `properties` instead of those of what is below (Compose's `Modifier.clearAndSetSemantics`).
 doc	focus	FocusManager	clear_focus	Takes the focus from where it is (Compose's `clearFocus(force)`).
@@ -952,10 +957,12 @@ doc	layout::subcompose	SlotIdsSet	contains_all	Whether it has all of `slotIds` (
 doc	semantics::configuration	SemanticsConfiguration	contains_important_for_accessibility	Whether a property tells accessibility something (Compose's `containsImportantForAccessibility`).
 doc	semantics::configuration	SemanticsConfiguration	contains_name	Whether the property named `name` is set.
 doc	window::application	WindowRequest	content	Its content, read (by the window's composition: it composes again as the caller does).
+doc	context_menu	PlatformContextMenu	content_color	The color the platform's menus of `style` draw their texts in, if it says (an icon the app draws for an item is drawn in it): their dark form's or their light one's, as the app is (read in a composition, the app's theme changing composes the reader again).
 doc	platform_text_input	PlatformTextInputMethodRequest	content_mime_types	The MIME types of content the editor takes from the input method besides text (Android's `EditorInfo.contentMimeTypes`; `*/*`: any); empty: text only.
 doc	semantics::accessibility	AccessibilityNode	content_type	A field's autofill hints (its own content type, or the nearest one above it).
 doc	draw	DrawScope	context	The context drawn into (its coordinates: this scope's top left is `origin`).
 doc	draw::canvas	Canvas	context	The context it draws into.
+doc	platform		context_menu_content_color	(stage 20, KompozR's own) The color the platform's context menus of `style` draw their items' texts in, in their dark form or their light one (`dark`: the app's, `PlatformContextMenuRequest.dark`) — what an item's icon drawn by the app is drawn in, as the app's own menus draw a leading icon in the item's color: none where it doesn't say.
 doc	platform	ImeController	control_by	Moves the keyboard by `px` up (down if negative) under the finger, as far as it goes (no lower than hidden, no higher than its height when it is sliding up to it); what it moved. It starts being moved only with a field that can be edited focused and a platform that can move it; otherwise nothing moves.
 doc	platform	ImeController	control_end	Lets go of the keyboard with `velocity` (px/s, up positive): the platform finishes it shown or hidden.
 doc	layout::measure	PlacementScope	coordinates	The coordinates of the layout placing (Compose's `Placeable.PlacementScope.coordinates`): asking for them makes the placement run again whenever the layout moves.
@@ -987,7 +994,7 @@ doc	input::suspending	AwaitPointerEventScope	current_event	The event being dispa
 doc	platform	HdrCapabilities	current_headroom	How much brighter than SDR white it shows now: `hdrSdrRatio` where the system says it, no more than `headroom`; else that.
 doc	input::nested_scroll		current_nested_scroll_input	KompozR's: the input behind the scroll being dispatched now (in a connection's `onPreScroll` and `onPostScroll`, and in what a scrollable's state does with it); `NestedScrollInput.Other` outside one.
 doc	platform		current_system_density	The screen's density (px a dp) as the platform last told a host; none until told (a headless process).
-doc	platform		current_system_theme	The system's theme as the platform last told a host (skiko's `currentSystemTheme`: what code outside a composition reads, CMP's `getSystemResourceEnvironment`); light until told.
+doc	platform		current_system_theme	The system's theme as the platform last told a host (skiko's `currentSystemTheme`: what code outside a composition reads, CMP's `getSystemResourceEnvironment`), the app's night mode applied (as the hosts' `isSystemInDarkTheme`); light until told.
 doc	modifier::node	NodeCx	current_value_of	`local`'s value where its layout was composed (Compose's CompositionLocalConsumerModifierNode.currentValueOf), subscribing no composable: a dynamic local's as it is now, read as a state is (in a measure, a placement, a drawing or `observeReads`, that runs again when its provider gives another value); a static local's as it was when the layout was last composed (the layout composes again, and its nodes are invalidated, when it changes).
 param	local	's value where its layout was composed (Compose's CompositionLocalConsumerModifierNode.currentValueOf), subscribing no composable: a dynamic local's as it is now, read as a state is (in a measure, a placement, a drawing or `observeReads`, that runs again when its provider gives another value)
 doc	modifier::node_base		current_value_of	`local`'s value where its layout is (Compose's `currentValueOf`): its default when it isn't attached.
@@ -1245,6 +1252,7 @@ doc	platform	ClipboardManager	get_clip	What the clipboard holds (Compose's `getC
 doc	platform		get_clip_entry	What the clipboard holds (Compose's `Clipboard.getClipEntry`): another app's read only as its items are asked for (`ClipItem.fromReader`); the app's own as it put it there. None when it holds nothing.
 doc	platform	Clipboard	get_clip_entry	What the clipboard holds (Compose's `getClipEntry`); none when it holds nothing.
 doc	platform	Clipboard	get_clip_entry_now	`getClipEntry` without suspending.
+doc	night_mode		default_night_mode	(stage 20, KompozR's own; Compose has none) The app's night mode as last set on this thread (`NightMode.FollowSystem` until set; AppCompat's `AppCompatDelegate.getDefaultNightMode`).
 doc	layout::window_insets_rulers	PlacementScope	get_display_cutout_bounds	One rectangle of rulers for each display cutout, its bounds (Compose's `getDisplayCutoutBounds`): none where the window's root provides none.
 doc	tooling::preview		get_display_name	The name the preview shows for the value at `index`, none for the default (Compose's `getDisplayName`).
 doc	clipboard	ClipEntry	get_item_at	Its item at `index` (Android's `getItemAt`).
@@ -1403,6 +1411,7 @@ doc	layout::subcompose	PausedPrecomposition	is_complete	Whether nothing is left 
 doc	input::pointer	PointerInputChange	is_consumed	Whether a handler took it (Compose's `isConsumed`).
 doc	platform	ImeController	is_controlling	Whether the keyboard is being moved by hand.
 doc	input::hover_icon	HoverIconModifierNode	is_cursor_in_bounds	Whether the pointer is over it.
+doc	night_mode	NightMode	is_dark	Whether the app is dark in this night mode, the system's theme dark or not (`systemDark`).
 doc	node::layout_node	LayoutNode	is_deactivated	Whether its composition deactivated it (kept for reuse; Compose's `isDeactivated`).
 doc	input::pointer	PointerEvent	is_deep_press	Whether the platform calls it a deep press (Compose foundation's `isDeepPress`).
 doc	modifier::node	DelegatableNode	is_delegate_of	Whether `cx`'s node delegates to it.
@@ -1428,6 +1437,7 @@ doc	node::measure_pass	LayoutNode	is_in_lookahead_scope	Whether it is measured a
 doc	layout::measure	MeasureScope	is_intrinsic	Whether this measures for an intrinsic size (a parent asking), not for real.
 doc	node::owner	LayoutNode	is_layout_pending	Whether it waits to be measured or placed again.
 doc	configuration	Configuration	is_layout_size_at_least	The screen's size bucket is at least `size` (Android's `isLayoutSizeAtLeast`: a `SCREENLAYOUT_SIZE_*`).
+doc	input::pointer	PointerInputChange	is_long_press_claimed	(stage 20, KompozR's own; Compose has none) Whether a handler or a menu took this press's long press.
 doc	layout::coordinates	LayoutCoordinates	is_lookahead	Whether these are lookahead coordinates (Compose's `is LookaheadLayoutCoordinates`): where the layout is in the lookahead pass.
 doc	layout::measure	MeasureScope	is_looking_ahead	Whether this measures for the lookahead pass (Compose's `IntrinsicMeasureScope.isLookingAhead`): in a lookahead scope, layouts are measured in lookahead first (where they are going to be), then in the approach (on their way there). False outside of a lookahead scope.
 doc	layout::measure	PlacementScope	is_looking_ahead	Whether it places in the lookahead pass (its coordinates are lookahead coordinates then).
@@ -1465,7 +1475,7 @@ doc	context_menu	PlatformContextMenu	is_shown	Whether a menu is shown.
 doc	window::application	WindowPosition	is_specified	Whether it is a point (absolute).
 doc	platform		is_stylus_handwriting_supported	Whether stylus handwriting is supported (Compose's `isStylusHandwritingSupported`).
 doc	window::fullscreen	WindowFullscreen	is_supported	Whether a window follows it (false outside a platform's window: a test's composition).
-doc	platform		is_system_in_dark_theme	Whether the system is in its dark theme (Compose's `isSystemInDarkTheme`): reading it recomposes the reader when the platform says otherwise.
+doc	platform		is_system_in_dark_theme	Whether the system is in its dark theme (Compose's `isSystemInDarkTheme`): reading it recomposes the reader when the platform says otherwise. (stage 20) The app's night mode (`setDefaultNightMode`) decides where it is set: it answers the app's choice then, as Compose's does on Android under AppCompat's night mode.
 doc	semantics::node	SemanticsNode	is_transparent	Whether a layer above it is fully transparent (Compose's `isTransparent`).
 doc	platform	SystemInsets	is_visible	Whether `kind` is shown.
 doc	platform	SystemInsetsHolder	is_visible	Whether `kind` is shown (read).
@@ -1636,6 +1646,7 @@ doc	host	KompozHost	new_window_with_effect_coroutine_context	The same, the compo
 doc	window::application	WindowId	next	A new id for a window of its own (never 0 nor the application's).
 doc	window::app_icon		next_app_icon_holder	A new holder's id (a `Window`'s, a `Tray`'s, the app's).
 doc	host	KompozHost	next_deadline	When the next coroutine timer is due (the platform wakes then), if any.
+doc	platform		night_mode_changed	(stage 20, KompozR's own) The app set its night mode (`setDefaultNightMode`: told at each call, and as the callbacks are given to a host if it was set before): the platform draws its own UI light or dark with it — Android's app night mode, Windows' frames and menus, macOS's app appearance, X11's frames, the web page's `color-scheme`. Nothing on a headless host.
 doc	platform		no_system_insets	No system insets: what a part of the window away from its edges is given, `LocalSystemInsets provides noSystemInsets()`.
 doc	modifier::node_base		node	(stage 16) The node holding its place (Compose's `DelegatableNode.node`): itself.
 doc	modifier::node_base		node_handle	Its place, while it is attached (Compose's `node`, the delegatable node's: here its handle).
@@ -1850,6 +1861,12 @@ doc	host	KompozHost	preferred_frame_rate_category	The highest refresh rate categ
 doc	layout::subcompose	PrecomposedSlotHandle	premeasure	Measures the `index`th layout of it within `constraints` now (Compose's `premeasure`). Panics on an index out of bounds.
 doc	clipboard_watch		primary_clip_changed	The clipboard changed: what a platform calls (on the UI thread, not from inside a host's work) as it learns it. Each listener runs, in the order added; one added or taken back meanwhile counts from the next change.
 doc	focus::owner	FocusOwner	process_invalidations	Works off the invalidations (Compose's `invalidateNodes`): the active target's properties checked again, the event nodes on its path told its state (ActiveParent past the first target), the others Inactive.
+doc	context_menu	PlatformContextMenu	process_text	Runs `action` on `text` (what is selected): whether it started. For an `editable` text the action may give back a text, which `onResult` is given (to put in place of the selection, as Android's text views do); a read-only text's gives nothing back. An action run again before the last one gave its text back takes its place (the last one's text is left out).
+doc	platform		process_text	(stage 20, KompozR's own) Runs `action` on `text` (a text's selection): whether it started. An editable text's action may give back a text to put in place of the selection: the platform tells it to the host (`KompozHost.processTextResult`, with `id`); a read-only text's gives nothing back.
+doc	context_menu	PlatformContextMenu	process_text_actions	Other apps' actions on a selected text the platform offers, in its order (Android's `ACTION_PROCESS_TEXT` activities, as its text views list them: Translate, a dictionary's, …): none where it has none (every platform but Android).
+doc	platform		process_text_actions	(stage 20, KompozR's own) Other apps' actions on a selected text the platform offers (Android's `ACTION_PROCESS_TEXT` activities: Translate, a dictionary's, …), in the system's order: none where it has none.
+doc	context_menu	PlatformContextMenu	process_text_result	The text action `id` gave back `text`: given to its `onResult` (left out where another action ran since).
+doc	host	KompozHost	process_text_result	(stage 20) The text action `id` (`PlatformCallbacks.processText`: another app's, on an editable text's selection) gave back `text`: what ran it puts it in place of the selection.
 doc	draw::graphics_layer	GraphicsLayer	properties	All its properties.
 doc	window::application	WindowRequest	properties	What it looks like and does now.
 doc	layout::coordinates	LayoutCoordinates	provided_alignment_lines	The lines it and the coordinates it wraps provide (Compose's `providedAlignmentLines`).
@@ -2116,6 +2133,7 @@ doc	platform		set_content_min_size	(stage 19, KompozR's own) The least size the 
 doc	semantics::properties	SemanticsConfiguration	set_content_type	`contentType = …`.
 doc	platform		set_covered	What the app draws over it (window px), where a layer laid over the content (X11's) is cut so that it shows; a layer under the content shows the app's drawing over it already (the hole is only where nothing is drawn).
 doc	semantics::properties	SemanticsConfiguration	set_custom_actions	`customActions = …`.
+doc	night_mode		set_default_night_mode	(stage 20, KompozR's own; Compose has none) Sets the app's night mode (AppCompat's `AppCompatDelegate.setDefaultNightMode`): every host of this (UI) thread composes again with it (`isSystemInDarkTheme`, `LocalConfiguration`'s `uiMode`), and each one's platform draws its own UI (context menus, frames, system bars, …) light or dark with it. Each call is told to the platforms, the same mode again too (Android 12 and later keep the app's last one across launches: `NightMode.FollowSystem` gives it back to the system).
 doc	permissions	FakePermissions	set_default_status	The status of the permissions not set (not determined by default).
 doc	host	KompozHost	set_density	Pixels per dp and the font scale (LocalDensity).
 doc	host	KompozHost	set_dynamic_tonal_palette	The system's palettes (LocalDynamicTonalPalette): Android 12+'s, or a desktop's made from its accent color; none where it has none.
@@ -2186,7 +2204,7 @@ param	permission	's status now
 doc	host	KompozHost	set_strings	The framework's texts in the system's language (LocalStrings at the root).
 doc	platform		set_stylus_handwriting_supported	The platform's say on stylus handwriting (Android: API 34 and later).
 doc	input::hover_icon	PointerIconService	set_stylus_hover_icon	Shows `icon` for a hovering stylus, none for the platform's own.
-doc	host	KompozHost	set_system_dark_theme	The system's theme (what `isSystemInDarkTheme` reads).
+doc	host	KompozHost	set_system_dark_theme	The system's theme (what `isSystemInDarkTheme` reads, the app's night mode applied: `setDefaultNightMode`).
 doc	host	KompozHost	set_system_insets	What each kind of system UI covers (LocalSystemInsets, the window insets): the kinds that changed are set in their states, so what measures by them measures again (an IME animation composes nothing).
 doc	semantics::properties	SemanticsConfiguration	set_test_tag	`testTag = …`.
 doc	platform	ClipboardManager	set_text	Puts `annotatedString` on the clipboard (its styles kept within the app).
@@ -2554,8 +2572,9 @@ type	configuration	DisplayMetrics	The display's metrics (Android's `android.util
 type	configuration	Resources	A context's resources (Android's `android.content.res.Resources`): its `android.content.res.Configuration` and `android.util.DisplayMetrics`.
 type	configuration	WindowFacts	What a window is, for `ConfigurationValues.ofWindow`.
 type	context_menu	PlatformContextMenu	(stage 20, KompozR's own; Compose has none) The platform's own context menu, as the host hands it to the platform (`LocalPlatformContextMenu`): `show` a menu at an anchor, `dismiss` it.
-type	context_menu	PlatformContextMenuRequest	(stage 20, KompozR's own; Compose has none) A context menu as the platform is handed it (`PlatformCallbacks.showContextMenu`): its number (the one the platform tells back as it closes, the same while a floating toolbar is shown again), its anchor (px in the window: a point's zero-size rectangle, or a part's bounds), its items and its style.
+type	context_menu	PlatformContextMenuRequest	(stage 20, KompozR's own; Compose has none) A context menu as the platform is handed it (`PlatformCallbacks.showContextMenu`): its number (the one the platform tells back as it closes, the same while a floating toolbar is shown again), its anchor (px in the window: a point's zero-size rectangle, or a part's bounds), its items, its style, and whether it is shown in its dark form (`dark`: as the app is — the host's `isSystemInDarkTheme`, the app's night mode applied —, whatever the system's theme is).
 type	context_menu	PlatformContextMenuStyle	(stage 20, KompozR's own; Compose has none) How the platform shows a context menu.
+type	context_menu	ProcessTextAction	(stage 20, KompozR's own; Compose has none) Another app's action on a selected text, as the platform offers it (`PlatformContextMenu.processTextActions`: Android's `ACTION_PROCESS_TEXT` activities — Translate, a dictionary's, …): its label in the system's language, and what the platform knows it by (Android's component name).
 type	display_list	DisplayFrame	A frame a `DisplayList` recorded (`DisplayList.frame`), its commands shared with the list: what drawing it needs — the frame's damage (its moves, then its areas) and its commands —, `Send`, so that a render thread draws it while the UI thread records the next frame (Android's RenderThread drawing the RenderNodes synced to it).
 type	display_list	DisplayList	A frame's drawing, recorded: a `GraphicsContext` that keeps what is drawn into it as commands with the screen area each can touch, lines frames up by the nodes that drew them, and tells what changed since the last frame (see the module).
 type	display_list	Move	Pixels of the kept frame to move before areas are drawn again: content that moved by whole pixels within a rect clip, as a scrolled list's does. From `from` (px, whole pixels) by `by`.
@@ -2793,6 +2812,7 @@ type	modifier::node_base	CompositionLocalConsumerModifierNode	A node reading the
 type	modifier::node_base	ModifierNodeBase	A node of a modifier as Kotlin's class extending `Modifier.Node` is (Compose's abstract class `Modifier.Node`): it holds a `ModifierNodeImpl` (what its base class holds), overrides what it does as it is attached, detached and reset, and reaches its place through its members — its coroutine scope, its invalidations, the composition locals where its layout is. The `ModifierNode` a chain holds of it attaches it (`attachNodeBase`: its place kept, then `onAttach`) and detaches it (`detachNodeBase`).\n\nIts members Compose has as extensions of `DelegatableNode` (`requireDensity()`, …) are its own here; those of the node's interfaces are theirs, for a node of this class: `DrawModifierNode.invalidateDraw()` (`DrawModifierNode.invalidateDraw`), `CompositionLocalConsumerModifierNode.currentValueOf(…)` (`CompositionLocalConsumerModifierNode.currentValueOf`).
 type	modifier::node_base	ModifierNodeImpl	What Kotlin's `Modifier.Node` holds of a node of its class (Compose's base class's own fields): the node's place, kept from its attaching until its detaching.
 type	motion_duration_scale	MotionDurationScale	The multiplier of animations' durations (Compose's MotionDurationScale, a coroutine context element): 1 plays them in real time, 0 ends them at their next frame, 10 makes a 100 ms one take 1000 ms. Animations read it from their coroutine's context (`withContext(MotionDurationScale.new(2.0), …)`), 1 where there is none (the desktop has none; Android's window gives the system's animator scale). Clones are the same scale.
+type	night_mode	NightMode	(stage 20, KompozR's own; Compose has none) The app's night mode (AppCompat's `MODE_NIGHT_*`): following the system's theme, or light or dark whatever it is.
 type	node::layout_node	LayoutNode	A node of the layout tree (Compose's LayoutNode): emitted by `Layout`, it measures its children with its measure policy through the coordinators of its modifier's layout nodes, places them, draws, takes input and describes itself through its modifier's nodes. Held as `Rc`, its parent weakly.
 type	permissions	FakePermissions	Permissions a test decides (and a headless host's, where a test sets them): each one's status, and how the user answers a request (`grant`, else deny; denied twice: for good). What it was asked is written down.
 type	permissions	ManifestPermission	The names of Android's permissions (`android.Manifest.permission`) that apps ask for at run time, and all files access. Any other name is taken too: these are for convenience.

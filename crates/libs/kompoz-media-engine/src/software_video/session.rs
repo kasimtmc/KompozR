@@ -10,7 +10,7 @@ use super::sound::{
     MediaClock, SoftwareSound, SoundCodec, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming,
 };
 use super::{SoftwareVideoDecoder, VideoCodec};
-use crate::audio::{AudioEffects, SilenceSkipper};
+use crate::audio::{AudioEffects, AudioTap, SilenceSkipper};
 use crate::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     VideoFrame, VideoOutput, unplayable_sound,
@@ -765,6 +765,15 @@ impl PlaybackSession for SoftwareSession {
 
     fn output_level_db(&self) -> Option<f32> {
         self.effects.level_db()
+    }
+
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.effects.set_tap(tap);
+        true
+    }
+
+    fn heard_time_us(&self) -> Option<i64> {
+        Some(self.clock.position_us())
     }
 
     fn select_track(&self, id: &str) {

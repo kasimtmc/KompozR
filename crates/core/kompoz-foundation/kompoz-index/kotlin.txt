@@ -833,6 +833,8 @@ item	Press	new	Function	interaction::press::PressInteraction	Press		None	Press
 param	press_position	pressPosition	Offset	none		0
 item	Pressed	Pressed	Constant	style::state	StyleStateKey		None	StyleStateKey<bool>	
 item	Primary	Primary	Constant	pointer_matcher	PointerMatcher		None	PointerMatcher	REACHABLE
+item	ProcessText	ProcessText	Variant	text::context_menu	TextContextMenuKey		None	TextContextMenuKey	REACHABLE
+param	0	0	u32	none		0
 item	REDO	REDO	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	RIGHT_CHAR	RIGHT_CHAR	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
 item	RIGHT_WORD	RIGHT_WORD	Variant	text::key_mapping	KeyCommand		None	KeyCommand	
@@ -5328,6 +5330,9 @@ deref	AddComponentsNode	TraversableNode
 deref	AddLocalizedComponentsElement	ModifierNodeElement
 deref	AddLocalizedComponentsNode	ModifierNode
 deref	AddLocalizedComponentsNode	TraversableNode
+deref	AddPlatformComponentsElement	ModifierNodeElement
+deref	AddPlatformComponentsNode	ModifierNode
+deref	AddPlatformComponentsNode	TraversableNode
 deref	Alignment	ScopeAlignment
 deref	AlignmentLineOffsetElement	ModifierNodeElement
 deref	AlignmentLineOffsetNode	LayoutModifierNode

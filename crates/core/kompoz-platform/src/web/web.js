@@ -72,6 +72,8 @@ class WebPlatform {
         this.fieldState = null;
         // (stage 20) The text toolbar's element, once shown.
         this.toolbar = null;
+        // (stage 20) The app's night mode (kompoz-ui's set_default_night_mode): 0 the system's, 1 light, 2 dark.
+        this.nightMode = 0;
         this.devicePixels = [0, 0];
         this.refresh = 60;
         this.lastFrame = 0;
@@ -1196,7 +1198,8 @@ class WebPlatform {
             bar.addEventListener("contextmenu", (e) => e.preventDefault());
         }
         if (bar.ownerDocument !== doc || !bar.isConnected) doc.body.appendChild(bar);
-        const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+        // (light or dark as the app is: its night mode, else the system's)
+        const dark = this.nightMode === 2 || (this.nightMode !== 1 && matchMedia("(prefers-color-scheme: dark)").matches);
         const key = `${items}\t${labels}\t${dark}`;
         if (bar._kzKey !== key) {
             bar._kzKey = key;
@@ -1671,6 +1674,12 @@ class WebPlatform {
             },
             web_set_title: (p, l) => {
                 document.title = s(p, l);
+            },
+            // (stage 20) The app's night mode: the page's color-scheme (what the browser draws in it light or dark
+            // with the app: scroll bars, form controls), the text toolbar's look.
+            web_set_night_mode: (mode) => {
+                this.nightMode = mode;
+                document.documentElement.style.colorScheme = mode === 1 ? "light" : mode === 2 ? "dark" : "";
             },
             web_set_language: (p, l) => {
                 const tag = s(p, l);

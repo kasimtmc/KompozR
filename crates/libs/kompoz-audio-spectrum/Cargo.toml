@@ -1,0 +1,36 @@
+[package]
+name = "kompoz-audio-spectrum"
+description = "KompozR's audio spectrum: the spectrum of the sound a player plays, frame by frame and in time with what is heard — log-spaced band magnitudes, the level, a beat's accent, the raw FFT and waveform — for seek bars drawn of the music and visualisers (rememberAudioSpectrum), the same numbers on every engine (one analysis of KompozR's own, a radix-2 real FFT); nothing analysed or kept unless observed"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[dependencies]
+# (the players' tap it reads: the sound heard, by the engines' own clocks)
+kompoz-media-engine = { path = "../kompoz-media-engine", version = "0.4.0" }
+# (the frame clock and the effect it analyses in; snapshot states)
+kompoz-coroutines = { path = "../../core/kompoz-coroutines", version = "0.4.0" }
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+
+[dev-dependencies]
+kompoz-test = { path = "../../core/kompoz-test" }
+kompoz-ui = { path = "../../core/kompoz-ui" }
+kompoz-foundation = { path = "../../core/kompoz-foundation" }
+kompoz-graphics = { path = "../../core/kompoz-graphics" }
+kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
+
+# The analysis on synthetic sound (a sine in its band, white and pink noise, silence, a click train's beats), the
+# spectrum of a player on the scripted test engine (in time with the position heard, falling to 0 when paused or
+# seeking), rememberAudioSpectrum drawn by a Canvas without composing again.
+[[test]]
+name = "audio_spectrum"
+harness = false

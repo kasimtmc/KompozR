@@ -13,6 +13,7 @@ use kompoz_coroutines::{CoroutineStart, Job};
 use kompoz_graphics::{Offset, Rect, Size};
 use kompoz_runtime::{DerivedState, derived_state_of_with_policy};
 use kompoz_runtime::{named, named_args, never_equal_policy};
+use kompoz_ui::context_menu::{LocalPlatformContextMenu, PlatformContextMenu};
 use kompoz_ui::input::{PointerInputScope, SuspendingPointerInputModifierNode};
 use kompoz_ui::layout::{GlobalPositionAwareModifierNode, LayoutCoordinates};
 use kompoz_ui::modifier::{DelegatedNode, TraversableNode};
@@ -184,6 +185,58 @@ impl TraversableNode for AddLocalizedComponentsNode {
     }
 }
 
+/// A builder of the items the platform offers, given its context menu (its text actions: Compose's builders given
+/// the Android `Context`).
+pub(crate) type PlatformBuilder = Rc<dyn Fn(&mut TextContextMenuBuilderScope, &Rc<PlatformContextMenu>)>;
+
+/// Adds `builder` as `append_text_context_menu_components` does, given the platform's context menu
+/// ([`LocalPlatformContextMenu`]'s where it is: Compose's internal `Modifier.addTextContextMenuComponentsWithContext`).
+pub(crate) fn add_platform_text_context_menu_components(
+    modifier: Modifier,
+    builder: impl Fn(&mut TextContextMenuBuilderScope, &Rc<PlatformContextMenu>) + 'static,
+) -> Modifier {
+    modifier.then_element(AddPlatformComponentsElement { builder: Rc::new(builder) })
+}
+
+struct AddPlatformComponentsElement {
+    builder: PlatformBuilder,
+}
+
+impl PartialEq for AddPlatformComponentsElement {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.builder, &other.builder)
+    }
+}
+
+impl ModifierNodeElement for AddPlatformComponentsElement {
+    type Node = AddPlatformComponentsNode;
+    fn create(&self) -> AddPlatformComponentsNode {
+        AddPlatformComponentsNode { builder: self.builder.clone() }
+    }
+    fn update(&self, node: &mut AddPlatformComponentsNode) {
+        node.builder = self.builder.clone();
+    }
+    fn name(&self) -> &'static str {
+        "addTextContextMenuDataComponentsWithContext"
+    }
+}
+
+/// The node of `add_platform_text_context_menu_components` (Compose's
+/// AddTextContextMenuDataComponentsWithContextNode).
+struct AddPlatformComponentsNode {
+    builder: PlatformBuilder,
+}
+
+impl ModifierNode for AddPlatformComponentsNode {
+    node_capabilities!(traversable);
+}
+
+impl TraversableNode for AddPlatformComponentsNode {
+    fn traverse_key(&self) -> &dyn Any {
+        &TextContextMenuDataTraverseKey
+    }
+}
+
 /// The menu the builders and filters above `cx` make (Compose's `collectTextContextMenuData`).
 pub(crate) fn collect_text_context_menu_data(cx: &NodeCx) -> TextContextMenuData {
     let mut builders: Vec<Builder> = Vec::new();
@@ -194,6 +247,9 @@ pub(crate) fn collect_text_context_menu_data(cx: &NodeCx) -> TextContextMenuData
         } else if let Some(builder) = node.with(|n: &mut AddLocalizedComponentsNode| n.builder.clone()) {
             let strings = node.current_value_of(&LocalStrings);
             builders.push(Rc::new(move |scope: &mut TextContextMenuBuilderScope| builder(scope, &strings)));
+        } else if let Some(builder) = node.with(|n: &mut AddPlatformComponentsNode| n.builder.clone()) {
+            let menu = node.current_value_of(&LocalPlatformContextMenu);
+            builders.push(Rc::new(move |scope: &mut TextContextMenuBuilderScope| builder(scope, &menu)));
         } else if let Some(filter) = node.with(|n: &mut FilterComponentsNode| n.filter.clone()) {
             filters.push(filter);
         } else {

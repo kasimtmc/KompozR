@@ -328,8 +328,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Android default is on). (stage 20) Its default toolbar on Android is the floating toolbar with every enabled item of
   the menu, the app's own too (see "The platform's own context menus"); on the web it is the page's text toolbar,
   which shows only the standard items (cut, copy, paste, select all, autofill): an app's own items show in the
-  dropdown there, or in a toolbar of its own given as `LocalTextContextMenuToolbarProvider`. The items' leading icons
-  aren't shown in Android's toolbar (it shows texts in its row).
+  dropdown there, or in a toolbar of its own given as `LocalTextContextMenuToolbarProvider`. An item's leading icon
+  (a composable) is drawn for Android's toolbar in its text color and shown where Android shows icons: beside the
+  item's text in its overflow panel, not in its row (Android shows only its own smart action's icon there). Android's
+  other apps' text actions (`ACTION_PROCESS_TEXT`: Translate, a dictionary's) follow the text's own items in its menus,
+  as in Compose 1.8 on, while smart selection is on; on the other platforms there are none.
 - Smart selection is KompozR's own on every platform: it finds URLs, email addresses and phone numbers, not Android's
   TextClassifier entities (addresses, dates, flight numbers), and offers no entity's actions (call, open the map) in the
   menu.
@@ -1099,6 +1102,11 @@ legends, decorations, fading edges and animated changes of the data. What differ
   has them, never added; only the first ID3v2 tag is read and written (later ones are kept as they are). In ID3v2.2
   and 2.3 text is written in ISO-8859-1 where it fits, else UTF-16. Encrypted frames are kept, not read. A frame of a
   kind this doesn't know can be set only as text (`TXXX:…`, `COMM:…`, `USLT:…`, a `T…` or `W…` frame) or removed.
+- The audio's properties (`sampleRate`, `bitsPerSample`, `bitrate`, `channels`, `durationMs`) are read from headers
+  only, nothing decoded or counted: AAC in ADTS has no length or bitrate (its frames would have to be counted); a
+  variable-bitrate MP3 without a Xing or VBRI header says its first frame's bitrate and a length worked out from it;
+  HE-AAC that signals its SBR only implicitly (not in its `AudioSpecificConfig`) says its core's rate, half the rate
+  heard; an Ogg file of several streams interleaved counts every stream's pages in its bitrate.
 - An MP4's covers read as front covers and lose a picture's description (`covr` has neither); APEv2 keeps a
   picture's description where its file name goes. ID3v2.2's pictures are written as PNG or JPEG (its three-letter
   image formats; another type is said to be JPEG).
@@ -1117,6 +1125,26 @@ legends, decorations, fading edges and animated changes of the data. What differ
   from its first frame's bitrate.
 - Written files were checked with ffprobe/FFmpeg, `flac -t` and `metaflac` here; not yet against foobar2000, Mp3tag,
   iTunes or Android's `MediaMetadataRetriever` on a device.
+
+## The spectrum of the sound playing
+
+- mpv's client API gives no samples: an `MpvPlayer` has no spectrum (its `lavfi` filters could measure, but not the
+  same numbers on the same clock).
+- On the web the element's sound is analysed through its WebAudio graph, made the first time a spectrum asks (the
+  sound plays through it from then on, as with the audio effects): a media of another origin served without CORS has
+  none. The analyser has no timestamps: it holds what the graph renders now, ahead of what is heard by the context's
+  output latency (some tens of ms; more over Bluetooth).
+- AVFoundation applies an audio mix to files, not to HLS streams: an HLS stream on macOS has no spectrum. Its taps go
+  in the first time a spectrum observes the player (the item's audio mix set while it plays).
+- A media whose sound Media Foundation can't route through KompozR's effect, or Android's audio offload and
+  passthrough (compressed audio sent to the output as it is), has no spectrum, as it has no audio effects.
+- At another speed the engines that stretch the sound after their tap (KompozR's own, MediaCodec, ExoPlayer, Media
+  Foundation) analyse the media's sound at its own pitch; GStreamer's and AVFoundation's taps are after the
+  stretching (what is heard). The clocked test engine plays no sound.
+- `beat` is an onset (spectral flux above the last second's mean and spread), not a tempo: no BPM, no beat grid.
+- Checked here on KompozR's own engine (headless, its clock and a test device's latency) and GStreamer; Media
+  Foundation's and AVFoundation's taps run on CI only; MediaCodec's and ExoPlayer's (its sink's clock) compile and
+  pass clippy but haven't run on a device yet.
 
 ## File dialogs
 
@@ -1527,9 +1555,16 @@ for its shadow, and square while it is maximized or full screen.
 - Linux and the web have no menu of the platform's own to show: `show` says no and the modifier calls its
   `fallback` (a desktop portal or a toolkit's menu would draw a look of its own, not the desktop's; the app's own
   menu is the honest one there). The headless platform shows them only when `KOMPOZ_HEADLESS_CONTEXT_MENUS` says so.
+- Nested menus: the innermost opens. Which handler acts on a press's long press is KompozR's own rule
+  (`PointerInputChange.claimLongPress`/`claimLongPressForMenu`, Compose has none), claimed as the press goes down
+  without consuming it (consuming it would take a parent's click with it): a menu opens on it only if no menu or
+  long-press handler inside took it (a long click, `detectTapGestures`' `onLongPress`, a drag after a long press, a
+  text's selection); those handlers leave it only to a menu inside them, and act on it together otherwise, as in
+  Compose. A tooltip's long press (Material's) only shows its tooltip and claims none: a menu around a tooltip's
+  anchor opens with it.
 - Windows: a popup menu of the window's (`TrackPopupMenuEx`), modal as Windows' menus are (the app goes on stepping
-  on a timer while it shows); its dark theme follows the system's through uxtheme's undocumented
-  `SetPreferredAppMode`/`FlushMenuThemes` (Windows 10 1903 on; earlier ones light). Radio items show Windows' bullet,
+  on a timer while it shows); its dark theme follows the app's (its night mode applied) through uxtheme's
+  undocumented `SetPreferredAppMode`/`FlushMenuThemes` (Windows 10 1903 on; earlier ones light). Radio items show Windows' bullet,
   icons are bitmaps at the small icon size of the window's DPI. Shown and closed by CI's Windows test; not tried by
   hand.
 - macOS: an `NSMenu` popped up in the view (`popUpMenuPositioningItem:atLocation:inView:`), modal (the app stepped by
@@ -1537,13 +1572,54 @@ for its shadow, and square while it is maximized or full screen.
   app); an item picked by hand only.
 - Android: the floating toolbar (a floating `ActionMode`, Android 6 on). It has no submenus: the toolbar lists a
   submenu's items in its place, among the others; it shows no checks (a checkbox or radio item is a plain item there)
-  and leaves disabled items out; icons show as the toolbar shows them. Its place is over the anchor, as Android
-  places it (above, or below where there is no room). As a menu it closes when the screen is touched elsewhere (that
-  touch left out) or back is pressed; the text selection's toolbar stays. Android's own text-processing actions
-  (`ACTION_PROCESS_TEXT`: Translate, other apps' items) are not added to a text's toolbar. Tried only through the
-  compile checks; the lead's device steps check it on a phone.
+  and leaves disabled items out. Icons show only beside the texts of its overflow panel, the toolbar's row showing
+  texts (Android shows icons for its text assist group alone, which items with an icon are put in; the row shows only
+  its own smart action's). Its place is over the anchor, as Android places it (above, or below where there is no
+  room). As a menu it closes when the screen is touched elsewhere (that touch left out) or back is pressed; the text
+  selection's toolbar stays. Tried only through the compile checks; the lead's device steps check it on a phone.
+- Other apps' text actions (`PlatformContextMenu.processTextActions`, Android 6 on: `ACTION_PROCESS_TEXT` activities
+  the app may start, as Compose lists them) follow a selection container's and a text field's items, while
+  `KompozFoundationFlags.isSmartSelectionEnabled` is on (Compose's flag, read as the menu is built), not for a
+  password field (as Android's text views). A read-only text's action is started as Compose starts it; an editable
+  text's for its result from a transparent activity of KompozR's, the text it gives back put in place of the
+  selection as Android's text views do (Compose drops it), as one step in the undo history. Compose sends
+  `EXTRA_PROCESS_TEXT_READONLY` as the text's being editable; KompozR sends it as Android's text views do (true for a
+  read-only text). The other platforms offer none (macOS's Services menu isn't added). Tried only through the compile
+  checks and a fake platform; the lead's device steps check it on a phone.
 - Shortcuts' texts show in Windows' and macOS's menus (as key equivalents there), not in Android's toolbar;
   mnemonics only in Windows' menu.
+
+## The app's night mode
+
+`set_default_night_mode` and `NightMode` are KompozR's own (Compose has none; AndroidX AppCompat's
+`setDefaultNightMode` is their model, without its `MODE_NIGHT_AUTO_BATTERY` and the deprecated `MODE_NIGHT_AUTO_TIME`).
+
+- It isn't set from the app's `MaterialTheme`: a theme's colors can't tell "dark because the system is" from "dark by
+  the app's choice". The app sets it from its own setting.
+- The night mode is the UI thread's (every host of it); set on another thread it is that thread's alone.
+- Android 12 and later: `UiModeManager.setApplicationNightMode`, which the system keeps for the app across launches —
+  an app that stops setting it stays in its last mode until it sets `NightMode::FollowSystem`. The configuration
+  change reaches the activity as `onConfigurationChanged` only with `uiMode` in its manifest's `configChanges` (as
+  KompozR's examples have it); without it the activity is made again (the app kept, as for any such change). Android
+  10 and 11: the activity's own configuration (AppCompat's way); KompozR's other activities (the permission request,
+  another app's text action) and what other processes draw (the system's pickers, the share sheet, the keyboard,
+  notifications) follow the system there. The floating toolbars take their theme from the activity's
+  `android:isLightTheme`, which KompozR makes the app's over the manifest's theme. Compile-checked only; the lead's
+  device steps check it on a phone.
+- Windows: the popup menus' dark mode is uxtheme's undocumented preferred app mode (Windows 10 1903 on), which is the
+  process's: Windows has no documented way to make one menu or one window's menus dark in a light system
+  (`AllowDarkModeForWindow` only lets a window follow the system's dark mode). The menu bar's strip itself stays as
+  Windows draws it (light: a dark one would need the bar drawn by the app). The system's file dialogs and message
+  boxes follow the system. Compile-checked here; the Windows tests run on CI.
+- macOS: the app's appearance covers its windows, menus, alerts and panels; what other processes draw (notifications,
+  a sandboxed app's open and save panels) isn't covered by it. Compile-checked here; the macOS tests run on CI.
+- Linux: no menu of the platform's own (the app draws its own, with `is_system_in_dark_theme`). On X11 the window's
+  frame follows where the window manager reads `_GTK_THEME_VARIANT` (Mutter, xfwm4; KWin reads a color scheme file of
+  its own instead, not set). On Wayland a server-side frame (KWin's, by xdg-decoration) has no per-window theme in the
+  protocol: it stays the desktop's (GNOME has no server-side frames: KompozR's own title bar follows). The portal's
+  dialogs (file chooser) and the tray's menus (drawn by the shell) follow the desktop.
+- The web: the page's `color-scheme` changes what the browser draws (scroll bars, form controls); the page's own CSS
+  media queries (`prefers-color-scheme`) still answer the system's.
 
 ## Tools and editors
 

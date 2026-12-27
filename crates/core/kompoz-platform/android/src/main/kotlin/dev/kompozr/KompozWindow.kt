@@ -17,7 +17,7 @@ import java.util.function.Consumer
  * it and its parameters kompoz-pip's, KompozPip, which hands the presses over through the activity), the window's
  * screen brightness, the orientation the activity asks for (its own again when the app asks for none), the system
  * bars hidden (immersive, as androidx's WindowInsetsControllerCompat hides them), the window kept out of screenshots,
- * the recents screen's picture of it, and whether it is the top resumed activity.
+ * the recents screen's picture of it, whether it is the top resumed activity, and (stage 20) the app's night mode.
  *
  * Its methods `requestedOrientation`, `setRequestedOrientation`, `setScreenBrightness`, `setSystemBarsHidden`,
  * `setSecure` and `setRecentsScreenshotEnabled` are the app's to call (by name, from the native side, on this
@@ -121,6 +121,13 @@ internal class KompozWindow(private val activity: KompozActivity, private val vi
      * Before Android 12 a SurfaceView's surface isn't secure with its window: the app's and the external surfaces' are
      * made so themselves, after the native call under way (they are made again, which the app must hear of).
      */
+    /**
+     * (stage 20) The app's night mode (kompoz-ui's `set_default_night_mode`): 0 the system's, 1 light, 2 dark
+     * (KompozActivity's `setAppNightMode`).
+     */
+    @Suppress("unused") // (the app's)
+    fun setNightMode(mode: Int) = activity.setAppNightMode(mode)
+
     @Suppress("unused") // (the app's)
     fun setSecure(on: Boolean) {
         val window = activity.window

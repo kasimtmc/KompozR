@@ -829,7 +829,7 @@ focus. Its items are Compose Desktop's menu items, built in a `MenuScope` as a t
 `CheckboxItem`, `RadioButtonItem`, `Separator` and `Menu` (a submenu), with icons, enabled states and checks. Each
 platform shows them its own way:
 
-- Windows: a popup menu (`TrackPopupMenuEx`) at the pointer, in the system's light or dark theme, with submenus,
+- Windows: a popup menu (`TrackPopupMenuEx`) at the pointer, in the app's light or dark theme, with submenus,
   checks, disabled items, icons and shortcuts' texts;
 - macOS: an `NSMenu` popped up at the pointer in the window;
 - Android: the floating toolbar (a floating `ActionMode`) over the place, its items in the row while there is room
@@ -839,6 +839,12 @@ platform shows them its own way:
 Where the platform has no menu of its own — Linux, the web — `fallback` is called with the place the menu was asked
 for, in the part's coordinates (the pointer, or the part's bottom left for the keys), and the app shows its own: a
 `DropdownMenu`, say. An item picked runs its click, on the UI thread, after the menu closed.
+
+Menus nest: a folder's background can have one and each file in it its own, and the innermost under the pointer
+opens — the file's on a file, the folder's beside them; the keys open the focused part's nearest. A click inside a
+part doesn't stop its menu (a click takes only the primary button, and a finger's press still opens the menu once
+held); a long click inside it (`combinedClickable(onLongClick = …)`) takes the long press, as in Compose, leaving
+the menu the secondary click.
 
 <!-- example: kr/platform/context_menu.kr -->
 ```kotlin
@@ -955,8 +961,101 @@ showed it. `PlatformContextMenuRepresentation(fallback)` provided to `LocalConte
 
 A text's touch selection shows its toolbar the same way: on Android every enabled item of the text's context menu
 goes into the floating toolbar — the app's own too, added with `appendTextContextMenuComponents` (Compose 1.8's),
-separated by groups —, cut, copy, paste, select all and autofill labelled with the system's own strings. On the web
-the page's toolbar keeps those five; the app's items show in the right click's dropdown there.
+separated by groups —, cut, copy, paste, select all and autofill labelled with the system's own strings. An item's
+`leadingIcon` is drawn for the toolbar in its text color and shows beside the item's text in its overflow panel.
+After the text's own items come other apps' text actions — Translate, a dictionary's: Android's `ACTION_PROCESS_TEXT`
+activities, as in Compose's Android menus —, while `KompozFoundationFlags.isSmartSelectionEnabled` is on; one picked
+runs on the selection, and in a text field the text it gives back takes the selection's place. Their keys are
+`TextContextMenuKey.ProcessText`, for `filterTextContextMenuComponents` to leave them out. On the web the page's
+toolbar keeps the five standard items; the app's items show in the right click's dropdown there.
+
+## The app's own light or dark: the night mode
+
+An app with a theme setting of its own — the system's, light, dark — tells KompozR its choice with
+`setDefaultNightMode(mode)` (KompozR's own; Compose has none, and it works as AndroidX AppCompat's
+`AppCompatDelegate.setDefaultNightMode` does on Android): `NightMode.FollowSystem` (the default), `NightMode.No`
+(light) or `NightMode.Yes` (dark). From then on `isSystemInDarkTheme()` answers the app's choice (as Compose's does on
+Android under AppCompat's night mode, the configuration's `uiMode` being the app's), so the app's theme picks its
+scheme by it as before, and everything the platform draws for the app is light or dark with the app, not with the
+system:
+
+- Android: the app's night mode is its configuration's (from Android 12 `UiModeManager.setApplicationNightMode`,
+  which the system keeps across launches so the app starts in it; on Android 10 and 11 the activity's), so the
+  floating toolbar of the context menus and of the text selection, the system bars' icons and the activity's theme
+  (a DayNight one) follow it;
+- Windows: the window's frame (DWM's dark mode, the caption's colors) and the popup menus — context menus, the menu
+  bar's, the tray icons', the system menu;
+- macOS: the app's appearance (Aqua or Dark Aqua), so its windows, menus and panels;
+- Linux on X11: the window's frame where the window manager draws it by the window's theme variant (GNOME's,
+  Xfce's); the web: the page's `color-scheme` (what the browser draws light or dark) and the text toolbar;
+- KompozR's own title bar and menu bar everywhere.
+
+`PlatformContextMenu.contentColor` answers the color of the menus' texts in the app's form, so icons tinted with it
+match the toolbar. The night mode is the app's (every window of it); set it from the app's setting as it changes,
+in an effect — the theme isn't guessed from `MaterialTheme`'s colors, which can't tell "dark because the system is"
+from "dark by choice".
+
+<!-- example: kr/platform/night_mode.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `isSystemInDarkTheme()` answers it,
+// and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+@Kompozable
+fun ThemeSetting() {
+    var choice by remember { mutableStateOf(NightMode.FollowSystem) }
+    LaunchedEffect(choice) { setDefaultNightMode(choice) }
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        Column {
+            Text(if (dark) "The app is dark" else "The app is light")
+            Row {
+                TextButton(onClick = { choice = NightMode.FollowSystem }) { Text("System") }
+                TextButton(onClick = { choice = NightMode.No }) { Text("Light") }
+                TextButton(onClick = { choice = NightMode.Yes }) { Text("Dark") }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/night_mode.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `is_system_in_dark_theme()` answers
+// it, and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+#[kompozable]
+pub fn ThemeSetting() {
+    let mut choice = remember(mutable_state_of(NightMode::FollowSystem));
+    LaunchedEffect(choice, {
+        set_default_night_mode(choice);
+    });
+    let dark = is_system_in_dark_theme();
+    MaterialTheme(
+        color_scheme = if dark { dark_color_scheme() } else { light_color_scheme() },
+        content = {
+            Column(
+                content = {
+                    Text(if dark { "The app is dark" } else { "The app is light" });
+                    Row(content = {
+                        TextButton(on_click = { choice = NightMode::FollowSystem }, content = { Text("System") });
+                        TextButton(on_click = { choice = NightMode::No }, content = { Text("Light") });
+                        TextButton(on_click = { choice = NightMode::Yes }, content = { Text("Dark") });
+                    });
+                },
+            );
+        },
+    );
+}
+```
 
 ## Drag and drop
 
@@ -2317,7 +2416,9 @@ The engine is the platform's: on Android its own `PdfRenderer` (the library's Gr
 
 ## Audio tags
 
-The `audio-tags` library (crate kompoz-audio-tags, KompozR's own, written in Rust with no system library) reads and writes a music file's tags: FLAC (Vorbis comment, PICTURE blocks), MP3 (ID3v2.2, 2.3 and 2.4 — unsynchronisation, extended headers, compressed frames —, ID3v1 and v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` items, `covr`, freeform `----` items), Ogg Vorbis and Opus (their comment headers, `METADATA_BLOCK_PICTURE`), WAV (an `id3 ` chunk, LIST INFO) and AIFF/AIFF-C (an `ID3 ` chunk, its text chunks). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; a `Result`) gives the fields as properties — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —, `replayGain` (track and album gain and peak; an Opus file's R128 gains as ReplayGain's), `pictures()` (each a `Picture`: its `pictureType`, `mimeType`, `description` and `data`) and `frontCover()`, `durationMs` where the file says it cheaply, `format`, and `rawTags()`: every tag as the file has it. `get(key)` and `getAll(key)` read a field by its `TagKey`, several values (two artists) as several. A track or disc number (or total) of 0 is none, read or set: a total without its number (`0/12` as some taggers write it) reads as `trackNumber == null`, `trackTotal == 12`, and is saved in each format's own way, never as a number 0 (Vorbis comments' `TRACKTOTAL` alone, MP4's `trkn` with iTunes' "no number", ID3v2's and APEv2's `TRACKTOTAL` field of its own).
+The `audio-tags` library (crate kompoz-audio-tags, KompozR's own, written in Rust with no system library) reads and writes a music file's tags: FLAC (Vorbis comment, PICTURE blocks), MP3 (ID3v2.2, 2.3 and 2.4 — unsynchronisation, extended headers, compressed frames —, ID3v1 and v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` items, `covr`, freeform `----` items), Ogg Vorbis and Opus (their comment headers, `METADATA_BLOCK_PICTURE`), WAV (an `id3 ` chunk, LIST INFO) and AIFF/AIFF-C (an `ID3 ` chunk, its text chunks). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; a `Result`) gives the fields as properties — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —, `replayGain` (track and album gain and peak; an Opus file's R128 gains as ReplayGain's), `pictures()` (each a `Picture`: its `pictureType`, `mimeType`, `description` and `data`) and `frontCover()`, `format`, and `rawTags()`: every tag as the file has it. `get(key)` and `getAll(key)` read a field by its `TagKey`, several values (two artists) as several. A track or disc number (or total) of 0 is none, read or set: a total without its number (`0/12` as some taggers write it) reads as `trackNumber == null`, `trackTotal == 12`, and is saved in each format's own way, never as a number 0 (Vorbis comments' `TRACKTOTAL` alone, MP4's `trkn` with iTunes' "no number", ID3v2's and APEv2's `TRACKTOTAL` field of its own).
+
+The audio's properties are read from its headers, nothing decoded, where the file says them (each `null` where it doesn't): `durationMs`; `sampleRate` in Hz (an Opus stream's 48000, the rate it is decoded at; HE-AAC's the rate its SBR extension says); `bitsPerSample` of lossless or uncompressed audio only — FLAC, ALAC, a PCM or floating-point WAV (its valid bits where it is `WAVE_FORMAT_EXTENSIBLE`), an AIFF or an uncompressed AIFF-C — and `null` for MP3, AAC, Vorbis and Opus, which have no such depth; `bitrate` in bits per second — an MP3's average from its Xing or VBRI header, its constant bitrate from its frames otherwise (a LAME `Info` header's file too), AAC's average from its `esds` where it says one, a WAV's byte rate, and otherwise the audio's bytes over its length (FLAC's frames, an MP4's samples, an Ogg stream's audio pages, an AIFF's `SSND`; the tags, pictures and padding left out) —; and `channels`. A desktop player's "WAV · 44.1 kHz · 16-bit · 1411 kbps" is those four. They're read-only: a save never changes them.
 
 A field's setter (`tags.title = "…"`, `null` to remove it), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (replacing the pictures of its type), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` and `removeRaw(key)` change the tags in memory; `save(path)` writes them. A save writes only what changed since the file was read: every other tag, frame, atom and comment — those this doesn't know too — and the audio stay byte for byte. Where the new tags fit the file's padding (FLAC's PADDING block, ID3v2's padding, MP4's `free` atoms, an Ogg comment header's padding) they're written in place (`SaveOutcome.InPlace`): only those bytes. Where they don't, `save(path)` writes the whole new file beside the old one, syncs it, gives it the old one's permissions and renames it over it (`SaveOutcome.Replaced`): an interruption leaves the old file whole. A file that grows gets new padding, so its next edits are made in place.
 
@@ -2341,6 +2442,21 @@ fun trackLine(path: String): String {
     return "$title — $artist (${tags.durationMs ?: 0} ms)"
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+fun qualityLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return ""
+    val tags = read.getOrThrow()
+    var line = "${tags.format}"
+    val rate = tags.sampleRate
+    if (rate != null) line += " · ${rate / 1000}.${rate % 1000 / 100} kHz"
+    val bits = tags.bitsPerSample
+    if (bits != null) line += " · $bits-bit"
+    val bitrate = tags.bitrate
+    if (bitrate != null) line += " · ${(bitrate + 500) / 1000} kbps"
+    return line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
     val tags = AudioTags.read(path).getOrThrow()
@@ -2352,8 +2468,10 @@ fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
 @Kompozable
 fun TrackRow(path: String, cover: ByteArray) {
     var line by remember(path) { mutableStateOf(trackLine(path)) }
+    val quality = remember(path) { qualityLine(path) }
     Column {
         Text(line)
+        Text(quality)
         Button(onClick = {
             retag(path, "Yeni başlık", cover)
             line = trackLine(path)
@@ -2378,6 +2496,22 @@ pub fn track_line(path: &str) -> String {
     format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+pub fn quality_line(path: &str) -> String {
+    let Ok(tags) = AudioTags::read(path) else { return String::new() };
+    let mut line = format!("{:?}", tags.format());
+    if let Some(rate) = tags.sample_rate() {
+        line += &format!(" · {}.{} kHz", rate / 1000, rate % 1000 / 100);
+    }
+    if let Some(bits) = tags.bits_per_sample() {
+        line += &format!(" · {bits}-bit");
+    }
+    if let Some(bitrate) = tags.bitrate() {
+        line += &format!(" · {} kbps", (bitrate + 500) / 1000);
+    }
+    line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
     let mut tags = AudioTags::read(path)?;
@@ -2389,9 +2523,11 @@ pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, Tag
 #[kompozable]
 pub fn TrackRow(path: String, cover: Vec<u8>) {
     let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    let quality = remember_keyed(path.clone(), quality_line(&path));
     Column(
         content = {
             Text(line.clone());
+            Text(quality.clone());
             Button(
                 on_click = {
                     retag(&path, "Yeni başlık", cover.clone()).expect("saved");
@@ -2407,6 +2543,83 @@ pub fn TrackRow(path: String, cover: Vec<u8>) {
 Reading and saving do the file's I/O where they're called: a player calls them off the UI thread (`withContext(Dispatchers.IO)`), as the example doesn't for brevity. Kotlin's `Picture` is the tags' by the import of `dev.kompozr.audio.tags`; the prelude's is Compose's (Rust: `kompoz::audio_tags::Picture`).
 
 On Android a document picked with the Storage Access Framework can't be replaced by a new file: open it with `contentResolver.openFileDescriptor(uri, "rw")` and pass its `fd` to `readFd(fd)` and `saveFd(fd)` (Rust: `save_to` over any file open to read and write, `save_fd`); the descriptor stays open and yours. Over an open file nothing is renamed, so a save that grows the tags does the safest thing each format allows. Where the tags are, or can be put, after the audio (an MP3's APEv2 and ID3v1, a WAV's or an AIFF's chunk, an MP4's `moov` — a new one appended and the old one made a `free` atom by one 4-byte write) the audio's bytes are never written (`SaveOutcome.Resized`): an interruption leaves an MP4, a WAV or an AIFF whole and playable with its old or its new tags. Where the tags must stay before the audio (a FLAC's metadata, an MP3's ID3v2 tag, an Ogg file's comment header) the audio is moved toward the end in pieces of 1 MiB from its end backwards, synced, and only then the new tags written (`SaveOutcome.Shifted`): an interruption while it moves leaves the old tags and every byte of the audio in the file, a stretch as long as the growth twice — recoverable by saving again, but it may not play cleanly past that point until then. An MP4 saved over a descriptor keeps its old `moov` as a `free` atom and its new one at the end; a save over a path writes it compactly, the chunk offsets (`stco`, `co64`) moved with it. See [what KompozR doesn't do](../../limits.md).
+
+## The spectrum of the sound playing
+
+The `audio-spectrum` library (crate kompoz-audio-spectrum, KompozR's own, built on `media`) analyses the sound a `MediaPlaybackState` plays, frame by frame: a music player's bars, or a seek bar whose strings vibrate with their band. `rememberAudioSpectrum(player, bands = 32, minHz = 20f, maxHz = 20000f, smoothing = SpectrumSmoothing(), fftSize = 2048)` gives an `AudioSpectrumState` whose `bands` are the energy of `bands` log-spaced bands between `minHz` and `maxHz` (1 to 256 bands; `fftSize` 256 to 32768, a power of two), each 0..1 (-60 dBFS to 0 dBFS: a full-scale sine in a band reads 1); `level` is the RMS level on the same scale, `rms` and `peak` the linear ones; `beat` is 1 at an onset (a jump in the bands' energy well above the last second's, spectral flux) and falls to 0, `beats` counts them; `fft` is the magnitude of every FFT bin (`fftSize / 2 + 1`, each a sine's amplitude) and `waveform` the window of samples analysed (mono, -1..1). `SpectrumSmoothing(attackMs = 20f, releaseMs = 250f, beatReleaseMs = 150f)` sets how fast the bands and the level rise and fall (`SpectrumSmoothing.NONE`: as they are).
+
+The state changes once a display frame. Read in a `Canvas`'s drawing (or a `drawBehind`, a `graphicsLayer`), it draws that again each frame without composing anything again, as an animation does; read in a composable it would compose it again every frame. It is the analysis of what is *heard*: each engine hands the sound it plays, after the audio effects, to the player's tap stamped with the media time it's heard at, and the spectrum reads it at the position the listener hears now (the output's latency counted, as the engine's position counts it). Paused, stopped, between items or while seeking, nothing is heard and the bars fall back to 0 at the release speed; at rest and not playing, it stops asking for frames.
+
+It costs nothing unless it's used: the tap keeps nothing until a spectrum observes it (a buffer of about 5.5 s of mono samples then, released when the last spectrum leaves the composition), and only an app that adds the library builds it. The analysis — a Hann window and KompozR's own radix-2 FFT, the bands integrated over the bins they span — runs once a frame on the UI thread.
+
+<!-- example: kr/platform/audio_spectrum.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.spectrum.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.dp
+import dev.kompozr.media.engine.MediaPlaybackState
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+@Kompozable
+fun SpectrumBars(player: MediaPlaybackState) {
+    val spectrum = rememberAudioSpectrum(player, bands = 8, minHz = 100f, maxHz = 10000f)
+    Canvas(modifier = Modifier.size(160.dp, 64.dp)) {
+        val bands = spectrum.bands
+        val width = size.width / bands.size
+        for (i in bands.indices) {
+            val height = size.height * bands[i]
+            drawRect(
+                Color(0xFF6750A4),
+                topLeft = Offset(i * width, size.height - height),
+                size = Size(width * 0.8f, height),
+                alpha = 0.6f + 0.4f * spectrum.beat,
+            )
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_spectrum.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::draw::DrawScope;
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+#[kompozable]
+pub fn SpectrumBars(player: MediaPlaybackState) {
+    let spectrum = named_args!(remember_audio_spectrum(player, bands = 8, min_hz = 100.0, max_hz = 10_000.0));
+    Canvas(
+        Modifier.size_wh(160.dp(), 64.dp()),
+        on_draw = move |scope: &mut DrawScope| {
+            let bands = spectrum.bands();
+            let size = scope.size();
+            let width = size.width / bands.len() as f32;
+            for (i, band) in bands.iter().enumerate() {
+                let height = size.height * band;
+                named_args!(scope.draw_rect(
+                    Color(0xFF6750A4_i64),
+                    top_left = Offset::new(i as f32 * width, size.height - height),
+                    size = Size::new(width * 0.8, height),
+                    alpha = 0.6 + 0.4 * spectrum.beat(),
+                ));
+            }
+        },
+    );
+}
+```
+
+A video player's `playerState.playback` is its `MediaPlaybackState`; an audio player is `createMediaPlaybackState(audioOnly = true)`. Without Compose, `AudioSpectrum::new(&player, SpectrumConfig { .. })` observes the tap and `update(frame_time_nanos)` analyses what is heard at that frame, its `frame()` the same `SpectrumFrame`; `SpectrumAnalyzer` analyses any samples (`analyze(samples, rate, dt_s)`), and `player.heard_audio(&mut window)` gives the samples heard now.
+
+Every engine KompozR plays through feeds the tap: its own (the software engine, every platform), GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS (the media's audio mix put in once a spectrum observes it), KompozR's MediaCodec engine and ExoPlayer on Android (their audio chain: no `Visualizer`, no record permission), and on the web the element's WebAudio graph (made for it the first time, as for the audio effects) or the sound KompozR plays there. mpv's client API gives no samples, so an `MpvPlayer` has no spectrum; nor has a web media of another origin served without CORS (the page may not read its sound), nor an AVFoundation HLS stream (its audio mix doesn't apply). See [what KompozR doesn't do](../../limits.md).
 
 ## Android: without an activity, and an activity made again
 

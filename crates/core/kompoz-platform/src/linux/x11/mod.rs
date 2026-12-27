@@ -249,6 +249,7 @@ atoms! {
     _NET_WM_MOVERESIZE = c"_NET_WM_MOVERESIZE",
     _GTK_SHOW_WINDOW_MENU = c"_GTK_SHOW_WINDOW_MENU",
     _GTK_FRAME_EXTENTS = c"_GTK_FRAME_EXTENTS",
+    _GTK_THEME_VARIANT = c"_GTK_THEME_VARIANT",
     _NET_WORKAREA = c"_NET_WORKAREA",
     _NET_ACTIVE_WINDOW = c"_NET_ACTIVE_WINDOW",
     _NET_STARTUP_ID = c"_NET_STARTUP_ID",
@@ -947,6 +948,8 @@ struct XWindowData {
     /// (stage 20) Its backdrop as its `Window` asks for it, and KWin's blur region last set on it for it (none: none).
     backdrop: WindowBackdrop,
     blur_region: Option<Vec<c_long>>,
+    /// (stage 20) The X window and the theme (dark or not) `_GTK_THEME_VARIANT` was last set on it for.
+    theme_variant: Option<(Window, bool)>,
 }
 
 #[cfg(feature = "picture-in-picture")]
@@ -1001,6 +1004,7 @@ impl XWindowData {
             sync_value: None,
             backdrop: WindowBackdrop::None,
             blur_region: None,
+            theme_variant: None,
         }
     }
 }
@@ -1900,6 +1904,21 @@ impl X11Platform {
         if floating { (self.win.corner_radius as f64 * self.scale()) as f32 } else { 0.0 }
     }
 
+    /// (stage 20) The window's theme told the window manager (`_GTK_THEME_VARIANT`: `dark` or `light`, what Mutter
+    /// and xfwm4 draw its frame in), as the app is — the desktop's theme, the app's night mode applied
+    /// (`kompoz_ui::night_mode`) —, where it changed.
+    fn theme_variant(&mut self) {
+        let window = self.win.x.get();
+        let dark = kompoz_ui::night_mode::default_night_mode().is_dark(self.desktop.dark_theme());
+        if window == NONE || self.win.theme_variant == Some((window, dark)) {
+            return;
+        }
+        self.win.theme_variant = Some((window, dark));
+        let (d, a) = (&self.shared.display, self.shared.atoms);
+        d.set_property_8(window, a._GTK_THEME_VARIANT, a.UTF8_STRING, if dark { b"dark" } else { b"light" });
+        d.flush();
+    }
+
     /// (stage 20) The room for the shadow as it is now told the window manager (GTK's `_GTK_FRAME_EXTENTS`: what it
     /// places, snaps, maximizes and resizes is the window inside it) and the X server (the input shape: the window
     /// and the resizing band reaching into the room, the pointer elsewhere going to what is behind it). (The window
@@ -2273,6 +2292,7 @@ impl Platform for X11Platform {
         if self.win.x.get() == NONE {
             return;
         }
+        self.theme_variant();
         self.desktop.keep_screen_on(host.keep_screen_on(), &title);
         let bounds = self.window_bounds();
         self.desktop.composed(self.win.id, host, redraw, frame_time, bounds, 1.0, &title);

@@ -12,6 +12,22 @@ pub fn track_line(path: &str) -> String {
     format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+pub fn quality_line(path: &str) -> String {
+    let Ok(tags) = AudioTags::read(path) else { return String::new() };
+    let mut line = format!("{:?}", tags.format());
+    if let Some(rate) = tags.sample_rate() {
+        line += &format!(" · {}.{} kHz", rate / 1000, rate % 1000 / 100);
+    }
+    if let Some(bits) = tags.bits_per_sample() {
+        line += &format!(" · {bits}-bit");
+    }
+    if let Some(bitrate) = tags.bitrate() {
+        line += &format!(" · {} kbps", (bitrate + 500) / 1000);
+    }
+    line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
     let mut tags = AudioTags::read(path)?;
@@ -23,9 +39,11 @@ pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, Tag
 #[kompozable]
 pub fn TrackRow(path: String, cover: Vec<u8>) {
     let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    let quality = remember_keyed(path.clone(), quality_line(&path));
     Column(
         content = {
             Text(line.clone());
+            Text(quality.clone());
             Button(
                 on_click = {
                     retag(&path, "Yeni başlık", cover.clone()).expect("saved");

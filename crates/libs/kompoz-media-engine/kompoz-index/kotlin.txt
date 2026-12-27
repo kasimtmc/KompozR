@@ -21,6 +21,7 @@ item	AudioEffects	new	Function	audio	AudioEffects		None	Arc<AudioEffects>	REACHA
 item	AudioMode	AudioMode	Function	types			None	AudioMode	NAMED
 param	interruption_mode	interruptionMode	InterruptionMode	rust	InterruptionMode::DoNotMix	0
 param	plays_in_silent_mode	playsInSilentMode	bool	rust	true	0
+item	AudioTap	new	Function	audio::tap	AudioTap		None	Arc<AudioTap>	REACHABLE
 item	Auto	Auto	Variant	types	AndroidEngine		None	AndroidEngine	
 item	Avc	Avc	Variant	mp4	Codec		None	Codec	REACHABLE
 param	config	config	Vec<u8>	none		0
@@ -121,6 +122,7 @@ item	Looped	Looped	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 item	MAX_EQUALIZER_GAIN_DB	MAX_EQUALIZER_GAIN_DB	Value	types			None	f32	
 item	MAX_LOUDNESS_GAIN_DB	MAX_LOUDNESS_GAIN_DB	Value	types			None	f32	
 item	MAX_PLAYBACK_SPEED	MAX_PLAYBACK_SPEED	Value	state			None	f32	
+item	MAX_RATE	MAX_RATE	Value	audio::tap			None	u32	REACHABLE
 item	MAX_SEGMENTS	MAX_SEGMENTS	Value	streaming			None	usize	REACHABLE
 item	MIME	MIME	Value	probe::asf			None	&str	
 item	MIME	MIME	Value	probe::avi			None	&str	
@@ -205,6 +207,7 @@ item	PlayerTrace.Ended	Ended	Variant	types	PlayerTrace		None	PlayerTrace
 item	PlayerTrace.Restarted	Restarted	Variant	types	PlayerTrace		None	PlayerTrace	
 item	QUEUED	QUEUED	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
 item	REMOTE	REMOTE	Constant	probe::input	Budget		None	Budget	
+item	RING_FRAMES	RING_FRAMES	Value	audio::tap			None	usize	REACHABLE
 item	Ready	Ready	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	MediaInfo	none		0
 item	SILENCE_DB	SILENCE_DB	Value	audio			None	f32	REACHABLE
@@ -394,6 +397,7 @@ field	audioGroup	audio_group	streaming	StreamTrack	Option<String>
 field	audioMode	audio_mode	engine	EngineConfig	AudioMode
 field	audioOnly	audio_only	engine	EngineConfig	bool
 field	audioSampleRate	audio_sample_rate	engine	MediaInfo	Option<i32>
+item	audioTap	audio_tap	Method	state	MediaPlaybackState		Ref	Arc<crate::audio::AudioTap>	
 item	audioTracks	audio_tracks	Property	probe	MediaProbe		Ref	Vec<ProbedAudioTrack>	REACHABLE
 item	av1	av1	Function	probe::codec			None	VideoConfig	
 param	record	record	&[u8]	none		0
@@ -458,6 +462,7 @@ item	channels	channels	Method	software_video::sound::codec	SoundDecoder		Ref	usi
 field	channels	channels	software_video::sound::output	SoundFormat	usize
 field	channels	channels	sound::frames	Header	u32
 item	clear	clear	Method	audio	SilenceSkipper		Ref	()	REACHABLE
+item	clear	clear	Method	audio::tap	AudioTap		Ref	()	REACHABLE
 item	clear	clear	Method	engine	VideoOutput		Ref	()	REACHABLE
 item	clear	clear	Method	sound::frames	Framer		RefMut	()	
 item	clear	clear	Method	time_stretch	TimeStretch		RefMut	()	REACHABLE
@@ -702,11 +707,38 @@ param	start_us	startUs	i64	none		0
 param	rate	rate	u32	none		0
 param	frames	frames	usize	none		0
 param	silent	silent	impl Fn(std::ops::Range<usize>) -> bool	none		0	Fn	1	std::ops::Range<usize>	bool		0	0
+item	feedAudio	feed_audio	Method	test_engine	TestSession		Ref	bool	REACHABLE
+param	start_us	startUs	i64	none		0
+param	rate	rate	u32	none		0
+param	channels	channels	usize	none		0
+param	samples	samples	&[f32]	none		0
+item	feedBuffers	feed_buffers	Method	audio::tap	AudioTap		Ref	()	REACHABLE
+param	start_us	startUs	i64	none		0
+param	duration_us	durationUs	Option<i64>	none		0
+param	rate	rate	u32	none		0
+param	frames	frames	usize	none		0
+param	buffers	buffers	&[(&[f32], usize)]	none		0
 item	feedF32	feed_f32	Method	audio	SilenceSkipper		Ref	()	REACHABLE
 param	start_us	startUs	i64	none		0
 param	rate	rate	u32	none		0
 param	channels	channels	usize	none		0
 param	samples	samples	&[f32]	none		0
+item	feedF32	feed_f32	Method	audio::tap	AudioTap		Ref	()	REACHABLE
+param	start_us	startUs	i64	none		0
+param	rate	rate	u32	none		0
+param	channels	channels	usize	none		0
+param	samples	samples	&[f32]	none		0
+item	feedFrames	feed_frames	Method	audio::tap	AudioTap		Ref	()	REACHABLE
+param	start_us	startUs	i64	none		0
+param	duration_us	durationUs	Option<i64>	none		0
+param	rate	rate	u32	none		0
+param	frames	frames	usize	none		0
+param	mono	mono	impl Fn(usize) -> f32	none		0	Fn	1	usize	f32		0	0
+item	feedI16	feed_i16	Method	audio::tap	AudioTap		Ref	()	REACHABLE
+param	start_us	startUs	i64	none		0
+param	rate	rate	u32	none		0
+param	channels	channels	usize	none		0
+param	samples	samples	&[i16]	none		0
 item	fetch	fetch	Function	http			None	Result<(Vec<u8>, String), String>	REACHABLE
 param	url	url	&str	none		0
 param	headers	headers	&[(String, String)]	none		0
@@ -800,6 +832,14 @@ item	header	header	Method	streaming	ByteRange		Ref	String	REACHABLE
 field	headers	headers	loopback	LoopbackRequest	BTreeMap<String, String>
 item	headers	headers	Method	test_engine	TestSession		Ref	BTreeMap<String, String>	REACHABLE
 item	headers	headers	Property	types	MediaItem		Ref	BTreeMap<String, String>	
+item	heard	heard	Method	audio::tap	AudioTap		Ref	Option<u32>	REACHABLE
+param	at_us	atUs	i64	none		0
+param	out	out	&mut [f32]	none		0
+item	heardAudio	heard_audio	Method	engine		PlaybackSession	Ref	Option<u32>	REACHABLE
+param	out	out	&mut [f32]	none		0
+item	heardAudio	heard_audio	Method	state	MediaPlaybackState		Ref	Option<u32>	
+param	out	out	&mut [f32]	none		0
+item	heardTimeUs	heard_time_us	Method	engine		PlaybackSession	Ref	Option<i64>	REACHABLE
 field	height	height	clocked	ClockedMedia	i32
 field	height	height	engine	MediaInfo	i32
 field	height	height	engine	PicturePart	i32
@@ -862,6 +902,7 @@ param	uri	uri	&str	none		0
 item	isInPictureInPicture	is_in_picture_in_picture	Method	state	MediaPlaybackState		Ref	bool	
 item	isLive	is_live	Method	state	MediaPlaybackState		Ref	bool	
 item	isLoading	is_loading	Method	state	MediaPlaybackState		Ref	bool	
+item	isObserved	is_observed	Method	audio::tap	AudioTap		Ref	bool	REACHABLE
 item	isPlaying	is_playing	Method	software_video::presenter	WallClock		Ref	bool	
 item	isPlaying	is_playing	Method	software_video::sound::output	MediaClock		Ref	bool	REACHABLE
 item	isPlaying	is_playing	Method	state	MediaPlaybackState		Ref	bool	
@@ -1017,6 +1058,7 @@ item	nowUs	now_us	Method	software_video::presenter		PresentationClock	Ref	Option
 item	nowUs	now_us	Method	software_video::sound::output	SoundFeed		Ref	Option<i64>	REACHABLE
 field	number	number	streaming	Segment	u64
 item	numberTracks	number_tracks	Method	streaming	Presentation		RefMut	()	REACHABLE
+item	observe	observe	Method	audio::tap	AudioTap		Value	AudioTapObserver	REACHABLE
 item	ofCodec	of_codec	Function	codec_mime			None	Option<&'static str>	REACHABLE
 param	codec	codec	&str	none		0
 item	ofCodecs	of_codecs	Function	codec_mime			None	Option<&'static str>	REACHABLE
@@ -1393,6 +1435,8 @@ param	allow	allow	bool	none		0
 item	setAudioEffects	set_audio_effects	Method	engine		PlaybackSession	Ref	()	REACHABLE
 param	loudness_gain_db	loudnessGainDb	f32	none		0
 param	bands	bands	&[EqualizerBand]	none		0
+item	setAudioTap	set_audio_tap	Method	engine		PlaybackSession	Ref	bool	REACHABLE
+param	tap	tap	Arc<crate::audio::AudioTap>	none		0
 item	setChannels	set_channels	Method	software_video::sound::output	SoundFeed		Ref	()	REACHABLE
 param	channels	channels	usize	none		0
 item	setColorTransform	set_color_transform	Method	engine	VideoOutput		Ref	()	REACHABLE
@@ -1529,6 +1573,8 @@ param	speed	speed	f32	none		0
 param	keep_pitch	keepPitch	bool	none		0
 item	setStats	set_stats	Method	test_engine	TestSession		Ref	()	REACHABLE
 param	stats	stats	PlaybackStats	none		0
+item	setTap	set_tap	Method	audio	AudioEffects		Ref	()	REACHABLE
+param	tap	tap	Arc<AudioTap>	none		0
 item	setTraceObserver	set_trace_observer	Method	state	MediaPlaybackState		Ref	()	
 param	observer	observer	Option<Rc<dyn Fn(PlayerTrace)>>	none		0	Fn	1	PlayerTrace	()		0	0
 item	setUserDragging	set_user_dragging	Method	state	MediaPlaybackState		Ref	()	
@@ -1652,6 +1698,17 @@ field	t35	t35	software_video	CodedFrame	Option<Vec<u8>>
 item	takeChange	take_change	Method	engine	VideoOutput		Ref	Option<OutputChange>	REACHABLE
 item	takeFrame	take_frame	Method	engine	VideoOutput		Ref	Option<VideoFrame>	REACHABLE
 item	takesBytes	takes_bytes	Method	software_video::sound::codec	SoundDecoder		Ref	bool	
+item	tap	tap	Method	audio	AudioEffects		Ref	Option<&Arc<AudioTap>>	REACHABLE
+item	tap	tap	Method	audio::tap	AudioTapObserver		Ref	&Arc<AudioTap>	REACHABLE
+item	tapF32	tap_f32	Method	audio	EffectsProcessor		Ref	()	REACHABLE
+param	start_us	startUs	i64	none		0
+param	duration_us	durationUs	Option<i64>	none		0
+param	samples	samples	&[f32]	none		0
+item	tapI16	tap_i16	Method	audio	EffectsProcessor		Ref	()	REACHABLE
+param	start_us	startUs	i64	none		0
+param	duration_us	durationUs	Option<i64>	none		0
+param	samples	samples	&[i16]	none		0
+item	tapped	tapped	Method	audio	EffectsProcessor		Ref	Option<&Arc<AudioTap>>	REACHABLE
 field	targetDurationUs	target_duration_us	streaming	MediaPlaylistInfo	i64
 field	tenBit	ten_bit	export	YuvLayout	bool
 field	text	text	streaming	StorePlan	String
@@ -1763,6 +1820,7 @@ item	waitForSpace	wait_for_space	Method	software_video::sound::output	SoundFeed	
 param	timeout	timeout	std::time::Duration	none		0
 item	wake	wake	Method	software_video::presenter	SoftwareVideo		Ref	()	
 field	walk	walk	probe::input	Budget	bool
+item	wants	wants	Method	audio	EffectsProcessor		Ref	bool	REACHABLE
 field	webm	webm	software_video::demux	Demuxed	bool
 item	whole	whole	Function	engine	PicturePart		None	PicturePart	REACHABLE
 param	width	width	i32	none		0
@@ -1928,6 +1986,8 @@ package	AudioEffects
 package	AudioEncoding
 package	AudioMode
 package	AudioShape
+package	AudioTap
+package	AudioTapObserver
 package	BoxWriter
 package	Budget
 package	ByteRange
@@ -1982,6 +2042,7 @@ package	LoopbackRoute
 package	MAX_EQUALIZER_GAIN_DB
 package	MAX_LOUDNESS_GAIN_DB
 package	MAX_PLAYBACK_SPEED
+package	MAX_RATE
 package	MAX_SEGMENTS
 package	MIME
 package	MIN_PLAYBACK_SPEED
@@ -2024,6 +2085,7 @@ package	ProbeOutcome
 package	ProbedAudioTrack
 package	ProbedSubtitleTrack
 package	ProbedVideo
+package	RING_FRAMES
 package	RepeatMode
 package	SILENCE_DB
 package	SILENCE_THRESHOLD
@@ -2116,6 +2178,7 @@ package	assetUri
 package	attributeList
 package	audioEffects
 package	audioEffectsCalls
+package	audioTap
 package	av1
 package	avc
 package	avcCodecString
@@ -2207,7 +2270,11 @@ package	escapeSegment
 package	exportPlatform
 package	extensionOf
 package	feed
+package	feedAudio
+package	feedBuffers
 package	feedF32
+package	feedFrames
+package	feedI16
 package	fetch
 package	fetchText
 package	fetcher
@@ -2235,6 +2302,9 @@ package	hasSink
 package	hasTransform
 package	header
 package	headers
+package	heard
+package	heardAudio
+package	heardTimeUs
 package	hevc
 package	hints
 package	i
@@ -2254,6 +2324,7 @@ package	isHttp
 package	isInPictureInPicture
 package	isLive
 package	isLoading
+package	isObserved
 package	isPlaying
 package	isRunning
 package	isWhole
@@ -2310,6 +2381,7 @@ package	nextSamples
 package	noNetwork
 package	nowUs
 package	numberTracks
+package	observe
 package	ofCodec
 package	ofCodecs
 package	ofGstreamerCaps
@@ -2429,6 +2501,7 @@ package	sessions
 package	set
 package	setAllowMediaPlayerLogging
 package	setAudioEffects
+package	setAudioTap
 package	setChannels
 package	setColorTransform
 package	setDefaultAndroidEngine
@@ -2484,6 +2557,7 @@ package	setSliderPos
 package	setSoundDeviceOpener
 package	setSpeed
 package	setStats
+package	setTap
 package	setTraceObserver
 package	setUserDragging
 package	setVideoEffects
@@ -2520,6 +2594,10 @@ package	streamingFormatFor
 package	takeChange
 package	takeFrame
 package	takesBytes
+package	tap
+package	tapF32
+package	tapI16
+package	tapped
 package	toneAndSilenceWav
 package	traceObserver
 package	track
@@ -2552,6 +2630,7 @@ package	vpc
 package	w
 package	waitForSpace
 package	wake
+package	wants
 package	withMedia
 package	withSoundOutput
 package	write
@@ -2563,6 +2642,8 @@ outside	AAC_FREQUENCIES	mp4
 outside	AudioDecoder	export
 outside	AudioEffects	audio
 outside	AudioEncoding	export
+outside	AudioTap	audio::tap
+outside	AudioTapObserver	audio::tap
 outside	BoxWriter	mp4
 outside	Budget	probe
 outside	ByteRange	streaming
@@ -2602,6 +2683,7 @@ outside	LoopbackResponse	loopback
 outside	LoopbackRoute	loopback
 outside	MAX_EQUALIZER_GAIN_DB	
 outside	MAX_LOUDNESS_GAIN_DB	
+outside	MAX_RATE	audio::tap
 outside	MAX_SEGMENTS	streaming
 outside	MediaClock	software_video::sound::output
 outside	MediaHttp	http
@@ -2627,6 +2709,7 @@ outside	PlayerTrace
 outside	PresentationClock	software_video
 outside	PresenterEvent	software_video
 outside	ProbeOutcome	probe
+outside	RING_FRAMES	audio::tap
 outside	SILENCE_DB	audio
 outside	SILENCE_THRESHOLD	audio
 outside	SKIP_FAST_AFTER_MS	audio

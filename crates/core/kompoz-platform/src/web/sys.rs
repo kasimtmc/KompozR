@@ -19,6 +19,7 @@ mod imports {
         pub(super) fn web_ended(code: u32);
         pub(super) fn web_set_canvas_size(width: f64, height: f64);
         pub(super) fn web_set_title(title: *const u8, length: usize);
+        pub(super) fn web_set_night_mode(mode: u32);
         pub(super) fn web_set_language(tag: *const u8, length: usize);
         pub(super) fn web_set_cursor(name: *const u8, length: usize);
         pub(super) fn web_fullscreen(on: u32);
@@ -193,6 +194,19 @@ pub fn set_canvas_size(width: f64, height: f64) {
 pub fn set_title(title: &str) {
     // SAFETY: the import reads `title.len()` bytes at its pointer, which are the string's.
     unsafe { imports::web_set_title(title.as_ptr(), title.len()) }
+}
+
+/// (stage 20) The app's night mode: the page's `color-scheme` (`light`, `dark`, or none: the system's), what the
+/// browser draws in it light or dark with it, and the text toolbar's look.
+pub fn set_night_mode(mode: kompoz_ui::night_mode::NightMode) {
+    use kompoz_ui::night_mode::NightMode;
+    let mode = match mode {
+        NightMode::FollowSystem => 0,
+        NightMode::No => 1,
+        NightMode::Yes => 2,
+    };
+    // SAFETY: a number.
+    unsafe { imports::web_set_night_mode(mode) }
 }
 
 /// The document's language (`<html lang>`: a BCP 47 tag).

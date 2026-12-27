@@ -65,6 +65,7 @@ pub(super) struct Services {
     set_screen_brightness: MethodId,
     set_system_bars_hidden: MethodId,
     set_secure: MethodId,
+    set_night_mode: MethodId,
     set_recents_screenshot: MethodId,
     set_hdr: MethodId,
     hdr_capabilities: MethodId,
@@ -115,6 +116,7 @@ impl Services {
             set_hdr: m(&cw, c"setHdr", c"(ZZZ)V")?,
             wide_color_gamut: m(&cw, c"wideColorGamut", c"()I")?,
             set_secure: m(&cw, c"setSecure", c"(Z)V")?,
+            set_night_mode: m(&cw, c"setNightMode", c"(I)V")?,
             set_recents_screenshot: m(&cw, c"setRecentsScreenshotEnabled", c"(Z)V")?,
             hdr_capabilities: m(&cw, c"hdrCapabilities", c"()[F")?,
             window: env.new_global(window)?,
@@ -269,6 +271,18 @@ impl Services {
     /// The window kept out of screenshots, recordings and the recents screen (`FLAG_SECURE`), or no longer.
     pub fn set_secure(&self, on: bool) {
         self.call(&self.window, self.set_secure, &[jvalue::from(on)]);
+    }
+
+    /// (stage 20) The app's night mode (KompozWindow's `setNightMode`: 0 the system's, 1 light, 2 dark): the app's
+    /// configuration's from Android 12 (`UiModeManager.setApplicationNightMode`), the activity's before.
+    pub fn set_night_mode(&self, mode: kompoz_ui::night_mode::NightMode) {
+        use kompoz_ui::night_mode::NightMode;
+        let mode = match mode {
+            NightMode::FollowSystem => 0,
+            NightMode::No => 1,
+            NightMode::Yes => 2,
+        };
+        self.call(&self.window, self.set_night_mode, &[jvalue::from(mode)]);
     }
 
     /// Whether the system may keep a picture of the activity for the recents screen (Android 13).

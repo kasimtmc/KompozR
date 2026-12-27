@@ -10,6 +10,7 @@ use std::io::Cursor;
 fuzz_target!(|data: &[u8]| {
     let Ok(tags) = AudioTags::read_bytes(data) else { return };
     let _ = (tags.pictures(), tags.raw_tags(), tags.replay_gain(), tags.duration_ms(), tags.track_number());
+    let _ = (tags.sample_rate(), tags.bits_per_sample(), tags.bitrate(), tags.channels());
     let mut t = tags.clone();
     t.set_title(Some("Şarkı".into()));
     t.set(TagKey::TrackTotal, Some("12".into()));

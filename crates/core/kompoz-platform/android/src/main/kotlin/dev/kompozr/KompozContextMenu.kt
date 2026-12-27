@@ -2,11 +2,13 @@ package dev.kompozr
 
 import android.annotation.TargetApi
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.view.ActionMode
+import android.view.ContextThemeWrapper
 import android.view.KeyEvent
 import android.view.Menu
 import android.view.MenuItem
@@ -20,10 +22,14 @@ import kotlin.math.floor
 /**
  * (stage 20) The platform's own context menu of a KompozR app (kompoz-ui's PlatformContextMenu): Android's floating
  * toolbar (a floating ActionMode) over a rect of the view, with the app's items — in the row while there is room,
- * or behind its overflow button as each says; icons as the toolbar shows them; submenus' items listed in their
+ * or behind its overflow button as each says; icons as the toolbar shows them (beside the texts of its overflow
+ * panel: an item with an icon is put in the text assist group, the one whose icons it shows; the app draws them in
+ * the toolbar's text color, [contentColor]); submenus' items listed in their
  * place (the toolbar has no submenus); disabled items and checks left out by the toolbar (checkable items marked for
  * it all the same); the text actions labelled with the system's own strings — and
- * the item picked told back to the app as the menu closes ([KompozView.contextMenuClosed]), however it closes. As a
+ * the item picked told back to the app as the menu closes ([KompozView.contextMenuClosed]), however it closes. Light
+ * or dark as the app is (`dark`: its night mode applied; the activity's theme made so, [KompozActivity.toolbarTheme],
+ * whose `isLightTheme` the toolbar takes its theme from), not as the system is. As a
  * menu it closes as the screen is touched elsewhere (that gesture left out: a press outside a menu closes it, as a
  * PopupMenu's) or as back is pressed; as a text selection's toolbar (`floating`) it stays while the selection is
  * touched, moving as it is shown again.
@@ -83,12 +89,22 @@ internal class KompozContextMenu(private val view: KompozView) {
     }
 
     /**
-     * Menu `id` shown over `values` (`[left, top, right, bottom]`, px in the view): its entries' `titles`, their
-     * numbers in `info` (kompoz-platform's app::context_menu: [INFO] each) and their icons' ARGB `pixels`, one after
-     * another. The same number again (a toolbar shown again): moved, its items made again if they changed.
+     * Menu `id` shown over `values` (`[left, top, right, bottom]`, px in the view), light or dark as `dark` says:
+     * its entries' `titles`, their numbers in `info` (kompoz-platform's app::context_menu: [INFO] each) and their
+     * icons' ARGB `pixels`, one after another. The same number again (a toolbar shown again): moved, its items made
+     * again if they changed.
      */
-    fun show(id: Long, values: FloatArray, floating: Boolean, titles: Array<String>, info: IntArray, pixels: IntArray) {
+    fun show(
+        id: Long,
+        values: FloatArray,
+        floating: Boolean,
+        dark: Boolean,
+        titles: Array<String>,
+        info: IntArray,
+        pixels: IntArray,
+    ) {
         if (values.size < 4) return
+        (view.context as? KompozActivity)?.toolbarTheme(dark)
         rect.set(floor(values[0]).toInt(), floor(values[1]).toInt(), ceil(values[2]).toInt(), ceil(values[3]).toInt())
         val current = mode
         if (current != null && this.id == id) {
@@ -165,7 +181,11 @@ internal class KompozContextMenu(private val view: KompozView) {
         return true
     }
 
-    /** The menu's items, made of the entries (separators: a new group, which the floating toolbar draws apart). */
+    /**
+     * The menu's items, made of the entries: a separator starts a new group (the floating toolbar draws no line
+     * between groups); an item with an icon is put in the text assist group, the one group whose icons the toolbar
+     * shows (beside the text, in its overflow panel: its row shows texts only).
+     */
     private fun fill(menu: Menu) {
         val menus = arrayOfNulls<Menu>(titles.size)
         var group = 0
@@ -180,16 +200,17 @@ internal class KompozContextMenu(private val view: KompozView) {
             val icon = icon(info[o + 4], info[o + 5], offset)
             offset += info[o + 4] * info[o + 5]
             val target = if (parent < 0) menu else menus.getOrNull(parent) ?: continue
+            val itemGroup = if (icon != null) android.R.id.textAssist else group
             when (kind) {
                 KIND_SEPARATOR -> group++
                 KIND_SUBMENU -> {
-                    val sub = target.addSubMenu(group, i + 1, i, titles[i])
+                    val sub = target.addSubMenu(itemGroup, i + 1, i, titles[i])
                     sub.item.isEnabled = flags and ENABLED != 0
                     icon?.let { sub.item.icon = it }
                     menus[i] = sub
                 }
                 else -> {
-                    val item = target.add(group, i + 1, i, roleTitle(role) ?: titles[i])
+                    val item = target.add(itemGroup, i + 1, i, roleTitle(role) ?: titles[i])
                     item.isEnabled = flags and ENABLED != 0
                     if (flags and CHECKABLE != 0) {
                         item.isCheckable = true
@@ -201,6 +222,22 @@ internal class KompozContextMenu(private val view: KompozView) {
                     icon?.let { item.icon = it }
                 }
             }
+        }
+    }
+
+    /**
+     * The color the floating toolbar draws its texts in (what the app draws an item's icon in), dark or light as
+     * `dark` says (the app's): the primary text color of the toolbar's theme — the device default's dark or light
+     * one, as the toolbar chooses it by the activity's theme ([KompozActivity.toolbarTheme] makes it the app's).
+     */
+    fun contentColor(dark: Boolean): Int {
+        val theme = if (dark) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light
+        val themed = ContextThemeWrapper(view.context, theme)
+        val a = themed.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+        try {
+            return a.getColor(0, if (dark) Color.WHITE else Color.BLACK)
+        } finally {
+            a.recycle()
         }
     }
 
