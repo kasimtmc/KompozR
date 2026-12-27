@@ -16,6 +16,7 @@ import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.MediaCodecAudioRenderer
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -26,11 +27,20 @@ import java.nio.ByteOrder
  * copied into the processor's direct output buffer and processed there in place (16-bit or float PCM, interleaved).
  * The platform's own `Equalizer` would impose the device's bands, and its effects run past any measurement.
  *
+ * (stage 20) The same buffers go to the session's tap while someone observes the sound heard (a spectrum), at their
+ * presentation time ([inputTimeUs], which [KompozAudioSink] knows: an audio processor isn't told).
+ *
  * Runs on ExoPlayer's playback thread; the parameters are set by the native session, from the main thread.
  */
 @OptIn(UnstableApi::class)
 internal class KompozAudioEffects(private val session: Long) : BaseAudioProcessor() {
     private var float = false
+
+    /** (stage 20) The presentation time of the buffer the sink is handling (the renderer's, in µs). */
+    internal var inputTimeUs = C.TIME_UNSET
+
+    /** (stage 20) Whether the session's tap is observed (as the last buffer found it): the sink reports its clock. */
+    @Volatile internal var tapped = false
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
@@ -62,7 +72,7 @@ internal class KompozAudioEffects(private val session: Long) : BaseAudioProcesso
         lastOutput = out
         out.put(input)
         out.flip()
-        KompozMediaPlayer.processAudio(session, out, size / if (float) FLOAT_BYTES else SHORT_BYTES, float)
+        tapped = KompozMediaPlayer.processAudio(session, out, size / if (float) FLOAT_BYTES else SHORT_BYTES, float, inputTimeUs)
     }
 
     override fun onFlush() {
@@ -72,6 +82,31 @@ internal class KompozAudioEffects(private val session: Long) : BaseAudioProcesso
     private companion object {
         const val FLOAT_BYTES = 4
         const val SHORT_BYTES = 2
+    }
+}
+
+/**
+ * (stage 20) ExoPlayer's audio sink, telling [effects] the presentation time of the buffer it handles (what its audio
+ * chain, the effects first, then processes) and, while the session's tap is observed, the session the position it
+ * plays at (the renderer's clock, the buffers' time base: what is heard now, the device's latency counted).
+ */
+@OptIn(UnstableApi::class)
+internal class KompozAudioSink(
+    sink: AudioSink,
+    private val effects: KompozAudioEffects,
+    private val session: Long,
+) : ForwardingAudioSink(sink) {
+    override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
+        effects.inputTimeUs = presentationTimeUs
+        return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+    }
+
+    override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
+        val position = super.getCurrentPositionUs(sourceEnded)
+        if (effects.tapped && position != AudioSink.CURRENT_POSITION_NOT_SET) {
+            KompozMediaPlayer.heardPosition(session, position, playbackParameters.speed)
+        }
+        return position
     }
 }
 
@@ -147,9 +182,13 @@ internal class KompozRenderersFactory(
         enableFloatOutput: Boolean,
         enableAudioTrackPlaybackParams: Boolean,
     ): AudioSink =
-        DefaultAudioSink.Builder(context)
-            .setEnableFloatOutput(enableFloatOutput)
-            .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-            .setAudioProcessors(arrayOf(effects))
-            .build()
+        KompozAudioSink(
+            DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf(effects))
+                .build(),
+            effects,
+            session,
+        )
 }

@@ -41,6 +41,7 @@ mod imports {
         pub(super) fn web_media_drop(media: u32);
         pub(super) fn web_media_effects(media: u32, gain_db: f64, bands: *const u8, length: usize);
         pub(super) fn web_media_level(media: u32) -> f64;
+        pub(super) fn web_media_heard(media: u32, out: *mut f32, length: usize) -> u32;
         pub(super) fn web_media_thumbnail(
             id: u32,
             uri: *const u8,
@@ -208,6 +209,15 @@ pub fn media_level(media: u32) -> Option<f32> {
     // SAFETY: a number.
     let level = unsafe { imports::web_media_level(media) };
     (!level.is_nan()).then_some(level as f32)
+}
+
+/// (stage 20) The newest `out.len()` samples of the element's sound (mono, after its effects) as its WebAudio graph's
+/// analyser has them now, the graph made for it the first time; their rate, none without a graph or while its context
+/// isn't running.
+pub fn media_heard(media: u32, out: &mut [f32]) -> Option<u32> {
+    // SAFETY: the import writes `out.len()` floats at its pointer.
+    let rate = unsafe { imports::web_media_heard(media, out.as_mut_ptr(), out.len()) };
+    (rate > 0).then_some(rate)
 }
 
 /// One of the element's settings: 0 the volume, 1 the rate, 2 the loop (0 or 1), 3 the pitch kept (0 or 1), 4 the

@@ -177,19 +177,34 @@ unsafe extern "C" fn tap_process(
                 })
             });
         }
+        let rate = state.2;
         let processor = &mut state.0;
-        if !processor.start() {
-            return;
+        if processor.start() {
+            let (mut sum, mut samples, mut first) = (0.0, 0, 0);
+            for b in buffers.iter() {
+                let data = slice(b);
+                let stride = b.channels.max(1) as usize;
+                sum += processor.run(data, stride, first);
+                samples += data.len();
+                first += stride;
+            }
+            processor.finish(sum, samples);
         }
-        let (mut sum, mut samples, mut first) = (0.0, 0, 0);
-        for b in buffers.iter() {
-            let data = slice(b);
-            let stride = b.channels.max(1) as usize;
-            sum += processor.run(data, stride, first);
-            samples += data.len();
-            first += stride;
+        // (stage 20) What is heard, by the media time it covers (the same buffers of no duration left out)
+        if let Some(tap) = processor.tapped()
+            && range.start.numeric()
+            && range.duration.numeric()
+            && covered > 0.0
+        {
+            const MAX_BUFFERS: usize = 16;
+            let mut list: [(&[f32], usize); MAX_BUFFERS] = [(&[], 1); MAX_BUFFERS];
+            for (l, b) in list.iter_mut().zip(buffers.iter()) {
+                *l = (&*slice(b), b.channels.max(1) as usize);
+            }
+            let start_us = (range.start.seconds() * 1e6) as i64;
+            let duration_us = (covered * 1e6) as i64;
+            tap.feed_buffers(start_us, Some(duration_us), rate, *frames_out as usize, &list[..count.min(MAX_BUFFERS)]);
         }
-        processor.finish(sum, samples);
     }
 }
 

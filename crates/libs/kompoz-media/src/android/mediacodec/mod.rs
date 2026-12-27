@@ -38,7 +38,7 @@ pub(super) mod video_layer;
 use super::VM;
 use super::guard;
 use super::jni::{Env, Global, JNIEnv, JObject, MethodId, jint, jlong, jvalue, native};
-use kompoz_media_engine::audio::AudioEffects;
+use kompoz_media_engine::audio::{AudioEffects, AudioTap};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionListener, VideoOutput,
 };
@@ -489,6 +489,15 @@ impl PlaybackSession for MediaCodecSession {
 
     fn output_level_db(&self) -> Option<f32> {
         self.effects.level_db()
+    }
+
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.effects.set_tap(tap);
+        true
+    }
+
+    fn heard_time_us(&self) -> Option<i64> {
+        Some(self.status.position_us())
     }
 
     fn set_native_surface(&self, surface: Option<NativeVideoSurface>) -> bool {

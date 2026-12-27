@@ -52,6 +52,12 @@ impl Shared {
             self.skip_silence(core, position.ms_down());
             self.deliver_bridged_events(position.ms_down());
         }
+        // (stage 20) Someone observing the sound heard (a spectrum): the taps go in, as for the effects (the media's
+        // audio mix: not before, nobody paying for what isn't asked)
+        if !self.effects_wanted.load(Ordering::Acquire) && self.effects.tap().is_some() {
+            self.effects_wanted.store(true, Ordering::Release);
+            self.install_effects(core);
+        }
         self.update_stats(core, position);
         let Some(item) = core.current.as_mut() else { return };
         let Some(output) = item.output.clone() else { return };

@@ -181,6 +181,11 @@ impl PlaybackSession for MfSession {
         self.shared.effect_in.load(Ordering::Acquire).then(|| self.shared.effects.level_db()).flatten()
     }
 
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.shared.effects.set_tap(tap);
+        self.shared.effect_in.load(Ordering::Acquire)
+    }
+
     fn loops_natively(&self) -> bool {
         true
     }

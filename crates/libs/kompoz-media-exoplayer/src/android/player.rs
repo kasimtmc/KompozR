@@ -28,12 +28,12 @@
 #![allow(unsafe_code)]
 
 use super::VM;
-use super::jni::{Env, Global, JNIEnv, JObject, Local, MethodId, jboolean, jint, jlong, jvalue, native};
+use super::jni::{Env, Global, JNIEnv, JObject, Local, MethodId, jboolean, jfloat, jint, jlong, jvalue, native};
 use super::{log_error, log_line};
 use crate::media3;
 use kompoz_media::android::shared::{self as mediacodec, LayerHolder};
 use kompoz_media::color::MediaColor;
-use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor};
+use kompoz_media_engine::audio::{AudioEffects, AudioTap, EffectsProcessor};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     VideoOutput, unplayable_sound,
@@ -47,6 +47,7 @@ use std::ops::RangeInclusive;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 /// KompozMediaPlayer's class and its methods.
 struct Java {
@@ -92,12 +93,38 @@ struct Shared {
     output: Option<VideoOutput>,
     /// The audio effects run on ExoPlayer's playback thread (KompozAudioEffects' natives).
     audio: Arc<Mutex<EffectsProcessor>>,
+    /// (stage 20) The audio sink's position while the tap is observed (KompozAudioSink's).
+    heard: Arc<HeardClock>,
     /// (stage 17 V7) What the decoder's buffers are (their colors, turns, pixels' shape), as the player last said.
     video: Arc<Mutex<media3::VideoDescription>>,
     /// (stage 17 V9) What the media's container says of its colours (read on a thread for HTTP sources).
     color: Arc<Mutex<MediaColor>>,
     /// (stage 18) The native SurfaceView's window KompozR's decoders' frames go to (a layer of KompozR's in it).
     layer: Option<Arc<Mutex<LayerHolder>>>,
+}
+
+/// (stage 20) The audio sink's position (µs, the renderer's clock: the tap's buffers' time base), when it was said
+/// and the speed it moves at: what is heard now, between the playback thread's reports.
+#[derive(Default)]
+struct HeardClock(Mutex<Option<(i64, Instant, f32)>>);
+
+impl HeardClock {
+    /// The longest a report is moved on (the playback thread reports every few ms while it plays).
+    const MAX_AHEAD: Duration = Duration::from_millis(50);
+
+    fn set(&self, position_us: i64, speed: f32) {
+        *lock(&self.0) = Some((position_us, Instant::now(), speed));
+    }
+
+    fn clear(&self) {
+        *lock(&self.0) = None;
+    }
+
+    fn now_us(&self) -> Option<i64> {
+        let (position, at, speed) = (*lock(&self.0))?;
+        let ahead = at.elapsed().min(Self::MAX_AHEAD).as_micros() as f64 * f64::from(speed);
+        Some(position + ahead as i64)
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -234,6 +261,7 @@ impl PlaybackEngine for ExoPlayerEngine {
         let output = (!self.config.audio_only).then(VideoOutput::new);
         let effects = AudioEffects::new();
         let audio = Arc::new(Mutex::new(effects.processor()));
+        let heard = Arc::new(HeardClock::default());
         // (stage 17 V9) What the container says of the colours, read through the NDK engine's sources (files,
         // content and fd URIs, assets: now — a Dolby Vision stream this device can't show right is refused before
         // ExoPlayer starts —; HTTP on a thread of its own). Dolby Vision as every engine decides it: the device's
@@ -272,6 +300,7 @@ impl PlaybackEngine for ExoPlayerEngine {
                     listener: listener.clone(),
                     output: output.clone(),
                     audio,
+                    heard: heard.clone(),
                     video: Arc::default(),
                     color,
                     layer: None,
@@ -312,6 +341,7 @@ impl PlaybackEngine for ExoPlayerEngine {
             preserves_pitch: Cell::new(true),
             released: Cell::new(false),
             effects,
+            heard,
         })
     }
 
@@ -365,6 +395,8 @@ struct AndroidSession {
     released: Cell<bool>,
     /// The loudness and equalizer asked for, and the level measured (KompozAudioEffects runs them).
     effects: Arc<AudioEffects>,
+    /// (stage 20) The audio sink's position, while the tap is observed.
+    heard: Arc<HeardClock>,
 }
 
 impl AndroidSession {
@@ -493,6 +525,17 @@ impl PlaybackSession for AndroidSession {
         self.effects.level_db()
     }
 
+    /// (stage 20) KompozAudioEffects hands the tap its buffers at their presentation time (the audio sink's).
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.effects.set_tap(tap);
+        true
+    }
+
+    /// (stage 20) The audio sink's position (the buffers' time base, the device's latency counted).
+    fn heard_time_us(&self) -> Option<i64> {
+        self.heard.now_us()
+    }
+
     /// REPEAT_MODE_ONE: ExoPlayer wraps gaplessly, reported as a position discontinuity within the item.
     fn loops_natively(&self) -> bool {
         true
@@ -605,8 +648,9 @@ fn natives() -> Vec<super::jni::JNINativeMethod> {
         ),
         native(c"nativeVideoColor", c"(JIIIIIF[B)V", native_video_color as *mut c_void),
         native(c"nativeAudioFormat", c"(JII)V", native_audio_format as *mut c_void),
-        native(c"nativeAudio", c"(JLjava/nio/ByteBuffer;IZ)V", native_audio as *mut c_void),
+        native(c"nativeAudio", c"(JLjava/nio/ByteBuffer;IZJ)Z", native_audio as *mut c_void),
         native(c"nativeAudioFlush", c"(J)V", native_audio_flush as *mut c_void),
+        native(c"nativeHeard", c"(JJF)V", native_heard as *mut c_void),
     ]
 }
 
@@ -919,7 +963,8 @@ extern "system" fn native_audio_format(_: *mut JNIEnv, _: JObject, id: jlong, ch
     });
 }
 
-/// A buffer of ExoPlayer's audio chain (KompozAudioEffects' output buffer), processed in place.
+/// A buffer of ExoPlayer's audio chain (KompozAudioEffects' output buffer), processed in place; (stage 20) handed to
+/// the tap at its presentation time `time_us` (none: `C.TIME_UNSET`) while it is observed — whether it is, answered.
 extern "system" fn native_audio(
     raw: *mut JNIEnv,
     _: JObject,
@@ -927,26 +972,44 @@ extern "system" fn native_audio(
     samples: JObject,
     count: jint,
     float: jboolean,
-) {
-    guard("KompozMediaPlayer.nativeAudio", (), || {
+    time_us: jlong,
+) -> jboolean {
+    guard("KompozMediaPlayer.nativeAudio", 0, || {
         // SAFETY: the env of this native call.
         let env = unsafe { env(raw) };
-        let Some(audio) = audio_of(id) else { return };
+        let Some(audio) = audio_of(id) else { return 0 };
         let mut p = audio.lock().unwrap_or_else(|e| e.into_inner());
-        if !p.is_active() {
-            return;
+        if !p.wants() {
+            return 0;
         }
         let count = count.max(0) as usize;
+        let time = (time_us != i64::MIN + 1).then_some(time_us);
         // (the buffer: the processor's own direct output buffer, which nothing else touches while queueInput waits for
         // this call; Java's direct buffers are allocated aligned)
         if float != 0 {
             // SAFETY: as above.
             if let Some(s) = unsafe { env.direct_buffer_mut::<f32>(samples, count) } {
                 p.process_f32(s);
+                if let Some(t) = time {
+                    p.tap_f32(t, None, s);
+                }
             }
         // SAFETY: as above.
         } else if let Some(s) = unsafe { env.direct_buffer_mut::<i16>(samples, count) } {
             p.process_i16(s);
+            if let Some(t) = time {
+                p.tap_i16(t, None, s);
+            }
+        }
+        p.tapped().is_some().into()
+    })
+}
+
+/// (stage 20) The audio sink's position and speed (KompozAudioSink's, while the tap is observed).
+extern "system" fn native_heard(_: *mut JNIEnv, _: JObject, id: jlong, position_us: jlong, speed: jfloat) {
+    guard("KompozMediaPlayer.nativeHeard", (), || {
+        if let Some(heard) = sessions(|s| s.get(&id).map(|shared| shared.heard.clone())) {
+            heard.set(position_us, speed);
         }
     });
 }
@@ -955,6 +1018,10 @@ extern "system" fn native_audio_flush(_: *mut JNIEnv, _: JObject, id: jlong) {
     guard("KompozMediaPlayer.nativeAudioFlush", (), || {
         if let Some(audio) = audio_of(id) {
             audio.lock().unwrap_or_else(|e| e.into_inner()).reset();
+        }
+        // (stage 20) A seek's or a new item's: the position the sink said is no more
+        if let Some(heard) = sessions(|s| s.get(&id).map(|shared| shared.heard.clone())) {
+            heard.clear();
         }
     });
 }

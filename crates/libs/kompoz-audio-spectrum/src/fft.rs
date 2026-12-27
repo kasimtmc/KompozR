@@ -89,7 +89,7 @@ impl RealFft {
             size *= 2;
         }
         // X[k] = (Z[k] + Z*[h-k]) / 2 - i e^(-2πik/n) (Z[k] - Z*[h-k]) / 2, Z[h] = Z[0]
-        for k in 0..=half {
+        for (k, o) in out.iter_mut().enumerate().take(half + 1) {
             let z = self.buffer[k % half];
             let zc = self.buffer[(half - k) % half].conj();
             let even = z.add(zc);
@@ -97,7 +97,7 @@ impl RealFft {
             // -i·odd = (odd.im, -odd.re)
             let rotated = Complex { re: odd.im, im: -odd.re }.mul(self.post[k]);
             let x = even.add(rotated);
-            out[k] = (x.re * x.re + x.im * x.im) * 0.25;
+            *o = (x.re * x.re + x.im * x.im) * 0.25;
         }
     }
 }
