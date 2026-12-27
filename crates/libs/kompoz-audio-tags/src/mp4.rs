@@ -1,5 +1,6 @@
 //! MP4 (M4A, M4B: AAC, ALAC): iTunes' `moov/udta/meta/ilst` items (`©nam`, `trkn`, `disk`, `covr`, the freeform
-//! `----:com.apple.iTunes:…` ones for ReplayGain); the length from `mvhd`.
+//! `----:com.apple.iTunes:…` ones for ReplayGain); the length from `mvhd`; the rate, channels, sample size and
+//! bitrate from the first sound track's sample entry (`esds`, `alac`) and sample sizes.
 //!
 //! The `moov` atom is written anew with its `ilst` changed (its other atoms as they are); it takes the place of
 //! the old one and of the `free` atoms beside it (and those beside its `ilst`), a `free` atom filling what is
@@ -520,7 +521,245 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
             p.duration_ms = i64::try_from(u128::from(duration) * 1000 / u128::from(scale)).ok();
         }
     }
+    audio_track(&moov, &m, &mut p);
     Ok(p)
+}
+
+/// The payload of the first child of `kind` of the atom whose payload is `b[from..to]`.
+fn child<'a>(b: &'a [u8], from: usize, to: usize, kind: &[u8; 4]) -> Option<(usize, usize)> {
+    let _ = b.get(from..to)?;
+    children(b, from, to).into_iter().find(|a| &a.kind == kind).map(|a| ((a.start + a.header) as usize, a.end as usize))
+}
+
+/// The atom at the path below the payload `b[from..to]`.
+fn path(b: &[u8], from: usize, to: usize, kinds: &[&[u8; 4]]) -> Option<(usize, usize)> {
+    kinds.iter().try_fold((from, to), |(f, t), k| child(b, f, t, k))
+}
+
+fn be32(b: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_be_bytes(b.get(at..at + 4)?.try_into().ok()?))
+}
+
+fn be16(b: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from(u16::from_be_bytes(b.get(at..at + 2)?.try_into().ok()?)))
+}
+
+/// The first sound track's properties (`trak` whose `hdlr` is `soun`): its sample entry's rate, channels and
+/// sample size (and its codec's own: AAC's `AudioSpecificConfig`, ALAC's `alac` atom, FLAC's `dfLa`, Opus'
+/// `dOps`); its bitrate AAC's `esds` average (else `btrt`'s), else its samples' bytes (`stsz`) over its `mdhd`
+/// length.
+fn audio_track(moov: &[u8], m: &Atom, p: &mut Parsed) {
+    let base = (m.start + m.header) as usize;
+    for trak in children(moov, base, m.end as usize).into_iter().filter(|a| &a.kind == b"trak") {
+        let t = ((trak.start + trak.header) as usize, trak.end as usize);
+        let Some(mdia) = child(moov, t.0, t.1, b"mdia") else { continue };
+        let Some(hdlr) = child(moov, mdia.0, mdia.1, b"hdlr") else { continue };
+        if moov.get(hdlr.0 + 8..hdlr.0 + 12) != Some(b"soun") {
+            continue;
+        }
+        let Some(stbl) = path(moov, mdia.0, mdia.1, &[b"minf", b"stbl"]) else { return };
+        if let Some(stsd) = child(moov, stbl.0, stbl.1, b"stsd")
+            && let Some(entry) = children(moov, stsd.0 + 8, stsd.1).first()
+        {
+            sample_entry(moov, entry, p);
+        }
+        // (the average over the track's length: lossless audio's, and lossy audio's that says none)
+        if p.bitrate.is_none()
+            && let Some(mdhd) = child(moov, mdia.0, mdia.1, b"mdhd")
+            && let Some(bytes) = sample_bytes(moov, stbl)
+        {
+            let b = &moov[mdhd.0..mdhd.1];
+            let (scale, duration) = match b.first() {
+                Some(1) => (be32(b, 20), b.get(24..32).and_then(|d| Some(u64::from_be_bytes(d.try_into().ok()?)))),
+                Some(0) => (be32(b, 12), be32(b, 16).map(u64::from)),
+                _ => (None, None),
+            };
+            if let (Some(scale), Some(duration)) = (scale, duration) {
+                p.bitrate = crate::average_bitrate(bytes, duration, u64::from(scale));
+            }
+        }
+        return;
+    }
+}
+
+/// The bytes of the track's samples, from its sample size table (`stsz`, or the compact `stz2`).
+fn sample_bytes(moov: &[u8], stbl: (usize, usize)) -> Option<u64> {
+    if let Some((from, to)) = child(moov, stbl.0, stbl.1, b"stsz") {
+        let b = &moov[from..to];
+        let (size, count) = (u64::from(be32(b, 4)?), u64::from(be32(b, 8)?));
+        if size > 0 {
+            return Some(size * count);
+        }
+        let table = b.get(12..)?;
+        return Some(table.chunks_exact(4).take(count as usize).map(|s| u64::from(be32(s, 0).unwrap_or(0))).sum());
+    }
+    let (from, to) = child(moov, stbl.0, stbl.1, b"stz2")?;
+    let b = &moov[from..to];
+    let (field, count) = (*b.get(7)?, be32(b, 8)? as usize);
+    let table = b.get(12..)?;
+    Some(match field {
+        4 => table.iter().flat_map(|&x| [u64::from(x >> 4), u64::from(x & 0x0F)]).take(count).sum(),
+        8 => table.iter().take(count).map(|&x| u64::from(x)).sum(),
+        16 => table.chunks_exact(2).take(count).map(|s| u64::from(be16(s, 0).unwrap_or(0))).sum(),
+        _ => return None,
+    })
+}
+
+/// An audio sample entry's properties (ISO's, QuickTime's version 1 and 2), and its codec's.
+fn sample_entry(moov: &[u8], entry: &Atom, p: &mut Parsed) {
+    let b = &moov[(entry.start + entry.header) as usize..entry.end as usize];
+    if b.len() < 28 {
+        return;
+    }
+    let (rate, channels, bits, kids) = match be16(b, 8) {
+        // (QuickTime's version 2: a double's rate, 32-bit channels and sample size)
+        Some(2) if b.len() >= 64 => (
+            f64::from_bits(u64::from_be_bytes(b[32..40].try_into().unwrap_or([0; 8]))),
+            be32(b, 40).unwrap_or(0),
+            be32(b, 48).unwrap_or(0),
+            64,
+        ),
+        Some(1) if b.len() >= 44 => {
+            (f64::from(be32(b, 24).unwrap_or(0) >> 16), be16(b, 16).unwrap_or(0), be16(b, 18).unwrap_or(0), 44)
+        }
+        _ => (f64::from(be32(b, 24).unwrap_or(0) >> 16), be16(b, 16).unwrap_or(0), be16(b, 18).unwrap_or(0), 28),
+    };
+    if rate.is_finite() && rate >= 1.0 && rate <= f64::from(u32::MAX) {
+        p.sample_rate = Some(rate.round() as u32);
+    }
+    p.channels = crate::positive(u64::from(channels));
+    let kind = &entry.kind;
+    if matches!(kind, b"lpcm" | b"sowt" | b"twos" | b"raw " | b"in24" | b"in32" | b"fl32" | b"fl64" | b"ipcm" | b"fpcm")
+    {
+        p.bits_per_sample = crate::positive(u64::from(bits));
+    }
+    let base = (entry.start + entry.header) as usize;
+    let (from, to) = (base + kids, entry.end as usize);
+    if from > to {
+        return;
+    }
+    match kind {
+        b"mp4a" => {
+            if let Some((f, t)) = child(moov, from, to, b"esds") {
+                esds(&moov[f..t], p);
+            }
+            if p.bitrate.is_none()
+                && let Some((f, t)) = child(moov, from, to, b"btrt")
+            {
+                p.bitrate = be32(&moov[f..t], 8).and_then(|n| crate::positive(u64::from(n)));
+            }
+        }
+        b"alac" => {
+            if let Some((f, t)) = child(moov, from, to, b"alac")
+                && let Some(c) = moov.get(f..t).filter(|c| c.len() >= 28)
+            {
+                p.bits_per_sample = crate::positive(u64::from(c[9]));
+                p.channels = crate::positive(u64::from(c[13])).or(p.channels);
+                p.sample_rate = be32(c, 24).and_then(|r| crate::positive(u64::from(r))).or(p.sample_rate);
+            }
+        }
+        b"fLaC" => {
+            if let Some((f, t)) = child(moov, from, to, b"dfLa")
+                && let Some(c) = moov.get(f..t).filter(|c| c.len() >= 8 + 18 && c[4] & 0x7F == 0)
+            {
+                let si = crate::flac::StreamInfo::parse(&c[8..]);
+                if si.rate > 0 {
+                    p.sample_rate = crate::positive(si.rate);
+                    p.channels = Some(si.channels);
+                    p.bits_per_sample = Some(si.bits);
+                }
+            }
+        }
+        b"Opus" => {
+            p.sample_rate = Some(48000);
+            if let Some((f, t)) = child(moov, from, to, b"dOps")
+                && let Some(&n) = moov.get(f + 1).filter(|_| f + 1 < t)
+            {
+                p.channels = crate::positive(u64::from(n)).or(p.channels);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// A descriptor's tag, its payload's start and end (MPEG-4 Systems' expandable size: up to 4 bytes of 7 bits).
+fn descriptor(b: &[u8], at: usize) -> Option<(u8, usize, usize)> {
+    let tag = *b.get(at)?;
+    let mut len = 0usize;
+    let mut i = at + 1;
+    for _ in 0..4 {
+        let x = *b.get(i)?;
+        i += 1;
+        len = (len << 7) | usize::from(x & 0x7F);
+        if x & 0x80 == 0 {
+            break;
+        }
+    }
+    Some((tag, i, (i + len).min(b.len())))
+}
+
+/// AAC's `esds`: its `DecoderConfigDescriptor`'s average bitrate, its `AudioSpecificConfig`'s rate and channels.
+fn esds(b: &[u8], p: &mut Parsed) {
+    let Some((3, mut at, end)) = descriptor(b, 4) else { return };
+    // (ES_Descriptor: its id, flags, and what they say follows)
+    let Some(&flags) = b.get(at + 2) else { return };
+    at += 3;
+    if flags & 0x80 != 0 {
+        at += 2;
+    }
+    if flags & 0x40 != 0 {
+        at += 1 + usize::from(b.get(at).copied().unwrap_or(0));
+    }
+    if flags & 0x20 != 0 {
+        at += 2;
+    }
+    let Some((4, dc, dc_end)) = descriptor(b, at).filter(|d| d.2 <= end) else { return };
+    if let Some(avg) = be32(b, dc + 9) {
+        p.bitrate = crate::positive(u64::from(avg));
+    }
+    if let Some((5, asc, asc_end)) = descriptor(b, dc + 13).filter(|d| d.2 <= dc_end) {
+        audio_specific_config(&b[asc..asc_end], p);
+    }
+}
+
+/// AAC's `AudioSpecificConfig`: its rate (SBR's extension rate where it says it) and channels (parametric
+/// stereo's 2).
+fn audio_specific_config(b: &[u8], p: &mut Parsed) {
+    let mut bit = 0usize;
+    let mut take = |n: usize| -> Option<u32> {
+        let mut v = 0u32;
+        for _ in 0..n {
+            let byte = *b.get(bit / 8)?;
+            v = (v << 1) | u32::from((byte >> (7 - bit % 8)) & 1);
+            bit += 1;
+        }
+        Some(v)
+    };
+    let rate_of = |take: &mut dyn FnMut(usize) -> Option<u32>| -> Option<u32> {
+        match take(4)? {
+            0x0F => take(24),
+            i => crate::mpeg::AAC_RATES.get(i as usize).copied(),
+        }
+    };
+    let Some(mut object) = take(5) else { return };
+    if object == 31 {
+        let Some(ext) = take(6) else { return };
+        object = 32 + ext;
+    }
+    let Some(rate) = rate_of(&mut take) else { return };
+    let Some(config) = take(4) else { return };
+    let mut rate = rate;
+    let mut channels = crate::mpeg::aac_channels(config as u8);
+    if object == 5 || object == 29 {
+        if let Some(ext) = rate_of(&mut take) {
+            rate = ext;
+        }
+        if object == 29 && channels == Some(1) {
+            channels = Some(2);
+        }
+    }
+    p.sample_rate = crate::positive(u64::from(rate)).or(p.sample_rate);
+    p.channels = channels.or(p.channels);
 }
 
 /// iTunes' `hdlr` of a `meta` atom (`mdir`, `appl`).
@@ -764,4 +1003,41 @@ pub(crate) fn plan(src: &mut Src<'_>, edits: &Edits, mode: Mode) -> Result<Plan>
         }
     }
     Ok(plan)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn asc(b: &[u8]) -> (Option<u32>, Option<u32>) {
+        let mut p = Parsed::new(AudioFormat::Mp4);
+        audio_specific_config(b, &mut p);
+        (p.sample_rate, p.channels)
+    }
+
+    #[test]
+    fn an_audio_specific_config_says_the_rate_and_channels_heard() {
+        // (AAC LC: object 2, 44.1 kHz, stereo)
+        assert_eq!(asc(&[0x12, 0x10]), (Some(44100), Some(2)));
+        // (HE-AAC with explicit SBR: object 5, a core of 24 kHz, its extension's 48 kHz)
+        assert_eq!(asc(&[0x2B, 0x11, 0x88]), (Some(48000), Some(2)));
+        // (HE-AAC v2: object 29, parametric stereo over a mono core)
+        assert_eq!(asc(&[0xEB, 0x09, 0x88]), (Some(48000), Some(2)));
+        // (an explicit rate: index 15, then 24 bits; mono)
+        assert_eq!(asc(&[0x17, 0x80, 0x5D, 0xC0, 0x08]), (Some(48000), Some(1)));
+        // (cut short: nothing said)
+        assert_eq!(asc(&[0x12]), (None, None));
+    }
+
+    #[test]
+    fn an_esds_says_its_average_bitrate() {
+        // (ES_Descriptor, DecoderConfigDescriptor of AAC with 128 kbps, DecoderSpecificInfo: LC 44.1 kHz stereo)
+        let mut b = vec![0, 0, 0, 0, 3, 25, 0, 1, 0, 4, 17, 0x40, 0x15, 0, 0, 0];
+        b.extend_from_slice(&160_000u32.to_be_bytes());
+        b.extend_from_slice(&128_000u32.to_be_bytes());
+        b.extend_from_slice(&[5, 2, 0x12, 0x10, 6, 1, 2]);
+        let mut p = Parsed::new(AudioFormat::Mp4);
+        esds(&b, &mut p);
+        assert_eq!((p.bitrate, p.sample_rate, p.channels), (Some(128_000), Some(44100), Some(2)));
+    }
 }

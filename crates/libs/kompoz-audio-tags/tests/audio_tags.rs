@@ -275,6 +275,199 @@ fn every_sample_is_read() {
     }
 }
 
+/// The audio's properties: its length, sample rate, bits per sample, bitrate and channels.
+fn properties(t: &AudioTags) -> (Option<i64>, Option<u32>, Option<u32>, Option<u32>, Option<u32>) {
+    (t.duration_ms(), t.sample_rate(), t.bits_per_sample(), t.bitrate(), t.channels())
+}
+
+/// Each sample's sample rate, bits per sample, bitrate and channels (what ffprobe says of them: the WAV's and
+/// AIFF's 128 kbps of 8 kHz 16-bit mono, the MP3s' 8 kbps, the MP4s' samples' bytes over their length; FLAC's and
+/// Ogg's audio's bytes over its length, its metadata, pictures and header pages left out).
+#[test]
+fn every_sample_s_audio_properties_are_read() {
+    let expected: &[(&str, u32, Option<u32>, u32, u32)] = &[
+        ("tone.flac", 8000, Some(16), 26800, 1),
+        ("tone-v23.mp3", 8000, None, 8000, 1),
+        ("tone-v24.mp3", 8000, None, 8000, 1),
+        ("tone.m4a", 8000, None, 6515, 1),
+        ("tone-fast.m4a", 8000, Some(16), 51413, 1),
+        ("tone.ogg", 8000, None, 6080, 1),
+        ("tone.opus", 48000, None, 9280, 1),
+        ("tone.wav", 8000, Some(16), 128000, 1),
+        ("tone.aiff", 8000, Some(16), 128000, 1),
+    ];
+    assert_eq!(expected.len(), SAMPLES.len());
+    for &(name, rate, bits, bitrate, channels) in expected {
+        let t = AudioTags::read_bytes(&sample(name)).unwrap();
+        assert_eq!(t.sample_rate(), Some(rate), "{name}");
+        assert_eq!(t.bits_per_sample(), bits, "{name}");
+        assert_eq!(t.bitrate(), Some(bitrate), "{name}");
+        assert_eq!(t.channels(), Some(channels), "{name}");
+    }
+}
+
+/// A WAV of a `fmt ` chunk and `data` bytes of silence.
+fn wav(fmt: &[u8], data: usize) -> Vec<u8> {
+    let mut b = b"RIFF\0\0\0\0WAVEfmt ".to_vec();
+    b.extend_from_slice(&(fmt.len() as u32).to_le_bytes());
+    b.extend_from_slice(fmt);
+    b.extend_from_slice(b"data");
+    b.extend_from_slice(&(data as u32).to_le_bytes());
+    b.resize(b.len() + data, 0);
+    let n = (b.len() - 8) as u32;
+    b[4..8].copy_from_slice(&n.to_le_bytes());
+    b
+}
+
+/// A WAVEFORMATEX: its format tag, channels, rate, byte rate, block align and bits.
+fn wave_format(tag: u16, channels: u16, rate: u32, byte_rate: u32, align: u16, bits: u16) -> Vec<u8> {
+    let mut f = tag.to_le_bytes().to_vec();
+    f.extend_from_slice(&channels.to_le_bytes());
+    f.extend_from_slice(&rate.to_le_bytes());
+    f.extend_from_slice(&byte_rate.to_le_bytes());
+    f.extend_from_slice(&align.to_le_bytes());
+    f.extend_from_slice(&bits.to_le_bytes());
+    f
+}
+
+#[test]
+fn a_wav_s_properties_are_its_fmt_chunk_s() {
+    // (CD audio: 44.1 kHz, 16-bit stereo, 1411.2 kbps; one second of it)
+    let t = AudioTags::read_bytes(&wav(&wave_format(1, 2, 44100, 176_400, 4, 16), 176_400)).unwrap();
+    assert_eq!(properties(&t), (Some(1000), Some(44100), Some(16), Some(1_411_200), Some(2)));
+    // (WAVE_FORMAT_EXTENSIBLE: 24 valid bits in 32-bit containers, 5.1 at 96 kHz, PCM's subformat)
+    let mut ext = wave_format(0xFFFE, 6, 96000, 96000 * 24, 24, 32);
+    ext.extend_from_slice(&22u16.to_le_bytes());
+    ext.extend_from_slice(&24u16.to_le_bytes());
+    ext.extend_from_slice(&0x3Fu32.to_le_bytes());
+    ext.extend_from_slice(&[1, 0, 0, 0, 0, 0, 0x10, 0, 0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71]);
+    let t = AudioTags::read_bytes(&wav(&ext, 96000 * 24 / 10)).unwrap();
+    assert_eq!(properties(&t), (Some(100), Some(96000), Some(24), Some(18_432_000), Some(6)));
+    // (32-bit float)
+    let t = AudioTags::read_bytes(&wav(&wave_format(3, 2, 48000, 384_000, 8, 32), 38_400)).unwrap();
+    assert_eq!(t.bits_per_sample(), Some(32));
+    // (MP3 in a WAV, lossy: its byte rate's bitrate, no bits per sample)
+    let t = AudioTags::read_bytes(&wav(&wave_format(0x55, 2, 44100, 16000, 1, 0), 16000)).unwrap();
+    assert_eq!(properties(&t), (Some(1000), Some(44100), None, Some(128_000), Some(2)));
+}
+
+/// An 80-bit IEEE extended float of a whole rate (AIFF's `COMM`).
+fn extended(rate: u32) -> [u8; 10] {
+    let lz = rate.leading_zeros();
+    let mut b = [0u8; 10];
+    b[..2].copy_from_slice(&((16383 + 31 - lz) as u16).to_be_bytes());
+    b[2..].copy_from_slice(&((u64::from(rate) << 32) << lz).to_be_bytes());
+    b
+}
+
+/// An AIFF (an AIFF-C where `compression` is given) of `frames` frames of silence.
+fn aiff(channels: u16, frames: u32, bits: u16, rate: u32, compression: Option<&[u8; 4]>, data: usize) -> Vec<u8> {
+    let mut comm = channels.to_be_bytes().to_vec();
+    comm.extend_from_slice(&frames.to_be_bytes());
+    comm.extend_from_slice(&bits.to_be_bytes());
+    comm.extend_from_slice(&extended(rate));
+    if let Some(c) = compression {
+        comm.extend_from_slice(c);
+        comm.extend_from_slice(&[0, 0]);
+    }
+    let mut b = b"FORM\0\0\0\0".to_vec();
+    b.extend_from_slice(if compression.is_some() { b"AIFC" } else { b"AIFF" });
+    b.extend_from_slice(b"COMM");
+    b.extend_from_slice(&(comm.len() as u32).to_be_bytes());
+    b.extend_from_slice(&comm);
+    b.extend_from_slice(b"SSND");
+    b.extend_from_slice(&(data as u32 + 8).to_be_bytes());
+    b.resize(b.len() + 8 + data, 0);
+    let n = (b.len() - 8) as u32;
+    b[4..8].copy_from_slice(&n.to_be_bytes());
+    b
+}
+
+#[test]
+fn an_aiff_s_properties_are_its_comm_chunk_s() {
+    // (24-bit stereo at 44.1 kHz, a tenth of a second: 2116.8 kbps)
+    let t = AudioTags::read_bytes(&aiff(2, 4410, 24, 44100, None, 4410 * 6)).unwrap();
+    assert_eq!(properties(&t), (Some(100), Some(44100), Some(24), Some(2_116_800), Some(2)));
+    // (AIFF-C, little-endian 16-bit: uncompressed)
+    let t = AudioTags::read_bytes(&aiff(2, 44100, 16, 44100, Some(b"sowt"), 44100 * 4)).unwrap();
+    assert_eq!(properties(&t), (Some(1000), Some(44100), Some(16), Some(1_411_200), Some(2)));
+    // (AIFF-C, IMA ADPCM: compressed, no bits per sample; its data's average)
+    let t = AudioTags::read_bytes(&aiff(1, 22050, 16, 22050, Some(b"ima4"), 11_025)).unwrap();
+    assert_eq!(properties(&t), (Some(1000), Some(22050), None, Some(88_200), Some(1)));
+}
+
+#[test]
+fn a_flac_s_properties_are_its_streaminfo_s() {
+    // (96 kHz, 24-bit stereo, one second; its frames' 100000 bytes: 800 kbps)
+    let mut b = b"fLaC".to_vec();
+    b.extend_from_slice(&[0x80, 0, 0, 34]);
+    let mut si = vec![0x10, 0, 0x10, 0, 0, 0, 0, 0, 0, 0];
+    let packed: u64 = (96000 << 44) | (1 << 41) | (23 << 36) | 96000;
+    si.extend_from_slice(&packed.to_be_bytes());
+    si.extend_from_slice(&[0; 16]);
+    b.extend_from_slice(&si);
+    b.resize(b.len() + 100_000, 0xAB);
+    let t = AudioTags::read_bytes(&b).unwrap();
+    assert_eq!(properties(&t), (Some(1000), Some(96000), Some(24), Some(800_000), Some(2)));
+}
+
+const NONE: &[u8] = &[];
+
+/// An MP3 of `frames`: each a frame header and its bytes (a Xing, Info or VBRI header in the first where given).
+fn mp3(frames: &[([u8; 4], usize, &[u8])]) -> Vec<u8> {
+    let mut b = Vec::new();
+    for (header, len, body) in frames {
+        let at = b.len();
+        b.extend_from_slice(header);
+        b.extend_from_slice(body);
+        b.resize(at + len, 0);
+    }
+    b
+}
+
+/// A Xing or Info header after an MPEG-1 stereo frame's side information: its frame and byte counts.
+fn xing(tag: &[u8; 4], frames: u32, bytes: u32) -> Vec<u8> {
+    let mut x = vec![0u8; 32];
+    x.extend_from_slice(tag);
+    x.extend_from_slice(&3u32.to_be_bytes());
+    x.extend_from_slice(&frames.to_be_bytes());
+    x.extend_from_slice(&bytes.to_be_bytes());
+    x
+}
+
+#[test]
+fn an_mp3_s_properties_are_its_frame_header_s_and_its_xing_or_vbri_header_s() {
+    // (MPEG-1 layer III, 44.1 kHz stereo; 128 kbps frames are 417 bytes, 320 kbps ones 1044)
+    let h128 = [0xFF, 0xFB, 0x90, 0x00];
+    let h320 = [0xFF, 0xFB, 0xE0, 0x00];
+    // (a Xing header: 1000 frames of 1152 samples, 200000 bytes, their average 61.25 kbps)
+    let t = AudioTags::read_bytes(&mp3(&[(h128, 417, &xing(b"Xing", 1000, 200_000)[..]), (h128, 417, NONE)])).unwrap();
+    assert_eq!(properties(&t), (Some(26122), Some(44100), None, Some(61_250), Some(2)));
+    // (VBRI, 32 bytes after the header: the same counts)
+    let mut vbri = vec![0u8; 32];
+    vbri.extend_from_slice(b"VBRI\0\x01\0\0\0\x4B");
+    vbri.extend_from_slice(&200_000u32.to_be_bytes());
+    vbri.extend_from_slice(&1000u32.to_be_bytes());
+    vbri.extend_from_slice(&[0; 8]);
+    let t = AudioTags::read_bytes(&mp3(&[(h128, 417, &vbri[..]), (h128, 417, NONE)])).unwrap();
+    assert_eq!(properties(&t), (Some(26122), Some(44100), None, Some(61_250), Some(2)));
+    // (an Info header in a 320 kbps frame, as an encoder makes room for it: the 128 kbps frames after it say the
+    // constant bitrate)
+    let t = AudioTags::read_bytes(&mp3(&[
+        (h320, 1044, &xing(b"Info", 10, 4170)[..]),
+        (h128, 417, NONE),
+        (h128, 417, NONE),
+    ]))
+    .unwrap();
+    assert_eq!(t.bitrate(), Some(128_000));
+    // (no header: the first frame's bitrate; MPEG-2 at 22.05 kHz, 64 kbps, mono)
+    let t = AudioTags::read_bytes(&mp3(&[([0xFF, 0xF3, 0x80, 0xC0], 209, NONE); 4])).unwrap();
+    assert_eq!(properties(&t), (Some(104), Some(22050), None, Some(64_000), Some(1)));
+    // (AAC in ADTS: its rate and channels from its header; LC, 44.1 kHz, stereo)
+    let t = AudioTags::read_bytes(&mp3(&[([0xFF, 0xF1, 0x50, 0x80], 64, NONE); 2])).unwrap();
+    assert_eq!((t.sample_rate(), t.channels(), t.bits_per_sample()), (Some(44100), Some(2), None));
+}
+
 #[test]
 fn pictures_and_replay_gain_are_read() {
     let flac = AudioTags::read_bytes(&sample("tone.flac")).unwrap();
@@ -512,6 +705,7 @@ fn growth_over_an_open_file_moves_or_appends_without_losing_audio() {
         let after = AudioTags::read_bytes(&new).unwrap();
         assert_eq!(after.front_cover().unwrap().data, big_picture().data, "{name}");
         assert_eq!(after.title().as_deref(), Some("Şarkı Türkçe"), "{name}");
+        assert_eq!(properties(&after), properties(&t), "{name}: the audio's properties as they were");
     }
 }
 
@@ -534,6 +728,7 @@ fn growth_over_a_path_replaces_the_file_and_leaves_nothing_beside_it() {
         check_structure(&new);
         assert_eq!(AudioTags::read(&path).unwrap().front_cover().unwrap().data, big_picture().data, "{name}");
         assert_eq!(t.front_cover().unwrap().data, big_picture().data, "{name}: the tags read again after the save");
+        assert_eq!(properties(&t), properties(&AudioTags::read_bytes(&sample(name)).unwrap()), "{name}");
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -645,6 +840,7 @@ fn a_file_without_tags_gets_them() {
         let after = AudioTags::read_bytes(c.get_ref()).unwrap();
         assert_eq!(after.title().as_deref(), Some("İlk"), "{name}");
         assert_eq!(after.track_number(), Some(1), "{name}");
+        assert_eq!(properties(&after), properties(&AudioTags::read_bytes(&sample(name)).unwrap()), "{name}");
         assert_eq!(audio(c.get_ref()), audio(&sample(name)), "{name}");
     }
 }
