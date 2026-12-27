@@ -78,8 +78,18 @@ impl SoftwareEngine {
     }
 }
 
-/// A file or an HTTP(S) URL, read by ranges; or why not, as ExoPlayer's data sources say it.
+/// A file or an HTTP(S) URL — read by ranges, or (stage 20) as it arrives where its server tells no length or
+/// serves no ranges (a live stream: [`crate::progressive`]) —; or why not, as ExoPlayer's data sources say it.
 fn open_uri(
+    uri: &str,
+    headers: &BTreeMap<String, String>,
+) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)> {
+    open_uri_with(crate::http::media_http(), uri, headers)
+}
+
+/// [`open_uri`] with `client` as the HTTP client (none: no network).
+pub(super) fn open_uri_with(
+    client: Option<Arc<dyn crate::http::MediaHttp>>,
     uri: &str,
     headers: &BTreeMap<String, String>,
 ) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)> {
@@ -91,13 +101,25 @@ fn open_uri(
         };
     }
     if crate::http::is_http(uri) {
-        return HttpSource::open(uri, headers).map(|s| Box::new(s) as Box<dyn ByteSource + Send>);
+        let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+        let client = client.ok_or_else(|| crate::http::no_network(uri))?;
+        return match crate::progressive::open_http_by(Arc::clone(&client), uri, &headers, BLOCK as usize)? {
+            crate::progressive::HttpOpened::Progressive(reader) => Ok(Box::new(reader)),
+            crate::progressive::HttpOpened::Ranged { total_length, first } => Ok(Box::new(HttpSource {
+                client,
+                url: uri.into(),
+                headers,
+                len: total_length,
+                blocks: vec![(0, first)],
+            })),
+        };
     }
     Err((SessionErrorKind::Source, format!("{uri}: can't be read (neither a file nor an http(s) URL)")))
 }
 
 /// An HTTP resource read by ranges, a few blocks of it kept.
 struct HttpSource {
+    client: Arc<dyn crate::http::MediaHttp>,
     url: String,
     headers: Vec<(String, String)>,
     len: u64,
@@ -107,14 +129,6 @@ struct HttpSource {
 const BLOCK: u64 = 1 << 20;
 
 impl HttpSource {
-    /// Its first block fetched (the network's or the source's error where it can't be: ExoPlayer's kinds).
-    fn open(url: &str, headers: &BTreeMap<String, String>) -> Result<HttpSource, (SessionErrorKind, String)> {
-        let headers: Vec<(String, String)> = headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-        let r = crate::http::get_media(url, &headers, Some((0, Some(BLOCK - 1))))?;
-        let len = r.total_length.unwrap_or(r.body.len() as u64);
-        Ok(HttpSource { url: url.into(), headers, len, blocks: vec![(0, r.body)] })
-    }
-
     fn block(&mut self, index: u64) -> Option<&[u8]> {
         if let Some(i) = self.blocks.iter().position(|b| b.0 == index) {
             let b = self.blocks.remove(i);
@@ -122,12 +136,19 @@ impl HttpSource {
         } else {
             let first = index * BLOCK;
             let last = (first + BLOCK).min(self.len).checked_sub(1)?;
-            let client = crate::http::media_http()?;
-            let r = client.get(&self.url, &self.headers, Some((first, Some(last)))).ok().filter(|r| r.ok())?;
+            let r = self.client.get(&self.url, &self.headers, Some((first, Some(last)))).ok().filter(|r| r.ok())?;
+            // (a server ignoring the range sends the whole body: the block cut out of it)
+            let body = if r.status == 200 && first > 0 {
+                let from = usize::try_from(first).ok()?;
+                let to = usize::try_from(last + 1).ok()?.min(r.body.len());
+                r.body.get(from..to)?.to_vec()
+            } else {
+                r.body
+            };
             if self.blocks.len() >= 8 {
                 self.blocks.remove(0);
             }
-            self.blocks.push((index, r.body));
+            self.blocks.push((index, body));
         }
         self.blocks.last().map(|b| b.1.as_slice())
     }
@@ -273,7 +294,8 @@ pub(super) fn nearest_key_frame(source: &mut dyn super::presenter::CodedSource, 
 /// Ogg), read from its coded frames whatever its index says (a WebM whose one cue point is its start, too); none
 /// where it doesn't read the file or the file has no video. What a platform's thumbnail then decodes exactly.
 pub fn key_frame_near(source: Box<dyn ByteSource + Send>, us: i64) -> Option<i64> {
-    let mut demuxer = VideoDemuxer::open(source)?;
+    // (stage 20: a stream read as it arrives has no time to go to)
+    let mut demuxer = VideoDemuxer::open(source).filter(|d| !d.is_progressive())?;
     demuxer.info().video.as_ref()?;
     nearest_key_frame(&mut demuxer, us)
 }
@@ -283,7 +305,8 @@ pub fn key_frame_near(source: Box<dyn ByteSource + Send>, us: i64) -> Option<i64
 /// shown (its pixels' aspect ratio applied, turned as the container says: a thumbnail), if KompozR decodes its video.
 pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64, mode: SeekMode) -> Option<VideoFrame> {
     use super::presenter::{CodedSource, SourceNext};
-    let mut demuxer = VideoDemuxer::open(source)?;
+    // (stage 20: a stream read as it arrives has no time to go to: no thumbnail of it)
+    let mut demuxer = VideoDemuxer::open(source).filter(|d| !d.is_progressive())?;
     let stream = demuxer.info().video.clone()?;
     let mut decoder = SoftwareVideoDecoder::new(stream.codec?, &stream.config, stream.hints, 0).ok()?;
     let us = match mode {
@@ -342,6 +365,12 @@ struct Shared {
     /// What the file is (for a sound track chosen later), and the opener's arguments.
     info: Option<Demuxed>,
     reopen: Option<(SourceOpener, String, BTreeMap<String, String>)>,
+    /// (stage 20) A stream read as it arrives (one that can't be opened again but by asking its server anew): a
+    /// reader of it kept, of which the sound's is made, closed as the session is released or restarts.
+    stream: Option<Box<dyn ByteSource + Send>>,
+    /// (stage 20) The progressive stream is being opened anew (a seek in it: Media3's restart from its start).
+    restarting: bool,
+    audio_only: bool,
     output: SoundOutput,
     /// The sound track played, and the one chosen by the app (none: the default).
     sound_track: Option<u64>,
@@ -407,17 +436,22 @@ fn start_sound(
     id: u64,
     at_us: i64,
 ) -> Option<Arc<SoftwareSound>> {
-    let (opener, uri, headers, stream) = {
+    let (opener, uri, headers, stream, same) = {
         let s = lock(shared);
         let (opener, uri, headers) = s.reopen.clone()?;
         let stream = s.info.as_ref()?.sound.iter().find(|t| t.id == id)?.clone();
         // (the player's settings from the sound's first sample: its decoding starts at once)
         let settings = SoundSettings { volume: s.volume, speed: s.rate, keep_pitch: s.keep_pitch };
-        (opener, uri, headers, (stream, s.output.clone(), settings))
+        // (stage 20: a stream read as it arrives is read again on its connection, not asked of its server anew)
+        let same = s.stream.as_ref().map(|k| k.another_reader());
+        (opener, uri, headers, (stream, s.output.clone(), settings), same)
     };
     let (stream, output, settings) = stream;
     let codec = stream.codec.filter(|c| c.decodes())?;
-    let source = opener(&uri, &headers).ok()?;
+    let source = match same {
+        Some(reader) => reader?,
+        None => opener(&uri, &headers).ok()?,
+    };
     let demuxer = VideoDemuxer::open_sound(source, id)?;
     let decoder = match SoundDecoder::new(codec, &stream.config, stream.rate, stream.channels) {
         Ok(d) => d,
@@ -517,6 +551,89 @@ fn seek_all(s: &mut Shared, clock: &MediaClock, us: i64, exact: bool, told: bool
     }
 }
 
+/// What the picture's presenter tells, for the session: its size, a seek's first frame shown, its end.
+fn presenter_events(
+    shared: &Arc<Mutex<Shared>>,
+    listener: &SessionListener,
+    clock: &Arc<MediaClock>,
+) -> impl Fn(PresenterEvent) + Send + 'static {
+    let (shared, listener, clock) = (Arc::clone(shared), listener.clone(), Arc::clone(clock));
+    move |event: PresenterEvent| {
+        let mut s = lock(&shared);
+        if s.released {
+            return;
+        }
+        match event {
+            PresenterEvent::Size(w, h) => listener.on_video_size(w, h),
+            PresenterEvent::Shown { pts_us, seek } => {
+                if let Some((n, target, to_key)) = s.seek
+                    && n == seek
+                {
+                    s.seek = None;
+                    let at = if to_key { pts_us } else { target };
+                    clock.set_position_us(at);
+                    // (to the key frame: the sound goes there too)
+                    if to_key
+                        && at != target
+                        && let Some(sound) = &s.sound
+                    {
+                        sound.seek(at);
+                    }
+                    listener.on_seek_completed(at / 1000);
+                }
+            }
+            PresenterEvent::Ended => {
+                s.video_ended = true;
+                if s.sound.is_none() || s.sound_ended {
+                    end(&mut s, &clock);
+                }
+            }
+            PresenterEvent::Error(e) => {
+                crate::util::TaggedLogger::new("SoftwareVideo").w(|| format!("decoder: {e}"));
+            }
+        }
+    }
+}
+
+/// What the media's picture is played with: its presenter, started on a demuxer (none without a picture KompozR
+/// decodes, or for a session of sound alone), and what is told of the media as it gets ready.
+type StartedVideo = (Option<Arc<SoftwareVideo>>, MediaInfo);
+
+/// Starts the picture of `demuxer` (what [`open_session`] and a restart share): its presenter where KompozR decodes
+/// it, the media's info; the decoder's error where it can't be made.
+fn start_video(
+    demuxer: VideoDemuxer,
+    audio_only: bool,
+    shared: &Arc<Mutex<Shared>>,
+    listener: &SessionListener,
+    clock: &Arc<MediaClock>,
+    output: VideoOutput,
+) -> Result<StartedVideo, String> {
+    let info = demuxer.info().clone();
+    let stream = info.video.clone().filter(|_| !audio_only);
+    let video_codec = stream.as_ref().and_then(|v| v.codec).filter(|c| c.decodes());
+    let mut media = MediaInfo::new(info.duration_us / 1000, 0, 0);
+    let (Some(codec), Some(stream)) = (video_codec, stream.as_ref()) else {
+        media.mime_type = Some(info.container.sound_mime(info.webm).into());
+        return Ok((None, media));
+    };
+    let decoder = SoftwareVideoDecoder::new(codec, &stream.config, stream.hints, 0)?;
+    let presenter = SoftwareVideo::start(
+        Box::new(demuxer),
+        decoder,
+        output,
+        Arc::clone(clock) as Arc<dyn PresentationClock>,
+        Box::new(presenter_events(shared, listener, clock)),
+    );
+    let (w, h) = stream.display_size();
+    media = MediaInfo {
+        mime_type: Some(info.container.mime(info.webm).into()),
+        frame_rate: stream.frame_rate,
+        ..MediaInfo::new(info.duration_us / 1000, w, h)
+    };
+    Ok((Some(Arc::new(presenter)), media))
+}
+
 fn open_session(o: Opening) {
     let Opening {
         opener,
@@ -543,6 +660,8 @@ fn open_session(o: Opening) {
         Ok(source) => source,
         Err((kind, why)) => return fail(kind, why),
     };
+    // (stage 20: a stream read as it arrives: a reader of it kept for the sound, and to close it by)
+    let stream = source.is_progressive().then(|| source.another_reader()).flatten();
     let Some(demuxer) = VideoDemuxer::open(source) else {
         return fail(SessionErrorKind::Source, "format not supported: not a container KompozR reads".into());
     };
@@ -553,21 +672,24 @@ fn open_session(o: Opening) {
             "format not supported: KompozR's own decoders are off (ExtensionRendererMode.OFF)".into(),
         );
     }
-    let stream = info.video.clone().filter(|_| !audio_only);
-    let video_codec = stream.as_ref().and_then(|v| v.codec).filter(|c| c.decodes());
+    let picture = info.video.clone().filter(|_| !audio_only);
+    let video_codec = picture.as_ref().and_then(|v| v.codec).filter(|c| c.decodes());
     let sound_id = default_sound(&info);
+    let progressive = stream.is_some();
     {
         let mut s = lock(&shared);
         s.info = Some(info.clone());
         s.reopen = Some((Arc::clone(&opener), uri.clone(), headers.clone()));
         s.output = sound_output;
+        s.stream = stream;
+        s.audio_only = audio_only;
     }
     if video_codec.is_none() && sound_id.is_none() {
         let tracks = tracks_of(&info, None);
         if let Some(why) = unplayable_sound(&tracks, false).filter(|_| !info.sound.is_empty()) {
             return fail(SessionErrorKind::Codec, why);
         }
-        let what = stream
+        let what = picture
             .as_ref()
             .and_then(|v| info.tracks.iter().find(|t| t.id == v.id))
             .and_then(|t| t.mime.clone())
@@ -575,68 +697,12 @@ fn open_session(o: Opening) {
         return fail(SessionErrorKind::Codec, format!("format not supported: no decoder for the video ({what})"));
     }
     clock.set_end_us((info.duration_us > 0).then_some(info.duration_us));
-    let mut video = None;
-    let mut media = MediaInfo::new(info.duration_us / 1000, 0, 0);
-    if let (Some(codec), Some(stream)) = (video_codec, stream.as_ref()) {
-        let decoder = match SoftwareVideoDecoder::new(codec, &stream.config, stream.hints, 0) {
-            Ok(d) => d,
-            Err(e) => return fail(SessionErrorKind::Codec, e),
-        };
-        let events = {
-            let (shared, listener, clock) = (Arc::clone(&shared), listener.clone(), Arc::clone(&clock));
-            move |event: PresenterEvent| {
-                let mut s = lock(&shared);
-                if s.released {
-                    return;
-                }
-                match event {
-                    PresenterEvent::Size(w, h) => listener.on_video_size(w, h),
-                    PresenterEvent::Shown { pts_us, seek } => {
-                        if let Some((n, target, to_key)) = s.seek
-                            && n == seek
-                        {
-                            s.seek = None;
-                            let at = if to_key { pts_us } else { target };
-                            clock.set_position_us(at);
-                            // (to the key frame: the sound goes there too)
-                            if to_key
-                                && at != target
-                                && let Some(sound) = &s.sound
-                            {
-                                sound.seek(at);
-                            }
-                            listener.on_seek_completed(at / 1000);
-                        }
-                    }
-                    PresenterEvent::Ended => {
-                        s.video_ended = true;
-                        if s.sound.is_none() || s.sound_ended {
-                            end(&mut s, &clock);
-                        }
-                    }
-                    PresenterEvent::Error(e) => {
-                        crate::util::TaggedLogger::new("SoftwareVideo").w(|| format!("decoder: {e}"));
-                    }
-                }
-            }
-        };
-        let presenter = SoftwareVideo::start(
-            Box::new(demuxer),
-            decoder,
-            output,
-            Arc::clone(&clock) as Arc<dyn PresentationClock>,
-            Box::new(events),
-        );
-        video = Some(Arc::new(presenter));
-        let (w, h) = stream.display_size();
-        media = MediaInfo {
-            mime_type: Some(info.container.mime(info.webm).into()),
-            frame_rate: stream.frame_rate,
-            ..MediaInfo::new(info.duration_us / 1000, w, h)
-        };
-    } else {
-        media.mime_type = Some(info.container.sound_mime(info.webm).into());
-    }
+    let (video, mut media) = match start_video(demuxer, audio_only, &shared, &listener, &clock, output) {
+        Ok(started) => started,
+        Err(e) => return fail(SessionErrorKind::Codec, e),
+    };
+    // (stage 20: a stream read as it arrives can't be sought in: Media3's isCurrentMediaItemSeekable false)
+    media.seekable = !progressive;
     let sound = sound_id.and_then(|id| start_sound(&shared, &clock, &effects, &skipper, id, 0));
     media.has_audio = sound.is_some();
     let mut s = lock(&shared);
@@ -682,6 +748,88 @@ fn open_session(o: Opening) {
     let _ = (&video, &sound);
 }
 
+/// (stage 20) What a progressive stream's restart needs: the session's parts.
+struct Restart {
+    shared: Arc<Mutex<Shared>>,
+    clock: Arc<MediaClock>,
+    output: VideoOutput,
+    effects: Arc<AudioEffects>,
+    skipper: Arc<SilenceSkipper>,
+    listener: SessionListener,
+}
+
+/// (stage 20) A progressive stream opened anew from its start (a seek in it, its end looped or played again: Media3
+/// treats every seek into an unseekable media as one to its start, and loads it again from there): its server asked
+/// again, the picture and the sound started on the new connection, the seek told done at 0.
+fn restart_streams(r: Restart) {
+    let Restart { shared, clock, output, effects, skipper, listener } = r;
+    let fail = |kind, message: String| {
+        let mut s = lock(&shared);
+        s.restarting = false;
+        if !s.released {
+            listener.on_error(kind, message);
+        }
+    };
+    let Some((opener, uri, headers)) = lock(&shared).reopen.clone() else { return };
+    let source = match opener(&uri, &headers) {
+        Ok(source) => source,
+        Err((kind, why)) => return fail(kind, why),
+    };
+    let stream = source.is_progressive().then(|| source.another_reader()).flatten();
+    let Some(demuxer) = VideoDemuxer::open(source) else {
+        return fail(SessionErrorKind::Source, "format not supported: not a container KompozR reads".into());
+    };
+    let info = demuxer.info().clone();
+    let (audio_only, wanted) = {
+        let mut s = lock(&shared);
+        s.info = Some(info.clone());
+        s.stream = stream;
+        (s.audio_only, s.chosen_sound.or_else(|| default_sound(&info)))
+    };
+    let video = match start_video(demuxer, audio_only, &shared, &listener, &clock, output) {
+        Ok((video, _)) => video,
+        Err(e) => return fail(SessionErrorKind::Codec, e),
+    };
+    let sound = wanted.and_then(|id| start_sound(&shared, &clock, &effects, &skipper, id, 0));
+    let mut s = lock(&shared);
+    s.restarting = false;
+    if s.released {
+        let stream = s.stream.take();
+        drop(s);
+        if let Some(k) = stream {
+            k.close();
+        }
+        if let Some(v) = video {
+            v.release();
+        }
+        if let Some(a) = sound {
+            a.release();
+        }
+        return;
+    }
+    clock.set_position_us(0);
+    clock.set_playing(s.playing);
+    if let Some(a) = &sound {
+        a.set_volume(s.volume);
+        a.set_speed(s.rate, s.keep_pitch);
+        if s.playing {
+            a.play();
+        }
+        #[cfg(target_family = "wasm")]
+        pumped::add_sound(a);
+    }
+    #[cfg(target_family = "wasm")]
+    if let Some(v) = &video {
+        pumped::add(v);
+    }
+    s.sound_track = sound.as_ref().and(wanted);
+    s.video = video;
+    s.sound = sound;
+    s.video_ended = false;
+    s.sound_ended = false;
+    listener.on_seek_completed(0);
+}
+
 impl SoftwareSession {
     fn new() -> SoftwareSession {
         SoftwareSession {
@@ -690,6 +838,50 @@ impl SoftwareSession {
             output: VideoOutput::new(),
             effects: AudioEffects::new(),
             skipper: SilenceSkipper::new(),
+        }
+    }
+
+    /// (stage 20) Opens the progressive stream anew from its start ([`restart_streams`], in the background): the
+    /// connection read now closed, the picture and the sound on it released.
+    fn restart(&self) {
+        let (listener, stream, video, sound) = {
+            let mut s = lock(&self.shared);
+            if s.released || !s.ready || s.restarting {
+                return;
+            }
+            let Some(listener) = s.listener.clone() else { return };
+            s.restarting = true;
+            s.seek = None;
+            s.sound_seek = None;
+            (listener, s.stream.take(), s.video.take(), s.sound.take())
+        };
+        if let Some(stream) = stream {
+            stream.close();
+        }
+        if let Some(v) = video {
+            v.release();
+        }
+        if let Some(a) = sound {
+            a.release();
+        }
+        self.clock.set_position_us(0);
+        let r = Restart {
+            shared: Arc::clone(&self.shared),
+            clock: Arc::clone(&self.clock),
+            output: self.output.clone(),
+            effects: Arc::clone(&self.effects),
+            skipper: Arc::clone(&self.skipper),
+            listener,
+        };
+        if cfg!(target_family = "wasm") {
+            restart_streams(r);
+        } else {
+            let opening = kompoz_coroutines::BackgroundWork::begin();
+            let work = move || {
+                restart_streams(r);
+                drop(opening);
+            };
+            std::thread::Builder::new().name("kompoz-video-open".into()).spawn(work).ok();
         }
     }
 
@@ -757,6 +949,11 @@ impl PlaybackSession for SoftwareSession {
 
     fn seek_to(&self, position_ms: i64) {
         let mut s = lock(&self.shared);
+        // (stage 20: a stream read as it arrives: from its start again, asked of its server anew)
+        if s.stream.is_some() {
+            drop(s);
+            return self.restart();
+        }
         let exact = s.mode != SeekMode::CLOSEST_SYNC;
         seek_all(&mut s, &self.clock, position_ms.saturating_mul(1000), exact, true);
     }
@@ -862,6 +1059,10 @@ impl PlaybackSession for SoftwareSession {
             let mut s = lock(&self.shared);
             s.released = true;
             s.listener = None;
+            // (stage 20: a stream read as it arrives closed first: what waits for its bytes ends at once)
+            if let Some(stream) = s.stream.take() {
+                stream.close();
+            }
             (s.video.take(), s.sound.take())
         };
         if let Some(v) = video {

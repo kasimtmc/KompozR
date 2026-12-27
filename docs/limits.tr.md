@@ -724,6 +724,18 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   Platformda yoksa kareler içerik olarak çizilir. Birleştiricinin resminin görüntüleriyle sınanır, uygulamanın
   çubukların üstündeki yarı saydam şeridi onlarla karışmış bulunur (Weston'ın screenshooter'ı, Chrome'un DevTools'u,
   macOS'un screencapture'ı, Windows'un ekran kopyası, yerelde KDE; X11'in Xvfb'sinde yalnızca çubuklar ve denetimler).
+- (20. aşama) Tek bir aşamalı dosya olarak sunulan canlı bir akışı (uzunluk yok ya da bayt aralığı sunulmuyor: parçalar
+  hâlinde gönderilen parçalı bir MP4) ortamı kendisi okuyan motorlar — KompozR'ın MediaCodec motoru ve yazılım motoru —
+  geldikçe okur: süresi yoktur ve içinde atlanamaz (`is_seekable` false, Media3'ün `isCurrentMediaItemSeekable`'ı);
+  bir atlama onu olduğu yerde bırakır, yeniden oynatılması ya da döngüsü sunucusundan başından yeniden ister (bir
+  uygulama URL'sini sunucusunun aldığı başlangıçla yeniden açarak atlar). KompozR'ın kendi ayrıştırıcısı böyle yalnızca
+  bir MP4 (parçalı, ya da başlığı başta olan) okur — geldikçe okunan Matroska, WebM ve Ogg reddedilir (okuyucuları
+  dosyanın sonuna bakar) ve platform motorlarına kalır —; geldikçe okunan bir ortamın küçük resmi olmaz
+  (`load_video_thumbnail` vermez) ve ayrıca kare okunmaz (`FrameDecoder`), geç başlayan bir okuyucu (tutulan ilk
+  2 MiB'ın ötesinde 8 MiB'tan fazlası geçtikten sonra seçilen bir ses izi) bir şey bulamaz ve artık çalmaz, yazılım
+  motoru da baytları beklenirken arabelleğe almayı bildirmez (MediaCodec motoru bildirir). Bağlantısı HTTP
+  istemcisinin süresi boyunca (Android, Linux ve macOS'ta 20 sn, Windows'ta WinHTTP'nin 30 sn'si) hiç bayt gelmezse
+  başarısız olur; hiçbir şey onu yeniden bağlamaz.
 - Windows: ortam motoru bir seferde tek kaynak oynatır, bu yüzden bir çalma listesinin sonraki öğesi sonda yerine
   geçer (önceden açılır ama boşluksuz değildir; macOS'un kuyruk oynatıcısı boşluksuz sürer); başka bir hızda perde
   motorundur (`preservesPitch` görmezden gelinir); ortamın kendi altyazılarını KompozR kabın içinden okur (Media
@@ -778,7 +790,10 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   MPEG-TS, Ogg, MP3, FLAC, WAV, AAC, AMR, 3GP) ve çözücülerinin çözdüğünü oynatır: dosyalardan ve `file:` URI'lerinden,
   `fd:N`'den (başka bir uygulamanın verdiği bir tanımlayıcı: "birlikte aç"), `content://` URI'lerinden (sağlayıcıları
   açar), APK'nın varlıklarından ve http(s) URL'lerinden (Java'nın `HttpURLConnection`'ıyla aralık aralık, her istekte
-  oturumun başlıklarıyla okunur; aralıkları yok sayan bir sunucu her blok için baştan okunur); akış içi altyazıları
+  oturumun başlıklarıyla okunur; (20. aşama) sunucusu uzunluk söylemeyen ya da aralık sunmayan biri — tek bir aşamalı
+  dosya olarak sunulan canlı bir akış — hiçbir aralık istemeyen ilk bağlantısında geldikçe okunur: süresi yoktur,
+  içinde atlanamaz, başından yeniden oynatılır; aşağıda canlı akışın satırına bkz.); akış içi
+  altyazıları
   MediaExtractor'ın metin izleridir (MP4'ün zamanlı metni, Matroska'nın SubRip, ASS ve WebVTT'si, aygıtın çıkarıcısı
   listelediğinde). MediaExtractor'ın listelemediği ses izlerini — Matroska'da AC-3, E-AC-3 ve DTS; MPEG-TS'te DTS ve
   biri dışındaki bütün ses izleri — KompozR dosyadan kendisi okur ve aygıtta çözücüsü varsa çalar (ortamın uzunluğu

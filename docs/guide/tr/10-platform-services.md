@@ -3237,6 +3237,27 @@ pub fn stream_player() -> MediaPlaybackState {
 }
 ```
 
+## Tek bir dosya olarak sunulan canlı bir akış
+
+Canlı bir kodlayıcının sunucusu akışını çoğu zaman düz HTTP üzerinden tek bir aşamalı dosya olarak gönderir —
+kodlandıkça yazılan parçalı bir MP4 (CMAF: örneğin H.264 ya da HEVC ve AAC) —; `Content-Length` olmadan (ya da
+parçalar hâlinde), sonu bilinmeden ve bayt aralıkları sunulmadan. KompozR onu Media3 gibi oynatır: ilk istek hiçbir
+aralık istemez, uzunluk söylemeyen ya da aralık sunmayan (`Accept-Ranges: none`) bir sunucu o tek bağlantı üzerinden
+akış geldikçe okunur, parçaları geldikçe oynatılır; hiçbir şey bir aralık istemez ya da dosyanın sonunu aramaz,
+ortamın başlığının örnek tablolarına da gerek yoktur. Böyle bir ortam süresiz hazır olur (`duration_ms` 0, Media3'ün
+`C.TIME_UNSET`'i) ve içinde atlanamaz: `is_seekable` (Kotlin'de `isSeekable`) Media3'ün
+`isCurrentMediaItemSeekable`'ı gibi false'tur, böylece bir uygulama atlama çubuğunu gizler; `seek_to`/`seek_to_millis`
+onu olduğu yerde bırakır. Baytları beklenirken oynatıcı arabelleğe alır; sunucu bağlantıyı kapattığı yerde biter.
+Bitişinden sonra yeniden oynatılınca ya da döngüye alınınca sunucusundan başından yeniden istenir. Böyle bir akışta
+atlayan bir uygulama URL'sini sunucusunun aldığı başlangıçla yeniden açar (örneğin Konrul'un `?start_ms=…`'i).
+
+Ortamı kendisi okuyan her motor onu böyle oynatır: Android'de KompozR'ın MediaCodec motoru (NDK'nin MediaExtractor'ı
+akışı geldikçe okur, Java'nın bağlantısı hiçbir aralık istemez) ve her platformda KompozR'ın kendi yazılım motoru (MP4
+ayrıştırıcısı parça parça okur, platformun HTTP istemcisi — libcurl, WinHTTP, NSURLSession — gövdeyi geldikçe verir).
+ExoPlayer, GStreamer, Media Foundation ve AVFoundation böyle bir akışı kendi HTTP kaynaklarıyla okur. Geldikçe okunan
+bir ortamın küçük resmi olmaz, KompozR'ın ayrıştırıcısı da böyle yalnızca bir MP4 okur (bkz. [KompozR'ın
+yapmadıkları](../../limits.tr.md)).
+
 ## Bir ortamın ne olduğu
 
 `probeMedia` (Rust'ta `probe_media`) bir ortamın ne olduğunu onu oynatmadan söyler: bir galerinin her video için

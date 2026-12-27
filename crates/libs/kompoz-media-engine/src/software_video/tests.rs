@@ -595,6 +595,212 @@ fn the_engine_of_our_own_plays_seeks_and_ends() {
     off.release();
 }
 
+/// (stage 20) A loopback HTTP client of the test's own (the platform's isn't there): a GET without a range, its
+/// answer's head and its chunked body handed over as they arrive.
+struct LoopbackHttp;
+
+impl crate::http::MediaHttp for LoopbackHttp {
+    fn get(
+        &self,
+        _: &str,
+        _: &[(String, String)],
+        _: Option<(u64, Option<u64>)>,
+    ) -> Result<crate::http::HttpResponse, String> {
+        Err("the loopback client reads streams only".into())
+    }
+
+    fn stream(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        sink: &mut dyn crate::http::HttpBodySink,
+    ) -> Result<(), String> {
+        use std::io::{BufRead, Read, Write};
+        let rest = url.strip_prefix("http://").ok_or("not http")?;
+        let (host, path) = rest.split_once('/').ok_or("no path")?;
+        let mut c = std::net::TcpStream::connect(host).map_err(|e| e.to_string())?;
+        let mut request = format!("GET /{path} HTTP/1.1\r\nHost: {host}\r\nConnection: close\r\n");
+        for (k, v) in headers {
+            request += &format!("{k}: {v}\r\n");
+        }
+        c.write_all(format!("{request}\r\n").as_bytes()).map_err(|e| e.to_string())?;
+        let mut r = std::io::BufReader::new(c);
+        let mut line = String::new();
+        r.read_line(&mut line).map_err(|e| e.to_string())?;
+        let status: u16 = line.split(' ').nth(1).and_then(|s| s.parse().ok()).ok_or("no status")?;
+        let mut fields = Vec::new();
+        loop {
+            line.clear();
+            r.read_line(&mut line).map_err(|e| e.to_string())?;
+            let Some((k, v)) = line.trim_end().split_once(':') else { break };
+            fields.push((k.to_string(), v.trim().to_string()));
+        }
+        let head = crate::http::HttpHead::of_headers(status, &fields, None);
+        if !sink.head(&head) {
+            return Ok(());
+        }
+        loop {
+            line.clear();
+            r.read_line(&mut line).map_err(|e| e.to_string())?;
+            let size = usize::from_str_radix(line.trim(), 16).map_err(|e| format!("{e}: {line:?}"))?;
+            if size == 0 {
+                return Ok(());
+            }
+            let mut chunk = vec![0; size + 2];
+            r.read_exact(&mut chunk).map_err(|e| e.to_string())?;
+            if !sink.data(&chunk[..size]) || sink.cancelled() {
+                return Ok(());
+            }
+        }
+    }
+}
+
+/// (stage 20) A live stream served as one progressive fragmented MP4 (CMAF's: a `moov` of empty sample tables and
+/// `trex` defaults, then `moof` + `mdat` pairs) over plain HTTP — sent in chunks, no `Content-Length`, no byte
+/// ranges, its fragments a while apart, its end where the connection closes —, as a desktop shrunk live by another
+/// app is: the engine of our own plays its picture and its sound as the fragments arrive, before the stream ends,
+/// reads it on that one connection with no `Range` header, tells no duration and that it can't be sought in
+/// (Media3's TIME_UNSET and isCurrentMediaItemSeekable false), ends as the connection closes; a seek (here, a replay
+/// after the end) asks the server for it anew from its start (Media3's restart of an unseekable media), and a
+/// session released while it waits for bytes that don't come is released at once.
+#[test]
+fn a_progressive_fragmented_mp4_plays_as_its_fragments_arrive() {
+    use crate::engine::PlaybackEngine;
+    use std::io::{Read, Write};
+    let fragmented = ["-c:a", "libopus", "-movflags", "+frag_keyframe+empty_moov+default_base_moof"];
+    let Some(path) = stream("live-vp9.mp4", VP9, true, &fragmented) else { return };
+    let file = std::fs::read(&path).unwrap();
+    // (its top-level boxes: the header — ftyp, moov —, then each moof with its mdat; the mfra index left out, as a
+    // live stream has none)
+    let mut parts: Vec<Vec<u8>> = vec![Vec::new()];
+    let mut at = 0;
+    while at + 8 <= file.len() {
+        let size = u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+        match &file[at + 4..at + 8] {
+            b"moof" => parts.push(file[at..at + size].to_vec()),
+            b"mfra" => {}
+            _ => parts.last_mut().unwrap().extend_from_slice(&file[at..at + size]),
+        }
+        at += size;
+    }
+    assert!(parts.len() >= 4, "a header and fragments: {}", parts.len());
+    let server_socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/live.mp4?start_ms=0", server_socket.local_addr().unwrap());
+    let requests = Arc::new(Mutex::new(Vec::<String>::new()));
+    let (go, gate) = std::sync::mpsc::channel::<()>();
+    let server = {
+        let (requests, parts) = (Arc::clone(&requests), parts.clone());
+        std::thread::spawn(move || {
+            for n in 0..3 {
+                let (mut c, _) = server_socket.accept().unwrap();
+                let mut request = Vec::new();
+                let mut byte = [0u8; 1];
+                while !request.ends_with(b"\r\n\r\n") && c.read(&mut byte).unwrap() == 1 {
+                    request.push(byte[0]);
+                }
+                requests.lock().unwrap().push(String::from_utf8_lossy(&request).into_owned());
+                let answer = "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\n\
+                              Cache-Control: no-store\r\n\r\n";
+                let _ = c.write_all(answer.as_bytes());
+                let mut send = |data: &[u8]| {
+                    let _ = c.write_all(format!("{:x}\r\n", data.len()).as_bytes());
+                    let _ = c.write_all(data);
+                    let _ = c.write_all(b"\r\n");
+                    let _ = c.flush();
+                };
+                // (the header and the first fragment; the rest once the test saw them play, a while apart)
+                send(&parts[0]);
+                send(&parts[1]);
+                if n != 1 {
+                    gate.recv().unwrap();
+                }
+                if n == 2 {
+                    // (the third session's stream: nothing more, the session released meanwhile)
+                    continue;
+                }
+                for part in &parts[2..] {
+                    std::thread::sleep(Duration::from_millis(150));
+                    send(part);
+                }
+                let _ = c.write_all(b"0\r\n\r\n");
+            }
+        })
+    };
+    let engine = super::SoftwareEngine::with_opener(
+        &crate::engine::EngineConfig::default(),
+        Arc::new(|uri: &str, headers: &std::collections::BTreeMap<String, String>| {
+            super::session::open_uri_with(Some(Arc::new(LoopbackHttp)), uri, headers)
+        }),
+    );
+    let queue = Arc::new(SerialQueue::default());
+    let session = engine.open(&url, SessionListener::new(1, Arc::clone(&queue)), &Default::default());
+    let events = Arc::new(Mutex::new(Vec::<SessionEvent>::new()));
+    let poll = |queue: &SerialQueue, events: &Arc<Mutex<Vec<SessionEvent>>>| {
+        while let std::task::Poll::Ready(job) = queue.poll_next(std::task::Waker::noop()) {
+            if let crate::engine::Job::Event { event, .. } = job {
+                if let SessionEvent::Error(kind, why) = &event {
+                    panic!("{kind:?}: {why}");
+                }
+                events.lock().unwrap().push(event);
+            }
+        }
+    };
+    let has = |events: &Arc<Mutex<Vec<SessionEvent>>>, f: &dyn Fn(&SessionEvent) -> bool| {
+        poll(&queue, events);
+        events.lock().unwrap().iter().any(f)
+    };
+    wait_for("ready", || has(&events, &|e| matches!(e, SessionEvent::Ready(_))));
+    let ready = events.lock().unwrap().iter().find_map(|e| match e {
+        SessionEvent::Ready(i) => Some(i.clone()),
+        _ => None,
+    });
+    let ready = ready.unwrap();
+    // (no duration — Media3's C.TIME_UNSET —, not seekable, its picture and its sound)
+    assert_eq!((ready.duration_ms, ready.seekable), (0, false));
+    assert_eq!((ready.width, ready.height, ready.has_audio), (64, 48, true));
+    assert_eq!(ready.mime_type.as_deref(), Some("video/mp4"));
+    session.play();
+    // (the first fragment's pictures shown and its sound heard while the rest isn't sent yet)
+    wait_for("the first fragment's pictures", || session.displayed_frame_ms().is_some_and(|ms| ms >= 200));
+    wait_for("the first fragment's sound", || session.position_ms() >= 200);
+    assert!(session.stats().rendered_frames >= 5, "{:?}", session.stats());
+    assert!(!has(&events, &|e| *e == SessionEvent::Ended), "not ended before the stream is");
+    go.send(()).unwrap();
+    wait_for("the end, as the connection closes", || has(&events, &|e| *e == SessionEvent::Ended));
+    assert!(session.stats().rendered_frames >= 25, "{:?}", session.stats());
+    {
+        let requests = requests.lock().unwrap();
+        // (one connection for the picture and the sound, no range asked for)
+        assert_eq!(requests.len(), 1, "{requests:?}");
+        assert!(requests[0].starts_with("GET /live.mp4?start_ms=0 "), "{}", requests[0]);
+        assert!(!requests[0].to_ascii_lowercase().contains("range:"), "{}", requests[0]);
+    }
+    // (a seek — a replay from the end — asks the server anew, from the start)
+    session.seek_to(500);
+    wait_for("the restart", || has(&events, &|e| *e == SessionEvent::SeekCompleted(0)));
+    session.play();
+    wait_for("its pictures again", || session.displayed_frame_ms().is_some_and(|ms| ms >= 100));
+    assert_eq!(requests.lock().unwrap().len(), 2);
+    assert!(!requests.lock().unwrap()[1].to_ascii_lowercase().contains("range:"));
+    session.release();
+    // (released while its reads wait for bytes that don't come: at once)
+    let queue3 = Arc::new(SerialQueue::default());
+    let third = engine.open(&url, SessionListener::new(1, Arc::clone(&queue3)), &Default::default());
+    let events3 = Arc::new(Mutex::new(Vec::<SessionEvent>::new()));
+    wait_for("the third session ready", || {
+        poll(&queue3, &events3);
+        events3.lock().unwrap().iter().any(|e| matches!(e, SessionEvent::Ready(_)))
+    });
+    third.play();
+    wait_for("its first fragment played out", || third.displayed_frame_ms().is_some_and(|ms| ms >= 200));
+    std::thread::sleep(Duration::from_millis(300));
+    let released = Instant::now();
+    third.release();
+    assert!(released.elapsed() < Duration::from_secs(2), "{:?}", released.elapsed());
+    go.send(()).unwrap();
+    server.join().unwrap();
+}
+
 /// What the engine of our own can't open fails with ExoPlayer's kind of error, as its opener says it: a missing file
 /// and a folder the source's (IO_FILE_NOT_FOUND); an http(s) URL with no HTTP client (no network: this test process
 /// sets none) the network's (IO_NETWORK_CONNECTION_FAILED); an opener's own kind passed on.

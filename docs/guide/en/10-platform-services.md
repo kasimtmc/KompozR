@@ -3224,6 +3224,27 @@ pub fn stream_player() -> MediaPlaybackState {
 }
 ```
 
+## A live stream served as one file
+
+A live encoder's server often sends its stream as one progressive file over plain HTTP — a fragmented MP4 (CMAF:
+H.264 or HEVC and AAC, say) written as it is encoded — with no `Content-Length` (or sent in chunks), its end unknown,
+and no byte ranges served. KompozR plays it as Media3 does: the first request asks for no range, and a server that
+tells no length or serves no ranges (`Accept-Ranges: none`) is read on that one connection as the stream arrives, its
+fragments played as they come; nothing asks for a range or looks for the file's end, and the media's header needs no
+sample tables. Such a media is ready with no duration (`duration_ms` 0, Media3's `C.TIME_UNSET`) and isn't seekable:
+`is_seekable` (Kotlin's `isSeekable`) is false, as Media3's `isCurrentMediaItemSeekable`, so an app hides its seek bar,
+and `seek_to`/`seek_to_millis` leave it where it is. While its bytes are awaited the player is buffering; where the
+server closes the connection it ends. Played again after its end, or looped, it is asked of its server anew from its
+start. An app that seeks in such a stream opens its URL again with the start its server takes (Konrul's `?start_ms=…`,
+say).
+
+Every engine that reads the media itself plays it this way: KompozR's MediaCodec engine on Android (the NDK's
+MediaExtractor reading the stream as it arrives, Java's connection asking for no range), and KompozR's own software
+engine on every platform (its MP4 demuxer reading fragment by fragment, the HTTP client of the platform — libcurl,
+WinHTTP, NSURLSession — handing the body over as it arrives). ExoPlayer, GStreamer, Media Foundation and AVFoundation
+read such a stream with their own HTTP sources. A media read as it arrives has no thumbnails, and KompozR's demuxer
+reads only an MP4 so (see [what KompozR doesn't do](../../limits.md)).
+
 ## What a media is
 
 `probeMedia` (Rust's `probe_media`) says what a media is without playing it — what a gallery shows of each video, or an

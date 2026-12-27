@@ -22,6 +22,7 @@ use crate::android::wire::VideoDescription;
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput, unplayable_sound};
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, probe_source};
+use kompoz_media_engine::progressive::ProgressiveStream;
 use kompoz_media_engine::software_video::demux::{Container, VideoDemuxer};
 use kompoz_media_engine::software_video::{CodedFrame, CodedSource, SoftwareVideoDecoder, SourceNext, VideoCodec};
 use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
@@ -82,6 +83,9 @@ pub struct Status {
     /// (stage 18) The picture is decoded by KompozR's own decoder: it goes to the output, or to a layer of
     /// KompozR's in a native layer's window (`video_layer`).
     pub software: AtomicBool,
+    /// (stage 20) The stream the media is read through as it arrives (an http(s) live stream's), closed as the
+    /// session is released: what waits for its bytes on the player's thread ends at once.
+    pub stream: Mutex<Option<Arc<ProgressiveStream>>>,
 }
 
 impl Status {
@@ -301,6 +305,9 @@ pub struct Player {
     audio_seen: (i64, i64),
     session: i64,
     interruption_mode: i32,
+    /// (stage 20) What it was opened with (a source read as it arrives is opened anew from its start: a seek in it).
+    uri: String,
+    headers: Vec<u8>,
 }
 
 /// A track's format read.
@@ -376,8 +383,10 @@ impl Player {
                 return None;
             }
         };
+        *status.stream.lock().unwrap_or_else(|e| e.into_inner()) = source.stream().cloned();
         // (a file whose end isn't known is the extractor's alone: seeking in it reads it again from its start)
-        let budget = if matches!(source, Source::Http(_)) { Budget::REMOTE } else { Budget::LOCAL };
+        let budget =
+            if matches!(source, Source::Http(_) | Source::Live { .. }) { Budget::REMOTE } else { Budget::LOCAL };
         let whole = || source.reader().and_then(|r| r.len().filter(|n| *n > 0).map(|n| Seekable(r, n)));
         let sound = whole().and_then(|mut file| container_sound(&mut file, budget));
         let (mut formats, mut container_mime) = (Vec::new(), None);
@@ -448,6 +457,8 @@ impl Player {
             audio_seen: (i64::MIN, 0),
             session,
             interruption_mode,
+            uri: uri.to_string(),
+            headers,
         };
         let pick = |kind: TrackType| {
             let of_kind: Vec<usize> = (0..player.formats.len())
@@ -540,8 +551,12 @@ impl Player {
         }
         let video = player.video.as_ref().map(|v| &v.format).or(player.soft.as_ref().map(|s| &s.format));
         let audio = audio_index.and_then(|i| player.sounds.iter().find(|s| s.0 == i)).map(|s| &s.1);
-        let info =
+        let mut info =
             ndk_media::media_info(video, audio.filter(|_| player.audio.is_some()), player.container_mime.clone());
+        // (stage 20: a stream read as it arrives can't be sought in — Media3's isCurrentMediaItemSeekable false —, and
+        // its readers' waits for its bytes are the engine's buffering)
+        info.seekable = player.source.stream().is_none();
+        player.watch_stream();
         // The tracks first, then ready, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows
         // them (queued together: the UI thread never sees it ready without them).
         listener.on_tracks_and_ready(player.tracks(), info);
@@ -1096,7 +1111,67 @@ impl Player {
         }
     }
 
+    /// (stage 20) The buffering of a source read as it arrives told as its readers wait for its bytes.
+    fn watch_stream(&self) {
+        if let Some(stream) = self.source.stream() {
+            let listener = self.listener.clone();
+            stream.set_waiting_hook(Some(Arc::new(move |waiting| listener.on_buffering(waiting))));
+        }
+    }
+
+    /// (stage 20) A source read as it arrives opened anew from its start (a seek in it, its end looped or played
+    /// again: Media3 treats every seek into an unseekable media as one to its start, and loads it again from there):
+    /// its server asked again, the tracks playing started over on the new connection, the seek told done at 0.
+    fn restart(&mut self) {
+        let video_index = self.video.as_ref().map(|v| v.index).or(self.soft.as_ref().map(|s| s.index));
+        let (audio_index, text_index) = (self.audio.as_ref().map(|a| a.index), self.text.as_ref().map(|t| t.index));
+        self.video = None;
+        self.soft = None;
+        self.audio = None;
+        self.text = None;
+        let source = match Source::open(&self.uri, &self.headers) {
+            Ok(source) => source,
+            Err((kind, message)) => {
+                super::super::log_error(&format!("kompoz: MediaCodec engine: {message}"));
+                self.failed = true;
+                self.listener.on_error(kind, message);
+                return;
+            }
+        };
+        *self.status.stream.lock().unwrap_or_else(|e| e.into_inner()) = source.stream().cloned();
+        // (the connection read until now closed with its source)
+        self.source = source;
+        self.watch_stream();
+        self.ended = false;
+        self.audio_clock_done = false;
+        self.seek_reported = true;
+        self.set_clock(0);
+        if let Some(i) = video_index.filter(|_| !self.audio_only)
+            && let Err((kind, message)) = self.start_video(i, 0)
+        {
+            self.failed = true;
+            self.listener.on_error(kind, message);
+            return;
+        }
+        if let Some(i) = audio_index
+            && let Err((_, message)) = self.start_audio(i, 0)
+        {
+            super::super::log_error(&format!("kompoz: MediaCodec engine: no sound: {message}"));
+        }
+        if let Some(i) = text_index
+            && let Err((_, message)) = self.start_text(i)
+        {
+            super::super::log_error(&format!("kompoz: MediaCodec engine: no subtitles: {message}"));
+        }
+        self.wake_soft();
+        self.listener.on_seek_completed(0);
+    }
+
     fn seek(&mut self, target_us: i64, exact: bool) {
+        // (stage 20: a source read as it arrives: from its start again, asked of its server anew)
+        if self.source.stream().is_some() {
+            return self.restart();
+        }
         let target_us = target_us.max(0);
         self.ended = false;
         self.audio_clock_done = false;

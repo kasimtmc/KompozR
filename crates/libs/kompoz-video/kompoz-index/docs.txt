@@ -51,6 +51,7 @@ doc		YCbCrMatrix	YCgCo	(stage 18) YCgCo (H.273 8): Cg in the Cb plane, Co in the
 doc		MatrixStep	YCgCoR	The lossless lifting of H.273's equations 62 to 65 on the rounded codes.
 doc		YCbCrMatrix	YCgCoRe	(stage 18) YCgCo-R, "even" (H.273 16): RGB of the coded depth less 2, lifted losslessly.
 doc		YCbCrMatrix	YCgCoRo	(stage 18) YCgCo-R, "odd" (H.273 17): RGB of the coded depth less 1.
+doc	container		another_reader	(stage 20) Another reader of the same bytes, for a source that can't be opened again (a progressive stream's: the same connection read); none for the others.
 doc	container	ContainerColor	apply	The colours a decoder's frames are taken as: `forced` (a Dolby Vision base layer's, see `DolbyVisionConfig.decide`) over what the frame says, then log footage's transfer where the frame isn't HDR (cameras tag their log video as BT.709 or leave it untagged).
 doc	container		apply_colors	`forced` colours (a Dolby Vision base layer's) set over `color`'s, then `log`'s transfer where it isn't HDR.
 doc	container	Hdr10PlusIndex	at	The metadata of the frame shown at `ptsUs` (the latest frame at or before it, within a millisecond).
@@ -62,6 +63,7 @@ doc	draw	VideoPassUniforms	chroma	The chroma samples' offset from luma's (plane 
 doc	software	BitstreamColor	chroma_siting	Where chroma sits, if it says.
 doc	software	PlanarFrame	chroma_siting	Where chroma sits, if the bitstream says.
 doc	software	StreamHints	chroma_siting	Where chroma sits (Matroska's `ChromaSitingHorz`/`Vert`, H.273's chroma_sample_loc_type): used where the bitstream doesn't say.
+doc	container		close	(stage 20) Gives up the source for every reader of it (a progressive stream's: reads waiting for its bytes end at once, its connection closes); nothing for the others.
 doc		MatrixStep	code	Its number in video.slang (in the uniforms' `chroma.z`, times 16): constant luminance 1 + its curve's number, ICtCp's PQ and HLG forms 14 and 15, YCgCo-R 16.
 doc		StepCurve	code	Its number in video.slang: BT.709's 0, PQ 1, HLG 2, linear 3, the other SDR curves 4 and on.
 doc	software	BitstreamColor	color	The colours frames of it `height` high are shown in, as KompozR's decoders show them: its code points, what it leaves unspecified from `hints`' (the container's), else guessed by the height; its chroma siting, else the container's, else H.273's default (left); a Dolby Vision base layer's colours over them.
@@ -102,6 +104,7 @@ doc		GpuVideoFrame	from_planes	A frame of a software decoder's planes (copied he
 doc	software	BitstreamColor	h273	H.273's `(colourPrimaries, transferCharacteristics, matrixCoefficients)`, 2 where it doesn't say.
 doc	software	PlanarFrame	h273	H.273's `(colourPrimaries, transferCharacteristics, matrixCoefficients)`, 2 where the bitstream doesn't say.
 doc	software	StreamHints	h273	H.273's `(colourPrimaries, transferCharacteristics, matrixCoefficients)` (Matroska's `Colour`, MP4's `colr` `nclx`): each used where the bitstream's is 2 (unspecified). VP8 and VP9 say the matrix at most.
+doc	container		has_arrived	(stage 20) Whether a read of `len` bytes at `at` would get them without waiting (a progressive stream's that came, or where it ended); a reader that mustn't wait (a player's thread, which shows frames between reads) reads once they have. Always for the others.
 doc	software	BitstreamColor	hdr	HDR10's static metadata, if it has some.
 doc	software	PlanarFrame	hdr	HDR10's static metadata, if the bitstream has it.
 doc	software	StreamHints	hdr	HDR10's static metadata (Matroska's `MasteringMetadata`, MP4's `mdcv`/`clli`): used where the bitstream has none.
@@ -115,6 +118,7 @@ doc	software	PlanarFrame	into_video_frame	The frame for the renderer: none where
 doc	container		is_empty	Whether it has no bytes.
 doc		GpuVideoFrame	is_hdr	Whether it is HDR (PQ or HLG).
 doc		VideoColor	is_hdr	Whether it is HDR (PQ or HLG).
+doc	container		is_progressive	(stage 20) Whether it is a stream read as it arrives (an HTTP response of no known length — a live stream — read forward on its one connection): `len` is `Long.MAX_VALUE`, a read waits for its bytes (fewer only where the stream ended), bytes far behind the furthest read are gone (read as none), and it can't be opened again: a second reader of it is `anotherReader`'s. What reads it goes forward and doesn't seek.
 doc	dynamic	Hdr10Plus	knee	The knee point (0..1) and Bézier anchors (0..1) of the tone mapping curve, if the scene has one.
 doc		VideoColor	kr_kb	(stage 18) Its luma weights of red and blue (Kr, Kb): the matrix's, or derived from the primaries (H.273's equations 32 to 37: the primaries' luminances in the white's XYZ) for the chromaticity-derived ones; (0, 0) for the matrices without.
 doc		YCbCrMatrix	kr_kb	Its luma weights of red and blue (Kr, Kb) where they are fixed; (0, 0) for the matrices without (identity, YCgCo's, ST 2085's, ICtCp) or derived from the primaries (`VideoColor.krKb` has those).

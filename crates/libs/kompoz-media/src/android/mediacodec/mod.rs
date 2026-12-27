@@ -58,7 +58,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 struct Java {
     class: Global,
     open_content: MethodId,
-    http_length: MethodId,
+    http_open: MethodId,
+    http_stream_read: MethodId,
+    http_close: MethodId,
     http_read: MethodId,
     http_part: MethodId,
     request_focus: MethodId,
@@ -206,7 +208,9 @@ pub(super) fn load(env: &Env<'_>) {
         let s = |name: &std::ffi::CStr, signature: &std::ffi::CStr| env.static_method(&class, name, signature);
         let java = Java {
             open_content: s(c"openContent", c"([B)[J")?,
-            http_length: s(c"httpLength", c"([B[B)J")?,
+            http_open: s(c"httpOpen", c"([B[B)[J")?,
+            http_stream_read: s(c"httpStreamRead", c"(JI)[B")?,
+            http_close: s(c"httpClose", c"(J)V")?,
             http_read: s(c"httpRead", c"([B[BJI)[B")?,
             http_part: s(c"httpPart", c"([B[BJI)[B")?,
             request_focus: s(c"requestFocus", c"(JI)Z")?,
@@ -271,12 +275,35 @@ fn open_content(uri: &str) -> Option<(i32, i64, i64)> {
     (v.len() == 3 && v[0] >= 0).then(|| (v[0] as i32, v[1], v[2]))
 }
 
-/// An http(s) media's length with `headers` (NUL-ended texts): -1 unreachable, -2 an error status, -3 unknown.
-fn http_length(url: &str, headers: &[u8]) -> i64 {
-    let (Some(java), Some(env)) = (JAVA.get(), super::thread_env()) else { return -1 };
-    let (Some(u), Some(h)) = (env.new_bytes(url.as_bytes()), env.new_bytes(headers)) else { return -1 };
+/// (stage 20) What a request of an http(s) media with `headers` (NUL-ended texts) and no range was answered:
+/// its connection's handle (0: none, for a status that isn't 2xx), its status, its body's length (none: unknown, a
+/// live stream's) and what its `Accept-Ranges` says (`bytes` true, `none` false); none if there was no answer.
+fn http_open(url: &str, headers: &[u8]) -> Option<(i64, u16, Option<u64>, Option<bool>)> {
+    let java = JAVA.get()?;
+    let env = super::thread_env()?;
+    let (u, h) = (env.new_bytes(url.as_bytes())?, env.new_bytes(headers)?);
     let args = [jvalue::from(u.object()), jvalue::from(h.object())];
-    env.call_static_long(java.class.object(), java.http_length, &args).unwrap_or(-1)
+    let answer = env.call_static_object(java.class.object(), java.http_open, &args)?;
+    let v = env.longs(answer.object());
+    let (handle, status, length, ranges) = (*v.first()?, *v.get(1)?, *v.get(2)?, *v.get(3)?);
+    let status = u16::try_from(status).unwrap_or(0);
+    Some((handle, status, u64::try_from(length).ok(), (ranges >= 0).then_some(ranges == 1)))
+}
+
+/// (stage 20) The next bytes of [`http_open`]'s body `handle`, no more than `max`: waits for some; empty at the
+/// body's end, none if the connection failed or was closed.
+fn http_stream_read(handle: i64, max: i32) -> Option<Vec<u8>> {
+    let java = JAVA.get()?;
+    let env = super::thread_env()?;
+    let bytes = env.call_static_object(java.class.object(), java.http_stream_read, &[handle.into(), max.into()])?;
+    env.bytes(bytes.object())
+}
+
+/// (stage 20) Closes [`http_open`]'s connection `handle` (a read waiting on it fails at once).
+fn http_close(handle: i64) {
+    if let (Some(java), Some(env)) = (JAVA.get(), super::thread_env()) {
+        env.call_static_void(java.class.object(), java.http_close, &[handle.into()]);
+    }
 }
 
 /// `length` bytes of an http(s) media from `offset` (fewer at its end), none if the request failed.
@@ -572,6 +599,10 @@ impl PlaybackSession for MediaCodecSession {
         }
         // (nothing of it reaches the output from now on: the thread checks before it hands a frame over)
         self.status.released.store(true, Ordering::Relaxed);
+        // (stage 20: a stream read as it arrives closed: the player's thread, waiting for its bytes, goes on at once)
+        if let Some(stream) = self.status.stream.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            stream.close();
+        }
         let _ = self.tx.send(Command::Release);
         if let Some(output) = &self.output {
             output.clear();

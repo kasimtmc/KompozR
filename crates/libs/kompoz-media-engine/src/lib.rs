@@ -40,6 +40,7 @@ pub mod mp4;
 pub mod offline;
 mod play_order;
 pub mod probe;
+pub mod progressive;
 pub mod software_video;
 #[doc(hidden)]
 pub mod sound;

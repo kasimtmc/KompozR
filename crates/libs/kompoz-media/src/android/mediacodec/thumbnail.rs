@@ -19,7 +19,8 @@ use kompoz_video::container::Seekable;
 /// KompozR's own (AV1, VP9, VP8 and Theora — a 10-bit AV1 the device's decoder doesn't take, a Theora MediaExtractor
 /// doesn't list —, read by KompozR's demuxer).
 pub fn frame_at(uri: &str, position_ms: i64, mode: SeekMode, headers: &[u8]) -> Option<VideoFrame> {
-    let source = Source::open(uri, headers).ok()?;
+    // (stage 20: a stream read as it arrives — a live stream's — has no time to go to: no frame of it)
+    let source = Source::open(uri, headers).ok().filter(|s| s.stream().is_none())?;
     let video = source.extractor().ok().and_then(|extractor| {
         let index = (0..extractor.track_count()).find(|&i| {
             extractor

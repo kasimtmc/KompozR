@@ -3,6 +3,7 @@
 # The format: crates/core/kompoz-macros/src/api_index.rs. Parameters: r without a default, d with one (R, D #[memoized]);
 # :N where a trailing closure goes to the parameter N, one before the last.
 # <scope> <kind> <name> <parameters> <owner>
+* super Answer - MediaHttp
 * super Answers - MediaHttp
 * fn AudioMode dd crates/libs/kompoz-media-engine/src/types.rs
 * fn CacheConfig dd crates/libs/kompoz-media-engine/src/types.rs
@@ -10,10 +11,12 @@
 * super ClockedSession - PlaybackSession
 * fn EqualizerBand rr crates/libs/kompoz-media-engine/src/types.rs
 * super FailedSession - PlaybackSession
+* super Feeder - HttpBodySink
 * super Fetched - ByteSource
 * super FileDownloads - DownloadsBackend
 * super HttpSource - ByteSource
 * super Input - ByteSource
+* super LoopbackHttp - MediaHttp
 * super MediaClock - PresentationClock
 * fn MediaDownload rrddd crates/libs/kompoz-media-engine/src/downloads.rs
 * fn MediaItem rdddd crates/libs/kompoz-media-engine/src/types.rs
@@ -22,6 +25,7 @@
 * super OwnedBytes - ByteSource
 * super PlatformFile - PlatformFileUri
 * fn PlaybackStats ddd crates/libs/kompoz-media-engine/src/types.rs
+* super ProgressiveReader - ByteSource
 * super Ranges - ByteSource
 * super Server - MediaHttp
 * super SoftwareEngine - PlaybackEngine

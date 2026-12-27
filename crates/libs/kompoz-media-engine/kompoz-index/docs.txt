@@ -3,6 +3,7 @@ kompoz-docs-index 1.1
 # kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
 crate	kompoz_media_engine
 doc	mp4		AAC_FREQUENCIES	AAC's sampling frequencies by index.
+doc	progressive		AHEAD	How far ahead of the furthest reader the connection is read.
 doc	software_video::presenter		AHEAD	How many decoded frames wait to be shown.
 doc	types	RepeatMode	ALL	The next item plays; the first one follows the last one.
 doc	types	TrackType	AUDIO	Sound: a language, a commentary.
@@ -14,6 +15,7 @@ doc	engine	NativeVideoSurface	Android	Android's `android.view.Surface` (a Surfac
 doc	engine	NativeVideoSurface	AppKit	A Core Animation layer (`CALayer *`): the video's layer added to it, filling it.
 doc	types		AudioMode	An audio mode (Kotlin's constructor).
 doc	mp4	Codec	Avc	H.264: its `AVCDecoderConfigurationRecord` (`avcC`).
+doc	progressive		BEHIND	How far behind the furthest reader bytes are kept (a slower reader's beyond it are gone).
 doc	offline		CHUNK	How much of a file one request fetches.
 doc	types	SeekMode	CLOSEST_SYNC	The key frame closest to the target, which shows without decoding the frames before it: the fast seek of a scrubbing slider. The position moves to where the seek landed.
 doc	downloads	DownloadState	COMPLETED	Stored whole: opening its URI plays it from the device, network or not.
@@ -43,6 +45,7 @@ doc	export	SinkOutput	FragmentedMp4	Fragmented MP4 (Media3's `InAppFragmentedMp4
 doc	fragmented_mp4	FragmentedMp4Muxer	new	A muxer into `output`, fragments of at least `fragmentDurationUs` (0 or less: the default, 2 s).
 doc	engine	OutputChange	Frame	A decoded picture, its pixels.
 doc	probe::asf		HEADER	The header object's GUID: what an ASF file starts with.
+doc	progressive		HEAD_KEPT	The stream's first bytes, kept for good (a container's header: what each reader made reads first).
 doc	probe	DynamicRange	Hdr10	PQ (SMPTE ST 2084), with static metadata or none.
 doc	probe	DynamicRange	Hdr10Plus	HDR10 whose frames carry dynamic metadata (SMPTE ST 2094-40).
 doc	mp4	Codec	Hevc	H.265: its `HEVCDecoderConfigurationRecord` (`hvcC`).
@@ -52,6 +55,7 @@ doc	types		ID3_SCHEME	`TimedMetadata.schemeIdUri` of an ID3 frame (timed ID3 in 
 doc	types	PlayerTrace	ItemChanged	The playlist moved on to item `index` at the end of the previous one.
 doc	probe	ProbeOutcome	Known	What it is.
 doc	probe::input	Budget	LOCAL	A file on the disk or in memory.
+doc	progressive		MARGIN	How far behind the slowest reader's last read bytes are kept (a demuxer reads a fragment's header, then its samples, a little back and forth).
 doc	types		MAX_EQUALIZER_GAIN_DB	The widest boost or cut of an `EqualizerBand`, in dB (wider gains are clamped).
 doc	types		MAX_LOUDNESS_GAIN_DB	The largest `loudnessGainDb`, in dB.
 doc	state		MAX_PLAYBACK_SPEED	Fastest supported `playbackSpeed`. The player's interface's companion has it too (Nucleus's `VideoPlayerState.MAX_PLAYBACK_SPEED`).
@@ -95,9 +99,12 @@ doc	engine	SessionEvent	PictureInPicture	(stage 19) The system's picture-in-pict
 doc	types		PlaybackStats	Statistics (Kotlin's constructor).
 doc	types	PlayerTrace	Ended	The end of the media was reached without looping.
 doc	types	PlayerTrace	Restarted	A loop restarted the media.
+doc	progressive	HttpOpened	Progressive	A body of no known length (sent in chunks or until the connection closes: a live stream), or one whose server says it serves no ranges (`Accept-Ranges: none`): read as it arrives on this connection, which a thread of its own reads.
+doc	progressive	ProgressiveStream	new	An empty stream, its connection not yet read.
 doc	downloads	DownloadState	QUEUED	Waiting for its turn.
 doc	probe::input	Budget	REMOTE	A file read over the network.
 doc	audio::tap		RING_FRAMES	How many (mono) samples are kept: about 5.5 s at 48 kHz.
+doc	progressive	HttpOpened	Ranged	A file of `totalLength` bytes whose server serves byte ranges (`Accept-Ranges: bytes`, or a length told and nothing said of ranges: read by ranges as before), `first` its first bytes as they came on this request.
 doc	audio		SILENCE_DB	The level reported for digital silence (and the floor of every level), in dBFS.
 doc	audio		SILENCE_THRESHOLD	A sample quieter than this is silent: ExoPlayer's silence threshold (1024 of 32767, about -30 dBFS).
 doc	audio		SKIP_FAST_AFTER_MS	How long a silence plays before it is played fast, where it can't be jumped over (see `SilenceSkipper.silentNow`).
@@ -151,6 +158,7 @@ doc	export		abandon	Given up: the file deleted.
 doc	export	SinkOutput	abandon	Given up: what was written deleted.
 doc	fragmented_mp4	FragmentOutput	abandon	Given up: the file deleted, nothing more handed on.
 doc	probe::codec		ac3	A `dac3` record.
+doc	http	HttpHead	accepts_ranges	What its `Accept-Ranges` says: `bytes` (true), `none` (false), or nothing (none).
 doc	probe::sources	Fetched	add	Another part.
 doc	fragmented_mp4	FragmentedMp4Muxer	add_track	A track (its id the next one: 1, 2, …), before the first sample; its index for `writeSample`.
 doc	sound::frames		adts_config	The decoder's configuration (an AudioSpecificConfig) an ADTS header stands for.
@@ -199,6 +207,7 @@ doc	downloads	MediaDownload	bytes_downloaded	Bytes stored so far.
 doc	test_engine	TestEngine	cache_cleared	How many times its cache was cleared.
 doc	engine	EngineConfig	cache_config	On-disk caching of streamed media (Android and iOS).
 doc	export		can_encode	Whether it encodes `mime` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) into an MP4 file, at 10 bits with `hdr`.
+doc	http		cancelled	Whether to give up (asked as the transfer waits, about once a second while nothing comes).
 doc	sound::frames	Header	channels	0: not told.
 doc	audio	SilenceSkipper	clear	Forgets everything seen (a new media).
 doc	audio::tap	AudioTap	clear	Forgets what was kept (a new media opened: what is heard next is none of it).
@@ -213,6 +222,7 @@ doc	engine		clear_next	Forgets the source `queueNext` queued, if it hasn't start
 doc	engine		clear_track_selection	Back to the engine's own choice: adaptive video, the default audio, no subtitles.
 doc	state	MediaPlaybackState	clear_track_selection	Back to the engine's choice for `type`: adaptive video, the default audio, no subtitles.
 doc	sound	ContainerSound	clock_zero	The time of an MPEG-TS file's own clock (90 kHz ticks) the platform's extractor counts from, going by the first sample it gives, which it says is heard or shown at `timeUs`: a picture (`video`) or sound. MediaExtractor counts from the first packet it has finished of those it knows, which can't be told from outside, and sound read here must keep its pictures' time. Without a sample, or where the file hasn't it: the file's first time.
+doc	progressive	ProgressiveStream	close	Closes it (its owner's done with it): reads find nothing from now on, waiting ones too, and the connection is closed (`push` says so).
 doc	bridge		close_bridge	Forgets the bridged stream `id` (its session released).
 doc	loopback		close_loopback	Closes the server of the presentation `id` under `/<prefix>/` (a bridged stream's, its session released): its port no longer answers (what it is answering finishes).
 doc	probe	ProbedVideo	codecs	Its RFC 6381 codec string (`avc1.640028`, `hvc1.2.4.L153.b0`), where it can be told.
@@ -249,6 +259,7 @@ doc	state	MediaPlaybackState	current_time	The position, in seconds.
 doc	engine	VideoOutput	current_video	(stage 19) The decoder's frame showing now, taken or not, with the generation it came at (none: none showing, or a frame in memory): what a surface made anew starts with — the page's again after picture-in-picture, a paused video's, which no new frame would bring.
 doc	engine	PicturePart	cut_of	What is cut from a picture stored `storedWidth` × `storedHeight` px so that this part is left (the part scaled to the stored pixels): left, top, right, bottom px, none below 0, a pixel left at least.
 doc	engine	PicturePart	cut_of_turned	(stage 18) What is cut from a picture stored `storedWidth` × `storedHeight` px that is shown turned — `quarterTurns` clockwise, `mirrored` (left to right) before it is turned: GStreamer's `image-orientation` tags' meaning — when the cut comes before the turn (a sink turning what it is given): the part of the turned picture this is, as the margins of the stored picture (left, top, right, bottom px; `cutOf` of the turned picture, turned back).
+doc	http		data	The body's next bytes; false: no more is wanted (the request is closed).
 doc	types	TimedMetadata	data	The event's message, as text (UTF-8).
 doc	software_video::decoder	SoftwareVideoDecoder	decode	Decodes a coded frame shown at `ptsUs`, the frames it gives (none, one; AV1 and VP9 with threads give them a few frames later) added to `out`.\n\n(stage 18) An AV1 temporal unit's dynamic HDR metadata (HDR10+'s, or a Dolby Vision RPU's level 1, in ITU-T T.35 metadata OBUs) is the frame it shows': the AV1 decoder gives a unit's metadata to the next frame it decodes, which is a hidden one (an alternate reference, shown later) where the unit has one before the frame it shows.
 doc	software_video::sound::codec	SoundDecoder	decode	One packet: its samples appended to `out`, interleaved; the number of sample frames.
@@ -321,6 +332,7 @@ doc	software_video::demux	SoundStream	end_us	Where its sound ends (its last samp
 doc	software_video::sound::player	SoundTiming	end_us	Where the stream's sound ends (what is decoded past it dropped).
 doc	streaming	Segment	end_us	When it ends, in µs.
 doc	streaming	StreamTrack	end_us	Where its segments end, in µs (0: none).
+doc	progressive	ProgressiveStream	ended	Whether the connection closed or failed (none came after).
 doc	software_video::sound::output	SoundFeed	ended	Whether the stream's last frame has been heard.
 doc	software_video::sound::player	SoftwareSound	ended	Whether the stream's last sound has been heard.
 doc	streaming	MediaPlaylistInfo	ended	It has an end (`EXT-X-ENDLIST`): not live.
@@ -333,7 +345,9 @@ doc	export		export_platform	The platform's exports, if it has any.
 doc	sound::frames	Header	extended	E-AC-3 or DTS-HD: not the plain codec.
 doc	streaming		extension_of	The extension of `url`'s last path segment, dot included and lowercase (`.m4s`), or empty (Nucleus's `extensionOf`: 1 to 5 letters or digits).
 doc	engine	EngineConfig	extension_renderer_mode	(stage 18) Whether KompozR's own video decoders play a picture: where the platform has none (the default), never, or first.
+doc	progressive	ProgressiveStream	fail	The connection failed: the stream ends where its bytes do, the readers' last read short.
 doc	fragmented_mp4	FragmentOutput	failure	Why the stream refused a piece, if it did (what fails the export then is the output's, not an encoder's).
+doc	progressive	ProgressiveStream	failure	Why the connection failed, if it did.
 doc	audio	SilenceSkipper	feed	`frames` frames of audio at `rate` starting at media time `startUs`; `silent(range)` says whether the frames in `range` are all below `SILENCE_THRESHOLD` (the caller reads its own layout).
 doc	test_engine	TestSession	feed_audio	(stage 20) Hands interleaved samples to the player's tap, as an engine does with what it decodes: the first frame heard when the position is `startUs`. False when it wasn't told of a tap.
 doc	audio::tap	AudioTap	feed_buffers	Non-interleaved 32-bit float samples (Core Audio's way), from a real-time thread (never waiting: left out while the reader copies its window): `buffers` each holding `buffer.1` channels interleaved, `frames` of them; `durationUs` the time they cover where it isn't `frames` at `rate` (after a time stretcher: more or less).
@@ -344,12 +358,14 @@ doc	audio::tap	AudioTap	feed_i16	Interleaved 16-bit samples.
 doc	http		fetch	`url`'s body (or `range` of it) and the URL answered; an error naming the status when it isn't 2xx. A `file:` URI or a path is read from the disk.
 doc	http		fetch_text	`url`'s body as text through the platform's client (a manifest), with `headers`; an error naming the status when it isn't 2xx. A `file:` URI or a path is read from the disk.
 doc	engine		fetcher	What fetches side files where the platform fetches asynchronously on the UI thread (the web's), preferred to the HTTP client (`mediaHttpClient`) and the file system when there is one.
+doc	http	HttpHead	final_url	The URL answered after redirects, when the client tells it.
 doc	http	HttpResponse	final_url	The URL answered after redirects, when the client tells it.
 doc	mp4		find	The first box of `kind` among `data`'s top-level boxes.
 doc	audio	EffectsProcessor	finish	The round's level: `sum` of squares of `count` samples.
 doc	export		finish	The streams ended: the encoders drained, the file finished.
 doc	fragmented_mp4	FragmentOutput	finish	The end: what is left handed on (whatever it is), the file flushed; its length.
 doc	fragmented_mp4	FragmentedMp4Muxer	finish	The end: what waits written as the last fragment, the output finished; its length.
+doc	progressive	ProgressiveStream	finish	The connection closed: the stream ends where its bytes do.
 doc	software_video::sound::output	SoundFeed	finish	The decoding side has written the stream's end.
 doc	streaming		finish_segment	A segment of `track` as fetched (`bytes`; `key` its encryption key's bytes when it has one: `Segment.key`), made playable by Media Source Extensions: decrypted, as fragmented MP4 where it isn't (Smooth Streaming's fragments get the decode time they carry elsewhere, a transport stream is remuxed, with an initialization segment ahead of its first fragment); as it is otherwise. An error when it can't be.
 doc	sound::ts	Stream	first	The first time it says.
@@ -377,6 +393,7 @@ doc	engine		has_playback_engine_factory	Whether an engine maker reaches this thr
 doc	engine	VideoOutput	has_sink	(stage 18) Whether a native layer takes the decoder's frames.
 doc	engine	VideoOutput	has_transform	(stage 18) Whether its frames go through a colour transform or a look (what a native layer showing them itself has to apply: `applyTransform`).
 doc	export	VideoEncoding	hdr	HDR: PQ or HLG, BT.2020, 10 bits (HEVC Main 10), its static metadata if known. None: SDR BT.709, 8 bits.
+doc	http		head	The answer's head, before its body; false: the body isn't wanted (the request is closed).
 doc	sound::frames		header	The frame `b` starts with (32 bytes of it are enough), none if it starts with none.
 doc	sound::frames	Unit	header	Its first frame's header, the channels the others add counted.
 doc	sound::ts	Stream	header	Sound's first frame, and the configuration its decoder needs.
@@ -415,6 +432,7 @@ doc	types	AudioMode	interruption_mode	How this player meets other apps' audio.
 doc	audio	AudioEffects	is_active	Whether effects were asked for (the processing and the level run from then on).
 doc	audio	EffectsProcessor	is_active	Whether the next buffer is processed (effects asked for and a format known).
 doc	metadata	VideoMetadata	is_all_null	Whether nothing is known (every field none).
+doc	progressive	ProgressiveStream	is_closed	Whether it was closed (read no more of the connection).
 doc	probe	ProbedAudioTrack	is_default	Whether the media marks it as played unless another is chosen.
 doc	probe	ProbedSubtitleTrack	is_default	Whether the media marks it as shown unless another is chosen.
 doc	engine	VideoOutput	is_hdr	Whether the video is HDR (PQ, HLG, scRGB), as its last frame said.
@@ -425,6 +443,9 @@ doc	state	MediaPlaybackState	is_live	Whether the media is a live stream (no end;
 doc	state	MediaPlaybackState	is_loading	Whether a media is opening, or playback waits for data.
 doc	audio::tap	AudioTap	is_observed	Whether anyone observes it: what an engine asks before preparing samples for it.
 doc	state	MediaPlaybackState	is_playing	Whether it plays (true as soon as `play()` returns with a media open).
+doc	progressive		is_progressive	Whether a response of `head` is read as it arrives (module docs): its length unknown, or no ranges served.
+doc	software_video::demux	VideoDemuxer	is_progressive	(stage 20) Whether it reads a stream as it arrives (`ByteSource.isProgressive`): forward only, no seeking.
+doc	state	MediaPlaybackState	is_seekable	(stage 20) Whether the media can be sought in (Media3's `isCurrentMediaItemSeekable`): false until it is open, and for a stream read as it arrives (a live stream served as one progressive file: no length, no byte ranges), which `seekTo` and `seekToMillis` leave where it is.
 doc	downloads	MediaDownloads	is_stored	Whether `uri` is stored whole.
 doc	engine	PicturePart	is_whole	Whether all of it shows (or it says nothing: no size).
 doc	streaming	SegmentKey	iv	The IV; none: the segment's number, big-endian (HLS's rule).
@@ -520,9 +541,11 @@ doc	audio::tap	AudioTap	observe	Observes the tap: from now until the observer is
 doc	codec_mime		of_codec	The MIME type of one RFC 6381 codec (`avc1.64001f`, `mp4a.40.2`, `ec-3`), MP4 sample entry FourCC (`hvc1`, `dtsc`, `Opus`) or Core Audio format id (`aac`, `.mp3`); none for one this doesn't know.
 doc	codec_mime		of_codecs	Of a list of RFC 6381 codecs (`"avc1.64001f,mp4a.40.2"`: a muxed variant's), the MIME type of the first of `kind`.
 doc	codec_mime		of_gstreamer_caps	The MIME type of a stream GStreamer describes by its caps (`gstCapsToString`'s text: `audio/mpeg, mpegversion=(int)4, …`); none for raw or unknown ones.
+doc	http	HttpHead	of_headers	The head of a response with these headers (names in any case): its length from `Content-Length` (none with `Transfer-Encoding: chunked`), `Accept-Ranges`, `Content-Type`.
 doc	codec_mime		of_media_foundation	The MIME type of a Media Foundation subtype (`MF_MT_SUBTYPE`), given as its GUID's fields: the base subtypes (`{XXXXXXXX-0000-0010-8000-00AA00389B71}`) by their first field, a FourCC or a WAVE format tag; the others (Dolby's, DTS's) whole.
 doc	streaming	Container	of_url	What a segment's URL says it is (by its extension), else `fallback`.
 doc	mp4	Mp4Box	offset	Where it starts in the buffer read, its header included.
+doc	http	HttpHead	ok	A 2xx status.
 doc	http	HttpResponse	ok	A 2xx status.
 doc	engine	SessionListener	on_buffering	The engine stalls for data (`true`) or resumed (`false`).
 doc	engine	SessionListener	on_cues	The text of the selected subtitle track showing now; empty between cues.
@@ -550,6 +573,8 @@ doc	export		open_audio	The sound track of `uri`; none if it has none.
 doc	software_video::demux	VideoDemuxer	open_bytes	A file's bytes.
 doc	software_video::demux	VideoDemuxer	open_file	A file at `path`.
 doc	state	MediaPlaybackState	open_file	Opens a local file picked with FileKit. (stage 20) Where the app has FileKit (the crate's `filekit` feature, the umbrella's `filekit` library beside `media`).
+doc	progressive		open_http	Opens the http(s) URL `url` for an engine through the platform's client (`mediaHttp`), with `headers` and no range (Media3's first request): read as it arrives where its server tells no length or serves no ranges (`HttpOpened.Progressive`, a thread of its own reading the connection until the stream is closed or ends), else by ranges (`HttpOpened.Ranged`, its first `firstBlock` bytes as they came, the request closed). Why not, as ExoPlayer's `HttpDataSource` says it (`getMedia`'s kinds): no answer (no client, no connection) the network's, a status that isn't 2xx the source's.
+doc	progressive		open_http_by	`openHttp` through `client`.
 doc	software_video::demux	VideoDemuxer	open_sound	The file read through `source` for its sound track `track` (`SoundStream.id`): its packets, every one a key frame, their times where the container says (`UNKNOWN_US` where not).
 doc	software_video::sound::output		open_sound_device	Opens a device for `format`: `opener`'s (an engine's own), else the platform's, else a `NullDevice`.
 doc	state	MediaPlaybackState	open_uri	Opens `uri` (a URL, a file path or a `file:` URI), playing at once or paused at its start.
@@ -631,6 +656,7 @@ doc	software_video::presenter	SoftwareVideo	pump	Does the work due now on the ca
 doc	software_video::session		pump	Runs the decoding of every session of KompozR's own decoders for up to `budget` each: the web platform's loop calls it at each animation frame (a module there has no threads). Nothing elsewhere.
 doc	software_video::session::pumped		pump	Runs the decoding of every session for up to `budget` each.
 doc	software_video::sound::player	SoftwareSound	pump	Runs the decoding for up to `budget` (the web, where it has no thread).
+doc	progressive	ProgressiveStream	push	The connection's next bytes, kept for the readers; waits while the furthest reader is `AHEAD` behind (Media3's loading stopped with a full buffer). False once the stream is closed: read no more of the connection.
 doc	sound::frames	Framer	push	More of the stream; `time` is when the first frame starting in it is heard.
 param	time	is when the first frame starting in it is heard
 doc	loopback	LoopbackRequest	query	The query, as sent (without `?`).
@@ -651,11 +677,15 @@ doc	probe::matroska		read	Looks into a Matroska or WebM file.
 doc	probe::mp4		read	Looks into an MP4 or QuickTime file.
 doc	probe::ps		read	Looks into an MPEG program stream (its first bytes a pack's header).
 doc	probe::ts		read	Looks into an MPEG-TS file.
+doc	progressive	ProgressiveReader	read_at	Reads at `at` into `buf`, waiting for the bytes: how many (fewer where the stream ended, none where they are gone or the stream was closed).
+doc	progressive	ProgressiveReader	read_available	Reads at `at` into `buf` what there is once some came (as `Read` does): how many bytes (none where they are gone, the stream ended there or was closed).
 doc	probe::codec		read_sample_parameters	What the parameters inside a coded sample say, for streams whose configuration has none (`avc3`, `hev1`).
+doc	progressive	ProgressiveStream	reader	A reader of it (from its start).
 doc	probe::input	Budget	reads	How many reads.
 doc	test_engine	TestSession	ready	Reports it ready: a media of `durationMs`, `width` × `height`, `video/avc`.
 doc	test_engine	TestSession	ready_default	Reports it ready as Nucleus's `ready()` does by default: 10 s, 320 × 240.
 doc	test_engine	TestSession	ready_turned	(stage 18) Reports it ready as every engine does a picture stored `storedWidth` × `storedHeight` and turned `quarterTurns` clockwise (a phone's portrait clip: its display matrix, its rotation tag): its size as shown, turned — what the surfaces lay it out by, a native layer's included.
+doc	progressive	ProgressiveStream	received	How many bytes came.
 doc	streaming	Presentation	refresh_us	How often a live manifest is read again, in µs.
 doc	loopback		register_loopback_route	Answers the paths under `/<prefix>/` with `route` from now on.
 doc	streaming		register_streaming_format	Adds a format (the platform's, as it sets its engine; once each: a format already there is not added again).
@@ -699,6 +729,7 @@ doc	state	MediaPlaybackState	seek_start	Starts a user's seek (a slider's drag): 
 doc	engine		seek_to	Seeks to `positionMs` (clamped to the duration already) and shows the frame whose presentation interval contains it, not the next one; answered by `SessionListener.onSeekCompleted`.
 doc	state	MediaPlaybackState	seek_to	Seeks to `value`, a slider position between 0 and 1000 (the whole duration; a live stream's window).
 doc	state	MediaPlaybackState	seek_to_millis	Seeks to `positionMs`, clamped to the duration (a live stream's window).
+doc	engine	MediaInfo	seekable	(stage 20) Whether a seek can go anywhere in it (Media3's `isCurrentMediaItemSeekable`): false for a stream read as it arrives (a live stream served as one progressive file, of no known length and no byte ranges: Media3's unseekable `SeekMap`), which the state then doesn't seek in; a live stream's window is `PlaybackSession.seekableMs`'s.
 doc	state	MediaPlaybackState	seekable_end_ms	End of a live stream's seekable window (the live edge), in ms; 0 otherwise.
 doc	engine		seekable_ms	The positions a live stream can seek to (its DVR window), in the position's timeline; none when the media isn't live or keeps no window. Cheap.
 doc	state	MediaPlaybackState	seekable_start_ms	Start of a live stream's seekable window (its DVR window), in ms; 0 otherwise.
@@ -763,6 +794,7 @@ doc	state	MediaPlaybackState	set_video_effects	(stage 18) The video effects its 
 param	effects	, what the surface draws them with (none: as they are)
 doc	engine		set_volume	Output gain, `0 .. 1`, clamped already.
 doc	state	MediaPlaybackState	set_volume	Sets the gain, clamped to 0..1.
+doc	progressive	ProgressiveStream	set_waiting_hook	Sets the hook told as readers start and stop waiting for bytes (an engine's buffering), none: no hook.
 doc	engine	VideoOutput	show_again	The frame showing now handed again (drawn again: what it is drawn through changed). (stage 20) A frame in memory showing: its surfaces woken with no change (a new generation, `takeChange` none) — they hold its pixels and draw them again through the colour transform and the look as they are now (`hasTransform`, `applyTransform`).
 doc	state	MediaPlaybackState	shuffle	Whether the playlist plays in a random order, each item once per pass, from the current one.
 doc	audio	SilenceSkipper	silent_now	Whether playback at `positionMs` is in a silence that has lasted `SKIP_FAST_AFTER_MS` — where the engine sees the audio only as it is heard (no lookahead: AVFoundation's tap), so no silence is known ahead to jump over: it then plays fast (`SKIP_FAST_RATE` times the rate) until the sound comes back. The silence going on counts while the audio seen reaches the position, give or take what the engine renders at once; once playing fast (`fast`), until a sound is seen (the position then runs ahead of the audio seen by the engine's latency times the speed, and the engine may render a stretch again as its speed changes).\n\nAfter a jump (`jumpFrom`), not until a sound is seen: the end of the silence the jump kept plays as it is (on landing the engine's position may still be the target for a while, then it plays it).
@@ -793,6 +825,7 @@ doc	streaming	StreamTrack	start_us	Where its segments start, in µs.
 doc	downloads	MediaDownload	state	Where the download stands.
 doc	engine		stats	Frames shown and dropped, and media buffered ahead, since the session opened. Cheap.
 doc	state	MediaPlaybackState	stats	Frames shown and dropped, and media buffered ahead, since the media opened: a snapshot read from the engine at each call (not a state: poll it). Zero without a media.
+doc	http	HttpHead	status	The final answer's status (redirects followed).
 doc	http	HttpResponse	status	The final answer's status (redirects followed).
 doc	sound::matroska	MatroskaSound	step	The next frame, after a bounded part of the file.
 doc	sound::ts	TsSound	step	The next frame, after a bounded part of the file.
@@ -800,6 +833,8 @@ doc	state	MediaPlaybackState	stop	Pauses and goes back to the start.
 doc	streaming		store_plan	What storing the manifest `text` read from `url` takes, and its stored text: each resource it references stored whole once (a byte range of it read from the stored file, as from the server), named by the format or by `name` (given the resource's absolute URL and whether it is a manifest: the downloader's names, unique in the stored media: Nucleus's `p<n>.m3u8`, `r<n><ext>`). A live stream can't be stored: an error.
 doc	streaming		stored_manifest_name	The name the stored copy's manifest is kept as.
 doc	downloads		stored_uri	What a desktop engine opens instead of `uri` when it is stored: a file's path, or a loopback URL serving a stored stream. (Android's and the web's engines read their stored copies themselves: none.)
+doc	http		stream	(stage 20) GETs `url` with `headers` and no range (Media3's `DefaultHttpDataSource` asks for none from the start), following redirects, `sink` given the answer's head and then its body as it arrives, for as long as the server sends it and `sink` wants it (no time limit on the whole: a live stream's lasts as long as it plays; a connection that stalls fails as a read times out). Ok once the body ended or `sink` closed it; an error when there was no answer or the connection failed. Called off the UI thread, it returns when it is over. A client that reads no body as it arrives hands over the whole of it at once (`get`'s).
+doc	progressive	ProgressiveReader	stream	The stream it reads.
 doc	software_video::sound::codec	SoundDecoder	stream	(stage 18) A decoder of a stream's bytes as a platform hands them over, not one frame a packet (Windows' sources: FLAC's the file's bytes in pieces of its own size, its metadata first; MPEG audio's about a second of frames a piece), `config` `SoundDecoder`'s: each `decode` takes a piece and decodes the frames it completes. FLAC and MPEG audio (their codec libraries'); the others as `new` makes them (their packets are framed).
 doc	software_video		stream_color	(stage 18) The colours a stream's frames are, `height` high, from its headers (`config` and its first key frame, as `streamLayout` reads them: no decoding) and what its container says (`hints`): what KompozR's decoder of it shows them in — for a platform's decoder of the same stream whose frames say less (Windows' AV1 and VP9 decoders say no chroma siting, VP9's no matrix). None where the headers aren't read here.
 doc	software_video		stream_layout	(stage 18) The layout of a stream of `codec` from its decoder's `config` (AV1's `av1C`, Theora's headers) and its first key frame: none where they don't say.
@@ -825,6 +860,7 @@ doc	streaming	StreamTrack	timescale	The track's own time units per second (Smoot
 doc	types	MediaItem	title	Shown by the system's media controls; the media's own title when none.
 doc	test_engine		tone_and_silence_wav	A WAV file's bytes for the audio effects' and the silences' checks on real engines (16-bit mono PCM at `TONE_WAV_RATE`: every platform's engine plays it): 4 s of a 440 Hz tone at `TONE_WAV_LEVEL_DB`, 3 s of digital silence, 1 s of the tone again — 8 s in all.
 doc	downloads	MediaDownload	total_bytes	The size to store, -1 while unknown (a stream's until it completes).
+doc	http	HttpHead	total_length	The body's length when the server told it (`Content-Length`; none for a body sent in chunks or until the connection closes: a live stream's).
 doc	http	HttpResponse	total_length	The whole resource's size when the server told it (`Content-Range`'s total for a range, else `Content-Length`).
 doc	state	MediaPlaybackState	trace_observer	What receives every change of the discrete state (`PlayerTrace.State`) and every end, restart and item change, once each, as each step of the serialized queue settles (Nucleus's `@InternalMediaPlayerApi traceObserver`: for the conformance runners).
 doc	export	AudioEncoding	track	(stage 20) Its track in a fragmented MP4 output (KompozR's muxer): `codec`'s configuration (Opus' times in 48 kHz, as Opus always is), `primingFrames` of the encoder's delay left unplayed by its edit list.
@@ -943,6 +979,8 @@ type	export	VideoTrackInfo	A media's video track, as its decoder says.
 type	export	YuvLayout	How an encoder takes pictures: NV12 (8 bits), P010 (10 bits in 16, high bits), each plane's rows `stride` bytes apart, the chroma plane `sliceHeight` luma rows after the luma's start.
 type	fragmented_mp4	FragmentOutput	Where a fragmented MP4 goes: a file and/or a stream of the app's. Shared by the export and its platform's muxer (clones are the same output).
 type	fragmented_mp4	FragmentedMp4Muxer	KompozR's fragmented MP4 muxer of encoded samples (Media3's `FragmentedMp4Muxer`): tracks added, then samples in each track's decode order; the pieces into its `FragmentOutput`.
+type	http	HttpBodySink	(stage 20) What takes a body read as it arrives (`MediaHttp.stream`).
+type	http	HttpHead	(stage 20) What a server answered before its body (`MediaHttp.stream`).
 type	http	HttpResponse	What a server answered.
 type	http	MediaHttp	A platform's HTTP client.
 type	loopback	LoopbackBody	What a route answers with.
@@ -975,6 +1013,10 @@ type	probe::input	Element	An element of a Matroska file (`end` its parent's end 
 type	probe::input	Input	A media file being looked into.
 type	probe::input	Mp4Box	A box of an MP4 file: its kind, where it starts, where its body does, where it ends.
 type	probe::sources	Fetched	The parts of a file fetched so far, for where a read can't wait for a request (a web page): a read that finds nothing there is remembered (`missing`), so that the part is fetched and the file looked into again.
+type	progressive	HttpOpened	How an http(s) media is read, by its server's answer to a request without a range (`openHttp`).
+type	progressive	ProgressiveReader	A reader of a `ProgressiveStream`, as a `ByteSource` (a progressive one: its length unknown, reads waiting for their bytes). The stream is closed when its last reader goes.
+type	progressive	ProgressiveStream	A media read as it arrives (module docs): filled by what reads its connection (`push`, then `finish` or `fail`), read by its `ProgressiveReader`s.
+type	progressive	WaitingHook	A hook told when the stream's readers start waiting for bytes (`true`) and when none waits any more (`false`).
 type	software_video	CodedFrame	A coded video frame: what a demuxer (ours, or the platform's sample reader) gives a decoder.
 type	software_video::decoder	SoftwareVideoDecoder	KompozR's decoder of a video stream: its codec library's (`kompoz-media-codec-av1`'s, `-vpx`'s or `-theora`'s), with the dynamic HDR metadata carried beside coded frames given to their pictures.
 type	software_video::demux	Container	What kind of file a `VideoDemuxer` reads.

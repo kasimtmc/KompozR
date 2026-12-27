@@ -146,3 +146,4 @@ semver:constructible_struct_adds_field kompoz_media_engine::mp4::TrackConfig::* 
 semver:enum_variant_added kompoz_media_engine::mp4::Codec::Opus the same: Opus tracks (`dOps`), a variant of an exhaustive enum added
 changed kompoz_media_transformer::pipeline::Job::path fragmented MP4 exports (stage 20): a job's file is optional (`start_to_stream` writes no file), `Option<String>`
 any kompoz_media_transformer::pipeline::Job::impl*Freeze the same: a job holds the app's stream (`output_stream: Mutex<Option<Box<dyn Write + Send>>>`), a Mutex being no Freeze
+semver:constructible_struct_adds_field kompoz_media_engine::**::MediaInfo::seekable a live stream served as one progressive file (stage 20): whether the media can be sought in, as Media3's isCurrentMediaItemSeekable; a field added to a struct built with its fields (`..MediaInfo::new(…)` keeps building it)

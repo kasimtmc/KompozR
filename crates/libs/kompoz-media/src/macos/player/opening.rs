@@ -364,6 +364,9 @@ impl Shared {
                 frame_rate: fps,
                 audio_channels: channels,
                 audio_sample_rate: sample_rate,
+                // (the system's engine seeks where the media lets it; one it reads as it arrives has no duration, which the
+                // state doesn't seek in)
+                seekable: true,
             }
         };
         self.duration_ms.store(item.duration_ms, Ordering::Relaxed);

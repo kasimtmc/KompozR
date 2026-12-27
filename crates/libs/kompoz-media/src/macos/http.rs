@@ -2,7 +2,8 @@
 //! bridge's segments, a manifest read, a probe's ranges): `NSURLSession`'s shared session, a data task per request
 //! with its headers and byte range, waited for on the calling thread (a worker's: the downloads', the loopback
 //! server's) — the system's own client, its proxies, certificates and HTTP/2 included. A request for a part of a body
-//! has a session of its own, whose delegate ends it once that much came (a server without ranges sends it all).
+//! has a session of its own, whose delegate ends it once that much came (a server without ranges sends it all);
+//! (stage 20) so has a body read as it arrives (a live stream's), its delegate handing each part over.
 //!
 //! The only `unsafe` code of it is here, each block saying why it holds.
 
@@ -179,6 +180,158 @@ define_class!(
     }
 );
 
+/// (stage 20) What a streamed request's delegate tells the thread that made it, in order: the head, the body's
+/// parts, the end (why it failed, if it did).
+enum Streamed {
+    Head(kompoz_media_engine::http::HttpHead),
+    Data(Vec<u8>),
+    Done(Result<(), String>),
+}
+
+/// The head of an `NSHTTPURLResponse`.
+///
+/// # Safety
+/// `response` is nil or an `NSHTTPURLResponse`.
+unsafe fn head_of(response: *mut AnyObject) -> kompoz_media_engine::http::HttpHead {
+    if response.is_null() {
+        return kompoz_media_engine::http::HttpHead::default();
+    }
+    // SAFETY: the caller says it is an NSHTTPURLResponse: its status, headers and URL, with their documented types.
+    unsafe {
+        let status: isize = msg_send![response, statusCode];
+        let mut found = Vec::new();
+        for name in ["content-length", "content-type", "accept-ranges", "transfer-encoding"] {
+            let v: *mut AnyObject = msg_send![response, valueForHTTPHeaderField: &*NSString::from_str(name)];
+            if let Some(v) = text(v) {
+                found.push((name.to_string(), v));
+            }
+        }
+        let url: *mut AnyObject = msg_send![response, URL];
+        let final_url = if url.is_null() {
+            None
+        } else {
+            let s: *mut AnyObject = msg_send![url, absoluteString];
+            text(s)
+        };
+        let status = u16::try_from(status).unwrap_or(0);
+        kompoz_media_engine::http::HttpHead::of_headers(status, &found, final_url)
+    }
+}
+
+/// What a streamed request's delegate keeps: whether it told the head, and where it tells what comes.
+pub struct StreamIvars {
+    told: Mutex<bool>,
+    sender: mpsc::Sender<Streamed>,
+}
+
+define_class!(
+    // SAFETY: NSObject's subclassing rules are kept: nothing of NSObject's is overridden; its methods are
+    // NSURLSessionDataDelegate's, called one at a time on the session's own serial queue.
+    #[unsafe(super(NSObject))]
+    #[name = "KompozMediaHttpStream"]
+    #[ivars = StreamIvars]
+    struct Stream;
+
+    impl Stream {
+        #[unsafe(method(URLSession:dataTask:didReceiveData:))]
+        fn received(&self, _session: &AnyObject, task: &AnyObject, data: &AnyObject) {
+            let ivars = self.ivars();
+            let mut told = ivars.told.lock().unwrap_or_else(|e| e.into_inner());
+            if !*told {
+                *told = true;
+                // SAFETY: the task's response: an NSHTTPURLResponse (an http(s) request) or nil.
+                let head = unsafe { head_of(msg_send![task, response]) };
+                let _ = ivars.sender.send(Streamed::Head(head));
+            }
+            // SAFETY: the delegate method's NSData.
+            let data = unsafe { bytes(std::ptr::from_ref(data).cast_mut()) };
+            let _ = ivars.sender.send(Streamed::Data(data));
+        }
+
+        #[unsafe(method(URLSession:task:didCompleteWithError:))]
+        fn completed(&self, _session: &AnyObject, task: &AnyObject, error: *mut AnyObject) {
+            let ivars = self.ivars();
+            let mut told = ivars.told.lock().unwrap_or_else(|e| e.into_inner());
+            if !*told && error.is_null() {
+                *told = true;
+                // SAFETY: as above.
+                let head = unsafe { head_of(msg_send![task, response]) };
+                let _ = ivars.sender.send(Streamed::Head(head));
+            }
+            // SAFETY: the delegate method's NSError or nil.
+            let done = if error.is_null() { Ok(()) } else { Err(unsafe { failure(error) }) };
+            let _ = ivars.sender.send(Streamed::Done(done));
+        }
+    }
+);
+
+impl NsHttp {
+    /// (stage 20) [`MediaHttp::stream`]: a session of its own whose delegate hands the body's parts over as they
+    /// come, given to `sink` on this thread; the task cancelled once `sink` wants no more or gives up.
+    fn stream_body(
+        url: &str,
+        headers: &[(String, String)],
+        sink: &mut dyn kompoz_media_engine::http::HttpBodySink,
+    ) -> Result<(), String> {
+        let (sender, streamed) = mpsc::channel::<Streamed>();
+        let task = autoreleasepool(|_| -> Result<Retained<AnyObject>, String> {
+            // (a compressed body's bytes and length wouldn't be the media's)
+            let mut all = headers.to_vec();
+            all.push(("Accept-Encoding".into(), "identity".into()));
+            let request = request(url, &all, None)?;
+            // (no time limit on the whole: a live stream's lasts as long as it plays; 20 s without a byte fails it)
+            // SAFETY: NSMutableURLRequest's setter of a double.
+            let _: () = unsafe { msg_send![&*request, setTimeoutInterval: 20.0f64] };
+            let delegate = Stream::alloc().set_ivars(StreamIvars { told: Mutex::new(false), sender });
+            // SAFETY: NSObject's `init`; NSURLSession's constructor with the default configuration, the delegate
+            // (kept until the session is invalidated, after its one task) and no queue (a serial one of its own); a
+            // data task of the request, resumed.
+            unsafe {
+                let delegate: Retained<Stream> = msg_send![super(delegate), init];
+                let configuration: Retained<AnyObject> =
+                    msg_send![class!(NSURLSessionConfiguration), defaultSessionConfiguration];
+                let session: Retained<AnyObject> = msg_send![
+                    class!(NSURLSession),
+                    sessionWithConfiguration: &*configuration,
+                    delegate: &*delegate,
+                    delegateQueue: std::ptr::null_mut::<AnyObject>()
+                ];
+                let task: Retained<AnyObject> = msg_send![&*session, dataTaskWithRequest: &*request];
+                let _: () = msg_send![&*task, resume];
+                let _: () = msg_send![&*session, finishTasksAndInvalidate];
+                Ok(task)
+            }
+        })?;
+        // SAFETY: NSURLSessionTask's `cancel` (callable from any thread).
+        let cancel = || unsafe {
+            let _: () = msg_send![&*task, cancel];
+        };
+        loop {
+            match streamed.recv_timeout(Duration::from_secs(1)) {
+                Ok(Streamed::Head(head)) => {
+                    if !sink.head(&head) {
+                        cancel();
+                        return Ok(());
+                    }
+                }
+                Ok(Streamed::Data(data)) => {
+                    if !sink.data(&data) {
+                        cancel();
+                        return Ok(());
+                    }
+                }
+                Ok(Streamed::Done(done)) => return done,
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                Err(mpsc::RecvTimeoutError::Disconnected) => return Err(format!("{url}: the request went")),
+            }
+            if sink.cancelled() {
+                cancel();
+                return Ok(());
+            }
+        }
+    }
+}
+
 impl MediaHttp for NsHttp {
     fn get(
         &self,
@@ -241,5 +394,14 @@ impl MediaHttp for NsHttp {
             Ok(())
         })?;
         answer.recv_timeout(Duration::from_secs(90)).map_err(|_| format!("{url}: no answer in 90 s"))?
+    }
+
+    fn stream(
+        &self,
+        url: &str,
+        headers: &[(String, String)],
+        sink: &mut dyn kompoz_media_engine::http::HttpBodySink,
+    ) -> Result<(), String> {
+        NsHttp::stream_body(url, headers, sink)
     }
 }

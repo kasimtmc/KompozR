@@ -3,6 +3,7 @@ kompoz-kotlin-index 1.2
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_media_engine
 item	AAC_FREQUENCIES	AAC_FREQUENCIES	Value	mp4			None	[u32; 13]	REACHABLE
+item	AHEAD	AHEAD	Value	progressive			None	u64	REACHABLE
 item	AHEAD	AHEAD	Value	software_video::presenter			None	usize	
 item	ALL	ALL	Variant	types	RepeatMode		None	RepeatMode	
 item	AUDIO	AUDIO	Variant	types	TrackType		None	TrackType	
@@ -25,6 +26,7 @@ item	AudioTap	new	Function	audio::tap	AudioTap		None	Arc<AudioTap>	REACHABLE
 item	Auto	Auto	Variant	types	AndroidEngine		None	AndroidEngine	
 item	Avc	Avc	Variant	mp4	Codec		None	Codec	REACHABLE
 param	config	config	Vec<u8>	none		0
+item	BEHIND	BEHIND	Value	progressive			None	u64	REACHABLE
 item	BoxWriter	new	Function	mp4	BoxWriter		None	BoxWriter	REACHABLE
 item	Buffering	Buffering	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	bool	none		0
@@ -106,6 +108,7 @@ param	0	0	CodedFrame	none		0
 item	Framer	new	Function	sound::frames	Framer		None	Framer	
 param	coding	coding	Coding	none		0
 item	HEADER	HEADER	Value	probe::asf			None	[u8; 16]	
+item	HEAD_KEPT	HEAD_KEPT	Value	progressive			None	usize	REACHABLE
 item	Hdr10	Hdr10	Variant	probe	DynamicRange		None	DynamicRange	REACHABLE
 item	Hdr10Plus	Hdr10Plus	Variant	probe	DynamicRange		None	DynamicRange	REACHABLE
 item	Hevc	Hevc	Variant	mp4	Codec		None	Codec	REACHABLE
@@ -126,6 +129,7 @@ item	Known	Known	Variant	probe	ProbeOutcome		None	ProbeOutcome	REACHABLE
 param	0	0	MediaProbe	none		0
 item	LOCAL	LOCAL	Constant	probe::input	Budget		None	Budget	
 item	Looped	Looped	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
+item	MARGIN	MARGIN	Value	progressive			None	u64	REACHABLE
 item	MAX_EQUALIZER_GAIN_DB	MAX_EQUALIZER_GAIN_DB	Value	types			None	f32	
 item	MAX_LOUDNESS_GAIN_DB	MAX_LOUDNESS_GAIN_DB	Value	types			None	f32	
 item	MAX_PLAYBACK_SPEED	MAX_PLAYBACK_SPEED	Value	state			None	f32	
@@ -218,9 +222,15 @@ param	dropped_frames	droppedFrames	i64	rust	0	0
 param	buffered_ahead_ms	bufferedAheadMs	i64	rust	0	0
 item	PlayerTrace.Ended	Ended	Variant	types	PlayerTrace		None	PlayerTrace	
 item	PlayerTrace.Restarted	Restarted	Variant	types	PlayerTrace		None	PlayerTrace	
+item	Progressive	Progressive	Variant	progressive	HttpOpened		None	HttpOpened	REACHABLE
+param	0	0	ProgressiveReader	none		0
+item	ProgressiveStream	new	Function	progressive	ProgressiveStream		None	Arc<ProgressiveStream>	REACHABLE
 item	QUEUED	QUEUED	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
 item	REMOTE	REMOTE	Constant	probe::input	Budget		None	Budget	
 item	RING_FRAMES	RING_FRAMES	Value	audio::tap			None	usize	REACHABLE
+item	Ranged	Ranged	Variant	progressive	HttpOpened		None	HttpOpened	REACHABLE
+param	total_length	totalLength	u64	none		0
+param	first	first	Vec<u8>	none		0
 item	Ready	Ready	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	MediaInfo	none		0
 item	SILENCE_DB	SILENCE_DB	Value	audio			None	f32	REACHABLE
@@ -372,6 +382,7 @@ item	abandon	abandon	Method	export	SinkOutput		Ref	()	REACHABLE
 item	abandon	abandon	Method	fragmented_mp4	FragmentOutput		Ref	()	REACHABLE
 item	ac3	ac3	Function	probe::codec			None	AudioShape	
 param	record	record	&[u8]	none		0
+field	acceptsRanges	accepts_ranges	http	HttpHead	Option<bool>
 item	add	add	Method	probe::sources	Fetched		RefMut	()	
 param	at	at	u64	none		0
 param	part	part	Vec<u8>	none		0
@@ -475,6 +486,7 @@ field	cacheConfig	cache_config	engine	EngineConfig	CacheConfig
 item	canEncode	can_encode	Method	export		ExportPlatform	Ref	bool	REACHABLE
 param	mime	mime	&str	none		0
 param	hdr	hdr	bool	none		0
+item	cancelled	cancelled	Method	http		HttpBodySink	Ref	bool	REACHABLE
 field	channels	channels	export	AudioEncoding	usize
 field	channels	channels	export	PcmFormat	usize
 field	channels	channels	mp4	TrackConfig	u16
@@ -501,6 +513,7 @@ item	clockZero	clock_zero	Method	sound	ContainerSound		Ref	i64	REACHABLE
 param	source	source	&mut dyn ByteSource	none		0
 param	video	video	bool	none		0
 param	sample	sample	Option<(i64, &[u8])>	none		0
+item	close	close	Method	progressive	ProgressiveStream		Ref	()	REACHABLE
 item	closeBridge	close_bridge	Function	bridge			None	()	REACHABLE
 param	id	id	u64	none		0
 item	closeLoopback	close_loopback	Function	loopback			None	()	REACHABLE
@@ -540,6 +553,7 @@ field	container	container	streaming	StreamTrack	Container
 item	containerSound	container_sound	Function	sound			None	Option<ContainerSound>	REACHABLE
 param	source	source	&mut dyn ByteSource	none		0
 param	budget	budget	Budget	none		0
+field	contentType	content_type	http	HttpHead	Option<String>
 field	contentType	content_type	http	HttpResponse	Option<String>
 field	contentType	content_type	loopback	LoopbackResponse	String
 item	contentTypeOf	content_type_of	Function	loopback			None	&'static str	REACHABLE
@@ -582,6 +596,8 @@ param	quarter_turns	quarterTurns	i32	none		0
 param	mirrored	mirrored	bool	none		0
 item	d	d	Method	util	TaggedLogger		Ref	()	
 param	message	message	impl FnOnce() -> String	none		0	FnOnce	0	String		0	0
+item	data	data	Method	http		HttpBodySink	RefMut	bool	REACHABLE
+param	bytes	bytes	&[u8]	none		0
 field	data	data	mp4	Sample	Vec<u8>
 field	data	data	software_video	CodedFrame	Vec<u8>
 field	data	data	sound	SoundSample	Vec<u8>
@@ -717,6 +733,7 @@ field	endUs	end_us	software_video::demux	SoundStream	Option<i64>
 field	endUs	end_us	software_video::sound::player	SoundTiming	Option<i64>
 item	endUs	end_us	Method	streaming	Segment		Ref	i64	REACHABLE
 item	endUs	end_us	Method	streaming	StreamTrack		Ref	i64	REACHABLE
+item	ended	ended	Method	progressive	ProgressiveStream		Ref	bool	REACHABLE
 item	ended	ended	Method	software_video::sound::output	SoundFeed		Ref	bool	REACHABLE
 item	ended	ended	Method	software_video::sound::player	SoftwareSound		Ref	bool	
 field	ended	ended	streaming	MediaPlaylistInfo	bool
@@ -731,7 +748,10 @@ field	extended	extended	sound::frames	Header	bool
 item	extensionOf	extension_of	Function	streaming			None	String	REACHABLE
 param	url	url	&str	none		0
 field	extensionRendererMode	extension_renderer_mode	engine	EngineConfig	crate::types::ExtensionRendererMode
+item	fail	fail	Method	progressive	ProgressiveStream		Ref	()	REACHABLE
+param	why	why	impl Into<String>	none		0
 item	failure	failure	Method	fragmented_mp4	FragmentOutput		Ref	Option<String>	REACHABLE
+item	failure	failure	Method	progressive	ProgressiveStream		Ref	Option<String>	REACHABLE
 item	feed	feed	Method	audio	SilenceSkipper		Ref	()	REACHABLE
 param	start_us	startUs	i64	none		0
 param	rate	rate	u32	none		0
@@ -781,6 +801,7 @@ item	file	file	Function	loopback	LoopbackResponse		None	LoopbackResponse	REACHAB
 param	content_type	contentType	&str	none		0
 param	path	path	PathBuf	none		0
 field	fileSize	file_size	export	SinkResult	i64
+field	finalUrl	final_url	http	HttpHead	Option<String>
 field	finalUrl	final_url	http	HttpResponse	Option<String>
 item	find	find	Function	mp4			None	Option<Mp4Box<'a>>	REACHABLE
 param	data	data	&'a[u8]	none		0
@@ -791,6 +812,7 @@ param	count	count	usize	none		0
 item	finish	finish	Method	export		MediaSink	Value	Result<SinkResult, String>	REACHABLE
 item	finish	finish	Method	fragmented_mp4	FragmentOutput		Ref	Result<u64, String>	REACHABLE
 item	finish	finish	Method	fragmented_mp4	FragmentedMp4Muxer		Value	Result<u64, String>	REACHABLE
+item	finish	finish	Method	progressive	ProgressiveStream		Ref	()	REACHABLE
 item	finish	finish	Method	software_video::sound::output	SoundFeed		Ref	()	REACHABLE
 item	finishSegment	finish_segment	Method	streaming		StreamingFormat	Ref	Result<Vec<u8>, String>	REACHABLE
 param	track	track	&StreamTrack	none		0
@@ -855,6 +877,8 @@ item	hasSink	has_sink	Method	engine	VideoOutput		Ref	bool	REACHABLE
 item	hasTransform	has_transform	Method	engine	VideoOutput		Ref	bool	REACHABLE
 field	hasVideo	has_video	engine	MediaInfo	bool
 field	hdr	hdr	export	VideoEncoding	Option<(ColorTransfer, Option<HdrMetadata>)>
+item	head	head	Method	http		HttpBodySink	RefMut	bool	REACHABLE
+param	head	head	&HttpHead	none		0
 field	header	header	mp4	Mp4Box	usize
 item	header	header	Function	sound::frames			None	Option<Header>	
 param	coding	coding	Coding	none		0
@@ -928,6 +952,7 @@ item	interruptionMode	interruption_mode	Property	types	AudioMode		Ref	Interrupti
 item	isActive	is_active	Method	audio	AudioEffects		Ref	bool	REACHABLE
 item	isActive	is_active	Method	audio	EffectsProcessor		Ref	bool	REACHABLE
 item	isAllNull	is_all_null	Method	metadata	VideoMetadata		Ref	bool	NAMED
+item	isClosed	is_closed	Method	progressive	ProgressiveStream		Ref	bool	REACHABLE
 item	isDefault	is_default	Property	probe	ProbedAudioTrack		Ref	bool	REACHABLE
 item	isDefault	is_default	Property	probe	ProbedSubtitleTrack		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method	export	YuvLayout		Ref	bool	REACHABLE
@@ -944,7 +969,11 @@ item	isObserved	is_observed	Method	audio::tap	AudioTap		Ref	bool	REACHABLE
 item	isPlaying	is_playing	Method	software_video::presenter	WallClock		Ref	bool	
 item	isPlaying	is_playing	Method	software_video::sound::output	MediaClock		Ref	bool	REACHABLE
 item	isPlaying	is_playing	Method	state	MediaPlaybackState		Ref	bool	
+item	isProgressive	is_progressive	Function	progressive			None	bool	REACHABLE
+param	head	head	&HttpHead	none		0
+item	isProgressive	is_progressive	Method	software_video::demux	VideoDemuxer		Ref	bool	REACHABLE
 item	isRunning	is_running	Method	software_video::sound::output	SoundFeed		Ref	bool	REACHABLE
+item	isSeekable	is_seekable	Method	state	MediaPlaybackState		Ref	bool	
 item	isStored	is_stored	Function	downloads	MediaDownloads		None	bool	REACHABLE
 param	uri	uri	&str	none		0
 item	isWhole	is_whole	Method	engine	PicturePart		Ref	bool	REACHABLE
@@ -1113,6 +1142,10 @@ param	codecs	codecs	&str	none		0
 param	kind	kind	TrackType	none		0
 item	ofGstreamerCaps	of_gstreamer_caps	Function	codec_mime			None	Option<&'static str>	REACHABLE
 param	caps	caps	&str	none		0
+item	ofHeaders	of_headers	Function	http	HttpHead		None	HttpHead	REACHABLE
+param	status	status	u16	none		0
+param	headers	headers	&[(String, String)]	none		0
+param	final_url	finalUrl	Option<String>	none		0
 item	ofMediaFoundation	of_media_foundation	Function	codec_mime			None	Option<&'static str>	REACHABLE
 param	data1	data1	u32	none		0
 param	data2	data2	u16	none		0
@@ -1123,6 +1156,7 @@ param	url	url	&str	none		0
 param	fallback	fallback	Container	none		0
 field	offset	offset	mp4	Mp4Box	usize
 field	offset	offset	streaming	ByteRange	u64
+item	ok	ok	Method	http	HttpHead		Ref	bool	REACHABLE
 item	ok	ok	Method	http	HttpResponse		Ref	bool	REACHABLE
 item	onBuffering	on_buffering	Method	engine	SessionListener		Ref	()	REACHABLE
 param	buffering	buffering	bool	none		0
@@ -1175,6 +1209,15 @@ param	path	path	&std::path::Path	none		0
 item	openFile	open_file	Method	state	MediaPlaybackState		Ref	()	NAMED
 param	file	file	&PlatformFile	none		0
 param	initializeplayer_state	initializeplayerState	InitialPlayerState	rust	InitialPlayerState::PLAY	0
+item	openHttp	open_http	Function	progressive			None	Opening	REACHABLE
+param	url	url	&str	none		0
+param	headers	headers	&[(String, String)]	none		0
+param	first_block	firstBlock	usize	none		0
+item	openHttpBy	open_http_by	Function	progressive			None	Opening	REACHABLE
+param	client	client	Arc<dyn MediaHttp>	none		0
+param	url	url	&str	none		0
+param	headers	headers	&[(String, String)]	none		0
+param	first_block	firstBlock	usize	none		0
 item	openSound	open_sound	Function	software_video::demux	VideoDemuxer		None	Option<VideoDemuxer>	REACHABLE
 param	source	source	Box<dyn ByteSource + Send>	none		0
 param	track	track	u64	none		0
@@ -1331,6 +1374,8 @@ item	pump	pump	Function	software_video::session::pumped			None	()
 param	budget	budget	std::time::Duration	none		0
 item	pump	pump	Method	software_video::sound::player	SoftwareSound		Ref	()	
 param	budget	budget	std::time::Duration	none		0
+item	push	push	Method	progressive	ProgressiveStream		Ref	bool	REACHABLE
+param	bytes	bytes	&[u8]	none		0
 item	push	push	Method	sound::frames	Framer		RefMut	()	
 param	data	data	&[u8]	none		0
 param	time	time	Option<i64>	none		0
@@ -1367,10 +1412,17 @@ param	input	input	&mut Input	none		0
 item	read	read	Function	probe::ts			None	ProbeOutcome	
 param	input	input	&mut Input	none		0
 param	budget	budget	&Budget	none		0
+item	readAt	read_at	Method	progressive	ProgressiveReader		Ref	usize	REACHABLE
+param	at	at	u64	none		0
+param	buf	buf	&mut [u8]	none		0
+item	readAvailable	read_available	Method	progressive	ProgressiveReader		Ref	usize	REACHABLE
+param	at	at	u64	none		0
+param	buf	buf	&mut [u8]	none		0
 item	readSampleParameters	read_sample_parameters	Function	probe::codec			None	()	
 param	sample	sample	&[u8]	none		0
 param	codec	codec	SampleCodec	none		0
 param	c	c	&mut VideoConfig	none		0
+item	reader	reader	Method	progressive	ProgressiveStream		Value	ProgressiveReader	REACHABLE
 field	reads	reads	probe::input	Budget	u32
 item	ready	ready	Method	test_engine	TestSession		Ref	()	REACHABLE
 param	duration_ms	durationMs	i64	none		0
@@ -1382,6 +1434,7 @@ param	duration_ms	durationMs	i64	none		0
 param	stored_width	storedWidth	i32	none		0
 param	stored_height	storedHeight	i32	none		0
 param	quarter_turns	quarterTurns	i32	none		0
+item	received	received	Method	progressive	ProgressiveStream		Ref	u64	REACHABLE
 field	refreshUs	refresh_us	streaming	Presentation	Option<i64>
 item	registerLoopbackRoute	register_loopback_route	Function	loopback			None	()	REACHABLE
 param	prefix	prefix	&str	none		0
@@ -1466,6 +1519,7 @@ item	seekTo	seek_to	Method	state	MediaPlaybackState		Ref	()
 param	value	value	f32	none		0
 item	seekToMillis	seek_to_millis	Method	state	MediaPlaybackState		Ref	()	
 param	position_ms	positionMs	i64	none		0
+field	seekable	seekable	engine	MediaInfo	bool
 item	seekableEndMs	seekable_end_ms	Method	state	MediaPlaybackState		Ref	i64	
 item	seekableMs	seekable_ms	Method	engine		PlaybackSession	Ref	Option<RangeInclusive<i64>>	REACHABLE
 item	seekableStartMs	seekable_start_ms	Method	state	MediaPlaybackState		Ref	i64	
@@ -1650,6 +1704,8 @@ item	setVolume	set_volume	Method	software_video::sound::player	SoftwareSound		Re
 param	volume	volume	f32	none		0
 item	setVolume	set_volume	Method	state	MediaPlaybackState		Ref	()	
 param	value	value	f32	none		0
+item	setWaitingHook	set_waiting_hook	Method	progressive	ProgressiveStream		Ref	()	REACHABLE
+param	hook	hook	Option<Arc<dyn Fn(bool) + Send + Sync>>	none		0	Fn	1	bool	()		0	0
 item	showAgain	show_again	Method	engine	VideoOutput		Ref	()	REACHABLE
 field	shown	shown	software_video::presenter	SoftwareVideoStats	u64
 item	shuffle	shuffle	Method	state	MediaPlaybackState		Ref	bool	
@@ -1713,6 +1769,7 @@ item	state	state	Property	downloads	MediaDownload		Ref	DownloadState	REACHABLE
 item	stats	stats	Method	engine		PlaybackSession	Ref	PlaybackStats	REACHABLE
 item	stats	stats	Method	software_video::presenter	SoftwareVideo		Ref	SoftwareVideoStats	
 item	stats	stats	Method	state	MediaPlaybackState		Ref	PlaybackStats	
+field	status	status	http	HttpHead	u16
 field	status	status	http	HttpResponse	u16
 field	status	status	loopback	LoopbackResponse	u16
 item	status	status	Function	loopback	LoopbackResponse		None	LoopbackResponse	REACHABLE
@@ -1734,6 +1791,11 @@ item	storedUri	stored_uri	Function	downloads			None	Option<String>	REACHABLE
 param	uri	uri	&str	none		0
 item	storedUri	stored_uri	Method	downloads		DownloadsBackend	Ref	Option<String>	REACHABLE
 param	uri	uri	&str	none		0
+item	stream	stream	Method	http		MediaHttp	Ref	Result<(), String>	REACHABLE
+param	url	url	&str	none		0
+param	headers	headers	&[(String, String)]	none		0
+param	sink	sink	&mut dyn HttpBodySink	none		0
+item	stream	stream	Method	progressive	ProgressiveReader		Ref	&Arc<ProgressiveStream>	REACHABLE
 item	stream	stream	Function	software_video::sound::codec	SoundDecoder		None	Result<SoundDecoder, SoundError>	
 param	codec	codec	SoundCodec	none		0
 param	config	config	&[u8]	none		0
@@ -1786,6 +1848,7 @@ item	title	title	Property	types	MediaItem		Ref	Option<String>
 item	toneAndSilenceWav	tone_and_silence_wav	Function	test_engine			None	Vec<u8>	REACHABLE
 field	top	top	engine	PicturePart	i32
 item	totalBytes	total_bytes	Property	downloads	MediaDownload		Ref	i64	REACHABLE
+field	totalLength	total_length	http	HttpHead	Option<u64>
 field	totalLength	total_length	http	HttpResponse	Option<u64>
 item	traceObserver	trace_observer	Method	state	MediaPlaybackState		Ref	Option<Rc<dyn Fn(PlayerTrace)>>	
 item	track	track	Method	export	AudioEncoding		Ref	TrackConfig	REACHABLE
@@ -1961,18 +2024,22 @@ param	(time_us, sample)	(timeUs, sample)	(i64, &[u8])	none		0
 param	limit	limit	u64	none		0
 item	zeros	zeros	Method	mp4	BoxWriter		RefMut	()	REACHABLE
 param	n	n	usize	none		0
+deref	Answer	MediaHttp
 deref	Answers	MediaHttp
 deref	ClockedEngine	PlaybackEngine
 deref	ClockedSession	PlaybackSession
 deref	FailedSession	PlaybackSession
+deref	Feeder	HttpBodySink
 deref	Fetched	ByteSource
 deref	FileDownloads	DownloadsBackend
 deref	HttpSource	ByteSource
 deref	Input	ByteSource
+deref	LoopbackHttp	MediaHttp
 deref	MediaClock	PresentationClock
 deref	NullDevice	SoundDevice
 deref	OwnedBytes	ByteSource
 deref	PlatformFile	PlatformFileUri
+deref	ProgressiveReader	ByteSource
 deref	Ranges	ByteSource
 deref	Server	MediaHttp
 deref	SoftwareEngine	PlaybackEngine
@@ -2018,6 +2085,7 @@ alias	SoundDeviceOpener	Arc<dyn Fn(SoundFormat, Arc<SoundFeed>) -> Result<Box<dy
 alias	SoundError	String
 alias	SourceOpener	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)> + Send + Sync>
 alias	VideoSink	Arc<dyn Fn(&Arc<GpuVideoFrame>) + Send + Sync>
+alias	WaitingHook	Arc<dyn Fn(bool) + Send + Sync>
 param-bounds	SoundReader	1	1	ByteSource
 thread-safe	AudioDecoder
 thread-safe	CodedSource
@@ -2079,6 +2147,7 @@ package	AudioMode
 package	AudioShape
 package	AudioTap
 package	AudioTapObserver
+package	BEHIND
 package	BoxWriter
 package	Budget
 package	ByteRange
@@ -2117,8 +2186,12 @@ package	FrameDecoder
 package	FrameLoader
 package	Framer
 package	HEADER
+package	HEAD_KEPT
 package	Header
+package	HttpBodySink
 package	HttpGet
+package	HttpHead
+package	HttpOpened
 package	HttpResponse
 package	ID3_EMSG_SCHEME
 package	ID3_SCHEME
@@ -2132,6 +2205,7 @@ package	LoopbackListener
 package	LoopbackRequest
 package	LoopbackResponse
 package	LoopbackRoute
+package	MARGIN
 package	MAX_EQUALIZER_GAIN_DB
 package	MAX_LOUDNESS_GAIN_DB
 package	MAX_PLAYBACK_SPEED
@@ -2182,6 +2256,8 @@ package	ProbeOutcome
 package	ProbedAudioTrack
 package	ProbedSubtitleTrack
 package	ProbedVideo
+package	ProgressiveReader
+package	ProgressiveStream
 package	RING_FRAMES
 package	RepeatMode
 package	SILENCE_DB
@@ -2257,6 +2333,7 @@ package	VideoPlayerError
 package	VideoSink
 package	VideoStream
 package	VideoTrackInfo
+package	WaitingHook
 package	WallClock
 package	YuvLayout
 package	aac
@@ -2293,6 +2370,7 @@ package	bridgesUri
 package	bytes
 package	cacheCleared
 package	canEncode
+package	cancelled
 package	channels
 package	clear
 package	clearCache
@@ -2301,6 +2379,7 @@ package	clearLevel
 package	clearNext
 package	clearTrackSelection
 package	clockZero
+package	close
 package	closeBridge
 package	closeLoopback
 package	codec
@@ -2323,6 +2402,7 @@ package	currentVideo
 package	cutOf
 package	cutOfTurned
 package	d
+package	data
 package	decode
 package	decodeCoded
 package	decodeFrame
@@ -2370,6 +2450,7 @@ package	error
 package	escapeSegment
 package	exportPlatform
 package	extensionOf
+package	fail
 package	failure
 package	feed
 package	feedAudio
@@ -2402,6 +2483,7 @@ package	hasPlaybackEngine
 package	hasPlaybackEngineFactory
 package	hasSink
 package	hasTransform
+package	head
 package	header
 package	headers
 package	heard
@@ -2420,6 +2502,7 @@ package	install
 package	interrupt
 package	isActive
 package	isAllNull
+package	isClosed
 package	isEmpty
 package	isEnabled
 package	isHdr
@@ -2429,7 +2512,9 @@ package	isLive
 package	isLoading
 package	isObserved
 package	isPlaying
+package	isProgressive
 package	isRunning
+package	isSeekable
 package	isWhole
 package	jumpFrom
 package	keepVariant
@@ -2515,6 +2600,8 @@ package	open
 package	openAsset
 package	openAudio
 package	openFile
+package	openHttp
+package	openHttpBy
 package	openSoundDevice
 package	openUri
 package	openVideo
@@ -2574,10 +2661,14 @@ package	queuesNext
 package	rangeUs
 package	rate
 package	read
+package	readAt
+package	readAvailable
 package	readSampleParameters
+package	reader
 package	ready
 package	readyDefault
 package	readyTurned
+package	received
 package	registerLoopbackRoute
 package	registerStreamingFormat
 package	release
@@ -2675,6 +2766,7 @@ package	setTraceObserver
 package	setUserDragging
 package	setVideoEffects
 package	setVolume
+package	setWaitingHook
 package	showAgain
 package	shuffle
 package	silentNow
@@ -2700,6 +2792,7 @@ package	stop
 package	storePlan
 package	storedManifestName
 package	storedUri
+package	stream
 package	streamColor
 package	streamLayout
 package	streamingFormat
@@ -2743,6 +2836,7 @@ package	vp9Frame
 package	vpc
 package	w
 package	waitForSpace
+package	waitingHook
 package	wake
 package	wants
 package	withMedia
@@ -2755,11 +2849,13 @@ package	writeVideo
 package	zeroBySample
 package	zeros
 outside	AAC_FREQUENCIES	mp4
+outside	AHEAD	progressive
 outside	AudioDecoder	export
 outside	AudioEffects	audio
 outside	AudioEncoding	export
 outside	AudioTap	audio::tap
 outside	AudioTapObserver	audio::tap
+outside	BEHIND	progressive
 outside	BoxWriter	mp4
 outside	Budget	probe
 outside	ByteRange	streaming
@@ -2790,7 +2886,11 @@ outside	FragmentOutput	fragmented_mp4
 outside	FragmentedMp4Muxer	fragmented_mp4
 outside	FrameDecoder	engine
 outside	FrameLoader	engine
+outside	HEAD_KEPT	progressive
+outside	HttpBodySink	http
 outside	HttpGet	engine
+outside	HttpHead	http
+outside	HttpOpened	progressive
 outside	HttpResponse	http
 outside	ID3_EMSG_SCHEME	mp4
 outside	ID3_SCHEME	
@@ -2799,6 +2899,7 @@ outside	LoopbackListener	loopback
 outside	LoopbackRequest	loopback
 outside	LoopbackResponse	loopback
 outside	LoopbackRoute	loopback
+outside	MARGIN	progressive
 outside	MAX_EQUALIZER_GAIN_DB	
 outside	MAX_LOUDNESS_GAIN_DB	
 outside	MAX_RATE	audio::tap
@@ -2831,6 +2932,8 @@ outside	PlayerTrace
 outside	PresentationClock	software_video
 outside	PresenterEvent	software_video
 outside	ProbeOutcome	probe
+outside	ProgressiveReader	progressive
+outside	ProgressiveStream	progressive
 outside	RING_FRAMES	audio::tap
 outside	SILENCE_DB	audio
 outside	SILENCE_THRESHOLD	audio
@@ -2894,6 +2997,7 @@ outside	VideoOutput	engine
 outside	VideoSink	engine
 outside	VideoStream	software_video::demux
 outside	VideoTrackInfo	export
+outside	WaitingHook	progressive
 outside	WallClock	software_video
 outside	YuvLayout	export
 outside	aac_config	mp4
@@ -2942,6 +3046,7 @@ outside	id_of	downloads
 outside	init_segment	mp4
 outside	init_tracks	mp4
 outside	is_http	http
+outside	is_progressive	progressive
 outside	key_frame_near	software_video
 outside	length_prefixed	mp4
 outside	local_file_error	http
@@ -2960,6 +3065,8 @@ outside	of_codec	codec_mime
 outside	of_codecs	codec_mime
 outside	of_gstreamer_caps	codec_mime
 outside	of_media_foundation	codec_mime
+outside	open_http	progressive
+outside	open_http_by	progressive
 outside	open_sound_device	software_video::sound::output
 outside	opus_config	mp4
 outside	opus_config_of_head	mp4
