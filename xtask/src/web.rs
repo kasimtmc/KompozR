@@ -115,7 +115,8 @@ pub(crate) fn artifact(mut cargo: Command, what: &str) -> Result<PathBuf, String
 }
 
 /// The page's files, with the module, as the kompoz tool puts them (`kompoz web build`, tool.rs: one implementation of
-/// the page, the tool's): `<target dir>/web/<app>/`; with `threads` also the threaded decoding module.
+/// the page, the tool's): `<target dir>/web/<package>/` — the package's name, the tool's app; a run's own name (the
+/// Counter's session run's `counter-session`) is the xtask's alone —; with `threads` also the threaded decoding module.
 pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool, threads: bool) -> Result<PathBuf, String> {
     let named = format!("{}:{}", app.package, app.binary);
     let mut args = vec!["build", "-p", &named];
@@ -127,7 +128,7 @@ pub(crate) fn build_dist(workspace: &Path, app: &WebApp, release: bool, threads:
     }
     crate::tool::run(workspace, "web", &args)?;
     let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| workspace.join("target"));
-    let dist = target.join("web").join(&app.name);
+    let dist = target.join("web").join(&app.package);
     if !dist.join("app.wasm").is_file() {
         return Err(format!("web: the kompoz tool put no page into {}", dist.display()));
     }

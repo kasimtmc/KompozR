@@ -337,9 +337,17 @@ mod on_windows {
         w: windows::Win32::Foundation::WPARAM,
         l: windows::Win32::Foundation::LPARAM,
     ) -> windows::Win32::Foundation::LRESULT {
-        use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, WM_LBUTTONDOWN};
+        use windows::Win32::Foundation::LRESULT;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            DefWindowProcW, MA_NOACTIVATE, WM_LBUTTONDOWN, WM_MOUSEACTIVATE,
+        };
         if message == WM_LBUTTONDOWN {
             BEHIND_PRESSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+        // (a click doesn't activate it: activated, it would be raised above the app's window, which the test then
+        // finds under the mouse no more)
+        if message == WM_MOUSEACTIVATE {
+            return LRESULT(MA_NOACTIVATE as isize);
         }
         // SAFETY: the message as it came.
         unsafe { DefWindowProcW(hwnd, message, w, l) }
@@ -376,7 +384,7 @@ mod on_windows {
         use windows::Win32::UI::Input::KeyboardAndMouse::{MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP};
         use windows::Win32::UI::WindowsAndMessaging::{
             CreateWindowExW, DestroyWindow, FindWindowW, GWL_EXSTYLE, GetWindowLongW, GetWindowRect, RegisterClassW,
-            WINDOW_EX_STYLE, WNDCLASSW, WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE, WindowFromPoint,
+            WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT, WS_POPUP, WS_VISIBLE, WindowFromPoint,
         };
         if under_wine() {
             println!("  (under wine: no DirectComposition, the window layered: Windows hit-tests its pixels itself)");
@@ -393,8 +401,10 @@ mod on_windows {
                 ..Default::default()
             };
             RegisterClassW(&class);
+            // (WS_EX_NOACTIVATE: the click that reaches it neither activates nor raises it — the app's window stays
+            // above it for the last check)
             CreateWindowExW(
-                WINDOW_EX_STYLE(0),
+                WS_EX_NOACTIVATE,
                 windows_core::w!("KompozChromeBehind"),
                 windows_core::w!("Arkada"),
                 WS_POPUP | WS_VISIBLE,
@@ -467,7 +477,7 @@ mod on_windows {
         assert_eq!(on_clear.0, behind, "where it draws nothing the window behind is under the mouse");
         assert_eq!(on_clear.1 & through, through, "it lets the pointer through: {:#x}", on_clear.1);
         assert_eq!(clear_presses, 1, "the click where it draws nothing reached the window behind");
-        assert_eq!(back, (window, back.1 & !through), "taken again over its square ({:#x})", back.1);
+        assert_eq!(back, (window, back.1 & !through), "taken again over its square ({:#x}; behind {behind:?})", back.1);
     }
 
     /// (stage 20) The undecorated window's own frame as Windows hit-tests it (WM_NCHITTEST at screen points, sent

@@ -1707,6 +1707,10 @@ jobs:
         with:
           mesa-dist-win: ${{ env.MESA_DIST_WIN }}
           vulkan-sdk: ${{ env.VULKAN_SDK }}
+      # (stage 20) The kompoz tool, which `cargo xtask package|windows-dist|web serve|new` run, at the revision
+      # xtask/kompoz-tool.toml pins.
+      - name: The kompoz tool
+        run: cargo xtask tool install
       # The showcase as an app ships it, run from its folder on the lavapipe it ships: the shot it takes, the log
       # telling where the driver came from (handed to the loader directly: the runner's process is elevated).
       - name: The showcase packaged for Windows and run from its folder on its own lavapipe

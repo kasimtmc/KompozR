@@ -38,11 +38,17 @@ use std::time::{Duration, Instant};
 
 const CHILD: &str = "KOMPOZ_X11_WINDOWS_CHILD";
 
-/// (stage 20) An undecorated transparent window, "Gölgeli X11" (160 by 120 dp, blue), its corners rounded by 14 dp,
-/// a shadow of KompozR's 12 dp round it.
+/// (stage 20) An undecorated transparent window, "Gölgeli X11" (160 by 120 dp, blue) at 300, 200 dp (its own
+/// position: the room for its shadow outside it), its corners rounded by 14 dp, a shadow of KompozR's 12 dp round
+/// it; its state's position (what the platform tells back of where it is) logged.
 #[kompozable]
 fn Shaped() {
     Box(modifier = Modifier.fill_max_size().background(Color::White));
+    let state = remember_window_state(
+        position = WindowPosition::Absolute { x: 300.dp(), y: 200.dp() },
+        size = DpSize(160.dp(), 120.dp()),
+    );
+    let told = state.clone();
     Window(
         on_close_request = || {},
         title = "Gölgeli X11".to_string(),
@@ -50,8 +56,10 @@ fn Shaped() {
         undecorated = true,
         corner_radius = 14.dp(),
         shadow = Some(ShapeShadow::new(12.dp(), 0.dp(), DpOffset::Zero, Color::Black, None, 0.6, BlendMode::SrcOver)),
-        state = remember_window_state(size = DpSize(160.dp(), 120.dp())),
-        content = |_: &FrameWindowScope| {
+        state = state,
+        content = move |_: &FrameWindowScope| {
+            let line = format!("kompoz-test: position {:?}", told.position());
+            SideEffect(move || eprintln!("{line}"));
             Box(modifier = Modifier.fill_max_size().background(Color::Blue));
         },
     );
@@ -546,18 +554,29 @@ fn backdrop_run(decorated: bool) {
     for line in ["GPU validation:", "no window", "couldn't be opened", "kompoz: vulkan:", "X error"] {
         assert!(!log.lines().any(|l| l.contains(line)), "logged '{line}':\n{log}");
     }
-    // (stage 20: an undecorated window inside the room for its shadow: `_GTK_FRAME_EXTENTS`' left, right, top,
-    // bottom; none round a decorated one)
-    let room: Vec<i64> = room
-        .unwrap_or_default()
-        .split_once(" = ")
-        .map(|(_, v)| v.split(',').filter_map(|n| n.trim().parse().ok()).collect())
-        .unwrap_or_default();
-    let [l, r, t, b] = room[..] else {
-        assert!(decorated || room.is_empty(), "the shadow's room: {room:?}");
-        return backdrop_checked(decorated, &dir, region, root, extents, log, [0; 4]);
+    // (stage 20: an undecorated window inside the room for its shadow — the frame style's default shadow's insets at
+    // scale 1: left, right, top, bottom —; none round a decorated one. Where there is xprop, the room told the
+    // window manager (`_GTK_FRAME_EXTENTS`: left, right, top, bottom) is that; CI's bare Xvfb has no xprop, the
+    // shot's size checks the room there.)
+    let expected: [i64; 4] = if decorated {
+        [0; 4]
+    } else {
+        let shadow = kompoz_ui::window::WindowFrameStyle::default_shadow();
+        let (l, t, r, b) = kompoz_ui::window::window_shadow_insets(&shadow);
+        [l, r, t, b].map(|d| d.0.round() as i64)
     };
-    backdrop_checked(decorated, &dir, region, root, extents, log, [l, r, t, b]);
+    if let Some(room) = room {
+        let told: Vec<i64> = room
+            .split_once(" = ")
+            .map(|(_, v)| v.split(',').filter_map(|n| n.trim().parse().ok()).collect())
+            .unwrap_or_default();
+        if decorated {
+            assert!(told.is_empty(), "no shadow's room round a decorated window: {room:?}");
+        } else {
+            assert_eq!(told, expected, "the shadow's room told the window manager: {room:?}");
+        }
+    }
+    backdrop_checked(decorated, &dir, region, root, extents, log, expected);
 }
 
 /// The backdrop's run checked: the shot (the window and the room for its shadow), its blur region, the content told.
@@ -652,6 +671,7 @@ fn shaped_on_x11() {
         Some(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
     };
     let managed = xprop(&["-root", "_NET_SUPPORTING_WM_CHECK"]).filter(|w| w.contains("window id #"));
+    let placed_by_wm = managed.is_some();
     let extents = managed.map(|_| {
         let clients = xprop(&["-root", "_NET_CLIENT_LIST"]).unwrap_or_default();
         let id = clients
@@ -690,6 +710,16 @@ fn shaped_on_x11() {
     match extents {
         Some(e) => assert!(e.contains("= 12, 12, 12, 12"), "the room told the window manager: {e:?}"),
         None => println!("  (no window manager, or no xprop: _GTK_FRAME_EXTENTS not checked)"),
+    }
+    // (stage 20) Where it was put: its own position, the X window 12 px up and to the left of it for the room (as
+    // `set_position` and `window_position` have it); its state told back the same. (A window manager places it as
+    // it likes — KWin centers it —: checked where none is, CI's bare Xvfb.)
+    let position = log.lines().rfind(|l| l.contains("kompoz-test: position")).unwrap_or_default();
+    if placed_by_wm {
+        println!("  (a window manager placed it: its position unchecked; {position})");
+    } else {
+        let asked = format!("{:?}", WindowPosition::Absolute { x: 300.dp(), y: 200.dp() });
+        assert!(position.ends_with(&asked), "its position its own, the room outside it: {position:?}\n{log}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

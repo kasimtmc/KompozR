@@ -2050,15 +2050,17 @@ impl Platform for Win32Window {
             .and_then(|v| v.trim().parse::<f64>().ok())
             .filter(|&s| s > 0.0)
             .unwrap_or(sys::system_dpi() as f64 / 96.0);
+        // (stage 20) The position is the window's own (its geometry, as `set_position` and `window_position` have
+        // it): a floating window's room for its shadow is outside it, the HWND that much up and to the left.
+        let px = |d: f32| (d as f64 * system_scale).round() as i32;
+        let [room_left, room_top] = match state.shadow_dp.get() {
+            Some([l, t, ..]) if spec.placement == WindowPlacement::Floating => [px(l), px(t)],
+            _ => [0; 2],
+        };
         let at = match (spec.popup.and_then(|p| p.anchor), spec.position) {
             // (a panel made at its anchor — the screen's pixels —, so that its DPI is that monitor's)
             (Some(anchor), _) => Placed { x: anchor.x, y: anchor.y, width: 100, height: 100 },
-            (None, Some((x, y))) => Placed {
-                x: (x.0 as f64 * system_scale).round() as i32,
-                y: (y.0 as f64 * system_scale).round() as i32,
-                width: 100,
-                height: 100,
-            },
+            (None, Some((x, y))) => Placed { x: px(x.0) - room_left, y: px(y.0) - room_top, width: 100, height: 100 },
             (None, None) => Placed { x: wm::CW_USEDEFAULT, y: wm::CW_USEDEFAULT, width: 100, height: 100 },
         };
         let mut hwnd = sys::create_window(super::window::CLASS, &spec.title, style, ex_style, at, state.clone())
