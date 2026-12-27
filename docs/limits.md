@@ -877,6 +877,16 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
 - Its items are video and audio files; image items (Media3's `setImageDurationMs`) aren't supported, and
   `set_transmux_audio` / `set_transmux_video` are ignored: everything is decoded and encoded again.
   `set_flatten_for_slow_motion` is kept but does nothing.
+- (stage 20) Fragmented MP4 (`InAppFragmentedMp4Muxer`; `start_to_stream`) carries no index of its fragments (no
+  `sidx`, no `mfra`): a player seeks in it only once it has all of it (ExoPlayer plays a stream of it as unseekable);
+  to seek in a stream the app starts another export from the position (a clip's start begins at the key frame before
+  it). Media3's other `Muxer.Factory`s (`DefaultMuxer`, an app's own `Muxer`) aren't taken: KompozR's muxers are the
+  platform's. Linux's fragmented output writes no edit list for the sound encoder's priming (its `mp4mux` file
+  doesn't either): the sound track can be a frame or two of AAC longer than the video. On macOS a fragmented export needs macOS 11
+  (AVAssetWriter's segments) and writes AAC alone (Apple's HLS profile); before 11 it fails saying so. On Windows
+  the fragments are Media Foundation's fragmented MP4 sink's, one from each key frame; where the sink goes back to fix
+  a box, the stream (which already has it) keeps the first bytes. The web exports nothing yet (see the reference:
+  WebCodecs' encoders and KompozR's muxer could).
 - The colour effects of an item (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) are baked into one table: they can't
   change over time (an `RgbMatrix` whose matrix depends on the time is taken at 0), and they colour the frame only,
   never the overlays, wherever the overlay is in the list (Media3 colours an overlay drawn before a colour effect).

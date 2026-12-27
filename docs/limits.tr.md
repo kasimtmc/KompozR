@@ -921,6 +921,17 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Öğeleri video ve ses dosyalarıdır; resim öğeleri (Media3'ün `setImageDurationMs`'i) desteklenmez,
   `set_transmux_audio` / `set_transmux_video` yok sayılır: her şey yeniden çözülür ve kodlanır.
   `set_flatten_for_slow_motion` saklanır ama bir şey yapmaz.
+- (aşama 20) Parçalı MP4 (`InAppFragmentedMp4Muxer`; `start_to_stream`) parçalarının dizinini taşımaz (`sidx` yok,
+  `mfra` yok): bir oynatıcı onda ancak hepsine sahip olunca atlar (ExoPlayer onun bir akışını atlanamaz olarak
+  oynatır); bir akışta atlamak için uygulama o konumdan başka bir dışa aktarma başlatır (bir kırpmanın başlangıcı
+  ondan önceki anahtar karede başlar). Media3'ün öteki `Muxer.Factory`'leri (`DefaultMuxer`, bir uygulamanın kendi
+  `Muxer`'ı) alınmaz: KompozR'ın birleştiricileri platformunkilerdir. Linux'un parçalı çıktısı ses kodlayıcısının
+  hazırlık örnekleri için düzenleme listesi yazmaz (`mp4mux` dosyası da yazmaz): ses izi videodan bir iki AAC
+  çerçevesi uzun olabilir. macOS'ta parçalı bir dışa aktarma macOS 11 ister (AVAssetWriter'ın kesimleri) ve
+  yalnızca AAC yazar (Apple'ın HLS profili); 11'den önce bunu söyleyerek başarısız olur. Windows'ta parçalar, her
+  anahtar karede bir tane, Media Foundation'ın parçalı MP4 hedefinindir; hedefin bir kutuyu düzeltmek için geri
+  döndüğü yerde akış (onu zaten almış olan) ilk baytları tutar. Web henüz bir şey dışa aktarmaz (başvuruya bakın:
+  WebCodecs'in kodlayıcıları ve KompozR'ın birleştiricisi yapabilirdi).
 - Bir öğenin renk efektleri (`RgbMatrix`, `HslAdjustment`, `SingleColorLut`) tek bir tabloya pişirilir: zamanla
   değişemezler (matrisi zamana bağlı bir `RgbMatrix` 0 anındaki haliyle alınır) ve bindirme listenin neresinde olursa
   olsun yalnızca kareyi boyarlar, bindirmeleri asla (Media3 bir renk efektinden önce çizilen bindirmeyi boyar).

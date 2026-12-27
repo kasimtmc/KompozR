@@ -10,7 +10,10 @@
 //!   `gray`, `rotate=<degrees>`, `height=<px>` (Presentation), `text=<caption>` (a TextOverlay, `_` for spaces),
 //!   `music=<media>` (a second sequence, looping, its video removed), `hdr=keep|tonemap|mediacodec|sdr`,
 //!   `mime=avc|hevc`, `no-hdr-encoder` (the platform's export side asked as if the device had no HEVC Main 10
-//!   encoder: the fallback to SDR), `cancel=<ms>` (cancelled then: its file must be gone).
+//!   encoder: the fallback to SDR), `cancel=<ms>` (cancelled then: its file must be gone); (stage 20) `from=<ms>`
+//!   (the clip's start alone: begun from the key frame before it), `fragments=<ms>` (fragmented MP4 in fragments of
+//!   that, `InAppFragmentedMp4Muxer`), `stream=<file>` (the same pieces to an app's stream too, written to that file:
+//!   their count and when the first fragment came logged).
 //! - `preview=<seconds>`: `in=<media>` played in a VideoPlayerSurface (texture) by `engine=exoplayer|mediacodec`,
 //!   the effects above set on it (`setVideoEffects`) once it plays, shown for that long ("preview: showing" logged
 //!   for a screenshot).
@@ -29,7 +32,7 @@ use kompoz::media_engine::{AndroidEngine, InitialPlayerState, set_default_androi
 use kompoz::media_player::{VideoPlayerState, create_video_player_state};
 use kompoz::media_transformer::{
     ClippingConfiguration, Composition, ConstantSpeedProvider, EditedMediaItem, EditedMediaItemSequence, Effects,
-    ExportResult, HdrMode, ListenerFns, MediaItem, ProgressHolder, ProgressState, Transformer,
+    ExportResult, HdrMode, InAppFragmentedMp4Muxer, ListenerFns, MediaItem, ProgressHolder, ProgressState, Transformer,
 };
 use kompoz::prelude::*;
 use kompoz::runtime::clock::Instant;
@@ -151,6 +154,9 @@ fn effects(words: &BTreeMap<String, String>) -> Result<Vec<Effect>, String> {
 fn composition(words: &BTreeMap<String, String>) -> Result<Composition, String> {
     let input = words.get("in").ok_or("no in=")?;
     let mut clipping = ClippingConfiguration::Builder();
+    if let Some(from) = words.get("from") {
+        clipping = clipping.set_start_position_ms(from.parse().map_err(|e| format!("from: {e}"))?);
+    }
     if let Some(c) = words.get("clip") {
         let (a, b) = c.split_once('-').ok_or("clip=<start>-<end>")?;
         clipping = clipping
@@ -195,6 +201,30 @@ impl ExportPlatform for NoHdrEncoder {
     }
 }
 
+/// (stage 20) The app's stream of a fragmented export: a file, its pieces counted (how many, their bytes, when the
+/// first fragment came, in ms from the start).
+struct CountedStream {
+    file: std::fs::File,
+    pieces: Arc<std::sync::Mutex<(usize, u64, Option<u128>)>>,
+    start: Instant,
+}
+
+impl std::io::Write for CountedStream {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let n = std::io::Write::write(&mut self.file, buf)?;
+        let mut p = self.pieces.lock().unwrap_or_else(|e| e.into_inner());
+        p.0 += 1;
+        p.1 += n as u64;
+        if p.2.is_none() && buf.get(4..8) == Some(b"moof") {
+            p.2 = Some(self.start.elapsed().as_millis());
+        }
+        Ok(n)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        std::io::Write::flush(&mut self.file)
+    }
+}
+
 type Ended = Rc<RefCell<Option<Result<ExportResult, String>>>>;
 
 /// An export as the words ask, to its end (or its cancel): what the transformer said, logged.
@@ -210,6 +240,10 @@ async fn export(words: &BTreeMap<String, String>) -> Result<(), String> {
         on_fallback_applied: Some(Box::new(move |_, reason| f.borrow_mut().push(reason.to_string()))),
     };
     let mut builder = Transformer::Builder().add_listener(Rc::new(listener));
+    if let Some(ms) = words.get("fragments") {
+        let ms = ms.parse().map_err(|e| format!("fragments: {e}"))?;
+        builder = builder.set_muxer_factory(InAppFragmentedMp4Muxer::Factory(ms));
+    }
     match words.get("mime").map(String::as_str) {
         Some("hevc") => builder = builder.set_video_mime_type("video/hevc"),
         Some("avc") => builder = builder.set_video_mime_type("video/avc"),
@@ -223,7 +257,16 @@ async fn export(words: &BTreeMap<String, String>) -> Result<(), String> {
     let _ = std::fs::remove_file(&out);
     let cancel_ms = words.get("cancel").map(|c| c.parse::<u64>().map_err(|e| format!("cancel: {e}"))).transpose()?;
     let start = Instant::now();
-    transformer.start(composition, out.clone());
+    // (stage 20) `stream=<file>`: the same pieces written to a stream too, each counted as it comes
+    let pieces: Arc<std::sync::Mutex<(usize, u64, Option<u128>)>> = Arc::default();
+    match words.get("stream") {
+        Some(s) => {
+            let file = std::fs::File::create(path(s)).map_err(|e| format!("stream: {e}"))?;
+            let stream = CountedStream { file, pieces: pieces.clone(), start };
+            transformer.start_to_file_and_stream(composition, out.clone(), stream);
+        }
+        None => transformer.start(composition, out.clone()),
+    }
     // Its progress as it goes (every 100 ms): first and last values, whether it only went up.
     let mut seen: Vec<i32> = Vec::new();
     let mut holder = ProgressHolder::default();
@@ -269,6 +312,13 @@ async fn export(words: &BTreeMap<String, String>) -> Result<(), String> {
     }
     let result = ended.borrow_mut().take().ok_or("no end")?;
     let r = result?;
+    if words.contains_key("stream") {
+        let (count, bytes, first_fragment_ms) = *pieces.lock().unwrap_or_else(|e| e.into_inner());
+        log(&format!(
+            "stream: {count} pieces, {bytes} bytes, the first fragment at {first_fragment_ms:?} ms (the end at {} ms)",
+            start.elapsed().as_millis()
+        ));
+    }
     log(&format!(
         "completed in {} ms: {} x {} {:?} ({:?}), {} frames, {} ms, {} bytes, audio {:?} {} Hz {} ch ({:?}), hdr {:?}",
         start.elapsed().as_millis(),

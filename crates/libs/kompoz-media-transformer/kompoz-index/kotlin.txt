@@ -20,6 +20,7 @@ param	input_channel_count	inputChannelCount	usize	none		0
 param	output_channel_count	outputChannelCount	usize	none		0
 item	Composition.Builder	Builder	Function	composition	Composition		None	CompositionBuilder	REACHABLE
 param	sequences	sequences	Vec<EditedMediaItemSequence>	none		0
+item	DEFAULT_FRAGMENT_DURATION_MS	DEFAULT_FRAGMENT_DURATION_MS	Constant	muxer	InAppFragmentedMp4Muxer		None	i64	REACHABLE
 item	ENCODING_PCM_FLOAT	ENCODING_PCM_FLOAT	Value	audio			None	i32	REACHABLE
 item	ERROR_CODE_AUDIO_PROCESSING_FAILED	ERROR_CODE_AUDIO_PROCESSING_FAILED	Constant	transformer	ExportException		None	i32	REACHABLE
 item	ERROR_CODE_DECODER_INIT_FAILED	ERROR_CODE_DECODER_INIT_FAILED	Constant	transformer	ExportException		None	i32	REACHABLE
@@ -56,6 +57,9 @@ item	HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR	HDR_MODE_EXPERIMENTAL_FORC
 item	HDR_MODE_KEEP_HDR	HDR_MODE_KEEP_HDR	Constant	composition	Composition		None	HdrMode	REACHABLE
 item	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC	Constant	composition	Composition		None	HdrMode	REACHABLE
 item	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL	Constant	composition	Composition		None	HdrMode	REACHABLE
+item	InAppFragmentedMp4Muxer.Factory	Factory	Function	muxer	InAppFragmentedMp4Muxer		None	InAppFragmentedMp4MuxerFactory	REACHABLE
+param	fragment_duration_ms	fragmentDurationMs	i64	kotlin	TIME_UNSET	0
+item	InAppMp4Muxer.Factory	Factory	Function	muxer	InAppMp4Muxer		None	InAppMp4MuxerFactory	REACHABLE
 item	KeepHdr	KeepHdr	Variant	composition	HdrMode		None	HdrMode	REACHABLE
 item	MAX_SPEED	MAX_SPEED	Value	speed			None	f32	REACHABLE
 item	MIN_SPEED	MIN_SPEED	Value	speed			None	f32	REACHABLE
@@ -139,6 +143,9 @@ item	float	float	Function	audio	AudioFormat		None	AudioFormat	REACHABLE
 param	sample_rate	sampleRate	i32	none		0
 param	channel_count	channelCount	i32	none		0
 item	flush	flush	Method	audio		AudioProcessor	RefMut	()	REACHABLE
+field	fragmentDurationMs	fragment_duration_ms	muxer	InAppFragmentedMp4MuxerFactory	i64
+item	fragmentDurationUs	fragment_duration_us	Method	muxer		MuxerFactory	Ref	Option<i64>	REACHABLE
+field	fragmentDurationUs	fragment_duration_us	pipeline	Job	Option<i64>
 item	getErrorCodeName	get_error_code_name	Method	transformer	ExportException		Ref	&'static str	REACHABLE
 item	getMixingCoefficient	get_mixing_coefficient	Method	audio	ChannelMixingMatrix		Ref	f32	REACHABLE
 param	input_channel	inputChannel	usize	none		0
@@ -201,10 +208,11 @@ param	_reason	reason	&str	none		0
 field	onFallbackApplied	on_fallback_applied	transformer	ListenerFns	Option<Box<dyn Fn(&Composition, &str)>>
 field	outputChannelCount	output_channel_count	audio	ChannelMixingMatrix	usize
 item	outputDurationUs	output_duration_us	Method	speed	TimeMap		Ref	i64	REACHABLE
+field	outputStream	output_stream	pipeline	Job	Mutex<Option<Box<dyn std::io::Write + Send>>>
 field	outputUs	output_us	speed	SpeedSegment	f64
 item	outputUs	output_us	Method	speed	TimeMap		Ref	i64	REACHABLE
 param	input_us	inputUs	i64	none		0
-field	path	path	pipeline	Job	String
+field	path	path	pipeline	Job	Option<String>
 field	platform	platform	pipeline	Job	Arc<dyn ExportPlatform>
 item	process	process	Method	audio	Resampler		RefMut	()	REACHABLE
 param	samples	samples	&[f32]	none		0
@@ -269,6 +277,8 @@ item	setHdrMode	set_hdr_mode	Method	composition	CompositionBuilder		Value	Self	R
 param	hdr_mode	hdrMode	HdrMode	none		0
 item	setIsLooping	set_is_looping	Method	composition	EditedMediaItemSequenceBuilder		Value	Self	REACHABLE
 param	is_looping	isLooping	bool	none		0
+item	setMuxerFactory	set_muxer_factory	Method	transformer	TransformerBuilder		Value	Self	REACHABLE
+param	muxer_factory	muxerFactory	impl MuxerFactory + 'static	none		0
 item	setOutputSampleRateHz	set_output_sample_rate_hz	Method	audio	SonicAudioProcessor		RefMut	()	REACHABLE
 param	sample_rate_hz	sampleRateHz	i32	none		0
 item	setPitch	set_pitch	Method	audio	SonicAudioProcessor		RefMut	()	REACHABLE
@@ -302,6 +312,13 @@ item	start	start_item	Method	transformer	Transformer		Ref	()	REACHABLE
 param	edited_media_item	editedMediaItem	EditedMediaItem	none		0
 param	path	path	impl Into<String>	none		0
 field	startPositionMs	start_position_ms	composition	ClippingConfiguration	i64
+item	startToFileAndStream	start_to_file_and_stream	Method	transformer	Transformer		Ref	()	REACHABLE
+param	composition	composition	Composition	none		0
+param	path	path	impl Into<String>	none		0
+param	output_stream	outputStream	impl std::io::Write + Send + 'static	none		0
+item	startToStream	start_to_stream	Method	transformer	Transformer		Ref	()	REACHABLE
+param	composition	composition	Composition	none		0
+param	output_stream	outputStream	impl std::io::Write + Send + 'static	none		0
 item	startUs	start_us	Method	composition	ClippingConfiguration		Ref	i64	REACHABLE
 item	supportedOutputMimeTypes	supported_output_mime_types	Function	transformer	Transformer		None	Vec<String>	REACHABLE
 field	transmuxAudio	transmux_audio	composition	Composition	bool
@@ -321,6 +338,8 @@ deref	FakePlatform	ExportPlatform
 deref	FakeSink	MediaSink
 deref	FakeVideo	VideoDecoder
 deref	GpuFrames	FrameRenderer
+deref	InAppFragmentedMp4MuxerFactory	MuxerFactory
+deref	InAppMp4MuxerFactory	MuxerFactory
 deref	ListenerFns	Listener
 deref	NoGpu	FrameRenderer
 deref	Recording	Listener
@@ -334,6 +353,10 @@ copy	ClippingConfiguration
 copy	ClippingConfigurationBuilder
 copy	ConstantSpeedProvider
 copy	HdrMode
+copy	InAppFragmentedMp4Muxer
+copy	InAppFragmentedMp4MuxerFactory
+copy	InAppMp4Muxer
+copy	InAppMp4MuxerFactory
 copy	ProgressHolder
 copy	ProgressState
 copy	SpeedSegment
@@ -359,6 +382,10 @@ package	ExportResult
 package	FrameRenderer
 package	GpuFrames
 package	HdrMode
+package	InAppFragmentedMp4Muxer
+package	InAppFragmentedMp4MuxerFactory
+package	InAppMp4Muxer
+package	InAppMp4MuxerFactory
 package	Job
 package	Listener
 package	ListenerFns
@@ -366,10 +393,12 @@ package	MAX_SPEED
 package	MIN_SPEED
 package	MediaItem
 package	MediaItemBuilder
+package	MuxerFactory
 package	ProgressHolder
 package	ProgressState
 package	RendererFactory
 package	Resampler
+package	Sealed
 package	SegmentSpeedProvider
 package	SonicAudioProcessor
 package	SpeedProvider
@@ -400,6 +429,7 @@ package	f32ToHalf
 package	fit
 package	flattenForSlowMotion
 package	flush
+package	fragmentDurationUs
 package	frameRenderer
 package	getErrorCodeName
 package	getMixingCoefficient
@@ -420,6 +450,7 @@ package	isRunning
 package	lookHdr
 package	mix
 package	mixInto
+package	muxerFactory
 package	onCompleted
 package	onError
 package	onFallbackApplied
@@ -449,6 +480,7 @@ package	setFlattenForSlowMotion
 package	setFrameRenderer
 package	setHdrMode
 package	setIsLooping
+package	setMuxerFactory
 package	setOutputSampleRateHz
 package	setPitch
 package	setRemoveAudio
@@ -463,6 +495,8 @@ package	speed
 package	speedAt
 package	start
 package	startPositionMs
+package	startToFileAndStream
+package	startToStream
 package	startUs
 package	transmuxAudio
 package	transmuxVideo
@@ -479,6 +513,8 @@ outside	EditedMediaItemSequenceBuilder	composition
 outside	FrameRenderer	pipeline
 outside	GpuFrames	gpu
 outside	HdrMode	composition
+outside	InAppFragmentedMp4MuxerFactory	muxer
+outside	InAppMp4MuxerFactory	muxer
 outside	Listener	transformer
 outside	ListenerFns	transformer
 outside	MAX_SPEED	speed
@@ -515,8 +551,11 @@ module	EditedMediaItemSequence	composition
 module	Effects	composition
 module	ExportException	transformer
 module	ExportResult	transformer
+module	InAppFragmentedMp4Muxer	muxer
+module	InAppMp4Muxer	muxer
 module	Job	pipeline
 module	MediaItem	composition
+module	MuxerFactory	muxer
 module	ProgressHolder	transformer
 module	SonicAudioProcessor	audio
 module	SpeedProvider	speed

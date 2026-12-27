@@ -3529,6 +3529,40 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   kodlayıcılarıyla (varsa donanım kodlayıcıları; istenen biçimin kodlayıcısı yoksa başka biçim, `on_fallback_applied`
   ile söylenir). Dinleyicilere arayüz iş parçacığında söylenir; arayüz iş parçacığı yoksa (bir araç, bir sınama)
   `wait_for_completion()` bekler ve onlara çağıran iş parçacığında söyler.
+- **Yapıldıkça parçalı MP4.** `set_muxer_factory(InAppFragmentedMp4Muxer::Factory(fragment_duration_ms))`
+  (Media3'ün `Muxer.Factory`'si; varsayılan `InAppMp4Muxer::Factory()`, bir MP4 dosyası) parçalı MP4 yazar: başlatma
+  kesimi (`ftyp`, `moov`), ardından her biri bir anahtar karede başlayan, yaklaşık o süredeki parçalar (`moof`,
+  `mdat`) (video her parça süresinde bir anahtar kareyle kodlanır; süre verilmezse 2 sn). `start` onları yapıldıkça
+  dosyaya yazar; `start_to_stream(composition, stream)` uygulamanın bir `impl Write + Send`'ine verir — bir soket, bir
+  HTTP yanıtının gövdesi, bir kanalın göndericisi —, `start_to_file_and_stream` ikisine birden. Her parça (başlatma
+  kesimi, ardından her parça) yapılır yapılmaz dışa aktarmanın iş parçacığında tek bir `write_all` ile bütün olarak
+  yazılır ve boşaltılır (`flush`); böylece bir sunucu onu hemen gönderir, bir oynatıcı dışa aktarma bitmeden başlar.
+  Akışın bir parçayı geri çevirmesi (istemci gitmiş) dışa aktarmayı `ERROR_CODE_MUXING_FAILED` ile bitirir;
+  `cancel()` onu durdurur.
+- **Bir videonun içlerinden başlamak.** Bir kırpmanın başlangıcına (`ClippingConfiguration::set_start_position_ms`)
+  her platformda ondan önceki anahtar kareye atlanarak varılır: dışa aktarma yalnızca o anahtar kareden sonraki
+  resimleri çözer, medyayı hiçbir zaman başından çözmez. Kendisine gönderilen bir akışta atlayan bir oynatıcı
+  (parçalı MP4 parçalarının dizinini taşımaz), uygulamanın yeni konumdan başka bir dışa aktarma başlatmasıdır.
+
+```rust
+use kompoz::media_effect::*;
+use kompoz::media_transformer::*;
+
+// Masaüstündeki bir video 720p H.264 ve AAC'ye küçültülür, telefonun istediği yerden, yapıldıkça akıtılır.
+fn stream_from(uri: &str, position_ms: i64, response_body: impl std::io::Write + Send + 'static) -> Transformer {
+    let clip = ClippingConfiguration::Builder().set_start_position_ms(position_ms).build();
+    let item = EditedMediaItem::Builder(MediaItem::Builder().set_uri(uri).set_clipping_configuration(clip).build())
+        .set_effects(Effects::new(vec![], vec![Presentation::create_for_height(720).into()]))
+        .build();
+    let transformer = Transformer::Builder()
+        .set_video_mime_type(VIDEO_H264)
+        .set_audio_mime_type(AUDIO_AAC)
+        .set_muxer_factory(InAppFragmentedMp4Muxer::Factory(1_000))
+        .build();
+    transformer.start_to_stream(Composition::of_item(item), response_body);
+    transformer // (istemci gitti ya da atladı: transformer.cancel())
+}
+```
 - **Önizleme.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer'ın `setVideoEffects`'i) oynayan bir videoyu
   aynı efektlerle çizer, HDR'ı HDR tutarak — `VideoPlayerSurface`'in doku kipinde (varsayılan) ve KompozR'ın içine
   çizdiği yerel katmanında (Windows; Android'de KompozR'ın çözücülerinin kareleri); platformun çözücüsünün karelerini
@@ -3537,7 +3571,10 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
 Dışa aktarma Android'de (MediaCodec ve MediaMuxer), Linux'ta (GStreamer), Windows'ta (Media Foundation'ın kaynak
 okuyucusu, kodlayıcıları ve hedef yazıcısı) ve macOS'ta (AVFoundation'ın AVAssetReader'ı ve AVAssetWriter'ı,
 VideoToolbox'ın ve AudioToolbox'ın kodlayıcıları) çalışır; öteki platformlar dinleyicinin `on_error`'ına orada henüz
-desteklenmediğini söyler (sınırlara bakın).
+desteklenmediğini söyler (sınırlara bakın). Parçalı MP4'ü Android'de ve Linux'ta KompozR'ın kendi birleştiricisi
+yazar (MediaMuxer ve GStreamer'ın `mp4mux`'u, bir uygulamanın yapıldıkça alabileceği parçalar yazmaz), Windows'ta
+Media Foundation'ın parçalı MP4 hedefi, macOS 11 ve sonrasında AVAssetWriter'ın kesimleri; her birinin ne yazdığını
+[parçalı MP4 başvurusu](../../reference/tr/fragmented-mp4.md) söyler.
 
 ## Pencerenin içinde mpv
 
