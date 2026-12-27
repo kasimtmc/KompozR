@@ -14,7 +14,10 @@ pub const MAX_DEPTH: usize = 512;
 /// `$.files[2].name`), what was wrong, and the text around the place.
 ///
 /// Its text is kotlinx's: "Unexpected JSON token at offset 9: Expected a value, but had '}' instead at path:
-/// $.a (line 1, column 10)" and the JSON input on a line of its own.
+/// $.a (line 1, column 10)" and the JSON input on a line of its own. A `@Serializable` value read from a text that is
+/// JSON but not what its type reads (a missing property, an unknown key, a value of another kind) is one too, at the
+/// value's place; one read from an element (`decodeFromJsonElement`) has no place in a text: its line is 0, and its
+/// message is the reason, the path and the element (kotlinx's tree decoder's).
 ///
 /// Kotlin: `kotlinx.serialization.json.internal.JsonDecodingException`
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,6 +39,9 @@ pub struct JsonDecodingException {
 impl JsonDecodingException {
     /// Its message (Kotlin's `message`): everything but the class.
     pub fn message(&self) -> String {
+        if self.line == 0 {
+            return format!("{} at path: {}\nJSON input: {}", self.reason, self.path, self.input);
+        }
         format!(
             "Unexpected JSON token at offset {}: {} at path: {} (line {}, column {})\nJSON input: {}",
             self.offset, self.reason, self.path, self.line, self.column, self.input
@@ -53,7 +59,8 @@ impl fmt::Display for JsonDecodingException {
 impl std::error::Error for JsonDecodingException {}
 
 /// One step of the path to the value being read.
-enum Step {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
     Key(String),
     Index(usize),
 }
@@ -82,21 +89,80 @@ impl Parser<'_> {
         let before = &self.text[..at];
         let line = before.matches('\n').count() + 1;
         let column = before.rsplit('\n').next().map_or(0, |l| l.chars().count()) + 1;
-        let mut path = String::from("$");
-        for step in &self.path {
-            match step {
-                Step::Key(k) => {
-                    path.push('.');
-                    path.push_str(k);
-                }
-                Step::Index(i) => path.push_str(&format!("[{i}]")),
-            }
-        }
+        let path = path_text(&self.path);
         JsonDecodingException { offset: at, line, column, path, reason: reason.into(), input: self.excerpt(at) }
     }
 
     fn error(&self, reason: impl Into<String>) -> JsonDecodingException {
         self.error_at(self.at, reason)
+    }
+
+    /// Where the value of the member `key` of the object at the place starts (its last one, as reading keeps a key
+    /// read twice), none where the place isn't an object or has no such member. The place is left where it was.
+    fn find_member(&mut self, key: &str) -> Option<usize> {
+        let start = self.at;
+        let found = self.scan_members(key);
+        self.at = start;
+        found
+    }
+
+    fn scan_members(&mut self, key: &str) -> Option<usize> {
+        if self.s.get(self.at) != Some(&b'{') {
+            return None;
+        }
+        self.at += 1;
+        let mut found = None;
+        loop {
+            self.space();
+            if self.s.get(self.at) != Some(&b'"') {
+                return found;
+            }
+            let k = self.string().ok()?;
+            self.space();
+            if self.s.get(self.at) != Some(&b':') {
+                return found;
+            }
+            self.at += 1;
+            self.space();
+            if k == key {
+                found = Some(self.at);
+            }
+            self.value(0).ok()?;
+            self.space();
+            if self.s.get(self.at) != Some(&b',') {
+                return found;
+            }
+            self.at += 1;
+        }
+    }
+
+    /// Where the item `index` of the array at the place starts, none where the place isn't an array or is shorter.
+    /// The place is left where it was.
+    fn find_item(&mut self, index: usize) -> Option<usize> {
+        let start = self.at;
+        let found = self.scan_items(index);
+        self.at = start;
+        found
+    }
+
+    fn scan_items(&mut self, index: usize) -> Option<usize> {
+        if self.s.get(self.at) != Some(&b'[') {
+            return None;
+        }
+        self.at += 1;
+        for i in 0.. {
+            self.space();
+            if i == index {
+                return (self.s.get(self.at) != Some(&b']')).then_some(self.at);
+            }
+            self.value(0).ok()?;
+            self.space();
+            if self.s.get(self.at) != Some(&b',') {
+                return None;
+            }
+            self.at += 1;
+        }
+        None
     }
 
     /// The text around `at`, as kotlinx minifies it: all of a short text, else 60 bytes either side with `.....`.
@@ -376,4 +442,37 @@ pub(crate) fn value_error(text: &str, reason: String) -> JsonDecodingException {
     let mut p = Parser { text, s: text.as_bytes(), at: 0, path: Vec::new() };
     p.space();
     p.error(reason)
+}
+
+/// An error at the value `steps` lead to in `text`, a text that is JSON (read whole already): a `@Serializable`
+/// value's that its type doesn't read. Where a step isn't there (a missing property), the place is the last value
+/// that is.
+pub(crate) fn error_at_path(text: &str, steps: &[Step], reason: String) -> JsonDecodingException {
+    let mut p = Parser { text, s: text.as_bytes(), at: 0, path: Vec::new() };
+    p.space();
+    for step in steps {
+        let found = match step {
+            Step::Key(k) => p.find_member(k),
+            Step::Index(i) => p.find_item(*i),
+        };
+        let Some(at) = found else { break };
+        p.at = at;
+        p.path.push(step.clone());
+    }
+    p.error(reason)
+}
+
+/// The path `steps` make, as kotlinx writes it (`$`, `$.a`, `$.a[2]`).
+pub(crate) fn path_text(steps: &[Step]) -> String {
+    let mut path = String::from("$");
+    for step in steps {
+        match step {
+            Step::Key(k) => {
+                path.push('.');
+                path.push_str(k);
+            }
+            Step::Index(i) => path.push_str(&format!("[{i}]")),
+        }
+    }
+    path
 }

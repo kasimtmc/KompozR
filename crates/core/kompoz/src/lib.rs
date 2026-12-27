@@ -840,11 +840,11 @@ pub mod prelude {
         preferences_data_store, preferences_of, string_preferences_key, string_set_preferences_key,
     };
     // (stage 20: JSON, kotlinx.serialization.json's elements — Json.parseToJsonElement, JsonObject, buildJsonObject …;
-    // the KompozR library kompoz-json)
+    // and its typed JSON, `#[derive(Serializable)]` and Json.encodeToString(value); the KompozR library kompoz-json)
     #[cfg(feature = "json")]
     pub use kompoz_json::{
         Json, JsonArray, JsonArrayBuilder, JsonBuilder, JsonDecodingException, JsonElement, JsonNull, JsonObject,
-        JsonObjectBuilder, JsonPrimitive, build_json_array, build_json_object,
+        JsonObjectBuilder, JsonPrimitive, Serializable, SerializationException, build_json_array, build_json_object,
     };
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)

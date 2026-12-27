@@ -170,12 +170,12 @@ fn pretty_printing_is_kotlinxs() {
     let pretty = Json::new(|b| b.pretty_print = true);
     let e = parse(r#"{"a":1,"b":[true,{}],"c":[],"d":{"e":"f"}}"#);
     assert_eq!(
-        pretty.encode_to_string(JsonElement::serializer(), &e),
+        pretty.encode_to_string_with(JsonElement::serializer(), &e),
         "{\n    \"a\": 1,\n    \"b\": [\n        true,\n        {}\n    ],\n    \"c\": [],\n    \"d\": {\n        \"e\": \"f\"\n    }\n}"
     );
     let tabs = Json::with_base(&pretty, |b| b.set_pretty_print_indent("\t".into()));
     assert_eq!(tabs.encode_element_to_string(&parse("[1]")), "[\n\t1\n]");
-    assert_eq!(Json.encode_to_string(JsonElement::serializer(), &e), e.to_string());
+    assert_eq!(Json.encode_to_string_with(JsonElement::serializer(), &e), e.to_string());
     let text = panic_text(|| {
         Json::new(|b| b.pretty_print_indent = "x".into());
     });
@@ -188,7 +188,7 @@ fn a_number_json_cant_hold_is_refused_where_it_is_encoded() {
         b.put("x", f64::NAN);
     }));
     assert_eq!(e.to_string(), r#"{"x":NaN}"#);
-    let error = Json.try_encode_to_string(JsonElement::serializer(), &e).expect_err("NaN");
+    let error = Json.try_encode_to_string_with(JsonElement::serializer(), &e).expect_err("NaN");
     assert!(error.to_string().starts_with("SerializationException: Unexpected special floating-point value NaN"));
     let allowed = Json::new(|b| b.allow_special_floating_point_values = true);
     assert_eq!(allowed.encode_element_to_string(&e), r#"{"x":NaN}"#);
@@ -196,12 +196,12 @@ fn a_number_json_cant_hold_is_refused_where_it_is_encoded() {
 
 #[test]
 fn decoding_through_a_serializer_checks_the_kind() {
-    let o = Json.decode_from_string(JsonObject::serializer(), r#" {"a":1}"#);
+    let o = Json.decode_from_string_with(JsonObject::serializer(), r#" {"a":1}"#);
     assert_eq!(o.len(), 1);
-    let error = Json.try_decode_from_string(JsonArray::serializer(), r#" {"a":1}"#).expect_err("not an array");
+    let error = Json.try_decode_from_string_with(JsonArray::serializer(), r#" {"a":1}"#).expect_err("not an array");
     assert_eq!(error.offset, 1);
     assert_eq!(error.reason, "Expected JsonArray, but had JsonObject instead");
-    let p = Json.decode_from_string(JsonPrimitive::serializer(), "\"s\"");
+    let p = Json.decode_from_string_with(JsonPrimitive::serializer(), "\"s\"");
     assert_eq!(p.content(), "s");
 }
 

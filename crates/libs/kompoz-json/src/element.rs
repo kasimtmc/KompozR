@@ -531,8 +531,8 @@ impl JsonElement {
         self.as_object()?.get_ref(key)
     }
 
-    /// Its serializer (kotlinx's `JsonElement.serializer()`), what [`Json::encode_to_string`](crate::Json) and
-    /// [`Json::decode_from_string`](crate::Json) take.
+    /// Its serializer (kotlinx's `JsonElement.serializer()`), what [`Json::encode_to_string_with`](crate::Json) and
+    /// [`Json::decode_from_string_with`](crate::Json) take.
     pub fn serializer() -> crate::JsonElementSerializer {
         crate::JsonElementSerializer
     }

@@ -2277,11 +2277,13 @@ pub fn device_names(answer_line: &str) -> Vec<String> {
 // The same element written for people to read.
 pub fn pretty(answer_line: &str) -> String {
     let answer = Json.parse_to_json_element(answer_line);
-    Json::new(|j| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &answer)
+    Json::new(|j| j.pretty_print = true).encode_to_string_with(JsonElement::serializer(), &answer)
 }
 ```
 
-Bir sayı metnini korur (`12345678901234567890`, `1e2`): sayı olarak okunana kadar hiçbir şey kaybolmaz ve okunduğu gibi geri yazılır. JSON olmayan bir belge kotlinx'in `SerializationException`'ını fırlatır (Rust'ta `try_parse_to_json_element` bir `JsonDecodingException` verir): iletisi neyin yanlış olduğunu ve nerede olduğunu söyler — bayt konumu, yol (`$.result[2].name`), satır ve sütun — çevresindeki metinle birlikte. Diziler ve nesneler 512 düzey iç içe olabilir; daha derin bir belge okunmaz, reddedilir. `json-serde` özelliğiyle öğeler serde'nin `Serialize` ve `Deserialize`'ıdır; kendi türleri olan bir Rust uygulaması için. kotlinx'in türlü serileştirmesi (`@Serializable` sınıflar, `Json.decodeFromString<T>(metin)`) ve hoşgörülü kipi KompozR'da yoktur: bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+Bir sayı metnini korur (`12345678901234567890`, `1e2`): sayı olarak okunana kadar hiçbir şey kaybolmaz ve okunduğu gibi geri yazılır. JSON olmayan bir belge kotlinx'in `SerializationException`'ını fırlatır (Rust'ta `try_parse_to_json_element` bir `JsonDecodingException` verir): iletisi neyin yanlış olduğunu ve nerede olduğunu söyler — bayt konumu, yol (`$.result[2].name`), satır ve sütun — çevresindeki metinle birlikte. Diziler ve nesneler 512 düzey iç içe olabilir; daha derin bir belge okunmaz, reddedilir. `json-serde` özelliğiyle öğeler serde'nin `Serialize` ve `Deserialize`'ıdır; kendi serde türleri olan bir Rust uygulaması için.
+
+Bir Rust uygulamasının kendi türleri `#[derive(Serializable)]` ile kotlinx'in `@Serializable` sınıflarıdır: `Json.encode_to_string(&değer)` birini yazar, `Json.decode_from_string::<T>(metin)` onu geri okur, `Json::new(|j| { j.ignore_unknown_keys = true; j.encode_defaults = true; })` onları `Json { … }` gibi yapılandırır — bir yapı özelliklerinin bir nesnesidir, birim değişkenli bir enum girdisinin adı, alanları olan bir enum mühürlü bir sınıf (`{"type":"file_offer",…}`); kotlinx'in `@SerialName`, `@Transient`, varsayılan değerler, `@EncodeDefault` ve `@JsonClassDiscriminator`'ı nitelik olarak vardır. Serde'den geçen bir uygulamanın biçimleri için metin bayt bayt serde_json'ınkidir; böylece uygulama serde kullanan sürümleriyle konuşmayı sürdürür: [türlü JSON başvurusu](../../reference/tr/json-serialization.md) her niteliği, yapılandırmayı, yanlarında serde'nin niteliklerini ve metinlerin ayrıldığı yerleri anlatır. Kotlin sözdiziminin `@Serializable` sınıfları savedstate'indir; hoşgörülü kip de KompozR'da yoktur: bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
 ## Başka bir uygulamanın yerel API'siyle konuşmak
 

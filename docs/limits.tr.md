@@ -1539,15 +1539,19 @@ Android telefon).
 
 ## JSON
 
-- Yalnızca kotlinx.serialization.json'ın öğe API'si: `Json.parseToJsonElement`, öğeler ve okuyucuları, kurucular,
-  `toString()`, `Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), …)` ve öğelerin
-  serileştiricileriyle `decodeFromString`. kotlinx'in türlü serileştirmesi yok: `@Serializable` sınıflar yok,
-  uygulamanın kendi türleri için `Json.encodeToString(değer)` / `Json.decodeFromString<T>(metin)` yok,
-  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer` yok (bir Rust uygulamasının öğeler için serde
-  köprüsü var, `json-serde` özelliği). `Json { … }` içinde `prettyPrint`, `prettyPrintIndent` ve
-  `allowSpecialFloatingPointValues` var; `isLenient`, `ignoreUnknownKeys`, `explicitNulls`, `coerceInputValues`,
-  `allowComments`, `allowTrailingComma` ve adlandırma stratejileri (türlü serileştirmeye ya da hoşgörülü okumaya
-  etki edenler) yok; `JsonUnquotedLiteral` ve akışların `decodeFromStream` / `encodeToStream`'i de yok.
+- kotlinx.serialization.json'ın öğe API'si ve bir Rust uygulamasının kendi türleri için türlü serileştirmesi
+  (`#[derive(Serializable)]`, `Json.encodeToString(value)`, `Json.decodeFromString<T>(text)`:
+  [türlü JSON başvurusu](reference/tr/json-serialization.md)). Olmayanlar: `SerializersModule` (bağlamsal
+  serileştiriciler, açık çok biçimlilik: çok biçimlilik mühürlü bir enum'dur, varsayılanı `#[default_deserializer]`),
+  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, JSON'dan başka biçimler, demetler. Kotlin
+  sözdiziminin `@Serializable` sınıfları savedstate'indir (`Saveable`): onlardan birinin `Json.encodeToString(value)`'ı
+  türlü yola çevrilmez. `Json { … }` içinde `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
+  `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`, `coerceInputValues`,
+  `useAlternativeNames` ve `decodeEnumsCaseInsensitive` var; `isLenient`, `allowComments`, `allowTrailingComma`,
+  `allowStructuredMapKeys`, `useArrayPolymorphism`, `classDiscriminatorMode` ve adlandırma stratejileri (yerine bir
+  türün `#[serial_names]`'i) yok; `JsonUnquotedLiteral` ve akışların `decodeFromStream` / `encodeToStream`'i de yok.
+- Bir `@Serializable` değerin kayan noktalı sayısı serde_json'ın yazdığı gibi yazılır (`1e+16`, `0.1`), bir
+  `Double`'dan yapılan öğeninki Kotlin'in yazdığı gibi (`1.0E16`); bir `NaN` reddedilir (serde_json `null` yazar).
 - Okuma her zaman katı RFC 8259'dur. Bir belge 512 düzey iç içe dizi ve nesne içerebilir; daha derini reddedilir (bir
   `SerializationException`), kotlinx ise yığın bitene kadar sürer. Bir nesnede iki kez geçen bir anahtar ilk yerini
   ve son değerini korur, kotlinx'in eşlemi gibi.

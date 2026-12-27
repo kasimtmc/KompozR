@@ -63,6 +63,6 @@ pub fn pretty(text: impl ::core::convert::Into<::std::string::String>) -> ::std:
         Json::new(|this| {
             this.set_pretty_print(true);
         })
-        .encode_to_string(JsonElement::serializer(), &Json.parse_to_json_element(&text.clone()))
+        .encode_to_string_with(JsonElement::serializer(), &Json.parse_to_json_element(&text.clone()))
     })
 }

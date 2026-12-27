@@ -2268,11 +2268,13 @@ pub fn device_names(answer_line: &str) -> Vec<String> {
 // The same element written for people to read.
 pub fn pretty(answer_line: &str) -> String {
     let answer = Json.parse_to_json_element(answer_line);
-    Json::new(|j| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &answer)
+    Json::new(|j| j.pretty_print = true).encode_to_string_with(JsonElement::serializer(), &answer)
 }
 ```
 
-A number keeps its text (`12345678901234567890`, `1e2`): nothing is lost until it is read as a number, and it is written back as it was read. A document that isn't JSON throws kotlinx's `SerializationException` (in Rust `try_parse_to_json_element` gives a `JsonDecodingException`): its message says what was wrong and where — the byte offset, the path (`$.result[2].name`), the line and column — with the text around it. Arrays and objects may nest 512 deep; a deeper document is refused rather than read. With the `json-serde` feature the elements are serde's `Serialize` and `Deserialize`, for a Rust app that has its own types. kotlinx's typed serialization (`@Serializable` classes, `Json.decodeFromString<T>(text)`) and its lenient mode aren't KompozR's: see [what KompozR doesn't do](../../limits.md).
+A number keeps its text (`12345678901234567890`, `1e2`): nothing is lost until it is read as a number, and it is written back as it was read. A document that isn't JSON throws kotlinx's `SerializationException` (in Rust `try_parse_to_json_element` gives a `JsonDecodingException`): its message says what was wrong and where — the byte offset, the path (`$.result[2].name`), the line and column — with the text around it. Arrays and objects may nest 512 deep; a deeper document is refused rather than read. With the `json-serde` feature the elements are serde's `Serialize` and `Deserialize`, for a Rust app that has its own serde types.
+
+A Rust app's own types are kotlinx's `@Serializable` classes with `#[derive(Serializable)]`: `Json.encode_to_string(&value)` writes one, `Json.decode_from_string::<T>(text)` reads it back, and `Json::new(|j| { j.ignore_unknown_keys = true; j.encode_defaults = true; })` configures them as `Json { … }` does — a struct is an object of its properties, an enum of unit variants its entry's name, an enum with fields a sealed class (`{"type":"file_offer",…}`), with kotlinx's `@SerialName`, `@Transient`, default values, `@EncodeDefault` and `@JsonClassDiscriminator` as attributes. For the shapes an app moving from serde has, the text is byte for byte serde_json's, so it keeps talking to its builds that used serde: the [typed JSON reference](../../reference/en/json-serialization.md) has each attribute, the configuration, serde's attributes beside them and where the texts differ. The Kotlin syntax's `@Serializable` classes are savedstate's, and its lenient mode isn't KompozR's: see [what KompozR doesn't do](../../limits.md).
 
 ## Talking to another app's local API
 

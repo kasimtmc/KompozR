@@ -72,7 +72,7 @@ doc	engine		pointer_icon_of_css	The pointer icon of a CSS `cursor` (what a page 
 doc	navigator	WebViewNavigator	post_url	Posts `postData` to `url` and shows the answer.
 doc	engine	WebFrame	premultiplied	A frame of premultiplied pixels.
 doc	engine	EngineEvents	pressed	The page pressed in the engine's own view (see `EngineEvent.Pressed`).
-doc	json		process_params	A message's params as a `T` (compose-webview-multiplatform's `processParams < T > message`, kotlinx's Json): `T` a `@Serializable` class (`#[derive(Saveable)]`: its fields strings, numbers, booleans, lists, maps, nullable, other such classes). Panics, as kotlinx's `SerializationException` is thrown, if the params aren't one: see `tryProcessParams`.
+doc	json		process_params	A message's params as a `T` (compose-webview-multiplatform's `processParams < T > message`, kotlinx's Json): `T` a `@Serializable` class (`#[derive(Saveable)]`: its fields strings, numbers, booleans, lists, maps, nullable, other such classes). Panics, as kotlinx's `kotlinx.serialization.SerializationException` is thrown, if the params aren't one: see `tryProcessParams`.
 doc	types	LoadingState	progress	The progress: a load's, 1 when done, 0 before.
 doc	types	LoadingStateLoading	progress	How far it is, 0..1.
 doc	bridge	WebViewJsBridge	register	Registers `handler` for its method (replacing the one before of that method).
@@ -134,7 +134,7 @@ type	engine	WebCookieStore	The platform's cookie store (its WebViews'): each cal
 type	engine	WebEngine	A page engine: made and called on the UI thread.
 type	engine	WebEngineFactory	The platform's engine maker: an engine reporting to `events`, or none (this window can't have one).
 type	engine	WebFrame	A frame of the page: RGBA rows of `width * 4` bytes, top row first — premultiplied, or, `kept`, already as the WebView's image keeps them (`WebFrame.kept`).
-type	json	JsonError	What isn't the JSON a type is (kotlinx.serialization's `SerializationException`): what isn't JSON at all says where, as kompoz-json's error does.
+type	json	JsonError	What isn't the JSON a type is (kotlinx.serialization's `kotlinx.serialization.SerializationException`): what isn't JSON at all says where, as kompoz-json's error does.
 type	navigator	JsCallback	A JS evaluation's callback (Kotlin's `((String) -> Unit)?`).
 type	navigator	RequestInterceptor	What decides on the page's navigations (compose-webview-multiplatform's `RequestInterceptor`): asked of the main frame's pages before they show (not of the load a `Modify` made), on the UI thread.
 type	navigator	WebViewNavigator	Moves a WebView (compose-webview-multiplatform's `WebViewNavigator`): back and forward, reload, stop, load something else, run JavaScript (its result, as JSON, to the callback). What it is asked while no WebView uses it waits for one. Clones share it.

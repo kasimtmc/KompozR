@@ -37,15 +37,53 @@
 //! Elements are immutable and shared (a clone is a reference count's step), `Send` and `Sync`: a response read on a
 //! worker thread goes to the UI thread whole.
 //!
+//! kotlinx's typed serialization: a `@Serializable` type is `#[derive(Serializable)]`, written by
+//! [`Json::encode_to_string`] and read back by [`Json::decode_from_string`] (`Json.encodeToString(value)`,
+//! `Json.decodeFromString<T>(text)`), configured as `Json { encodeDefaults = true; ignoreUnknownKeys = true }` is:
+//!
+//! ```
+//! use kompoz_json::{Json, Serializable};
+//!
+//! #[derive(Serializable, Debug, PartialEq)]
+//! struct Project {
+//!     name: String,
+//!     #[serial_name("lang")]
+//!     #[default_value("Kotlin".to_string())]
+//!     language: String,
+//! }
+//!
+//! let p = Project { name: "kompoz".into(), language: "Rust".into() };
+//! assert_eq!(Json.encode_to_string(&p), r#"{"name":"kompoz","lang":"Rust"}"#);
+//! assert_eq!(Json.decode_from_string::<Project>(r#"{"name":"x"}"#).language, "Kotlin");
+//! ```
+//!
+//! A struct is an object of its properties in their order, an enum of unit variants its entry's name, an enum with
+//! fields a sealed class (its variant's properties after the class discriminator, `"type"`); the attributes are
+//! kotlinx's annotations — `#[serial_name("…")]` (`@SerialName`), `#[json_names(…)]` (`@JsonNames`), `#[transient]`
+//! (`@Transient`), `#[default_value]` / `#[default_value(expr)]` (a property's default value), `#[encode_default]`,
+//! `#[encode_default(never)]` (`@EncodeDefault`), `#[json_class_discriminator("…")]`, `#[json_ignore_unknown_keys]` —
+//! and KompozR's `#[serial_names("snake_case")]` (a rule for every name of the type), `#[default_deserializer]` (what
+//! an unknown subclass or entry reads as) and `#[sealed]` (an enum of unit variants as a sealed class). For the shapes
+//! an app moving from serde has, the text is byte for byte serde_json's (its floats' layout too: `1.0`, `1e+16`); see
+//! docs/reference/en/json-serialization.md, which has serde's attributes beside these. A type of the app's own written
+//! another way implements [`Serializable`] by hand.
+//!
 //! With the `serde` feature an element is a serde value ([`serde::Serialize`], [`serde::Deserialize`]): a bridge to
-//! the app's own serde code. kotlinx's typed serialization (`@Serializable` classes, `Json.decodeFromString<T>`) isn't
-//! this library's (see docs/limits.md); kompoz-webview's `decodeFromString` does it for `@Serializable` classes over
-//! its saved values.
+//! the app's own serde code.
 //!
 //! A KompozR library: the umbrella `kompoz` has it as the feature `json` (`kompoz::json`, its names in the prelude);
 //! the Kotlin syntax's `import kotlinx.serialization.json.*` (Kotlin's own package, left as written) finds its names.
 
 #![deny(unsafe_code)]
+
+// (stage 20) `#[derive(Serializable)]`'s code names the crate by its path, here too.
+extern crate self as kompoz_json;
+
+/// What `#[derive(Serializable)]`'s code calls (not an API of its own: it changes with the derive).
+#[doc(hidden)]
+pub mod __private {
+    pub use crate::serial::derive::*;
+}
 
 mod build;
 mod element;
@@ -55,8 +93,10 @@ mod kotlin_names;
 mod number;
 mod parse;
 mod print;
+// (stage 20) kotlinx.serialization's typed JSON: `@Serializable` types, `Json.encodeToString(value)`.
 #[cfg(feature = "serde")]
 mod serde;
+mod serial;
 #[cfg(test)]
 mod tests;
 
@@ -66,10 +106,13 @@ pub use build::{
 };
 pub use element::{JsonArray, JsonElement, JsonNull, JsonObject, JsonPrimitive};
 pub use format::{
-    ElementSerializer, Json, JsonArraySerializer, JsonBuilder, JsonElementSerializer, JsonEncodingException,
-    JsonObjectSerializer, JsonPrimitiveSerializer,
+    ElementSerializer, Json, JsonArraySerializer, JsonBuilder, JsonConfiguration, JsonElementSerializer,
+    JsonEncodingException, JsonObjectSerializer, JsonPrimitiveSerializer,
 };
+/// `#[derive(Serializable)]`: kotlinx.serialization's `@Serializable` (see the crate's docs).
+pub use kompoz_macros::Serializable;
 pub use parse::{JsonDecodingException, MAX_DEPTH};
+pub use serial::{JsonDecoder, JsonEncoder, Serializable, SerializationException};
 
 /// `s` as a JSON string literal, quoted with kotlinx's escapes (`"a\"b\n"`).
 pub fn quote(s: &str) -> String {

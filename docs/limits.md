@@ -1461,15 +1461,20 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 
 ## JSON
 
-- kotlinx.serialization.json's element API only: `Json.parseToJsonElement`, the elements and their readers, the
-  builders, `toString()`, `Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), …)` and
-  `decodeFromString` of the elements' serializers. kotlinx's typed serialization isn't there: no `@Serializable`
-  classes, no `Json.encodeToString(value)` / `Json.decodeFromString<T>(text)` of an app's own types, no
-  `JsonTransformingSerializer`, no `JsonContentPolymorphicSerializer` (a Rust app has the elements' serde bridge,
-  feature `json-serde`). `Json { … }` has `prettyPrint`, `prettyPrintIndent` and
-  `allowSpecialFloatingPointValues`; `isLenient`, `ignoreUnknownKeys`, `explicitNulls`, `coerceInputValues`,
-  `allowComments`, `allowTrailingComma` and the naming strategies (which act on typed serialization or a lenient
-  reading) aren't, nor `JsonUnquotedLiteral` and the streams' `decodeFromStream` / `encodeToStream`.
+- kotlinx.serialization.json's element API, and its typed serialization for a Rust app's own types
+  (`#[derive(Serializable)]`, `Json.encodeToString(value)`, `Json.decodeFromString<T>(text)`: the
+  [typed JSON reference](reference/en/json-serialization.md)). Not there: `SerializersModule` (contextual
+  serializers, open polymorphism: a sealed enum is the polymorphism, `#[default_deserializer]` its default),
+  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer`, other formats than JSON, tuples. The Kotlin
+  syntax's `@Serializable` classes are savedstate's (`Saveable`): `Json.encodeToString(value)` of one isn't translated
+  to the typed path. `Json { … }` has `prettyPrint`, `prettyPrintIndent`, `allowSpecialFloatingPointValues`,
+  `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`, `coerceInputValues`,
+  `useAlternativeNames` and `decodeEnumsCaseInsensitive`; `isLenient`, `allowComments`, `allowTrailingComma`,
+  `allowStructuredMapKeys`, `useArrayPolymorphism`, `classDiscriminatorMode` and the naming strategies (a type's
+  `#[serial_names]` instead) aren't, nor `JsonUnquotedLiteral` and the streams' `decodeFromStream` /
+  `encodeToStream`.
+- A `@Serializable` value's float is written as serde_json writes it (`1e+16`, `0.1`), an element's made from a
+  `Double` as Kotlin writes it (`1.0E16`); a `NaN` is refused (serde_json writes `null`).
 - Reading is strict RFC 8259 always. A document may nest 512 arrays and objects deep; a deeper one is refused (a
   `SerializationException`), where kotlinx goes on until the stack runs out. A key twice in an object keeps its
   first place and its last value, as kotlinx's map does.
