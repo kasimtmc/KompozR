@@ -5,6 +5,40 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A live stream served as one progressive fragmented MP4 over HTTP: played as it arrives, unseekable (stage 20)
+
+- Sergi's need: a live desktop video (Konrul's) served as one fragmented MP4 (CMAF: H.264 and AAC) over plain HTTP,
+  with no `Content-Length` (or in chunks), its end unknown and no byte ranges served, the app seeking by opening the
+  URL again with another start (`?start_ms=…`). KompozR's MediaCodec engine read every http(s) media range by range on
+  a new connection each (Java's connection always asking for a `Range`), so such a server restarted its stream for
+  every block. Now the first request asks for no range (as Media3's), and a server that tells no length or serves no
+  ranges is read on that one connection as the stream arrives (kompoz-media-engine's `progressive` stream: its first
+  2 MiB kept, read no further than 8 MiB ahead of its readers, what is far behind them dropped, a read waiting for its
+  bytes, closed with the session); a media of known length whose server serves ranges is read by ranges as before.
+- The MediaCodec engine plays it through the NDK's MediaExtractor over that stream (its size unknown), and KompozR's
+  software engine on every platform through its own MP4 demuxer, which reads a fragmented MP4 fragment by fragment as
+  its `moof`s arrive (`SourceNext::Pending` while bytes are awaited, so the picture keeps being presented) and needs no
+  sample tables and no file end; the platforms' HTTP clients hand a body over as it arrives (`MediaHttp::stream`:
+  libcurl's write callback, WinHTTP's reads, NSURLSession's data delegate).
+- Such a media is ready with no duration (`duration_ms` 0, Media3's `C.TIME_UNSET`) and isn't seekable: the new
+  `MediaInfo::seekable` and `MediaPlaybackState::is_seekable` (Kotlin's `isSeekable`) are Media3's
+  `isCurrentMediaItemSeekable` (ExoPlayer's own answer passed on), `seek_to`/`seek_to_millis` leave an unseekable
+  media where it is, and a replay or loop opens it anew from its start (Media3 treats every seek into an unseekable
+  media as one to its start). The MediaCodec engine reports buffering while its bytes are awaited; a media ends where
+  the server closes the connection, and a released session closes the stream at once (a read waiting on it ends).
+- API: `MediaInfo::seekable`, `MediaPlaybackState::is_seekable`, `HttpHead`, `HttpBodySink`, `MediaHttp::stream`
+  (provided: the whole body at once), the `progressive` module (kompoz-media-engine); `ByteSource::is_progressive`,
+  `another_reader`, `has_arrived`, `close` (kompoz-video, provided); `VideoDemuxer::is_progressive`.
+- Tests: the progressive stream (reads waiting for their bytes, the header kept, back-pressure, the last reader closing
+  it, a body of no length and a ranged one told apart by their headers); a fragmented MP4 (VP9 and Opus) served by a
+  local server in chunks with no length and no ranges, a fragment held back: the software engine shows its first
+  fragment's pictures and moves before the rest is sent, is ready with no duration, unseekable, ends where the server
+  closes, asks for no range, a seek asking the server anew from the start, a release while a read waits ending at
+  once; libcurl handing a chunked body over as it arrives and a cancel ending it; the Android media check
+  (`cargo xtask android media-check`, both engines) plays a live H.264 and AAC fragmented MP4 from a server of the
+  xtask's sending a fragment every 500 ms in chunks, failing the check for any request with a range. The guide's "A
+  live stream served as one file" (en, tr); the limits (en, tr).
+
 ### The first combined CI run's display, packaging and web failures (stage 20)
 
 - A floating undecorated window with a shadow of KompozR's opened at a position (`WindowPosition::Absolute`) is placed

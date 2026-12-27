@@ -248,7 +248,8 @@ mod tests {
                     head.push_str(&line);
                 }
                 request_tx.send(head).unwrap();
-                let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\n\r\n");
+                let _ = stream
+                    .write_all(b"HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nTransfer-Encoding: chunked\r\n\r\n");
                 let _ = stream.write_all(b"5\r\nfirst\r\n");
                 let _ = stream.flush();
                 if round == 0 {

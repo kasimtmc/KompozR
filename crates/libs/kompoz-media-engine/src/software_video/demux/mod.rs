@@ -237,7 +237,8 @@ impl VideoDemuxer {
     fn open_for(source: Box<dyn ByteSource + Send>, sound: Option<u64>) -> Option<VideoDemuxer> {
         let mut source = Source::new(source);
         let head = source.read(0, 16);
-        let mp4 = head.get(4..8).is_some_and(|k| matches!(k, b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip"));
+        let mp4 =
+            head.get(4..8).is_some_and(|k| matches!(k, b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip"));
         // (stage 20: a stream read as it arrives is read when it is a fragmented MP4's: module docs)
         if source.progressive && !mp4 {
             return None;

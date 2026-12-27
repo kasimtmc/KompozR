@@ -86,6 +86,7 @@ item	YCgCo	YCgCo	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
 item	YCgCoR	YCgCoR	Variant		MatrixStep		None	MatrixStep	REACHABLE
 item	YCgCoRe	YCgCoRe	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
 item	YCgCoRo	YCgCoRo	Variant		YCbCrMatrix		None	YCbCrMatrix	REACHABLE
+item	anotherReader	another_reader	Method	container		ByteSource	Ref	Option<Box<dyn ByteSource + Send>>	REACHABLE
 item	apply	apply	Method	container	ContainerColor		Ref	()	REACHABLE
 param	color	color	&mut VideoColor	none		0
 param	forced	forced	Option<(ColorTransfer, ColorPrimaries, YCbCrMatrix)>	none		0
@@ -108,6 +109,7 @@ item	chromaSiting	chroma_siting	Property		VideoColor		Ref	ChromaSiting	REACHABLE
 field	chromaSiting	chroma_siting	software	BitstreamColor	Option<ChromaSiting>
 field	chromaSiting	chroma_siting	software	PlanarFrame	Option<ChromaSiting>
 field	chromaSiting	chroma_siting	software	StreamHints	Option<ChromaSiting>
+item	close	close	Method	container		ByteSource	Ref	()	REACHABLE
 item	code	code	Method		MatrixStep		Value	u32	CONST|REACHABLE
 item	code	code	Method		StepCurve		Value	u32	CONST|REACHABLE
 field	color	color		GpuVideoFrame	VideoColor
@@ -206,6 +208,9 @@ field	fullRange	full_range	software	PlanarFrame	bool
 field	h273	h273	software	BitstreamColor	(u8, u8, u8)
 field	h273	h273	software	PlanarFrame	(u8, u8, u8)
 field	h273	h273	software	StreamHints	Option<(u8, u8, u8)>
+item	hasArrived	has_arrived	Method	container		ByteSource	RefMut	bool	REACHABLE
+param	at	at	u64	none		0
+param	len	len	u64	none		0
 item	hdr	hdr	Property		VideoColor		Ref	Option<HdrMetadata>	REACHABLE
 field	hdr	hdr	grading	VideoLook	LookHdr
 field	hdr	hdr	software	BitstreamColor	Option<HdrMetadata>
@@ -238,6 +243,7 @@ param	hints	hints	&StreamHints	none		0
 item	isEmpty	is_empty	Method	container		ByteSource	Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method		GpuVideoFrame		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method		VideoColor		Ref	bool	REACHABLE
+item	isProgressive	is_progressive	Method	container		ByteSource	Ref	bool	REACHABLE
 field	knee	knee	dynamic	Hdr10Plus	Option<(f32, f32)>
 item	krKb	kr_kb	Method		VideoColor		Ref	(f32, f32)	REACHABLE
 item	krKb	kr_kb	Method		YCbCrMatrix		Value	(f32, f32)	CONST|REACHABLE
@@ -453,10 +459,12 @@ package	VideoLook
 package	VideoLut
 package	VideoPassUniforms
 package	YCbCrMatrix
+package	anotherReader
 package	apply
 package	applyColors
 package	at
 package	baseMime
+package	close
 package	code
 package	color
 package	contentPeak
@@ -476,6 +484,7 @@ package	floats
 package	forget
 package	format
 package	fromLinear
+package	hasArrived
 package	hdr10plusInSample
 package	hdr10plusPayload
 package	hdrCodeToRelative
@@ -483,6 +492,7 @@ package	import
 package	intoVideoFrame
 package	isEmpty
 package	isHdr
+package	isProgressive
 package	krKb
 package	layoutFits
 package	len

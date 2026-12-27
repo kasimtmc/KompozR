@@ -689,6 +689,18 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Checked by shots of the compositor's picture, the app's translucent band over the bars found blended with them
   (Weston's screenshooter, Chrome's DevTools, macOS's screencapture, Windows' screen copy, KDE locally; on X11's Xvfb
   the bars and the controls only).
+- (stage 20) A live stream served as one progressive file (no length, or no byte ranges served: a fragmented MP4 sent
+  in chunks) is read as it arrives by the engines that read the media themselves — KompozR's MediaCodec engine and
+  its software engine —: it has no duration and isn't seekable (`is_seekable` false, Media3's
+  `isCurrentMediaItemSeekable`), a seek leaving it where it is and its replay or loop asking its server anew from the
+  start (an app seeks by opening its URL again with the start its server takes). KompozR's own demuxer reads only an
+  MP4 (fragmented, or with its header first) so — Matroska, WebM and Ogg read as they arrive are refused (its readers
+  look at the file's end) and stay the platform engines' —; a media read as it arrives has no thumbnail
+  (`load_video_thumbnail` gives none) and no frames read apart (`FrameDecoder`), a reader that starts late (a
+  sound track chosen once more than 8 MiB has gone by, past the first 2 MiB kept) finds nothing and plays no more, and
+  the software engine reports no buffering while its bytes are awaited (the MediaCodec engine does). Its connection
+  fails once no byte comes for the HTTP client's timeout (20 s on Android, Linux and macOS, WinHTTP's 30 s on
+  Windows); nothing reconnects it.
 - Windows: the media engine plays one source at a time, so a playlist's next item is swapped in at the end (opened
   ahead, but not gapless; macOS's queue player goes on without a gap); the pitch at another speed is the engine's
   (`preservesPitch` is ignored); the media's own subtitles are read from the container by KompozR (Media Foundation's
@@ -740,8 +752,10 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   engine plays what the device's MediaExtractor reads (MP4/MOV, Matroska/WebM, MPEG-TS, Ogg, MP3, FLAC, WAV, AAC,
   AMR, 3GP) and its decoders decode, from files and `file:` URIs, `fd:N` (a descriptor another app passed: an "open
   with"), `content://` URIs (opened by their provider), the APK's assets and http(s) URLs (read range by range
-  through Java's `HttpURLConnection`, the session's headers on every request; a server ignoring ranges is read from
-  the start for each block); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's
+  through Java's `HttpURLConnection`, the session's headers on every request; (stage 20) one whose server tells no
+  length or serves no ranges — a live stream served as one progressive file — read as it arrives on its first
+  connection, which asks for no range: no duration, not seekable, played again from its start: see the live stream's
+  line below); its in-stream subtitles are MediaExtractor's text tracks (MP4's timed text, Matroska's
   SubRip, ASS and WebVTT where the device's extractor lists them). Sound tracks MediaExtractor leaves out — AC-3,
   E-AC-3 and DTS in Matroska, DTS and every sound track but one in MPEG-TS — are read from the file by KompozR itself
   and played where the device has a decoder, if the media's length is known; DTS in MP4, which MediaExtractor calls AAC,

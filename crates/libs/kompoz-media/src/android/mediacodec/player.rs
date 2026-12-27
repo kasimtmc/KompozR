@@ -21,8 +21,8 @@ use crate::android::ndk_media::{self, CONTAINER_TRACK, SoundDecoder, TrackFormat
 use crate::android::wire::VideoDescription;
 use kompoz_media_engine::audio::{EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{SessionErrorKind, SessionListener, VideoOutput, unplayable_sound};
-use kompoz_media_engine::progressive::ProgressiveStream;
 use kompoz_media_engine::probe::{Budget, ProbeOutcome, probe_source};
+use kompoz_media_engine::progressive::ProgressiveStream;
 use kompoz_media_engine::software_video::demux::{Container, VideoDemuxer};
 use kompoz_media_engine::software_video::{CodedFrame, CodedSource, SoftwareVideoDecoder, SourceNext, VideoCodec};
 use kompoz_media_engine::sound::{ContainerSound, SoundContainer, SoundNext, SoundReader, container_sound, dts_core};
@@ -385,7 +385,8 @@ impl Player {
         };
         *status.stream.lock().unwrap_or_else(|e| e.into_inner()) = source.stream().cloned();
         // (a file whose end isn't known is the extractor's alone: seeking in it reads it again from its start)
-        let budget = if matches!(source, Source::Http(_) | Source::Live { .. }) { Budget::REMOTE } else { Budget::LOCAL };
+        let budget =
+            if matches!(source, Source::Http(_) | Source::Live { .. }) { Budget::REMOTE } else { Budget::LOCAL };
         let whole = || source.reader().and_then(|r| r.len().filter(|n| *n > 0).map(|n| Seekable(r, n)));
         let sound = whole().and_then(|mut file| container_sound(&mut file, budget));
         let (mut formats, mut container_mime) = (Vec::new(), None);

@@ -459,13 +459,17 @@ pub fn open_http(url: &str, headers: &[(String, String)], first_block: usize) ->
 }
 
 /// [`open_http`] through `client`.
-pub fn open_http_by(client: Arc<dyn MediaHttp>, url: &str, headers: &[(String, String)], first_block: usize) -> Opening {
+pub fn open_http_by(
+    client: Arc<dyn MediaHttp>,
+    url: &str,
+    headers: &[(String, String)],
+    first_block: usize,
+) -> Opening {
     let (tell, told) = std::sync::mpsc::channel();
     let (url, headers) = (url.to_string(), headers.to_vec());
     let thread_url = url.clone();
     let spawned = std::thread::Builder::new().name("kompoz-media-http".into()).spawn(move || {
-        let mut feeder =
-            Feeder { url: thread_url.clone(), first_block, tell: Some(tell), ranged: None, stream: None };
+        let mut feeder = Feeder { url: thread_url.clone(), first_block, tell: Some(tell), ranged: None, stream: None };
         let result = client.stream(&thread_url, &headers, &mut feeder);
         match (&feeder.stream, result) {
             (Some(stream), Ok(())) => stream.finish(),
@@ -657,7 +661,10 @@ mod tests {
             HttpHead::of_headers(200, &v, None)
         };
         let live = h(&[("Transfer-Encoding", "chunked"), ("Content-Type", "video/mp4")]);
-        assert_eq!((live.total_length, live.accepts_ranges, live.content_type.as_deref()), (None, None, Some("video/mp4")));
+        assert_eq!(
+            (live.total_length, live.accepts_ranges, live.content_type.as_deref()),
+            (None, None, Some("video/mp4"))
+        );
         assert!(is_progressive(&live));
         let file = h(&[("content-length", "900"), ("accept-ranges", "bytes")]);
         assert_eq!((file.total_length, file.accepts_ranges), (Some(900), Some(true)));
