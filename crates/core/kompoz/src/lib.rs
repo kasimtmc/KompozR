@@ -844,7 +844,7 @@ pub mod prelude {
     #[cfg(feature = "json")]
     pub use kompoz_json::{
         Json, JsonArray, JsonArrayBuilder, JsonBuilder, JsonDecodingException, JsonElement, JsonNull, JsonObject,
-        JsonObjectBuilder, JsonPrimitive, build_json_array, build_json_object,
+        JsonObjectBuilder, JsonPrimitive, MutableJsonObject, build_json_array, build_json_object, json_of,
     };
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)

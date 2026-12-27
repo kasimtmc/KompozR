@@ -19,6 +19,7 @@ param	content	content	impl IntoIterator<Item = (K, V)>	none		0
 item	JsonPrimitive	new	Function	element	JsonPrimitive		None	JsonPrimitive	
 param	value	value	impl Into<JsonPrimitive>	none		0
 item	MAX_DEPTH	MAX_DEPTH	Value	parse			None	usize	
+item	MutableJsonObject	new	Function	mutable	MutableJsonObject		None	MutableJsonObject	
 item	NULL	NULL	Constant	element	JsonPrimitive		None	JsonPrimitive	
 item	Object	Object	Variant	element	JsonElement		None	JsonElement	
 param	0	0	JsonObject	none		0
@@ -34,30 +35,41 @@ item	addJsonObject	add_json_object	Method	build	JsonArrayBuilder		RefMut	bool	AS
 param	builder_action	builderAction	impl FnOnce(&mut JsonObjectBuilder)	none		0	FnOnce	1	&mut JsonObjectBuilder	()	JsonObjectBuilder	0	0
 item	allowSpecialFloatingPointValues	allow_special_floating_point_values	Property	format	JsonBuilder		Ref	bool	SETTER
 item	asArray	as_array	Method	element	JsonElement		Ref	Option<&JsonArray>	
+item	asBool	as_bool	Method	read	JsonElement		Ref	Option<bool>	
+item	asF64	as_f64	Method	read	JsonElement		Ref	Option<f64>	
+item	asI64	as_i64	Method	read	JsonElement		Ref	Option<i64>	
 item	asObject	as_object	Method	element	JsonElement		Ref	Option<&JsonObject>	
 item	asPrimitive	as_primitive	Method	element	JsonElement		Ref	Option<&JsonPrimitive>	
 item	asSlice	as_slice	Method	element	JsonArray		Ref	&[JsonElement]	
 item	asStr	as_str	Method	element	JsonPrimitive		Ref	&str	
+item	asStr	as_str	Method	read	JsonElement		Ref	Option<&str>	
+item	asU64	as_u64	Method	read	JsonElement		Ref	Option<u64>	
 item	boolean	boolean	Method	element	JsonPrimitive		Ref	bool	
 item	booleanOrNull	boolean_or_null	Method	element	JsonPrimitive		Ref	Option<bool>	
+item	booleanOrNull	boolean_or_null	Method	read	JsonElement		Ref	Option<bool>	
 item	build	build	Method	build	JsonArrayBuilder		Value	JsonArray	
 item	build	build	Method	build	JsonObjectBuilder		Value	JsonObject	
 item	buildJsonArray	build_json_array	Function	build			None	JsonArray	ASYNC_TWIN
 param	builder_action	builderAction	impl FnOnce(&mut JsonArrayBuilder)	none		0	FnOnce	1	&mut JsonArrayBuilder	()	JsonArrayBuilder	0	0
 item	buildJsonObject	build_json_object	Function	build			None	JsonObject	ASYNC_TWIN
 param	builder_action	builderAction	impl FnOnce(&mut JsonObjectBuilder)	none		0	FnOnce	1	&mut JsonObjectBuilder	()	JsonObjectBuilder	0	0
+item	clear	clear	Method	mutable	MutableJsonObject		RefMut	()	
 field	column	column	parse	JsonDecodingException	usize
 item	containsKey	contains_key	Method	element	JsonObject		Ref	bool	
+param	key	key	&str	none		0
+item	containsKey	contains_key	Method	mutable	MutableJsonObject		Ref	bool	
 param	key	key	&str	none		0
 item	containsValue	contains_value	Method	element	JsonObject		Ref	bool	
 param	value	value	&JsonElement	none		0
 item	content	content	Method	element	JsonPrimitive		Ref	String	
 item	contentOrNull	content_or_null	Method	element	JsonPrimitive		Ref	Option<String>	
+item	contentOrNull	content_or_null	Method	read	JsonElement		Ref	Option<String>	
 item	decodeFromString	decode_from_string	Method	format	Json		Ref	S::Value	
 param	serializer	deserializer	S	none		0
 param	string	string	&str	none		0
 item	double	double	Method	element	JsonPrimitive		Ref	f64	
 item	doubleOrNull	double_or_null	Method	element	JsonPrimitive		Ref	Option<f64>	
+item	doubleOrNull	double_or_null	Method	read	JsonElement		Ref	Option<f64>	
 item	encodeToString	encode_element_to_string	Method	format	Json		Ref	String	
 param	value	value	&JsonElement	none		0
 item	encodeToString	encode_to_string	Method	format	Json		Ref	String	
@@ -66,11 +78,16 @@ param	value	value	&S::Value	none		0
 item	entries	entries	Method	element	JsonObject		Ref	Vec<(String, JsonElement)>	
 item	float	float	Method	element	JsonPrimitive		Ref	f32	
 item	floatOrNull	float_or_null	Method	element	JsonPrimitive		Ref	Option<f32>	
+item	floatOrNull	float_or_null	Method	read	JsonElement		Ref	Option<f32>	
 item	fromElement	from_element	Function	format		ElementSerializer	None	Option<Self::Value>	
 param	element	element	JsonElement	none		0
 item	get	get	Method	element	JsonElement		Ref	Option<&JsonElement>	
 param	key	key	&str	none		0
 item	get	get	Method	element	JsonObject		Ref	Option<JsonElement>	
+param	key	key	&str	none		0
+item	get	get	Method	mutable	MutableJsonObject		Ref	Option<&JsonElement>	
+param	key	key	&str	none		0
+item	getMut	get_mut	Method	mutable	MutableJsonObject		RefMut	Option<&mut JsonElement>	
 param	key	key	&str	none		0
 item	getOrNull	get_or_null	Method	element	JsonArray		Ref	Option<JsonElement>	
 param	index	index	i32	none		0
@@ -79,13 +96,24 @@ param	key	key	&str	none		0
 field	input	input	parse	JsonDecodingException	String
 item	int	int	Method	element	JsonPrimitive		Ref	i32	
 item	intOrNull	int_or_null	Method	element	JsonPrimitive		Ref	Option<i32>	
+item	intOrNull	int_or_null	Method	read	JsonElement		Ref	Option<i32>	
+item	intoJsonObject	into_json_object	Method	mutable	MutableJsonObject		Value	JsonObject	
+item	intoMutableList	into_mutable_list	Method	mutable	JsonArray		Value	Vec<JsonElement>	
+item	intoMutableMap	into_mutable_map	Method	mutable	JsonObject		Value	MutableJsonObject	
+item	isArray	is_array	Method	read	JsonElement		Ref	bool	
+item	isBoolean	is_boolean	Method	read	JsonElement		Ref	bool	
 item	isEmpty	is_empty	Method	element	JsonArray		Ref	bool	
 item	isEmpty	is_empty	Method	element	JsonObject		Ref	bool	
+item	isEmpty	is_empty	Method	mutable	MutableJsonObject		Ref	bool	
 item	isNull	is_null	Method	element	JsonElement		Ref	bool	
 item	isNull	is_null	Method	element	JsonPrimitive		Ref	bool	
+item	isNumber	is_number	Method	read	JsonElement		Ref	bool	
+item	isObject	is_object	Method	read	JsonElement		Ref	bool	
 item	isString	is_string	Method	element	JsonPrimitive		Ref	bool	
+item	isString	is_string	Method	read	JsonElement		Ref	bool	
 item	iter	iter	Method	element	JsonArray		Ref	std::slice::Iter<'_, JsonElement>	
 item	iter	iter	Method	element	JsonObject		Ref	impl ExactSizeIterator<Item = (&str, &JsonElement)>	
+item	iter	iter	Method	mutable	MutableJsonObject		Ref	impl ExactSizeIterator<Item = (&str, &JsonElement)>	
 item	jsonArray	json_array	Method	element	JsonElement		Ref	JsonArray	
 item	jsonNull	json_null	Method	element	JsonElement		Ref	JsonPrimitive	
 item	jsonObject	json_object	Method	element	JsonElement		Ref	JsonObject	
@@ -93,21 +121,35 @@ item	jsonPrimitive	json_primitive	Method	element	JsonElement		Ref	JsonPrimitive
 item	keys	keys	Method	element	JsonObject		Ref	Vec<String>	
 item	len	len	Method	element	JsonArray		Ref	usize	
 item	len	len	Method	element	JsonObject		Ref	usize	
+item	len	len	Method	mutable	MutableJsonObject		Ref	usize	
 field	line	line	parse	JsonDecodingException	usize
 item	long	long	Method	element	JsonPrimitive		Ref	i64	
 item	longOrNull	long_or_null	Method	element	JsonPrimitive		Ref	Option<i64>	
+item	longOrNull	long_or_null	Method	read	JsonElement		Ref	Option<i64>	
 item	message	message	Method	parse	JsonDecodingException		Ref	String	
+item	minus	minus	Method	mutable	JsonObject		Ref	JsonObject	
+param	key	key	&str	none		0
 item	new	new	Function	build	JsonArrayBuilder		None	JsonArrayBuilder	
 item	new	new	Function	build	JsonObjectBuilder		None	JsonObjectBuilder	
 field	offset	offset	parse	JsonDecodingException	usize
 item	parseToJsonElement	parse_to_json_element	Method	format	Json		Ref	JsonElement	
 param	string	string	&str	none		0
 field	path	path	parse	JsonDecodingException	String
+item	plus	plus	Method	mutable	JsonArray		Ref	JsonArray	
+param	element	element	impl Into<JsonElement>	none		0
+item	plus	plus	Method	mutable	JsonObject		Ref	JsonObject	
+param	key	key	&str	none		0
+param	value	value	impl Into<JsonElement>	none		0
 item	prettyPrint	pretty_print	Property	format	JsonBuilder		Ref	bool	SETTER
 item	prettyPrintIndent	pretty_print_indent	Property	format	JsonBuilder		Ref	String	SETTER
 item	put	put	Method	build	JsonObjectBuilder		RefMut	Option<JsonElement>	
 param	key	key	&str	none		0
 param	element	element	impl Into<JsonElement>	none		0
+item	put	put	Method	mutable	MutableJsonObject		RefMut	Option<JsonElement>	
+param	key	key	&str	none		0
+param	value	value	impl Into<JsonElement>	none		0
+item	putAll	put_all	Method	mutable	MutableJsonObject		RefMut	()	
+param	from	from	impl IntoIterator<Item = (K, V)>	none		0
 item	putJsonArray	put_json_array	Method	build	JsonObjectBuilder		RefMut	Option<JsonElement>	ASYNC_TWIN
 param	key	key	&str	none		0
 param	builder_action	builderAction	impl FnOnce(&mut JsonArrayBuilder)	none		0	FnOnce	1	&mut JsonArrayBuilder	()	JsonArrayBuilder	0	0
@@ -117,15 +159,20 @@ param	builder_action	builderAction	impl FnOnce(&mut JsonObjectBuilder)	none		0	F
 item	quote	quote	Function				None	String	REACHABLE
 param	s	s	&str	none		0
 field	reason	reason	parse	JsonDecodingException	String
+item	remove	remove	Method	mutable	MutableJsonObject		RefMut	Option<JsonElement>	
+param	key	key	&str	none		0
 item	serializer	serializer	Function	element	JsonElement		None	crate::JsonElementSerializer	
 item	serializer	serializer	Function	format	JsonArray		None	JsonArraySerializer	
 item	serializer	serializer	Function	format	JsonObject		None	JsonObjectSerializer	
 item	serializer	serializer	Function	format	JsonPrimitive		None	JsonPrimitiveSerializer	
 item	size	size	Method	element	JsonObject		Ref	i32	
+item	size	size	Method	mutable	MutableJsonObject		Ref	i32	
 item	string	string	Function	element	JsonPrimitive		None	JsonPrimitive	
 param	text	text	impl Into<Arc<str>>	none		0
 item	toElement	to_element	Function	format		ElementSerializer	None	JsonElement	
 param	value	value	&Self::Value	none		0
+item	toMutableList	to_mutable_list	Method	mutable	JsonArray		Ref	Vec<JsonElement>	
+item	toMutableMap	to_mutable_map	Method	mutable	JsonObject		Ref	MutableJsonObject	
 item	tryDecodeFromString	try_decode_from_string	Method	format	Json		Ref	Result<S::Value, JsonDecodingException>	
 param	_serializer	serializer	S	none		0
 param	string	string	&str	none		0
@@ -150,6 +197,7 @@ fn-bounds	element	JsonObject	new	2	K	AsRef<str>	V	Into<JsonElement>
 fn-bounds	build	JsonArrayBuilder	add_all	1	V	Into<JsonElement>
 fn-bounds	format	Json	decode_from_string	1	S	ElementSerializer
 fn-bounds	format	Json	encode_to_string	1	S	ElementSerializer
+fn-bounds	mutable	MutableJsonObject	put_all	2	K	AsRef<str>	V	Into<JsonElement>
 fn-bounds	format	Json	try_decode_from_string	1	S	ElementSerializer
 fn-bounds	format	Json	try_encode_to_string	1	S	ElementSerializer
 copy	JsonArraySerializer
@@ -173,20 +221,26 @@ package	JsonObjectSerializer
 package	JsonPrimitive
 package	JsonPrimitiveSerializer
 package	MAX_DEPTH
+package	MutableJsonObject
 package	add
 package	addAll
 package	addJsonArray
 package	addJsonObject
 package	asArray
+package	asBool
+package	asF64
+package	asI64
 package	asObject
 package	asPrimitive
 package	asSlice
 package	asStr
+package	asU64
 package	boolean
 package	booleanOrNull
 package	build
 package	buildJsonArray
 package	buildJsonObject
+package	clear
 package	containsKey
 package	containsValue
 package	content
@@ -200,12 +254,20 @@ package	float
 package	floatOrNull
 package	fromElement
 package	get
+package	getMut
 package	getOrNull
 package	getRef
 package	int
 package	intOrNull
+package	intoJsonObject
+package	intoMutableList
+package	intoMutableMap
+package	isArray
+package	isBoolean
 package	isEmpty
 package	isNull
+package	isNumber
+package	isObject
 package	isString
 package	iter
 package	jsonArray
@@ -218,13 +280,19 @@ package	len
 package	long
 package	longOrNull
 package	message
+package	minus
 package	parseToJsonElement
+package	plus
 package	put
+package	putAll
 package	putJsonArray
 package	putJsonObject
 package	quote
+package	remove
 package	size
 package	toElement
+package	toMutableList
+package	toMutableMap
 package	tryDecodeFromString
 package	tryEncodeToString
 package	tryParseToJsonElement

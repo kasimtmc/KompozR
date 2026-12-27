@@ -5,6 +5,30 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### kompoz-json in Rust's own forms: json_of!, an object changed through its copy, reads that never panic (stage 20)
+
+- `json_of!` writes an element as JSON (`json_of!({ "id": id, "params": { "online": true }, "fields": [a, b] })`),
+  what kotlinx's `buildJsonObject` / `buildJsonArray` build: objects, arrays, nesting, `null`, trailing commas, keys
+  of any text expression, and any value that becomes an element. In `kompoz::prelude`. Named `json_of!`, not
+  `json!`, so an app moving from serde_json can have both while it moves.
+- More of Rust's values become elements (`Into<JsonElement>`, so `put`, `add` and `json_of!` take them): `Cow<str>`, a
+  reference to any value that does (`&u64`, `&String`, `&JsonElement`), any `Option` of one (none is `JsonNull`), a
+  `Vec`, a slice and an array (an array), a `HashMap` or `BTreeMap` with text keys (an object); `JsonObject::from`
+  a map and `JsonArray::from` a `Vec`. The conversions of `Option`s and references are one generic impl each where
+  there were one per type.
+- Changing, as Kotlin changes a read-only map: `JsonObject::to_mutable_map()` (Kotlin's `toMutableMap()`; and
+  `into_mutable_map()`, no copy where nothing else shares the object) gives a `MutableJsonObject` (`put`, `put_all`,
+  `remove` keeping the others' order, `get`, `get_mut`, `contains_key`, `clear`, `m["k"] = v`), an object again with
+  `into_json_object()`; `JsonObject::plus` / `minus` (Kotlin's `obj + (k to v)`, `obj - k`), `JsonArray::plus`,
+  `to_mutable_list` / `into_mutable_list`. The elements stay immutable and shared.
+- Reading without a panic: `Index` of `&str` and `usize` on `JsonElement`, of `&str` on `JsonObject` and of `usize` on
+  `JsonArray` give `JsonNull` for a missing member, an index out of range or a step into a primitive
+  (`e["a"]["b"][0]`; a range of an array is still its slice's). `JsonElement` has kotlinx's `jsonPrimitive.…OrNull`
+  readers itself (`content_or_null`, `int_or_null`, `long_or_null`, `double_or_null`, `float_or_null`,
+  `boolean_or_null`), the JSON type's (`as_str`, `as_i64`, `as_u64`, `as_f64`, `as_bool`) and `is_object`,
+  `is_array`, `is_string`, `is_number`, `is_boolean`.
+- The guide's JSON section has Rust's forms and a table from each of serde_json's `Value` calls to kompoz-json's.
+
 ### The fourth combined CI run's Windows failures: a backdrop taken back, a language and a variant at once (stage 20)
 
 - Windows: a decorated transparent window's backdrop taken back (`Window(transparent = true, backdrop = …)`, then

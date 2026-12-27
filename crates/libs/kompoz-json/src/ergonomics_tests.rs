@@ -362,3 +362,33 @@ fn kotlinxs_or_null_readers_are_on_the_element() {
     assert_eq!(e["o"].double_or_null(), None);
     assert_eq!(e["missing"].long_or_null(), None);
 }
+
+#[test]
+fn a_serde_json_apps_calls_read_the_same() {
+    // What an app moving from serde_json's `Value` writes (Konrul's API lines): each call in its kompoz-json form.
+    let reason = "busy";
+    let error: Option<String> = Some("timeout".into());
+    let mut body = MutableJsonObject::new();
+    body["reason"] = reason.into();
+    if let Some(e) = &error {
+        body["error"] = json_of!(e);
+    }
+    assert_eq!(body.to_string(), r#"{"reason":"busy","error":"timeout"}"#);
+
+    let parsed = Json.try_parse_to_json_element("not json").unwrap_or_default();
+    assert!(parsed.is_null() && parsed["id"].as_u64().is_none());
+
+    let request = Json
+        .try_parse_to_json_element(r#"{"id":4,"method":"files.tree","params":{"path":"/a","tag":2}}"#)
+        .unwrap_or_default();
+    assert_eq!(request["id"].as_u64().unwrap_or(0), 4);
+    assert_eq!(request["method"].as_str().unwrap_or_default(), "files.tree");
+    assert_eq!(request["params"]["path"].as_str(), Some("/a"));
+    assert_eq!(request["params"]["missing"].as_str().unwrap_or("?"), "?");
+
+    let JsonElement::Object(object) = request else { panic!("an object") };
+    let mut line = object.into_mutable_map();
+    line["event"] = "received".into();
+    line.remove("params");
+    assert_eq!(JsonElement::from(line).to_string(), r#"{"id":4,"method":"files.tree","event":"received"}"#);
+}

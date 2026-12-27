@@ -95,8 +95,6 @@ impl MutableJsonObject {
 impl JsonObject {
     /// A copy of its members to change (Kotlin's `toMutableMap()`): the object itself stays as it is. A copy of the
     /// members, not of their values (an element's clone is a reference count's step).
-    ///
-    /// Kotlin: `Map<K, V>.toMutableMap(): MutableMap<K, V>`
     pub fn to_mutable_map(&self) -> MutableJsonObject {
         MutableJsonObject { members: self.members().clone() }
     }
@@ -109,8 +107,6 @@ impl JsonObject {
 
     /// A copy with `value` under `key` (Kotlin's `object + (key to value)`): in the key's place where it is there,
     /// last otherwise.
-    ///
-    /// Kotlin: `Map<K, V>.plus(pair: Pair<K, V>): Map<K, V>`
     pub fn plus(&self, key: &str, value: impl Into<JsonElement>) -> JsonObject {
         let mut members = self.members().clone();
         members.put(key, value.into());
@@ -118,8 +114,6 @@ impl JsonObject {
     }
 
     /// A copy without the member `key` (Kotlin's `object - key`).
-    ///
-    /// Kotlin: `Map<K, V>.minus(key: K): Map<K, V>`
     pub fn minus(&self, key: &str) -> JsonObject {
         if !self.contains_key(key) {
             return self.clone();
@@ -133,8 +127,6 @@ impl JsonObject {
 impl JsonArray {
     /// A copy of its elements to change (Kotlin's `toMutableList()`, Rust's `Vec`); an array of them again with
     /// `JsonArray::from(list)` (Kotlin's `JsonArray(list)`).
-    ///
-    /// Kotlin: `Collection<T>.toMutableList(): MutableList<T>`
     pub fn to_mutable_list(&self) -> Vec<JsonElement> {
         self.as_slice().to_vec()
     }
@@ -145,8 +137,6 @@ impl JsonArray {
     }
 
     /// A copy with `element` added at the end (Kotlin's `array + element`).
-    ///
-    /// Kotlin: `Collection<T>.plus(element: T): List<T>`
     pub fn plus(&self, element: impl Into<JsonElement>) -> JsonArray {
         let mut items = Vec::with_capacity(self.len() + 1);
         items.extend_from_slice(self.as_slice());

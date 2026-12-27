@@ -34,6 +34,24 @@
 //! - Writing: `toString()` ([`Display`](std::fmt::Display)) is kotlinx's compact JSON with kotlinx's escapes; a
 //!   pretty-printing [`Json`] writes it indented (four spaces a level, `"key": value`).
 //!
+//! Rust's own forms beside kotlinx's, where Kotlin's syntax has no counterpart (an app that moves from serde_json's
+//! `Value` finds each of its calls here; the guide's JSON section has the table):
+//!
+//! - [`json_of!`] writes an element as JSON — `json_of!({ "id": id, "params": { "online": true }, "fields": [a, b]
+//!   })` —, what `buildJsonObject` and `buildJsonArray` build; anything `Into<JsonElement>` goes where a value goes
+//!   (a string, a number, a boolean, an `Option`, a `Vec`, a slice, a map with text keys, an element, a reference to
+//!   one of these).
+//! - Changing: kotlinx's objects are read-only maps, changed as Kotlin changes one — a copy
+//!   ([`JsonObject::to_mutable_map`], a [`MutableJsonObject`]: `put`, `remove`, `get_mut`, `m["k"] = v`) made an
+//!   object again ([`MutableJsonObject::into_json_object`]), or a changed copy at once ([`JsonObject::plus`],
+//!   [`JsonObject::minus`], [`JsonArray::plus`], [`JsonArray::to_mutable_list`]).
+//! - Reading without a panic: `element["a"]["b"][0]` is [`JsonNull`] where there is nothing (a missing member, an
+//!   index out of range, a step into a primitive), and the element has the readers that give none where a value
+//!   isn't there or isn't one — kotlinx's `jsonPrimitive.…OrNull` ([`content_or_null`](JsonElement::content_or_null),
+//!   [`int_or_null`](JsonElement::int_or_null), [`long_or_null`](JsonElement::long_or_null), …) and the JSON type's
+//!   ([`as_str`](JsonElement::as_str), [`as_i64`](JsonElement::as_i64), [`as_u64`](JsonElement::as_u64),
+//!   [`as_f64`](JsonElement::as_f64), [`as_bool`](JsonElement::as_bool)).
+//!
 //! Elements are immutable and shared (a clone is a reference count's step), `Send` and `Sync`: a response read on a
 //! worker thread goes to the UI thread whole.
 //!

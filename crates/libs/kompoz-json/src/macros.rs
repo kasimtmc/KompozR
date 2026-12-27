@@ -112,18 +112,21 @@ pub mod __private {
     use crate::{JsonArray, JsonElement};
 
     /// A key's text.
+    #[doc(hidden)]
     #[inline]
     pub fn key<K: AsRef<str> + ?Sized>(key: &K) -> &str {
         key.as_ref()
     }
 
     /// A value as an element.
+    #[doc(hidden)]
     #[inline]
     pub fn element(value: impl Into<JsonElement>) -> JsonElement {
         value.into()
     }
 
     /// An array of elements.
+    #[doc(hidden)]
     #[inline]
     pub fn array(items: Vec<JsonElement>) -> JsonArray {
         JsonArray::from_vec(items)
