@@ -67,9 +67,15 @@ struct Value {
 
 fn convert(jar: &Jar) -> Result<BTreeMap<String, String>, String> {
     let mut parsed = Vec::new();
+    // (each Kotlin file's attribution, for its generated file's header: by the file's name)
+    let mut notes: BTreeMap<String, String> = BTreeMap::new();
     for name in jar.names(PREFIX, ".kt") {
         let text = jar.text(&name)?;
         let kotlin_name = name.trim_start_matches(PREFIX).trim_end_matches(".kt").to_string();
+        notes.insert(
+            kotlin_name.clone(),
+            upstream_note("Jetpack Compose's", name.trim_start_matches("commonMain/"), &text),
+        );
         parsed.push(parse_file(&kotlin_name, &text).map_err(|e| format!("{name}: {e}"))?);
     }
     // The enums' entries and every object's values, resolved in order (a value may name another object's).
@@ -115,6 +121,7 @@ fn convert(jar: &Jar) -> Result<BTreeMap<String, String>, String> {
     for f in &parsed {
         let module = snake(&f.kotlin_name);
         let mut s = header(&f.file_name, f.version.as_deref());
+        s.push_str(notes.get(&f.file_name).map_or("", String::as_str));
         match &f.kind {
             FileKind::Enum(entries) => {
                 let _ = writeln!(s, "\n/// Compose's `{}`.", f.kotlin_name);
@@ -158,6 +165,20 @@ fn convert(jar: &Jar) -> Result<BTreeMap<String, String>, String> {
     modules.sort();
     out.insert("mod.rs".to_string(), mod_rs(&modules));
     Ok(out)
+}
+
+/// A generated file's attribution, after its first line: the upstream file it is converted from (`project`'s `path`),
+/// that file's own copyright line (from `text`, its source) and licence, and that it was changed (Apache-2.0 §4).
+pub(crate) fn upstream_note(project: &str, path: &str, text: &str) -> String {
+    let copyright = text
+        .lines()
+        .take(25)
+        .find_map(|l| l.find("Copyright").map(|i| l[i..].trim().trim_end_matches('.').to_string()))
+        .unwrap_or_else(|| "Copyright The Android Open Source Project".to_string());
+    format!(
+        "//!\n//! Converted from {project} `{path}` ({copyright}, Apache License 2.0); changed: translated to Rust and \
+         adapted for KompozR (see NOTICE).\n"
+    )
 }
 
 fn header(kotlin_name: &str, version: Option<&str>) -> String {

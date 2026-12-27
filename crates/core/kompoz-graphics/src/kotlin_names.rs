@@ -2,10 +2,6 @@
 //! an entry's name, as Kotlin writes an enum class's (`RepeatMode.ALL` → `ALL`), for what takes a value's
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`) —, and the names of its
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
-//!
-//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/graphics/BlendMode.kt` (Copyright
-//! 2018 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
-//! NOTICE).
 
 const _: () = {
     use crate::brush::TileMode;

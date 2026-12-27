@@ -9,9 +9,10 @@ of Jetpack Compose (Copyright The Android Open Source Project, Apache License 2.
 Parts of KompozR are translated from, or closely adapted from, source files of the Android Open Source Project
 (Jetpack Compose and the other AndroidX libraries, https://android.googlesource.com/platform/frameworks/support, and
 Android's framework, https://android.googlesource.com/platform/frameworks/base) and of the other projects named below,
-all licensed under the Apache License, Version 2.0. Each such file says so at the end of its leading documentation
-comment: the upstream file or files it comes from, their copyright line and licence, and that it was changed
-(translated to Rust and adapted for KompozR). By crate, the upstream packages they come from (the years are those of
+all licensed under the Apache License, Version 2.0. Each such file says so in its leading documentation comment
+(the files xtask generates from Compose's data, material3's tokens and translated texts, too): the upstream file or
+files it comes from, their copyright line and licence, and that it was changed (translated to Rust and adapted for
+KompozR). By crate, the upstream packages they come from (the years are those of
 the upstream files' copyright lines):
 
   crates/core/kompoz-animation (27 files): Jetpack Compose's androidx.compose.animation,
