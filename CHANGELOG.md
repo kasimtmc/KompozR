@@ -5,6 +5,34 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The second combined CI run's failures: Miri, Windows, the web and the emulator (stage 20)
+
+- Windows: a decorated transparent window opened with a backdrop (`Window(transparent = true, backdrop = …)`) has the
+  system's frame round its DirectComposition content — the standard caption, its buttons and resizing borders, the
+  material under the caption and the client area alike —, as the backdrop's documentation already said: it had
+  KompozR's own title bar, the frame being chosen without the backdrop. Its hit test asks Windows for the frame first
+  (never let through), its caption stays the system's when the backdrop is taken back, and Windows' menu bar isn't
+  put on it (no GDI surface to draw it on: the app draws its menus).
+- Miri: a linked section has no entries under Miri (its interpreter links nothing; the bounds' symbols are extern
+  statics it doesn't support), so a test reading one no longer stops the run; the runtime's test of the linked Kotlin
+  names checks the linking outside Miri.
+- Tests: the runtime's tests hold the wall clock still where they need an instant, not the real one
+  (`clock::with_wall_clock_at`, a test's own: a date format made in a zone's daylight-time test reads the clock for
+  its two-digit years' start, which Miri's isolation forbids); the hexadecimal floats' test writes its powers of two
+  exactly (Miri adds noise to `powi`); the styles' test of `java.text.DateFormat` writes the locales' own clocks
+  where Windows' user's time format would choose (a test's own switch), and the doctests of `DateFormat` and of
+  `text_format` say the user's 24-hour clock; kompoz-ui's date format test expects the system's own clock where the
+  platform says nothing (Windows' time format). kompoz-api-index's discovery tests write dep-info files whose
+  sources are joined as paths (Windows' canonical paths are verbatim ones, where `/` is no separator). Windows' window
+  tests: an undecorated window's resize band is the app's handles (`set_window_hit_areas`, as the app core places
+  them), DWM's non-client rendering read back by `DWMWA_NCRENDERING_ENABLED` (the policy is set only), the decorated
+  backdrop's test left to KompozR's title bar where the window is layered (wine).
+- `cargo xtask web test`: the showcase's touch scenario expects smart selection (Compose's `isSmartSelectionEnabled`,
+  on by default): a long press in the e-mail field's address selects all of it, so the toolbar has no Select All and
+  Copy and Paste carry the whole address.
+- `cargo xtask android audio-check` finds the test's program in either of cargo's build folder layouts (`deps`, or
+  the new layout's `build/<package>/<hash>/out`, what CI's cargo makes), honouring `CARGO_BUILD_BUILD_DIR`.
+
 ### The first combined CI run's display, packaging and web failures (stage 20)
 
 - A floating undecorated window with a shadow of KompozR's opened at a position (`WindowPosition::Absolute`) is placed
