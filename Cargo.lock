@@ -1881,6 +1881,7 @@ dependencies = [
  "icu_decimal",
  "icu_locale_core",
  "icu_time",
+ "kompoz-coroutines",
  "kompoz-graphics",
  "kompoz-macros",
  "kompoz-test-runner",
