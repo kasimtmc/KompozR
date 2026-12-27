@@ -473,10 +473,9 @@ pub fn NavigationSuiteScaffoldLayout(
     // SmoothScaling (`LocalNavigationSuiteFormTransition`): the room the old form took eases into the new one's on
     // the scaffold's spring, the new component sliding in from its edge with it.
     let form = remember(|| Rc::new(FormTransition::new(navigation_suite_type)));
-    let settled = LocalNavigationSuiteFormTransition.current();
-    let smooth = settled.is_some();
-    form.on_type(navigation_suite_type, smooth);
-    *form.settled.borrow_mut() = settled;
+    let smooth = LocalNavigationSuiteFormTransition.current();
+    form.on_type(navigation_suite_type, smooth.is_some());
+    *form.settled.borrow_mut() = smooth.as_ref().map(|t| t.settled.clone());
     {
         let form = form.clone();
         LaunchedEffect((navigation_suite_type, form.serial.get()), async move { form.run().await });
@@ -500,18 +499,8 @@ pub fn NavigationSuiteScaffoldLayout(
         content = move || {
             // Wrap the navigation suite and content composables each in a Box to not propagate the parent's
             // (Surface) min constraints to its children (see b/312664933).
-            Box(
-                modifier = Modifier
-                    .layout_id(NavigationSuiteLayoutIdTag)
-                    .content_role(kompoz_ui::layout::FixedContentRole::Navigation),
-                content = || navigation_suite(),
-            );
-            Box(
-                modifier = Modifier
-                    .layout_id(PrimaryActionContentLayoutIdTag)
-                    .content_role(kompoz_ui::layout::FixedContentRole::Floating),
-                content = || primary_action_content(),
-            );
+            Box(modifier = Modifier.layout_id(NavigationSuiteLayoutIdTag), content = || navigation_suite());
+            Box(modifier = Modifier.layout_id(PrimaryActionContentLayoutIdTag), content = || primary_action_content());
             let (content, content_area) = (content.clone(), content_area.clone());
             Box(
                 modifier = Modifier.layout_id(ContentLayoutIdTag),
@@ -612,9 +601,9 @@ struct ScaffoldLayoutPolicy {
     navigation_suite_type: NavigationSuiteType,
     alignment: HorizontalAlignment,
     form: Rc<FormTransition>,
-    /// Under a `SmoothScaling`: asked for a window's least width, the content's alone (the least size is the
-    /// narrowest form's, which the `SmoothScaling` adds).
-    smooth: bool,
+    /// What the `SmoothScaling` it is under tells (none outside one): asked for a window's least size, the
+    /// narrowest form's.
+    smooth: Option<NavigationSuiteFormTransition>,
     /// The part of it shown, where a container shows only part (none: all of it).
     area: Option<Rc<dyn ShownArea>>,
     /// That part as its content sees it (from where the content is placed).
@@ -724,40 +713,51 @@ impl MeasurePolicy for ScaffoldLayoutPolicy {
 
     fn min_intrinsic_width(
         &self,
-        _: &kompoz_ui::IntrinsicMeasureScope,
+        scope: &kompoz_ui::IntrinsicMeasureScope,
         measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
         height: i32,
     ) -> i32 {
-        let content = by_tag(measurables, ContentLayoutIdTag).min_intrinsic_width(height);
-        if self.smooth && kompoz_ui::layout::asking_content_needs() {
-            return content;
+        let content = by_tag(measurables, ContentLayoutIdTag);
+        if let Some((start, bottom)) = self.narrowest_room(scope) {
+            return content.min_intrinsic_width(less(height, bottom)) + start;
         }
+        let content = content.min_intrinsic_width(height);
         let navigation = by_tag(measurables, NavigationSuiteLayoutIdTag).min_intrinsic_width(height);
         if self.navigation_suite_type.is_navigation_bar() { navigation.max(content) } else { navigation + content }
     }
 
     fn max_intrinsic_width(
         &self,
-        _: &kompoz_ui::IntrinsicMeasureScope,
+        scope: &kompoz_ui::IntrinsicMeasureScope,
         measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
         height: i32,
     ) -> i32 {
-        let content = by_tag(measurables, ContentLayoutIdTag).max_intrinsic_width(height);
-        if self.smooth && kompoz_ui::layout::asking_content_needs() {
-            return content;
+        let content = by_tag(measurables, ContentLayoutIdTag);
+        if let Some((start, bottom)) = self.narrowest_room(scope) {
+            return content.max_intrinsic_width(less(height, bottom)) + start;
         }
+        let content = content.max_intrinsic_width(height);
         let navigation = by_tag(measurables, NavigationSuiteLayoutIdTag).max_intrinsic_width(height);
         if self.navigation_suite_type.is_navigation_bar() { navigation.max(content) } else { navigation + content }
     }
 
     fn min_intrinsic_height(
         &self,
-        _: &kompoz_ui::IntrinsicMeasureScope,
+        scope: &kompoz_ui::IntrinsicMeasureScope,
         measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
         width: i32,
     ) -> i32 {
         let nav = by_tag(measurables, NavigationSuiteLayoutIdTag);
         let content = by_tag(measurables, ContentLayoutIdTag);
+        if let Some((start, bottom)) = self.narrowest_room(scope) {
+            // (a bar shown is that form: its own height, which its insets can make more than the form's)
+            let bottom = if self.navigation_suite_type.is_navigation_bar() {
+                bottom.max(nav.min_intrinsic_height(width))
+            } else {
+                bottom
+            };
+            return content.min_intrinsic_height(less(width, start)) + bottom;
+        }
         if self.navigation_suite_type.is_navigation_bar() {
             nav.min_intrinsic_height(width) + content.min_intrinsic_height(width)
         } else {
@@ -768,12 +768,21 @@ impl MeasurePolicy for ScaffoldLayoutPolicy {
 
     fn max_intrinsic_height(
         &self,
-        _: &kompoz_ui::IntrinsicMeasureScope,
+        scope: &kompoz_ui::IntrinsicMeasureScope,
         measurables: &[&dyn kompoz_ui::IntrinsicMeasurable],
         width: i32,
     ) -> i32 {
         let nav = by_tag(measurables, NavigationSuiteLayoutIdTag);
         let content = by_tag(measurables, ContentLayoutIdTag);
+        if let Some((start, bottom)) = self.narrowest_room(scope) {
+            // (a bar shown is that form: its own height, which its insets can make more than the form's)
+            let bottom = if self.navigation_suite_type.is_navigation_bar() {
+                bottom.max(nav.max_intrinsic_height(width))
+            } else {
+                bottom
+            };
+            return content.max_intrinsic_height(less(width, start)) + bottom;
+        }
         if self.navigation_suite_type.is_navigation_bar() {
             nav.max_intrinsic_height(width) + content.max_intrinsic_height(width)
         } else {
@@ -783,11 +792,42 @@ impl MeasurePolicy for ScaffoldLayoutPolicy {
     }
 }
 
-/// (stage 19, KompozR's own; hidden from Kotlin) Whether a [`NavigationSuiteScaffoldLayout`] under it animates a
-/// change of form (a bar for a rail…), and what it tells once a change has settled: what kompoz-scaling's
-/// `SmoothScaling` provides (its window's least size is read again then); none: Compose's, switching at once.
+impl ScaffoldLayoutPolicy {
+    /// Asked for a window's least size (`asking_content_needs`) under a `SmoothScaling` whose navigation says its
+    /// narrowest form: the room that form takes (start, bottom; px). The scaffold then answers for that form whatever
+    /// form it shows — the window's least size is the narrowest form's, and what is beside the scaffold (a modal
+    /// drawer's sheet, as tall as the window) is compared with the scaffold's need in that form.
+    fn narrowest_room(&self, scope: &kompoz_ui::IntrinsicMeasureScope) -> Option<(i32, i32)> {
+        if !kompoz_ui::layout::asking_content_needs() {
+            return None;
+        }
+        let (start, bottom) = (self.smooth.as_ref()?.narrowest)()?;
+        Some((scope.round_to_px(start), scope.round_to_px(bottom)))
+    }
+}
+
+/// `size` less `room`, where it is bounded (an intrinsic size's given side).
+fn less(size: i32, room: i32) -> i32 {
+    if size == Constraints::Infinity { size } else { (size - room).max(0) }
+}
+
+/// (stage 19, KompozR's own; hidden from Kotlin) What kompoz-scaling's `SmoothScaling` tells a
+/// [`NavigationSuiteScaffoldLayout`] under it: a change of form (a bar for a rail…) animates; none: Compose's,
+/// switching at once.
 #[doc(hidden)]
-pub static LocalNavigationSuiteFormTransition: kompoz_runtime::KompozitionLocal<Option<Rc<dyn Fn()>>> =
+#[derive(Clone)]
+pub struct NavigationSuiteFormTransition {
+    /// Told once a change of form has settled (the window's least size is read again then).
+    pub settled: Rc<dyn Fn()>,
+    /// The room the navigation's narrowest form takes (start, bottom; dp), where its navigation says one: asked for
+    /// the window's least size, the scaffold answers for that form, whatever form it shows.
+    pub narrowest: Rc<dyn Fn() -> Option<(Dp, Dp)>>,
+}
+
+/// (stage 19, KompozR's own; hidden from Kotlin) The [`NavigationSuiteFormTransition`] a
+/// [`NavigationSuiteScaffoldLayout`] is under (none outside a `SmoothScaling`).
+#[doc(hidden)]
+pub static LocalNavigationSuiteFormTransition: kompoz_runtime::KompozitionLocal<Option<NavigationSuiteFormTransition>> =
     kompoz_runtime::KompozitionLocal::new_static(|| None);
 
 /// The layout of a navigation suite scaffold's navigation component and content by a layout type (Compose's

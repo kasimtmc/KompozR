@@ -5298,7 +5298,6 @@ item	screenLayout	screen_layout	Method	configuration	Configuration		Ref	i32	REAC
 field	screenLayout	screen_layout	configuration	ConfigurationValues	i32
 item	screenOrientation	screen_orientation	Method	activity_window	Modifier		Value	Modifier	NAMED|REACHABLE
 param	orientation	orientation	i32	none		0
-item	screenSize	screen_size	Method	platform		PlatformCallbacks	Ref	Option<IntSize>	REACHABLE
 item	screenToLocal	screen_to_local	Method	layout::coordinates	LayoutCoordinates		Ref	Offset	
 param	relative_to_screen	relativeToScreen	Offset	none		0
 item	screenWidthDp	screen_width_dp	Method	configuration	Configuration		Ref	i32	REACHABLE
@@ -6862,6 +6861,7 @@ copy	CollectionItemInfo
 copy	CompositingStrategy
 copy	ContentDataType
 copy	ContentResolver
+copy	ContentRole
 copy	CornerRadii
 copy	DefaultAccessibilityManager
 copy	DialogProperties
@@ -6870,7 +6870,6 @@ copy	DpTouchBoundsExpansion
 copy	DragAndDropTransferAction
 copy	EdgeToEdgeStyle
 copy	ElevationShadow
-copy	FixedContentRole
 copy	FocusDirection
 copy	FocusState
 copy	Focusability
@@ -6906,7 +6905,6 @@ copy	LayerContent
 copy	LayerGeometry
 copy	LayerOutsets
 copy	LayerTransform
-copy	LayoutNeeds
 copy	LineBounds
 copy	LiveRegionMode
 copy	LoremIpsum
@@ -8583,7 +8581,6 @@ package	screenBrightness
 package	screenHeightDp
 package	screenLayout
 package	screenOrientation
-package	screenSize
 package	screenToLocal
 package	screenWidthDp
 package	scroll

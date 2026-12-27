@@ -17,13 +17,12 @@ use kompoz_runtime::{
     remember_saveable_with, without_read_observation,
 };
 use kompoz_ui::layout::{
-    ContentRole, GraphicsLayerScope, LayerBlock, LayoutModifierNode, asking_content_needs, content_needs_scroll_axis,
-    set_content_role,
+    GraphicsLayerScope, LayerBlock, LayoutModifierNode, asking_content_needs, content_needs_scroll_axis,
 };
 use kompoz_ui::semantics::{ScrollAxisRange, SemanticsConfiguration, SemanticsModifierNode};
 use kompoz_ui::{
     Constraints, IntrinsicMeasurable, IntrinsicMeasureScope, Measurable, MeasureResult, MeasureScope, Modifier,
-    ModifierNode, ModifierNodeElement, NodeCx, node_capabilities,
+    ModifierNode, ModifierNodeElement, node_capabilities,
 };
 use std::cell::Cell;
 use std::fmt;
@@ -460,19 +459,12 @@ impl ModifierNodeElement for ScrollingLayoutElement {
             reverse_scrolling: self.reverse_scrolling,
             is_vertical: self.is_vertical,
             layer_block: Rc::new(|_: &mut GraphicsLayerScope| {}),
-            attached: None,
         }
     }
     fn update(&self, node: &mut ScrollNode) {
-        let changed = node.state != self.scroll_state
-            || node.reverse_scrolling != self.reverse_scrolling
-            || node.is_vertical != self.is_vertical;
         node.state = self.scroll_state.clone();
         node.reverse_scrolling = self.reverse_scrolling;
         node.is_vertical = self.is_vertical;
-        if changed && let Some(cx) = node.attached.as_ref().and_then(kompoz_ui::NodeHandle::cx) {
-            node.tell_role(&cx);
-        }
     }
     fn name(&self) -> &'static str {
         "scroll"
@@ -487,39 +479,10 @@ pub struct ScrollNode {
     is_vertical: bool,
     /// What its content is placed with: a layer of no properties (Compose's DefaultLayerBlock).
     layer_block: LayerBlock,
-    /// While attached: its node (what tells a window's minimum where its viewport is).
-    attached: Option<kompoz_ui::NodeHandle>,
 }
 
 impl ModifierNode for ScrollNode {
     node_capabilities!(layout, semantics);
-
-    fn on_attach(&mut self, cx: &NodeCx) {
-        self.attached = Some(cx.handle());
-        self.tell_role(cx);
-    }
-
-    fn on_detach(&mut self, cx: &NodeCx) {
-        self.attached = None;
-        if let Some(node) = cx.layout_node() {
-            set_content_role(&node, None);
-        }
-    }
-}
-
-impl ScrollNode {
-    /// (stage 19) Its layout is a scroller to a window's minimum (`kompoz_ui::layout::layout_needs`): its viewport
-    /// (this node's coordinates) and how far its content is from its start now.
-    fn tell_role(&self, cx: &NodeCx) {
-        let Some(node) = cx.layout_node() else { return };
-        let (handle, state, reverse) = (cx.handle(), self.state.clone(), self.reverse_scrolling);
-        let viewport = Rc::new(move || {
-            let coordinates = handle.cx()?.coordinates()?;
-            let value = state.value() as f32;
-            Some((coordinates, if reverse { -value } else { value }))
-        });
-        set_content_role(&node, Some(ContentRole::Scroller { vertical: self.is_vertical, viewport }));
-    }
 }
 
 impl LayoutModifierNode for ScrollNode {

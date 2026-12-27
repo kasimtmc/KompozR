@@ -244,7 +244,7 @@ fn article_rust() {
     );
 }
 
-/// What a `SmoothScaling` asks of its window (px, by owner), on a screen of 1920 × 1080.
+/// What a `SmoothScaling` asks of its window (px, by owner).
 #[derive(Default)]
 struct MinSizes(RefCell<std::collections::BTreeMap<u64, IntSize>>);
 
@@ -255,9 +255,6 @@ impl kompoz::ui::platform::PlatformCallbacks for MinSizes {
             Some(size) => sizes.insert(owner, size),
             None => sizes.remove(&owner),
         };
-    }
-    fn screen_size(&self) -> Option<IntSize> {
-        Some(IntSize::new(1920, 1080))
     }
 }
 

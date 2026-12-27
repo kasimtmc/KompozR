@@ -80,7 +80,7 @@ pub fn fluid_sp_at(
 pub fn fluid(min: Dp, max: Dp, #[default(Dp::Unspecified)] from: Dp, #[default(Dp::Unspecified)] to: Dp) -> Dp {
     let info = LocalSmoothScaling.current();
     let window = window_size_dp();
-    let keys = (min, max, from, to, info.clone());
+    let keys = (min, max, from, to, info.clone(), window.clone());
     let state = remember_keyed(keys, move || {
         derived_state_of(move || {
             let width = info.as_ref().map_or_else(|| window.width(), |i| i.width());
@@ -106,7 +106,7 @@ pub fn fluid_sp(
 ) -> TextUnit {
     let info = LocalSmoothScaling.current();
     let window = window_size_dp();
-    let keys = (min, max, from, to, info.clone());
+    let keys = (min, max, from, to, info.clone(), window.clone());
     let state = remember_keyed(keys, move || {
         derived_state_of(move || {
             let width = info.as_ref().map_or_else(|| window.width(), |i| i.width());

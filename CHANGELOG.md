@@ -28,6 +28,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   revision's crates built in the same target directory) and without cargo; a registry's crate by `--extern`, by the
   build's crates (the version requirement, the newest), on disk, a vendored one; the cache by content and key.
 
+### A window's least size: nothing in a scroller asks for its height, and it follows the content down (stage 20)
+
+- `SmoothScaling`'s window minimum (`WindowMinSize.FromContent`) no longer counts what is in a scroller along the
+  axis it scrolls (Raf's finding: a settings screen of switches and clickable rows in a `verticalScroll` made the
+  window 778–965 dp tall on KDE, while plain texts or a lazy list asked for 211). Its walk of the laid-out tree
+  asked each vertical scroller's content to show whole whenever it fitted under 90% of the screen (so a page
+  slightly too tall to fit asked nothing, one that fitted asked all of it), and a floating button not to cover it;
+  that is gone — a screen that scrolls can be made as short as what is around it allows, as `FromContent` says,
+  nested scrollers and lazy lists alike, while across the axis (a wide row in a vertical scroller) the content still
+  needs what it needs. No walk of the laid-out tree is left: the navigation's room, which it read too, is counted
+  where the navigation is — under a `SmoothScaling` a `NavigationSuiteScaffold` answers its intrinsic size for its
+  narrowest form (its content's need with the bar's room), whatever form it shows, so what is beside it (a modal
+  drawer's sheet, as tall as the window) is compared with that instead of having the bar's room added on top of it
+  (the showcase's home screen asked for 413 dp with its rail, its drawer's 349 with its bar; now 349 from either). The
+  Scaffold's floating button is subcomposed as Compose's again (no box of KompozR's around it), and
+  `PlatformCallbacks::screen_size` is gone (nothing asks it).
+- The window's least size follows the content down as well as up: a window larger than when the content's needs
+  were last worked out (grown to them by the window manager, or by hand) kept that answer whatever its content
+  became, so the window could never be made smaller again after visiting a larger screen; and a content change was
+  missed altogether once the container had been measured again without asking (measuring cleared how its content's
+  intrinsics were used — `LayoutNode::keep_intrinsics_usage` keeps them — and a lookahead scope's content didn't tell
+  it). Tests in `kompoz-scaling/tests/minimum.rs`: each of Raf's screens (a lazy list, texts, segmented buttons,
+  switches, clickable rows, nested and sideways scrollers) shown first or after another, the width still needed
+  across a scroller, the least size going back down after the window grew to it, and the same least size from a
+  rail's form as from the bar's with a taller box beside the navigation suite.
+- Under a `SmoothScaling` the window's size in dp follows a change of density (the window moved to a screen of
+  another scale, a phone's density told after its first frame): `currentSmoothWindowSizeClass()`,
+  `smoothNavigationSuiteType()`, `fluid` values and `SmoothScalingInfo.width()` kept the density they were first
+  composed with — the showcase on a 1080 px phone at 2.625 kept the expanded rail of a 1080 dp window, which the
+  least size following the content (above) made it overflow. Test: `the_window_in_dp_follows_the_density`.
+
 ### A music file's sample rate, bits per sample, bitrate and channels from its headers (stage 20)
 
 - kompoz-audio-tags' `AudioTags` gives, beside `durationMs`, the audio's `sampleRate` (Hz), `bitsPerSample`

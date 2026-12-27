@@ -159,9 +159,7 @@ impl LayoutNode {
         // content's needs, its users aren't told: the asker is measuring now, and telling it would have it ask
         // again at the next pass, and again — KompozR's.)
         let asking = crate::layout::asking_content_needs();
-        let was = QUERYING.with(|q| q.replace(true));
-        self.request_remeasure_with(false, !asking);
-        QUERYING.with(|q| q.set(was));
+        LayoutNode::querying_intrinsics(|| self.request_remeasure_with(false, !asking));
         if let Some(parent) = self.parent()
             && self.intrinsics_usage_by_parent.get() == UsageByParent::NotUsed
         {
@@ -222,10 +220,7 @@ impl LayoutNode {
                 None => break,
             }
         }
-        // (a query of its intrinsics measuring it again is no change of its content's)
-        if !QUERYING.with(Cell::get) {
-            user.intrinsics_invalidated.set(true);
-        }
+        user.note_intrinsics_invalidated();
         match usage {
             UsageByParent::InMeasureBlock => user.request_remeasure(force),
             UsageByParent::InLayoutBlock => user.request_relayout_forced(force),
@@ -238,6 +233,36 @@ impl LayoutNode {
     #[doc(hidden)]
     pub fn take_intrinsics_invalidated(&self) -> bool {
         self.intrinsics_invalidated.replace(false)
+    }
+
+    /// A node whose intrinsics it used asked to be measured again (the main pass's or lookahead's
+    /// `invalidate_intrinsics_parent`): noted for [`take_intrinsics_invalidated`](Self::take_intrinsics_invalidated),
+    /// unless a query of those intrinsics measures it again (no change of its content's).
+    pub(crate) fn note_intrinsics_invalidated(&self) {
+        if !QUERYING.with(Cell::get) {
+            self.intrinsics_invalidated.set(true);
+        }
+    }
+
+    /// `f` run as a query of a node's intrinsics measuring it again (see [`note_intrinsics_invalidated`]).
+    ///
+    /// [`note_intrinsics_invalidated`]: Self::note_intrinsics_invalidated
+    pub(crate) fn querying_intrinsics(f: impl FnOnce()) {
+        let was = QUERYING.with(|q| q.replace(true));
+        f();
+        QUERYING.with(|q| q.set(was));
+    }
+
+    /// Its content's intrinsics, asked in an earlier pass, still used as it is measured now without asking them
+    /// again (KompozR's, doc-hidden: a SmoothScaling keeps what its content needs between passes, worked out again
+    /// as it changes). Measuring it cleared how its content's intrinsics are used (Compose's
+    /// `clearSubtreeIntrinsicsUsage`, for a parent that asks them again as it measures): kept as they were, a node
+    /// in it asking to be measured again still tells it ([`take_intrinsics_invalidated`]). Called in its measure.
+    ///
+    /// [`take_intrinsics_invalidated`]: Self::take_intrinsics_invalidated
+    #[doc(hidden)]
+    pub fn keep_intrinsics_usage(&self) {
+        self.reset_subtree_intrinsics_usage();
     }
 
     pub(crate) fn clear_subtree_intrinsics_usage(&self) {

@@ -1470,19 +1470,21 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   every frame came at the size the window was given (none stretched or cut), 12–14 ms after it was asked for (median).
   Windows and macOS compile (their cross targets) but haven't been dragged by hand yet; GNOME's Mutter and other X11
   window managers that don't honour `_NET_WM_SYNC_REQUEST` keep showing the old frame until the next one, as before.
-- The window's least size is worked out from the screen shown, once after each layout pass (a walk of the laid-out
-  tree, no measuring): its width as the min intrinsic width with labels on one line, its height so that each
-  vertical scroller's content shows whole as if scrolled to its start, no floating button covering it. What it can't
-  read is taken by its min intrinsics alone: lazy lists (they scroll by nature), content outside any scroller, a
-  scroller whose content would need more than 90% of the screen's height (it scrolls by nature too), and what a
-  `SubcomposeLayout` other than the Scaffold's and the navigation suite's composes. The height is the one needed at the
-  window's current width (a narrower window can need more, which is given as the width shrinks: the window's least
-  height follows its width as it is dragged). What draws is read by its layout's bounds, not its ink: a centred text
-  filling its width counts as covered by a floating button beside it (make it as wide as its text). The least size is found for the screen shown: another screen of the app finds its own when it is shown.
-- The least size follows a change of the content once it has settled: a node it asked asking to be measured again
-  (an animation, a lazy list scrolling, another screen shown) has it worked out again 200 ms (of frame time) later,
-  at most five times a second, never at every frame; a new window size has it at once. The content's intrinsics
-  are asked then, each node once (its cost grows with the screen's node count; not yet measured in a release build).
+- The window's least size is worked out from the screen shown: its width as the min intrinsic width with labels on one
+  line, its height as the min intrinsic height, nothing in a scroller (vertical or sideways, lazy or not, nested or
+  not) needing any of the axis it scrolls along — a screen that scrolls can be made as short as what is around it
+  allows, its content scrolls (across that axis its content still needs what it needs: a wide row in a vertical
+  scroller its width). A `NavigationSuiteScaffold` under it answers for its navigation's narrowest form (its content's
+  need with the bar's room), whatever form it shows, so the least size is that form's. The height is the one needed at
+  the window's current width (a narrower window can need more, which is given as the width shrinks: the window's least
+  height follows its width as it is dragged). The least size is found for the screen shown: another screen of the app
+  finds its own when it is shown, smaller as well as larger.
+- The least size follows a change of the content once it has settled, whatever the window's size (a window grown to
+  a screen's least size, by the window manager or by hand, can be made smaller again once another screen needs
+  less): a node it asked asking to be measured again (an animation, a lazy list scrolling, another screen shown) has
+  it worked out again 200 ms (of frame time) later, at most five times a second, never at every frame; a window made
+  smaller has it at once. The content's intrinsics are asked then, each node once (its cost grows
+  with the screen's node count; not yet measured in a release build).
 - The content's intrinsics asked for the least size change nothing: what a layout writes as it measures for one (a
   tab row's positions, a slider's width) is discarded, in a snapshot never applied. A layout with other side effects
   in its measure (a coroutine launched, a cache of its own) must leave them to the real measure

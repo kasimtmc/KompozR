@@ -597,8 +597,10 @@ impl LookaheadPassDelegate {
 
     fn on_intrinsics_queried(&self) {
         let node = self.node();
-        // (asked for a content's needs, its intrinsics users aren't told, as the main pass's)
-        node.request_lookahead_remeasure(false, !crate::layout::asking_content_needs());
+        // (asked for a content's needs, its intrinsics users aren't told, as the main pass's; told otherwise, a query
+        // is no change of its content's)
+        let asking = crate::layout::asking_content_needs();
+        LayoutNode::querying_intrinsics(|| node.request_lookahead_remeasure(false, !asking));
         if let Some(parent) = node.parent()
             && node.intrinsics_usage_by_parent.get() == UsageByParent::NotUsed
         {
@@ -627,6 +629,9 @@ impl LookaheadPassDelegate {
                 None => break,
             }
         }
+        // (as the main pass's: its content changed, what a SmoothScaling's least size follows — a lookahead scope's
+        // content tells it this way)
+        user.note_intrinsics_invalidated();
         let in_scope = user.lookahead_root.borrow().is_some();
         match usage {
             UsageByParent::InMeasureBlock if in_scope => user.request_lookahead_remeasure(force, true),

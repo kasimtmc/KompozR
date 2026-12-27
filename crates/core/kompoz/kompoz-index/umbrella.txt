@@ -12339,7 +12339,6 @@ catalog	screenBrightness	kompoz_ui
 catalog	screenHeightDp	kompoz_ui
 catalog	screenLayout	kompoz_ui
 catalog	screenOrientation	kompoz_ui
-catalog	screenSize	kompoz_ui
 catalog	screenToLocal	kompoz_ui
 catalog	screenWidthDp	kompoz_ui
 catalog	scrim	kompoz_graphics

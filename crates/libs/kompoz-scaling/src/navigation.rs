@@ -74,7 +74,7 @@ pub fn smooth_navigation_suite_type(#[default(Posture::default())] window_postur
     let hysteresis = info.as_ref().map_or(24.0, |i| i.policy().hysteresis.0);
     let size = window_size_dp();
     let last = remember_keyed((), || Rc::new(Cell::new(None::<NavigationSuiteType>)));
-    let chosen = remember_keyed((base, hysteresis.to_bits(), info.clone()), move || {
+    let chosen = remember_keyed((base, hysteresis.to_bits(), info.clone(), size.clone()), move || {
         let (info, last) = (info.clone(), last.clone());
         derived_state_of(move || {
             if base.is_bar() {

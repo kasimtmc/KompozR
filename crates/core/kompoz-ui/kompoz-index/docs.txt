@@ -2114,7 +2114,6 @@ doc	host	KompozHost	screen_brightness	The window's screen brightness the tree as
 doc	configuration	Configuration	screen_height_dp	The window's height, dp.
 doc	configuration	Configuration	screen_layout	The screen's size bucket, aspect, direction and roundness (`SCREENLAYOUT_*` bits).
 doc	activity_window	Modifier	screen_orientation	The orientation the activity asks for while the layout is in the tree (an `android.content.pm.ActivityInfo` `SCREEN_ORIENTATION_*`: a video's `SENSOR_LANDSCAPE`); the activity's own again after it (Android's `setRequestedOrientation`).
-doc	platform		screen_size	(stage 19, KompozR's own) The size of the screen the window is on, px (none: not told): a `SmoothScaling` asks its window to show whole only what can fit on it.
 doc	layout::coordinates	LayoutCoordinates	screen_to_local	A point of the screen's in these coordinates (Compose's `screenToLocal`).
 doc	configuration	Configuration	screen_width_dp	The window's width, dp.
 doc	host	KompozHost	scroll	A wheel or touchpad scrolled by `delta` notches (down and right positive; a touchpad's or a free-spinning wheel's parts of notches as they come) with the mouse at `position`: the change's `scrollDelta`, in Compose's units (foundation's scrollables make a notch 64 dp, Android's scroll factor); whether a node took it.

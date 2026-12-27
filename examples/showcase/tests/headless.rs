@@ -468,6 +468,8 @@ fn the_keyboard_leaves_no_band_above_it() {
     rule.wait_for_idle();
     rule.host().open_deep_link("kompoz://material");
     rule.wait_for_idle();
+    // (the screen's own scroller, the only one around it: the Material screen fits the phone's 411 dp — its frame
+    // rate choice filter chips on a compact window —, so the SmoothScaling has nothing to scroll sideways)
     let screen = || {
         let title = has_text("SearchBar · SearchBarState", false, false);
         rule.on_node_with(has_scroll_action().and(has_any_descendant(title)), true).get_bounds_in_root()
@@ -679,7 +681,7 @@ fn a_mouse_drags_the_mouse_scrolling_row_not_the_drawer() {
     rule.on_node_with_text("Henüz tıklanmadı").assert_exists();
 }
 
-/// What the showcase's `SmoothScaling` asks of its window (px, by owner), on a screen of 1920 × 1080.
+/// What the showcase's `SmoothScaling` asks of its window (px, by owner).
 #[derive(Default)]
 struct MinSizes(std::cell::RefCell<std::collections::BTreeMap<u64, IntSize>>);
 
@@ -690,9 +692,6 @@ impl kompoz::ui::platform::PlatformCallbacks for MinSizes {
             Some(size) => sizes.insert(owner, size),
             None => sizes.remove(&owner),
         };
-    }
-    fn screen_size(&self) -> Option<IntSize> {
-        Some(IntSize::new(1920, 1080))
     }
 }
 
@@ -705,18 +704,21 @@ impl MinSizes {
 
 /// The home screen finds its window's least size by itself (stage 19, WP-N2: the user's screenshot of the showcase
 /// on Windows at scale 1, "Pencere: Compact × Medium (565 × 841 dp)"): as narrow as its widest label allows, as
-/// short as its cards shown whole above the bottom bar with the "Bildir" button not over them; the same width from a
-/// wide window (a rail then), whose least size is worked out for the bar.
+/// short as what the window shows besides its cards needs — the cards scroll, under the "Bildir" button too (stage
+/// 20, Raf's finding: what is in a scroller needs none of its height) —, which is the modal drawer's sheet (its title
+/// and five items, whole when it opens; the top bar, the bottom bar and the button need less); the same from a wide
+/// window (a rail then), whose least size is worked out for the bar (the bar's room counted in the navigation suite,
+/// not added to the drawer beside it: with the rail it was 413 dp).
 ///
 /// The numbers are the fonts': the test rule measures text in its own fonts (kompoz-text's fake backend, the same on
-/// every system), which give 445 × 852, checked within 4 dp. The width is the to-do card's field and button: the
+/// every system), which give 445 × 349, checked within 4 dp. The width is the to-do card's field and button: the
 /// text field's least width (280 dp), 8 dp, "Ekle" (77 dp), the card's and the screen's padding (2 × 40 dp) — the
 /// widest whole label is narrower. Windows' Segoe UI gave the screenshot's 565 dp while the media line (83
 /// characters, 437 dp on one line in Segoe UI, under 75 of its "0") passed for a label kept whole; since a label
 /// kept whole is at most 75 characters (4b422b59) it is a paragraph in any fonts, wrapping in the info card as in the
 /// test fonts, and Windows gives 445 too (the Windows test, windows.rs, in the system's fonts). What holds in any
-/// fonts is checked at the size found — the cards' labels on one line, the to-do list above the button, the bar of
-/// four tabs at the bottom.
+/// fonts is checked at the size found — the cards' labels on one line, the last card reached by scrolling, the bar
+/// of four tabs at the bottom, the drawer's last item whole.
 fn the_home_screen_finds_its_least_window() {
     use kompoz::ui::media_query::{MediaInfo, PointerPrecision, ViewingDistance};
     let rule = KompozTestRule::empty_with_viewport(IntSize::new(1280, 900));
@@ -741,23 +743,33 @@ fn the_home_screen_finds_its_least_window() {
     rule.wait_for_idle();
     rule.on_node_with_text("Pencere: Compact × Medium (565 × 841 dp)").assert_exists();
     let found = sizes.largest().expect("a least size");
-    // (the same width in either form; the height the content needs at the window's width: no more where wider)
-    assert_eq!(found.width, wide.width, "the least width is the bar's in either form");
-    assert!(wide.height <= found.height, "{wide:?} {found:?}");
+    // (the same in either form: the bar's)
+    assert_eq!(found, wide, "the least size is the bar's in either form");
     println!("the home screen's least window: {found:?} (dp: the headless density is 1)");
     // (the test rule's fonts, the same on every system: Windows' own give the same width, windows.rs)
     assert!(
-        (found.width - 445).abs() <= 4 && (found.height - 852).abs() <= 4,
-        "{found:?}, not near the test fonts' 445 × 852"
+        (found.width - 445).abs() <= 4 && (found.height - 349).abs() <= 4,
+        "{found:?}, not near the test fonts' 445 × 349"
     );
-    // At the size found: the labels on one line, the list above the button, the bar of four along the bottom.
+    // At the size found: the labels on one line, the last card reached by scrolling, the bar of four along the bottom.
     rule.host().set_viewport_size(found);
     rule.wait_for_idle();
     assert_eq!(rule.on_node_with_text(title).get_unclipped_bounds_in_root().height(), line);
-    let last = rule.on_node_with_text("Android'de çalıştır").get_unclipped_bounds_in_root();
-    let fab = kompoz::runtime::named_args!(rule.on_node_with_text("Bildir", use_unmerged_tree = true))
-        .get_unclipped_bounds_in_root();
-    assert!(last.bottom <= fab.top + 0.5 || last.right <= fab.left, "the button over the list: {last:?} {fab:?}");
+    // The height is the drawer's: opened at the size found, its sheet shows its last item whole, at the bottom — what
+    // the bars and the button around the cards need is less.
+    rule.on_node_with_content_description("Menü").perform_click();
+    rule.wait_for_idle();
+    let about = rule.on_node_with_text("Hakkında").get_unclipped_bounds_in_root();
+    assert!((0.0..=4.0).contains(&(found.height as f32 - about.bottom)), "the drawer's last item: {about:?}");
+    // (closed by a click on the scrim beside its sheet)
+    let scrim = Offset::new(found.width as f32 - 8.0, found.height as f32 / 2.0);
+    rule.host().pointer_down(scrim, -1, 0, PointerType::Mouse);
+    rule.host().pointer_up(scrim, -1, 0);
+    rule.wait_for_idle();
+    rule.on_node_with_text("Hakkında").assert_is_not_displayed();
+    rule.on_node_with_text("Android'de çalıştır").perform_scroll_to();
+    rule.wait_for_idle();
+    rule.on_node_with_text("Android'de çalıştır").assert_is_displayed();
     for tab in ["Ana sayfa", "Liste", "Bileşenler", "Material"] {
         // (a tab's label in the bar; "Ana sayfa" is the top bar's title too)
         let all = rule.on_all_nodes_with_text(tab).fetch_semantics_nodes();
