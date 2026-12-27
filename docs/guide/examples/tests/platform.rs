@@ -733,9 +733,12 @@ fn track_row<C: Content + 'static>(name: &str, content: impl Fn(String, Vec<u8>)
     let cover = vec![0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3, 4];
     let rule = KompozTestRule::new(content(path.to_string_lossy().into_owned(), cover.clone()));
     rule.on_node_with_text("Şarkı Türkçe — Işıl Ğüneş (300 ms)").assert_exists();
+    // (its audio's properties: 8 kHz 16-bit FLAC, its frames' 26.8 kbps)
+    rule.on_node_with_text("Flac · 8.0 kHz · 16-bit · 27 kbps").assert_exists();
     rule.on_node_with_text("Retitle").perform_click();
     rule.wait_for_idle();
     rule.on_node_with_text("Yeni başlık — Işıl Ğüneş (300 ms)").assert_exists();
+    rule.on_node_with_text("Flac · 8.0 kHz · 16-bit · 27 kbps").assert_exists();
     let tags = AudioTags::read(&path).unwrap();
     assert_eq!(tags.front_cover().unwrap().data, cover);
     assert_eq!(tags.album().as_deref(), Some("Çağ"));

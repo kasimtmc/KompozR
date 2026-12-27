@@ -6544,6 +6544,8 @@ catalog	between	kompoz_graphics
 catalog	beyondViewportPageCount	kompoz_foundation
 catalog	bgraToRgba	kompoz_camera
 catalog	bitmapFactoryExifOrientationStrategy	kompoz_coil
+catalog	bitrate	kompoz_audio_tags
+catalog	bitsPerSample	kompoz_audio_tags
 catalog	blend	kompoz_graphics
 catalog	blend	kompoz_test
 catalog	blendMode	kompoz_graphics
@@ -6810,6 +6812,7 @@ catalog	channelConfiguration	kompoz_audio
 catalog	channelCount	kompoz_audio
 catalog	channelIndexMask	kompoz_audio
 catalog	channelMask	kompoz_audio
+catalog	channels	kompoz_audio_tags
 catalog	channels	kompoz_media_engine
 catalog	channels	kompoz_notifications
 catalog	charAt	kompoz_foundation
@@ -12126,6 +12129,7 @@ catalog	sampleMimeType	kompoz_media_engine
 catalog	samplePdf	kompoz_pdf
 catalog	samplePdfFile	kompoz_pdf
 catalog	sampleRate	kompoz_audio
+catalog	sampleRate	kompoz_audio_tags
 catalog	sampleRate	kompoz_media_engine
 catalog	sanitizeDegreesDouble	kompoz_graphics
 catalog	sanitizeDegreesInt	kompoz_graphics

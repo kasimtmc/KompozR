@@ -16,6 +16,21 @@ fun trackLine(path: String): String {
     return "$title — $artist (${tags.durationMs ?: 0} ms)"
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+fun qualityLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return ""
+    val tags = read.getOrThrow()
+    var line = "${tags.format}"
+    val rate = tags.sampleRate
+    if (rate != null) line += " · ${rate / 1000}.${rate % 1000 / 100} kHz"
+    val bits = tags.bitsPerSample
+    if (bits != null) line += " · $bits-bit"
+    val bitrate = tags.bitrate
+    if (bitrate != null) line += " · ${(bitrate + 500) / 1000} kbps"
+    return line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
     val tags = AudioTags.read(path).getOrThrow()
@@ -27,8 +42,10 @@ fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
 @Kompozable
 fun TrackRow(path: String, cover: ByteArray) {
     var line by remember(path) { mutableStateOf(trackLine(path)) }
+    val quality = remember(path) { qualityLine(path) }
     Column {
         Text(line)
+        Text(quality)
         Button(onClick = {
             retag(path, "Yeni başlık", cover)
             line = trackLine(path)

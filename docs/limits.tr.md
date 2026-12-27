@@ -1160,6 +1160,12 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
   sığıyorsa ISO-8859-1, değilse UTF-16 yazılır. Şifreli çerçeveler korunur, okunmaz. Bu kütüphanenin bilmediği türde
   bir çerçeve yalnızca metin olarak ayarlanabilir (`TXXX:…`, `COMM:…`, `USLT:…`, bir `T…` ya da `W…` çerçevesi) ya da
   kaldırılabilir.
+- Sesin özellikleri (`sampleRate`, `bitsPerSample`, `bitrate`, `channels`, `durationMs`) yalnızca başlıklardan okunur,
+  hiçbir şey çözülmez ya da sayılmaz: ADTS içindeki AAC'ın uzunluğu ve bit hızı yoktur (çerçevelerinin sayılması
+  gerekirdi); Xing ya da VBRI başlığı olmayan değişken bit hızlı bir MP3 ilk çerçevesinin bit hızını ve ondan
+  hesaplanan bir uzunluğu söyler; SBR'sini yalnızca örtük olarak bildiren (`AudioSpecificConfig`'inde değil) HE-AAC,
+  çekirdeğinin hızını, duyulan hızın yarısını söyler; birkaç akışı iç içe geçmiş bir Ogg dosyası bit hızına her akışın
+  sayfalarını katar.
 - Bir MP4'ün kapakları ön kapak olarak okunur ve bir resmin açıklamasını yitirir (`covr`'da ikisi de yok); APEv2 bir
   resmin açıklamasını dosya adının yerinde tutar. ID3v2.2'nin resimleri PNG ya da JPEG olarak yazılır (üç harfli resim
   biçimleri; başka bir tür JPEG diye yazılır).

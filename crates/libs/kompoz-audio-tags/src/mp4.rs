@@ -526,7 +526,7 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
 }
 
 /// The payload of the first child of `kind` of the atom whose payload is `b[from..to]`.
-fn child<'a>(b: &'a [u8], from: usize, to: usize, kind: &[u8; 4]) -> Option<(usize, usize)> {
+fn child(b: &[u8], from: usize, to: usize, kind: &[u8; 4]) -> Option<(usize, usize)> {
     let _ = b.get(from..to)?;
     children(b, from, to).into_iter().find(|a| &a.kind == kind).map(|a| ((a.start + a.header) as usize, a.end as usize))
 }
@@ -591,7 +591,9 @@ fn sample_bytes(moov: &[u8], stbl: (usize, usize)) -> Option<u64> {
             return Some(size * count);
         }
         let table = b.get(12..)?;
-        return Some(table.chunks_exact(4).take(count as usize).map(|s| u64::from(be32(s, 0).unwrap_or(0))).sum());
+        return Some(
+            table.as_chunks::<4>().0.iter().take(count as usize).map(|s| u64::from(u32::from_be_bytes(*s))).sum(),
+        );
     }
     let (from, to) = child(moov, stbl.0, stbl.1, b"stz2")?;
     let b = &moov[from..to];
@@ -600,7 +602,7 @@ fn sample_bytes(moov: &[u8], stbl: (usize, usize)) -> Option<u64> {
     Some(match field {
         4 => table.iter().flat_map(|&x| [u64::from(x >> 4), u64::from(x & 0x0F)]).take(count).sum(),
         8 => table.iter().take(count).map(|&x| u64::from(x)).sum(),
-        16 => table.chunks_exact(2).take(count).map(|s| u64::from(be16(s, 0).unwrap_or(0))).sum(),
+        16 => table.as_chunks::<2>().0.iter().take(count).map(|s| u64::from(u16::from_be_bytes(*s))).sum(),
         _ => return None,
     })
 }
