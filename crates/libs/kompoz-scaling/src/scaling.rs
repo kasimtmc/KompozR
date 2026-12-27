@@ -60,7 +60,8 @@ pub struct SmoothScalingInfo(Rc<Inner>);
 
 struct Inner {
     policy: MutableState<SmoothScalingPolicy>,
-    window: WindowSizeDp,
+    /// The window's size in dp, as last composed (its density followed).
+    window: RefCell<WindowSizeDp>,
     /// The last pointer's type seen under it (none before any).
     pointer: MutableState<Option<PointerType>>,
     lookahead: RefCell<Option<Rc<dyn LookaheadScope>>>,
@@ -107,7 +108,7 @@ impl SmoothScalingInfo {
     fn new(policy: SmoothScalingPolicy, window: WindowSizeDp) -> SmoothScalingInfo {
         SmoothScalingInfo(Rc::new(Inner {
             policy: mutable_state_of(policy),
-            window,
+            window: RefCell::new(window),
             pointer: mutable_state_of(None),
             lookahead: RefCell::new(None),
             container: Cell::new(IntSize::Zero),
@@ -131,12 +132,12 @@ impl SmoothScalingInfo {
 
     /// The window's width, dp (what its fluid values follow).
     pub fn width(&self) -> f32 {
-        self.0.window.width()
+        self.0.window.borrow().width()
     }
 
     /// The window's height, dp.
     pub fn height(&self) -> f32 {
-        self.0.window.height()
+        self.0.window.borrow().height()
     }
 
     /// The input its targets are sized for: the policy's, or (`Auto`) the last pointer's under it — a finger's
@@ -237,6 +238,10 @@ pub fn SmoothScaling(
                 info.0.policy.set(policy);
             }
         });
+    }
+    // (the density followed: the window moved to a screen of another scale; what reads its size in dp is keyed by it)
+    if *info.0.window.borrow() != window {
+        *info.0.window.borrow_mut() = window;
     }
     let owner = remember(|| NEXT_OWNER.fetch_add(1, Ordering::Relaxed));
     {

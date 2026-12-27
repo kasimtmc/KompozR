@@ -24,6 +24,7 @@ tests!(
     fluid_values_follow_the_window_between_their_ends,
     fluid_text_keeps_its_floor_and_the_font_scale_on_top,
     size_classes_go_back_down_only_past_the_margin,
+    the_window_in_dp_follows_the_density,
     a_wrapping_row_wraps_at_every_width,
     a_row_hiding_by_priority_keeps_what_matters,
     a_row_with_a_menu_folds_the_rest_into_it,
@@ -170,6 +171,33 @@ fn size_classes_go_back_down_only_past_the_margin() {
         rule.wait_for_idle();
         assert_eq!(last(&index), want, "at {dp} dp");
     }
+}
+
+/// The window's size in dp follows the density (the window moved to a screen of another scale, a phone's density
+/// told after its first frame): its size class, its fluid values and its info's width — the class worked out anew
+/// (the showcase on a 1080 px phone at 2.625 kept the expanded rail of 1080 dp).
+fn the_window_in_dp_follows_the_density() {
+    let seen: Seen<(i32, Dp, f32)> = Rc::default();
+    let s = seen.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let s = s.clone();
+            SmoothScaling(SmoothScalingDefaults::standard(), Modifier, move || {
+                let class = current_smooth_window_size_class().min_width_dp();
+                let width = LocalSmoothScaling.current().map_or(0.0, |i| i.width());
+                s.borrow_mut().push((class, fluid(Dp(8.0), Dp(24.0)), width));
+            });
+        }),
+        IntSize::new(1080, 2400),
+    );
+    assert_eq!(last(&seen), (840, Dp(18.75), 1080.0));
+    rule.host().set_density(Density::new(2.625, 1.0));
+    rule.wait_for_idle();
+    // (411 dp: compact; the fluid value 8 + 16 × 51 / 1080, to a quarter dp)
+    assert_eq!(last(&seen), (0, Dp(8.75), 1080.0 / 2.625));
+    rule.host().set_density(Density::new(1.0, 1.0));
+    rule.wait_for_idle();
+    assert_eq!(last(&seen), (840, Dp(18.75), 1080.0));
 }
 
 /// An AdaptiveRow of items 100×40 dp tagged "i0"…, as `overflow` says, `priorities` theirs.

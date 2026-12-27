@@ -30,6 +30,11 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   switches, clickable rows, nested and sideways scrollers) shown first or after another, the width still needed
   across a scroller, the least size going back down after the window grew to it, and the same least size from a
   rail's form as from the bar's with a taller box beside the navigation suite.
+- Under a `SmoothScaling` the window's size in dp follows a change of density (the window moved to a screen of
+  another scale, a phone's density told after its first frame): `currentSmoothWindowSizeClass()`,
+  `smoothNavigationSuiteType()`, `fluid` values and `SmoothScalingInfo.width()` kept the density they were first
+  composed with — the showcase on a 1080 px phone at 2.625 kept the expanded rail of a 1080 dp window, which the
+  least size following the content (above) made it overflow. Test: `the_window_in_dp_follows_the_density`.
 
 ### Tests made deterministic, runnable here, and covering more (stage 20)
 

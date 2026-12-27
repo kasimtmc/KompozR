@@ -82,7 +82,8 @@ pub fn remember_breakpoint_index(value: Dp, breakpoints: Vec<Dp>, #[default(Dp(2
 pub fn current_smooth_window_size_class() -> WindowSizeClass {
     let hysteresis = LocalSmoothScaling.current().map_or(24.0, |i| i.policy().hysteresis.0);
     let size = window_size_dp();
-    let class = remember_keyed(hysteresis.to_bits(), move || {
+    // (made anew as the density changes — the window moved to a screen of another scale: its size in dp with it)
+    let class = remember_keyed((hysteresis.to_bits(), size.clone()), move || {
         let widths = [
             WindowSizeClass::WIDTH_DP_MEDIUM_LOWER_BOUND,
             WindowSizeClass::WIDTH_DP_EXPANDED_LOWER_BOUND,
