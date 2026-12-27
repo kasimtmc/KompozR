@@ -120,6 +120,16 @@ fn run(config: &AppConfig, content: AppContent) -> Option<ExitCode> {
     Some(ExitCode::SUCCESS)
 }
 
+/// (stage 20) A place in ICCCM's WM_SIZE_HINTS (`hints`: flags, x, y, ...): the flags USPosition | PPosition (the
+/// place the app's own, as AWT asks for a window not placed by the platform and GTK's `gtk_window_move` — a window
+/// manager keeps such a place rather than its own placing, KWin and Mutter included), and `at`, the X window's outer
+/// place.
+fn position_hint(hints: &mut [c_long; 18], at: (i32, i32)) {
+    hints[0] |= 1 | 4;
+    hints[1] = at.0 as c_long;
+    hints[2] = at.1 as c_long;
+}
+
 /// (stage 19) EWMH's `_NET_WM_MOVERESIZE` direction resizing from `edge` (`_NET_WM_MOVERESIZE_SIZE_TOPLEFT` 0 …
 /// `_LEFT` 7, clockwise).
 fn moveresize_direction(edge: crate::app::ResizeEdge) -> c_long {
@@ -914,6 +924,9 @@ struct XWindowData {
     size: SharedSize,
     /// Where it is on the screen.
     position: (i32, i32),
+    /// (stage 20) The place the app asked for (its X window's, the room for a shadow outside it), told the window
+    /// manager in WM_NORMAL_HINTS as the user's own (`position_hint`); none: the window manager places it.
+    asked_position: Option<(i32, i32)>,
     refresh_rate: f32,
     /// As `_NET_WM_STATE` last said: maximized, full screen, hidden (minimized).
     placement: WindowPlacement,
@@ -986,6 +999,7 @@ impl XWindowData {
             title: "KompozR".into(),
             size: SharedSize::new((1, 1)),
             position: (0, 0),
+            asked_position: None,
             refresh_rate: 60.0,
             placement: WindowPlacement::Floating,
             minimized: false,
@@ -1793,12 +1807,9 @@ impl X11Platform {
         let IntOffset { x, y } = crate::app::popup_position(at, monitor, work, IntSize::new(width, height));
         d.move_window(self.window(), x, y);
         self.win.position = (x, y);
-        // (flags USPosition | PPosition, x, y; the size bounds as they are)
-        let mut hints = [0 as c_long; 18];
-        hints[0] = 1 | 4;
-        hints[1] = x as c_long;
-        hints[2] = y as c_long;
-        d.set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
+        // (the place in WM_NORMAL_HINTS, the size bounds as they are)
+        self.win.asked_position = Some((x, y));
+        self.size_hints(self.win.resizable);
     }
 
     #[cfg(feature = "picture-in-picture")]
@@ -1863,12 +1874,12 @@ impl X11Platform {
             // (on every desktop: EWMH's desktop 0xFFFFFFFF, what KWin follows; the sticky state is others')
             self.ask_desktop(0xFFFF_FFFF);
         }
-        // (flags USPosition | PMinSize | PAspect; x, y; the least size; the aspect ratio as least and most)
+        // (flags PMinSize | PAspect, and USPosition | PPosition with x, y where it is placed; the least size; the
+        // aspect ratio as least and most)
         let mut hints = [0 as c_long; 18];
-        hints[0] = 1 | 16;
-        if let Some((x, y)) = pip.position {
-            hints[1] = x as c_long;
-            hints[2] = y as c_long;
+        hints[0] = 16;
+        if let Some(at) = pip.position {
+            position_hint(&mut hints, at);
         }
         hints[5] = 96;
         hints[6] = 96;
@@ -1957,7 +1968,7 @@ impl X11Platform {
     }
 
     /// The window's size bounds (ICCCM's WM_NORMAL_HINTS): its size now, or (resizable) the least size its content
-    /// needs where it told one (stage 19), else none.
+    /// needs where it told one (stage 19), else none; (stage 20) and the place the app asked for, if it did.
     fn size_hints(&self, resizable: bool) {
         let (w, h) = self.win.size.get();
         // (the window's own least size with the room for its shadow around it)
@@ -1974,6 +1985,9 @@ impl X11Platform {
             hints[0] = 16; // (PMinSize)
             hints[5] = (mw + ml + mr) as c_long;
             hints[6] = (mh + mt + mb) as c_long;
+        }
+        if let Some(at) = self.win.asked_position {
+            position_hint(&mut hints, at);
         }
         self.display().set_property_32(self.window(), ffi::XA_WM_NORMAL_HINTS, ffi::XA_WM_SIZE_HINTS, &hints);
         self.display().flush();
@@ -2094,7 +2108,20 @@ impl Platform for X11Platform {
             d.set_property_32(window, a._NET_WM_STATE, ffi::XA_ATOM, &states);
         }
         self.win.resizable = app.resizable;
-        if !app.resizable || self.win.min_size.is_some() {
+        // (stage 20) The place the app asked for (Compose's `WindowPosition(x, y)`; not a tray panel's, placed at its
+        // anchor below): the window's own, as `set_position` and `window_position` have it — a floating window's room
+        // for its shadow outside it, the X window that much up and to the left —, there and in its size hints as the
+        // user's own before it maps, so that the window manager keeps it (`WindowPosition.PlatformDefault`: none,
+        // the window manager places it).
+        self.win.asked_position = None;
+        if let Some((x, y)) = app.position.filter(|_| app.popup.and_then(|p| p.anchor).is_none()) {
+            let [l, t, ..] = self.shadow_margin();
+            let (x, y) = ((x.0 as f64 * scale).round() as i32 - l, (y.0 as f64 * scale).round() as i32 - t);
+            d.move_window(window, x, y);
+            self.win.position = (x, y);
+            self.win.asked_position = Some((x, y));
+        }
+        if !app.resizable || self.win.min_size.is_some() || self.win.asked_position.is_some() {
             self.size_hints(app.resizable);
         }
         // (stage 20) The room for its shadow told the window manager and the X server, as it maps.
@@ -2124,13 +2151,6 @@ impl Platform for X11Platform {
         self.shared.show_cursor(window);
         if let Some(anchor) = app.popup.and_then(|p| p.anchor) {
             self.place_popup(anchor);
-        } else if let Some((x, y)) = app.position {
-            // (stage 20: the position is the window's own, as `set_position` and `window_position` have it — a
-            // floating window's room for its shadow outside it, the X window that much up and to the left)
-            let [l, t, ..] = self.shadow_margin();
-            let (x, y) = ((x.0 as f64 * scale).round() as i32 - l, (y.0 as f64 * scale).round() as i32 - t);
-            d.move_window(window, x, y);
-            self.win.position = (x, y);
         }
         d.map_window(window);
         if app.minimized {
@@ -2363,10 +2383,17 @@ impl Platform for X11Platform {
         }
     }
 
+    /// Moved (the window manager follows a mapped window's configure request), and (stage 20) the place kept in its
+    /// size hints as the user's own (not picture-in-picture's, whose hints are its own until it is back), so that it
+    /// is kept when it is mapped again.
     fn set_position(&mut self, x: i32, y: i32) {
         if self.window() != NONE {
             let [l, t, ..] = self.shadow_margin();
             self.display().move_window(self.window(), x - l, y - t);
+            if !self.win.in_pip() {
+                self.win.asked_position = Some((x - l, y - t));
+                self.size_hints(self.win.resizable);
+            }
             self.display().flush();
         }
     }

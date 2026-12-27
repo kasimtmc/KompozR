@@ -40,7 +40,8 @@ const CHILD: &str = "KOMPOZ_X11_WINDOWS_CHILD";
 
 /// (stage 20) An undecorated transparent window, "Gölgeli X11" (160 by 120 dp, blue) at 300, 200 dp (its own
 /// position: the room for its shadow outside it), its corners rounded by 14 dp, a shadow of KompozR's 12 dp round
-/// it; its state's position (what the platform tells back of where it is) logged.
+/// it; its state's position (what the platform tells back of where it is) logged. A click on it moves it to 340, 240
+/// dp (the mapped window moved).
 #[kompozable]
 fn Shaped() {
     Box(modifier = Modifier.fill_max_size().background(Color::White));
@@ -49,6 +50,7 @@ fn Shaped() {
         size = DpSize(160.dp(), 120.dp()),
     );
     let told = state.clone();
+    let mover = state.clone();
     Window(
         on_close_request = || {},
         title = "Gölgeli X11".to_string(),
@@ -60,7 +62,12 @@ fn Shaped() {
         content = move |_: &FrameWindowScope| {
             let line = format!("kompoz-test: position {:?}", told.position());
             SideEffect(move || eprintln!("{line}"));
-            Box(modifier = Modifier.fill_max_size().background(Color::Blue));
+            let mover = mover.clone();
+            let moving = move || {
+                eprintln!("kompoz-test: moving");
+                mover.set_position(WindowPosition::Absolute { x: 340.dp(), y: 240.dp() });
+            };
+            Box(modifier = Modifier.fill_max_size().background(Color::Blue).clickable(on_click = moving));
         },
     );
 }
@@ -644,7 +651,10 @@ fn shaped_on_x11() {
     let dir: PathBuf = std::env::temp_dir().join(format!("kompoz-x11-shaped-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let script = format!("wait 40;@Gölgeli X11: shot {}/shaped.png;sleep 3000;quit", dir.display());
+    let script = format!(
+        "wait 40;@Gölgeli X11: shot {}/shaped.png;sleep 1500;@Gölgeli X11: click 80 60;wait 40;sleep 1500;quit",
+        dir.display()
+    );
     let mut child = Command::new(std::env::current_exe().unwrap())
         .env(CHILD, "shaped")
         .env("KOMPOZ_ATSPI", "0")
@@ -671,8 +681,7 @@ fn shaped_on_x11() {
         Some(format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr)))
     };
     let managed = xprop(&["-root", "_NET_SUPPORTING_WM_CHECK"]).filter(|w| w.contains("window id #"));
-    let placed_by_wm = managed.is_some();
-    let extents = managed.map(|_| {
+    let props = managed.map(|_| {
         let clients = xprop(&["-root", "_NET_CLIENT_LIST"]).unwrap_or_default();
         let id = clients
             .split(['#', ','])
@@ -681,7 +690,7 @@ fn shaped_on_x11() {
             .find(|id| xprop(&["-id", id, "_NET_WM_NAME"]).is_some_and(|n| n.contains("\"Gölgeli X11\"")))
             .unwrap_or_else(|| panic!("the app's window among {clients:?}"))
             .to_string();
-        xprop(&["-id", &id, "_GTK_FRAME_EXTENTS"]).unwrap_or_default()
+        xprop(&["-id", &id, "_GTK_FRAME_EXTENTS", "WM_NORMAL_HINTS"]).unwrap_or_default()
     });
     let status = child.wait().expect("the app's status");
     let mut log = String::new();
@@ -707,20 +716,28 @@ fn shaped_on_x11() {
     assert!(side >= 20, "its shadow beside it: {side}");
     assert!(corner * 2 < side, "a rectangular shadow's corner off the rounded one: {corner} by {side}");
     assert_ne!(pixel(&shaped, 13, 13)[2], 255, "nothing of the window outside its rounded corner");
-    match extents {
-        Some(e) => assert!(e.contains("= 12, 12, 12, 12"), "the room told the window manager: {e:?}"),
-        None => println!("  (no window manager, or no xprop: _GTK_FRAME_EXTENTS not checked)"),
+    // (stage 20) The room told the window manager, and the place the app asked for as the user's own (ICCCM's
+    // USPosition | PPosition, as AWT asks for it): the X window's, 12 px up and to the left of the window's own.
+    match props {
+        Some(p) => {
+            assert!(p.contains("= 12, 12, 12, 12"), "the room told the window manager: {p:?}");
+            assert!(p.contains("user specified location: 288, 188"), "the place the user's own: {p:?}");
+            assert!(p.contains("program specified location: 288, 188"), "and the program's: {p:?}");
+        }
+        None => println!("  (no window manager, or no xprop: _GTK_FRAME_EXTENTS and WM_NORMAL_HINTS not checked)"),
     }
     // (stage 20) Where it was put: its own position, the X window 12 px up and to the left of it for the room (as
-    // `set_position` and `window_position` have it); its state told back the same. (A window manager places it as
-    // it likes — KWin centers it —: checked where none is, CI's bare Xvfb.)
-    let position = log.lines().rfind(|l| l.contains("kompoz-test: position")).unwrap_or_default();
-    if placed_by_wm {
-        println!("  (a window manager placed it: its position unchecked; {position})");
-    } else {
-        let asked = format!("{:?}", WindowPosition::Absolute { x: 300.dp(), y: 200.dp() });
-        assert!(position.ends_with(&asked), "its position its own, the room outside it: {position:?}\n{log}");
-    }
+    // `set_position` and `window_position` have it); its state told back the same — with no window manager (CI's
+    // bare Xvfb) and with one keeping the place asked for as the user's (KWin).
+    // Then moved (a click: its state's position set) to 340, 240 dp, the window manager following.
+    let (before, after) = log.split_once("kompoz-test: moving").unwrap_or_else(|| panic!("the click moved it:\n{log}"));
+    let last = |part: &str| part.lines().rfind(|l| l.contains("kompoz-test: position")).unwrap_or_default().to_string();
+    let asked = format!("{:?}", WindowPosition::Absolute { x: 300.dp(), y: 200.dp() });
+    let position = last(before);
+    assert!(position.ends_with(&asked), "its position its own, the room outside it: {position:?}\n{log}");
+    let moved = format!("{:?}", WindowPosition::Absolute { x: 340.dp(), y: 240.dp() });
+    let position = last(after);
+    assert!(position.ends_with(&moved), "moved there: {position:?}\n{log}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
