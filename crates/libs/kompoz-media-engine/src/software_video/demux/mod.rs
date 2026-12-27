@@ -6,6 +6,12 @@
 //! ([`VideoDemuxer::open_sound`]: a second reader of the same file, as Android's players read a file's sound and
 //! picture through two extractors).
 //!
+//! (stage 20) A progressive source ([`ByteSource::is_progressive`]: a live stream read as it arrives, of no known
+//! length) is read when it is a fragmented MP4 whose `moov` comes first (CMAF's): its fragments one after another
+//! as they come, nothing sought (a seek finds nothing), its duration what its header says (none for a live stream's).
+//! Other containers aren't read from such a source (their readers look at a file's end, which such a stream has
+//! not).
+//!
 //! Files may be damaged or hostile: nothing here panics, every read is bounded, a size a file says is checked
 //! before anything is allocated for it, and a reader that finds nothing it can read ends.
 
@@ -174,12 +180,21 @@ trait Reader: Send {
 pub(crate) struct Source {
     inner: Box<dyn ByteSource + Send>,
     len: u64,
+    /// (stage 20) Read as it arrives ([`ByteSource::is_progressive`]): `len` unknown, read forward only.
+    progressive: bool,
 }
 
 impl Source {
     fn new(inner: Box<dyn ByteSource + Send>) -> Source {
         let len = inner.len();
-        Source { inner, len }
+        let progressive = inner.is_progressive();
+        Source { inner, len, progressive }
+    }
+
+    /// (stage 20) Whether `n` bytes at `at` can be read without waiting (always but for a progressive source's not
+    /// yet come): a reader of such a source gives [`SourceNext::Pending`] until they have.
+    fn has_arrived(&mut self, at: u64, n: u64) -> bool {
+        !self.progressive || self.inner.has_arrived(at, n.min(MAX_FRAME))
     }
 
     /// Up to `n` bytes at `at` (fewer at the end; none past it or for a size beyond [`MAX_FRAME`]).
@@ -222,6 +237,11 @@ impl VideoDemuxer {
     fn open_for(source: Box<dyn ByteSource + Send>, sound: Option<u64>) -> Option<VideoDemuxer> {
         let mut source = Source::new(source);
         let head = source.read(0, 16);
+        let mp4 = head.get(4..8).is_some_and(|k| matches!(k, b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip"));
+        // (stage 20: a stream read as it arrives is read when it is a fragmented MP4's: module docs)
+        if source.progressive && !mp4 {
+            return None;
+        }
         let (reader, info): (Box<dyn Reader>, Demuxed) = if head.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) {
             let (r, i) = matroska::Matroska::open(&mut source, sound)?;
             (Box::new(r), i)
@@ -244,8 +264,7 @@ impl VideoDemuxer {
                     (Box::new(r), i)
                 }
             }
-        } else if head.get(4..8).is_some_and(|k| matches!(k, b"ftyp" | b"moov" | b"mdat" | b"free" | b"wide" | b"skip"))
-        {
+        } else if mp4 {
             let (r, i) = mp4::Mp4::open(&mut source, sound)?;
             (Box::new(r), i)
         } else if head.starts_with(b"fLaC") {
@@ -279,6 +298,11 @@ impl VideoDemuxer {
 
     pub fn info(&self) -> &Demuxed {
         &self.info
+    }
+
+    /// (stage 20) Whether it reads a stream as it arrives ([`ByteSource::is_progressive`]): forward only, no seeking.
+    pub fn is_progressive(&self) -> bool {
+        self.source.progressive
     }
 }
 

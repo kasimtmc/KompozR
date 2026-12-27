@@ -48,3 +48,20 @@ pub fn request(
     });
     ffi::request(url, headers, range.as_deref(), limit, 60, crate::http::stopping)
 }
+
+/// (stage 20) A GET of `url` with `headers` and no range, its body read as it arrives (a live stream's, of no known
+/// length), as the media modules make it (kompoz-media-engine's `MediaHttp::stream`): redirects followed, no time
+/// limit on the whole but none of 20 seconds without a byte, `on_head` told the status and headers (names lowercase)
+/// before the body (false: not wanted), `on_data` each part of it (false: no more), given up when `cancelled` (asked
+/// about once a second) or the app quitting says so. Ok once the body ended or a callback stopped it; why not if the
+/// transfer failed.
+pub fn stream(
+    url: &str,
+    headers: &[(String, String)],
+    on_head: &mut dyn FnMut(i64, &[(String, String)]) -> bool,
+    on_data: &mut dyn FnMut(&[u8]) -> bool,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), String> {
+    load()?;
+    ffi::stream(url, headers, 20, on_head, on_data, &|| cancelled() || crate::http::stopping())
+}

@@ -51,6 +51,11 @@ pub struct MediaInfo {
     pub frame_rate: Option<f32>,
     pub audio_channels: Option<i32>,
     pub audio_sample_rate: Option<i32>,
+    /// (stage 20) Whether a seek can go anywhere in it (Media3's `isCurrentMediaItemSeekable`): false for a stream
+    /// read as it arrives (a live stream served as one progressive file, of no known length and no byte ranges:
+    /// Media3's unseekable `SeekMap`), which the state then doesn't seek in; a live stream's window is
+    /// [`PlaybackSession::seekable_ms`]'s.
+    pub seekable: bool,
 }
 
 impl MediaInfo {
@@ -68,6 +73,7 @@ impl MediaInfo {
             frame_rate: None,
             audio_channels: None,
             audio_sample_rate: None,
+            seekable: true,
         }
     }
 }

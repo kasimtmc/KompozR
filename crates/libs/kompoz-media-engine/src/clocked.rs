@@ -273,6 +273,7 @@ impl ClockedSession {
             frame_rate: probe.video.as_ref().and_then(|v| v.frame_rate),
             audio_channels: audio.and_then(|a| a.channels),
             audio_sample_rate: audio.and_then(|a| a.sample_rate),
+            seekable: true,
         };
         // The tracks before ready, as ExoPlayer's onTracksChanged before STATE_READY.
         if tracks.is_empty() {

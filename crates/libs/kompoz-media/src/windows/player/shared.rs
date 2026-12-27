@@ -224,6 +224,9 @@ impl Shared {
             frame_rate: (fps > 0.0).then_some(fps),
             audio_channels: (channels > 0).then_some(channels),
             audio_sample_rate: (rate > 0).then_some(rate),
+            // (the system's engine seeks where the media lets it; one it reads as it arrives has no duration, which the
+            // state doesn't seek in)
+            seekable: true,
         };
         media_log(|| format!("ready {}: {info:?} turn {turn}", self.uri));
         {

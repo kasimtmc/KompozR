@@ -1,7 +1,8 @@
 //! The HTTP client the media modules fetch with where the platform's engine doesn't fetch itself: manifests and
 //! segments for offline downloads, the bridge's segments, an adaptive stream's manifest read for its variants. The
 //! platform's own (libcurl on Linux, WinHTTP on Windows, `NSURLSession` on macOS), set as it starts; request headers
-//! and a byte range on each request, the whole body of each answer (large files are fetched by ranges).
+//! and a byte range on each request, the whole body of each answer (large files are fetched by ranges); (stage 20) and
+//! a body read as it arrives ([`MediaHttp::stream`]: a live stream's, of no known length, on one connection).
 
 use std::sync::{Arc, RwLock};
 
@@ -24,6 +25,52 @@ impl HttpResponse {
     pub fn ok(&self) -> bool {
         (200..300).contains(&self.status)
     }
+}
+
+/// (stage 20) What a server answered before its body ([`MediaHttp::stream`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct HttpHead {
+    /// The final answer's status (redirects followed).
+    pub status: u16,
+    /// The body's length when the server told it (`Content-Length`; none for a body sent in chunks or until the
+    /// connection closes: a live stream's).
+    pub total_length: Option<u64>,
+    /// What its `Accept-Ranges` says: `bytes` (true), `none` (false), or nothing (none).
+    pub accepts_ranges: Option<bool>,
+    pub content_type: Option<String>,
+    /// The URL answered after redirects, when the client tells it.
+    pub final_url: Option<String>,
+}
+
+impl HttpHead {
+    /// A 2xx status.
+    pub fn ok(&self) -> bool {
+        (200..300).contains(&self.status)
+    }
+
+    /// The head of a response with these headers (names in any case): its length from `Content-Length` (none with
+    /// `Transfer-Encoding: chunked`), `Accept-Ranges`, `Content-Type`.
+    pub fn of_headers(status: u16, headers: &[(String, String)], final_url: Option<String>) -> HttpHead {
+        let get = |name: &str| headers.iter().rev().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.trim());
+        let chunked = get("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
+        HttpHead {
+            status,
+            total_length: get("content-length").filter(|_| !chunked).and_then(|v| v.parse().ok()),
+            accepts_ranges: get("accept-ranges").map(|v| v.eq_ignore_ascii_case("bytes")),
+            content_type: get("content-type").map(str::to_string),
+            final_url,
+        }
+    }
+}
+
+/// (stage 20) What takes a body read as it arrives ([`MediaHttp::stream`]).
+pub trait HttpBodySink {
+    /// The answer's head, before its body; false: the body isn't wanted (the request is closed).
+    fn head(&mut self, head: &HttpHead) -> bool;
+    /// The body's next bytes; false: no more is wanted (the request is closed).
+    fn data(&mut self, bytes: &[u8]) -> bool;
+    /// Whether to give up (asked as the transfer waits, about once a second while nothing comes).
+    fn cancelled(&self) -> bool;
 }
 
 /// A platform's HTTP client.
@@ -51,6 +98,27 @@ pub trait MediaHttp: Send + Sync {
         let mut r = self.get(url, headers, Some((first, Some(first.saturating_add(length.max(1)) - 1))))?;
         r.body.truncate(usize::try_from(length).unwrap_or(usize::MAX));
         Ok(r)
+    }
+
+    /// (stage 20) GETs `url` with `headers` and no range (Media3's `DefaultHttpDataSource` asks for none from the
+    /// start), following redirects, `sink` given the answer's head and then its body as it arrives, for as long as
+    /// the server sends it and `sink` wants it (no time limit on the whole: a live stream's lasts as long as it
+    /// plays; a connection that stalls fails as a read times out). Ok once the body ended or `sink` closed it; an
+    /// error when there was no answer or the connection failed. Called off the UI thread, it returns when it is
+    /// over. A client that reads no body as it arrives hands over the whole of it at once ([`get`](Self::get)'s).
+    fn stream(&self, url: &str, headers: &[(String, String)], sink: &mut dyn HttpBodySink) -> Result<(), String> {
+        let r = self.get(url, headers, None)?;
+        let head = HttpHead {
+            status: r.status,
+            total_length: Some(r.body.len() as u64),
+            accepts_ranges: None,
+            content_type: r.content_type,
+            final_url: r.final_url,
+        };
+        if sink.head(&head) && !r.body.is_empty() {
+            sink.data(&r.body);
+        }
+        Ok(())
     }
 }
 

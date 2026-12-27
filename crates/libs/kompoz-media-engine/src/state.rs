@@ -172,6 +172,8 @@ struct Inner {
     equalizer: MutableState<Vec<EqualizerBand>>,
     seek_mode: MutableState<SeekMode>,
     is_live: MutableState<bool>,
+    /// (stage 20) Whether the media can be sought in (the engine's [`MediaInfo::seekable`]).
+    seekable: MutableState<bool>,
     seekable_start_ms: MutableState<i64>,
     seekable_end_ms: MutableState<i64>,
 
@@ -316,6 +318,7 @@ impl MediaPlaybackState {
             equalizer: mutable_state_of(Vec::new()),
             seek_mode: mutable_state_of(SeekMode::EXACT),
             is_live: mutable_state_of(false),
+            seekable: mutable_state_of(false),
             seekable_start_ms: mutable_state_of(0),
             seekable_end_ms: mutable_state_of(0),
             on_playback_ended: RefCell::new(None),
@@ -649,6 +652,12 @@ impl MediaPlaybackState {
     pub fn is_live(&self) -> bool {
         self.0.is_live.get()
     }
+    /// (stage 20) Whether the media can be sought in (Media3's `isCurrentMediaItemSeekable`): false until it is open,
+    /// and for a stream read as it arrives (a live stream served as one progressive file: no length, no byte ranges),
+    /// which [`seek_to`](Self::seek_to) and [`seek_to_millis`](Self::seek_to_millis) leave where it is.
+    pub fn is_seekable(&self) -> bool {
+        self.0.seekable.get()
+    }
     /// Start of a live stream's seekable window (its DVR window), in ms; 0 otherwise.
     pub fn seekable_start_ms(&self) -> i64 {
         self.0.seekable_start_ms.get()
@@ -920,6 +929,10 @@ impl MediaPlaybackState {
         if i.disposed.get() || !i.has_media.peek() {
             return;
         }
+        // (stage 20: an unseekable media isn't sought in: Media3's isCurrentMediaItemSeekable false)
+        if !i.seekable.peek() {
+            return;
+        }
         let v = value.clamp(0.0, SLIDER_MAX);
         if i.engine_duration_ms.get() <= 0 {
             // A live stream seeks within its window (the slider spans it); without one, not at all.
@@ -943,6 +956,9 @@ impl MediaPlaybackState {
     pub fn seek_to_millis(&self, position_ms: i64) {
         let i = &self.0;
         if i.disposed.get() || !i.has_media.peek() {
+            return;
+        }
+        if !i.seekable.peek() {
             return;
         }
         if i.engine_duration_ms.get() <= 0 {
@@ -1141,6 +1157,7 @@ impl Inner {
         self.tracks.set(Vec::new());
         self.cues.set(Vec::new());
         self.is_live.set(false);
+        self.seekable.set(false);
         self.seekable_start_ms.set(0);
         self.seekable_end_ms.set(0);
         self.metadata.clear();
@@ -1545,6 +1562,7 @@ impl Inner {
     fn apply_info(&self, info: &MediaInfo) {
         let duration = info.duration_ms.max(0);
         self.engine_duration_ms.set(duration);
+        self.seekable.set(info.seekable);
         self.duration.set(duration as f64 / MILLIS);
         let m = &self.metadata;
         m.set_title(info.title.clone());

@@ -21,6 +21,29 @@ pub trait ByteSource {
     fn is_empty(&self) -> bool {
         self.len() == 0
     }
+    /// (stage 20) Whether it is a stream read as it arrives (an HTTP response of no known length — a live stream —
+    /// read forward on its one connection): [`len`](Self::len) is `u64::MAX`, a read waits for its bytes (fewer only
+    /// where the stream ended), bytes far behind the furthest read are gone (read as none), and it can't be opened
+    /// again: a second reader of it is [`another_reader`](Self::another_reader)'s. What reads it goes forward and
+    /// doesn't seek.
+    fn is_progressive(&self) -> bool {
+        false
+    }
+    /// (stage 20) Another reader of the same bytes, for a source that can't be opened again (a progressive stream's:
+    /// the same connection read); none for the others.
+    fn another_reader(&self) -> Option<Box<dyn ByteSource + Send>> {
+        None
+    }
+    /// (stage 20) Whether a read of `len` bytes at `at` would get them without waiting (a progressive stream's that
+    /// came, or where it ended); a reader that mustn't wait (a player's thread, which shows frames between reads)
+    /// reads once they have. Always for the others.
+    fn has_arrived(&mut self, at: u64, len: u64) -> bool {
+        let _ = (at, len);
+        true
+    }
+    /// (stage 20) Gives up the source for every reader of it (a progressive stream's: reads waiting for its bytes
+    /// end at once, its connection closes); nothing for the others.
+    fn close(&self) {}
 }
 
 impl ByteSource for std::fs::File {

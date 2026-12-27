@@ -685,6 +685,9 @@ impl Shared {
             frame_rate: fps,
             audio_channels: channels,
             audio_sample_rate: rate,
+            // (the system's engine seeks where the media lets it; one it reads as it arrives has no duration, which the
+            // state doesn't seek in)
+            seekable: true,
         };
         // The tracks first, as ExoPlayer's onTracksChanged comes before STATE_READY: a player ready knows them (the
         // UI thread could take the two apart, ready with no tracks yet); queued together, nothing comes between.

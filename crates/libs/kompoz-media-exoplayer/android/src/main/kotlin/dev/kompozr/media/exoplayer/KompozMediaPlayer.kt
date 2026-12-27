@@ -529,7 +529,7 @@ internal class KompozMediaPlayer private constructor(
 
     /**
      * What the media is (the engine contract's MediaInfo): `[duration, width, height, hasVideo, hasAudio, bitrate,
-     * channels, sampleRate, frameRate × 1000]`, -1 for what isn't known; the title and the MIME type apart.
+     * channels, sampleRate, frameRate × 1000, seekable]`, -1 for what isn't known; the title and the MIME type apart.
      */
     private fun info(): LongArray {
         var width = 0
@@ -590,6 +590,8 @@ internal class KompozMediaPlayer private constructor(
             channels,
             sampleRate,
             if (rate > 0) (rate * FRAME_RATE_SCALE).toLong() else -1L,
+            // (stage 20: an unseekable media — a progressive live stream's — is sought in no further)
+            if (player.isCurrentMediaItemSeekable) 1L else 0L,
         )
     }
 

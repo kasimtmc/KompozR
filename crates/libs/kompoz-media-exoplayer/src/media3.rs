@@ -144,7 +144,8 @@ pub fn downloads(bytes: &[u8]) -> Vec<MediaDownload> {
 }
 
 /// The media's description: `[duration, width, height, hasVideo, hasAudio, bitrate, channels, sampleRate,
-/// frameRate × 1000]` (-1: unknown), its title and MIME type apart (none: unknown).
+/// frameRate × 1000, seekable]` (-1: unknown; a seekable media where it isn't said), its title and MIME type apart
+/// (none: unknown).
 pub fn media_info(numbers: &[i64], title: Option<String>, mime_type: Option<String>) -> MediaInfo {
     let n = |i: usize| numbers.get(i).copied().unwrap_or(-1);
     let known = |v: i64| (v > 0).then_some(v);
@@ -160,6 +161,8 @@ pub fn media_info(numbers: &[i64], title: Option<String>, mime_type: Option<Stri
         frame_rate: known(n(8)).map(|r| r as f32 / 1000.0),
         audio_channels: known(n(6)).map(|c| c as i32),
         audio_sample_rate: known(n(7)).map(|r| r as i32),
+        // (stage 20: Media3's isCurrentMediaItemSeekable)
+        seekable: n(9) != 0,
     }
 }
 
@@ -357,6 +360,10 @@ mod tests {
         assert_eq!((info.audio_channels, info.audio_sample_rate), (Some(2), Some(48000)));
         let live = media_info(&[0, 0, 0, 0, 1], None, None);
         assert_eq!((live.duration_ms, live.has_video, live.frame_rate), (0, false, None));
+        // (stage 20: Media3's isCurrentMediaItemSeekable, the tenth number; seekable where it isn't said)
+        assert!(info.seekable && live.seekable);
+        let progressive = media_info(&[0, 0, 0, 0, 1, -1, 2, 48000, -1, 0], None, None);
+        assert!(!progressive.seekable);
     }
 
     #[test]
