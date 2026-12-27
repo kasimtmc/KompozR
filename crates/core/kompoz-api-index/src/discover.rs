@@ -937,6 +937,7 @@ struct Built {
 impl Built {
     /// What rustc's command line `args` names (the macros run in its process).
     fn of(args: &[String]) -> Built {
+        let args = &expand_argfiles(args);
         let dirs = build_dirs(args);
         let mut built = Built { by_cargo: !dirs.is_empty(), ..Built::default() };
         let mut known: Vec<(PathBuf, Option<(String, Option<Version>)>)> = Vec::new();
@@ -979,6 +980,19 @@ impl Built {
         built.crates.sort();
         built
     }
+}
+
+/// rustc's command line with its argument files read (`@<file>`, one argument a line: cargo passes a long command
+/// line so, as Windows limits its length).
+fn expand_argfiles(args: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for a in args {
+        match a.strip_prefix('@').and_then(|file| fs::read_to_string(file).ok()) {
+            Some(text) => out.extend(text.lines().map(String::from)),
+            None => out.push(a.clone()),
+        }
+    }
+    out
 }
 
 /// The crates rustc's command line `args` gives it by `--extern <name>=<file>`: (name, file).
@@ -2297,6 +2311,13 @@ mod tests {
                 .iter()
                 .map(|s| s.to_string())
                 .collect();
+        let d = tree("argfile");
+        let file = d.join("args");
+        fs::write(&file, "-L\ndependency=/t/deps\n--extern\nx=/t/libx-1.rmeta\n").unwrap();
+        let expanded = expand_argfiles(&["rustc".to_string(), format!("@{}", file.display()), "-L".into()]);
+        assert_eq!(build_dirs(&expanded), [PathBuf::from("/t/deps")]);
+        assert_eq!(externs(&expanded), [("x".to_string(), PathBuf::from("/t/libx-1.rmeta"))]);
+        let _ = fs::remove_dir_all(&d);
         assert_eq!(
             externs(&args),
             [("a".to_string(), PathBuf::from("/t/liba-1.rmeta")), ("b".to_string(), PathBuf::from("/t/b-2.dll"))]

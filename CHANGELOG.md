@@ -5,6 +5,29 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### KompozR as a git dependency builds from a cold start: the macros' index of what a crate depends on (stage 20)
+
+- Fixed: an app depending on KompozR by git (Tını: `cargo build` in an empty `CARGO_TARGET_DIR`) failed to compile
+  KompozR itself — kompoz-foundation's `named_args!` calls ("`MutatePriority` is not a future", "takes 2 arguments
+  but 3 were supplied"), kompoz-animation-graphics' `update_transition(…)` — while an old incremental target built.
+  A crate compiled from cargo's checkout looked for the app's lock file above the target directory or through the
+  build's dep-info files; with the target directory elsewhere and nothing built yet it found none and saw only its
+  own index fragment. Every stage-20 commit since the macros stopped running `cargo metadata` (8ca1519f) had it;
+  0.4.0 didn't. Now a downloaded crate (a git checkout's, a registry's, a vendored one's) resolves its own
+  dependencies, never the app's lock file: by their paths (a checkout's workspace), the crates rustc is given
+  (`--extern`), else the build's crates meeting their requirements; and the macros read the index of what the crate
+  depends on (not every package of its resolve: a method of another package's name already has its builder by its
+  package's `builder` lines). So a crate expands the same wherever and whenever it is compiled: build order, earlier
+  builds, the checkout's place and the cache don't change it.
+- The resolve's cache (the system's temporary directory) is keyed by its lock file's path, written in the entry and
+  compared, and its files are checked by their content (size and hash), not their times; an entry of the old format
+  or one that doesn't read is made anew.
+- `cargo xtask downstream` (in CI's package job): the checkout's files where cargo keeps a git checkout, an app
+  using the umbrella (material3, resources) there checked with an empty target directory outside it and an empty
+  temporary directory. Unit tests: a git checkout's crate resolving its own dependencies cold, warm (another
+  revision's crates built in the same target directory) and without cargo; a registry's crate by `--extern`, by the
+  build's crates (the version requirement, the newest), on disk, a vendored one; the cache by content and key.
+
 ### A music file's sample rate, bits per sample, bitrate and channels from its headers (stage 20)
 
 - kompoz-audio-tags' `AudioTags` gives, beside `durationMs`, the audio's `sampleRate` (Hz), `bitsPerSample`
@@ -820,7 +843,8 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - The macros' fragments are found from the files cargo reads — Cargo.lock, the manifests (members, path and
   workspace dependencies, `[patch]`), cargo's config (`[patch]`, vendored directory sources) and the downloaded
   packages —, running nothing: no `cargo metadata` in the compiler's process. A library compiled as a dependency
-  (a downloaded or vendored package) reads the app's lock file, found from the compiler's output directory.
+  (a downloaded or vendored package) resolves its own dependencies (see "KompozR as a git dependency builds from a
+  cold start").
 - `Icons::Filled::Alarm()` (an extended icon) without the `icons-filled` feature fails with "an extended icon of
   `Icons::Filled` needs the `icons-filled` library (feature `icons-filled` of `kompoz`)", as the Kotlin syntax's
   `Icons.Filled.Alarm` does (`Icons::AutoMirrored::Filled` too): the umbrella has a placeholder of each extended

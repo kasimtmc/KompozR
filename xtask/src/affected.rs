@@ -507,7 +507,9 @@ pub(crate) const JOBS: &[Job] = &[
         ],
     },
     // (the showcase's Linux packages; `kompoz new`'s apps — the umbrella with material3, which the showcase's `full`
-    // has: the showcase stands for them — made by the kompoz tool's test; the tool's pin, xtask/kompoz-tool.toml)
+    // has: the showcase stands for them — made by the kompoz tool's test; the tool's pin, xtask/kompoz-tool.toml;
+    // KompozR as an app's downloaded dependency from a cold start, `cargo xtask downstream`: the umbrella with
+    // material3, which the showcase stands for too)
     Job {
         name: "package",
         covers: &[

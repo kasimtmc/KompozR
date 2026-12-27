@@ -2202,6 +2202,12 @@ jobs:
         env:
           KOMPOZ_NEW_APP_TEST: "1"
         run: cargo xtask tool test -p kompoz-tool --test new_app -- --nocapture
+      # (stage 20) KompozR compiled as an app's downloaded dependency, cold: its files where cargo keeps a git
+      # checkout, an app with the umbrella (material3, resources) checked in an empty target directory outside it
+      # with an empty temporary directory (Tını's build of a git dependency; xtask/src/downstream.rs). Its target
+      # directory is deleted after it, never cached.
+      - name: KompozR as a downloaded dependency, from a cold start
+        run: cargo xtask downstream
       - uses: actions/upload-artifact@v4
         with:
           retention-days: 7

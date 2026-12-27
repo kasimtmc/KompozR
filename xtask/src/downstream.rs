@@ -13,7 +13,7 @@
 //! run as in a build) with an empty target directory outside the app and an empty temporary directory (the index
 //! resolve's cache). Everything is made in `target/xtask-downstream/` and deleted afterwards (kept with `--keep`).
 //!
-//! CI's `downstream` job runs it. Unix only (the cargo home's links).
+//! CI's package job runs it (its Linux runner). Unix only (the cargo home's links).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -87,6 +87,10 @@ fn check(root: &Path, work: &Path, features: &str) -> Result<(), String> {
         .env("TMPDIR", &tmp)
         .env_remove("KOMPOZ_INDEX_PATH")
         .env_remove("RUSTC_WRAPPER")
+        // (an app's dependency's warnings never fail its build: what fails here is an error, as in an app's
+        // build, whatever RUSTFLAGS CI gives its own jobs)
+        .env("RUSTFLAGS", "--cap-lints=warn")
+        .env_remove("CARGO_ENCODED_RUSTFLAGS")
         .status()
         .map_err(|e| format!("cargo: {e}"))?;
     if status.success() {
