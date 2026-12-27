@@ -579,12 +579,28 @@ pub trait PlatformCallbacks {
     fn dismiss_context_menu(&self, id: u64) {
         let _ = id;
     }
-    /// (stage 20, KompozR's own) The color the platform's context menus of `style` draw their items' texts in (what
-    /// an item's icon drawn by the app is drawn in, as the app's own menus draw a leading icon in the item's color):
-    /// none where it doesn't say.
-    fn context_menu_content_color(&self, style: crate::context_menu::PlatformContextMenuStyle) -> Option<Color> {
-        let _ = style;
+    /// (stage 20, KompozR's own) The color the platform's context menus of `style` draw their items' texts in, in
+    /// their dark form or their light one (`dark`: the app's, [`PlatformContextMenuRequest::dark`]) — what an item's
+    /// icon drawn by the app is drawn in, as the app's own menus draw a leading icon in the item's color: none where
+    /// it doesn't say.
+    ///
+    /// [`PlatformContextMenuRequest::dark`]: crate::context_menu::PlatformContextMenuRequest::dark
+    fn context_menu_content_color(
+        &self,
+        style: crate::context_menu::PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<Color> {
+        let _ = (style, dark);
         None
+    }
+    /// (stage 20, KompozR's own) The app set its night mode ([`set_default_night_mode`]: told at each call, and as
+    /// the callbacks are given to a host if it was set before): the platform draws its own UI light or dark with it
+    /// — Android's app night mode, Windows' frames and menus, macOS's app appearance, X11's frames, the web page's
+    /// `color-scheme`. Nothing on a headless host.
+    ///
+    /// [`set_default_night_mode`]: crate::night_mode::set_default_night_mode
+    fn night_mode_changed(&self, mode: crate::night_mode::NightMode) {
+        let _ = mode;
     }
     /// (stage 20, KompozR's own) Other apps' actions on a selected text the platform offers (Android's
     /// `ACTION_PROCESS_TEXT` activities: Translate, a dictionary's, …), in the system's order: none where it has
@@ -2072,7 +2088,8 @@ static SYSTEM_THEME: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::
 static SYSTEM_DENSITY: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// The system's theme as the platform last told a host (skiko's `currentSystemTheme`: what code outside a
-/// composition reads, CMP's `getSystemResourceEnvironment`); light until told.
+/// composition reads, CMP's `getSystemResourceEnvironment`), the app's night mode applied (as the hosts'
+/// `is_system_in_dark_theme`); light until told.
 pub fn current_system_theme() -> SystemTheme {
     match SYSTEM_THEME.load(std::sync::atomic::Ordering::Relaxed) {
         1 => SystemTheme::Dark,
@@ -2106,7 +2123,9 @@ pub(crate) fn set_current_system_density(density: f32) {
 }
 
 /// Whether the system is in its dark theme (Compose's `isSystemInDarkTheme`): reading it recomposes the reader when
-/// the platform says otherwise.
+/// the platform says otherwise. (stage 20) The app's night mode
+/// ([`set_default_night_mode`](crate::night_mode::set_default_night_mode)) decides where it is set: it answers the
+/// app's choice then, as Compose's does on Android under AppCompat's night mode.
 pub fn is_system_in_dark_theme() -> bool {
     LocalSystemTheme.current() == SystemTheme::Dark
 }

@@ -452,7 +452,11 @@ impl PlatformCallbacks for TextActionsPlatform {
         self.shown.borrow_mut().push((menu.id, texts, icons));
         true
     }
-    fn context_menu_content_color(&self, _style: kompoz_ui::context_menu::PlatformContextMenuStyle) -> Option<Color> {
+    fn context_menu_content_color(
+        &self,
+        _style: kompoz_ui::context_menu::PlatformContextMenuStyle,
+        _dark: bool,
+    ) -> Option<Color> {
         Some(Color::White)
     }
     fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {

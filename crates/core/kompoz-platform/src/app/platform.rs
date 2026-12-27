@@ -577,9 +577,17 @@ pub trait Platform {
     /// [`dismiss_context_menu`](Platform::dismiss_context_menu), [`Event::ContextMenuClosed`] tells with its `id`
     /// which item was picked (its path in `items`), if any. Asked only of the styles
     /// [`shows_context_menus`](Platform::shows_context_menus) answers for, after the host's events are handled (a
-    /// modal menu's loop out of the app's step).
-    fn show_context_menu(&mut self, id: u64, anchor: Rect, style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
-        let _ = (id, anchor, style, items);
+    /// modal menu's loop out of the app's step). Shown in its dark form or its light one as `dark` says (the app's:
+    /// its night mode applied, `PlatformContextMenuRequest::dark`), whatever the system's theme is.
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+        items: &[TrayMenuItem],
+    ) {
+        let _ = (id, anchor, style, dark, items);
     }
     /// (stage 20) Closes context menu `id` if it is still shown (nothing told back).
     fn dismiss_context_menu(&mut self, id: u64) {

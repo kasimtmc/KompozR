@@ -44,6 +44,7 @@ pub mod media_query;
 pub mod modifier;
 pub mod motion_duration_scale;
 pub(crate) mod navigationevent;
+pub mod night_mode;
 pub mod node;
 pub mod permissions;
 pub mod platform;

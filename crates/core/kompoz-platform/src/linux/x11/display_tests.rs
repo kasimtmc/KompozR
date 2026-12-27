@@ -428,6 +428,29 @@ fn a_selections_changes_are_followed_through_xfixes() {
 }
 
 /// (stage 19) A startup notification id's time (the spec's `…_TIME<time>`).
+/// (stage 20) The window's theme told the window manager as the app is: the app's night mode deciding, the desktop's
+/// theme where it follows it.
+#[test]
+fn the_windows_theme_variant_is_the_apps() {
+    if !enabled() {
+        return;
+    }
+    use kompoz_ui::night_mode::{NightMode, set_default_night_mode};
+    let mut p = platform();
+    let (d, window, a) = (p.shared.display.clone(), p.window(), p.shared.atoms);
+    let variant = || d.property(window, a._GTK_THEME_VARIANT, false).map(|v| v.bytes);
+    set_default_night_mode(NightMode::Yes);
+    p.theme_variant();
+    assert_eq!(variant().as_deref(), Some(&b"dark"[..]));
+    set_default_night_mode(NightMode::No);
+    p.theme_variant();
+    assert_eq!(variant().as_deref(), Some(&b"light"[..]));
+    set_default_night_mode(NightMode::FollowSystem);
+    p.theme_variant();
+    let system: &[u8] = if p.desktop.dark_theme() { b"dark" } else { b"light" };
+    assert_eq!(variant().as_deref(), Some(system));
+}
+
 #[test]
 fn a_startup_ids_time_is_read() {
     assert_eq!(super::startup_time("kwin-1234-host-myapp-1_TIME5678"), Some(5678));

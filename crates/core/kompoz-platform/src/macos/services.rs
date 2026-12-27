@@ -31,6 +31,26 @@ pub fn dark_mode(app: &NSApplication) -> bool {
     app.effectiveAppearance().bestMatchFromAppearancesWithNames(&names).is_some_and(|name| &*name == dark)
 }
 
+/// (stage 20) AppKit's Aqua (`dark` false) or Dark Aqua appearance.
+pub fn appearance(dark: bool) -> Option<Retained<objc2_app_kit::NSAppearance>> {
+    // SAFETY: AppKit's appearance names, static strings valid for the process.
+    let name = unsafe { if dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } };
+    objc2_app_kit::NSAppearance::appearanceNamed(name)
+}
+
+/// (stage 20) The app's appearance as its night mode says (`NSApp.appearance`: Aqua, Dark Aqua, or none — the
+/// system's): its windows' frames, its menus, alerts and panels with it, and its views' effective appearance (what
+/// [`dark_mode`] reads, the views telling the change).
+pub fn set_night_mode(app: &NSApplication, mode: kompoz_ui::night_mode::NightMode) {
+    use kompoz_ui::night_mode::NightMode;
+    let appearance = match mode {
+        NightMode::FollowSystem => None,
+        NightMode::No => appearance(false),
+        NightMode::Yes => appearance(true),
+    };
+    app.setAppearance(appearance.as_deref());
+}
+
 /// The user's accent color (System Settings > Appearance; "multicolor" is the system's blue), in sRGB; none with
 /// `KOMPOZ_NO_DESKTOP_ACCENT` (as on Linux: shots that don't depend on the system's).
 pub fn accent_color() -> Option<Color> {

@@ -89,12 +89,20 @@ const WM_SYSTEM_MENU: u32 = wm::WM_APP + 0x62;
 /// posted, so that its modal loop runs out of the app's frame.
 const WM_CONTEXT_MENU: u32 = wm::WM_APP + 0x63;
 
-/// (stage 20) A context menu of the app's asked for: its number, its anchor (px in the client area) and items.
+/// (stage 20) A context menu of the app's asked for: its number, its anchor (px in the client area), its dark form
+/// or its light one (the app's), and its items.
 #[derive(Clone, Debug)]
 struct ContextMenuAsk {
     id: u64,
     anchor: Rect,
+    dark: bool,
     items: Vec<TrayMenuItem>,
+}
+
+/// (stage 20) Whether the app is dark: the system's apps' theme, the app's night mode applied
+/// (`kompoz_ui::night_mode`).
+fn app_dark(desktop: &Desktop) -> bool {
+    kompoz_ui::night_mode::default_night_mode().is_dark(desktop.dark())
 }
 
 /// The command moving a window by the mouse (SC_MOVE with HTCAPTION in its low bits: what a press on a caption
@@ -405,7 +413,8 @@ impl Shared {
     }
 }
 
-/// The system's caption (DWM's frame, KompozR leaving it to the system) in the system's theme: dark or light;
+/// The system's caption (DWM's frame, KompozR leaving it to the system) in the app's theme (the system's, the app's
+/// night mode applied): dark or light;
 /// Mica behind it where Windows 11 has the backdrop (22H2), else the caption and its text in the colors KompozR's own
 /// title bar would have (Material 3's surface container and on-surface: the accent's palette's where the system has
 /// one, else the baseline's) — DWM's own (the accent) where the user shows the accent on the title bars; the borders
@@ -934,7 +943,10 @@ impl WindowState {
             }
             Transparency::Opaque => self.frame.get(),
         };
-        let dark = desktop.dark();
+        // (the app's popup menus — its context menus, its menu bar's and its tray icons', the system menu — with
+        // it: uxtheme's preferred app mode, the process's)
+        let dark = app_dark(desktop);
+        sys::menus_dark(dark);
         match frame {
             Frame::System => caption(hwnd, dark, desktop.accent_palette().as_ref(), desktop.accent_on_title_bars()),
             Frame::Own => {
@@ -957,7 +969,7 @@ impl WindowState {
     /// (stage 20) A transparent window's backdrop (KompozR's `Window(backdrop = …)`) as DWM shows it, behind its
     /// DirectComposition content: DWM's frame rendered and extended over the whole client area, the system backdrop
     /// (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt), DWM's corners (round, small, square:
-    /// `DWMWA_WINDOW_CORNER_PREFERENCE`) and its frame dark or light with the system's theme (Mica's tint follows
+    /// `DWMWA_WINDOW_CORNER_PREFERENCE`) and its frame dark or light with the app's theme (Mica's tint follows
     /// it). Whether it has one (none asked: the system backdrop, the extended frame and the corners taken back, the
     /// window plain again). Shown where DWM takes the attribute (Windows 11 22H2 on; Windows 10 and wine refuse it:
     /// the window stays just transparent) and the transparency effects are on (else DWM fills it with a plain color,
@@ -973,7 +985,7 @@ impl WindowState {
             }
             return false;
         }
-        dark_mode(hwnd, desktop.dark());
+        dark_mode(hwnd, app_dark(desktop));
         hwnd.set_dwm_attribute(DWMWA_NCRENDERING_POLICY, DWMNCRP_ENABLED);
         hwnd.extend_frame(true);
         // (A decorated window's corners DWM's own; an undecorated one's the nearest to its corner radius, KompozR's
@@ -1060,14 +1072,15 @@ impl WindowState {
     /// is left out. Not while the app's own drag runs through OLE (its modal loop holds the mouse; `run_drag` tells
     /// the release as it ends, AWT's drag gesture's end), nor as the window releases it or takes it again itself.
     /// (stage 20) The context menu asked for (`WM_CONTEXT_MENU`), if it is still asked: built as the menu bar is
-    /// ([`MenuModel`]: mnemonics, shortcuts written after a tab, checks, radio dots, submenus, icons), in the
-    /// system's theme (dark menus where it is dark, as the window's frame), shown at its anchor in Windows' own loop
+    /// ([`MenuModel`]: mnemonics, shortcuts written after a tab, checks, radio dots, submenus, icons), in the app's
+    /// theme (dark menus where the app is dark, as the window's frame: its night mode applied), shown at its anchor
+    /// in Windows' own loop
     /// (the app's frames stepped meanwhile by the modal timer); then the app told the item picked, if any.
-    fn show_context_menu(&self, shared: &Shared, hwnd: Hwnd) {
+    fn show_context_menu(&self, hwnd: Hwnd) {
         let Some(ask) = self.context_menu.borrow_mut().take() else { return };
         let model = MenuModel::of(&ask.items, &sys::key_of_character);
         let picked = Menu::popup(&model.menus).and_then(|popup| {
-            sys::menus_dark(shared.desktop.dark());
+            sys::menus_dark(ask.dark);
             let (ox, oy) = hwnd.client_origin();
             let a = ask.anchor;
             let anchor = sys::Rect {
@@ -1442,7 +1455,7 @@ impl WindowHandler for WindowState {
                 Some(0)
             }
             WM_CONTEXT_MENU => {
-                self.show_context_menu(&shared, hwnd);
+                self.show_context_menu(hwnd);
                 Some(0)
             }
             // A menu bar's item clicked, or its shortcut typed (lParam 0: a menu's or an accelerator's command).
@@ -1818,6 +1831,15 @@ struct Win32Callbacks {
 impl PlatformCallbacks for Win32Callbacks {
     fn waker(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
         Some(self.waker.as_fn())
+    }
+
+    /// (stage 20) The app's night mode: the window's frame (DWM's dark mode, the caption's colors) and the app's
+    /// popup menus with it (`dwm_frame`; KompozR's own title bar draws with the host's theme).
+    fn night_mode_changed(&self, _mode: kompoz_ui::night_mode::NightMode) {
+        let hwnd = self.state.hwnd.get();
+        if !hwnd.is_none() {
+            self.state.dwm_frame(hwnd, &self.shared.desktop);
+        }
     }
 
     /// (stage 17 V7) A DirectComposition visual under the content, the window shown through DirectComposition while
@@ -2254,14 +2276,22 @@ impl Platform for Win32Window {
 
     /// (stage 20) Kept and posted (`WM_CONTEXT_MENU`): shown as the loop takes the message, out of the app's frame
     /// (the window's points are its pixels).
-    fn show_context_menu(&mut self, id: u64, anchor: Rect, _style: PlatformContextMenuStyle, items: &[TrayMenuItem]) {
+    fn show_context_menu(
+        &mut self,
+        id: u64,
+        anchor: Rect,
+        _style: PlatformContextMenuStyle,
+        dark: bool,
+        items: &[TrayMenuItem],
+    ) {
         let hwnd = self.hwnd();
         if hwnd.is_none() {
             self.state.push(Event::ContextMenuClosed { id, picked: None });
             return;
         }
         // (one asked before and not shown yet: called off, as the host has it)
-        let before = self.state.context_menu.borrow_mut().replace(ContextMenuAsk { id, anchor, items: items.to_vec() });
+        let ask = ContextMenuAsk { id, anchor, dark, items: items.to_vec() };
+        let before = self.state.context_menu.borrow_mut().replace(ask);
         if before.is_none() {
             hwnd.post(WM_CONTEXT_MENU, 0, 0);
         }
@@ -3205,7 +3235,7 @@ mod tests {
         assert!(w.shows_context_menus(PlatformContextMenuStyle::Menu));
         assert!(!w.shows_context_menus(PlatformContextMenuStyle::FloatingToolbar));
         // Shown (its loop Windows', modal) and cancelled from another thread as it shows.
-        w.show_context_menu(7, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, &items);
+        w.show_context_menu(7, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, true, &items);
         let raw = hwnd.value();
         let canceller = std::thread::spawn(move || {
             std::thread::sleep(std::time::Duration::from_millis(500));
@@ -3218,7 +3248,7 @@ mod tests {
         canceller.join().unwrap();
         assert_eq!(closed, [Event::ContextMenuClosed { id: 7, picked: None }]);
         // Dismissed before its message came: never shown.
-        w.show_context_menu(8, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, &items);
+        w.show_context_menu(8, Rect::new(20.0, 30.0, 20.0, 30.0), PlatformContextMenuStyle::Menu, false, &items);
         w.dismiss_context_menu(8);
         let closed =
             events(&shared, WindowId::MAIN).into_iter().filter(|e| matches!(e, Event::ContextMenuClosed { .. }));

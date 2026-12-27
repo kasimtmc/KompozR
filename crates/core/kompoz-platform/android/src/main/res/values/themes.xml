@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- (stage 20) The activity's theme made light or dark as the app is (KompozActivity's toolbarTheme, applied over the
+     manifest's theme): the floating toolbar of the context menus and of the text selection takes its DeviceDefault
+     light or dark theme from isLightTheme. -->
+<resources>
+    <style name="KompozLightTheme" parent="">
+        <item name="android:isLightTheme">true</item>
+    </style>
+    <style name="KompozDarkTheme" parent="">
+        <item name="android:isLightTheme">false</item>
+    </style>
+</resources>

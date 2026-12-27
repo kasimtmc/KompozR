@@ -1,6 +1,8 @@
 package dev.kompozr
 
+import android.annotation.TargetApi
 import android.app.Activity
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.ComponentCallbacks2
 import android.content.Context
@@ -9,6 +11,7 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.AssetManager
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
@@ -35,6 +38,14 @@ import android.os.Looper
  * "Don't keep activities", the system destroying it in the background), the activity gets the same app back: its
  * composition with every state in it (remembered values, view models, coroutines, the navigation's back stack, the
  * text fields), drawn into the new window. Only after a process death is the app made again, from the saved state.
+ *
+ * (stage 20) The app's night mode (kompoz-ui's `set_default_night_mode`, [setAppNightMode]) is the app's
+ * configuration's: from Android 12 the system's (`UiModeManager.setApplicationNightMode`, kept across launches), on
+ * Android 10 and 11 the activity's own (its resources' configuration and its theme made again with it, as AndroidX
+ * AppCompat's night mode does for an activity taking `uiMode` changes). Its theme's light or dark form
+ * (`android:isLightTheme`, what the floating toolbar of its context menus and of the text selection takes its
+ * DeviceDefault light or dark theme from) follows the configuration's night mode ([toolbarTheme]), whatever the
+ * manifest's theme is.
  */
 open class KompozActivity : Activity() {
     /** The app's view: its surface drawn into, its input. */
@@ -51,6 +62,9 @@ open class KompozActivity : Activity() {
 
     /** The night mode the window's bars were last set up for. */
     private var dark = false
+
+    /** (stage 20) The app's night mode on Android 10 and 11 (0 the system's, 1 light, 2 dark): [setAppNightMode]. */
+    private var appNightMode = 0
 
     /** Back is leaving the app ([leaveBack]): the system's own. */
     private var leaving = false
@@ -85,6 +99,7 @@ open class KompozActivity : Activity() {
         insets = KompozInsets(this, view)
         dark = night(resources.configuration)
         insets.enableEdgeToEdge(dark)
+        toolbarTheme(dark)
         back = KompozBack(this, view)
         services = KompozServices(this, view)
         windowControls = KompozWindow(this, view)
@@ -139,13 +154,84 @@ open class KompozActivity : Activity() {
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        // The bars' icons follow the night mode (until the app sets them).
-        if (night(newConfig) != dark) {
-            dark = night(newConfig)
+        // (Android 10 and 11: the system's configuration with the app's night mode, the activity's again)
+        val config = withAppNightMode(newConfig)
+        super.onConfigurationChanged(config)
+        // The bars' icons follow the night mode (until the app sets them), the toolbars' theme too.
+        if (night(config) != dark) {
+            dark = night(config)
             insets.enableEdgeToEdge(dark)
         }
+        toolbarTheme(dark)
         configurationChanged()
+    }
+
+    /**
+     * (stage 20) The app's night mode (kompoz-ui's `set_default_night_mode`): 0 the system's, 1 light (night mode
+     * off), 2 dark (on). Android 12 and later: the system's for the app (`UiModeManager.setApplicationNightMode`,
+     * kept across launches; the configuration change follows, `uiMode` among the manifest's `configChanges`). Android
+     * 10 and 11: the activity's resources' configuration and its theme, at once.
+     */
+    internal fun setAppNightMode(mode: Int) {
+        if (Build.VERSION.SDK_INT >= 31) {
+            Api31.setApplicationNightMode(this, mode)
+            return
+        }
+        appNightMode = mode
+        val system = Configuration(resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                (Resources.getSystem().configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
+        }
+        val config = withAppNightMode(system)
+        if (config.uiMode != resources.configuration.uiMode) onConfigurationChanged(config)
+    }
+
+    /**
+     * (stage 20) Android 10 and 11: `config` with the app's night mode's bits (as it is where the app follows the
+     * system), the activity's resources and theme made again with them where they change (AppCompat's
+     * `updateResourcesConfigurationForNightMode`: the theme applied again, its DayNight resources the new ones).
+     */
+    private fun withAppNightMode(config: Configuration): Configuration {
+        if (Build.VERSION.SDK_INT >= 31 || appNightMode == 0) return config
+        val night = if (appNightMode == 2) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        val wanted = Configuration(config).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        }
+        if (resources.configuration.uiMode != wanted.uiMode) {
+            @Suppress("DEPRECATION")
+            resources.updateConfiguration(wanted, resources.displayMetrics)
+            val themeId = packageManager.getActivityInfo(componentName, 0).themeResource
+            if (themeId != 0) {
+                setTheme(themeId)
+                theme.applyStyle(themeId, true)
+            }
+        }
+        return wanted
+    }
+
+    /**
+     * (stage 20) The activity's theme light or dark as the app is (`dark`): its `android:isLightTheme` made so where
+     * the theme says otherwise (a manifest theme without a night form) — what the floating toolbar of the context
+     * menus and of the text selection takes its DeviceDefault light or dark theme from.
+     */
+    internal fun toolbarTheme(dark: Boolean) {
+        val a = theme.obtainStyledAttributes(intArrayOf(android.R.attr.isLightTheme))
+        val light = try { a.getBoolean(0, true) } finally { a.recycle() }
+        if (light == dark) theme.applyStyle(if (dark) R.style.KompozDarkTheme else R.style.KompozLightTheme, true)
+    }
+
+    @TargetApi(31)
+    private object Api31 {
+        fun setApplicationNightMode(activity: Activity, mode: Int) {
+            val modes = activity.getSystemService(UiModeManager::class.java) ?: return
+            modes.setApplicationNightMode(
+                when (mode) {
+                    1 -> UiModeManager.MODE_NIGHT_NO
+                    2 -> UiModeManager.MODE_NIGHT_YES
+                    else -> UiModeManager.MODE_NIGHT_AUTO
+                },
+            )
+        }
     }
 
     private fun night(configuration: Configuration) =

@@ -652,11 +652,11 @@ impl<P: Platform> AppCore<P> {
             let (k, icon_size) = (1.0 / self.point_to_px, self.platform.context_menu_icon_size());
             for ask in asked {
                 match ask {
-                    ContextMenuAsk::Show { id, anchor, style, items } => {
+                    ContextMenuAsk::Show { id, anchor, style, dark, items } => {
                         let items: Vec<super::TrayMenuItem> =
                             items.iter().map(|i| menu_item_sized(i, icon_size)).collect();
                         let anchor = Rect::new(anchor.left * k, anchor.top * k, anchor.right * k, anchor.bottom * k);
-                        self.platform.show_context_menu(id, anchor, style, &items);
+                        self.platform.show_context_menu(id, anchor, style, dark, &items);
                     }
                     ContextMenuAsk::Dismiss(id) => self.platform.dismiss_context_menu(id),
                 }
@@ -3217,6 +3217,7 @@ enum ContextMenuAsk {
         id: u64,
         anchor: Rect,
         style: PlatformContextMenuStyle,
+        dark: bool,
         items: Vec<kompoz_ui::window::MenuItem>,
     },
     Dismiss(u64),
@@ -3453,16 +3454,24 @@ impl PlatformCallbacks for AppCallbacks {
         if !menus.shows(menu.style) {
             return false;
         }
-        let (id, anchor, style, items) = (menu.id, menu.anchor, menu.style, menu.items.to_vec());
-        menus.asked.push(ContextMenuAsk::Show { id, anchor, style, items });
+        let (id, anchor, style, dark, items) = (menu.id, menu.anchor, menu.style, menu.dark, menu.items.to_vec());
+        menus.asked.push(ContextMenuAsk::Show { id, anchor, style, dark, items });
         true
     }
     fn dismiss_context_menu(&self, id: u64) {
         self.context_menus.borrow_mut().asked.push(ContextMenuAsk::Dismiss(id));
     }
     // (the platform's own, as asked: its result an `Event::ProcessTextResult`)
-    fn context_menu_content_color(&self, style: PlatformContextMenuStyle) -> Option<kompoz_graphics::Color> {
-        self.platform.context_menu_content_color(style)
+    fn context_menu_content_color(
+        &self,
+        style: PlatformContextMenuStyle,
+        dark: bool,
+    ) -> Option<kompoz_graphics::Color> {
+        self.platform.context_menu_content_color(style, dark)
+    }
+    /// (stage 20) The app's night mode: the platform's own UI drawn light or dark with it.
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        self.platform.night_mode_changed(mode);
     }
     fn process_text_actions(&self) -> Vec<kompoz_ui::context_menu::ProcessTextAction> {
         self.platform.process_text_actions()
