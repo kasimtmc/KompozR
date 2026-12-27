@@ -100,12 +100,12 @@ pub fn join_until(thread: std::thread::JoinHandle<()>, deadline: Instant) {
     }
 }
 
-#[cfg(test)]
+// (the tests run Unix commands: `sleep`, `echo`, `cat`, `kill`)
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
     /// A command that runs on is killed once the flag is set; one that ends gives its output.
-    #[cfg(unix)]
     #[test]
     fn output_until_stops_a_running_command() {
         let stop = std::sync::Arc::new(AtomicBool::new(false));
@@ -123,7 +123,6 @@ mod tests {
     }
 
     /// A child that reads nothing and never exits by itself: killed at the deadline, reaped.
-    #[cfg(unix)]
     #[test]
     fn a_child_that_ignores_exit_is_killed_at_the_deadline() {
         let child = Command::new("sleep").arg("60").stdin(Stdio::piped()).spawn().unwrap();
@@ -139,7 +138,6 @@ mod tests {
     }
 
     /// A child that exits when its stdin ends: not waited for to the deadline.
-    #[cfg(unix)]
     #[test]
     fn a_child_that_exits_is_not_waited_for() {
         let mut child = Command::new("cat").stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();

@@ -297,8 +297,11 @@ mod arch {
     #[cfg(miri)]
     #[inline(always)]
     unsafe fn narrow_to_i16(x: int32x4_t) -> int16x4_t {
-        let (low, high) = (vdupq_n_s32(i16::MIN.into()), vdupq_n_s32(i16::MAX.into()));
-        unsafe { vmovn_s32(vminq_s32(vmaxq_s32(x, low), high)) }
+        // (`unsafe fn`, as the instructions' own are; every intrinsic here takes registers only, none a pointer)
+        unsafe {
+            let (low, high) = (vdupq_n_s32(i16::MIN.into()), vdupq_n_s32(i16::MAX.into()));
+            vmovn_s32(vminq_s32(vmaxq_s32(x, low), high))
+        }
     }
 
     #[derive(Clone, Copy)]
