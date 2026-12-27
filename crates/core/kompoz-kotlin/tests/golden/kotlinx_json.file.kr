@@ -1,0 +1,23 @@
+package golden
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+
+// (stage 20) kotlinx.serialization.json's elements: a JsonArray is a List<JsonElement> (its lambdas' `it` an element,
+// an object's `["key"]` its get); withContext(Dispatchers.IO)'s value is its block's, awaited (an elvis on it unwraps).
+fun deviceNames(answerLine: String): List<String> {
+    val answer = Json.parseToJsonElement(answerLine).jsonObject
+    val devices = answer["result"]?.jsonArray ?: return emptyList()
+    return devices.map { it.jsonObject["name"]?.jsonPrimitive?.content ?: "?" }
+}
+
+suspend fun lineOf(id: Int): String? {
+    val line = withContext(Dispatchers.IO) {
+        if (id > 0) buildJsonObject { put("id", id) }.toString() else null
+    } ?: return null
+    return line
+}
+
+fun pretty(text: String): String =
+    Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), Json.parseToJsonElement(text))

@@ -207,6 +207,49 @@ fn tooltip_area_shows_by_the_mouse_after_a_moment() {
     assert_eq!((below.left, below.top), (200.0 + 40.0 - 15.0, 440.0));
 }
 
+// Raf's list row: a press while the tooltip shows hides it and still reaches what is under it (Compose for
+// desktop: the tooltip's popup isn't focusable, so a press outside it goes on to the window below; TooltipArea's
+// Initial pass hides it), the row clicked once; a press on the tooltip itself is the tooltip's, the row not clicked.
+fn tooltip_area_press_hides_it_and_reaches_the_row() {
+    let clicks = Rc::new(Cell::new(0));
+    let c = clicks.clone();
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let c = c.clone();
+        Row(
+            modifier = Modifier.fill_max_width().height(30.dp()).clickable(on_click = count(&c)).test_tag("satır"),
+            content = || {
+                TooltipArea(
+                    tooltip = || Box(modifier = Modifier.size_wh(60.dp(), 20.dp()).test_tag("ipucu")),
+                    modifier = Modifier.weight(1.0, fill = false),
+                    content = || BasicText("uzun bir dosya adı.txt"),
+                );
+            },
+        );
+    }));
+    let p = at(10.0, 10.0);
+    mouse_to(&rule, p);
+    rule.advance_time_by(1000);
+    assert!(exists(&rule, "ipucu"));
+    click(&rule, p);
+    rule.wait_for_idle();
+    assert!(!exists(&rule, "ipucu"));
+    assert_eq!(clicks.get(), 1);
+    // The same click before it shows: clicked too.
+    mouse_to(&rule, at(12.0, 10.0));
+    rule.advance_time_by(100);
+    click(&rule, at(12.0, 10.0));
+    assert_eq!(clicks.get(), 2);
+    // A press on the tooltip: the tooltip's, the row not clicked (its popup took it).
+    mouse_to(&rule, at(14.0, 10.0));
+    rule.advance_time_by(1000);
+    assert!(exists(&rule, "ipucu"));
+    let tip = bounds(&rule, "ipucu");
+    let on_tip = at(tip.left + 5.0, tip.top + 5.0);
+    click(&rule, on_tip);
+    rule.wait_for_idle();
+    assert_eq!(clicks.get(), 2);
+}
+
 /// A platform keeping its clipboard.
 #[derive(Default)]
 struct ClipboardPlatform {
@@ -711,6 +754,7 @@ tests!(
     scrollbars_show_where_the_content_is_and_move_it,
     on_click_matches_buttons_pointers_and_keys,
     tooltip_area_shows_by_the_mouse_after_a_moment,
+    tooltip_area_press_hides_it_and_reaches_the_row,
     right_click_opens_context_menus,
 );
 

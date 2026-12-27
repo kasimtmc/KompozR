@@ -503,6 +503,7 @@ item	FORMAT_SHOW_YEAR	FORMAT_SHOW_YEAR	Constant	text_format	DateUtils		None	i32	
 item	FORMAT_UTC	FORMAT_UTC	Constant	text_format	DateUtils		None	i32	REACHABLE
 item	Failed	Failed	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
+item	FakeContentProviders	new	Function	content_resolver	FakeContentProviders		None	Arc<FakeContentProviders>	REACHABLE
 item	FakePermissions	new	Function	permissions	FakePermissions		None	FakePermissions	REACHABLE
 item	Family	Family	Variant	draw::modifiers	BlurType		None	BlurType	REACHABLE
 item	Far	Far	Variant	media_query	ViewingDistance		None	ViewingDistance	REACHABLE
@@ -924,6 +925,7 @@ item	Next	Next	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Next	Next	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	Nine	Nine	Constant	input::key	Key		None	Key	
 item	No	No	Variant	night_mode	NightMode		None	NightMode	REACHABLE
+item	NoAuthority	NoAuthority	Variant	content_resolver	ContentResolverError		None	ContentResolverError	REACHABLE
 item	NoHandler	NoHandler	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
 item	NoIntrinsicsMessage	NoIntrinsicsMessage	Value	layout::subcompose			None	&str	
@@ -1148,6 +1150,9 @@ param	current	current	f32	none		0
 param	range	range	RangeInclusive<f32>	none		0
 param	steps	steps	i32	none		0
 item	ProgressBarRangeInfo	ProgressBarRangeInfo	Constant	semantics::properties	SemanticsProperties		None	SemanticsPropertyKey<ProgressBarRangeInfo>	
+item	Provider	Provider	Variant	content_resolver	ContentResolverError		None	ContentResolverError	REACHABLE
+param	class	class	String	none		0
+param	message	message	String	none		0
 item	Public	Public	Variant	user_dirs	UserDirectory		None	UserDirectory	REACHABLE
 item	Q	Q	Constant	input::key	Key		None	Key	
 item	R	R	Constant	input::key	Key		None	Key	
@@ -1257,6 +1262,8 @@ param	enabled	enabled	bool	rust	true	0
 param	on_second_instance	onSecondInstance	impl Fn(SecondInstance) + 'static	none		0	Fn	1	SecondInstance	()		0	0
 item	SecondInstances	new	Function	single_instance	SecondInstances		None	SecondInstances	REACHABLE
 item	Secondary	Secondary	Constant	input::pointer	PointerButton		None	PointerButton	
+item	Security	Security	Variant	content_resolver	ContentResolverError		None	ContentResolverError	REACHABLE
+param	0	0	String	none		0
 item	SegmentFrequentTick	SegmentFrequentTick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	SegmentTick	SegmentTick	Variant	platform	HapticFeedbackType		None	HapticFeedbackType	REACHABLE
 item	SelectAll	SelectAll	Variant	window::menu	MenuItemRole		None	MenuItemRole	REACHABLE
@@ -1485,15 +1492,25 @@ item	Unknown	Unknown	Variant	input::key	KeyEventType		None	KeyEventType
 item	Unknown	Unknown	Variant	input::pointer	PointerEventType		None	PointerEventType	
 item	Unknown	Unknown	Variant	input::pointer	PointerType		None	PointerType	
 item	Unknown	Unknown	Variant	platform	SystemTheme		None	SystemTheme	REACHABLE
+item	UnknownAuthority	UnknownAuthority	Variant	content_resolver	ContentResolverError		None	ContentResolverError	REACHABLE
+param	0	0	String	none		0
 item	Unplaced	Unplaced	Constant	modifier::node	NodeKind		None	NodeKind	
 item	Unspecified	Unspecified	Constant	layout::alignment_line	AlignmentLine		None	i32	
 item	Unspecified	Unspecified	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	Unspecified	Unspecified	Variant	platform	KeyboardCapitalization		None	KeyboardCapitalization	REACHABLE
 item	Unspecified	Unspecified	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
 item	Unsupported	Unsupported	Variant	clipboard_watch	ClipboardWatchSupport		None	ClipboardWatchSupport	REACHABLE
+item	Unsupported	Unsupported	Variant	content_resolver	ContentResolverError		None	ContentResolverError	REACHABLE
 item	Unsupported	Unsupported	Variant	shell	ShellError		None	ShellError	REACHABLE
 item	Up	Up	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Uri	Uri	Variant	platform	KeyboardType		None	KeyboardType	REACHABLE
+item	Uri.decode	decode	Function	uri	Uri		None	String	REACHABLE
+param	s	s	&str	none		0
+item	Uri.encode	encode	Function	uri	Uri		None	String	REACHABLE
+param	s	s	&str	none		0
+param	allow	allow	Option<&str>	kotlin	null	0
+item	Uri.parse	parse	Function	uri	Uri		None	Uri	REACHABLE
+param	uri_string	uriString	impl Into<String>	none		0
 item	UserInput	UserInput	Variant	input::nested_scroll	NestedScrollSource		None	NestedScrollSource	
 item	Username	Username	Function	semantics::properties	ContentType		None	ContentType	
 item	V	V	Constant	input::key	Key		None	Key	
@@ -1658,6 +1675,9 @@ param	time_millis	timeMillis	i64	none		0
 param	position	position	Offset	none		0
 item	addPrimaryClipChangedListener	add_primary_clip_changed_listener	Method	platform	Clipboard		Ref	()	REACHABLE
 param	listener	listener	Rc<dyn Fn()>	none		0	Fn	0	()		0	0
+item	addProvider	add_provider	Method	content_resolver	FakeContentProviders		Ref	()	REACHABLE
+param	authority	authority	&str	none		0
+param	provider	provider	impl Fn(&str, Option<&str>, Option<Bundle>) -> Result<Option<Bundle>, ContentResolverError> + Send + Sync + 'static	none		0	Fn	3	&str	Option<&str>	Option<Bundle>	Result<Option<Bundle>, ContentResolverError>		0	0
 item	addWindow	add_window	Method	window::application	WindowRegistry		Ref	()	REACHABLE
 param	request	request	Rc<WindowRequest>	none		0
 item	align	align	Method	alignment	Alignment		Ref	IntOffset	REACHABLE
@@ -1779,6 +1799,7 @@ param	reusable_slot_id	reusableSlotId	&SlotKey	none		0
 item	areas	areas	Method	display_list		RecordedFrame	Ref	&[Rect]	REACHABLE
 item	areas	areas	Method	display_list	DisplayFrame		Ref	&[Rect]	REACHABLE
 item	areas	areas	Method	display_list	DisplayList		Ref	&[Rect]	REACHABLE
+field	arg	arg	content_resolver	FakeProviderCall	Option<String>
 item	args	args	Property	single_instance	SecondInstance		Ref	Vec<String>	REACHABLE
 item	asAny	as_any	Method	draw::painter	dyn Painter		Ref	&dyn Any	REACHABLE
 item	asAny	as_any	Method	layout::modifiers		LayoutIdKey	Ref	&dyn Any	
@@ -1803,6 +1824,7 @@ item	asPointerInput	as_pointer_input	Method	modifier		ModifierNode	RefMut	Option
 item	asRotaryInput	as_rotary_input	Method	modifier		ModifierNode	RefMut	Option<&mut dyn crate::input::RotaryInputModifierNode>	REACHABLE
 item	asSemantics	as_semantics	Method	modifier		ModifierNode	RefMut	Option<&mut dyn crate::semantics::SemanticsModifierNode>	REACHABLE
 item	asSoftKeyboardInterception	as_soft_keyboard_interception	Method	modifier		ModifierNode	RefMut	Option<&mut dyn crate::input::SoftKeyboardInterceptionModifierNode>	REACHABLE
+item	asStr	as_str	Method	uri	Uri		Ref	&str	REACHABLE
 item	asTraversable	as_traversable	Method	modifier		ModifierNode	RefMut	Option<&mut dyn TraversableNode>	REACHABLE
 item	asUnplacedAware	as_unplaced_aware	Method	modifier		ModifierNode	RefMut	Option<&mut dyn crate::layout::UnplacedAwareModifierNode>	REACHABLE
 item	at	at	Function	draw	DrawScope		None	Self	REACHABLE
@@ -1821,6 +1843,7 @@ param	thickness	thickness	f32	none		0
 item	attachNodeBase	attach_node_base	Function	modifier::node_base			None	()	
 param	node	node	&N	none		0
 param	cx	cx	&NodeCx	none		0
+field	authority	authority	content_resolver	FakeProviderCall	String
 item	auto	auto	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHABLE
 param	light_scrim	lightScrim	i32	none		0
 param	dark_scrim	darkScrim	i32	none		0
@@ -1935,6 +1958,8 @@ param	node	node	&Rc<LayoutNode>	none		0
 param	bounds	bounds	Option<Rc<dyn Fn() -> Option<Rect>>>	none		0	Fn	0	Option<Rect>		0	0
 item	brush	brush	Property	draw::modifiers	ShadowScope		Ref	Option<Brush>	REACHABLE|SETTER
 field	brush	brush	draw::painter	BrushPainter	Brush
+item	bundleOf	bundle_of	Function	content_resolver			None	Bundle	REACHABLE
+param	entries	entries	BundleEntries	none		0
 item	button	button	Property	input::pointer	PointerEvent		Ref	Option<PointerButton>	
 item	buttons	buttons	Property	input::pointer	PointerEvent		Ref	PointerButtons	
 field	by	by	display_list	Move	Offset
@@ -1957,6 +1982,22 @@ item	calculateVelocityMax	calculate_velocity_max	Method	input::velocity	Velocity
 param	maximum_velocity	maximumVelocity	Velocity	none		0
 item	calculateVelocityMax	calculate_velocity_max	Method	input::velocity	VelocityTracker1D		Ref	f32	
 param	maximum_velocity	maximumVelocity	f32	none		0
+item	call	call	Method	content_resolver		PlatformContentResolver	Ref	Result<Option<BundleEntries>, ContentResolverError>	REACHABLE
+param	authority	authority	&str	none		0
+param	method	method	&str	none		0
+param	arg	arg	Option<&str>	none		0
+param	extras	extras	Option<&BundleEntries>	none		0
+item	call	call	Method	content_resolver	ContentResolver		Ref	Option<Bundle>	REACHABLE
+param	uri	uri	&Uri	none		0
+param	method	method	&str	none		0
+param	arg	arg	Option<&str>	none		0
+param	extras	extras	Option<&Bundle>	none		0
+item	call	call_authority	Method	content_resolver	ContentResolver		Ref	Option<Bundle>	REACHABLE
+param	authority	authority	&str	none		0
+param	method	method	&str	none		0
+param	arg	arg	Option<&str>	none		0
+param	extras	extras	Option<&Bundle>	none		0
+item	calls	calls	Method	content_resolver	FakeContentProviders		Ref	Vec<FakeProviderCall>	REACHABLE
 item	cameraDistance	camera_distance	Method	draw::graphics_layer	GraphicsLayer		Ref	f32	
 field	cameraDistance	camera_distance	draw::graphics_layer	GraphicsLayerProperties	f32
 item	cameraDistance	camera_distance	Property	layout::layer	GraphicsLayerScope		Ref	f32	SETTER
@@ -2011,6 +2052,7 @@ item	children	children	Method	node::layout_node	LayoutNode		Ref	Vec<Rc<LayoutNod
 item	children	children	Method	semantics::node	SemanticsNode		Ref	Vec<SemanticsNode>	
 item	claimLongPress	claim_long_press	Method	input::pointer	PointerInputChange		Ref	bool	
 item	claimLongPressForMenu	claim_long_press_for_menu	Method	input::pointer	PointerInputChange		Ref	bool	
+item	class	class	Method	content_resolver	ContentResolverError		Ref	&str	REACHABLE
 item	classification	classification	Property	input::pointer	PointerEvent		Ref	PointerEventClassification	
 item	clear	clear	Method	draw::picture	Picture		RefMut	()	
 item	clear	clear	Method	layout::subcompose	SlotIdsSet		RefMut	()	
@@ -2201,6 +2243,8 @@ item	content	content	Method	window::application	WindowRequest		Ref	Rc<dyn Fn(&Fr
 item	contentColor	content_color	Method	context_menu	PlatformContextMenu		Ref	Option<Color>	REACHABLE
 param	style	style	PlatformContextMenuStyle	none		0
 field	contentMimeTypes	content_mime_types	platform_text_input	PlatformTextInputMethodRequest	Vec<String>
+item	contentResolver	content_resolver	Method	content_resolver	Context		Ref	ContentResolver	REACHABLE
+item	contentResolverBackend	content_resolver_backend	Function	content_resolver			None	Option<Arc<dyn PlatformContentResolver>>	REACHABLE
 field	contentType	content_type	semantics::accessibility	AccessibilityNode	Vec<&'static str>
 item	context	context	Method	draw	DrawScope		RefMut	&mut dyn GraphicsContext	REACHABLE
 item	context	context	Method	draw::canvas	Canvas		RefMut	&mut dyn GraphicsContext	
@@ -2303,6 +2347,8 @@ item	dark	dark	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHAB
 param	scrim	scrim	i32	none		0
 item	dateValue	date_value	Method	semantics::properties	FillableData		Ref	Option<i64>	
 field	decimalSeparator	decimal_separator	strings	Strings	String
+item	decode	decode	Function	uri			None	String	REACHABLE
+param	s	s	&str	none		0
 item	decodeImageAsync	decode_image_async	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	bytes	bytes	Arc<[u8]>	none		0
 param	size	size	ImageRequestSize	none		0
@@ -2954,6 +3000,9 @@ field	enabled	enabled	platform	AccessibilityServices	bool
 field	enabled	enabled	semantics::accessibility	AccessibilityNode	bool
 field	enabled	enabled	window::application	WindowProperties	bool
 field	enabled	enabled	window::menu	MenuItem	bool
+item	encode	encode	Function	uri			None	String	REACHABLE
+param	s	s	&str	none		0
+param	allow	allow	Option<&str>	none		0
 item	encodeText	encode_text	Function	clipboard			None	Vec<u8>	REACHABLE
 param	text	text	&str	none		0
 param	mime_type	mimeType	&str	none		0
@@ -2969,6 +3018,8 @@ item	endedNodeShows	ended_node_shows	Method	graphics_context		GraphicsContext	Re
 item	english	english	Function	strings	Strings		None	Strings	REACHABLE
 item	enterPictureInPicture	enter_picture_in_picture	Method	platform		PlatformCallbacks	Ref	bool	REACHABLE
 param	params	params	&kompoz_lifecycle::PictureInPictureParams	none		0
+item	entriesOf	entries_of	Function	content_resolver			None	BundleEntries	REACHABLE
+param	bundle	bundle	&Bundle	none		0
 item	eqDyn	eq_dyn	Method	modifier		AnyElement	Ref	bool	REACHABLE
 param	other	other	&dyn AnyElement	none		0
 item	eqKey	eq_key	Method	layout::modifiers		LayoutIdKey	Ref	bool	
@@ -3003,6 +3054,7 @@ param	position	position	Offset	none		0
 item	externalDrop	external_drop	Method	host	KompozHost		Ref	bool	REACHABLE
 param	data	data	DragAndDropTransferData	none		0
 param	position	position	Offset	none		0
+field	extras	extras	content_resolver	FakeProviderCall	Option<BundleEntries>
 item	fakeResolver	fake_resolver	Function	platform			None	Rc<dyn FontFamilyResolver>	REACHABLE
 item	filePathOfUri	file_path_of_uri	Function	clipboard			None	Option<String>	REACHABLE
 param	uri	uri	&str	none		0
@@ -3158,6 +3210,7 @@ item	getAlignmentLinePosition	get_alignment_line_position	Method	semantics::node
 param	line	line	impl Into<AlignmentLine>	none		0
 item	getAnimation	get_animation	Method	layout::window_insets_rulers	WindowInsetsRulers		Ref	WindowInsetsAnimation	
 param	scope	scope	&PlacementScope	none		0
+item	getAuthority	get_authority	Method	uri	Uri		Ref	Option<String>	REACHABLE
 item	getBrush	get_brush	Method	draw::vector		VectorConfig	Ref	Option<Brush>	REACHABLE
 param	property	property	VectorProperty	none		0
 param	default_value	defaultValue	Option<Brush>	none		0
@@ -3169,19 +3222,33 @@ item	getDefaultNightMode	default_night_mode	Function	night_mode			None	NightMode
 item	getDisplayCutoutBounds	get_display_cutout_bounds	Method	layout::window_insets_rulers	PlacementScope		Ref	Vec<RectRulers>	
 item	getDisplayName	get_display_name	Method	tooling::preview		PreviewParameterProvider	Ref	Option<String>	REACHABLE
 param	index	index	i32	none		0
+item	getEncodedAuthority	get_encoded_authority	Method	uri	Uri		Ref	Option<String>	REACHABLE
+item	getEncodedPath	get_encoded_path	Method	uri	Uri		Ref	Option<String>	REACHABLE
+item	getEncodedQuery	get_encoded_query	Method	uri	Uri		Ref	Option<String>	REACHABLE
 item	getFloat	get_float	Method	draw::vector		VectorConfig	Ref	f32	REACHABLE
 param	property	property	VectorProperty	none		0
 param	default_value	defaultValue	f32	none		0
+item	getFragment	get_fragment	Method	uri	Uri		Ref	Option<String>	REACHABLE
 item	getItemAt	get_item_at	Method	clipboard	ClipEntry		Ref	Option<&ClipItem>	REACHABLE
 param	index	index	usize	none		0
+item	getLastPathSegment	get_last_path_segment	Method	uri	Uri		Ref	Option<String>	REACHABLE
 item	getMimeType	get_mime_type	Method	clipboard	ClipMetadata		Ref	Option<&str>	REACHABLE
 param	index	index	usize	none		0
 item	getOrElse	get_or_else	Method	semantics::configuration	SemanticsConfiguration		Ref	T	
 param	key	key	SemanticsPropertyKey<T>	none		0
 param	default	default	impl FnOnce() -> T	none		0	FnOnce	0	T		0	0
+item	getPath	get_path	Method	uri	Uri		Ref	Option<String>	REACHABLE
 item	getPathData	get_path_data	Method	draw::vector		VectorConfig	Ref	Vec<PathNode>	REACHABLE
 param	property	property	VectorProperty	none		0
 param	default_value	defaultValue	Vec<PathNode>	none		0
+item	getPathSegments	get_path_segments	Method	uri	Uri		Ref	Vec<String>	REACHABLE
+item	getQuery	get_query	Method	uri	Uri		Ref	Option<String>	REACHABLE
+item	getQueryParameter	get_query_parameter	Method	uri	Uri		Ref	Option<String>	REACHABLE
+param	key	key	&str	none		0
+item	getQueryParameterNames	get_query_parameter_names	Method	uri	Uri		Ref	Vec<String>	REACHABLE
+item	getQueryParameters	get_query_parameters	Method	uri	Uri		Ref	Vec<String>	REACHABLE
+param	key	key	&str	none		0
+item	getScheme	get_scheme	Method	uri	Uri		Ref	Option<String>	REACHABLE
 item	getScrollViewportLength	get_scroll_viewport_length	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	label	label	Option<String>	none		0
 param	action	action	impl Fn() -> Option<f32> + 'static	none		0	Fn	0	Option<f32>		0	0
@@ -3544,6 +3611,7 @@ item	isGranted	is_granted	Method	permissions	PermissionStatus		Ref	bool	REACHABL
 item	isHandedOff	is_handed_off	Method	draganddrop	DragAndDropManager		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	platform	HdrCapabilities		Ref	bool	REACHABLE
 item	isHidden	is_hidden	Method	semantics::node	SemanticsNode		Ref	bool	
+item	isHierarchical	is_hierarchical	Method	uri	Uri		Ref	bool	REACHABLE
 item	isHorizontal	is_horizontal	Method	layout::alignment_line	AlignmentLine		Ref	bool	
 item	isIdentity	is_identity	Method	graphics_context	LayerTransform		Ref	bool	REACHABLE
 item	isImportantForAccessibility	is_important_for_accessibility	Method	semantics::configuration	SemanticsPropertyKey		Ref	bool	
@@ -3934,7 +4002,9 @@ param	child_value	childValue	T	none		0
 item	mergeChild	merge_child	Method	semantics::configuration	SemanticsConfiguration		RefMut	()	
 param	child	child	&SemanticsConfiguration	none		0
 item	mergingEnabled	merging_enabled	Method	semantics::node	SemanticsNode		Ref	bool	
+item	message	message	Method	content_resolver	ContentResolverError		Ref	String	REACHABLE
 field	meta	meta	window::menu	KeyShortcut	bool
+field	method	method	content_resolver	FakeProviderCall	String
 item	mimeTypeCount	mime_type_count	Method	clipboard	ClipMetadata		Ref	usize	REACHABLE
 item	mimeTypes	mime_types	Method	clipboard	ClipItem		Ref	Vec<String>	REACHABLE
 item	mimeTypes	mime_types	Method	clipboard	ClipMetadata		Ref	&[String]	REACHABLE
@@ -4063,6 +4133,8 @@ item	new	new	Function	layout::pinnable	PinnedHandle		None	PinnedHandle
 param	release	release	impl Fn() + 'static	none		0	Fn	0	()		0	0
 item	new	new	Function	layout::subcompose	SubcomposeLayoutState		None	Self	
 param	slot_reuse_policy	slotReusePolicy	Rc<dyn SubcomposeSlotReusePolicy>	none		0
+item	new	new	Function	uri	Uri		None	Uri	REACHABLE
+param	uri_string	uriString	impl Into<String>	none		0
 item	new	new	Function	window::application	WindowState		None	WindowState	REACHABLE
 param	placement	placement	WindowPlacement	none		0
 param	is_minimized	isMinimized	bool	none		0
@@ -4129,6 +4201,9 @@ item	of	of	Function	state	ToggleableState		None	ToggleableState	REACHABLE
 param	value	value	bool	none		0
 item	ofElement	of_element	Function	modifier	Modifier		None	Modifier	REACHABLE
 param	element	element	Rc<dyn AnyElement>	none		0
+item	ofException	of_exception	Function	content_resolver	ContentResolverError		None	ContentResolverError	REACHABLE
+param	class	class	&str	none		0
+param	message	message	&str	none		0
 item	ofOffered	of_offered	Function	clipboard	ClipMetadata		None	ClipMetadata	REACHABLE
 param	types	types	&[String]	none		0
 item	ofScope	of_scope	Function	draw::layer_draw	LayerDraw		None	LayerDraw	
@@ -5360,6 +5435,8 @@ param	description	description	impl Into<String>	none		0
 item	setContentMinSize	set_content_min_size	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
 param	owner	owner	u64	none		0
 param	size	size	Option<IntSize>	none		0
+item	setContentResolverBackend	set_content_resolver_backend	Function	content_resolver			None	()	REACHABLE
+param	backend	backend	Option<Arc<dyn PlatformContentResolver>>	none		0
 item	setContentType	set_content_type	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	content_type	contentType	ContentType	none		0
 item	setCovered	set_covered	Method	platform		NativeLayer	Ref	()	REACHABLE
@@ -6069,6 +6146,16 @@ item	traverseKeyEq	traverse_key_eq	Method	modifier::node		TraversableNode	Ref	bo
 param	key	key	&dyn Any	none		0
 item	trimToSize	trim_to_size	Method	layout::subcompose	SlotIdsSet		RefMut	()	
 param	max_slots_to_retain_for_reuse	maxSlotsToRetainForReuse	usize	none		0
+item	tryCall	try_call	Method	content_resolver	ContentResolver		Ref	Result<Option<Bundle>, ContentResolverError>	REACHABLE
+param	uri	uri	&Uri	none		0
+param	method	method	&str	none		0
+param	arg	arg	Option<&str>	none		0
+param	extras	extras	Option<&Bundle>	none		0
+item	tryCallAuthority	try_call_authority	Method	content_resolver	ContentResolver		Ref	Result<Option<Bundle>, ContentResolverError>	REACHABLE
+param	authority	authority	&str	none		0
+param	method	method	&str	none		0
+param	arg	arg	Option<&str>	none		0
+param	extras	extras	Option<&Bundle>	none		0
 item	tryTake	try_take	Method	shell	ShellAnswerReader		Ref	Option<Result<(), ShellError>>	REACHABLE
 item	turkish	turkish	Function	strings	Strings		None	Strings	REACHABLE
 field	type	type	input::indirect	IndirectPointerEvent	IndirectPointerEventType
@@ -6430,6 +6517,7 @@ deref	DrawWithContentElement	ModifierNodeElement
 deref	DrawWithContentModifier	DrawModifierNode
 deref	DrawWithContentModifier	ModifierNode
 deref	Fake	ShellBackend
+deref	FakeContentProviders	PlatformContentResolver
 deref	FakePermissions	PlatformPermissions
 deref	FakePlatform	PlatformCallbacks
 deref	FixedCountSubcomposeSlotReusePolicy	SubcomposeSlotReusePolicy
@@ -6659,9 +6747,11 @@ type	WindowBackdropInfo	WindowBackdropInfo
 type	WindowFrameStyle	WindowFrameStyle
 type	WindowFullscreen	WindowFullscreen
 type	WindowManager.LayoutParams	WindowManagerLayoutParams
+type	android.content.ContentResolver	ContentResolver
 type	android.content.Context	Context
 type	android.content.res.Configuration	Configuration
 type	android.content.res.Resources	Resources
+type	android.net.Uri	Uri
 type	android.text.format.DateFormat	AndroidDateFormat
 type	android.text.format.DateUtils	DateUtils
 type	android.util.DisplayMetrics	DisplayMetrics
@@ -6729,6 +6819,7 @@ alias	AppIconListener	Rc<dyn Fn(AppIconSource)>
 alias	ApproachIntrinsicMeasureScope	ApproachMeasureScope
 alias	ApproachMeasureBlock	Rc<dyn Fn(&ApproachMeasureScope, &dyn Measurable, Constraints) -> MeasureResult>
 alias	BoundsProvider	Rc<dyn Fn() -> Option<Rect>>
+alias	BundleEntries	BTreeMap<String, SavedValue>
 alias	DrawDragDecoration	Rc<dyn Fn(&mut DrawScope<'_>)>
 alias	FocusChangeCallback	Rc<dyn Fn(FocusState, FocusState)>
 alias	FocusEnterExitBlock	Rc<dyn Fn(&mut FocusEnterExitScope)>
@@ -6751,6 +6842,7 @@ base	ModifierNodeBase	ModifierNodeBase	0		1	modifier_node_impl	0	0
 param-bounds	Composed	1	1	BackHandlerCompat
 param-bounds	DelegatedNode	1	1	ModifierNode
 param-bounds	NodeCell	1	1	ModifierNode
+thread-safe	PlatformContentResolver
 thread-safe	PlatformPermissions
 thread-safe	UserDirsBackend
 copy	AccessibilityServices
@@ -6769,6 +6861,7 @@ copy	CollectionInfo
 copy	CollectionItemInfo
 copy	CompositingStrategy
 copy	ContentDataType
+copy	ContentResolver
 copy	CornerRadii
 copy	DefaultAccessibilityManager
 copy	DialogProperties
@@ -6923,6 +7016,7 @@ package	BoundsProvider
 package	BringIntoViewFuture
 package	BringIntoViewModifierNode
 package	BrushPainter
+package	BundleEntries
 package	CacheDrawModifierNode
 package	CacheDrawScope
 package	Canvas
@@ -6950,6 +7044,8 @@ package	Configuration
 package	ConfigurationValues
 package	ContentDataType
 package	ContentDrawScope
+package	ContentResolver
+package	ContentResolverError
 package	ContentType
 package	Context
 package	CoreSemanticsModifierNode
@@ -6994,7 +7090,10 @@ package	DrawTransform
 package	DrawWithContentModifier
 package	EdgeToEdgeStyle
 package	ElevationShadow
+package	FakeContentProviders
 package	FakePermissions
+package	FakeProvider
+package	FakeProviderCall
 package	FillableData
 package	FirstBaseline
 package	FlingFuture
@@ -7215,6 +7314,7 @@ package	PlaceTarget
 package	Placeable
 package	PlacementApproachInProgress
 package	PlatformCallbacks
+package	PlatformContentResolver
 package	PlatformContextMenu
 package	PlatformContextMenuRequest
 package	PlatformContextMenuStyle
@@ -7348,6 +7448,7 @@ package	TraversableNode
 package	TreeOptions
 package	UiMediaScope
 package	UnplacedAwareModifierNode
+package	Uri
 package	UriHandler
 package	UserDirectory
 package	UserDirsBackend
@@ -7405,6 +7506,7 @@ package	addPointerInputChange
 package	addPointerInputChangeOffset
 package	addPosition
 package	addPrimaryClipChangedListener
+package	addProvider
 package	addWindow
 package	align
 package	alignmentLine
@@ -7459,6 +7561,7 @@ package	asPointerInput
 package	asRotaryInput
 package	asSemantics
 package	asSoftKeyboardInterception
+package	asStr
 package	asTraversable
 package	asUnplacedAware
 package	attachNodeBase
@@ -7496,13 +7599,16 @@ package	boundsInScreen
 package	boundsInWindow
 package	bringIntoView
 package	bringLayoutIntoView
+package	bundleOf
 package	bytes
 package	calculateOcclusions
 package	calculatePosition
 package	calculateRecommendedTimeoutMillis
 package	calculateVelocity
 package	calculateVelocityMax
+package	call
 package	callbacks
+package	calls
 package	cameraDistance
 package	canControlIme
 package	canFocus
@@ -7524,6 +7630,7 @@ package	characterIndex
 package	children
 package	claimLongPress
 package	claimLongPressForMenu
+package	class
 package	clear
 package	clearAndSetSemantics
 package	clearFocus
@@ -7578,6 +7685,8 @@ package	contentColor
 package	contentDataType
 package	contentDescription
 package	contentMinSize
+package	contentResolver
+package	contentResolverBackend
 package	contentType
 package	context
 package	contextMenuContentColor
@@ -7610,6 +7719,7 @@ package	cutoutPath
 package	cutoutRects
 package	cx
 package	dateValue
+package	decode
 package	decodeImageAsync
 package	decodeSize
 package	decodeText
@@ -7713,12 +7823,14 @@ package	effectCoroutineContext
 package	elements
 package	enableEdgeToEdge
 package	enableZ
+package	encode
 package	encodeText
 package	end
 package	endNode
 package	endedNodeShows
 package	enter
 package	enterPictureInPicture
+package	entriesOf
 package	eqDyn
 package	eqKey
 package	error
@@ -7784,6 +7896,7 @@ package	fullscreen
 package	get
 package	getAlignmentLinePosition
 package	getAnimation
+package	getAuthority
 package	getBrush
 package	getClip
 package	getClipEntry
@@ -7791,11 +7904,23 @@ package	getClipEntryNow
 package	getDefaultNightMode
 package	getDisplayCutoutBounds
 package	getDisplayName
+package	getEncodedAuthority
+package	getEncodedPath
+package	getEncodedQuery
 package	getFloat
+package	getFragment
 package	getItemAt
+package	getLastPathSegment
 package	getMimeType
 package	getOrElse
+package	getPath
 package	getPathData
+package	getPathSegments
+package	getQuery
+package	getQueryParameter
+package	getQueryParameterNames
+package	getQueryParameters
+package	getScheme
 package	getScrollViewportLength
 package	getSize
 package	getSlotsToRetain
@@ -7930,6 +8055,7 @@ package	isGranted
 package	isHandedOff
 package	isHdr
 package	isHidden
+package	isHierarchical
 package	isHorizontal
 package	isIdentity
 package	isImportantForAccessibility
@@ -8087,6 +8213,7 @@ package	menuItems
 package	merge
 package	mergeChild
 package	mergingEnabled
+package	message
 package	mimeTypeCount
 package	mimeTypes
 package	minApproachIntrinsicHeight
@@ -8512,6 +8639,7 @@ package	setContent
 package	setContentDataType
 package	setContentDescription
 package	setContentMinSize
+package	setContentResolverBackend
 package	setContentType
 package	setCovered
 package	setCustomActions
@@ -8765,6 +8893,8 @@ package	traverseDescendants
 package	traverseKey
 package	traverseKeyEq
 package	trimToSize
+package	tryCall
+package	tryCallAuthority
 package	tryTake
 package	typedCodePoint
 package	uiMode
@@ -8893,6 +9023,7 @@ outside	BlurredEdgeTreatment	draw::modifiers
 outside	BoundsProvider	focus
 outside	BringIntoViewFuture	focus
 outside	BringIntoViewModifierNode	focus
+outside	BundleEntries	content_resolver
 outside	CacheDrawModifierNode	draw::modifiers
 outside	CacheDrawScope	draw::modifiers
 outside	CanvasState	draw
@@ -8940,7 +9071,10 @@ outside	DrawTransform	draw::scope
 outside	DrawWithContentModifier	draw::modifiers
 outside	EdgeToEdgeStyle	edge_to_edge
 outside	ElevationShadow	graphics_context
+outside	FakeContentProviders	content_resolver
 outside	FakePermissions	permissions
+outside	FakeProvider	content_resolver
+outside	FakeProviderCall	content_resolver
 outside	FillableData	semantics
 outside	FlingFuture	input
 outside	FocusChangeCallback	focus
@@ -9072,6 +9206,7 @@ outside	PinnedHandle	layout
 outside	PlaceTarget	layout
 outside	PlacementApproachInProgress	layout
 outside	PlatformCallbacks	platform
+outside	PlatformContentResolver	content_resolver
 outside	PlatformContextMenuRequest	context_menu
 outside	PlatformDragAndDrop	draganddrop
 outside	PlatformHandle	platform
@@ -9217,9 +9352,11 @@ outside	bring_into_view	focus
 outside	bring_layout_into_view	focus
 outside	caret_area	platform_text_layout
 outside	compare_mime_types	clipboard
+outside	content_resolver_backend	content_resolver
 outside	current_app_icon_painter	window::app_icon
 outside	current_system_density	platform
 outside	current_system_theme	platform
+outside	decode	uri
 outside	decode_text	clipboard
 outside	default_draw_elevation_shadow	graphics_context
 outside	default_draw_image_mask	graphics_context
@@ -9231,7 +9368,9 @@ outside	detach_node_base	modifier
 outside	drag	draganddrop
 outside	draw_into_bitmap	draw
 outside	draw_vector	draw::painter
+outside	encode	uri
 outside	encode_text	clipboard
+outside	entries_of	content_resolver
 outside	establish_text_input_session	platform_text_input
 outside	fake_resolver	platform
 outside	file_path_of_uri	clipboard
@@ -9281,6 +9420,7 @@ outside	set_app_icon_painter	window::app_icon
 outside	set_application_control	window::application
 outside	set_bitmap_renderer	draw
 outside	set_character_palette	platform
+outside	set_content_resolver_backend	content_resolver
 outside	set_permission_provider	permissions
 outside	set_permissions_backend	permissions
 outside	set_second_instance_root	single_instance
@@ -9333,6 +9473,8 @@ module	ClipboardWatchSupport	clipboard_watch
 module	CollectionPreviewParameterProvider	tooling::preview
 module	ColorPainter	draw::painter
 module	Configuration	configuration
+module	ContentResolver	content_resolver
+module	ContentResolverError	content_resolver
 module	Context	configuration
 module	CustomAccessibilityAction	semantics
 module	DefaultAlpha	draw
@@ -9465,6 +9607,7 @@ module	TextGranularity	platform_text_layout
 module	TextInputService	text_input
 module	TextInputSession	text_input
 module	TransformOrigin	layout
+module	Uri	uri
 module	UserDirectory	user_dirs
 module	VectorPainter	draw::painter
 module	VerticalAlignment	alignment
@@ -9480,6 +9623,7 @@ module	WindowPopup	window::application
 module	WindowPosition	window::application
 module	WindowScope	window::application
 module	WindowState	window::application
+module	bundle_of	content_resolver
 module	canvas_of_image	draw
 module	current_nested_scroll_input	input
 module	default_night_mode	night_mode

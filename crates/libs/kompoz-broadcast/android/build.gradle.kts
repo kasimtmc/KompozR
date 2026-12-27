@@ -30,6 +30,8 @@ dependencies {
     // KompozR's core module, the app's always: its public API (KompozRuntime's context …).
     compileOnly(project(":kompoz"))
 
-    // The format of what crosses JNI (KompozBroadcastWire: plain Kotlin) tested on the host: `testDebugUnitTest`.
+    // The format of what crosses JNI (KompozBroadcastWire: plain Kotlin, on the core's KompozBundleWire) tested on the
+    // host: `testDebugUnitTest`, with the core module's classes (compileOnly isn't on the tests' classpath).
+    testImplementation(project(":kompoz"))
     testImplementation("junit:junit:4.13.2")
 }

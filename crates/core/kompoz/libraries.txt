@@ -81,6 +81,7 @@ library media-streaming media-streaming kompoz_media_hls kompoz_media_dash kompo
 library media-control media-control kompoz_media_control kompoz_media_session
 library secrets secrets kompoz_secrets
 library datastore datastore kompoz_datastore
+library json json kompoz_json
 library folder-watch folder-watch kompoz_folder_watch
 library storage-volumes storage-volumes kompoz_storage_volumes
 library broadcast broadcast kompoz_broadcast

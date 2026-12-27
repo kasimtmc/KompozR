@@ -231,7 +231,7 @@ param	producer	producer	impl FnOnce(ProduceStateScope<T>) -> Fut	none		0	FnOnce	
 item	produceState	produce_state_without_keys	Function	compose			None	State<T>	KOMPOZABLE
 param	initial	initialValue	T	none		0
 param	producer	producer	impl FnOnce(ProduceStateScope<T>) -> Fut	none		0	FnOnce	1	ProduceStateScope<T>	()	ProduceStateScope	1	0
-item	receive	receive	Method	channel	Channel		Ref	ReceiveFuture<T>	SUSPEND
+item	receive	receive	Method	channel	Channel		Ref	Option<T>	SUSPEND
 item	receiveAsFlow	receive_as_flow	Method	channel	Channel		Ref	Flow<T>	
 item	rememberCoroutineScope	remember_coroutine_scope	Function	compose			None	CoroutineScope	
 item	rendezvous	rendezvous	Function	channel	Channel		None	Self	
@@ -252,9 +252,9 @@ item	runTimers	run_timers	Method	executor	Dispatcher		Ref	()
 param	now	now	i64	none		0
 item	runWokenBy	run_woken_by	Method	executor	Dispatcher		Ref	R	
 param	f	f	impl FnOnce() -> R	none		0	FnOnce	0	R		0	0
-item	send	send	Method	channel	Channel		Ref	SendFuture<T>	SUSPEND
+item	send	send	Method	channel	Channel		Ref	bool	SUSPEND
 param	value	value	T	none		0
-item	send	send	Method	channel	ProducerScope		Ref	SendFuture<T>	SUSPEND
+item	send	send	Method	channel	ProducerScope		Ref	bool	SUSPEND
 param	value	value	T	none		0
 item	sendFrame	send_frame	Method	executor	Dispatcher		Ref	()	
 param	now	now	i64	none		0
@@ -302,9 +302,9 @@ param	owner	owner	Option<MutexOwner>	kotlin	null	0
 item	update	update	Method	hot	MutableStateFlow		Ref	()	
 param	transform	transform	impl Fn(&T) -> T	none		0	Fn	1	&T	T		0	0
 item	value	value	Method	hot	StateFlow		Ref	T	
-item	withBackground	with_background	Function	background			None	Background<T>	SUSPEND
+item	withBackground	with_background	Function	background			None	T	SUSPEND
 param	work	work	impl FnOnce() -> T + Send + 'static	none		0	FnOnce	0	T		0	0
-item	withContext	with_context_background	Function	background			None	WithContextBackground<T>	SUSPEND
+item	withContext	with_context_background	Function	background			None	T	SUSPEND
 param	context	context	BackgroundDispatcher	none		0
 param	block	block	F	none		0	FnOnce	0	T		1	0
 item	withContext	with_context_main	Function	background			None	T	SUSPEND

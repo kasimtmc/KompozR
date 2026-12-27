@@ -28,6 +28,8 @@ pub mod clipboard;
 pub mod clipboard_watch;
 // (stage 15 closing) Android's Configuration and Context, LocalConfiguration and LocalContext, on every platform.
 pub mod configuration;
+// (stage 20) Android's ContentResolver.call: another app's content provider called with a string and a Bundle.
+pub mod content_resolver;
 pub mod context_menu;
 pub mod display_list;
 pub mod draganddrop;
@@ -62,6 +64,8 @@ pub mod text_input;
 // (WP4a: tooling preview)
 pub mod tooling;
 pub mod unit;
+// (stage 20) Android's android.net.Uri: a URI's text read in parts (navigation's NavUri is it).
+pub mod uri;
 pub mod user_dirs;
 pub mod util;
 pub mod window;

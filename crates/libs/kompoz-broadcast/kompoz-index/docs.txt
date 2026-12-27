@@ -81,7 +81,7 @@ doc	fake	FakeBroadcasts	send_broadcast	Sends `intent` as a plain broadcast from 
 doc	fake	FakeBroadcasts	send_ordered_broadcast	Sends `intent` as an ordered broadcast from another app holding `senderPermissions` (Android's `sendOrderedBroadcast` with a result receiver), its result `initialCode`, `initialData` and `initialExtras` to start with: the result after the last receiver (or the one that aborted it).
 doc	intent	Intent	set_action	Sets its action (Android's `setAction`).
 doc	receiver		set_broadcast_receivers_backend	The platform's broadcasts (set as it starts: Android's as the app's library loads; a test's).
-doc	intent	Intent	set_data_string	Sets its data's URI (Android's `setData(Uri.parse(uri))`).
+doc	intent	Intent	set_data_string	Sets its data's URI (Android's `setData(android.net.Uri.parse(uri))`).
 doc	intent	Intent	set_flags	Sets its flags (Android's `setFlags`).
 doc	intent	Intent	set_package	Limits it to the app `package` (Android's `setPackage`).
 doc	intent	IntentFilter	set_priority	Sets its priority (Android's `setPriority`).

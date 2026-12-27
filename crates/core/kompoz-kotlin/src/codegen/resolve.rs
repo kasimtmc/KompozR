@@ -289,6 +289,9 @@ impl Ty {
             Ty::Named(n, a) if n == "Result" => a.first().cloned().unwrap_or(Ty::Unknown),
             Ty::Map(k, v) => Ty::Pair(k.clone(), v.clone()),
             Ty::String => Ty::Char,
+            // ((stage 20) an API type that derefs to a slice is Kotlin's `List` of its elements: kompoz-json's
+            // `JsonArray`, a `List<JsonElement>`)
+            Ty::Named(n, _) => slice_element(n).map_or(Ty::Unknown, Ty::from_rust),
             _ => Ty::Unknown,
         }
     }
@@ -385,6 +388,9 @@ impl Ty {
             // ((stage 16 K4) a mutable map's entry: `setValue` its own)
             Ty::Named(n, _) if n == "MutableEntry" => &["KtMapEntry", "KtComponents", "KtScope"],
             Ty::ClosedRange(_) => &["KtClosedRange", "KtScope"],
+            // ((stage 20) an API type that derefs to a slice: Kotlin's `List` of its elements — kompoz-json's
+            // `JsonArray` —, its reads a list's)
+            Ty::Named(n, _) if slice_element(n).is_some() => &["KtList", "KtScope"],
             _ => &["KtScope"],
         }
     }
@@ -1578,6 +1584,15 @@ pub(crate) fn owner_name(kotlin: &str) -> String {
         "String" => "String".into(),
         _ => kotlin.to_string(),
     }
+}
+
+/// (stage 20) The element of the slice the API type `name` derefs to (`JsonArray` → `JsonElement`: Kotlin's
+/// `List<JsonElement>`), if it derefs to one.
+fn slice_element(name: &str) -> Option<&'static str> {
+    crate::index::DEREFS
+        .iter()
+        .find(|(from, _)| *from == name)
+        .and_then(|(_, to)| to.strip_prefix('[')?.strip_suffix(']'))
 }
 
 #[cfg(test)]
