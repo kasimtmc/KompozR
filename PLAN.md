@@ -19,7 +19,7 @@ deneyimi ve sürümleme ilkeleri, 20. ve 22. aşamalar).
 | Platform | Hepsi bizim: Wayland, X11, Win32, AppKit, Android, web katmanları ve GPU arka uçları. Pencere soyutlaması ya da hazır çizim kütüphanesi (winit, wgpu, SDL) yok |
 | GPU | Vulkan, Metal, WebGPU; Windows'ta seçilebilir Direct3D 11 (19. aşama); eski ve sınırlı donanım için OpenGL ES 3 / WebGL 2 (20. aşama; kullanıcının kararı 2026-12-15, eski "OpenGL ES / WebGL 2 yok" kararının yerine) |
 | Metin | Saf Rust: `skrifa`/`swash` (yazı tipi okuma, glif çizimi), `harfrust` (şekillendirme), `fontique` (sistem yazı tipleri, yedek yazı tipleri) |
-| Lisans | Apache 2.0 |
+| Lisans | MIT ya da Apache 2.0, seçime bağlı (`MIT OR Apache-2.0`, Rust'ınki gibi; 20. aşama, kullanıcının kararı 2026-12-27, eski "Apache 2.0" kararının yerine). Yalnızca Apache 2.0 ile lisanslı koddan aktarılan dosyalar yalnızca Apache 2.0'dır; NOTICE ve her crate'in `license` alanı söyler |
 | Dil sürümü | Rust 2024 baskısı, kararlı derleyici; en düşük sürüm ilk yayında sabitlenir |
 | Rust yazımında çağrılar | A biçimi (Aşama 0 prototipinden): `#[kompozable]` gövdesinde Kotlin'deki gibi adlı bağımsız değişkenler (`ad = değer`), varsayılanlar ve sondaki kapanış; büyük harfli çağrılar her zaman, küçük harfli işlev ve yöntem çağrıları adlı bir değişken olduğunda kurucuya çevrilir |
 | Rust yazımında adlar | İşlevler Compose'daki gibi (`Column`, `Text`), parametre ve yöntemler Rust'taki gibi (`vertical_arrangement`, `fill_max_width()`) |

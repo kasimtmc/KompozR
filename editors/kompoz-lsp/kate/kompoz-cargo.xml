@@ -6,7 +6,7 @@
   their dependency lines) and not every file Kate reads as TOML (other .toml files, .ini, .conf, .cfg …).
 -->
 <language name="KompozR Cargo" section="Configuration" version="1" kateversion="5.79" extensions="Cargo.toml"
-          mimetype="" priority="20" license="Apache-2.0" author="plyGround">
+          mimetype="" priority="20" license="MIT OR Apache-2.0" author="plyGround">
   <highlighting>
     <contexts>
       <context name="Normal" attribute="Normal Text" lineEndContext="#stay">

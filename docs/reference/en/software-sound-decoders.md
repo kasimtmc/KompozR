@@ -57,7 +57,7 @@ Which decoder plays a sound follows the player's `ExtensionRendererMode`, as for
 
 ## Licences and patents
 
-The crates are KompozR's, under its licence, with what they took from others named in KompozR's `NOTICE` file, which goes with any copy of them (an app's legal notices included):
+The crates are KompozR's, under its licence (the MIT License or the Apache License 2.0, at your option), with what they took from others named in KompozR's `NOTICE` file, which goes with any copy of them (an app's legal notices included); `kompoz-opus`'s and `kompoz-vorbis`'s `license` is `(MIT OR Apache-2.0) AND BSD-3-Clause`, so an app's licence report lists the BSD licence too:
 
 - `kompoz-opus` follows RFC 6716's reference decoder and libopus 1.6 (the same code), and its tables are libopus's: BSD 3-Clause License (Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon). Opus's royalty-free patent licences are those its licence file names.
 - `kompoz-vorbis` follows the Vorbis I specification, and libvorbis 1.3.7 where its output is to match libvorbis's to rounding (floor curves, block overlap): BSD 3-Clause License (Xiph.Org Foundation).

@@ -4,7 +4,9 @@ description = "KompozR's platforms: the app core (frames, events, the kept frame
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (MIT OR Apache-2.0), with what NOTICE lists: android/src/main/res, Compose ui's translated texts, and
+# src/app/title_bar.rs's Material icons (Apache-2.0 only); src/web/fonts, Noto Sans (the SIL Open Font License).
+license = "(MIT OR Apache-2.0) AND Apache-2.0 AND OFL-1.1"
 repository.workspace = true
 
 [package.metadata.kompoz]

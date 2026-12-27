@@ -9,7 +9,7 @@
     "color": "#6750A4",
     "theme": "dark"
   },
-  "license": "Apache-2.0",
+  "license": "(MIT OR Apache-2.0)",
   "repository": {
     "type": "git",
     "url": "https://github.com/kasimtmc/kompozr",

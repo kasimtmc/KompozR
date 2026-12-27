@@ -3,7 +3,8 @@
 //! move the window, double-clicked to maximize it, the window manager's menu on the secondary button. In the
 //! system's colors (its dark theme, its accent: Material 3's roles as Compose's dynamic color schemes work them out
 //! of the system's palette), not the app's: it stands in for the system's. Foundation's pieces only (material is a
-//! later stage); its icons are Material icons' paths (Apache-2.0, as Compose's material-icons).
+//! later stage); its icons are Material icons' paths (Apache-2.0, as Compose's material-icons; NOTICE), which makes
+//! this file Apache-2.0 only.
 //!
 //! [`Metrics::title_bar`]: super::Metrics::title_bar
 

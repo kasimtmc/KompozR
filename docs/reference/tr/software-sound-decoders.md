@@ -57,7 +57,7 @@ Bir sesi hangi çözücünün çalacağı, videolardaki gibi oynatıcının `Ext
 
 ## Lisanslar ve patentler
 
-Paketler KompozR'ındır, onun lisansıyla; başkalarından aldıkları KompozR'ın `NOTICE` dosyasında adlandırılır ve bu dosya onların her kopyasıyla (bir uygulamanın yasal bildirimleri de) birlikte gider:
+Paketler KompozR'ındır, onun lisansıyla (seçime bağlı olarak MIT Lisansı ya da Apache Lisansı 2.0); başkalarından aldıkları KompozR'ın `NOTICE` dosyasında adlandırılır ve bu dosya onların her kopyasıyla (bir uygulamanın yasal bildirimleri de) birlikte gider. `kompoz-opus`'un ve `kompoz-vorbis`'in `license` alanı `(MIT OR Apache-2.0) AND BSD-3-Clause`'tur, bu yüzden bir uygulamanın lisans dökümü BSD lisansını da sayar:
 
 - `kompoz-opus`, RFC 6716'nın başvuru çözücüsünü ve libopus 1.6'yı (aynı kod) izler, tabloları libopus'unkilerdir: BSD 3 Maddeli Lisans (Xiph.Org, Skype Limited, Octasic, Jean-Marc Valin, Timothy B. Terriberry, CSIRO, Gregory Maxwell, Mark Borgerding, Erik de Castro Lopo, Mozilla, Amazon). Opus'un telif ücretsiz patent lisansları, lisans dosyasının adlandırdıklarıdır.
 - `kompoz-vorbis`, Vorbis I belirtimini; çıktısının libvorbis'inkine yuvarlamasına dek uyması gereken yerde (taban eğrileri, blokların örtüşmesi) libvorbis 1.3.7'yi izler: BSD 3 Maddeli Lisans (Xiph.Org Foundation).

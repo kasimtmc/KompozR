@@ -5,7 +5,7 @@
   rules. A .kt file is JVM Kotlin (an Android app's own) and stays Kate's Kotlin, not KompozR's language server's.
 -->
 <language name="KompozR Kotlin" section="Sources" version="1" kateversion="5.79" extensions="*.kr"
-          mimetype="text/x-kompozr-kotlin" priority="20" indenter="cstyle" license="Apache-2.0" author="plyGround">
+          mimetype="text/x-kompozr-kotlin" priority="20" indenter="cstyle" license="MIT OR Apache-2.0" author="plyGround">
   <highlighting>
     <contexts>
       <context name="Normal" attribute="Normal Text" lineEndContext="#stay">

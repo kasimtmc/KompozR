@@ -5,6 +5,18 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### KompozR is dual-licensed, MIT or Apache-2.0, as Rust is (stage 20)
+
+- KompozR's code is licensed under the MIT License or the Apache License 2.0, at the user's choice (`MIT OR
+  Apache-2.0`; `LICENSE-MIT`, `LICENSE-APACHE`, the README's licence and contribution terms, CONTRIBUTING). Files
+  taken from elsewhere keep their licences and the crates holding them name those too: what is ported from
+  Apache-2.0-only code (hwui's stretch effect, Compose's translated texts and design tokens, the Material icons,
+  minikin's `mk_hyb_file.py`) is Apache-2.0 only, `(MIT OR Apache-2.0) AND Apache-2.0`; kompoz-gpu adds FreeType's
+  licence and HarfBuzz's, kompoz-graphics Skia's BSD licence, kompoz-opus and kompoz-vorbis libopus's and libvorbis's,
+  kompoz-qr qrose's MIT licence, kompoz-ui and kompoz-resources the Unicode licence of CLDR's data, kompoz-platform
+  and kompoz-resources the fonts' SIL Open Font License. NOTICE lists every such file (Skia's port, Compose's data,
+  the CLDR data, the fonts and KDE's blur protocol newly).
+
 ### KompozR as a git dependency builds from a cold start: the macros' index of what a crate depends on (stage 20)
 
 - Fixed: an app depending on KompozR by git (Tını: `cargo build` in an empty `CARGO_TARGET_DIR`) failed to compile

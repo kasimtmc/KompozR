@@ -185,7 +185,7 @@ No package is signed with a developer's identity: sign them with yours before pu
 
 ## Licenses: `kompoz licenses`
 
-`kompoz licenses` lists the licenses of everything the app ships, from its own dependency graph for the target (`--target <triple>` or `--platform <platform>`): each crate built into the program with its license and license files, the patent licenses among them (PATENTS files, told apart), KompozR's LICENSE and NOTICE, the system libraries its packages ship or ask the system for, and the prebuilt packages. `--out <dir>` writes the folder a package ships (`THIRD-PARTY.txt` and the texts); `--json` gives it in the form an app's licenses screen reads.
+`kompoz licenses` lists the licenses of everything the app ships, from its own dependency graph for the target (`--target <triple>` or `--platform <platform>`): each crate built into the program with its license and license files, the patent licenses among them (PATENTS files, told apart), KompozR's licence texts (MIT and Apache-2.0) and NOTICE, the system libraries its packages ship or ask the system for, and the prebuilt packages. `--out <dir>` writes the folder a package ships (`THIRD-PARTY.txt` and the texts); `--json` gives it in the form an app's licenses screen reads.
 
 ## Prebuilt parts: `kompoz packages`
 

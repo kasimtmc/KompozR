@@ -8,7 +8,8 @@
 //! list), the patterns' values pooled —, the same bytes for the same files (an exception's capitals, which
 //! `mk_hyb_file.py` would refuse and AOSP's files don't have, taken in lower case); then each file read back as
 //! `mk_hyb_file.py`'s verification does (its alphabet, its patterns and exceptions) and compared with what it was made
-//! from.
+//! from. Being a port of Apache-2.0 code, this file is under the Apache License 2.0 only (NOTICE), not under the MIT
+//! License KompozR's own code may also be used under.
 //!
 //! What is made (from `sources/languages.txt`, the languages and their licences, and `sources/<tag>/hyph-<tag>.*`):
 //! - `data/hyph-<tag>.hyb`, a language a file;
@@ -323,8 +324,9 @@ fn notices_txt(table: &Table, notices: &[(&Language, String)]) -> String {
     out.push_str(
         "kompoz-hyphenation-patterns: third-party notices\n\
          ================================================\n\n\
-         This crate's code is KompozR's (Apache License 2.0). Its data, data/hyph-<tag>.hyb, are hyphenation patterns\n\
-         of the languages below, each under its own licence, as the notices below give it.\n\n\
+         This crate's code is KompozR's (the MIT License or the Apache License, Version 2.0, at your option). Its data,\n\
+         data/hyph-<tag>.hyb, are hyphenation patterns of the languages below, each under its own licence, as the\n\
+         notices below give it.\n\n\
          WHAT WAS CHANGED. Each language's patterns (hyph-<tag>.pat.txt), exceptions (hyph-<tag>.hyp.txt) and alphabet\n\
          (hyph-<tag>.chr.txt) were converted, unchanged in what they say, into the binary format of Android's minikin\n\
          (a .hyb file) by `cargo xtask hyphen-patterns`, a port of AOSP's mk_hyb_file.py. For the languages from\n\

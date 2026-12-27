@@ -11,7 +11,7 @@
   them. A source without kompoz! is Kate's Rust throughout; .kr files (kompoz_file!'s) are "KompozR Kotlin" (Kate's Kotlin).
 -->
 <language name="KompozR" section="Sources" version="2" kateversion="5.79" extensions="*.rs"
-          mimetype="text/rust" priority="20" indenter="cstyle" license="Apache-2.0" author="plyGround">
+          mimetype="text/rust" priority="20" indenter="cstyle" license="MIT OR Apache-2.0" author="plyGround">
   <highlighting>
     <list name="control">
       <item>if</item><item>else</item><item>when</item><item>for</item><item>while</item><item>do</item>

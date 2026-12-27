@@ -1,4 +1,6 @@
-//! CLDR's plural rules (CMP's CLDRPluralRuleLists.kt, generated there from CLDR by its build: copied as it is).
+//! CLDR's plural rules (CMP's CLDRPluralRuleLists.kt, generated there from CLDR by its build: copied as it is). Being
+//! Compose Multiplatform's file (Apache License 2.0) of CLDR's data (Unicode License V3), it is under those licences
+//! only, not under the MIT License (NOTICE).
 
 use super::PluralCategory;
 

@@ -1,7 +1,8 @@
 //! The icons material3's components draw themselves, as Compose's internal Icons.kt: copies of a few of
 //! material-icons-core's (a menu's arrows, a chip's check, a date picker's calendar, a time picker's clock and
 //! keyboard, …), so that material3 needn't depend on the icons. Each is an [`ImageVector`] built the first time it is
-//! asked for and shared after (Compose's backing `_name` fields), as the icons crate builds its own.
+//! asked for and shared after (Compose's backing `_name` fields), as the icons crate builds its own. The icons' paths
+//! are Material's (Apache-2.0, as Compose's material-icons; NOTICE): this file is under the Apache License 2.0 only.
 //!
 //! In Kotlin's syntax, `Icons.Filled.Close` is `Icons::Filled::Close()`.
 

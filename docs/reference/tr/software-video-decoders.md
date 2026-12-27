@@ -166,7 +166,7 @@ dek çözme) ve anahtar kare atlamaları. Bir dosyayı oynatıp oynatmadığın�
 
 Bu bir hukuki görüş değildir.
 
-**Telif.** `kompoz-vpx`, KompozR'ın lisansı (Apache-2.0) altında KompozR'ın kendi kodudur. Üçüncü taraf kodu içermez (libvpx yalnızca sınamaların başvurusu olarak kullanıldı); bu yüzden bir uygulamanın taşıdığı NOTICE'a bir şey eklemez.
+**Telif.** `kompoz-vpx`, KompozR'ın lisansı (MIT OR Apache-2.0) altında KompozR'ın kendi kodudur. Üçüncü taraf kodu içermez (libvpx yalnızca sınamaların başvurusu olarak kullanıldı); bu yüzden bir uygulamanın taşıdığı NOTICE'a bir şey eklemez.
 
 **VP8.** libvpx ile gelen Google patent izni (WebM Projesi'nin "Additional IP Rights Grant" metni) Google'ın patentlerini Google'ın kendi uygulaması için kapsar; bizim çözücümüz aynı biçimin ayrı bir uygulamasıdır, bu yüzden o iznin sözcüklerinin açıkça içinde değildir. Google 2013'te MPEG LA'dan, VP8 için zorunlu olabilecek 11 sahibin patentleri altında bir lisans aldı ve bunu, uygulaması hangisi olursa olsun her VP8 kullanıcısına **VP8 Patent Cross-License Agreement** olarak sunar (https://www.webmproject.org/cross-license/). Kendiliğinden geçerli değildir: her şirket onu kendisi için, ücretsiz, kendi VP8 için zorunlu patentlerini de aynı biçimde lisanslamak karşılığında kabul eder. VP8 çözümü içeren bir uygulamanın yapımcısı onu imzalayabilir.
 

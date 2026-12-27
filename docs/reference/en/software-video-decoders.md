@@ -160,7 +160,7 @@ file.
 
 This is not legal advice.
 
-**Copyright.** `kompoz-vpx` is KompozR's own code under KompozR's licence (Apache-2.0). It contains no third-party code (libvpx was used only as the tests' reference), so it adds nothing to the NOTICE an app carries.
+**Copyright.** `kompoz-vpx` is KompozR's own code under KompozR's licence (MIT OR Apache-2.0). It contains no third-party code (libvpx was used only as the tests' reference), so it adds nothing to the NOTICE an app carries.
 
 **VP8.** Google's patent grant shipped with libvpx (the WebM Project's "Additional IP Rights Grant") covers Google's patents for Google's own implementation; our decoder is a separate implementation of the same format, so it is not plainly within that grant's wording. In 2013 Google took a licence from MPEG LA under the patents of 11 holders that may be essential to VP8, and offers it to any VP8 user, whatever the implementation, as the **VP8 Patent Cross-License Agreement** (https://www.webmproject.org/cross-license/). It is not automatic: each company accepts it for itself, at no charge, in return for licensing its own VP8-necessary patents alike. An app maker shipping VP8 decoding may sign it.
 

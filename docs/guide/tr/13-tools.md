@@ -185,7 +185,7 @@ Hiçbir paket bir geliştiricinin kimliğiyle imzalanmaz: bir mağazada yayımla
 
 ## Lisanslar: `kompoz licenses`
 
-`kompoz licenses`, uygulamanın taşıdığı her şeyin lisanslarını, uygulamanın o hedef için kendi bağımlılık çizgesinden sayar (`--target <üçlü>` ya da `--platform <platform>`): programa derlenen her crate lisansı ve lisans dosyalarıyla, aralarındaki patent lisansları (PATENTS dosyaları, ayrı tutularak), KompozR'ın LICENSE ve NOTICE dosyaları, paketlerinin taşıdığı ya da sistemden istediği sistem kitaplıkları ve önceden derlenmiş paketler. `--out <klasör>` bir paketin taşıdığı klasörü yazar (`THIRD-PARTY.txt` ve metinler); `--json` onu bir uygulamanın lisanslar ekranının okuduğu biçimde verir.
+`kompoz licenses`, uygulamanın taşıdığı her şeyin lisanslarını, uygulamanın o hedef için kendi bağımlılık çizgesinden sayar (`--target <üçlü>` ya da `--platform <platform>`): programa derlenen her crate lisansı ve lisans dosyalarıyla, aralarındaki patent lisansları (PATENTS dosyaları, ayrı tutularak), KompozR'ın lisans metinleri (MIT ve Apache-2.0) ve NOTICE dosyası, paketlerinin taşıdığı ya da sistemden istediği sistem kitaplıkları ve önceden derlenmiş paketler. `--out <klasör>` bir paketin taşıdığı klasörü yazar (`THIRD-PARTY.txt` ve metinler); `--json` onu bir uygulamanın lisanslar ekranının okuduğu biçimde verir.
 
 ## Önceden derlenmiş parçalar: `kompoz packages`
 

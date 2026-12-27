@@ -96,4 +96,15 @@ KompozR builds with Rust 1.95 or newer (its MSRV; the web needs a nightly).
 
 ## License
 
-Apache License 2.0: see [LICENSE](LICENSE). KompozR follows the public API and behaviour of Jetpack Compose and of the libraries named in the components list; [NOTICE](NOTICE) lists what it takes from other projects.
+KompozR is licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or https://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or https://opensource.org/licenses/MIT)
+
+at your option.
+
+KompozR follows the public API and behaviour of Jetpack Compose and of the libraries named in the components list. What it takes from other projects keeps its own licence, and [NOTICE](NOTICE) lists it: the files ported from code under the Apache License, Version 2.0 alone (Android's stretch effect, Compose's translated texts and design tokens, the Material icons, minikin's hyphenation file maker) are under that licence only, and each crate's `license` field names every licence its files are under.
+
+### Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

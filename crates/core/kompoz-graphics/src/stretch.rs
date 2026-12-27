@@ -1,5 +1,6 @@
 //! Android's stretch overscroll as its renderer draws it (hwui's `StretchEffect`, libs/hwui/effects/StretchEffect.h
-//! and .cpp, AOSP, Copyright 2021 The Android Open Source Project, Apache License 2.0): a layer property that warps
+//! and .cpp, AOSP, Copyright 2021 The Android Open Source Project, Apache License 2.0; ported from it, this file is
+//! under the Apache License 2.0 only, see NOTICE): a layer property that warps
 //! what the layer drew, pulled from an edge, the content nearest the edge stretched most. Android's EdgeEffect sets
 //! it on the RenderNode it draws into (RenderNode.stretch, merged with what is set already); foundation's stretch
 //! overscroll sets it on a graphics layer the same way.

@@ -63,7 +63,7 @@ pub(crate) const EVERYTHING: &[&str] = &[
 /// READMEs against the guide's examples; `components-list --check`; `catalog --check`, whose chapter links read the
 /// guide's pages), or no check at all but the docs': the root's
 /// Markdown (README, CHANGELOG, CONTRIBUTING, PLAN), docs/ (its examples are a package: guide-examples).
-pub(crate) const DOCS: &[&str] = &["docs/**", "*.md", "LICENSE", "NOTICE"];
+pub(crate) const DOCS: &[&str] = &["docs/**", "*.md", "LICENSE-APACHE", "LICENSE-MIT", "NOTICE"];
 /// Files outside the packages that no job reads: the other workflows (miri-weekly.yml and fuzz-weekly.yml run on their
 /// own schedules), the fuzz targets (fuzz/: a workspace of its own, which fuzz-weekly.yml builds and runs), the install
 /// scripts (a user's, by hand).
@@ -479,7 +479,7 @@ pub(crate) const JOBS: &[Job] = &[
         covers: &[
             Covers::Carries(Windows),
             Covers::Packages(Windows, &["showcase"]),
-            Covers::Files(&[WINDOWS_CLEAR_DESKTOP, "LICENSE", "NOTICE"]),
+            Covers::Files(&[WINDOWS_CLEAR_DESKTOP, "LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]),
         ],
     },
     // macOS in two jobs side by side: the workspace's tests in three shards (the showcase's headless pictures in
@@ -515,7 +515,7 @@ pub(crate) const JOBS: &[Job] = &[
         covers: &[
             Covers::Carries(Linux),
             Covers::Packages(Linux, &["showcase"]),
-            Covers::Files(&["LICENSE", "NOTICE", "xtask/kompoz-tool.toml"]),
+            Covers::Files(&["LICENSE-APACHE", "LICENSE-MIT", "NOTICE", "xtask/kompoz-tool.toml"]),
         ],
     },
     // (by hand only, as before: the release workflow's packages, the showcase's on each platform, as a dry run)
@@ -532,7 +532,7 @@ pub(crate) const JOBS: &[Job] = &[
             Covers::Packages(Macos, &["showcase"]),
             Covers::Packages(Android, &["showcase"]),
             Covers::Packages(Web, &["showcase"]),
-            Covers::Files(&[".github/workflows/release.yml", "LICENSE", "NOTICE"]),
+            Covers::Files(&[".github/workflows/release.yml", "LICENSE-APACHE", "LICENSE-MIT", "NOTICE"]),
         ],
     },
     // (editors/server-lookup.json: how both editors find kompoz-lsp, the cases their tests run)

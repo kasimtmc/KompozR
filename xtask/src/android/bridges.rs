@@ -17,7 +17,9 @@
 //!
 //! Default folder: `target/android-bridges`. Gradle runs offline unless --online, as the other Android tasks.
 //! The folder is what `kompoz packages archive <dir> --name kompozr-android-bridges --version <KompozR's>
-//! --license Apache-2.0 --target android` makes the prebuilt package repository's archive of.
+//! --license <SPDX> --target android` makes the prebuilt package repository's archive of: KompozR's modules are
+//! `(MIT OR Apache-2.0) AND Apache-2.0` (kompoz-platform's resources hold Compose's translated texts, Apache-2.0
+//! only), and the libraries they use add their own (AndroidX's, Media3's and Kotlin's are Apache-2.0).
 
 use super::{MIN_SDK, newest_build_tools, project, sdk};
 use kompoz_api_index::jar::Jar;

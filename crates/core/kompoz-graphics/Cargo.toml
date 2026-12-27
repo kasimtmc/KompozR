@@ -4,7 +4,10 @@ description = "KompozR's graphics foundations: units and geometry, colors and co
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (MIT OR Apache-2.0), with what NOTICE lists: src/stretch.rs, ported from Android's hwui (Apache-2.0
+# only); src/path/curves.rs, ported from Skia (BSD-3-Clause). The JPEG and WebP decoders' zune-jpeg and image-webp
+# code (MIT OR Apache-2.0, or Zlib) is under KompozR's own terms.
+license = "(MIT OR Apache-2.0) AND Apache-2.0 AND BSD-3-Clause"
 repository.workspace = true
 
 [package.metadata.kompoz]

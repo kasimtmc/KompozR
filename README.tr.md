@@ -96,4 +96,13 @@ KompozR, Rust 1.95 ya da daha yenisiyle derlenir (en düşük sürümü, MSRV; w
 
 ## Lisans
 
-Apache Lisansı 2.0: bkz. [LICENSE](LICENSE). KompozR, Jetpack Compose'un ve bileşenler listesinde adı geçen kitaplıkların herkese açık API'sini ve davranışını izler; başka projelerden aldıkları [NOTICE](NOTICE)'ta yazılıdır.
+KompozR, seçiminize bağlı olarak şunlardan biriyle lisanslanmıştır:
+
+- Apache Lisansı, Sürüm 2.0 ([LICENSE-APACHE](LICENSE-APACHE) ya da https://www.apache.org/licenses/LICENSE-2.0)
+- MIT lisansı ([LICENSE-MIT](LICENSE-MIT) ya da https://opensource.org/licenses/MIT)
+
+KompozR, Jetpack Compose'un ve bileşenler listesinde adı geçen kitaplıkların herkese açık API'sini ve davranışını izler. Başka projelerden aldıkları kendi lisanslarını korur ve [NOTICE](NOTICE)'ta yazılıdır: yalnızca Apache Lisansı, Sürüm 2.0 ile lisanslı koddan aktarılan dosyalar (Android'in esneme etkisi, Compose'un çevrilmiş metinleri ve tasarım değerleri, Material simgeleri, minikin'in heceleme dosyası yapıcısı) yalnızca o lisanslıdır; her crate'in `license` alanı da dosyalarının bağlı olduğu bütün lisansları adlandırır.
+
+### Katkı
+
+Açıkça aksini belirtmedikçe, eserde yer alması için bilerek gönderdiğiniz her katkı (Apache-2.0 lisansında tanımlandığı biçimiyle), hiçbir ek koşul olmadan, yukarıdaki gibi çift lisanslı olur.

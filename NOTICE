@@ -1,7 +1,10 @@
 KompozR
 Copyright 2026 The KompozR Authors
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+This product is licensed under the MIT License or the Apache License, Version 2.0, at your option (see LICENSE-MIT
+and LICENSE-APACHE). What it takes from other projects, listed below, keeps its own licence: the files ported from
+code under the Apache License, Version 2.0 alone are under the Apache License, Version 2.0 only, not under the MIT
+License, and each crate's `license` field (its Cargo.toml) names every licence its files are under.
 
 KompozR is an independent, cross-platform application framework written in Rust. It follows the behavior and public API
 of Jetpack Compose (Copyright The Android Open Source Project, Apache License 2.0). No source files of it are included.
@@ -9,16 +12,119 @@ of Jetpack Compose (Copyright The Android Open Source Project, Apache License 2.
 crates/core/kompoz-gpu/shaders/stretch.slang and crates/core/kompoz-graphics/src/stretch.rs are ported from Android's
 hwui (frameworks/base/libs/hwui/effects/StretchEffect.h and StretchEffect.cpp, the Android Open Source Project),
 Copyright 2021 The Android Open Source Project, licensed under the Apache License, Version 2.0; changed as each file
-says.
+says. These two files are under the Apache License, Version 2.0 only.
+
+crates/core/kompoz-graphics/src/path/curves.rs is ported from Skia (https://skia.org: SkGeometry, SkCubicClipper and
+SkPathPriv's winding and convexity), licensed under the BSD 3-Clause License:
+
+  Copyright (c) 2011 Google Inc. All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are
+  met:
+
+    * Redistributions of source code must retain the above copyright
+      notice, this list of conditions and the following disclaimer.
+
+    * Redistributions in binary form must reproduce the above copyright
+      notice, this list of conditions and the following disclaimer in
+      the documentation and/or other materials provided with the
+      distribution.
+
+    * Neither the name of the copyright holder nor the names of its
+      contributors may be used to endorse or promote products derived
+      from this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+  "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+  LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+  A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+  OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+  SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+  LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+  DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+  THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+  (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Jetpack Compose's and Compose Multiplatform's data, converted by KompozR's xtask (Copyright The Android Open Source
+Project; Compose Multiplatform: Copyright JetBrains s.r.o. and respective authors and developers), licensed under the
+Apache License, Version 2.0, and under it only in KompozR:
+  - the translated texts: crates/core/kompoz-ui/src/strings_l10n.rs and
+    crates/core/kompoz-platform/android/src/main/res/values*/strings.xml (Compose ui-android 1.14.0-alpha01's
+    resources); crates/libs/kompoz-material3/src/internal/l10n (Compose Multiplatform material3-desktop
+    1.11.0-alpha07's texts and material3-android 1.6.0-alpha01's resources);
+    crates/libs/kompoz-material3-adaptive/src/layout/internal/l10n (Compose Multiplatform adaptive-layout-desktop
+    1.2.0's texts);
+  - material3's design tokens: crates/libs/kompoz-material3/src/tokens (material3 1.6.0-alpha01's);
+  - the Material icons (Google's Material Design icons, as Compose's material-icons-core and material-icons-extended
+    1.7.8 build them): crates/libs/kompoz-material-icons-core and crates/libs/kompoz-material-icons-extended (data/,
+    src/generated), and the copies of a few in crates/libs/kompoz-material3/src/internal/icons.rs,
+    crates/core/kompoz-platform/src/app/title_bar.rs and crates/libs/kompoz-pip/src/controls.rs;
+  - CLDR's plural rules as Compose Multiplatform's CLDRPluralRuleLists.kt has them:
+    crates/libs/kompoz-resources/src/plural/cldr.rs (the rules themselves are CLDR's data, under the Unicode License
+    V3 below).
+
+crates/core/kompoz-ui/src/text_format/relative_l10n.txt is CLDR's relative times as ICU 78's data has them, and
+crates/libs/kompoz-resources/src/plural/cldr.rs CLDR's plural rules (the Unicode Common Locale Data Repository,
+https://cldr.unicode.org), licensed under the Unicode License V3:
+
+  UNICODE LICENSE V3
+
+  COPYRIGHT AND PERMISSION NOTICE
+
+  Copyright © 2016-2025 Unicode, Inc.
+
+  NOTICE TO USER: Carefully read the following legal agreement. BY
+  DOWNLOADING, INSTALLING, COPYING OR OTHERWISE USING DATA FILES, AND/OR
+  SOFTWARE, YOU UNEQUIVOCALLY ACCEPT, AND AGREE TO BE BOUND BY, ALL OF THE
+  TERMS AND CONDITIONS OF THIS AGREEMENT. IF YOU DO NOT AGREE, DO NOT
+  DOWNLOAD, INSTALL, COPY, DISTRIBUTE OR USE THE DATA FILES OR SOFTWARE.
+
+  Permission is hereby granted, free of charge, to any person obtaining a
+  copy of data files and any associated documentation (the "Data Files") or
+  software and any associated documentation (the "Software") to deal in the
+  Data Files or Software without restriction, including without limitation
+  the rights to use, copy, modify, merge, publish, distribute, and/or sell
+  copies of the Data Files or Software, and to permit persons to whom the
+  Data Files or Software are furnished to do so, provided that either (a)
+  this copyright and permission notice appear with all copies of the Data
+  Files or Software, or (b) this copyright and permission notice appear in
+  associated Documentation.
+
+  THE DATA FILES AND SOFTWARE ARE PROVIDED "AS IS", WITHOUT WARRANTY OF ANY
+  KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT OF
+  THIRD PARTY RIGHTS.
+
+  IN NO EVENT SHALL THE COPYRIGHT HOLDER OR HOLDERS INCLUDED IN THIS NOTICE
+  BE LIABLE FOR ANY CLAIM, OR ANY SPECIAL INDIRECT OR CONSEQUENTIAL DAMAGES,
+  OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,
+  WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,
+  ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THE DATA
+  FILES OR SOFTWARE.
+
+  Except as contained in this notice, the name of a copyright holder shall
+  not be used in advertising or otherwise to promote the sale, use or other
+  dealings in these Data Files or Software without prior written
+  authorization of the copyright holder.
+
+crates/core/kompoz-platform/src/web/fonts holds Noto Sans (Regular, Medium and Bold 2.015), Copyright 2022 The Noto
+Project Authors (https://github.com/notofonts/latin-greek-cyrillic), and
+crates/libs/kompoz-resources/samples/kompozResources/font Noto Sans Hebrew (3.001, as sans_regular.ttf and
+sans_bold.ttf), Copyright 2024 The Noto Project Authors (https://github.com/notofonts/hebrew), licensed under the SIL
+Open Font License, Version 1.1 (its text: crates/core/kompoz-platform/src/web/fonts/OFL.txt and
+crates/libs/kompoz-resources/samples/OFL.txt).
 
 crates/core/kompoz-gpu/src/glyph (the coverage rasterizer and the automatic hinter) follows FreeType's code. Portions of
 this software are copyright © 2026 The FreeType Project (https://freetype.org). All rights reserved. FreeType is
-distributed under the FreeType License (FTL); KompozR uses it under that license.
+distributed under the FreeType License (FTL); KompozR uses it under that license, which those files are under as
+well as KompozR's own terms.
 
 crates/core/kompoz-gpu/src/glyph/autohint is derived from skrifa 0.50's automatic hinter (skrifa::outline::autohint, of
 the fontations project, https://github.com/googlefonts/fontations), Copyright 2019 The Fontations Developers,
-licensed under the MIT License or the Apache License, Version 2.0, at your option; KompozR uses it under the
-Apache License, Version 2.0.
+licensed under the MIT License or the Apache License, Version 2.0, at your option; KompozR passes that choice on,
+as its own code's.
 
 crates/core/kompoz-gpu/src/glyph/autohint (closure.rs, gsub.rs) follows HarfBuzz's code (https://harfbuzz.github.io):
 Copyright © 2010-2022 Google, Inc., © 2005-2023 Behdad Esfahbod, © 2004-2023 Red Hat, Inc. and the other
@@ -40,12 +146,12 @@ copyright holders HarfBuzz's COPYING file lists, licensed under the "Old MIT" li
 crates/core/kompoz-graphics/src/image/jpeg follows the arithmetic of zune-jpeg 0.5.15 (its inverse DCT, which follows
 stb_image's, its upsampling and its color conversion: https://github.com/etemesi254/zune-image), Copyright (c)
 zune-image developers, licensed under the MIT License, the Apache License, Version 2.0, or the zlib License, at your
-option; KompozR uses it under the Apache License, Version 2.0.
+option; KompozR uses it under the MIT License or the Apache License, Version 2.0, at your option, as its own code.
 
 crates/core/kompoz-graphics/src/image/webp is derived from image-webp 0.2.4's decoders (its VP8 and VP8L decoders, loop
 filter, transforms, Huffman codes and YUV conversion: https://github.com/image-rs/image-webp), Copyright the
 image-webp developers, licensed under the MIT License or the Apache License, Version 2.0, at your option; KompozR
-uses it under the Apache License, Version 2.0, changed to decode a row at a time as its mod.rs says.
+passes that choice on, as its own code's, changed to decode a row at a time as its mod.rs says.
 
 crates/libs/kompoz-vico follows the API and the arithmetic of Vico 3.4 (its ranges, item placers, interpolators and
 layout: https://github.com/patrykandpatrick/vico), Copyright Patryk Goworowski and Patrick Michalik, licensed under the
@@ -81,6 +187,10 @@ crates/core/kompoz-platform/src/linux/wayland/protocols/appmenu.xml is KDE's app
 Public License, version 2.1 or later (its SPDX header);
 crates/core/kompoz-platform/src/linux/wayland/generated/appmenu.rs is generated from it (`cargo xtask wayland`): the
 protocol's interface, for speaking it with the compositor.
+crates/core/kompoz-platform/src/linux/wayland/protocols/kde-blur.xml (KDE's blur protocol, Copyright 2015 Martin
+Gräßlin and Marco Martin) is under the same licence, and crates/core/kompoz-platform/src/linux/wayland/generated/
+kde_blur.rs is generated from it. The other protocols there (Wayland's own, wayland-protocols' and wlroots') are each
+under the MIT-style licence its XML's copyright gives.
 
 crates/libs/kompoz-av1 is ported from rav1d (https://github.com/memorysafety/rav1d, commit
 2e7216c20ac2a75de204d6c8d7268b75a45959b4), a Rust port of dav1d (https://code.videolan.org/videolan/dav1d), and
@@ -330,8 +440,8 @@ standards' own form; MPEG-2.5's bands as its crate says). Neither holds code or 
 FFmpeg and mpg123 are only run by their tests, to compare their output.
 
 xtask/src/hyphen_patterns.rs ports AOSP's frameworks/minikin/tools/mk_hyb_file.py (the Android Open Source Project),
-Copyright (C) 2015 The Android Open Source Project, licensed under the Apache License, Version 2.0. The hyphenation
-patterns in crates/libs/kompoz-hyphenation-patterns (data/, made from sources/: AOSP's external/hyphenation-patterns
-and hyph-utf8's TeX patterns) are each under their own licence, as that crate's THIRD-PARTY-NOTICES.txt gives it
-(MIT, BSD, the LaTeX Project Public License, the Unicode data licence, the FSF's all-permissive licence, the
-Unlicense and their authors' permissive terms).
+Copyright (C) 2015 The Android Open Source Project, licensed under the Apache License, Version 2.0; that file is under
+the Apache License, Version 2.0 only. The hyphenation patterns in crates/libs/kompoz-hyphenation-patterns (data/, made
+from sources/: AOSP's external/hyphenation-patterns and hyph-utf8's TeX patterns) are each under their own licence, as
+that crate's THIRD-PARTY-NOTICES.txt gives it (MIT, BSD, the LaTeX Project Public License, the Unicode data licence,
+the FSF's all-permissive licence, the Unlicense and their authors' permissive terms).

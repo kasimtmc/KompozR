@@ -4,7 +4,9 @@ description = "KompozR's Material 3 adaptive layouts (androidx.compose.material3
 version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (MIT OR Apache-2.0), with what NOTICE lists: src/layout/internal/l10n, Compose's translated texts
+# (Apache-2.0 only).
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
 repository.workspace = true
 
 [package.metadata.kompoz]

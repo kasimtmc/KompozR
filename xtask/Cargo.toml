@@ -4,7 +4,9 @@ description = "KompozR's development tasks: `cargo xtask shaders [--check]` comp
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (MIT OR Apache-2.0), with what NOTICE lists: src/hyphen_patterns.rs, ported from AOSP's minikin
+# mk_hyb_file.py (Apache-2.0 only).
+license = "(MIT OR Apache-2.0) AND Apache-2.0"
 repository.workspace = true
 publish = false
 

@@ -41,7 +41,7 @@
 //!     lvp_icd.x86_64.json       its driver file, naming the library beside it
 //!     vulkan-1.dll              Khronos' loader (LunarG's SDK, Apache-2.0)
 //!     NOTICE.txt, README.txt
-//!     licenses/                 KompozR's LICENSE and NOTICE, Mesa's (with LLVM's, zlib's, Zstandard's), the
+//!     licenses/                 KompozR's licence texts and NOTICE, Mesa's (with LLVM's, zlib's, Zstandard's), the
 //!                               loader's, every crate built in (THIRD-PARTY.txt and their files), --license's
 //! ```
 //!

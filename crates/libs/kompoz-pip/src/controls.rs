@@ -47,9 +47,9 @@ fn material_icon(name: &str, path_data: &str) -> ImageVector {
         .build()
 }
 
-/// Material icons' paths (Apache-2.0, as Compose's material-icons): the close and expand buttons', and the ones
-/// Android's media drawables stand for (`ic_media_play` …, what an app's actions name with
-/// `Icon.createWithResource("android", …)`).
+/// Material icons' paths (Apache-2.0, as Compose's material-icons; NOTICE: this file is Apache-2.0 only, not MIT):
+/// the close and expand buttons', and the ones Android's media drawables stand for (`ic_media_play` …, what an app's
+/// actions name with `Icon.createWithResource("android", …)`).
 fn icon_path(name: &str) -> Option<(&'static str, &'static str)> {
     Some(match name {
         "close" | "ic_menu_close_clear_cancel" => (

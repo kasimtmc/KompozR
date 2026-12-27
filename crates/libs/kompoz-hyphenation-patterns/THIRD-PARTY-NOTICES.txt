@@ -1,8 +1,9 @@
 kompoz-hyphenation-patterns: third-party notices
 ================================================
 
-This crate's code is KompozR's (Apache License 2.0). Its data, data/hyph-<tag>.hyb, are hyphenation patterns
-of the languages below, each under its own licence, as the notices below give it.
+This crate's code is KompozR's (the MIT License or the Apache License, Version 2.0, at your option). Its data,
+data/hyph-<tag>.hyb, are hyphenation patterns of the languages below, each under its own licence, as the
+notices below give it.
 
 WHAT WAS CHANGED. Each language's patterns (hyph-<tag>.pat.txt), exceptions (hyph-<tag>.hyp.txt) and alphabet
 (hyph-<tag>.chr.txt) were converted, unchanged in what they say, into the binary format of Android's minikin
