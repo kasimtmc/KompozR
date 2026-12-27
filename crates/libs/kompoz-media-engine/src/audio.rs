@@ -193,17 +193,24 @@ impl EffectsProcessor {
     }
 
     /// (stage 20) Interleaved float samples of the stream's format (processed already) handed to the tap, the first
-    /// frame heard at `start_us` on the session's heard clock; nothing when no one observes it.
-    pub fn tap_f32(&self, start_us: i64, samples: &[f32]) {
+    /// frame heard at `start_us` on the session's heard clock, covering `duration_us` of it (none: their frames at
+    /// the stream's rate; after a time stretcher, more or less); nothing when no one observes it.
+    pub fn tap_f32(&self, start_us: i64, duration_us: Option<i64>, samples: &[f32]) {
         if let Some(tap) = self.tapped() {
-            tap.feed_f32(start_us, self.rate, self.channels, samples);
+            let c = self.channels.max(1);
+            tap.feed_frames(start_us, duration_us, self.rate, samples.len() / c, |f| {
+                samples[f * c..f * c + c].iter().sum::<f32>() / c as f32
+            });
         }
     }
 
     /// (stage 20) The same of 16-bit samples.
-    pub fn tap_i16(&self, start_us: i64, samples: &[i16]) {
+    pub fn tap_i16(&self, start_us: i64, duration_us: Option<i64>, samples: &[i16]) {
         if let Some(tap) = self.tapped() {
-            tap.feed_i16(start_us, self.rate, self.channels, samples);
+            let c = self.channels.max(1);
+            tap.feed_frames(start_us, duration_us, self.rate, samples.len() / c, |f| {
+                samples[f * c..f * c + c].iter().map(|&s| f32::from(s)).sum::<f32>() / (32768.0 * c as f32)
+            });
         }
     }
 

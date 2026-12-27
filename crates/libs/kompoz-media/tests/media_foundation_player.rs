@@ -135,6 +135,14 @@ fn main() {
                 }),
             ),
             ("a_playlist_goes_on_to_its_next_item", Box::new(move || a_playlist_goes_on_to_its_next_item(e(), &x()))),
+            // (stage 20) The player's tap, what a spectrum analyses: the sound heard at the heard clock
+            (
+                "the_audio_tap_holds_the_sound_heard",
+                Box::new({
+                    let dir = dir.clone();
+                    move || the_audio_tap_holds_the_sound_heard(e(), &dir)
+                }),
+            ),
             (
                 "audio_effects_change_the_sound_and_its_level",
                 Box::new({

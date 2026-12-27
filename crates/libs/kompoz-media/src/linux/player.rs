@@ -38,7 +38,7 @@
 
 #![allow(unsafe_code)]
 
-use kompoz_media_engine::audio::{AudioEffects, EffectsProcessor, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, AudioTap, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,

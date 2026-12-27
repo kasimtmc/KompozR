@@ -917,6 +917,19 @@ impl PlaybackSession for GstSession {
         self.shared.effects.level_db()
     }
 
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.shared.effects.set_tap(tap);
+        !self.shared.audio_bin.is_null()
+    }
+
+    fn heard_time_us(&self) -> Option<i64> {
+        let (seeking, target) = {
+            let s = lock(&self.shared.state);
+            (s.seeking, s.seek_target)
+        };
+        Some(if seeking { target * 1000 } else { self.shared.query_position_us() })
+    }
+
     fn loops_natively(&self) -> bool {
         true
     }
