@@ -980,6 +980,26 @@ impl Hwnd {
         .map(|()| value)
     }
 
+    /// (stage 20) Where the caption's buttons are (`DWMWA_CAPTION_BUTTON_BOUNDS`): pixels from the window's top left
+    /// (its frame's, the invisible resize borders included); none where DWM doesn't tell it.
+    #[cfg(test)]
+    pub fn caption_button_bounds(self) -> Option<Rect> {
+        // (dwmapi.h's DWMWA_CAPTION_BUTTON_BOUNDS, a RECT)
+        const DWMWA_CAPTION_BUTTON_BOUNDS: i32 = 5;
+        let mut r = RECT::default();
+        // SAFETY: `r` is written, its size said.
+        unsafe {
+            ::windows::Win32::Graphics::Dwm::DwmGetWindowAttribute(
+                self.raw(),
+                DWMWINDOWATTRIBUTE(DWMWA_CAPTION_BUTTON_BOUNDS),
+                &mut r as *mut RECT as *mut c_void,
+                std::mem::size_of::<RECT>() as u32,
+            )
+        }
+        .ok()
+        .map(|()| Rect::of(r))
+    }
+
     /// Its icons (WM_SETICON: the small one of its caption and Alt+Tab's list, the big one of the taskbar's button)
     /// (kept by the caller while the window shows them); none: the class's.
     pub fn set_icons(self, small: Option<&Icon>, big: Option<&Icon>) {
