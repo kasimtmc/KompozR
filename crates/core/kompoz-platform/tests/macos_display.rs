@@ -304,10 +304,13 @@ mod on_macos {
 
     /// (stage 20) The platform's own context menu: a right click (the script's) opens macOS's NSMenu at it (not the
     /// fallback); the app keeps running while it tracks (its coroutines step: the menu seen still shown after a second
-    /// and a half), and closes it (`cancelTracking`), the app going on to its script's end.
+    /// and a half), and closes it (`cancelTracking`), the app going on to its script's end. In real time from the
+    /// click (`realtime`): the app's delays and the script's sleep then run on one clock — in the script's virtual
+    /// time each frame is 1/60 s whatever it took, and a slow machine's frames (Metal validated on CI's paravirtual
+    /// GPU, the menu tracking) left the app's two seconds unfinished within the sleep's four real ones.
     pub fn the_platforms_context_menu() {
         let dir = dir("context-menu");
-        let log = run_app("context-menu", &dir, "wait 30;rclick 40 60;sleep 4000;wait 5;quit");
+        let log = run_app("context-menu", &dir, "wait 30;realtime;rclick 40 60;sleep 4000;wait 5;quit");
         println!("{log}");
         check_log(&log, 1);
         assert!(!log.contains("kompoz-test: context menu fallback"), "macOS shows menus of its own:\n{log}");

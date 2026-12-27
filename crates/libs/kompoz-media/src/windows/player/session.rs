@@ -104,7 +104,8 @@ impl PlaybackSession for MfSession {
 
     fn play(&self) {
         self.with_engine(|sh, inner, engine| {
-            let chosen = sh.audio_wanted.swap(u32::MAX, Ordering::AcqRel);
+            // (a source being opened again has its streams selected once it can play: by the render thread then)
+            let chosen = if sh.reloading() { u32::MAX } else { sh.audio_wanted.swap(u32::MAX, Ordering::AcqRel) };
             if chosen != u32::MAX {
                 sh.select_audio_stream(inner, chosen);
             }

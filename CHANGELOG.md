@@ -5,6 +5,19 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The second combined CI run's Media Foundation and macOS context menu failures (stage 20)
+
+- Media Foundation: an audio stream asked for (another language) is never selected while the source is being opened
+  again for a variant chosen or the adaptive choice back (`select_track` of a `v:` track, `clear_track_selection`):
+  the session stays ready meanwhile, and the render thread (or `play`) applied the selection while the engine was
+  still resolving the new source's streams, which left it stuck before it could play (no CANPLAY; the session's
+  release then waited on it). The audio stream is switched to once the source opened again can play and its resume
+  seek has landed. CI's `dash_variants_are_video_tracks` (French chosen, then the variant cleared at once) is its test.
+- Tests: macOS's platform context menu test runs its script in real time from the right click (`realtime`): the
+  app's delays (the menu seen still shown after 1.5 s, closed half a second later) ran in the script's virtual time,
+  1/60 s a frame however long it took, against the script's four real seconds of sleep, so a slow machine's frames
+  (CI's) quit the app before it closed the menu.
+
 ### The first combined CI run's display, packaging and web failures (stage 20)
 
 - A floating undecorated window with a shadow of KompozR's opened at a position (`WindowPosition::Absolute`) is placed
