@@ -364,6 +364,21 @@ macro_rules! __kompoz_feature_jewel {
     };
 }
 
+#[cfg(feature = "json")]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_json {
+    ($name:literal) => {};
+}
+#[cfg(not(feature = "json"))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __kompoz_feature_json {
+    ($name:literal) => {
+        ::core::compile_error!(::core::concat!("`", $name, "` needs the `json` library (feature `json` of `kompoz`)"));
+    };
+}
+
 #[cfg(feature = "kotstep")]
 #[doc(hidden)]
 #[macro_export]

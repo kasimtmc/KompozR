@@ -2,3 +2,16 @@
 //! an entry's name, as Kotlin writes an enum class's (`RepeatMode.ALL` → `ALL`), for what takes a value's
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`) —, and the names of its
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
+
+// The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
+::kompoz_runtime::kt_renamed!(
+    "Json" => "kotlinx.serialization.json.Json",
+    "JsonArray" => "kotlinx.serialization.json.JsonArray",
+    "JsonArrayBuilder" => "kotlinx.serialization.json.JsonArrayBuilder",
+    "JsonBuilder" => "kotlinx.serialization.json.JsonBuilder",
+    "JsonDecodingException" => "kotlinx.serialization.json.internal.JsonDecodingException",
+    "JsonElement" => "kotlinx.serialization.json.JsonElement",
+    "JsonObject" => "kotlinx.serialization.json.JsonObject",
+    "JsonObjectBuilder" => "kotlinx.serialization.json.JsonObjectBuilder",
+    "JsonPrimitive" => "kotlinx.serialization.json.JsonPrimitive",
+);

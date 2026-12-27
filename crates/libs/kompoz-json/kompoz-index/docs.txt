@@ -1,0 +1,112 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_json's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_json
+doc	element	JsonElement	Array	An array (kotlinx's `kotlinx.serialization.json.JsonArray`).
+doc	format	Json	Default	The default format: compact, special floating-point values refused.
+doc	format		Json	The default format (kotlinx's `Json`, its companion `Json.Default`): what `Json.parseToJsonElement(text)` and `kotlinx.serialization.json.Json.encodeToString(…)` are called on.
+doc	format	Json	new	A format configured by `builderAction` from the default one (kotlinx's `Json { prettyPrint = true }`).\n\n**Panics**\n\n`IllegalArgumentException` where the indent isn't whitespace JSON allows (kotlinx's `require`).
+doc	format	Json	with_base	A format configured by `builderAction` from `from`'s configuration (kotlinx's `kotlinx.serialization.json.Json(from) { … }`).\n\n**Panics**\n\n`IllegalArgumentException` where the indent isn't whitespace JSON allows.
+doc	element	JsonArray	new	An array of `content`'s elements (kotlinx's `kotlinx.serialization.json.JsonArray(content: List<kotlinx.serialization.json.JsonElement>)`).
+doc	element		JsonNull	JSON's null (kotlinx's `object JsonNull`, a `kotlinx.serialization.json.JsonPrimitive`): its `content` is `"null"`, its `contentOrNull` null.
+doc	element	JsonObject	new	An object of `content`'s members, in its order (kotlinx's `kotlinx.serialization.json.JsonObject(content: Map<String, kotlinx.serialization.json.JsonElement>)`; a key given twice keeps its first place and its last value).
+doc	element	JsonPrimitive	new	A primitive of `value` (kotlinx's `kotlinx.serialization.json.JsonPrimitive(value)`): a string (its text), a number (an integer as written, a `Double` or a `Float` as Kotlin writes it: `1`, `1.0E10`), a boolean; a null one is `JsonNull`.
+doc	parse		MAX_DEPTH	How deep objects and arrays may nest in a text that is read (a deeper one is an error, not a stack overflow).
+doc	element	JsonPrimitive	NULL	JSON's null (`JsonNull`'s primitive).
+doc	element	JsonElement	Object	An object (kotlinx's `kotlinx.serialization.json.JsonObject`).
+doc	element	JsonElement	Primitive	A string, a number, a boolean, or null (kotlinx's `kotlinx.serialization.json.JsonPrimitive`: `JsonLiteral` or `JsonNull`).
+doc	build	JsonArrayBuilder	add	Adds `element` at the end (kotlinx's `add` and its overloads of strings, numbers, booleans and null): always true, as a list's `add`.
+doc	build	JsonArrayBuilder	add_all	Adds each of `elements` at the end (kotlinx's `addAll` of elements, strings, numbers or booleans): whether there was any.
+doc	build	JsonArrayBuilder	add_json_array	Adds the array `builderAction` builds (kotlinx's `addJsonArray`).
+doc	build	JsonArrayBuilder	add_json_object	Adds the object `builderAction` builds (kotlinx's `addJsonObject`).
+doc	format	JsonBuilder	allow_special_floating_point_values	Whether a number JSON can't hold (`NaN`, `Infinity`) is written as such (kotlinx's `allowSpecialFloatingPointValues`; false: writing one is an error).
+doc	element	JsonElement	as_array	It as an array, borrowed.
+doc	element	JsonElement	as_object	It as an object, borrowed (none for another kind).
+doc	element	JsonElement	as_primitive	It as a primitive, borrowed.
+doc	element	JsonArray	as_slice	Its elements.
+doc	element	JsonPrimitive	as_str	Its content, borrowed (`"null"` for null).
+doc	element	JsonPrimitive	boolean	Its content as a `Boolean` (kotlinx's `boolean`: `true` or `false` exactly, a string's too).\n\n**Panics**\n\n`IllegalStateException` for anything else (kotlinx's).
+doc	element	JsonPrimitive	boolean_or_null	Its content as a `Boolean`, or null (kotlinx's `booleanOrNull`).
+doc	build	JsonArrayBuilder	build	The array built.
+doc	build	JsonObjectBuilder	build	The object built.
+doc	build		build_json_array	The array `builderAction` builds (kotlinx's `buildJsonArray`).
+doc	build		build_json_object	The object `builderAction` builds (kotlinx's `buildJsonObject`).
+doc	parse	JsonDecodingException	column	The place's column in its line, from 1, in characters.
+doc	element	JsonObject	contains_key	Whether it has the member `key` (Kotlin's `containsKey`, `key in object`).
+doc	element	JsonObject	contains_value	Whether one of its members is `value` (Kotlin's `containsValue`).
+doc	element	JsonPrimitive	content	Its content (kotlinx's `content`): a string's text, a number or a boolean as written, `"null"` for null.
+doc	element	JsonPrimitive	content_or_null	Its content, null for JSON's null (kotlinx's `contentOrNull`).
+doc	format	Json	decode_from_string	`string` read as JSON and as what `deserializer` reads (kotlinx's `decodeFromString(kotlinx.serialization.json.JsonObject.serializer(), text)`): an element, or an object, an array, a primitive.\n\n**Panics**\n\n`SerializationException` where it isn't JSON, or isn't of the serializer's kind.
+doc	element	JsonPrimitive	double	Its content as a `Double` (kotlinx's `double`: Kotlin's `String.toDouble()`, so `NaN` and `Infinity` too).\n\n**Panics**\n\n`NumberFormatException` where it isn't a number.
+doc	element	JsonPrimitive	double_or_null	Its content as a `Double`, or null (kotlinx's `doubleOrNull`).
+doc	format	Json	encode_element_to_string	An element written as JSON (kotlinx's reified `encodeToString(element)`).\n\n**Panics**\n\nAs `encodeToString`.
+doc	format	Json	encode_to_string	`value` written as JSON by `serializer` (kotlinx's `encodeToString(kotlinx.serialization.json.JsonElement.serializer(), element)`): compact, or indented where the format prints prettily.\n\n**Panics**\n\n`SerializationException` for a number JSON can't hold (`NaN`, `Infinity`) where the format doesn't allow them (`tryEncodeToString` gives it as an error).
+doc	element	JsonObject	entries	Its members, in order (Kotlin's `entries`: each `key to value`).
+doc	element	JsonPrimitive	float	Its content as a `Float` (kotlinx's `float`).\n\n**Panics**\n\n`NumberFormatException` where it isn't a number.
+doc	element	JsonPrimitive	float_or_null	Its content as a `Float`, or null (kotlinx's `floatOrNull`).
+doc	format		from_element	An element as a value (none: not of the kind).
+doc	element	JsonElement	get	The member `key` of an object (none for another kind, or where it has none): Rust's shortcut for `element.asObject().get(key)`.
+doc	element	JsonObject	get	The member `key`, or null (Kotlin's `object[key]`, `get(key)`).
+doc	element	JsonArray	get_or_null	The element at `index`, or null where there is none (Kotlin's `getOrNull`).
+doc	element	JsonObject	get_ref	The member `key`, borrowed.
+doc	parse	JsonDecodingException	input	The text around the place (all of a short text; kotlinx's minified input).
+doc	element	JsonPrimitive	int	Its content as an `Int` (kotlinx's `int`: a string's too, `"12"`; an integer written with an exponent that makes it one, `1e3`).\n\n**Panics**\n\n`NumberFormatException` where it isn't an integer or is outside `Int`'s range (kotlinx's).
+doc	element	JsonPrimitive	int_or_null	Its content as an `Int`, or null (kotlinx's `intOrNull`).
+doc	element	JsonArray	is_empty	Whether it has none.
+doc	element	JsonObject	is_empty	Whether it has none (Kotlin's `isEmpty()`).
+doc	element	JsonElement	is_null	Whether it is JSON's null (Kotlin's `element is JsonNull`, `element == JsonNull`).
+doc	element	JsonPrimitive	is_null	Whether it is JSON's null.
+doc	element	JsonPrimitive	is_string	Whether it is a string (kotlinx's `isString`): `"12"` is, `12` isn't.
+doc	element	JsonArray	iter	Its elements, borrowed.
+doc	element	JsonObject	iter	Its members, in order, borrowed.
+doc	element	JsonElement	json_array	It as an array (kotlinx's `jsonArray`).\n\n**Panics**\n\n`IllegalArgumentException` where it isn't one.
+doc	element	JsonElement	json_null	It as JSON's null (kotlinx's `jsonNull`).\n\n**Panics**\n\n`IllegalArgumentException` where it isn't null.
+doc	element	JsonElement	json_object	It as an object (kotlinx's `jsonObject`).\n\n**Panics**\n\n`IllegalArgumentException` where it isn't one (kotlinx's: "Element class … is not a JsonObject").
+doc	element	JsonElement	json_primitive	It as a primitive (kotlinx's `jsonPrimitive`: a string, a number, a boolean or null).\n\n**Panics**\n\n`IllegalArgumentException` where it is an object or an array.
+doc	element	JsonObject	keys	Its keys, in order (Kotlin's `keys`).
+doc	element	JsonArray	len	How many elements it has.
+doc	element	JsonObject	len	How many members it has.
+doc	parse	JsonDecodingException	line	The place's line, from 1.
+doc	element	JsonPrimitive	long	Its content as a `Long`, exactly (kotlinx's `long`).\n\n**Panics**\n\n`NumberFormatException` where it isn't an integer or is outside `Long`'s range (kotlinx's).
+doc	element	JsonPrimitive	long_or_null	Its content as a `Long`, or null (kotlinx's `longOrNull`).
+doc	parse	JsonDecodingException	message	Its message (Kotlin's `message`): everything but the class.
+doc	build	JsonArrayBuilder	new	An empty builder.
+doc	build	JsonObjectBuilder	new	An empty builder.
+doc	parse	JsonDecodingException	offset	The byte offset of the place in the text.
+doc	format	Json	parse_to_json_element	`string` read as one JSON element (kotlinx's `parseToJsonElement`): RFC 8259's grammar, strictly (no comments, trailing commas, unquoted keys or values, leading zeros, control characters in strings, lone surrogates, or text after the value), objects and arrays nested at most `MAX_DEPTH` deep. Numbers keep their text (an integer of any size reads back exactly as a `Long`), an object its members' order.\n\n**Panics**\n\n`SerializationException` where `string` isn't JSON (kotlinx's `kotlinx.serialization.json.internal.JsonDecodingException`: the offset, line and column, the path and what was wrong). `tryParseToJsonElement` gives it as an error.
+param	string	read as one JSON element (kotlinx's `parseToJsonElement`): RFC 8259's grammar, strictly (no comments, trailing commas, unquoted keys or values, leading zeros, control characters in strings, lone surrogates, or text after the value), objects and arrays nested at most `MAX_DEPTH` deep
+doc	parse	JsonDecodingException	path	The path to the value being read (kotlinx's JSON path: `$`, `$.a`, `$.a[2]`).
+doc	format	JsonBuilder	pretty_print	Whether elements are written indented, each member and element on a line of its own (kotlinx's `prettyPrint`; false: compact).
+doc	format	JsonBuilder	pretty_print_indent	What indents a level where it is written indented (kotlinx's `prettyPrintIndent`: four spaces); only whitespace JSON allows (spaces, tabs, line breaks).
+doc	build	JsonObjectBuilder	put	Puts `element` under `key` (kotlinx's `put` and its overloads of strings, numbers, booleans and null): the value it replaces, or null.
+doc	build	JsonObjectBuilder	put_json_array	Puts the array `builderAction` builds under `key` (kotlinx's `putJsonArray`).
+doc	build	JsonObjectBuilder	put_json_object	Puts the object `builderAction` builds under `key` (kotlinx's `putJsonObject`).
+doc			quote	`s` as a JSON string literal, quoted with kotlinx's escapes (`"a\\"b\\n"`).
+param	s	as a JSON string literal, quoted with kotlinx's escapes (`"a\\"b\\n"`)
+doc	parse	JsonDecodingException	reason	What was wrong.
+doc	element	JsonElement	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonElement.serializer()`), what `kotlinx.serialization.json.Json.encodeToString` and `kotlinx.serialization.json.Json.decodeFromString` take.
+doc	format	JsonArray	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonArray.serializer()`).
+doc	format	JsonObject	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonObject.serializer()`).
+doc	format	JsonPrimitive	serializer	Its serializer (kotlinx's `kotlinx.serialization.json.JsonPrimitive.serializer()`).
+doc	element	JsonObject	size	How many members it has (Kotlin's `size`).
+doc	element	JsonPrimitive	string	A string of `text`.
+doc	format		to_element	A value as an element.
+doc	format	Json	try_decode_from_string	`decodeFromString`, what isn't of the serializer's kind an error.
+doc	format	Json	try_encode_to_string	`encodeToString`, a number JSON can't hold an error.
+doc	format	Json	try_parse_to_json_element	`parseToJsonElement`, what isn't JSON an error.
+doc	element	JsonObject	values	Its values, in order (Kotlin's `values`).
+type	build	JsonArrayBuilder	What builds an array (kotlinx's `kotlinx.serialization.json.JsonArrayBuilder`).
+type	build	JsonObjectBuilder	What builds an object (kotlinx's `kotlinx.serialization.json.JsonObjectBuilder`): its members in the order they are put, a key put again keeping its place and taking the new value.
+type	element	JsonArray	A JSON array (kotlinx's `kotlinx.serialization.json.JsonArray`, a `List<JsonElement>`): Kotlin's list reads work on it (`array[0]`, `size`, `for (e in array)`, `map { … }`).
+type	element	JsonElement	A JSON value (kotlinx's `kotlinx.serialization.json.JsonElement`, a sealed class): a `kotlinx.serialization.json.JsonPrimitive` (a string, a number, a boolean, or null: `JsonNull`), a `kotlinx.serialization.json.JsonObject` or a `kotlinx.serialization.json.JsonArray`. Its `toString()` (`Display`) is its JSON, compact, as kotlinx writes it.\n\nThe readers are kotlinx's extension properties: `jsonObject`, `jsonArray`, `jsonPrimitive` (each throws `IllegalArgumentException` for another kind, as kotlinx's do), with Rust's borrowing `asObject`, `asArray`, `asPrimitive` beside them.
+type	element	JsonObject	A JSON object (kotlinx's `kotlinx.serialization.json.JsonObject`, a `Map<String, JsonElement>`): its members in the order they were read or put (a key at most once: a key read twice keeps its first place and its last value, as kotlinx's `LinkedHashMap` does). Two objects are equal when they have the same members, whatever their order (a map's equality).
+type	element	JsonPrimitive	A JSON string, number, boolean or null (kotlinx's `kotlinx.serialization.json.JsonPrimitive`): its `content` — a string's text unescaped, a number as it was written (`12`, `-0.5e3`: an integer read as a `Long` is exact whatever its size, a float as a `Double` is Kotlin's), `true`, `false`, `null` —, and whether it is a string (`isString`: `"12"` and `12` have the same content).
+type	format	ElementSerializer	A serializer of an element kind (kotlinx's `kotlinx.serialization.json.JsonElement.serializer()`, `kotlinx.serialization.json.JsonObject.serializer()`, `kotlinx.serialization.json.JsonArray.serializer()`, `kotlinx.serialization.json.JsonPrimitive.serializer()`): what `kotlinx.serialization.json.Json.encodeToString` and `kotlinx.serialization.json.Json.decodeFromString` take.
+type	format	Json	The JSON format (kotlinx's `Json`): how it writes elements — compact (its default, `kotlinx.serialization.json.Json.Default`) or indented (`prettyPrint`) — and reads them (always strictly, RFC 8259's grammar: see `parseToJsonElement`). Kotlin's `Json.parseToJsonElement(text)` is the default's: the value `Json`.
+type	format	JsonArraySerializer	`kotlinx.serialization.json.JsonArray`'s serializer (kotlinx's `kotlinx.serialization.json.JsonArray.serializer()`).
+type	format	JsonBuilder	What configures a format (kotlinx's `kotlinx.serialization.json.JsonBuilder`, the receiver of `Json { … }`'s lambda): its properties start as the format's it is made from.
+type	format	JsonElementSerializer	`kotlinx.serialization.json.JsonElement`'s serializer (kotlinx's `kotlinx.serialization.json.JsonElement.serializer()`).
+type	format	JsonEncodingException	What can't be written as JSON (kotlinx's `JsonEncodingException`, a `SerializationException`): a number JSON can't hold.
+type	format	JsonObjectSerializer	`kotlinx.serialization.json.JsonObject`'s serializer (kotlinx's `kotlinx.serialization.json.JsonObject.serializer()`).
+type	format	JsonPrimitiveSerializer	`kotlinx.serialization.json.JsonPrimitive`'s serializer (kotlinx's `kotlinx.serialization.json.JsonPrimitive.serializer()`).
+type	parse	JsonDecodingException	What isn't JSON, and where (kotlinx's `kotlinx.serialization.json.internal.JsonDecodingException`, a `SerializationException`): the byte offset in the text, its line and column (1-based, the column in characters), the path to the value being read (`$`, `$.files[2].name`), what was wrong, and the text around the place.\n\nIts text is kotlinx's: "Unexpected JSON token at offset 9: Expected a value, but had '}' instead at path: $.a (line 1, column 10)" and the JSON input on a line of its own.

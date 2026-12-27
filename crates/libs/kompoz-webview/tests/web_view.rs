@@ -1038,9 +1038,10 @@ fn web_view_without_an_engine_says_pages_cant_be_shown() {
 
 fn json_as_kotlinx_serialization_writes_it() {
     // Values parsed and written back as they were (numbers as written, escapes, surrogate pairs).
-    let v = JsonValue::parse(r#" {"a": [1, 2.5, -3e2, true, null], "b": "ç😀\n", "c": {}} "#).unwrap();
+    let parse = |text: &str| kompoz_json::Json.try_parse_to_json_element(text);
+    let v = parse(r#" {"a": [1, 2.5, -3e2, true, null], "b": "ç😀\n", "c": {}} "#).unwrap();
     assert_eq!(v.to_string(), "{\"a\":[1,2.5,-3e2,true,null],\"b\":\"ç😀\\n\",\"c\":{}}");
-    assert!(JsonValue::parse("{\"a\":1} x").is_err() && JsonValue::parse("[1,").is_err());
+    assert!(parse("{\"a\":1} x").is_err() && parse("[1,").is_err());
     // A class written in its fields' order, doubles as Kotlin writes them, read back.
     let model = GreetModel { message: "a\"b".into(), count: 3, note: Some("n".into()), scores: vec![1.0, 0.25] };
     let json = data_to_json_string(&model);

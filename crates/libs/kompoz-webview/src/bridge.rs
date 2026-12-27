@@ -3,7 +3,8 @@
 //! callback; and the page's console to the app ([`ConsoleBridge`]).
 
 use crate::engine::WebEngine;
-use crate::json::{JsonValue, quote};
+use crate::json::{integer, string_of};
+use kompoz_json::JsonElement;
 use crate::navigator::WebViewNavigator;
 use crate::types::JsMessage;
 use kompoz_runtime::{kompozable, remember};
@@ -112,7 +113,7 @@ impl WebViewJsBridge {
                 }
                 let Some(engine) = d.engine.borrow().upgrade() else { return };
                 let mut script = format!("window.{}.onCallback({id}, ", d.name);
-                quote(&mut script, &result);
+                script.push_str(&kompoz_json::quote(&result));
                 script.push(')');
                 crate::engine::EngineEvents::dispatching(|| engine.borrow_mut().evaluate_javascript(&script, None));
             }),
@@ -153,16 +154,19 @@ pub fn remember_web_view_js_bridge(#[default(None)] navigator: Option<WebViewNav
 
 /// The page's postMessage to the bridge as a message: `{methodName, params, callbackId}` (params a string, or any
 /// JSON as its text).
-pub(crate) fn js_message_of(text: &str) -> Option<JsMessage> {
-    let JsonValue::Object(members) = JsonValue::parse(text).ok()? else { return None };
+pub(crate) fn js_message_of(message_text: &str) -> Option<JsMessage> {
+    let message = crate::json::parse(message_text).ok()?;
+    let members = message.as_object()?;
     let mut m = JsMessage::default();
-    for (key, item) in members {
-        match (key.as_str(), item) {
-            ("methodName", JsonValue::String(s)) => m.method_name = s,
-            ("callbackId", n @ JsonValue::Number(_)) => m.callback_id = n.as_i64().unwrap_or(-1) as i32,
-            ("params", JsonValue::String(s)) => m.params = s,
-            ("params", JsonValue::Null) => {}
-            ("params", other) => m.params = other.to_string(),
+    for (key, item) in members.iter() {
+        match key {
+            "methodName" => m.method_name = string_of(item).unwrap_or(m.method_name),
+            "callbackId" => m.callback_id = integer(item).map_or(m.callback_id, |n| n as i32),
+            "params" => match item {
+                JsonElement::Primitive(p) if p.is_null() => {}
+                JsonElement::Primitive(p) if p.is_string() => m.params = p.content(),
+                other => m.params = other.to_string(),
+            },
             _ => {}
         }
     }
@@ -213,31 +217,18 @@ impl ConsoleBridge {
         };
         let file_path = source_id.unwrap_or("");
         let file_name = file_path.rsplit(['/', '\\']).next().unwrap_or("");
-        let mut out = String::from("{");
-        let mut field = |key: &str, value: &str| {
-            quote(&mut out, key);
-            out.push(':');
-            quote(&mut out, value);
-            out.push(',');
-        };
-        field("emoji", emoji);
-        field("type", r#type);
-        field("level", &level);
-        field("content", content);
-        field("cause", cause);
-        out.push_str(&format!("\"lineNumber\":{line_number},"));
-        quote(&mut out, "fileName");
-        out.push(':');
-        quote(&mut out, file_name);
-        out.push(',');
-        quote(&mut out, "filePath");
-        out.push(':');
-        quote(&mut out, file_path);
-        out.push(',');
-        quote(&mut out, "timestamp");
-        out.push(':');
-        quote(&mut out, timestamp);
-        out.push('}');
+        let log = kompoz_json::build_json_object(|o| {
+            o.put("emoji", emoji);
+            o.put("type", r#type);
+            o.put("level", level.as_str());
+            o.put("content", content);
+            o.put("cause", cause);
+            o.put("lineNumber", line_number);
+            o.put("fileName", file_name);
+            o.put("filePath", file_path);
+            o.put("timestamp", timestamp);
+        });
+        let out = log.to_string();
         (self.on_log)(out);
     }
 }

@@ -126,6 +126,7 @@ tested	kompoz-media-smoothstreaming	0.4.0	0.4.0
 tested	kompoz-media-transformer	0.3.0	0.3.0
 tested	kompoz-media-transformer	0.3.0	0.4.0
 tested	kompoz-media-transformer	0.4.0	0.4.0
+tested	kompoz-json	0.4.0	0.4.0
 tested	kompoz-mime	0.4.0	0.4.0
 tested	kompoz-motion	0.3.0	0.3.0
 tested	kompoz-motion	0.3.0	0.4.0

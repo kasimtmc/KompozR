@@ -15,8 +15,6 @@ doc	engine	EngineEvent	JsMessage	The page's message to the JS bridge (JSON: `{me
 doc	engine	EngineEvent	JsResult	What a script `WebEngine.evaluateJavascript` ran with callback `id` gave (JSON; empty if it threw).
 doc	engine	EngineEvent	Loading	How loading goes.
 doc	engine	EngineEvent	Navigation	A navigation to decide on (when intercepting): `decide(true)` lets it go, `decide(false)` stops it. Decided on the UI thread: at once when the event is told there (Android's `shouldOverrideUrlLoading` answers synchronously), else when the WebView gets to it.
-doc	json	JsonValue	Number	The number's text (`12`, `1.5`, `-3e2`).
-doc	json	JsonValue	Object	Its members in order (a key may come twice: the last wins where it is read as a map).
 doc	engine	EngineEvent	Pressed	The user pressed the page in a view of the engine's own over the window (an overlay engine's: the web's iframe, macOS's WKWebView), which the press reached without the app: the WebView takes the focus, as it does on every press it is told itself — so that the field the app had focused lets the keyboard go.
 doc	engine	EngineEvent	TitleChanged	The page's title now.
 doc	engine	EngineEvent	UrlChanged	The page's URL now.
@@ -27,8 +25,6 @@ doc	cookies		WebViewCookieManager	The WebViews' cookies (compose-webview-multipl
 doc	bridge	WebViewJsBridge	new	A bridge named `jsBridgeName` in the page (`window.<name>`).
 doc	navigator	WebViewNavigator	new	A navigator with `requestInterceptor` deciding on its WebView's navigations.
 doc	state	WebViewState	new	A state showing `webContent` (Kotlin's constructor).
-doc	json	JsonValue	as_i64	A number as an integer (one written with a fraction or an exponent: its value, cut).
-doc	json	JsonValue	as_str	A string's text.
 doc	navigator	WebViewNavigator	can_go_back	Whether the history goes back from the page (a state).
 doc	navigator	WebViewNavigator	can_go_forward	Whether it goes forward (a state).
 doc	bridge	WebViewJsBridge	clear	Unregisters every handler.
@@ -47,7 +43,6 @@ doc	state	WebViewState	errors_for_current_request	The errors of the load under w
 doc	navigator	WebViewNavigator	evaluate_java_script	Runs `script` in the page, its result (JSON) to `callback` on the UI thread.
 doc	engine		evaluate_javascript	Runs `script` in the page; with a callback id, its result (as JSON) is reported as `EngineEvent.JsResult` with it.
 doc	engine		focus	The WebView took the focus (the page's: the keys and the keyboard go to it) or lost it. Told again, focused, on each press of the page's: the platform's own focus given back to the page wherever it went meanwhile.
-doc	json	JsonValue	get	A member of an object (the last of that key), or none.
 doc	cookies	CookieManager	get_cookies	The cookies `url` is sent.
 doc	engine		has_web_engine_factory	Whether an engine maker is set.
 doc	types		http_date	Seconds since the epoch as HTTP's date ("Sat, 09 Feb 2030 10:36:18 GMT").
@@ -70,7 +65,6 @@ doc	engine		make_web_engine	An engine of the platform's maker, if there is one.
 doc	types	Cookie	new	A cookie of a name and a value, the rest unset (Kotlin's `Cookie(name = …, value = …)`).
 doc	types	WebRequest	new	A GET of `url` (Kotlin's `WebRequest(url = …)`).
 doc	state	WebViewState	page_title	The page's title.
-doc	json	JsonValue	parse	Parses `json` (the whole of it).
 doc	engine		place	Where the page is in the window, px (a platform view laid out there: its keyboard, selection handles and popups where the page is shown; an overlay's own place).
 doc	engine		pointer	The pointer on the page (px from its top left): `button` 1 primary, 2 secondary, 3 tertiary, 4 back, 5 forward; `clickCount` the press's (1, 2 for a double click…).
 param	clickCount	the press's (1, 2 for a double click…)
@@ -81,9 +75,6 @@ doc	engine	EngineEvents	pressed	The page pressed in the engine's own view (see `
 doc	json		process_params	A message's params as a `T` (compose-webview-multiplatform's `processParams < T > message`, kotlinx's Json): `T` a `@Serializable` class (`#[derive(Saveable)]`: its fields strings, numbers, booleans, lists, maps, nullable, other such classes). Panics, as kotlinx's `SerializationException` is thrown, if the params aren't one: see `tryProcessParams`.
 doc	types	LoadingState	progress	The progress: a load's, 1 when done, 0 before.
 doc	types	LoadingStateLoading	progress	How far it is, 0..1.
-doc	json		quote	`s` as a JSON string literal, appended to `out`.
-doc	json		quoted	`s` as a JSON string literal.
-param	s	as a JSON string literal
 doc	bridge	WebViewJsBridge	register	Registers `handler` for its method (replacing the one before of that method).
 doc	state		remember_saveable_web_view_state	A state saved with the app's (compose-webview-multiplatform's `rememberSaveableWebViewState`): its WebView's history, page and scroll, the title and URL. It shows nothing of its own (`NavigatorOnly`: `if (state.viewState == null) navigator.loadUrl(url)`); `url` and the headers are the library's signature's.
 param	url	and the headers are the library's signature's
@@ -130,7 +121,6 @@ doc	state	WebViewState	view_state	What its WebView was when it went (or when the
 doc	engine		web_cookie_store	The platform's cookie store, if it has one.
 doc	state	WebViewState	web_settings	Its settings, changed in place (`state.webSettings().zoomLevel = 1.5`), taken by its WebView as it composes.
 doc	state		web_state_saver	What a state is saved as (compose-webview-multiplatform's `WebStateSaver`): its title, its last URL, its WebView's session now (base64) and the page's scroll — under the library's keys `pagetitle`, `lastloaded`, `bundle`, `scrollOffset` —; restored, a `NavigatorOnly` state with them.
-doc	json	JsonValue	write	The value written out (compactly).
 type	bridge	ConsoleBridge	The page's console (compose-webview-multiplatform's `ConsoleBridge`): each `console.log`, `info`, `warn`, `error` and `debug` as JSON (emoji, type, level, content, cause, lineNumber, fileName, filePath, timestamp) to `onLog` (made by `ConsoleBridge`, Kotlin's constructor).
 type	bridge	IJsMessageHandler	What handles one method of the page's calls (compose-webview-multiplatform's `IJsMessageHandler`): `callback(result)` answers it (the page's callback is given the result).
 type	bridge	IntoJsMessageHandler	What `WebViewJsBridge.register` takes: a handler (an `Rc` of one, or one by value).
@@ -144,8 +134,7 @@ type	engine	WebCookieStore	The platform's cookie store (its WebViews'): each cal
 type	engine	WebEngine	A page engine: made and called on the UI thread.
 type	engine	WebEngineFactory	The platform's engine maker: an engine reporting to `events`, or none (this window can't have one).
 type	engine	WebFrame	A frame of the page: RGBA rows of `width * 4` bytes, top row first — premultiplied, or, `kept`, already as the WebView's image keeps them (`WebFrame.kept`).
-type	json	JsonError	What isn't JSON, or isn't the JSON a type is (kotlinx.serialization's `SerializationException`).
-type	json	JsonValue	A JSON value: its numbers as they are written (an integer stays one).
+type	json	JsonError	What isn't the JSON a type is (kotlinx.serialization's `SerializationException`): what isn't JSON at all says where, as kompoz-json's error does.
 type	navigator	JsCallback	A JS evaluation's callback (Kotlin's `((String) -> Unit)?`).
 type	navigator	RequestInterceptor	What decides on the page's navigations (compose-webview-multiplatform's `RequestInterceptor`): asked of the main frame's pages before they show (not of the load a `Modify` made), on the UI thread.
 type	navigator	WebViewNavigator	Moves a WebView (compose-webview-multiplatform's `WebViewNavigator`): back and forward, reload, stop, load something else, run JavaScript (its result, as JSON, to the callback). What it is asked while no WebView uses it waits for one. Clones share it.

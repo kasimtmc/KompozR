@@ -3,11 +3,7 @@ kompoz-kotlin-index 1.2
 # from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
 crate	kompoz_webview
 item	ASSET_RESOURCES	ASSET_RESOURCES	Variant	types	WebViewFileReadType		None	WebViewFileReadType	
-item	Array	Array	Variant	json	JsonValue		None	JsonValue	REACHABLE
-param	0	0	Vec<JsonValue>	none		0
 item	Assert	Assert	Variant	types	KLogSeverity		None	KLogSeverity	
-item	Bool	Bool	Variant	json	JsonValue		None	JsonValue	REACHABLE
-param	0	0	bool	none		0
 item	BringIntoView	BringIntoView	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
 param	0	0	Rect	none		0
 item	Console	Console	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
@@ -77,11 +73,6 @@ item	NONE	NONE	Constant	types	LayerType		None	i32
 item	Navigation	Navigation	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
 param	request	request	WebRequest	none		0
 param	decide	decide	Box<dyn FnOnce(bool) + Send>	none		0
-item	Null	Null	Variant	json	JsonValue		None	JsonValue	REACHABLE
-item	Number	Number	Variant	json	JsonValue		None	JsonValue	REACHABLE
-param	0	0	String	none		0
-item	Object	Object	Variant	json	JsonValue		None	JsonValue	REACHABLE
-param	0	0	Vec<(String, JsonValue)>	none		0
 item	PlatformWebSettings.AndroidWebSettings	AndroidWebSettings	Function	types	PlatformWebSettings		None	AndroidWebSettings	
 item	PlatformWebSettings.DesktopWebSettings	DesktopWebSettings	Function	types	PlatformWebSettings		None	DesktopWebSettings	
 item	PlatformWebSettings.WasmJSWebSettings	WasmJSWebSettings	Function	types	PlatformWebSettings		None	WasmJSWebSettings	
@@ -93,8 +84,6 @@ item	Pressed	Pressed	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
 item	Release	Release	Variant	engine	PointerKind		None	PointerKind	REACHABLE
 item	SOFTWARE	SOFTWARE	Constant	types	LayerType		None	i32	
 item	STRICT	STRICT	Variant	types	HTTPCookieSameSitePolicy		None	HTTPCookieSameSitePolicy	
-item	String	String	Variant	json	JsonValue		None	JsonValue	REACHABLE
-param	0	0	String	none		0
 item	TitleChanged	TitleChanged	Variant	engine	EngineEvent		None	EngineEvent	REACHABLE
 param	0	0	String	none		0
 item	Url	Url	Variant	types	WebContent		None	WebContent	
@@ -142,8 +131,6 @@ item	allowProtectedMedia	allow_protected_media	Property	types	AndroidWebSettings
 item	allowUniversalAccessFromFileURLs	allow_universal_access_from_file_URLs	Property	types	WebSettings		Ref	bool	SETTER
 item	applySettings	apply_settings	Method	engine		WebEngine	RefMut	()	REACHABLE
 param	settings	settings	&WebSettings	none		0
-item	asI64	as_i64	Method	json	JsonValue		Ref	Option<i64>	REACHABLE
-item	asStr	as_str	Method	json	JsonValue		Ref	Option<&str>	REACHABLE
 item	backgroundColor	background_color	Property	types	IOSWebSettings		Ref	Option<Color>	SETTER
 item	backgroundColor	background_color	Property	types	WasmJSWebSettings		Ref	Option<Color>	SETTER
 item	backgroundColor	background_color	Property	types	WebSettings		Ref	Color	SETTER
@@ -217,8 +204,6 @@ param	frame	frame	WebFrame	none		0
 item	get	get	Method	engine		WebCookieStore	Ref	()	REACHABLE
 param	url	url	&str	none		0
 param	done	done	Box<dyn FnOnce(Vec<Cookie>) + Send>	none		0	FnOnce	1	Vec<Cookie>	()		0	0
-item	get	get	Method	json	JsonValue		Ref	Option<&JsonValue>	REACHABLE
-param	key	key	&str	none		0
 item	getCookies	get_cookies	Method	cookies	CookieManager		Ref	Vec<Cookie>	SUSPEND
 param	url	url	impl Into<String>	none		0
 item	goBack	go_back	Method	engine		WebEngine	RefMut	()	REACHABLE
@@ -317,8 +302,6 @@ param	navigator	navigator	WebViewNavigator	none		0
 item	opaque	opaque	Property	types	IOSWebSettings		Ref	bool	SETTER
 item	pageTitle	page_title	Method	state	WebViewState		Ref	Option<String>	
 item	params	params	Property	types	JsMessage		Ref	String	
-item	parse	parse	Function	json	JsonValue		None	Result<JsonValue, JsonError>	REACHABLE
-param	json	json	&str	none		0
 item	path	path	Property	types	Cookie		Ref	Option<String>	
 item	place	place	Method	engine		WebEngine	RefMut	()	REACHABLE
 param	x_px	xPx	f32	none		0
@@ -344,11 +327,6 @@ item	processParams	process_params	Function	json			None	T	REACHABLE|TURBOFISH
 param	message	message	&JsMessage	none		0
 item	progress	progress	Method	types	LoadingState		Ref	f32	
 item	progress	progress	Method	types	LoadingStateLoading		Ref	f32	
-item	quote	quote	Function	json			None	()	REACHABLE
-param	out	out	&mut String	none		0
-param	s	s	&str	none		0
-item	quoted	quoted	Function	json			None	String	REACHABLE
-param	s	s	&str	none		0
 item	register	register	Method	bridge	WebViewJsBridge		Ref	()	NAMED
 param	handler	handler	impl IntoJsMessageHandler	none		0
 item	reload	reload	Method	engine		WebEngine	RefMut	()	REACHABLE
@@ -463,8 +441,6 @@ item	webSettings	web_settings	Method	state	WebViewState		Ref	RefMut<'_, WebSetti
 item	webStateSaver	web_state_saver	Function	state			None	Saver<WebViewState>	
 field	width	width	engine	WebFrame	i32
 field	window	window	engine	EngineContext	Option<NativeWindow>
-item	write	write	Method	json	JsonValue		Ref	()	REACHABLE
-param	out	out	&mut String	none		0
 item	zoomLevel	zoom_level	Property	types	WebSettings		Ref	f64	SETTER
 deref	IJsMessageHandler	KtClassOf
 deref	Rc	IntoJsMessageHandler
@@ -515,7 +491,6 @@ package	IntoJsMessageHandler
 package	JsCallback
 package	JsMessage
 package	JsonError
-package	JsonValue
 package	KLogSeverity
 package	LoadingState
 package	PlatformWebSettings
@@ -538,8 +513,6 @@ package	WebViewJsBridge
 package	WebViewNavigator
 package	WebViewState
 package	applySettings
-package	asI64
-package	asStr
 package	bringIntoView
 package	canGoBack
 package	canGoForward
@@ -609,8 +582,6 @@ package	postUrl
 package	pressed
 package	processParams
 package	progress
-package	quote
-package	quoted
 package	register
 package	reload
 package	rememberSaveableWebViewState
@@ -653,7 +624,6 @@ package	visibleRect
 package	webCookieStore
 package	webSettings
 package	webStateSaver
-package	write
 outside	AndroidWebSettings	
 outside	DesktopWebSettings	
 outside	EngineContext	engine
@@ -663,7 +633,6 @@ outside	IOSWebSettings
 outside	IntoJsMessageHandler	
 outside	JsCallback	
 outside	JsonError	json
-outside	JsonValue	json
 outside	LayerType	
 outside	PointerKind	engine
 outside	WasmJSWebSettings	
@@ -679,8 +648,6 @@ outside	http_date
 outside	log	engine
 outside	make_web_engine	engine
 outside	pointer_icon_of_css	engine
-outside	quote	json
-outside	quoted	json
 outside	set_web_cookie_store	engine
 outside	set_web_engine_factory	engine
 outside	try_process_params	json
