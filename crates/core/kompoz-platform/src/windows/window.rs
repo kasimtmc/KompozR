@@ -2753,6 +2753,17 @@ mod tests {
         hwnd.send(wm::WM_NCHITTEST, 0, screen_at(hwnd, x, y))
     }
 
+    /// (stage 20) A point of the system's caption, as the client area's x, that is neither a caption button nor the
+    /// window's icon: 12 px at 96 DPI left of its buttons (DWM's caption button bounds). The test windows are narrow (200 dp),
+    /// so the middle of the client area's width is under the minimize button (HTMINBUTTON), not the caption.
+    fn caption_x(hwnd: Hwnd) -> i32 {
+        let buttons = hwnd.caption_button_bounds().expect("DWM's caption button bounds");
+        let window_left = hwnd.window_rect().left;
+        let (client_left, _) = hwnd.client_origin();
+        let buttons_left = buttons.left + window_left - client_left;
+        buttons_left - (12.0 * hwnd.dpi() as f64 / 96.0).round() as i32
+    }
+
     /// (stage 20) A `width` × `height` px frame that paints its top, down to `bottom` px, and nothing below.
     fn painted(width: i32, height: i32, bottom: f32) -> kompoz_ui::DisplayFrame {
         use kompoz_ui::display_list::DisplayList;
@@ -3079,8 +3090,9 @@ mod tests {
         assert_eq!(w.state.frame.get(), Frame::System, "the system's frame");
         assert_eq!(w.state.shadow_margin(), [0; 4]);
         assert_eq!(w.metrics().title_bar, None, "no title bar of KompozR's");
-        // (the system's caption: its middle drags, its close button closes)
-        assert_eq!(hit_at(hwnd, cw / 2, -8), frame::HTCAPTION, "its title bar");
+        // (the system's caption: its bar, left of its buttons, drags; its close button closes)
+        let caption = caption_x(hwnd);
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION, "its title bar");
         assert_eq!(hit_at(hwnd, cw - 12, -8), frame::HTCLOSE, "its close button");
         let taken = hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE);
         if !composed || taken.is_none_or(|t| t <= DWMSBT_NONE) {
@@ -3108,7 +3120,7 @@ mod tests {
         assert!(!w.backdrop_shown());
         assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
         assert_eq!(w.state.frame.get(), Frame::System);
-        assert_eq!(hit_at(hwnd, cw / 2, -8), frame::HTCAPTION, "its title bar still the system's");
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION, "its title bar still the system's");
         drop(w);
         shared.close();
     }
