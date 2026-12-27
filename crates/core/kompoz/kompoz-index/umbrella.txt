@@ -3342,6 +3342,8 @@ catalog	MutatorMutex	kompoz_animation
 catalog	Mutex	kompoz_coroutines
 catalog	MutexOwner	kompoz_coroutines
 catalog	MyLocation	kompoz_material_icons_extended
+catalog	NO_MEDIA_LIBRARY	kompoz_media_engine
+catalog	NO_PLATFORM_ENGINE	kompoz_media_engine
 catalog	NV12	kompoz_graphics
 catalog	Named	kompoz_runtime
 catalog	NamedCall	kompoz_runtime
@@ -3921,6 +3923,7 @@ catalog	PlatformContextMenuRepresentation	kompoz_foundation
 catalog	PlatformContextMenuRequest	kompoz_ui
 catalog	PlatformContextMenuStyle	kompoz_ui
 catalog	PlatformDragAndDrop	kompoz_ui
+catalog	PlatformEngineFactory	kompoz_media_engine
 catalog	PlatformFile	kompoz_filekit
 catalog	PlatformFileArgs	kompoz_filekit
 catalog	PlatformFileUri	kompoz_media_engine
@@ -4658,6 +4661,7 @@ catalog	SessionEvent	kompoz_media_engine
 catalog	SessionFuture	kompoz_ui
 catalog	SessionListener	kompoz_media_engine
 catalog	SessionState	kompoz_media_session
+catalog	SessionThread	kompoz_media_engine
 catalog	Set	kompoz_runtime
 catalog	SetMeal	kompoz_material_icons_extended
 catalog	Settings	kompoz_material_icons_core
@@ -12540,6 +12544,7 @@ catalog	sessionShow	kompoz_media_session
 catalog	sessionState	kompoz_media_session
 catalog	sessionState	kompoz_ui
 catalog	sessionTextLayout	kompoz_ui
+catalog	sessionThread	kompoz_media_engine
 catalog	sessions	kompoz_media_engine
 catalog	set	kompoz_animation
 catalog	set	kompoz_audio_tags
@@ -12944,6 +12949,7 @@ catalog	setPlainFrames	kompoz_media_engine
 catalog	setPlatformGlyphs	kompoz_text
 catalog	setPlatformMediaLibraryFactory	kompoz_media_session
 catalog	setPlatformMediaSessionFactory	kompoz_media_session
+catalog	setPlatformPlaybackEngineFactory	kompoz_media_engine
 catalog	setPlayTimeNanos	kompoz_animation
 catalog	setPlaybackEngineFactory	kompoz_media_engine
 catalog	setPlaybackSpeed	kompoz_media_engine
