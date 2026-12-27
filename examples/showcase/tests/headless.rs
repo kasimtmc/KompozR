@@ -468,15 +468,11 @@ fn the_keyboard_leaves_no_band_above_it() {
     rule.wait_for_idle();
     rule.host().open_deep_link("kompoz://material");
     rule.wait_for_idle();
-    // (the screen's own scroller, the vertical one: where the Material screen needs more than the phone's 411 dp —
-    // its frame rate section's four segmented buttons, 439 dp with the screen's padding — the SmoothScaling lays it
-    // out that wide and scrolls it sideways, a scroller around it too)
+    // (the screen's own scroller, the only one around it: the Material screen fits the phone's 411 dp — its frame
+    // rate choice filter chips on a compact window —, so the SmoothScaling has nothing to scroll sideways)
     let screen = || {
         let title = has_text("SearchBar · SearchBarState", false, false);
-        let vertical = kompoz::test::SemanticsMatcher::key_is_defined(
-            kompoz::ui::semantics::SemanticsProperties::VerticalScrollAxisRange,
-        );
-        rule.on_node_with(has_scroll_action().and(vertical).and(has_any_descendant(title)), true).get_bounds_in_root()
+        rule.on_node_with(has_scroll_action().and(has_any_descendant(title)), true).get_bounds_in_root()
     };
     let without = screen();
     rule.host().set_system_insets(SystemInsets { ime: Insets::new(0, 0, 0, 972), ime_visible: true, ..bars });

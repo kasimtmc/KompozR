@@ -797,8 +797,17 @@ fun FrameRateSection() {
         else -> Modifier
     }
     Section("Modifier.preferredFrameRate") {
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            for (i in 0 until 4) SegmentedButton(selected = choice == i, onClick = { choice = i }, shape = SegmentedButtonDefaults.itemShape(i, 4)) { Text(labels[i]) }
+        // Four segments, each with its check's room, need more than a phone's width: on a compact window the
+        // choices are filter chips that wrap (Material's chips for a choice among a few), elsewhere segments.
+        if (currentSmoothWindowSizeClass().isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                for (i in 0 until 4) SegmentedButton(selected = choice == i, onClick = { choice = i }, shape = SegmentedButtonDefaults.itemShape(i, 4)) { Text(labels[i]) }
+            }
+        } else {
+            FlowRow(modifier = Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (i in 0 until 4) FilterChip(selected = choice == i, onClick = { choice = i }, label = { Text(labels[i]) },
+                                                leadingIcon = if (choice == i) { { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp)) } } else null)
+            }
         }
         BoxWithConstraints(modifier = Modifier.fillMaxWidth().height(32.dp).then(wish)) {
             val room = maxWidth - 32.dp
