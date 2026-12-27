@@ -2,6 +2,10 @@
 //! WindowSizeClassHelper.kt (1.4.0-alpha03): [`PaneScaffoldDirective`] (partitions, spacers, default pane sizes,
 //! excluded bounds, whether the focus follows the current destination), [`calculate_pane_scaffold_directive`] from the
 //! window's adaptive info, [`HingePolicy`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/layout/PaneScaffoldDirective.kt` (Copyright
+//! 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::posture::{Posture, PostureHingeBounds};
 use crate::window_adaptive_info::WindowAdaptiveInfo;

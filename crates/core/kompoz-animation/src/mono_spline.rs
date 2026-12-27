@@ -1,5 +1,8 @@
 //! A monotonic cubic spline through keyframes (Compose's internal MonoSpline, Fritsch–Carlson tangents): what
 //! `keyframesWithSpline` animates along.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/MonoSpline.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::easing::coerce_in;
 use crate::vector::AnimationVector;

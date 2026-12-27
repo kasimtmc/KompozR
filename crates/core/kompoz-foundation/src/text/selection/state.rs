@@ -1,4 +1,8 @@
 //! A selection container's state for the app (Compose's SelectionState.kt).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/selection/SelectionState.kt` (Copyright 2026 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::manager::SelectionManager;
 use super::selection::{AnchorInfo, Selection};

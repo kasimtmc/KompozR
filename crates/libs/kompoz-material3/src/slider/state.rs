@@ -2,6 +2,9 @@
 //! value, its track range and steps, where the thumb was pressed and dragged to; 1.6 took the callbacks out of the
 //! state, into the sliders), [`RangeSliderState`] (the range's two ends), their remembered forms, the deprecated [`SliderPositions`], and the arithmetic they share (the ticks of
 //! the steps, snapping to the nearest, scaling between a value range and pixels).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Slider.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated SliderPositions and its track are defined here, as Compose's are)
 #![allow(deprecated)]

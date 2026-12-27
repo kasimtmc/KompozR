@@ -5,6 +5,10 @@
 //! [`CarouselParallaxScrollEffectState`] works out for each item ([`CarouselParallaxScrollEffectItemInfo`]) — of a
 //! lazy list ([`CarouselParallaxScrollEffectState()`](fn@CarouselParallaxScrollEffectState)), a lazy grid
 //! ([`GridCarouselParallaxScrollEffectState`]) or a layout of one's own (implement the trait).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/carousel/CarouselParallaxScrollEffect.kt` (Copyright
+//! 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::strategy::lerp_range;
 use kompoz_foundation::BorderRenderer;

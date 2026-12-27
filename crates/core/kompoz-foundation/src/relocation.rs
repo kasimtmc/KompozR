@@ -1,5 +1,9 @@
 //! Bring-into-view requesters (Compose's foundation `relocation`): a handle a layout asks the scroll containers
 //! above it through to bring it (or a rect of it) into view.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/relocation/BringIntoViewResponder.kt` (Copyright 2021 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_graphics::Rect;
 use kompoz_runtime::named;

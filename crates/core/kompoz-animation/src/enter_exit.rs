@@ -5,6 +5,9 @@
 //! along it (Compose's internal `createModifier` and EnterExitTransitionModifierNode: its size and offset in its
 //! layout, laid out as it shrinks or grows — the lookahead size where there is one — its alpha, scale and transform
 //! origin in a graphics layer, its veil drawn over it).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/EnterExitTransition.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::converter::{TwoWayConverter, VectorConverter, VisibilityThreshold};
 use crate::deferred_enter_exit::{ModifierLocalSharedMutableTransformState, SharedMutableTransformState};

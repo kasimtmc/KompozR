@@ -7,6 +7,9 @@
 //! [`InputFieldWithExpanded`](SearchBarDefaults::InputFieldWithExpanded) (`InputField(state, onSearch, expanded,
 //! onExpandedChange, …)`) and [`StringInputField`](SearchBarDefaults::StringInputField) (`InputField(query:
 //! String, onQueryChange, …)`); the last two are deprecated, as Compose's 1.6 deprecated them for the first.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SearchBar.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated members, kept public as Compose has them, are built and called as the others)
 #![allow(deprecated)]

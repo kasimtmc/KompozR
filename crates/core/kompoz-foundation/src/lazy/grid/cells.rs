@@ -1,6 +1,9 @@
 //! A lazy grid's cells and spans (Compose's GridCells in LazyGridDsl.kt, LazyGridSpan.kt): how many columns (or
 //! rows) and how wide each is — a fixed count, as many as fit a minimum size, as many of an exact size — and how
 //! many of them an item spans; the slots' sizes and positions a measure works out from them.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/grid/LazyGridDsl.kt` (Copyright 2022 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::layout::{HorizontalArrangement, VerticalArrangement};
 use kompoz_graphics::{Constraints, Density, Dp, LayoutDirection};

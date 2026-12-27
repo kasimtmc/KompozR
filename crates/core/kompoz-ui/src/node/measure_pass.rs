@@ -1,6 +1,10 @@
 //! A layout node measured and placed by its parent (Compose's MeasurePassDelegate): measured again only when
 //! asked to or with other constraints, placed through its coordinators, its placement block run again when only
 //! its placement changes, its children's place order kept for drawing, its alignment lines worked out.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/node/MeasurePassDelegate.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::alignment_lines::NOT_PLACED;
 use super::lookahead::{LookaheadPassDelegate, LookaheadRoot};

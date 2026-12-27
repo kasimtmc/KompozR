@@ -1,5 +1,8 @@
 //! NavigationEventDispatcher.kt, NavigationEventDispatcherOwner.kt, OnBackCompletedFallback.kt,
 //! OnForwardCompletedFallback.kt.
+//!
+//! Translated from AndroidX's `androidx/navigationevent/NavigationEventDispatcher.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::NavigationEventInfo;
 use crate::event::{NavigationEvent, NavigationEventHistory, NavigationEventTransitionState};

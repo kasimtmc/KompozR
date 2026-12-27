@@ -3,6 +3,10 @@
 //! content measured at the lookahead constraints all along. And KompozR's own `Modifier.animate_content_height`, on
 //! the same machinery: only the height glides, and only when the content changes (a change of the room it is given
 //! is followed at once), clipped only while it glides.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/animation/AnimationModifier.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::{Animatable, AnimationEndReason, AnimationSpec, AnimationVector2D, FiniteAnimationSpec, Spring};
 use crate::{VectorConverter, VisibilityThreshold, spring};

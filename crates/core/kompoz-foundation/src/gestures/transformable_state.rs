@@ -2,6 +2,10 @@
 //! transformations inside a mutation ([`TransformableState::transform_block`], one at a time, a newer one of at
 //! least its priority cancelling an older), in its [`TransformScope`]; [`TransformableState()`] makes one of a
 //! closure; [`TransformableStateExtensions`] animate or apply transformations from code.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/gestures/TransformableState.kt` (Copyright 2021 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

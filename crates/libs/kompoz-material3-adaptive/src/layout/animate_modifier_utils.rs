@@ -1,6 +1,10 @@
 //! What the adaptive layout's animation modifiers share, as Compose's internal AnimateModifierUtils.kt (adaptive-layout
 //! 1.4.0-alpha03): the invalid size, offset and rect, a layout's offset in its lookahead scope, an offset taken from
 //! lookahead to current coordinates, and [`Bounds`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/layout/AnimateModifierUtils.kt` (Copyright
+//! 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use kompoz_graphics::{IntOffset, IntRect, IntSize, Offset};
 use kompoz_ui::layout::{LookaheadScope, PlacementScope};

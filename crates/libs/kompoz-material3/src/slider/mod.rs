@@ -10,6 +10,9 @@
 //! the stretches of the track keep 6 dp from the thumb. Where the theme's ripples draw inset focus rings
 //! ([`LocalRippleThemeConfiguration`]), a focused thumb has its ring 4 dp round it, the layout measuring the thumb
 //! without it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Slider.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated value forms are defined here, as Compose's are)
 #![allow(deprecated)]

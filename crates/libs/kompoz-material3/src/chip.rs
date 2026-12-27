@@ -12,6 +12,9 @@
 //! deprecated: `…WithoutArrangement` (Kotlin's overloads without `horizontalArrangement` and `contentPadding`) and
 //! `…WithChipBorder` (those taking the deprecated [`ChipBorder`]). 1.6's overloads of the filter and input chips
 //! taking [`ChipShapes`] — the chip's shape morphing as it is selected and pressed — are `…WithShapes`.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Chip.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated ChipBorder's own items name it)
 #![allow(deprecated)]

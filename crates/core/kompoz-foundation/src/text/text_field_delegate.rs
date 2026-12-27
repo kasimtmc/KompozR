@@ -2,6 +2,10 @@
 //! selection or an input method's preview highlight, tells its input session where the caret is and how the text
 //! is laid out, applies the input method's commands, places the cursor at a tap, starts and ends the session, and
 //! underlines what the input method composes.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/text/CoreTextField.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::text_delegate::TextDelegate;
 use super::text_field_size::compute_size_for_default_text;

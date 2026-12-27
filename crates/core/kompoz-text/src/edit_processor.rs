@@ -1,6 +1,10 @@
 //! Applies an input method's edit commands to an editor's value (Compose's `androidx.compose.ui.text.input.
 //! EditProcessor`): the value-based text field keeps one per field; the state-based one makes one per batch on the
 //! desktop (Compose's skiko `platformSpecificTextInputSession`).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/text/input/EditProcessor.kt`
+//! (Copyright 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::edit_command::EditCommand;
 use crate::editing_buffer::EditingBuffer;

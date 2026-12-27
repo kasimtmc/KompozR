@@ -3,6 +3,9 @@
 //! page size) measured back and forth until the viewport is filled, scrolling back when the end leaves room; the
 //! pages beyond the viewport and the pinned ones kept; arranged when they all fit; the new current page the one
 //! closest to its snap position, its offset from there a fraction of a page.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/pager/PagerMeasure.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_info::{PageInfo, PageSize, PagerLayoutInfo};
 use super::state::PagerState;

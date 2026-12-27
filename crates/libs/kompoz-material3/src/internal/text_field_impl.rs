@@ -5,6 +5,9 @@
 //! into its border ([`CutoutTextFieldLayout`]), whichever kind of field —, their measure policies (intrinsics
 //! too), the container's node ([`TextFieldContainerModifiers::text_field_container`]), the input phase's transition
 //! the animations follow, the layout ids, paddings and sizes the layouts read, and the modifiers the fields take.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/TextFieldImpl.kt` (Copyright 2022 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 use crate::content_color::LocalContentColor;
 use crate::interactive_component_size::{InteractiveComponentSizeModifiers, LocalMinimumInteractiveComponentSize};
 use crate::internal::float_producer::FloatProducer;

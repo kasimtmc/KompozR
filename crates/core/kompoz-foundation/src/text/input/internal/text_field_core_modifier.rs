@@ -2,6 +2,10 @@
 //! it scrolls the text layout (a single-line field sideways, a multi-line one down), keeps the cursor in view as
 //! the text, the selection or the sizes change, and draws the text, the selection's highlight, a handwriting
 //! gesture's highlight and the blinking cursor.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/TextFieldCoreModifier.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cursor_animation_state::CursorAnimationState;
 use super::selection::{DefaultCursorThickness, TextFieldSelectionState};

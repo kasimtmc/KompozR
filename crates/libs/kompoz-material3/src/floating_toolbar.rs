@@ -9,6 +9,9 @@
 //!
 //! Compose caches each scheme's default toolbar colors in the scheme; KompozR's [`ColorScheme`] has no such caches
 //! (see `color_scheme.rs`): the defaults are made where they are asked for (the same values).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/FloatingToolbar.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::ColorScheme;
 use crate::content_color::LocalContentColor;

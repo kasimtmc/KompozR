@@ -1,4 +1,7 @@
 //! What text was laid out from and how (Compose's TextLayoutInput and TextLayoutResult).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/text/TextLayoutResult.kt` (Copyright 2019 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::annotated_string::{AnnotatedString, Range as AnnotatedRange};
 use crate::font::FontFamilyResolver;

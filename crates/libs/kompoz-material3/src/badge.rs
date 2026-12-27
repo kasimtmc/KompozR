@@ -2,6 +2,9 @@
 //! put on the top end corner of what it tells about by a [`BadgedBox`], which keeps the size and the baselines of
 //! that anchor (the badge sticks out of it), the badge kept inside the bounds a navigation item gives it
 //! ([`badge_bounds`], Compose's internal `Modifier.badgeBounds` and its rulers).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Badge.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::provide_content_color_text_style::ProvideContentColorTextStyle;
 use crate::tokens::BadgeTokens;

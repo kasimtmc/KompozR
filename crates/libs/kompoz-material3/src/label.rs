@@ -1,6 +1,10 @@
 //! Labels, as Compose's Label.kt: a label shown above a component (a slider's value) while it is pressed, dragged
 //! or hovered — its interactions, not the label's own input —, or all the time when persistent; placed as a plain
 //! tooltip is.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/Label.kt` (Copyright 2023
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::internal::basic_tooltip::{BasicTooltipBox, remember_basic_tooltip_state};
 use crate::tooltip::{TooltipAnchorPosition, TooltipDefaults, TooltipScope, TooltipScopeImpl, TooltipState};

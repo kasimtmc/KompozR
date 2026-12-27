@@ -10,6 +10,10 @@
 //! starts a lookahead — a scope's top layouts, a layout with an approach node outside any scope, or what a
 //! subcomposing layout composes only in its approach — is a lookahead root: its main measure measures it in
 //! lookahead first, its main placement places it in lookahead first.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/node/LookaheadPassDelegate.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::alignment_lines::{AlignmentLines, NOT_PLACED};
 use super::{LayoutNode, LayoutState, NodeCoordinator, UsageByParent};

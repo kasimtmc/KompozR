@@ -4,6 +4,9 @@
 //! [`SizeTransform`] the container's size animates by — `using`), picked from the states in an
 //! [`AnimatedContentTransitionScope`] (which also slides into and out of the container); the content's
 //! [`AnimatedContentScope`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/AnimatedContent.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::animated_visibility::{AnimatedVisibilityScope, animated_enter_exit_impl};
 use crate::converter::VectorConverter;

@@ -6,6 +6,9 @@
 //! As Compose's, the content's padding is one value made once, whose sides are read from a state the layout sets
 //! as it measures, before it composes the content: what lays out by it (a padding modifier, a lazy list's content
 //! padding) follows the bars without the content composing again; what reads it while composing composes again.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Scaffold.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::mutable_window_insets::MutableWindowInsets;
 use crate::internal::system_bars_default_insets::system_bars_for_visual_components;

@@ -8,6 +8,10 @@
 //! Compose's outer node is found by its inner node and by the text inside through a traversal; the outer node's
 //! part is shared here and found through a modifier local, so a node below finds it while the outer node is busy
 //! (measuring or drawing what it wraps).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/style/StyleModifier.kt`
+//! (Copyright 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::properties::*;
 use super::resolved::{BuildContext, ResolvedStyle};

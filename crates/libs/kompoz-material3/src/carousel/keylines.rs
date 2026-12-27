@@ -1,5 +1,8 @@
 //! The keyline lists of the carousel configurations — multi-browse, uncontained, hero (Compose's internal
 //! `Keylines.kt`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/carousel/Keylines.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::arrangement::Arrangement;
 use super::carousel::{CarouselAlignment, CarouselDefaults};

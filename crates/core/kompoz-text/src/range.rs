@@ -1,4 +1,8 @@
 //! A range of a text (Compose's TextRange): selections, compositions, annotations' extents.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/text/TextRange.kt` (Copyright 2019
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use kompoz_runtime::KotlinProperties;
 use std::fmt;

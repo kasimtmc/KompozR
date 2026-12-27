@@ -1,5 +1,8 @@
 //! What lays a value-based field's shown text out (Compose's TextDelegate.kt): its text and everything its layout
 //! depends on, the intrinsics kept per layout direction, and a layout reusing the last one where it can.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/TextDelegate.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::modifiers::layout_utils::ceil_to_int_px;
 use kompoz_graphics::{Constraints, Density, IntSize, LayoutDirection};

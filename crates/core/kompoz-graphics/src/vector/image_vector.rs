@@ -2,6 +2,9 @@
 //! viewport of its own, made by an [`ImageVectorBuilder`], Compose's defaults for them (Vector.kt), and what a
 //! painter needs to know of one before it draws it (whether it paints in one color, the filter it is drawn
 //! through).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/vector/ImageVector.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::builder::{PathBuilder, PathData};
 use super::node::PathNode;

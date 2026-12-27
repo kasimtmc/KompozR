@@ -8,6 +8,10 @@
 //! let morph = Arc::new(Morph::new(MaterialShapes::Circle().clone(), MaterialShapes::Square().clone()));
 //! Box(modifier = Modifier.size(96.dp()).background(color, morph.to_shape(progress)))
 //! ```
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/MaterialShapes.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 mod cubic;
 mod features;

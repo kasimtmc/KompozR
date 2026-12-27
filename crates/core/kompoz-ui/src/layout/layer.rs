@@ -1,5 +1,8 @@
 //! A graphics layer's properties (Compose's GraphicsLayerScope) and the matrix it is drawn and hit through, as
 //! Android's RenderNode makes it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/GraphicsLayerModifier.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_graphics::{
     BlendMode, Color, ColorFilter, Density, Dp, LayoutDirection, Matrix, Outline, RectangleShape, RenderEffect, Shape,

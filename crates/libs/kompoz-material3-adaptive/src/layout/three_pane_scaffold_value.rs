@@ -3,6 +3,10 @@
 //! ThreePaneScaffoldDestinationItem.kt (1.4.0-alpha03): [`ThreePaneScaffoldValue`] (each pane's adapted value) and how
 //! it is calculated from the directive, the strategies and the destinations ([`calculate_three_pane_scaffold_value`]),
 //! [`ThreePaneScaffoldHorizontalOrder`], [`ThreePaneScaffoldDestinationItem`].
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/adaptive/layout/ThreePaneScaffoldHorizontalOrder.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::pane_adapted_value::{AdaptStrategy, PaneAdaptedValue, ThreePaneScaffoldAdaptStrategies};
 use super::pane_expansion_state::{PaneExpansionStateKey, PaneExpansionStateKeyProvider};

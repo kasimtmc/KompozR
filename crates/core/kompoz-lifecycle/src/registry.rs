@@ -1,4 +1,8 @@
 //! lifecycle-runtime's `LifecycleRegistry`: a lifecycle its owner moves, telling its observers each step.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/lifecycle/LifecycleRegistry.kt` (Copyright (C) 2017
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::lifecycle::{
     Lifecycle, LifecycleEvent, LifecycleImpl, LifecycleObserver, LifecycleOwner, LifecycleState, dispatch_to,

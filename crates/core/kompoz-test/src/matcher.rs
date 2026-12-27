@@ -1,5 +1,9 @@
 //! Matchers of semantics nodes (Compose's SemanticsMatcher and Filters.kt): what finders look for and assertions
 //! check, each with the description failures print.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/test/Filters.kt` (Copyright 2019
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use kompoz_ui::platform::ImeAction;
 use kompoz_ui::semantics::{

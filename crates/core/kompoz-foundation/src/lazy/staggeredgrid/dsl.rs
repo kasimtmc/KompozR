@@ -2,6 +2,10 @@
 //! LazyStaggeredGridDsl.kt, LazyStaggeredGridIntervalContent.kt and LazyStaggeredGridSpan.kt's span provider): the
 //! items, as intervals — one item, a count of them, a list's — each with its keys, content types, spans and
 //! content.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/staggeredgrid/LazyStaggeredGridDsl.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cells::{LazyStaggeredGridSlots, LazyStaggeredGridSlotsProvider, StaggeredGridCells, StaggeredGridItemSpan};
 use super::grid::LazyStaggeredGrid;

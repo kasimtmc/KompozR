@@ -21,6 +21,9 @@
 //! the parameters' defaults not being the defaults' values (`contentColorFor(Color.Unspecified)` is the content
 //! color around, `Color.Unspecified.copy(alpha = 0.38f)` a color). `shapes()` and `toggleable_shapes()`, whose
 //! overloads are the same, are one each too.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/IconButtonDefaults.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::{ColorScheme, content_color_for};
 use crate::content_color::LocalContentColor;

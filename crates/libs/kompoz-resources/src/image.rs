@@ -2,6 +2,10 @@
 //! bitmap's (PNG, JPEG, WebP, BMP), a vector's (an Android vector drawable, `.xml`), an SVG's — its bitmap, scaled
 //! down when its item's density is above the screen's (Android only scales drawables down), its vector; decoded
 //! once a path (and a screen density) for the process.
+//!
+//! Closely adapted, in whole or in part, from Compose Multiplatform's
+//! `org/jetbrains/compose/resources/ImageResources.kt` (Copyright 2020-2024 JetBrains s.r.o. and respective authors and
+//! developers, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::caches::AsyncCache;
 use crate::environment::{ResourceEnvironment, ResourceSelectionError, remember_resource_environment};

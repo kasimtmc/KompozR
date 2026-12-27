@@ -3,6 +3,10 @@
 //! from the system's clock in its time zone (the C library's `localtime_r`, as kotlinx-datetime's
 //! `TimeZone.currentSystemDefault()` reads the system's zone), the locale's week, names and formats from a
 //! [`PlatformDateFormat`].
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/internal/CalendarModel.kt`
+//! (Copyright 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use std::cell::Cell;
 use std::collections::HashMap;

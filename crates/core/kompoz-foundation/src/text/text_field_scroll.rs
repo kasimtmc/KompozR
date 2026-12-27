@@ -2,6 +2,9 @@
 //! scrolled, how far it can), the decoration box's scrollable over it (a drag, a fling, the wheel), and the inner
 //! field's layout letting the text be as tall (or, single-line, as wide) as it is and scrolling it so the cursor
 //! stays in view.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/TextFieldScroll.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::modifiers::layout_utils::round_to_int;
 use super::text_layout_result_proxy::TextLayoutResultProxy;

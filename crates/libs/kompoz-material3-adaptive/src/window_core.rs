@@ -3,6 +3,9 @@
 //! recommended sets of them ([`WindowSizeClass::BREAKPOINTS_V1`], [`WindowSizeClass::BREAKPOINTS_V2`]) and the
 //! selectors choosing a set's class for a size ([`WindowSizeClassSelectors`]); the deprecated width and height
 //! buckets ([`WindowWidthSizeClass`], [`WindowHeightSizeClass`]).
+//!
+//! Translated from AndroidX's `androidx/window/core/layout/WindowSizeClass.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_runtime::kt::KtSet;
 use std::fmt;

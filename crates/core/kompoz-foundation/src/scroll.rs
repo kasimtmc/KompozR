@@ -2,6 +2,9 @@
 //! with [`remember_scroll_state`]; `Modifier.vertical_scroll` and `horizontal_scroll` lay their content out as long
 //! as it is along their axis and scroll it by the state, through a scrollable area (drags, flings, the wheel,
 //! overscroll, clipping, bringing into view).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/Scroll.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::clip_scrollable_container::check_scrollable_container_constraints;
 use crate::gestures::{

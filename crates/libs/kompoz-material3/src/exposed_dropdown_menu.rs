@@ -11,6 +11,9 @@
 //! scope's extension of the same name and parameters, which is the method here) can't be called from Kotlin and
 //! aren't ported; 1.6 removed the deprecated `Modifier.menuAnchor()`, the `ExposedDropdownMenu(…, focusable,
 //! matchTextFieldWidth, …)` overload and the `MenuAnchorType` alias, gone here too.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ExposedDropdownMenu.kt` (Copyright 2022 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::exposed_dropdown_menu_desktop::{
     OnPlatformWindowBoundsChange, platform_window_bounds_calculator, popup_properties_for_anchor_type,

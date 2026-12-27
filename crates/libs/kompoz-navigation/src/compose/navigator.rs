@@ -1,6 +1,9 @@
 //! The navigators of composables and nested graphs (navigation-compose's `ComposeNavigator` with its `Destination`,
 //! `KompozNavGraphNavigator` with its `KompozNavGraph`): a composable destination holds its content and the
 //! transitions it enters and leaves with; a graph of the NavHost holds the transitions of the destinations in it.
+//!
+//! Translated from AndroidX's `androidx/navigation/compose/ComposeNavigator.kt` (Copyright 2020 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::destination::{NavDestination, NavDestinationKind, NavGraph};
 use crate::entry::NavBackStackEntry;

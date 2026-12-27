@@ -4,6 +4,10 @@
 //! factor); smooth: the first 6 dp at once, the rest at 1 dp a millisecond (at most
 //! 100 ms), notches meanwhile adding up; a precise wheel (a touchpad's or a free-spinning wheel's parts of
 //! notches) at once; the scroll counts as under way until no event came for 50 ms.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/MouseWheelScrollingLogic.kt` (Copyright 2024
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::scrollable::{NestedScrollBlock, NestedScrollScope, ScrollingLogic};
 use kompoz_animation::{

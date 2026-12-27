@@ -3,6 +3,10 @@
 //! its constraints) — the content skips to where it is going while its parent approaches; optionally scaled into the
 //! size along the way (`ScaleToBounds`). What `SharedTransitionScope`'s `skipToLookaheadSize()` and its
 //! `ResizeMode.ScaleToBounds` are made of.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/animation/SkipToLookaheadSizeNode.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use kompoz_graphics::{ContentScale, IntSize, ScaleFactor};
 use kompoz_ui::layout::{IntrinsicMeasurable, IntrinsicMeasureScope, LayoutModifierNode, Measurable, MeasureResult};

@@ -1,5 +1,9 @@
 //! Flings, as Compose's FlingBehavior.kt and Scrollable.kt's DefaultFlingBehavior: what scrolls on after a drag is
 //! let go with velocity — Android's spline decay by default, for the screen's density.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/gestures/Scrollable.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::scrollable_state::{LocalFuture, ScrollScope};
 use kompoz_animation::{

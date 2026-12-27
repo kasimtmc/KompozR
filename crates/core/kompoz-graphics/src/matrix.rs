@@ -1,4 +1,7 @@
 //! A transform of points (Compose's Matrix), operation for operation as Compose's.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/Matrix.kt` (Copyright 2020 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::geometry::{Offset, Rect};
 

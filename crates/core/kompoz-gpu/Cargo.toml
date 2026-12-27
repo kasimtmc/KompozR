@@ -4,7 +4,11 @@ description = "KompozR's GPU renderer: the device layer (Vulkan, Metal, WebGPU) 
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (Apache-2.0), with what NOTICE lists: src/glyph's rasterizer and automatic hinter, which follow
+# FreeType's code (the FreeType License); src/glyph/autohint's closure.rs and gsub.rs, which follow
+# HarfBuzz's (its "Old MIT" licence). The hinter's skrifa code (MIT OR Apache-2.0) and shaders/stretch.slang,
+# ported from Android's hwui (Apache-2.0), are under KompozR's own terms.
+license = "Apache-2.0 AND FTL AND MIT-Modern-Variant"
 repository.workspace = true
 
 [package.metadata.kompoz]

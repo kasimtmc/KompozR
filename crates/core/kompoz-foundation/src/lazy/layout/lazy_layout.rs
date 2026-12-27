@@ -4,6 +4,10 @@
 //! item isn't composed again for nothing, their `remember_saveable` state kept by key while they are away, the
 //! compositions of items that left kept for reuse by items of the same content type (up to 7 each, as
 //! RecyclerView), and items prefetched through its [`LazyLayoutPrefetchState`].
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/layout/LazyLayoutMeasureScope.kt` (Copyright 2021 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::item_provider::LazyLayoutItemProvider;
 use super::key::LazyKey;

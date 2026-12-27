@@ -1,6 +1,9 @@
 //! Polygons with rounded corners (androidx.graphics.shapes' RoundedPolygon, CornerRounding, the shapes of Shapes.kt
 //! and PolygonValidation): vertices, each corner rounded by a circular arc and smoothed into its edges, as cubics
 //! grouped into features.
+//!
+//! Translated from AndroidX graphics-shapes' `androidx/graphics/shapes/RoundedPolygon.kt` (Copyright 2022 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cubic::{Cubic, PointTransformer};
 use super::features::Feature;

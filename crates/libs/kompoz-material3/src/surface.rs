@@ -10,6 +10,9 @@
 //! Compose's overloads by their first parameters are composables of their own here: [`Surface`],
 //! [`ClickableSurface`] (Kotlin's `Surface(onClick, …)`), [`SelectableSurface`] (`Surface(selected, onClick, …)`) and
 //! [`ToggleableSurface`] (`Surface(checked, onCheckedChange, …)`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Surface.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::content_color_for;
 use crate::content_color::LocalContentColor;

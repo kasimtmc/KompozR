@@ -1,4 +1,7 @@
 //! Aspect ratios, as Compose's `Modifier.aspectRatio`: a size of a given width to height within the constraints.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/layout/AspectRatio.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::round;
 use kompoz_graphics::IntSize;

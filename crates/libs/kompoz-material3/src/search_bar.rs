@@ -13,6 +13,9 @@
 //! `SearchBar(state, inputField, …)`), [`SearchBarWithContent`] (`SearchBar(inputField, expanded,
 //! onExpandedChange, …, content)`), [`StringSearchBar`] (the deprecated `SearchBar(query: String, …)`) and
 //! [`StringDockedSearchBar`] (the deprecated `DockedSearchBar(query: String, …)`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SearchBar.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated composables' builders call them)
 #![allow(deprecated)]

@@ -5,6 +5,10 @@
 //! between two expanded panes — its measure policy and its internal defaults. (1.4 removed the override API,
 //! `ThreePaneScaffoldOverride` and `LocalThreePaneScaffoldOverride`, with the others of material3 1.6: the layout is
 //! the former default override's, inline.)
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/layout/ThreePaneScaffold.kt` (Copyright 2023
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::drag_to_resize_state::DragToResizeState;
 use super::pane_adapted_value::PaneAdaptedValue;

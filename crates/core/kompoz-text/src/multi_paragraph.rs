@@ -1,6 +1,10 @@
 //! Text of several paragraph styles laid out (Compose's MultiParagraphIntrinsics and MultiParagraph): an
 //! AnnotatedString split where its paragraph styles begin and end, each piece a [`Paragraph`] in its own style,
 //! stacked one under the other; offsets, lines and positions mapped across them.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/text/MultiParagraph.kt` (Copyright
+//! 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::annotated_string::{AnnotatedString, Range as AnnotatedRange, intersect};
 use crate::font::FontFamilyResolver;

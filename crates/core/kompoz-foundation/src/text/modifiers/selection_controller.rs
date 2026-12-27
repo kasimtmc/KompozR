@@ -14,6 +14,10 @@
 //! [`update_text_layout`]: SelectionController::update_text_layout
 //! [`update_pinnable_container`]: SelectionController::update_pinnable_container
 //! [`draw`]: SelectionController::draw
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/modifiers/SelectionController.kt` (Copyright
+//! 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::selection_modifier::{LayoutCoordinatesProvider, selection_modifier};
 use crate::relocation::{BringIntoViewRequester, RelocationModifiers};

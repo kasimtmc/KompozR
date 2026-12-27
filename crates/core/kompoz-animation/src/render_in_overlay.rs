@@ -1,6 +1,10 @@
 //! `renderInSharedTransitionScopeOverlay`'s node, as Compose's internal `RenderInTransitionOverlayNodeElement.kt`:
 //! its content recorded in a layer and drawn either where it is or, while it is asked to, in the shared transition
 //! scope's overlay (over everything in the scope, in the overlay's z order) — never in both.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/animation/RenderInTransitionOverlayNodeElement.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::shared_content_node::ModifierLocalSharedElementInternalState;
 use crate::shared_element::SharedElementEntry;

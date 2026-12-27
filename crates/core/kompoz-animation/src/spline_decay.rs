@@ -1,6 +1,10 @@
 //! Android's fling curve (Compose animation's SplineBasedDecay.kt, FlingCalculator.kt,
 //! SplineBasedFloatDecayAnimationSpec.kt): OverScroller's spline, how far and how long a fling goes at a velocity
 //! for the screen's density, and the decay of flings along it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/layout/WindowInsetsConnection.android.kt` (Copyright
+//! 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::MillisToNanos;
 use crate::decay::{FloatDecayAnimationSpec, FloatDecaySpecOf, generate_decay_animation_spec};

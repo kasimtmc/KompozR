@@ -1,6 +1,9 @@
 //! How fast a pointer moves, as Compose's `VelocityTracker.kt`: positions fed as they come, the velocity a least
 //! squares fit of the last 100 ms (Compose's Lsq2 strategy; Impulse for differential data), nothing if the pointer
 //! stood still for 40 ms at the end.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/input/pointer/util/VelocityTracker.kt` (Copyright 2019 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::PointerInputChange;
 use crate::unit::Velocity;

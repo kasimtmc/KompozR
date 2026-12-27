@@ -1,4 +1,8 @@
 //! Padding, as Compose's `Modifier.padding` family and `PaddingValues`: space around what a layout wraps.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/layout/Padding.kt`
+//! (Copyright 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::same_dp;
 use super::window_insets::WindowInsets;

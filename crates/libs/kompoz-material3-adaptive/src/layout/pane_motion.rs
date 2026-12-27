@@ -3,6 +3,9 @@
 //! ([`PaneScaffoldMotionDataProvider`]), the default enter/exit transitions it gives
 //! ([`calculate_default_enter_transition`](PaneScaffoldMotionDataProviderExt::calculate_default_enter_transition)),
 //! [`PaneMotionDefaults`]' specs, and how the motions are decided (`calculate_pane_motion`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/layout/PaneMotion.kt` (Copyright 2024 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::pane_adapted_value::PaneAdaptedValue;
 use super::pane_scaffold_role::PaneScaffoldRole;

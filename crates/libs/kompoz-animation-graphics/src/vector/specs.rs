@@ -1,5 +1,9 @@
 //! The specs an animated vector's properties play with (Compose's AnimatorAnimationSpecs.kt): a spec played
 //! backwards over a duration (`reversed`), and specs one after the other, each from its start time (`combined`).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/animation/graphics/vector/AnimatorAnimationSpecs.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_animation::{
     AnimationSpec, AnimationVector, AnimationVector1D, AnimationVector2D, AnimationVector3D, AnimationVector4D,

@@ -1,5 +1,8 @@
 //! Specs on vectors (Compose's VectorizedAnimationSpec.kt): what an `AnimationSpec` becomes for a converter's
 //! vectors, and what animations ask for a value, a velocity and a duration.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/VectorizedAnimationSpec.kt` (Copyright 2019 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::arc_spline::{ArcSpline, ArcSplineArcAbove, ArcSplineArcBelow, ArcSplineArcStartLinear};
 use crate::easing::{Easing, FastOutSlowInEasing, LinearEasing};

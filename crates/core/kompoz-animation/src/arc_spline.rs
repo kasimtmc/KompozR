@@ -1,5 +1,8 @@
 //! Keyframes joined by quarter ellipses (Compose's internal ArcSpline, from ConstraintLayout's motion library):
 //! each pair of dimensions moves along an arc between two keyframes, at a constant speed along it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/ArcSpline.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::f64::consts::PI;
 

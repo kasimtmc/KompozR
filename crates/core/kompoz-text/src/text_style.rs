@@ -1,4 +1,7 @@
 //! A text's whole style (Compose's TextStyle): a span style's attributes and a paragraph style's settings.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/text/TextStyle.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::font::{FontFamily, FontStyle, FontSynthesis, FontWeight};
 use crate::intl::LocaleList;

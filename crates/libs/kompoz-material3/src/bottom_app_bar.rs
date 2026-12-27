@@ -4,6 +4,9 @@
 //! scroll behavior's offset), their scroll behavior ([`BottomAppBarScrollBehavior`]: exiting always — the bar goes
 //! away as the content scrolls on and comes back as it scrolls back, settling after a fling or a drag of the bar),
 //! its state ([`BottomAppBarState`], saved) and their defaults ([`BottomAppBarDefaults`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/AppBar.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::content_color_for;
 use crate::internal::accessibility_service_state_provider::remember_accessibility_service_state;

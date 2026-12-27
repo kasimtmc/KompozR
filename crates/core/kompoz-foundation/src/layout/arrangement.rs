@@ -9,6 +9,10 @@
 //! A value kept for both (Compose's `val a: Arrangement.HorizontalOrVertical = Arrangement.spacedBy(8.dp)`, given to a
 //! Row and a Column) is of the third axis, [`HorizontalOrVertical`]: [`HorizontalOrVerticalArrangement`] written
 //! without an axis, which converts into either (`.into()`). Only what Compose has for both axes is made of it.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/layout/Arrangement.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::{round, same_dp};
 use kompoz_graphics::{Density, Dp, LayoutDirection};

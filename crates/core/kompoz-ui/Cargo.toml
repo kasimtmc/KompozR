@@ -4,7 +4,9 @@ description = "KompozR's UI core (androidx.compose.ui): layout nodes, modifier n
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (Apache-2.0), with what NOTICE lists: src/text_format/relative_l10n.txt, CLDR's relative times from
+# ICU's data (Unicode-3.0).
+license = "Apache-2.0 AND Unicode-3.0"
 repository.workspace = true
 
 [package.metadata.kompoz]

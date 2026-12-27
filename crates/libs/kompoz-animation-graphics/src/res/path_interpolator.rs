@@ -2,6 +2,10 @@
 //! approximated by lines (Android's native `Path.approximate(0.002)`: curves halved until a line is within the
 //! error of them, a cubic's halves checked again at their quarter for an inflection), its y read off by x between
 //! the two points around it.
+//!
+//! Translated from the Android Open Source Project's `frameworks/base/libs/hwui/jni/Path.cpp` and
+//! `frameworks/base/core/java/android/view/animation/PathInterpolator.java` (Copyright The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_graphics::{Offset, Path, PathSegmentType};
 

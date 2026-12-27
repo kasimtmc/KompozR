@@ -1,6 +1,10 @@
 //! Elevation animated between interactions, as Compose's internal Elevation.kt: a component's elevation (a
 //! button's, a card's) going to the one of a press, a drag, a hover or a focus fast, and back more slowly — a
 //! hover's at the speed it came.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/internal/Elevation.kt`
+//! (Copyright 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use kompoz_animation::{
     Animatable, AnimationSpec, AnimationVector1D, CubicBezierEasing, Easing, FastOutSlowInEasing, TweenSpec,

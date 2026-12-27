@@ -31,6 +31,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   AVFoundation's in their CI suites (`a_thumbnail_is_the_frame_at_its_time`, `thumbnails_are_the_frames_shown` in
   every renderer mode). The guide's "A video's cover" (en, tr) in Kotlin's syntax and Rust; the limits.
 
+### Accurate attribution of the files translated from Apache-2.0 sources (stage 20)
+
+- NOTICE and the files' headers name what KompozR translates from or closely adapts from Jetpack Compose, the other
+  AndroidX libraries, Android's framework, graphics-shapes, Coil and Compose Multiplatform (Apache-2.0): each such
+  file names its upstream file, copyright line and licence and that it was changed; NOTICE lists them by crate (it
+  said no source files were included), with Skia's port, Compose's data, CLDR's data, the Noto fonts and KDE's blur
+  protocol newly, and the crates holding files under other licences name those in their `license` field.
+
 ### KompozR as a git dependency builds from a cold start: the macros' index of what a crate depends on (stage 20)
 
 - Fixed: an app depending on KompozR by git (Tını: `cargo build` in an empty `CARGO_TARGET_DIR`) failed to compile

@@ -5,6 +5,10 @@
 //!
 //! The clipboard is called at once (KompozR's is synchronous; Compose launches undispatched coroutines). The text
 //! toolbar is the classic one (Compose's new context menu path is a flag, off on the desktop).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/selection/TextFieldSelectionManager.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::adjustment::SelectionAdjustment;
 use super::gestures::MouseSelectionObserver;

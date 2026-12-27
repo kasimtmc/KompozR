@@ -1,5 +1,8 @@
 //! The time pickers' defaults and styling: [`TimePickerDefaults`], [`TimeInputDefaults`], [`TimePickerShapes`],
 //! [`TimePickerColors`] and [`TimeInputColors`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/TimePicker.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::*;
 

@@ -2,6 +2,10 @@
 //! the RemeasurementModifier it gets its node through, LazyLayoutBringIntoViewSpec.kt): a state read to be
 //! measured or placed again, waiting for the first layout, measuring the layout again now, and bringing into view
 //! under sticky headers.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/LazyLayoutBringIntoViewSpec.kt`
+//! (Copyright 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::gestures::{BringIntoViewSpec, LocalBringIntoViewSpec};
 use kompoz_graphics::LayoutDirection;

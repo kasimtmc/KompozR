@@ -3,6 +3,9 @@
 //! segmented items' colors, shapes, elevations, gap and vertical alignment), their colors in each state
 //! ([`ListItemColors`]: at rest, disabled, selected and dragged, for the container and each slot), the shapes an
 //! interactive item morphs between ([`ListItemShapes`]) and its elevations ([`ListItemElevation`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ListItemDefaults.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated `ListItemColors.copy(containerColor, headlineColor, …)`'s own generated items name it)
 #![allow(deprecated)]

@@ -1,5 +1,9 @@
 //! Selection gestures of the mouse and of touch (Compose's SelectionGestures.kt): a mouse's clicks, double and
 //! triple clicks and drags, shift to extend; a finger's long press then drag, double tap.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/selection/SelectionGestures.kt` (Copyright 2023
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::adjustment::SelectionAdjustment;
 use crate::gestures::{AwaitPointerEventScopeGestures, PointerInputScopeGestures, pointer_slop};

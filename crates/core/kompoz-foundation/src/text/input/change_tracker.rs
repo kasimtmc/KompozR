@@ -1,5 +1,9 @@
 //! The changes made to a text buffer (Compose's `ChangeTracker`, and `TextFieldBuffer.ChangeList` with its
 //! `forEachChange` extensions).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/input/internal/ChangeTracker.kt` (Copyright 2024
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use kompoz_text::TextRange;
 

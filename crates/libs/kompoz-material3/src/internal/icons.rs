@@ -4,6 +4,9 @@
 //! asked for and shared after (Compose's backing `_name` fields), as the icons crate builds its own.
 //!
 //! In Kotlin's syntax, `Icons.Filled.Close` is `Icons::Filled::Close()`.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/Icons.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_graphics::{
     Color, DefaultFillType, DefaultTintBlendMode, Dp, ImageVector, ImageVectorBuilder, PathBuilder, PathFillType,

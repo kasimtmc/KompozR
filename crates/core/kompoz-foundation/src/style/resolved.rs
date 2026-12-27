@@ -4,6 +4,9 @@
 //!
 //! Compose's ResolvedStyle is the StyleScope a style runs on as well; here a resolution runs the style on a
 //! [`BuildScope`], each of whose setters records into the resolved style.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/style/ResolvedStyle.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::animations::{
     FloatSpec, StyleAnimations, default_spring_spec, is_null_or_empty, property_sets_to_animation_set, same_spec,

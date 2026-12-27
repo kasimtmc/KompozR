@@ -1,5 +1,8 @@
 //! Path data drawn into a path (Compose's `List<PathNode>.toPath`), its arcs as cubics (Compose's drawArc and
 //! arcToBezier).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/vector/PathParser.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::node::PathNode;
 use crate::path::Path;

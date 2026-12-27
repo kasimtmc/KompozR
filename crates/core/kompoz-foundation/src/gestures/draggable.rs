@@ -3,6 +3,9 @@
 //! drag detection both `draggable` and `scrollable` are made of (Compose's DragGestureNode: a state machine on the
 //! node's pointer events — down, past the touch slop or picked up from a gesture another gave up, dragging — sending
 //! the drag's events to a coroutine that opens the state's mutation for them).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/Draggable.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

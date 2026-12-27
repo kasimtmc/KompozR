@@ -1,6 +1,10 @@
 //! Dialog destinations (navigation-compose's `DialogNavigator` with its `Destination`, `DialogHost`): a dialog
 //! destination is shown in a `Dialog` over the destination below it (a floating window: that one stays started),
 //! dismissing it popping its entry.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigation/compose/DialogHost.kt` (Copyright 2021
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::destination::{NavDestination, NavDestinationKind};
 use crate::entry::NavBackStackEntry;

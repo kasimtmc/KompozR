@@ -3,6 +3,9 @@
 //! `detectTapGestures(matcher, keyboardModifiers, …)` (TapGesturesDetector.skiko.kt: the events a
 //! [`PointerMatcher`] takes, with the keyboard modifiers asked for), which `detect_tap_gestures` is given a matcher
 //! or a keyboard modifiers test.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/TapGestureDetector.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::for_each::await_each_gesture;
 use crate::pointer_matcher::PointerMatcher;

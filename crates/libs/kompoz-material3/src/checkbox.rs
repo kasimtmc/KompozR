@@ -7,6 +7,9 @@
 //! `Checkbox(checked, onCheckedChange, checkmarkStroke, outlineStroke, …)`) and [`StrokedTriStateCheckbox`].
 //! [`KompozMaterial3Flags::is_checkbox_styling_fix_enabled`] switches Compose 1.5's corrected styling on (off by
 //! default, as Compose's).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Checkbox.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::ColorScheme;
 use crate::flags::KompozMaterial3Flags;

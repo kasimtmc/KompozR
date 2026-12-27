@@ -4,6 +4,10 @@
 //! changes; while the progress is not finite, the two indeterminate lines run by the node's own clock (handing off
 //! to the progress once it is known); the paths cached (a full wave measured once, the parts to draw cut from it
 //! with a [`PathMeasure`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/LinearWavyProgressModifiers.kt` (Copyright
+//! 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::progress_indicator::{
     FirstLineTailDelay, FirstLineTailDuration, LinearAnimationDuration, SecondLineHeadDelay, fast_coerce_in,

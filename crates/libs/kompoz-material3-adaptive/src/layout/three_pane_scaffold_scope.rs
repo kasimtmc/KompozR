@@ -2,6 +2,10 @@
 //! [`ThreePaneScaffoldScope`] (what the drag handle and the panes are given: the pane scaffold's scope, the
 //! transition of its values, its lookahead scope, the panes' focus requesters) and [`ThreePaneScaffoldPaneScope`]
 //! (a pane's: that and the pane's role, motion and interactability).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/adaptive/layout/ThreePaneScaffoldScope.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::pane_expansion_draggable_modifier::pane_expansion_draggable_internal;
 use super::pane_expansion_state::PaneExpansionState;

@@ -8,6 +8,10 @@
 //! [`SubcomposeLayoutState::create_paused_precomposition`]) ahead of being asked for.
 //!
 //! Intrinsic measurements of it panic, as Compose's throw: what it is made of isn't known until it measures.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/layout/SubcomposeLayout.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::layout::{
     IntrinsicMeasurable, IntrinsicMeasureScope, Measurable, MeasurePolicy, MeasureResult, MeasureScope, PlacementScope,

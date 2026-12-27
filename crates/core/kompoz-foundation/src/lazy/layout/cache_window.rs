@@ -1,6 +1,9 @@
 //! Cache windows (Compose's LazyLayoutCacheWindow.kt and CacheWindowLogic.kt): a lazy layout given one keeps items
 //! composed ahead of the scroll (prefetched, as far as the ahead window reaches past the viewport) and behind it
 //! (kept, as far as the behind window reaches), instead of the one item the default strategy prefetches.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/CacheWindowLogic.kt` (Copyright 2025 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::key::LazyKey;
 use super::prefetch::PrefetchHandle;

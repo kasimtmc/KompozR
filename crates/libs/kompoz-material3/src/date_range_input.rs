@@ -1,5 +1,8 @@
 //! The date range picker's input mode, as Compose's DateRangeInput.kt (material3 1.5.0-alpha17): the start's and
 //! the end's text fields side by side, each checked against the other.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/DateRangeInput.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::ops::RangeInclusive;
 use std::rc::Rc;

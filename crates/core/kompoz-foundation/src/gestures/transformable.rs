@@ -3,6 +3,9 @@
 //! turning, moving — one finger panning when `can_pan` says so), and on a desktop what the mouse and trackpad do:
 //! Ctrl with the wheel or a trackpad pan zooms (Chrome OS's curve: 545 px of scroll double it), a trackpad pan
 //! pans, a trackpad pinch zooms.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/Transformable.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::PointerEventTransforms;
 use super::for_each::await_each_gesture;

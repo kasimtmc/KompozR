@@ -2,6 +2,9 @@
 //! to the start or the end over what is behind it), its state ([`SwipeToDismissBoxState`],
 //! [`remember_swipe_to_dismiss_box_state`]), the directions ([`SwipeToDismissBoxValue`]) and the defaults
 //! ([`SwipeToDismissBoxDefaults`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SwipeToDismissBox.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated overloads call each other, as Compose's do)
 #![allow(deprecated)]

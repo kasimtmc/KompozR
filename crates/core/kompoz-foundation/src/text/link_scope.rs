@@ -2,6 +2,10 @@
 //! clipped to the link's shape, hoverable, clickable (by touch, mouse, keyboard and accessibility) with a hand
 //! pointer — that opens its URL or tells its listener, and the link's styles applied to the text as it is focused,
 //! hovered or pressed.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/text/TextLinkScope.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::clickable::ClickableModifiers;
 use crate::hoverable::HoverableModifiers;

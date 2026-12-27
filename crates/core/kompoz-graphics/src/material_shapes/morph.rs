@@ -1,5 +1,8 @@
 //! Morphs between polygons (androidx.graphics.shapes' Morph and PolygonMeasure): both outlines measured by length,
 //! their corners matched, their cubics cut to match one to one.
+//!
+//! Translated from AndroidX graphics-shapes' `androidx/graphics/shapes/PolygonMeasure.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cubic::{Cubic, MutableCubic};
 use super::features::Feature;

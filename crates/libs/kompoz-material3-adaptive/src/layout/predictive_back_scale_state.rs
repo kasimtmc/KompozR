@@ -1,6 +1,10 @@
 //! The scaffold's scale during a predictive back gesture, as Compose's adaptive-layout PredictiveBackScaleState.kt
 //! (1.4.0-alpha03, internal): the scale (from 1 down toward 0.95 as the gesture goes on), the modifier scaling the
 //! scaffold by it, and the conversion of offsets under the scale the bounds animation places by.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/adaptive/layout/PredictiveBackScaleState.kt` (Copyright 2025 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::three_pane_scaffold_state::ThreePaneScaffoldState;
 use kompoz_animation::{Animatable, AnimationVector1D};

@@ -2,6 +2,10 @@
 //! is scrolled to (the first visible item and how far it is scrolled out of view, kept by the item's key as items
 //! change), what its last layout showed, scrolling (a `ScrollableState` whose deltas measure the list again at
 //! once), scrolling to an item at once or animated, and prefetching as it scrolls.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/LazyListScrollPosition.kt` (Copyright 2021 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_info::LazyListLayoutInfo;
 use super::list::LazyListItemProvider;

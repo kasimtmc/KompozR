@@ -2,6 +2,10 @@
 //! a pausing dispatcher, suspended (not cancelled) while the lifecycle is below a state (its LifecycleController and
 //! DispatchQueue) — here a [`DispatchGate`] in the block's context: the block and what it launches in its scope
 //! aren't polled while it is paused.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/lifecycle/PausingDispatcher.jvm.kt` (Copyright 2019
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::lifecycle::{Lifecycle, LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState};
 use kompoz_coroutines::{CoroutineContext, CoroutineScope, DispatchGate, coroutine_scope, current_job, with_context};

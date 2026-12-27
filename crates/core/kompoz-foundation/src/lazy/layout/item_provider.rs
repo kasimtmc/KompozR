@@ -1,6 +1,10 @@
 //! What a lazy layout's items are (Compose's LazyLayoutItemProvider.kt, LazyLayoutKeyIndexMap.kt,
 //! LazyLayoutNearestRangeState.kt): how many there are, each one's key, content type and content, and the index of
 //! a key — found around the items in view, so an item keeps its place when the items before it change.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/layout/LazyLayoutNearestRangeState.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::interval::{IntervalList, LazyLayoutInterval, LazyLayoutIntervalContent};
 use super::key::{LazyKey, get_default_lazy_layout_key};

@@ -8,6 +8,10 @@
 //!     this.items(100, item_content = |i| Text(format!("{i}")));
 //! });
 //! ```
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/grid/LazyGridIntervalContent.kt` (Copyright 2021 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cells::{GridCells, GridItemSpan, LazyGridItemSpanScope, LazyGridSlotsProvider};
 use super::grid::LazyGrid;

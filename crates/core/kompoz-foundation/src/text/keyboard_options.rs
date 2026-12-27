@@ -1,6 +1,9 @@
 //! The software keyboard a text field asks for (Compose's KeyboardOptions): its capitalization, autocorrect, kind,
 //! action key, platform options, whether it shows when the field gets the focus, the languages hinted; made into
 //! the input method's [`ImeOptions`] with the field's single-lineness.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/KeyboardOptions.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_runtime::named;
 use kompoz_text::LocaleList;

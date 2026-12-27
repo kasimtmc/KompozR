@@ -1,6 +1,9 @@
 //! Back stack entries (Compose's `NavBackStackEntry` and `NavBackStackEntryState`): a destination on the back
 //! stack with its arguments — a `LifecycleOwner` whose lifecycle is the host's at most and its own maximum (resumed
 //! while it is the destination shown, started while it is going or coming, created below), and what it saves.
+//!
+//! Translated from AndroidX's `androidx/navigation/NavBackStackEntry.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::destination::NavDestination;
 use crate::saved_state::{SavedState, copy};

@@ -10,6 +10,10 @@
 //! Underneath is the host's [`TextInputService`]: a request becomes a session of it, its editor read again after
 //! each batch of commands and whenever what it holds changes, where the input method is shown changes, or its
 //! selection leaves a composition (which is finished then, as Compose desktop's DesktopTextInputService2 does).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/TextInputSession.skiko.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::clipboard::ClipEntry;
 use crate::modifier::{ModifierNode, NodeCx};

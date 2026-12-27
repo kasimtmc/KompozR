@@ -2,6 +2,9 @@
 //! half as thick while pressed, focused or dragged —, the tracks — the active and the inactive stretches kept apart
 //! from the thumb, their inside corners small, stop indicators at their ends, the steps' ticks —, Expressive's
 //! tracks with a corner size and the centered track), [`SliderColors`], and the private thumb and track drawing.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Slider.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated SliderPositions and its track are defined here, as Compose's are)
 #![allow(deprecated)]

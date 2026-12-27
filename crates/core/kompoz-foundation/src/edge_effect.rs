@@ -11,6 +11,10 @@
 //! drawing ends what was under way — no stretch at all. The time and the animator scale are the host's ([`Now`]: its
 //! clock, [`kompoz_ui::NodeCx::dispatcher`], what `AnimationUtils.currentAnimationTimeMillis` is to a view, and its
 //! coroutines' `MotionDurationScale`).
+//!
+//! Closely adapted, in whole or in part, from the Android Open Source Project's
+//! `frameworks/base/core/java/android/widget/EdgeEffect.java` (Copyright The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_ui::draw::GraphicsLayer;
 

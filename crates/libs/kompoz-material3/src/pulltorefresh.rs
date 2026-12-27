@@ -4,6 +4,9 @@
 //! state ([`PullToRefreshState`], [`remember_pull_to_refresh_state`]), and the defaults ([`PullToRefreshDefaults`]:
 //! the indicators — the arrow growing with the pull and the spinner, the loading indicator —, their container,
 //! shapes, colors, threshold and elevations).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/pulltorefresh/PullToRefresh.kt` (Copyright 2023 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::float_producer::FloatProducer;
 use crate::loading_indicator::{

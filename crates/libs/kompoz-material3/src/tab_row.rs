@@ -5,6 +5,9 @@
 //! tab into the middle. The indicator is drawn in a [`TabIndicatorScope`]: `Modifier.tab_indicator_offset` slides it
 //! under the selected tab (the default spatial motion), `tab_indicator_layout` lays it out by the tabs' positions
 //! ([`TabPosition`]). The deprecated [`TabRow`] and [`ScrollableTabRow`] give their indicator the positions instead.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/TabRow.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated TabRow, ScrollableTabRow and TabRowDefaults' deprecated members are defined and used here)
 #![allow(deprecated)]

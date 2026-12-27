@@ -1,5 +1,9 @@
 //! Undo and redo of a field's edits (Compose's `text.input.internal.undo`): the undo and redo stacks
 //! ([`UndoManager`]), an undoable edit ([`TextUndoOperation`]) and how edits are told apart.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/input/internal/undo/TextUndoOperation.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::text::input::TextFieldState;
 use kompoz_runtime::{SavedValue, Saver, SnapshotStateList, mutable_confined_state_list_of};

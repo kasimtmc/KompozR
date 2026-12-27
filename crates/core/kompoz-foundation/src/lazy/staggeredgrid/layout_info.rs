@@ -1,5 +1,9 @@
 //! What a lazy staggered grid's last layout showed (Compose's LazyStaggeredGridLayoutInfo and
 //! LazyStaggeredGridItemInfo in LazyStaggeredGridMeasureResult.kt).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/staggeredgrid/LazyStaggeredGridMeasureResult.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::gestures::Orientation;
 use crate::lazy::layout::LazyKey;

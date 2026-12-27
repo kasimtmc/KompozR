@@ -2,6 +2,10 @@
 //! shown text (editable text), the selection; autofill's content and fill; disabled, password, editable; the
 //! editing actions (set text, insert at the cursor, set the selection, the input method's action, click and long
 //! click, copy, cut, paste) — through the input session's processor while one is open.
+//!
+//! Translated from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/CoreTextFieldSemanticsModifier.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::text::core_text_field::{LegacyTextFieldState, request_focus_and_show_keyboard_if_needed};
 use crate::text::selection::text_field_selection_manager::TextFieldSelectionManager;

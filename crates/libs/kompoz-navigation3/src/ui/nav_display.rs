@@ -1,4 +1,7 @@
 //! NavDisplay.kt (+ NavDisplay.android.kt's defaults, the non-Android actuals here), LocalNavAnimatedContentScope.kt.
+//!
+//! Translated from AndroidX's `androidx/navigation3/ui/NavDisplay.kt` (Copyright 2025 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::scene_ref::{AnimatedSceneKey, AnyScene};
 use crate::runtime::{

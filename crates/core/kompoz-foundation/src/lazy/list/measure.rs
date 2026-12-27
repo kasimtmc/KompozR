@@ -3,6 +3,10 @@
 //! back and forth until the viewport (and its content padding) is filled — scrolling back when the end leaves
 //! room — the extra items kept (beyond bounds, pinned), arranged when they all fit, animated, sticky headers
 //! applied; the result is the new scroll position and the layout info.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/staggeredgrid/LazyStaggeredGridMeasure.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_info::{LazyListItemInfo, LazyListLayoutInfo};
 use super::list::LazyListItemProvider;

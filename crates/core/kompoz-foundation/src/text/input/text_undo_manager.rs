@@ -1,5 +1,9 @@
 //! A field's undo history (Compose's TextUndoManager): edits recorded as they come, the latest held aside while
 //! the next ones may merge into it ([`TextUndoOperation::merge`]), then flushed to the undo stack.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/TextUndoManager.kt` (Copyright 2024 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::TextFieldState;
 use super::change_tracker::ChangeList;

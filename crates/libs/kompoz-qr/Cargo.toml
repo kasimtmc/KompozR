@@ -4,7 +4,8 @@ description = "KompozR's QR codes: qrose's rememberQrCodePainter (shapes, brushe
 version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
-license.workspace = true
+# KompozR's (Apache-2.0), with what NOTICE lists: the shapes' geometry, ported from qrose (MIT).
+license = "Apache-2.0 AND MIT"
 repository.workspace = true
 
 [package.metadata.kompoz]

@@ -1,5 +1,9 @@
 //! DeepLinkUri.kt and nonAndroidMain's DeepLinkUri.nonAndroid.kt (`ActualUri`, `DeepLinkUriUtils`), InternalUri.kt and
 //! UriCodec.kt: a URI as Navigation 3 reads it (Android's `android.net.Uri` in part, as KMP has it).
+//!
+//! Closely adapted, in whole or in part, from AndroidX's
+//! `androidx/navigation3/runtime/deeplink/DeepLinkUri.nonAndroid.kt` (Copyright 2026 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_runtime::kt::{KtSet, Regex, panic_kt, require};
 use std::cell::OnceCell;

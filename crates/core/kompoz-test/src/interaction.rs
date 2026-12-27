@@ -1,6 +1,10 @@
 //! Interactions with the nodes finders find (Compose's SemanticsNodeInteraction, SemanticsNodeInteractionCollection,
 //! SemanticsSelector, Selectors.kt, Assertions.kt, Actions.kt and Output.kt): selections chained from a matcher,
 //! assertions panicking with Compose's messages, actions, and the tree printed for failures.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/test/Actions.kt` (Copyright 2019
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::KompozTestRule;
 use crate::matcher::{self, SemanticsMatcher, ancestors};

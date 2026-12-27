@@ -1,6 +1,9 @@
 //! What scrolls, as Compose's ScrollableState.kt and ScrollExtensions.kt: a [`ScrollableState`] takes scroll
 //! deltas inside a mutation ([`ScrollableState::scroll`], one at a time, a newer one of at least its priority
 //! cancelling an older), in its [`ScrollScope`]; [`ScrollableState()`] makes one of a closure consuming them.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/ScrollableState.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_animation::{AnimationSpec, MutatePriority, MutatorMutex, animate, spring};
 use kompoz_runtime::{MutableState, kompozable, mutable_state_of, named, named_args, remember, remember_updated_state};

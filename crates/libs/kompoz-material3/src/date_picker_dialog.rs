@@ -2,6 +2,9 @@
 //! (DatePickerDialog.android.kt): the Material order of its buttons (the dismiss button before the confirm one,
 //! across), Tab moving between them in that order — the platform-neutral one of Compose's actuals (Compose for
 //! desktop's skiko actual composes them the other way, which its flipped flow row shows confirm first).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/DatePickerDialog.android.kt` (Copyright 2023 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::rc::Rc;
 use std::sync::Arc;

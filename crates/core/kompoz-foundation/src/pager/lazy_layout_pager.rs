@@ -2,6 +2,9 @@
 //! `LazyLayout` of the pages, its measure policy, its modifiers (remeasurement, waiting for the first layout,
 //! semantics and paging actions, beyond-bounds layout, a scrollable area of its state with the pager's fling and
 //! bring-into-view spec, the drag direction, the pages' nested scroll connection).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/pager/LazyLayoutPager.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_info::PageSize;
 use super::measure::{PagerMeasureConfig, pager_measure_policy};

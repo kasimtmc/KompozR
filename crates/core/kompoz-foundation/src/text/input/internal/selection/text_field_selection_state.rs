@@ -3,6 +3,10 @@
 //! taps placing the cursor, a finger's long press or double tap selecting words and its drags extending them, a
 //! mouse's clicks (one: the cursor, two: a word, three: a paragraph) and drags, shift extending, the handles'
 //! drags; and the clipboard actions (cut, copy, paste, select all).
+//!
+//! Translated from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/selection/TextFieldSelectionState.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::text_field_handle_state::TextFieldHandleState;
 use crate::content::internal::ReceiveContentConfiguration;

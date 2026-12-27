@@ -1,6 +1,10 @@
 //! The owner of a layout tree (Compose's Owner, as AndroidComposeView is one) and its measure-and-layout delegate
 //! (Compose's MeasureAndLayoutDelegate): the nodes to measure or place again, depth sorted, the passes over them,
 //! the global position callbacks after, and what else the tree tells its host (a redraw, semantics changes).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/node/MeasureAndLayoutDelegate.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::alignment_lines::NOT_PLACED;
 use super::{LayoutNode, LayoutState, SnapshotObserver, UsageByParent};

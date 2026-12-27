@@ -2,6 +2,10 @@
 //! platforms add: deep link handling, `navigateUp`, its saved state): it keeps the back stack of entries — each
 //! destination navigated to, the graphs it is in below it —, navigates (by route, typed route, deep link, request)
 //! with options, pops, saves and restores stacks, and moves its entries' lifecycles.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigation/internal/NavControllerImpl.kt` (Copyright
+//! 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::deep_link::{NavDeepLinkRequest, NavDeepLinkRequestBuilder};
 use crate::destination::{NavDestination, NavGraph, create_route};

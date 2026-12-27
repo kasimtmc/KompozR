@@ -3,6 +3,10 @@
 //! ([`DragToResizeState`], [`remember_drag_to_resize_state`], [`DockedEdge`]) and the scaffold's internal modifiers
 //! that drag it and click it through its collapsed, partially expanded and expanded sizes ([`drag_to_resize`],
 //! [`click_to_resize`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/layout/DragToResizeState.kt` (Copyright 2025
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::internal::delegable_modifier::{DelegableSemanticsPropertyReceiver, delegable_semantics};
 use super::internal::strings::{Strings, get_string_of_node};

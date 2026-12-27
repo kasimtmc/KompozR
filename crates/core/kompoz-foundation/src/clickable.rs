@@ -11,6 +11,9 @@
 //!
 //! What the node does in user code (`on_click`, a long or double click) runs once the node is no longer borrowed:
 //! right after the event that set it off.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/Clickable.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's parameter lists: the methods of a `#[named]` trait carry no attributes of their own)
 #![allow(clippy::too_many_arguments)]

@@ -2,6 +2,10 @@
 //! state a scaffold lays its first of two expanded panes out by — a width, a proportion or a dragged offset, and the
 //! anchors a drag settles on ([`PaneExpansionState`], [`remember_pane_expansion_state`], [`PaneExpansionAnchor`]); the
 //! keys it is remembered by ([`PaneExpansionStateKey`], [`PaneExpansionStateKeyProvider`]), its data and their savers.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/layout/PaneExpansionState.kt` (Copyright 2024
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::internal::remember_utils::{remember_persistently_with_key, remember_updated_ref};
 use super::internal::strings::{Strings, get_string_formatted, get_string_of_node_formatted};

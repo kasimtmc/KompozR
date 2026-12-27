@@ -1,6 +1,9 @@
 //! Material's vertical drag handle, as Compose's DragHandle.kt: the handle a pane is resized by
 //! ([`VerticalDragHandle`]), larger and darker while pressed or dragged ([`DragHandleSizes`], [`DragHandleColors`],
 //! [`DragHandleShapes`], [`VerticalDragHandleDefaults`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/DragHandle.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::ColorScheme;
 use crate::interactive_component_size::InteractiveComponentSizeModifiers;

@@ -1,4 +1,8 @@
 //! DecoratedNavEntries.kt: `rememberDecoratedNavEntries`.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's `androidx/navigation3/runtime/DecoratedNavEntries.kt`
+//! (Copyright 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::nav_entry::{NavEntry, NavEntryDecorator};
 use super::nav_key::NavEntryKey;

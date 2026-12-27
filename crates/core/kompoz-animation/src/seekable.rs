@@ -2,6 +2,10 @@
 //! fraction of the way to a target, `animate_to` it (linearly over the transition's duration, or along a spec of the
 //! fraction), `snap_to` a state. Its transition's total duration is followed through a [`SnapshotStateObserver`]
 //! (Compose's), the transition's composition awaited when the target changes.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/animation/core/Transition.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::MillisToNanos;
 use crate::converter::VectorConverter;

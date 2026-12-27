@@ -1,6 +1,10 @@
 //! The ripple node, as Compose's material3-ripple Ripple.kt and CommonRipple.kt (the common path: the desktop's
 //! and the web's): ripples spreading from presses, a state layer for hovers, focuses and drags, an inset focus ring,
 //! each as the node's configuration says.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/ripple/Ripple.kt`
+//! (Copyright 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::border::BorderLogic;
 use crate::ripple_node_configuration::{

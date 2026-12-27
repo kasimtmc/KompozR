@@ -3,6 +3,9 @@
 //! aligned across in its line, the lines spread across (Compose's FlexBoxMeasurePolicy, intrinsics included). Its
 //! config and its children's are closures run as it measures (Compose's `fun interface`s `FlexBoxConfig` and
 //! `FlexConfig`, given their scopes as a parameter here).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/layout/FlexBox.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::coerce_in;
 use super::orientation::{LayoutOrientation, OrientationIndependentConstraints};

@@ -1,5 +1,9 @@
 //! Material Color Utilities' ColorUtils and MathUtils: ARGB colors (`0xAARRGGBB`, as MCU's ints) to and from
 //! linear RGB, CIE XYZ (D65), L*a*b* and L*, and the arithmetic the rest shares.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/colorUtil/CamUtils.android.kt` (Copyright
+//! 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 /// Material Color Utilities' ColorUtils.
 pub mod color_utils {

@@ -1,5 +1,9 @@
 //! Sizes, as Compose's `Modifier.size` family: preferred and required sizes and ranges, filling the space there
 //! is, wrapping the content, and default minimums.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/layout/Size.kt` (Copyright
+//! 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::{coerce_in, round, same_dp};
 use kompoz_graphics::{Dp, DpSize, IntOffset, IntSize, LayoutDirection};
