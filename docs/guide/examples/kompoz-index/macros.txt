@@ -88,6 +88,7 @@ guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/se
 guide-examples/platform kompozable TrackRow rr docs/guide/examples/rs/platform/audio_tags.rs
 guide-examples/material3 kompozable UploadScreen r docs/guide/examples/rs/material3/motion.rs
 guide-examples/platform kompozable VideoCaption r docs/guide/examples/rs/platform/media_probe.rs
+guide-examples/platform kompozable VideoCover rd docs/guide/examples/rs/platform/video_cover.rs
 guide-examples/platform kompozable VideoScreen r docs/guide/examples/rs/platform/video.rs
 guide-examples/graphics_animation kompozable ViewedPhoto rd docs/guide/examples/rs/graphics_animation/viewed.rs
 guide-examples/charts kompozable VisitsChart d docs/guide/examples/rs/charts/visits.rs

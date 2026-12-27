@@ -9882,6 +9882,7 @@ catalog	keyColor	kompoz_graphics
 catalog	keyDown	kompoz_test
 catalog	keyDown	kompoz_ui
 catalog	keyEq	kompoz_foundation
+catalog	keyFrameNear	kompoz_media_engine
 catalog	keyHash	kompoz_foundation
 catalog	keyLayer	kompoz_ui
 catalog	keySet	kompoz_lifecycle

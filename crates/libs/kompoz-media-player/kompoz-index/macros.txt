@@ -27,7 +27,7 @@ kompoz-media-player/video_surface kompozable PlayerWhile rr crates/libs/kompoz-m
 * kompozable VideoSurfaceLayout rrrrrrr crates/libs/kompoz-media-player/src/surface.rs
 * fn create_video_player_state dd crates/libs/kompoz-media-player/src/state.rs
 * kompozable desktop_layer r crates/libs/kompoz-media-player/src/surface.rs
-* fn load_video_thumbnail rrdd crates/libs/kompoz-media-player/src/thumbnail.rs
+* fn load_video_thumbnail rrddd crates/libs/kompoz-media-player/src/thumbnail.rs
 * method open_asset rd crates/libs/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
 * method open_file rd crates/libs/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls
 * method open_uri rd crates/libs/kompoz-media-player/src/state.rs Rc as VideoPlayerStateCalls

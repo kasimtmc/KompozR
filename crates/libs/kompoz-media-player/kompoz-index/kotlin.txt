@@ -122,6 +122,7 @@ param	uri	uri	impl Into<String>	none		0
 param	position_ms	positionMs	i64	none		0
 param	max_size	maxSize	i32	rust	DEFAULT_THUMBNAIL_SIZE	0
 param	headers	headers	KtMap<String, String>	rust	KtMap::new()	0
+param	seek_mode	seekMode	SeekMode	rust	SeekMode::EXACT	0
 item	loop	loop	Method	state		VideoPlayerState	Ref	bool	
 item	metadata	metadata	Method	state		VideoPlayerState	Ref	VideoMetadata	
 item	new	new	Function	state	DefaultVideoPlayerState		None	DefaultVideoPlayerState	

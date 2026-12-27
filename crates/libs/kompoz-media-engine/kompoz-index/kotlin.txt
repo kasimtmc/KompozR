@@ -574,6 +574,7 @@ param	out	out	&mut Vec<DecodedFrame>	none		0
 item	decodeFrame	decode_frame	Function	software_video::session			None	Option<VideoFrame>	
 param	source	source	Box<dyn ByteSource + Send>	none		0
 param	us	us	i64	none		0
+param	mode	mode	SeekMode	none		0
 item	decodeTimes	decode_times	Function	mp4			None	Vec<(u32, u64)>	REACHABLE
 param	segment	segment	&[u8]	none		0
 item	decodeWith	decode_with	Method	software_video::decoder	SoftwareVideoDecoder		RefMut	Result<(), String>	
@@ -782,8 +783,8 @@ item	format	format	Method	software_video::sound::output	SoundFeed		Ref	SoundForm
 item	fragment	fragment	Function	mp4			None	Vec<u8>	REACHABLE
 param	sequence	sequence	u32	none		0
 param	runs	runs	&[TrackRun]	none		0
-item	frameDecoder	frame_decoder	Method	engine		PlaybackEngine	Ref	Option<Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>>	REACHABLE
-item	frameLoader	frame_loader	Method	engine		PlaybackEngine	Ref	Option<Rc<dyn Fn(&str, i64, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>>	REACHABLE
+item	frameDecoder	frame_decoder	Method	engine		PlaybackEngine	Ref	Option<Arc<dyn Fn(&str, i64, SeekMode, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>>	REACHABLE
+item	frameLoader	frame_loader	Method	engine		PlaybackEngine	Ref	Option<Rc<dyn Fn(&str, i64, SeekMode, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>>	REACHABLE
 field	frameRate	frame_rate	engine	MediaInfo	Option<f32>
 field	frameRate	frame_rate	export	VideoEncoding	f32
 field	frameRate	frame_rate	export	VideoTrackInfo	Option<f32>
@@ -922,6 +923,9 @@ param	keep	keep	&StreamTrack	none		0
 field	key	key	mp4	Sample	bool
 field	key	key	software_video	CodedFrame	bool
 field	key	key	streaming	Segment	Option<SegmentKey>
+item	keyFrameNear	key_frame_near	Function	software_video::session			None	Option<i64>	
+param	source	source	Box<dyn ByteSource + Send>	none		0
+param	us	us	i64	none		0
 field	kind	kind	mp4	Mp4Box	[u8; 4]
 field	kind	kind	mp4	TrackConfig	TrackType
 field	kind	kind	probe::input	Mp4Box	[u8; 4]
@@ -1465,9 +1469,9 @@ item	setFormat	set_format	Method	audio	EffectsProcessor		RefMut	()	REACHABLE
 param	channels	channels	usize	none		0
 param	rate	rate	u32	none		0
 item	setFrameDecoder	set_frame_decoder	Method	test_engine	TestEngine		Ref	()	REACHABLE
-param	decoder	decoder	Option<Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>>	none		0	Fn	3	&str	i64	&BTreeMap<String, String>	Option<VideoFrame>		0	0
+param	decoder	decoder	Option<Arc<dyn Fn(&str, i64, SeekMode, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>>	none		0	Fn	4	&str	i64	SeekMode	&BTreeMap<String, String>	Option<VideoFrame>		0	0
 item	setFrameLoader	set_frame_loader	Method	test_engine	TestEngine		Ref	()	REACHABLE
-param	loader	loader	Option<Rc<dyn Fn(&str, i64, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>>	none		0	Fn	4	&str	i64	i32	&BTreeMap<String, String>	Option<VideoFrame>		1	1
+param	loader	loader	Option<Rc<dyn Fn(&str, i64, SeekMode, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>>	none		0	Fn	5	&str	i64	SeekMode	i32	&BTreeMap<String, String>	Option<VideoFrame>		1	1
 item	setLatencyUs	set_latency_us	Method	software_video::sound::output	SoundFeed		Ref	()	REACHABLE
 param	us	us	i64	none		0
 item	setLook	set_look	Method	engine	VideoOutput		Ref	()	REACHABLE
@@ -1610,7 +1614,7 @@ param	index	index	i32	none		0
 item	skipsSilence	skips_silence	Method	engine		PlaybackSession	Ref	bool	REACHABLE
 field	sliceHeight	slice_height	export	YuvLayout	usize
 item	sliderPos	slider_pos	Method	state	MediaPlaybackState		Ref	f32	
-item	solidFrameDecoder	solid_frame_decoder	Function	test_engine			None	Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>	REACHABLE
+item	solidFrameDecoder	solid_frame_decoder	Function	test_engine			None	Arc<dyn Fn(&str, i64, SeekMode, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>	REACHABLE
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 item	sound	sound	Function	probe::matroska			None	Option<(Vec<SoundTrack>, MatroskaMap)>	
@@ -1918,8 +1922,8 @@ type	TrackType	TrackType
 type	VideoPlayerError	VideoPlayerError
 generics	SoundReader	1	S
 alias	Fetcher	Rc<dyn Fn(&str) -> Pin<Box<dyn Future<Output = Option<Vec<u8>>>>>>
-alias	FrameDecoder	Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>
-alias	FrameLoader	Rc<dyn Fn(&str, i64, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>
+alias	FrameDecoder	Arc<dyn Fn(&str, i64, SeekMode, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>
+alias	FrameLoader	Rc<dyn Fn(&str, i64, SeekMode, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>
 alias	LoopbackRoute	Arc<dyn Fn(&LoopbackRequest) -> LoopbackResponse + Send + Sync>
 alias	MediaProbeLoader	Rc<dyn Fn(&str, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = ProbeOutcome>>>>
 alias	MediaProber	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> ProbeOutcome + Send + Sync>
@@ -2330,6 +2334,7 @@ package	isRunning
 package	isWhole
 package	jumpFrom
 package	keepVariant
+package	keyFrameNear
 package	kind
 package	knows
 package	last
@@ -2817,6 +2822,7 @@ outside	id_of	downloads
 outside	init_segment	mp4
 outside	init_tracks	mp4
 outside	is_http	http
+outside	key_frame_near	software_video
 outside	local_file_error	http
 outside	local_path	http
 outside	loopback_url	loopback
