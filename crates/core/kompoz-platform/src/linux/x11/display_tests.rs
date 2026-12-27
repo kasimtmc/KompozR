@@ -6,7 +6,8 @@
 //! source written here) with its status, what it offers read as a target asks for it (and no longer once the drop is
 //! done) and its finish (once the core says a target took it); the keyboard's keys and text through
 //! xkbcommon-x11, and through the input method's context; the input context's preedit style (on the spot where the
-//! method can). The windows are never mapped. (Drags of the app's own out to others: tests/drag_display.rs.)
+//! method can). The windows are never mapped, but a tray panel's and windows' at a place of the app's own. (Drags
+//! of the app's own out to others: tests/drag_display.rs.)
 
 use super::ffi::{self, Decoded, Display, InputMethod, KeyEvent, NONE, Window, XEvent};
 use super::{X11Platform, sys};
@@ -368,6 +369,90 @@ fn a_tray_panel_is_a_utility_window_at_its_anchor_taking_the_focus_on_hover() {
     );
     assert!(p.win.events.iter().any(|e| matches!(e, Event::MouseMove { .. })), "the pointer's move told too");
     p.close_window();
+}
+
+/// (stage 20) A window at a place of the app's own (Compose's `WindowPosition(x, y)`): moved there before it maps and
+/// the place told in its size hints as the user's own (ICCCM's USPosition | PPosition, as AWT asks for it), so that a
+/// window manager keeps it rather than placing the window itself (KWin centres it otherwise); moved while mapped
+/// (`set_position`), there, its hints following. With no window manager (CI's Xvfb), the same. Undecorated: the X
+/// window's place is the window's.
+#[test]
+fn a_window_at_a_place_of_its_own_is_kept_there() {
+    placed_window(true);
+}
+
+/// (stage 20) The same of a decorated window: its place, asked for and told back, its window manager's frame's top
+/// left (Compose's, AWT's), the X window inside it by the frame's extents (`_NET_FRAME_EXTENTS`, KWin's decoration;
+/// none with no window manager).
+#[test]
+fn a_decorated_windows_place_is_its_frames() {
+    placed_window(false);
+}
+
+fn placed_window(undecorated: bool) {
+    if !enabled() {
+        return;
+    }
+    use crate::app::WindowSpec;
+    use kompoz_graphics::Dp;
+    let mut p = X11Platform::connect().expect("an X display (KOMPOZ_DISPLAY_TESTS=1)");
+    let d = p.shared.display.clone();
+    let mut spec = WindowSpec::main("Placed", Dp(120.0), Dp(90.0));
+    spec.undecorated = undecorated;
+    spec.position = Some((Dp(300.0), Dp(200.0)));
+    p.open_window(&spec, kompoz_gpu::device::Backend::Vulkan).expect("the window opened");
+    let window = p.window();
+    let scale = p.scale();
+    let px = |v: f32| (v as f64 * scale).round() as i32;
+    let hints = || d.property(window, ffi::XA_WM_NORMAL_HINTS, false).map(|v| v.longs()).unwrap_or_default();
+    let h = hints();
+    assert_eq!((h[0] & (1 | 4), h[1], h[2]), (5, px(300.0) as c_long, px(200.0) as c_long), "USPosition | PPosition");
+    // Shown, and (with a window manager) managed: its WM_STATE set.
+    let [wm_check, wm_state, frame_extents] =
+        d.intern_atoms(&[c"_NET_SUPPORTING_WM_CHECK", c"WM_STATE", c"_NET_FRAME_EXTENTS"]).try_into().unwrap();
+    let managed = d.property(d.root(), wm_check, false).is_some();
+    let deadline = sys::monotonic_now() + 5_000_000_000;
+    let shown = |p: &X11Platform| {
+        p.display().geometry(window).is_some_and(|g| g.viewable)
+            && (!managed || p.display().property(window, wm_state, false).is_some())
+    };
+    while !shown(&p) && sys::monotonic_now() < deadline {
+        p.pump();
+        p.wait(Some(Duration::from_millis(10)));
+    }
+    assert!(shown(&p), "the window shown (a window manager: {managed})");
+    // Where its X window is on the screen, and where the platform tells the window is, once the window manager is
+    // done with it (a second's events followed: a window manager may place and decorate a window a moment after it
+    // manages it).
+    let settled = |p: &mut X11Platform| {
+        let deadline = sys::monotonic_now() + 1_000_000_000;
+        while sys::monotonic_now() < deadline {
+            p.pump();
+            p.wait(Some(Duration::from_millis(10)));
+        }
+        p.pump();
+        (p.display().translate_coordinates(window, p.display().root(), 0, 0), p.window_position())
+    };
+    let placed = settled(&mut p);
+    // (the frame round it: left, right, top, bottom)
+    let e = d.property(window, frame_extents, false).map(|v| v.longs()).unwrap_or_default();
+    let (left, top) = match e[..] {
+        [l, _, t, ..] => (l as i32, t as i32),
+        _ => (0, 0),
+    };
+    println!("  (a window manager: {managed}; its frame's extents {e:?})");
+    if managed && !undecorated {
+        assert!(top > 0, "KWin's frame round the decorated window: {e:?}");
+    }
+    let want = (px(300.0), px(200.0));
+    let inside = |(x, y): (i32, i32)| Some((x + left, y + top));
+    assert_eq!(placed, (inside(want), Some(want)), "kept where the app asked, its frame there");
+    // Moved while mapped: there, its hints following.
+    let want = (px(400.0), px(260.0));
+    p.set_position(want.0, want.1);
+    assert_eq!(settled(&mut p), (inside(want), Some(want)), "moved, its frame there");
+    let h = hints();
+    assert_eq!((h[0] & (1 | 4), h[1], h[2]), (5, want.0 as c_long, want.1 as c_long), "the hints following");
 }
 
 #[test]
