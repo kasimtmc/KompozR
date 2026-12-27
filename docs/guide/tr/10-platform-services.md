@@ -2425,7 +2425,9 @@ Motor platformunkidir: Android'de kendi `PdfRenderer`'ı (kütüphanenin Gradle 
 
 ## Ses etiketleri
 
-`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, dosya ucuzca söylüyorsa `durationMs`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+`audio-tags` kütüphanesi (kompoz-audio-tags crate'i; KompozR'ın kendi, Rust'ta yazılmış, hiçbir sistem kütüphanesi istemez) bir müzik dosyasının etiketlerini okur ve yazar: FLAC (Vorbis yorumu, PICTURE blokları), MP3 (ID3v2.2, 2.3 ve 2.4 — eşzamansızlaştırma, genişletilmiş başlıklar, sıkıştırılmış çerçeveler —, ID3v1 ve v1.1, APEv2), MP4 (M4A, M4B: AAC, ALAC; `ilst` öğeleri, `covr`, serbest biçimli `----` öğeleri), Ogg Vorbis ve Opus (yorum başlıkları, `METADATA_BLOCK_PICTURE`), WAV (bir `id3 ` parçası, LIST INFO) ve AIFF/AIFF-C (bir `ID3 ` parçası, metin parçaları). `AudioTags.read(path)` (`readBytes(bytes)`, `readFd(fd)`; bir `Result`) alanları özellik olarak verir — `title`, `artist`, `album`, `albumArtist`, `trackNumber`, `trackTotal`, `discNumber`, `discTotal`, `date`, `year`, `genre`, `comment`, `composer` —; ayrıca `replayGain` (parçanın ve albümün kazancı ve tepe değeri; bir Opus dosyasının R128 kazançları ReplayGain'inkiler olarak), `pictures()` (her biri bir `Picture`: `pictureType`, `mimeType`, `description` ve `data`) ve `frontCover()`, `format` ve `rawTags()`: her etiket dosyadaki hâliyle. `get(key)` ve `getAll(key)` bir alanı `TagKey`'iyle okur; birkaç değer (iki sanatçı) birkaç değer olarak kalır. 0 olan bir parça ya da disk numarası (ya da toplamı), okunsa da ayarlansa da yoktur: numarasız bir toplam (bazı etiketleyicilerin yazdığı `0/12`) `trackNumber == null`, `trackTotal == 12` diye okunur ve her biçimin kendi yoluyla kaydedilir, hiçbir zaman 0 numarası olarak değil (Vorbis yorumlarında yalnız `TRACKTOTAL`, MP4'ün `trkn`'inde iTunes'un "numara yok"u, ID3v2'de ve APEv2'de kendi başına bir `TRACKTOTAL` alanı).
+
+Sesin özellikleri, hiçbir şey çözülmeden, dosya söylüyorsa başlıklarından okunur (söylemiyorsa her biri `null`): `durationMs`; Hz cinsinden `sampleRate` (bir Opus akışınınki 48000, çözüldüğü hız; HE-AAC'ınki SBR uzantısının söylediği hız); yalnızca kayıpsız ya da sıkıştırılmamış sesin `bitsPerSample`'ı — FLAC, ALAC, PCM ya da kayan noktalı bir WAV (`WAVE_FORMAT_EXTENSIBLE` ise geçerli bitleri), bir AIFF ya da sıkıştırılmamış bir AIFF-C —, böyle bir derinliği olmayan MP3, AAC, Vorbis ve Opus için `null`; saniyedeki bit cinsinden `bitrate` — bir MP3'ün Xing ya da VBRI başlığından ortalaması, yoksa çerçevelerinden sabit bit hızı (LAME `Info` başlıklı bir dosyanınki de), AAC'ın `esds`'i söylüyorsa ortalaması, bir WAV'ın bayt hızı, bunların dışında sesin baytları bölü uzunluğu (FLAC'ın çerçeveleri, bir MP4'ün örnekleri, bir Ogg akışının ses sayfaları, bir AIFF'in `SSND`'si; etiketler, resimler ve dolgu hariç) —; ve `channels`. Bir masaüstü oynatıcının "WAV · 44.1 kHz · 16-bit · 1411 kbps" satırı bu dördüdür. Salt okunurdur: bir kayıt onları hiçbir zaman değiştirmez.
 
 Bir alanın ayarlayıcısı (`tags.title = "…"`, kaldırmak için `null`), `setAll(key, values)`, `setReplayGain(gain)`, `setPicture(picture)` (kendi türündeki resimlerin yerine), `removePictures(type)`, `removeAllPictures()`, `setRaw(key, values)` ve `removeRaw(key)` etiketleri bellekte değiştirir; `save(path)` onları yazar. Bir kaydetme yalnızca dosya okunduğundan beri değişeni yazar: başka her etiket, çerçeve, atom ve yorum — bu kütüphanenin bilmedikleri de — ve ses bayt bayt aynı kalır. Yeni etiketler dosyanın dolgusuna sığıyorsa (FLAC'ın PADDING bloğu, ID3v2'nin dolgusu, MP4'ün `free` atomları, bir Ogg yorum başlığının dolgusu) yerinde yazılır (`SaveOutcome.InPlace`): yalnızca o baytlar. Sığmıyorsa `save(path)` yeni dosyanın tamamını eskisinin yanına yazar, eşitler, ona eskisinin izinlerini verir ve onu eskisinin üzerine yeniden adlandırır (`SaveOutcome.Replaced`): bir kesinti eski dosyayı bütün bırakır. Büyüyen bir dosya yeni dolgu alır; böylece sonraki düzenlemeleri yerinde yapılır.
 
@@ -2449,6 +2451,21 @@ fun trackLine(path: String): String {
     return "$title — $artist (${tags.durationMs ?: 0} ms)"
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+fun qualityLine(path: String): String {
+    val read = AudioTags.read(path)
+    if (!read.isSuccess) return ""
+    val tags = read.getOrThrow()
+    var line = "${tags.format}"
+    val rate = tags.sampleRate
+    if (rate != null) line += " · ${rate / 1000}.${rate % 1000 / 100} kHz"
+    val bits = tags.bitsPerSample
+    if (bits != null) line += " · $bits-bit"
+    val bitrate = tags.bitrate
+    if (bitrate != null) line += " · ${(bitrate + 500) / 1000} kbps"
+    return line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
     val tags = AudioTags.read(path).getOrThrow()
@@ -2460,8 +2477,10 @@ fun retag(path: String, title: String, cover: ByteArray): SaveOutcome {
 @Kompozable
 fun TrackRow(path: String, cover: ByteArray) {
     var line by remember(path) { mutableStateOf(trackLine(path)) }
+    val quality = remember(path) { qualityLine(path) }
     Column {
         Text(line)
+        Text(quality)
         Button(onClick = {
             retag(path, "Yeni başlık", cover)
             line = trackLine(path)
@@ -2486,6 +2505,22 @@ pub fn track_line(path: &str) -> String {
     format!("{title} — {artist} ({} ms)", tags.duration_ms().unwrap_or(0))
 }
 
+// What a player shows of the audio, read from its headers (nothing decoded): "Wav · 44.1 kHz · 16-bit · 1411 kbps".
+pub fn quality_line(path: &str) -> String {
+    let Ok(tags) = AudioTags::read(path) else { return String::new() };
+    let mut line = format!("{:?}", tags.format());
+    if let Some(rate) = tags.sample_rate() {
+        line += &format!(" · {}.{} kHz", rate / 1000, rate % 1000 / 100);
+    }
+    if let Some(bits) = tags.bits_per_sample() {
+        line += &format!(" · {bits}-bit");
+    }
+    if let Some(bitrate) = tags.bitrate() {
+        line += &format!(" · {} kbps", (bitrate + 500) / 1000);
+    }
+    line
+}
+
 // Its title changed and a front cover set: only those written, every other tag and the audio as they were.
 pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, TagError> {
     let mut tags = AudioTags::read(path)?;
@@ -2497,9 +2532,11 @@ pub fn retag(path: &str, title: &str, cover: Vec<u8>) -> Result<SaveOutcome, Tag
 #[kompozable]
 pub fn TrackRow(path: String, cover: Vec<u8>) {
     let mut line = remember_keyed(path.clone(), mutable_state_of(track_line(&path)));
+    let quality = remember_keyed(path.clone(), quality_line(&path));
     Column(
         content = {
             Text(line.clone());
+            Text(quality.clone());
             Button(
                 on_click = {
                     retag(&path, "Yeni başlık", cover.clone()).expect("saved");

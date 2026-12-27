@@ -1102,6 +1102,11 @@ legends, decorations, fading edges and animated changes of the data. What differ
   has them, never added; only the first ID3v2 tag is read and written (later ones are kept as they are). In ID3v2.2
   and 2.3 text is written in ISO-8859-1 where it fits, else UTF-16. Encrypted frames are kept, not read. A frame of a
   kind this doesn't know can be set only as text (`TXXX:…`, `COMM:…`, `USLT:…`, a `T…` or `W…` frame) or removed.
+- The audio's properties (`sampleRate`, `bitsPerSample`, `bitrate`, `channels`, `durationMs`) are read from headers
+  only, nothing decoded or counted: AAC in ADTS has no length or bitrate (its frames would have to be counted); a
+  variable-bitrate MP3 without a Xing or VBRI header says its first frame's bitrate and a length worked out from it;
+  HE-AAC that signals its SBR only implicitly (not in its `AudioSpecificConfig`) says its core's rate, half the rate
+  heard; an Ogg file of several streams interleaved counts every stream's pages in its bitrate.
 - An MP4's covers read as front covers and lose a picture's description (`covr` has neither); APEv2 keeps a
   picture's description where its file name goes. ID3v2.2's pictures are written as PNG or JPEG (its three-letter
   image formats; another type is said to be JPEG).

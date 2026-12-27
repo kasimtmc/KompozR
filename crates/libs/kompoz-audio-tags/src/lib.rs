@@ -68,12 +68,41 @@ pub(crate) struct Parsed {
     pub(crate) pictures: Vec<Picture>,
     pub(crate) raw: Vec<RawTag>,
     pub(crate) duration_ms: Option<i64>,
+    pub(crate) sample_rate: Option<u32>,
+    pub(crate) bits_per_sample: Option<u32>,
+    pub(crate) bitrate: Option<u32>,
+    pub(crate) channels: Option<u32>,
 }
 
 impl Parsed {
     pub fn new(format: AudioFormat) -> Parsed {
-        Parsed { format, fields: Fields::new(), pictures: Vec::new(), raw: Vec::new(), duration_ms: None }
+        Parsed {
+            format,
+            fields: Fields::new(),
+            pictures: Vec::new(),
+            raw: Vec::new(),
+            duration_ms: None,
+            sample_rate: None,
+            bits_per_sample: None,
+            bitrate: None,
+            channels: None,
+        }
     }
+}
+
+/// Positive values only: a header's 0 says nothing.
+pub(crate) fn positive(n: u64) -> Option<u32> {
+    u32::try_from(n).ok().filter(|&n| n > 0)
+}
+
+/// The average bitrate of `bytes` of audio that hold `samples` samples (per channel) at `rate` Hz, in bits per
+/// second, to the nearest.
+pub(crate) fn average_bitrate(bytes: u64, samples: u64, rate: u64) -> Option<u32> {
+    if samples == 0 {
+        return None;
+    }
+    let bits = u128::from(bytes) * 8 * u128::from(rate);
+    positive(u64::try_from((bits + u128::from(samples) / 2) / u128::from(samples)).ok()?)
 }
 
 /// The container a file's first bytes say.
@@ -149,6 +178,10 @@ pub struct AudioTags {
     raw: Vec<RawTag>,
     raw_edits: Vec<(String, Vec<String>)>,
     duration_ms: Option<i64>,
+    sample_rate: Option<u32>,
+    bits_per_sample: Option<u32>,
+    bitrate: Option<u32>,
+    channels: Option<u32>,
 }
 
 impl AudioTags {
@@ -162,6 +195,10 @@ impl AudioTags {
             raw: p.raw,
             raw_edits: Vec::new(),
             duration_ms: p.duration_ms,
+            sample_rate: p.sample_rate,
+            bits_per_sample: p.bits_per_sample,
+            bitrate: p.bitrate,
+            channels: p.channels,
         }
     }
 
@@ -206,6 +243,38 @@ impl AudioTags {
     /// `data`, an AIFF's `COMM`).
     pub fn duration_ms(&self) -> Option<i64> {
         self.duration_ms
+    }
+
+    /// The audio's sample rate in Hz, from its headers (FLAC's STREAMINFO, an MP3's or ADTS frame's header, an
+    /// MP4's audio sample entry — AAC's `AudioSpecificConfig`, with SBR's doubled rate where it says it; ALAC's
+    /// `alac` atom —, a Vorbis identification header, a WAV's `fmt `, an AIFF's `COMM`). An Opus stream's is
+    /// 48000, the rate it is decoded at (the rate its input had is only informative). Like every one of the
+    /// audio's properties it is read-only: a save never changes it.
+    pub fn sample_rate(&self) -> Option<u32> {
+        self.sample_rate
+    }
+
+    /// The bits of a sample of lossless or uncompressed audio (FLAC's STREAMINFO, a PCM or floating-point WAV's
+    /// `fmt ` — its valid bits where it is `WAVE_FORMAT_EXTENSIBLE` —, an AIFF's `COMM` or an uncompressed
+    /// AIFF-C's, ALAC's `alac` atom, an MP4's FLAC or PCM); none for lossy audio (MP3, AAC, Vorbis, Opus), which
+    /// has no such depth.
+    pub fn bits_per_sample(&self) -> Option<u32> {
+        self.bits_per_sample
+    }
+
+    /// The audio's bitrate in bits per second: an MP3's average from its Xing or VBRI header (its byte and frame
+    /// counts; a LAME `Info` header's constant bitrate from its first audio frame), else its frame header's; an MP4's AAC's
+    /// average from its `esds` (or `btrt`) where it says one; otherwise the audio's average, its bytes over its
+    /// length (FLAC's frames, an MP4's samples from `stsz`, an Ogg stream's audio pages, an AIFF's `SSND`; a
+    /// Vorbis stream's nominal bitrate where its length isn't known). A WAV's is its `fmt `'s byte rate.
+    pub fn bitrate(&self) -> Option<u32> {
+        self.bitrate
+    }
+
+    /// The audio's channels (1 mono, 2 stereo), from the same headers as its [sample rate](AudioTags::sample_rate)
+    /// (an MP3's frame header: 1 for mono, else 2; AAC's channel configuration, a parametric-stereo stream's 2).
+    pub fn channels(&self) -> Option<u32> {
+        self.channels
     }
 
     /// The field's values joined by `"; "`; none where it has none.

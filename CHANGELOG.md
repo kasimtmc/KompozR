@@ -5,6 +5,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A music file's sample rate, bits per sample, bitrate and channels from its headers (stage 20)
+
+- kompoz-audio-tags' `AudioTags` gives, beside `durationMs`, the audio's `sampleRate` (Hz), `bitsPerSample`
+  (lossless and uncompressed audio only: FLAC's STREAMINFO, a PCM or float WAV's `fmt ` — its valid bits where it is
+  `WAVE_FORMAT_EXTENSIBLE` —, an AIFF's or uncompressed AIFF-C's `COMM`, ALAC's `alac` atom, an MP4's FLAC or PCM;
+  none for MP3, AAC, Vorbis and Opus), `bitrate` (bits per second: an MP3's Xing/VBRI average or its frames'
+  constant bitrate, a LAME `Info` file's from its first audio frame; AAC's `esds`/`btrt` average; a WAV's byte rate;
+  otherwise the audio's bytes over its length — FLAC's frames, an MP4's `stsz` samples, an Ogg stream's audio pages,
+  an AIFF's `SSND`) and `channels`, Tını's request: what a player shows as "WAV · 44.1 kHz · 16-bit · 1411 kbps".
+  Read from the headers each format's reader already reads (an MP3's or ADTS frame header; the first sound track's
+  sample entry, AAC's `AudioSpecificConfig` with SBR's and parametric stereo's rate and channels; a Vorbis or Opus
+  identification header, Opus at 48 kHz), nothing decoded; read-only, a save never changes them.
+- Tests: each sample's values (as ffprobe says them), synthetic WAVs (CD audio, 5.1 24-in-32 extensible, float, MP3
+  in a WAV), AIFFs (24-bit, `sowt`, `ima4`), a 96 kHz 24-bit FLAC, MP3s with Xing, VBRI and an Info header in a
+  bigger frame, MPEG-2 mono, ADTS; `AudioSpecificConfig` and `esds` parsing; the properties unchanged by saves that
+  grow the file over a path and an open file. The fuzz target reads them too. The guide's audio tags section (en, tr)
+  with the quality line in its Kotlin and Rust example; the limits (what headers alone can't say).
+
 ### Tests made deterministic, runnable here, and covering more (stage 20)
 
 - A software sound (`kompoz-media-engine`'s `SoftwareSound::start`) takes the player's settings — volume, speed,

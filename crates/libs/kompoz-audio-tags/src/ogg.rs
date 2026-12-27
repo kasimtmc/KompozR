@@ -1,5 +1,6 @@
 //! Ogg Vorbis and Opus: the first logical stream's comment header (Vorbis' second packet, Opus' `OpusTags`), its
-//! pictures as `METADATA_BLOCK_PICTURE` comments; the length from the last page's granule position.
+//! pictures as `METADATA_BLOCK_PICTURE` comments; the length from the last page's granule position, the rate and
+//! channels from the identification header.
 //!
 //! Written in place where the new header packets fill the pages the old ones did, padded to them (zeros after
 //! the comments: after Vorbis' framing bit, Opus' padding); else laid out on pages of their own, the audio's pages
@@ -174,26 +175,44 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
     p.fields = c.fields(opus);
     p.pictures = vorbis::comment_pictures(&c);
     p.raw = c.raw();
-    p.duration_ms = duration(src, &h)?;
+    stream(src, &h, &mut p)?;
     Ok(p)
 }
 
-/// The last page's granule position over the stream's rate (Opus: 48 kHz, its pre-skip left out).
-fn duration(src: &mut Src<'_>, h: &Headers) -> Result<Option<i64>> {
-    let (rate, skip) = if h.format == AudioFormat::OggOpus {
+/// The stream's properties: its rate and channels from its identification header (Opus: decoded at 48 kHz); its
+/// length from the last page's granule position over the rate (Opus' pre-skip left out); its bitrate the audio
+/// pages' average over that (Vorbis' nominal bitrate where the length isn't known).
+fn stream(src: &mut Src<'_>, h: &Headers, p: &mut Parsed) -> Result<()> {
+    let (rate, skip, nominal) = if h.format == AudioFormat::OggOpus {
         if h.id.len() < 12 {
-            return Ok(None);
+            return Ok(());
         }
-        (48000u64, u64::from(u16::from_le_bytes([h.id[10], h.id[11]])))
+        p.channels = crate::positive(u64::from(h.id[9]));
+        (48000u64, u64::from(u16::from_le_bytes([h.id[10], h.id[11]])), None)
     } else {
         if h.id.len() < 16 {
-            return Ok(None);
+            return Ok(());
         }
-        (u64::from(u32::from_le_bytes([h.id[12], h.id[13], h.id[14], h.id[15]])), 0)
+        p.channels = crate::positive(u64::from(h.id[11]));
+        let nominal = h.id.get(20..24).and_then(|b| crate::positive(u64::from(u32::from_le_bytes(b.try_into().ok()?))));
+        (u64::from(u32::from_le_bytes([h.id[12], h.id[13], h.id[14], h.id[15]])), 0, nominal.filter(|&n| n < 1 << 31))
     };
+    p.sample_rate = crate::positive(rate);
+    p.bitrate = nominal;
     if rate == 0 {
-        return Ok(None);
+        return Ok(());
     }
+    let Some(granule) = last_granule(src, h)? else { return Ok(()) };
+    let samples = granule.saturating_sub(skip);
+    p.duration_ms = i64::try_from(u128::from(samples) * 1000 / u128::from(rate)).ok();
+    if let Some(b) = crate::average_bitrate(src.len - h.audio, samples, rate) {
+        p.bitrate = Some(b);
+    }
+    Ok(())
+}
+
+/// The granule position of the stream's last page (none where no page of it after the headers has one).
+fn last_granule(src: &mut Src<'_>, h: &Headers) -> Result<Option<u64>> {
     let start = src.len.saturating_sub(65536).max(h.audio);
     let tail = src.read_up_to(start, src.len - start)?;
     let mut i = tail.len().saturating_sub(27);
@@ -202,8 +221,7 @@ fn duration(src: &mut Src<'_>, h: &Headers) -> Result<Option<i64>> {
             let serial = u32::from_le_bytes([tail[i + 14], tail[i + 15], tail[i + 16], tail[i + 17]]);
             let g = i64::from_le_bytes(tail[i + 6..i + 14].try_into().unwrap_or([0xFF; 8]));
             if serial == h.serial && g >= 0 {
-                let samples = (g as u64).saturating_sub(skip);
-                return Ok(i64::try_from(u128::from(samples) * 1000 / u128::from(rate)).ok());
+                return Ok(Some(g as u64));
             }
         }
         if i == 0 {

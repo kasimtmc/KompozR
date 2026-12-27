@@ -1,5 +1,6 @@
 //! WAV (RIFF WAVE: its `id3 ` chunk, its `LIST` `INFO` chunk) and AIFF / AIFF-C (IFF: its `ID3 ` chunk, its
-//! `NAME`, `AUTH`, `ANNO` and `(c) ` chunks); the length from `fmt ` and `data`, or `COMM`.
+//! `NAME`, `AUTH`, `ANNO` and `(c) ` chunks); the length from `fmt ` and `data`, or `COMM` (and `SSND`'s bytes:
+//! its bitrate); the rate, channels and sample size from `fmt ` or `COMM`.
 //!
 //! The ID3v2 tag in its chunk is the file's own (written; made where it has none, appended as a chunk at the end);
 //! the `INFO` fields and AIFF's text chunks are updated where the file has them. A chunk that keeps its size is
@@ -164,8 +165,12 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
     let mut p = Parsed::new(l.format);
     let mut id3_fields = Fields::new();
     let mut legacy = Fields::new();
-    let mut fmt_rate = None;
+    let mut byte_rate = None;
     let mut data_len = None;
+    // (an AIFF's frames and rate, and its sound data's bytes)
+    let mut comm: Option<(u64, f64)> = None;
+    let mut ssnd_len = None;
+    let aifc = src.read_up_to(8, 4)? == b"AIFC";
     for c in &l.chunks {
         match &c.id {
             id if is_id3(id) && p.pictures.is_empty() && id3_fields.is_empty() => {
@@ -213,27 +218,78 @@ pub(crate) fn read(src: &mut Src<'_>) -> Result<Parsed> {
                     data: v,
                 });
             }
-            b"fmt " if c.size >= 12 => {
-                let b = src.read(c.data_at(), 12)?;
-                fmt_rate = Some(u64::from(u32::from_le_bytes([b[8], b[9], b[10], b[11]])));
+            b"fmt " if l.format == AudioFormat::Wav && c.size >= 12 && byte_rate.is_none() => {
+                let b = src.read(c.data_at(), c.size.min(40))?;
+                let u16le = |at: usize| u32::from(u16::from_le_bytes([b[at], b[at + 1]]));
+                let u32le = |at: usize| u64::from(u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]));
+                p.channels = crate::positive(u64::from(u16le(2)));
+                p.sample_rate = crate::positive(u32le(4));
+                byte_rate = Some(u32le(8));
+                p.bitrate = crate::positive(u32le(8).saturating_mul(8));
+                if b.len() >= 16 {
+                    // (PCM and IEEE float, also as WAVE_FORMAT_EXTENSIBLE's subformat: its valid bits)
+                    let tag = u16le(0);
+                    let (tag, bits) = if tag == 0xFFFE && b.len() >= 26 {
+                        let valid = if b.len() >= 20 { u16le(18) } else { 0 };
+                        (u16le(24), if valid > 0 { valid } else { u16le(14) })
+                    } else {
+                        (tag, u16le(14))
+                    };
+                    if matches!(tag, 1 | 3) && bits > 0 {
+                        p.bits_per_sample = Some(bits);
+                    }
+                }
             }
             b"data" => data_len = Some(c.size),
-            b"COMM" if c.size >= 18 => {
-                let b = src.read(c.data_at(), 18)?;
+            b"SSND" if c.size >= 8 => {
+                let b = src.read(c.data_at(), 4)?;
+                let offset = u64::from(u32::from_be_bytes([b[0], b[1], b[2], b[3]]));
+                ssnd_len = Some((c.size - 8).saturating_sub(offset));
+            }
+            b"COMM" if l.format == AudioFormat::Aiff && c.size >= 18 && comm.is_none() => {
+                let b = src.read(c.data_at(), c.size.min(22))?;
                 let frames = u64::from(u32::from_be_bytes([b[2], b[3], b[4], b[5]]));
-                if let Some(rate) = extended(&b[8..18])
-                    && rate > 0.0
-                {
+                let rate = extended(&b[8..18]).filter(|r| r.is_finite() && *r > 0.0).unwrap_or(0.0);
+                p.channels = crate::positive(u64::from(u16::from_be_bytes([b[0], b[1]])));
+                p.sample_rate = crate::positive(rate.round() as u64);
+                // (AIFF-C: the sample size of uncompressed audio only, big- or little-endian, integer or float)
+                let uncompressed = !aifc
+                    || b.get(18..22).is_some_and(|c| {
+                        matches!(
+                            c,
+                            b"NONE"
+                                | b"sowt"
+                                | b"twos"
+                                | b"raw "
+                                | b"in24"
+                                | b"in32"
+                                | b"fl32"
+                                | b"FL32"
+                                | b"fl64"
+                                | b"FL64"
+                        )
+                    });
+                if uncompressed {
+                    p.bits_per_sample = crate::positive(u64::from(u16::from_be_bytes([b[6], b[7]])));
+                }
+                if rate > 0.0 {
                     p.duration_ms = i64::try_from((frames as f64 * 1000.0 / rate) as u64).ok();
+                    comm = Some((frames, rate));
                 }
             }
             _ => {}
         }
     }
-    if let (Some(rate), Some(len)) = (fmt_rate, data_len)
+    if let (Some(rate), Some(len)) = (byte_rate, data_len)
         && rate > 0
     {
         p.duration_ms = i64::try_from(len * 1000 / rate).ok();
+    }
+    if let (Some((frames, rate)), Some(len)) = (comm, ssnd_len)
+        && frames > 0
+    {
+        let bits = (len as f64 * 8.0 * rate / frames as f64).round();
+        p.bitrate = if bits >= 1.0 && bits <= f64::from(u32::MAX) { Some(bits as u32) } else { None };
     }
     p.fields = id3_fields;
     for (k, v) in legacy {
