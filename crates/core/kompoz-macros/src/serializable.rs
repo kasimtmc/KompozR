@@ -617,3 +617,78 @@ fn enum_code(json: &Ts, base: &str, top: &Attrs, e: &DataEnum) -> Result<Body> {
         compared,
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rule(s: &str) -> Rule {
+        Rule::parse(&LitStr::new(s, proc_macro2::Span::call_site())).expect(s)
+    }
+
+    #[test]
+    fn the_name_rules_are_serdes() {
+        for (r, variant, field) in [
+            ("lowercase", "fileofferresponse", "transfer_id"),
+            ("UPPERCASE", "FILEOFFERRESPONSE", "TRANSFER_ID"),
+            ("PascalCase", "FileOfferResponse", "TransferId"),
+            ("camelCase", "fileOfferResponse", "transferId"),
+            ("snake_case", "file_offer_response", "transfer_id"),
+            ("SCREAMING_SNAKE_CASE", "FILE_OFFER_RESPONSE", "TRANSFER_ID"),
+            ("kebab-case", "file-offer-response", "transfer-id"),
+            ("SCREAMING-KEBAB-CASE", "FILE-OFFER-RESPONSE", "TRANSFER-ID"),
+        ] {
+            assert_eq!(rule(r).variant("FileOfferResponse"), variant, "{r}");
+            assert_eq!(rule(r).field("transfer_id"), field, "{r}");
+        }
+        assert!(Rule::parse(&LitStr::new("Title Case", proc_macro2::Span::call_site())).is_err());
+    }
+
+    fn error(input: DeriveInput) -> String {
+        derive(input).expect_err("refused").to_string()
+    }
+
+    #[test]
+    fn an_attribute_out_of_its_place_and_a_shape_without_json_are_errors() {
+        let e = error(parse_quote! {
+            struct S {
+                #[default_deserializer]
+                a: u8,
+            }
+        });
+        assert!(e.contains("isn't for"), "{e}");
+        let e = error(parse_quote! {
+            enum E {
+                A(u8, u8),
+            }
+        });
+        assert!(e.contains("sealed enum's variant"), "{e}");
+        let e = error(parse_quote! {
+            struct T(u8, u8);
+        });
+        assert!(e.contains("tuple struct has one field"), "{e}");
+        let e = error(parse_quote! {
+            #[serial_names("Title Case")]
+            enum E {
+                A,
+            }
+        });
+        assert!(e.contains("serial_names"), "{e}");
+    }
+
+    #[test]
+    fn a_well_formed_type_derives() {
+        let code = derive(parse_quote! {
+            #[serial_names("snake_case")]
+            enum Message {
+                PairRequest,
+                Hello { name: String, #[default_value] #[encode_default(never)] quiet: bool },
+                #[default_deserializer]
+                Unknown,
+            }
+        })
+        .expect("derives")
+        .to_string();
+        assert!(code.contains("\"pair_request\"") && code.contains("\"hello\""), "{code}");
+    }
+}
