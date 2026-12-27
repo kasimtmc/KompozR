@@ -49,12 +49,71 @@ impl Shared {
         lock(&self.engine_ref).clone()
     }
 
-    /// The source is being opened again (a variant chosen) and can't play yet, or can and the render thread hasn't
-    /// taken it back where it was yet. The session stays ready meanwhile, but the engine is loading a new source: its
-    /// streams aren't selected until it plays on (a selection applied while the engine resolved the new source's
-    /// streams left it stuck, never reaching CANPLAY, on CI's Windows).
+    /// The source is to be opened again (a variant chosen, waiting for an audio switch in flight to land), is being
+    /// opened again and can't play yet, or can and the render thread hasn't taken it back where it was yet, or has
+    /// and it isn't playing on from there yet. The session stays ready meanwhile, but the engine is loading a new
+    /// source: its streams aren't selected until it plays on (a selection applied while the engine resolved the new
+    /// source's streams left it stuck, never reaching CANPLAY, on CI's Windows).
     pub(super) fn reloading(&self) -> bool {
-        self.reload_at.load(Ordering::Acquire) >= 0 || self.reload_resume.load(Ordering::Acquire) >= 0
+        self.reload_waiting.load(Ordering::Acquire)
+            || self.reload_at.load(Ordering::Acquire) >= 0
+            || self.reload_resume.load(Ordering::Acquire) >= 0
+            || self.reload_landing.load(Ordering::Acquire) >= 0
+    }
+
+    /// Under the lock, no audio switch in flight: the source opened again as `url` (the variant `index` alone, or the
+    /// engine's own choice), to be played on from where it is once it can play (the render thread then: see
+    /// `render_loop`).
+    pub(super) fn reload(&self, inner: &mut Inner, engine: &IMFMediaEngine, index: i64, url: proxy::Proxied) {
+        inner.reload_queued = None;
+        self.reload_at.store(self.position_ms.load(Ordering::Acquire), Ordering::Release);
+        self.reload_waiting.store(false, Ordering::Release);
+        media_log(|| format!("variant {index}: opened again as {}", url.url));
+        let source = BSTR::from(url.url.as_str());
+        // SAFETY: the session's engine under its lock; the BSTR lives through the call.
+        let _ = unsafe { engine.SetSource(&source) };
+        // (the source opened before served until the engine is told the new one: its requests in flight end)
+        *lock(&self.proxied) = Some(url);
+    }
+
+    /// The engine shut down and let go of, with what it drew into (a release's, on a thread of its own: see
+    /// `MfSession::release`).
+    pub(super) fn shut_down_engine(&self) {
+        let mut inner = lock(&self.inner);
+        if let Some(engine) = inner.engine.take() {
+            // SAFETY: the session's engine, shut down once, under its lock; no thread of ours uses it after.
+            let _ = unsafe { engine.Shutdown() };
+        }
+        inner.engine_ex = None;
+        inner.reload_queued = None;
+        inner.targets.clear();
+        inner.device = None;
+        *lock(&self.engine_ref) = None;
+    }
+
+    /// The audio streams with their languages (the stream's own, else the container's where it lists as many), in
+    /// order.
+    fn audio_languages(&self, ex: &IMFMediaEngineEx) -> Vec<(u32, Option<String>)> {
+        let container = lock(&self.text).audio.clone();
+        let audio = audio_streams(ex);
+        let described = container.len() == audio.len();
+        audio
+            .iter()
+            .enumerate()
+            .map(|(n, &i)| {
+                let own = stream_string(ex, i, &MF_SD_LANGUAGE);
+                (i, own.or_else(|| described.then(|| container[n].language.clone()).flatten()))
+            })
+            .collect()
+    }
+
+    /// The audio track `a:{stream}` as the app's choice: its language and place among the audio tracks last
+    /// reported (what the app chose from, even while the source is being opened again), what finds it again in a
+    /// source opened again.
+    pub(super) fn audio_choice_of(&self, stream: u32) -> Option<AudioChoice> {
+        let reported = lock(&self.reported_audio);
+        let ordinal = reported.iter().position(|&(i, _)| i == stream)?;
+        Some(AudioChoice { language: reported[ordinal].1.clone(), ordinal })
     }
 
     /// Under the lock. An exact seek lands on the frame containing the target (a key-frame seek is an exact one to
@@ -283,8 +342,9 @@ impl Shared {
         }
     }
 
-    /// Under the lock: `chosen` the one audio stream playing, unless it already is.
-    pub(super) fn select_audio_stream(&self, inner: &Inner, chosen: u32) {
+    /// Under the lock: `chosen` the one audio stream playing, unless it already is; the switch in flight from then
+    /// (no source opened again until it has landed: [`SWITCH_SETTLE`]).
+    pub(super) fn select_audio_stream(&self, inner: &mut Inner, chosen: u32) {
         let Some(ex) = inner.engine_ex.clone() else { return };
         let audio = audio_streams(&ex);
         // SAFETY: the session's engine, under its lock.
@@ -301,6 +361,7 @@ impl Shared {
             }
             let _ = ex.ApplyStreamSelections();
         }
+        inner.switch_since = Some((Instant::now(), self.position_ms.load(Ordering::Acquire)));
     }
 
     /// The manifest's events playback crossed since it was last looked at, once each (a seek back starts over).
@@ -391,6 +452,7 @@ impl Shared {
                 tracks.push(v);
             }
             if let Some(ex) = &engine_ex {
+                let mut reported = Vec::new();
                 let audio = audio_streams(ex);
                 // The container's description of each, where it lists as many (the engine's streams are its tracks
                 // in order).
@@ -406,6 +468,7 @@ impl Shared {
                         a.label = container[n].label.clone();
                         a.language = a.language.or_else(|| container[n].language.clone());
                     }
+                    reported.push((i, a.language.clone()));
                     a.selected = match self.audio_wanted.load(Ordering::Acquire) {
                         // SAFETY: as above.
                         u32::MAX => unsafe { ex.GetStreamSelection(i) }.is_ok_and(|b| b.as_bool()),
@@ -413,6 +476,11 @@ impl Shared {
                         chosen => i == chosen,
                     };
                     tracks.push(a);
+                }
+                // (what the app chooses from; none listed for a moment — a source being opened again — keeps the
+                // last)
+                if !reported.is_empty() {
+                    *lock(&self.reported_audio) = reported;
                 }
             }
         }
@@ -456,16 +524,57 @@ impl Shared {
     // ---- The render thread ----
 
     pub(super) fn render_loop(self: Arc<Self>) {
+        // (told however the thread ends: a release waits for it)
+        struct Told<'a>(&'a Ended);
+        impl Drop for Told<'_> {
+            fn drop(&mut self) {
+                self.0.set();
+            }
+        }
+        let _told = Told(&self.render_ended);
         while self.running.load(Ordering::Acquire) {
+            // An audio switch in flight landed: a variant chosen meanwhile is opened now.
+            let mut reloaded = false;
+            {
+                let mut inner = lock(&self.inner);
+                if let (Some((since, from)), Some(engine)) = (inner.switch_since, inner.engine.clone())
+                    && !self.is_released()
+                {
+                    let elapsed = since.elapsed();
+                    // SAFETY: getters of the session's engine, under its lock.
+                    let (seeking, now) = unsafe { (engine.IsSeeking().as_bool(), engine.GetCurrentTime()) };
+                    let moved =
+                        !self.playing.load(Ordering::Acquire) || seconds_to_ms(now).is_some_and(|ms| ms != from);
+                    if elapsed >= SWITCH_LIMIT || (elapsed >= SWITCH_SETTLE && !seeking && moved) {
+                        inner.switch_since = None;
+                        if let Some((index, url)) = inner.reload_queued.take() {
+                            self.reload(&mut inner, &engine, index, url);
+                            reloaded = true;
+                        }
+                    }
+                }
+            }
+            if reloaded {
+                self.report_tracks();
+            }
             // A source opened again (a variant chosen) can play: back to where it was (not the app's seek), playing
-            // again if it was.
+            // again if the session plays; the app's audio choice found among its streams (numbered as the new
+            // source has them), switched to once it plays on.
             let resume = self.reload_resume.swap(-1, Ordering::AcqRel);
             if resume >= 0 {
                 let mut inner = lock(&self.inner);
                 if let Some(engine) = inner.engine.clone().filter(|_| !self.is_released()) {
+                    let choice = lock(&self.audio_choice).clone();
+                    let wanted = match (choice, inner.engine_ex.as_ref()) {
+                        (Some(choice), Some(ex)) => choice.among(&self.audio_languages(ex)).unwrap_or(u32::MAX),
+                        _ => u32::MAX,
+                    };
+                    self.audio_wanted.store(wanted, Ordering::Release);
+                    self.reload_landing.store(resume, Ordering::Release);
+                    inner.landing_since = Instant::now();
                     self.skip_seek.store(true, Ordering::Release);
                     self.seek_or_queue(&mut inner, resume, false);
-                    if self.reload_play.load(Ordering::Acquire) {
+                    if self.playing.load(Ordering::Acquire) {
                         // SAFETY: the session's engine, under its lock.
                         let _ = unsafe { engine.Play() };
                     }
@@ -554,13 +663,32 @@ impl Shared {
                             }
                         }
                         idle &= !seeking;
-                        // The audio stream asked for while playing, once the asks have settled, no seek is in flight
-                        // and the source isn't being opened again (switched to once it can play, after its resume).
+                        // The source opened again plays on from where it was taken back (paused: its seek landed):
+                        // its reload is over.
+                        let landing = self.reload_landing.load(Ordering::Acquire);
+                        if landing >= 0 {
+                            let position = self.position_ms.load(Ordering::Acquire);
+                            let on = !seeking
+                                && (!self.playing.load(Ordering::Acquire) || position >= landing + RELOAD_PLAYED_ON_MS);
+                            if on || inner.landing_since.elapsed() >= SWITCH_LIMIT {
+                                self.reload_landing.store(-1, Ordering::Release);
+                            } else {
+                                idle = false;
+                            }
+                        }
+                        // The audio stream asked for while playing, once the asks have settled, no seek nor other
+                        // switch is in flight and the source isn't being opened again (switched to once it can play,
+                        // after its resume).
                         let wanted = self.audio_wanted.load(Ordering::Acquire);
-                        if wanted != u32::MAX && self.playing.load(Ordering::Acquire) && !seeking && !self.reloading() {
+                        if wanted != u32::MAX
+                            && self.playing.load(Ordering::Acquire)
+                            && !seeking
+                            && inner.switch_since.is_none()
+                            && !self.reloading()
+                        {
                             if inner.audio_asked_at.elapsed() >= AUDIO_SETTLE {
                                 self.audio_wanted.store(u32::MAX, Ordering::Release);
-                                self.select_audio_stream(&inner, wanted);
+                                self.select_audio_stream(&mut inner, wanted);
                                 tracks_changed = true;
                             } else {
                                 idle = false;
@@ -617,8 +745,8 @@ impl Shared {
                     }
                 }
             }
-            // Reports outside the lock.
-            if tracks_changed {
+            // Reports outside the lock (the engine's own change told by its notification too).
+            if self.tracks_changed.swap(false, Ordering::AcqRel) | tracks_changed {
                 self.report_tracks();
             }
             if let Some(frame) = frame {

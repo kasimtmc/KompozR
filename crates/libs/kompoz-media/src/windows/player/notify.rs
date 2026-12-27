@@ -3,7 +3,9 @@
 use super::*;
 
 impl IMFMediaEngineNotify_Impl for Notify_Impl {
-    /// A Media Foundation worker thread. Reads and reports only: no session lock, no engine command.
+    /// A Media Foundation worker thread. Reads and reports only: no session lock, no engine command, and nothing that
+    /// waits on a thread calling into the engine — the engine may hold its own lock while it notifies, so a lock taken
+    /// here that such a thread holds deadlocks both (the tracks are read and reported by the render thread).
     fn EventNotify(&self, event: u32, param1: usize, param2: u32) -> ::windows_core::Result<()> {
         let Some(s) = self.session.upgrade() else { return Ok(()) };
         if s.is_released() {
@@ -46,7 +48,12 @@ impl IMFMediaEngineNotify_Impl for Notify_Impl {
                 }
                 s.wake();
             }
-            e if e == MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE.0 && ready => s.report_tracks(),
+            e if e == MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE.0 && ready => {
+                // (read by the render thread: reading them here takes the tracks' lock, which a thread reading the
+                // engine's streams under it holds — waiting on the engine's lock, held while it notifies)
+                s.tracks_changed.store(true, Ordering::Release);
+                s.wake();
+            }
             e if e == MF_MEDIA_ENGINE_EVENT_ENDED.0 && ready => {
                 if !s.looping.load(Ordering::Acquire) {
                     s.playing.store(false, Ordering::Release);

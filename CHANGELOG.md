@@ -5,6 +5,33 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The fourth combined CI run's Windows failures: a backdrop taken back, a language and a variant at once (stage 20)
+
+- Windows: a decorated transparent window's backdrop taken back (`Window(transparent = true, backdrop = …)`, then
+  `WindowBackdrop.None`) leaves DWM's system backdrop none. The window then got the system's caption, whose Mica is
+  an opaque window's, so the material came straight back (`DWMWA_SYSTEMBACKDROP_TYPE` still Mica). The caption has
+  Mica only on an opaque window; a transparent one whose backdrop is taken back has the caption in KompozR's title
+  bar's colors, and a backdrop asked again puts the caption's colors and the corners back to DWM's own. The backdrop
+  tests run the whole cycle (Mica, none, another material, none).
+- Media Foundation: an audio language chosen and a variant change at once (`select_track` of an `a:` track and of a
+  `v:` track, or `clear_track_selection(VIDEO)`) always land and play on, in either order, as Media3 applies a track
+  selection made during a reload after it. The stall itself was a deadlock: the engine's notification of its tracks
+  changed (`MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE`, sent as an audio switch applies, while the engine holds its own lock)
+  read the tracks under the tracks' report lock, which the render thread held right after the switch while it read
+  the engine's streams (waiting on the engine's lock): playback stopped there, the render thread and the engine's
+  shutdown with it. The notification now only tells the render thread, which reads and reports the tracks. A source
+  is no longer opened again while an audio switch is in flight
+  (`ApplyStreamSelections` reconfigures the engine on its own threads; opening another source meanwhile left HLS stuck
+  where it was taken back, and its release with it): the variant waits until the switch has landed. The language
+  chosen is kept through the source opened again, found there by its language (or its place), and switched to once
+  playback goes on from where it was; the source plays on as the session does at that moment (a pause meanwhile
+  holds). A release never hangs on a stuck engine: the render thread and the engine's shutdown are waited for a
+  bounded time (the engine shut down on a thread of its own; if it doesn't finish, the session's media sources are
+  shut down, Media Foundation's way out of a session stuck on its source, and if it still doesn't, it is left to its
+  thread and the release returns). CI's `hls_variants_are_video_tracks` (playback stuck after the language and the
+  variant, then the release hung to the deadline) is its test, with `hls_audio_choice_outlasts_a_variant_change` and
+  `dash_audio_choice_outlasts_a_variant_change` (both orders, the language checked, the release timed).
+
 ### A file name's '#' and '?' kept: only a URL has a query and a fragment (stage 20)
 
 - `kompoz_mime::guess_content_type_from_name` (and `FileType::of_file_name` / `FileType::of`, which use it) drops a

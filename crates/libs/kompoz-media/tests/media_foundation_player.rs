@@ -217,6 +217,14 @@ fn main() {
                 "dash_variants_are_video_tracks",
                 Box::new(move || streams::variants_are_video_tracks(e(), &sx(), "dash.mpd")),
             ),
+            (
+                "hls_audio_choice_outlasts_a_variant_change",
+                Box::new(move || streams::an_audio_choice_outlasts_a_variant_change(e(), &sx(), "hls-master.m3u8")),
+            ),
+            (
+                "dash_audio_choice_outlasts_a_variant_change",
+                Box::new(move || streams::an_audio_choice_outlasts_a_variant_change(e(), &sx(), "dash.mpd")),
+            ),
             ("dash_events_arrive", Box::new(move || streams::dash_events_arrive(e(), &sx()))),
             ("a_live_stream_has_a_window", Box::new(move || streams::a_live_stream_has_a_window(e(), &sx()))),
             // (stage 18) KompozR's own decoders inside the media engine, as each player's mode says.
