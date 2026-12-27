@@ -10,12 +10,13 @@ use syn::*;
 /// (stage 20 WP-IDX) The index: the fragments (`kompoz-index/macros.txt`) of the packages the crate being compiled
 /// depends on (itself included, its dependencies' and theirs, third parties' too; kompoz-api-index's
 /// `discover::current`), merged in the index's order, once per process. (stage 20) What it depends on, never more:
-/// what a crate can call is in a package it depends on, and that is all a build can always tell (a downloaded
-/// crate's build can't find the app it is built for, and one target directory may build it for several), so a
-/// crate's expansion is the same wherever and whenever it is compiled. A library's method a crate using it may
-/// call by its name with arguments its plain form doesn't take goes through a builder whatever the library's own
-/// index has (every public method of a `#[named]` impl has one: `expand_impl`). A library's fragment changes with
-/// its sources only, which rebuild what depends on it.
+/// what a crate can call is in a package it depends on, and that is all its build can always tell (a downloaded
+/// crate's build can't find the app it is built for, and one target directory may build it for several apps), so
+/// a crate expands the same wherever and whenever it is compiled. A call of a method of an index's name the receiver
+/// of which the macros can't tell goes through a builder (`.map({ it * it })`, `constraints.offset(…)`): a method
+/// of that name without defaults in a package the caller depends on has one by its own package's fragment (its
+/// `builder` lines, which `cargo xtask kotlin-index` writes from every package's names). A library's fragment changes
+/// with its sources only, which rebuild what depends on it.
 fn index() -> Result<&'static [Entry]> {
     static PARSED: OnceLock<std::result::Result<Vec<Entry>, String>> = OnceLock::new();
     // (stage 20) The graph's KompozR libraries declare the core they work with (`[package.metadata.kompoz] core`):
@@ -58,8 +59,8 @@ fn merged(packages: &[kompoz_api_index::discover::Found]) -> std::result::Result
 /// Whether the index has a method named `name` (of any type, in any crate). The macros rewrite a method call by its
 /// name (they don't know the receiver's type), so a method of that name without defaults gets a builder too: a call
 /// of it rewritten for another type's method (a scope's `group.weight(modifier, 1.0)` beside foundation's
-/// `Modifier.weight(weight, fill = true)`) goes through its own builder. (stage 20) Asked of a method only its own
-/// crate calls: a public one always has a builder (`expand_impl`).
+/// `Modifier.weight(weight, fill = true)`) goes through its own builder (where it is another package's name, its
+/// package's fragment says so: a `builder` line).
 pub(crate) fn indexed_method(name: &str) -> Result<bool> {
     Ok(index()?.iter().any(|e| matches!(e.kind, Kind::Method | Kind::Builder) && e.name == name))
 }
