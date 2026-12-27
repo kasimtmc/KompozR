@@ -1652,6 +1652,71 @@ fn a_scripts_clicks_on_a_double_clickable() {
     assert_eq!(double_clicks(script, Some(400)), ["double"], "the system's 400 ms");
 }
 
+/// (stage 20) Raf's list row in a script: the mouse rests over a `TooltipArea` in a clickable row until the tooltip
+/// shows (16 dp below the cursor), then `mdown` and `mup` where it is — with frames between them and without —
+/// hide the tooltip and click the row once each (the tooltip's popup isn't focusable: a press outside it goes on to
+/// the window below, as in Compose for desktop); the same click before the tooltip shows clicks it too; a click on
+/// the tooltip is the tooltip's.
+fn a_scripts_click_while_a_tooltip_shows_reaches_the_row() {
+    #[kompozable]
+    fn ListRow(log: Log) {
+        let shown = log.clone();
+        Row(
+            modifier = Modifier.fill_max_width().height(30.dp()).clickable(on_click = move || push(&log, "row")),
+            content = move || {
+                let shown = shown.clone();
+                TooltipArea(
+                    tooltip = move || {
+                        let shown = shown.clone();
+                        Box(
+                            modifier = Modifier
+                                .size_wh(60.dp(), 20.dp())
+                                .on_pointer_event(PointerEventType::Press, on_event = move |_, _| push(&shown, "tip")),
+                            content = || {},
+                        );
+                    },
+                    modifier = Modifier.weight(1.0, fill = false),
+                    content = || BasicText("uzun bir dosya adı.txt"),
+                );
+            },
+        );
+    }
+    let clicks = |script: &str| {
+        let log = new_log();
+        let l = log.clone();
+        let content = kompozable_lambda!(move || ListRow(l.clone()));
+        let mut core = started(TestPlatform::new(&[("KOMPOZ_SCRIPT", script)]), 200.0, 200.0, content);
+        run(&mut core);
+        drop(core);
+        taken(&log)
+    };
+    // (60 frames of 16.7 ms: the tooltip's 500 ms passed)
+    assert_eq!(
+        clicks("wait 3;mmove 10 10;wait 60;mdown 10 10;wait 1;mup 10 10;wait 3;quit"),
+        ["row"],
+        "frames between"
+    );
+    assert_eq!(clicks("wait 3;mmove 10 10;wait 60;mdown 10 10;mup 10 10;wait 3;quit"), ["row"], "in one step");
+    assert_eq!(clicks("wait 3;mmove 10 10;wait 60;click 10 10;wait 3;quit"), ["row"], "a touch's click");
+    assert_eq!(
+        clicks("wait 3;mmove 10 10;wait 3;mdown 10 10;wait 1;mup 10 10;wait 3;quit"),
+        ["row"],
+        "before it shows"
+    );
+    assert_eq!(
+        clicks(
+            "wait 3;mmove 10 10;wait 60;mdown 10 10;wait 1;mup 10 10;wait 3;mmove 11 10;wait 60;mdown 10 10;mup 10 10;wait 3;quit"
+        ),
+        ["row", "row"],
+        "twice"
+    );
+    assert_eq!(
+        clicks("wait 3;mmove 10 10;wait 60;mdown 15 31;wait 1;mup 15 31;wait 3;quit"),
+        ["tip"],
+        "on the tooltip"
+    );
+}
+
 /// (stage 20) A script fills the clipboard as another app would (`clipfiles`, `cliptext`, `cliphtml`, `clipclear`):
 /// the content reads what a file manager's copy, a text's, a page's would leave, and is told each change while it
 /// follows the clipboard; on a platform whose clipboard is the system's each is an error in the log and nothing is
@@ -1874,6 +1939,10 @@ fn main() {
         ("a_scripts_mouse_holds_its_modifiers", a_scripts_mouse_holds_its_modifiers),
         ("a_scripts_mouse_drags_a_command_at_a_time", a_scripts_mouse_drags_a_command_at_a_time),
         ("a_scripts_clicks_on_a_double_clickable", a_scripts_clicks_on_a_double_clickable),
+        (
+            "a_scripts_click_while_a_tooltip_shows_reaches_the_row",
+            a_scripts_click_while_a_tooltip_shows_reaches_the_row,
+        ),
         (
             "a_scripts_select_all_then_typing_replaces_a_fields_text",
             a_scripts_select_all_then_typing_replaces_a_fields_text,
