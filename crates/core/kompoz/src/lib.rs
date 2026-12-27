@@ -919,6 +919,9 @@ pub mod prelude {
     pub use kompoz_ui::configuration::{
         Configuration, Context, DisplayMetrics, LocalConfiguration, LocalContext, Resources,
     };
+    // (stage 20: android.content's ContentResolver — another app's content provider called — and android.net's Uri)
+    pub use kompoz_ui::content_resolver::{ContentResolver, ContentResolverError};
+    pub use kompoz_ui::uri::Uri;
     // (the system's theme, Compose's androidx.compose.foundation.isSystemInDarkTheme: what a theme picks its scheme
     // by)
     pub use kompoz_ui::platform::is_system_in_dark_theme;

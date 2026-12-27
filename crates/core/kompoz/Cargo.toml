@@ -29,7 +29,7 @@ full = [
     "media-codecs-opus", "media-codecs-vorbis", "media-codecs-flac", "media-codecs-mp3", "media-codecs",
     "media-exoplayer", "media-streaming", "media-control", "secrets", "folder-watch", "storage-volumes",
     "authentication", "haptics", "camera", "single-instance", "notifications", "tray", "wallpaper-color-scheme", "pip",
-    "gles", "audio", "datastore", "datastore-serde", "mime",
+    "gles", "audio", "datastore", "datastore-serde", "json-serde", "mime",
     "file-icons", "textviewer", "pdf", "hyphenation-patterns", "broadcast", "audio-tags", "json",
 ]
 # `kompoz::test`: the headless test rule (androidx.compose.ui.test), for a crate's tests:
@@ -93,7 +93,7 @@ scaling = ["dep:kompoz-scaling", "material3", "material3-adaptive", "icons"]
 motion = ["dep:kompoz-motion", "material3"]
 # WebView, FileKit (file dialogs, PlatformFile; with `media`, the player's `openFile(PlatformFile)`), previews
 # (@Preview)
-webview = ["dep:kompoz-webview"]
+webview = ["dep:kompoz-webview", "json"]
 filekit = ["dep:kompoz-filekit", "mime", "kompoz-media-engine?/filekit", "kompoz-media-player?/filekit"]
 # (stage 20) Files' MIME types (Android's MimeTypeMap, URLConnection's guesses by name and by bytes); a file type's
 # Material icon (its themes the icons-<theme> features'); a huge text or code file viewed; PDF pages rendered

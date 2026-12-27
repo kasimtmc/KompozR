@@ -147,11 +147,6 @@ item	StringListType	StringListType	Constant	nav_type	NavType		None	NavType
 item	StringType	StringType	Constant	nav_type	NavType		None	NavType	
 item	Uri	Uri	Variant	controller	NavTarget		None	NavTarget	
 param	0	0	NavUri	none		0
-item	Uri.decode	decode	Function	uri	Uri		None	String	
-param	s	s	&str	none		0
-item	Uri.encode	encode	Function	uri	Uri		None	String	
-param	s	s	&str	none		0
-param	allow	allow	Option<&str>	kotlin	null	0
 item	action	action	Method	deep_link	NavDeepLink		Ref	Option<String>	
 item	action	action	Method	deep_link	NavDeepLinkDslBuilder		Ref	Option<String>	
 item	action	action	Method	deep_link	NavDeepLinkRequest		Ref	Option<String>	
@@ -201,7 +196,7 @@ item	asDestination	as_destination	Method	destination	NavGraph		Ref	NavDestinatio
 item	asGraph	as_graph	Method	destination	NavDestination		Ref	Option<NavGraph>	
 item	asLifecycleOwner	as_lifecycle_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn LifecycleOwner>	
 item	asSavedStateRegistryOwner	as_saved_state_registry_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn SavedStateRegistryOwner>	
-item	asStr	as_str	Method	uri	NavUri		Ref	&str	
+item	asUri	as_uri	Method	uri	NavUri		Ref	&Uri	
 item	asViewModelStoreOwner	as_view_model_store_owner	Method	entry	NavBackStackEntry		Ref	Rc<dyn ViewModelStoreOwner>	
 item	attach	attach	Method	navigator	NavigatorBase		Ref	()	
 param	state	state	NavigatorState	none		0
@@ -291,8 +286,6 @@ item	currentBackStackEntry	current_back_stack_entry	Method	controller	NavControl
 item	currentBackStackEntryAsState	current_back_stack_entry_as_state	Method	compose::host	NavController		Ref	State<Option<NavBackStackEntry>>	
 item	currentBackStackEntryFlow	current_back_stack_entry_flow	Method	controller	NavController		Ref	SharedFlow<NavBackStackEntry>	
 item	currentDestination	current_destination	Method	controller	NavController		Ref	Option<NavDestination>	
-item	decode	decode	Function	uri			None	String	
-param	s	s	&str	none		0
 item	decodeArguments	decode_arguments	Function	serialization			None	T	TURBOFISH
 param	bundle	bundle	&SavedState	none		0
 param	type_map	typeMap	&[(String, NavType)]	none		0
@@ -345,9 +338,6 @@ item	downcastRef	downcast_ref	Method	nav_type	NavType		Ref	Option<&N>	TURBOFISH
 item	emptyCollection	empty_collection	Method	nav_type		CollectionNavType	Ref	Self::Value	
 item	enableDeepLinkSaveState	enable_deep_link_save_state	Function	controller	NavController		None	()	
 param	save_state	saveState	bool	none		0
-item	encode	encode	Function	uri			None	String	
-param	s	s	&str	none		0
-param	allow	allow	Option<&str>	none		0
 field	enterTransition	enter_transition	compose::builder	KompozNavigatorDestinationBuilder	Option<DestinationEnterTransition>
 item	enterTransition	enter_transition	Function	compose::host	DefaultNavTransitions		None	EnterTransition	
 param	_		&AnimatedContentTransitionScope<NavBackStackEntry>	none		0
@@ -433,9 +423,6 @@ param	route	route	impl IntoDestinationTarget	none		0
 item	getBackStackEntry	get_back_stack_entry_of	Method	controller	NavController		Ref	NavBackStackEntry	TURBOFISH
 item	getBackStackEntryClass	get_back_stack_entry_class	Method	controller	NavController		Ref	NavBackStackEntry	
 param	route	route	RouteClass	none		0
-item	getEncodedPath	get_encoded_path	Method	uri	NavUri		Ref	Option<String>	
-item	getEncodedQuery	get_encoded_query	Method	uri	NavUri		Ref	Option<String>	
-item	getFragment	get_fragment	Method	uri	NavUri		Ref	Option<String>	
 item	getMatchingArguments	get_matching_arguments	Method	deep_link	NavDeepLink		Ref	Option<SavedState>	
 param	deep_link	deepLink	&NavUri	none		0
 param	arguments	arguments	&NavArguments	none		0
@@ -444,15 +431,6 @@ param	mime_type	mimeType	&str	none		0
 item	getNavigator	get_navigator	Method	navigator	NavigatorProvider		Ref	Rc<dyn Navigator>	
 param	name	name	&str	none		0
 item	getNavigatorOf	get_navigator_of	Method	navigator	NavigatorProvider		Ref	Rc<N>	TURBOFISH
-item	getPath	get_path	Method	uri	NavUri		Ref	Option<String>	
-item	getPathSegments	get_path_segments	Method	uri	NavUri		Ref	Vec<String>	
-item	getQuery	get_query	Method	uri	NavUri		Ref	Option<String>	
-item	getQueryParameter	get_query_parameter	Method	uri	NavUri		Ref	Option<String>	
-param	key	key	&str	none		0
-item	getQueryParameterNames	get_query_parameter_names	Method	uri	NavUri		Ref	Vec<String>	
-item	getQueryParameters	get_query_parameters	Method	uri	NavUri		Ref	Vec<String>	
-param	key	key	&str	none		0
-item	getScheme	get_scheme	Method	uri	NavUri		Ref	Option<String>	
 item	getViewModelStoreOwner	get_view_model_store_owner	Method	controller	NavController		Ref	NavBackStackEntry	
 param	nav_graph_id	navGraphId	i32	none		0
 item	graph	graph	Method	controller	NavController		Ref	NavGraph	
@@ -508,7 +486,6 @@ item	isEmpty	is_empty	Method	argument	NavArguments		Ref	bool
 item	isExactDeepLink	is_exact_deep_link	Method	deep_link	NavDeepLink		Ref	bool	
 item	isFloatingWindow	is_floating_window	Method	destination	NavDestination		Ref	bool	
 item	isGraph	is_graph	Method	destination	NavDestination		Ref	bool	
-item	isHierarchical	is_hierarchical	Method	uri	NavUri		Ref	bool	
 item	isNavigating	is_navigating	Method	navigator	NavigatorState		Ref	bool	
 item	isNullable	is_nullable	Method	argument	NavArgument		Ref	bool	
 item	isNullableAllowed	is_nullable_allowed	Method	nav_type		NavTypeImpl	Ref	bool	
@@ -1050,6 +1027,7 @@ deref	NavGraphNavigator	Navigator
 deref	NavTarget	IntoNavTarget
 deref	NavTypeImpl	KtClassOf
 deref	NavUri	IntoNavTarget
+deref	NavUri	Uri
 deref	NavViewModelStoreProvider	KtClassOf
 deref	Navigator	KtClassOf
 deref	NavigatorExtras	KtClassOf
@@ -1193,7 +1171,6 @@ package	RouteValue
 package	SavedStateHandleRoutes
 package	StartDestination
 package	TypeMap
-package	Uri
 package	action
 package	addAll
 package	addArgument
@@ -1217,7 +1194,7 @@ package	asDestination
 package	asGraph
 package	asLifecycleOwner
 package	asSavedStateRegistryOwner
-package	asStr
+package	asUri
 package	asViewModelStoreOwner
 package	attach
 package	backQueue
@@ -1252,7 +1229,6 @@ package	currentBackStackEntry
 package	currentBackStackEntryAsState
 package	currentBackStackEntryFlow
 package	currentDestination
-package	decode
 package	decodeArguments
 package	deepLink
 package	deepLinkHandled
@@ -1273,7 +1249,6 @@ package	dialogProperties
 package	displayName
 package	downcastRef
 package	emptyCollection
-package	encode
 package	entries
 package	extra
 package	findDestination
@@ -1294,20 +1269,10 @@ package	generateRouteWithArgs
 package	get
 package	getBackStackEntry
 package	getBackStackEntryClass
-package	getEncodedPath
-package	getEncodedQuery
-package	getFragment
 package	getMatchingArguments
 package	getMimeTypeMatchRating
 package	getNavigator
 package	getNavigatorOf
-package	getPath
-package	getPathSegments
-package	getQuery
-package	getQueryParameter
-package	getQueryParameterNames
-package	getQueryParameters
-package	getScheme
 package	getViewModelStoreOwner
 package	graph
 package	graphWithArgs
@@ -1339,7 +1304,6 @@ package	isEmpty
 package	isExactDeepLink
 package	isFloatingWindow
 package	isGraph
-package	isHierarchical
 package	isNavigating
 package	isNullable
 package	isNullableAllowed

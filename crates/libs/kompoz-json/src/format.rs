@@ -83,7 +83,10 @@ impl Json {
         };
         builder_action(&mut b);
         if !b.pretty_print_indent.chars().all(|c| matches!(c, ' ' | '\t' | '\r' | '\n')) {
-            panic!("IllegalArgumentException: Only whitespace, tab, newline and carriage return are allowed as pretty print symbols. Had {}", b.pretty_print_indent);
+            panic!(
+                "IllegalArgumentException: Only whitespace, tab, newline and carriage return are allowed as pretty print symbols. Had {}",
+                b.pretty_print_indent
+            );
         }
         Json {
             pretty_print: b.pretty_print,
@@ -180,9 +183,8 @@ impl Json {
     ) -> Result<S::Value, JsonDecodingException> {
         let element = parse::parse(string)?;
         let kind = kind_of(&element);
-        S::from_element(element).ok_or_else(|| {
-            parse::value_error(string, format!("Expected {}, but had {kind} instead", S::KIND))
-        })
+        S::from_element(element)
+            .ok_or_else(|| parse::value_error(string, format!("Expected {}, but had {kind} instead", S::KIND)))
     }
 }
 

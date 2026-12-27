@@ -69,7 +69,10 @@ fn a_reader_of_another_kind_throws_as_kotlinxs_does() {
     let text = panic_text(|| {
         parse("1").json_object();
     });
-    assert_eq!(text, "IllegalArgumentException: Element class kotlinx.serialization.json.JsonLiteral is not a JsonObject");
+    assert_eq!(
+        text,
+        "IllegalArgumentException: Element class kotlinx.serialization.json.JsonLiteral is not a JsonObject"
+    );
     let text = panic_text(move || {
         e.json_object().get("a").unwrap().json_primitive();
     });

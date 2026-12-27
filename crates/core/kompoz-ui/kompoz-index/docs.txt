@@ -452,6 +452,7 @@ doc	focus	Focusability	Never	Never (a group: its children can).
 doc	semantics::properties	ContentType	NewPassword	The `newPassword` autofill hint.
 doc	semantics::properties	ContentType	NewUsername	The `newUsername` autofill hint.
 doc	input::key	Key	Nine	Android's `KEYCODE_9`.
+doc	content_resolver	ContentResolverError	NoAuthority	The URI has no authority (Android's `NullPointerException: authority`).
 doc	shell	ShellError	NoHandler	No app opens it (no browser, no app for the file's type or the link's scheme), in the system's words.
 doc	layout::subcompose		NoIntrinsicsMessage	What asking a subcomposing layout for an intrinsic size panics with (Compose's `NoIntrinsicsMessage`).
 doc	back	SwipeEdge	None	Not a swipe from an edge (a button's).
@@ -557,6 +558,7 @@ doc	input::key	Key	ProgramRed	Android's `KEYCODE_PROG_RED`.
 doc	input::key	Key	ProgramYellow	Android's `KEYCODE_PROG_YELLOW`.
 doc	semantics::properties	ProgressBarRangeInfo	new	`current` in `range` with `steps` steps; panics if `current` is NaN, as Compose's.
 doc	semantics::properties	SemanticsProperties	ProgressBarRangeInfo	Its progress (a slider's, a progress bar's).
+doc	content_resolver	ContentResolverError	Provider	The provider threw something else: its class (simple name: `IllegalStateException`) and message.
 doc	user_dirs	UserDirectory	Public	What the user shares with the others of the machine (Linux's "Public", Windows' `C:\\Users\\Public`, macOS's `~/Public`).
 doc	input::key	Key	Q	Android's `KEYCODE_Q`.
 doc	input::key	Key	R	Android's `KEYCODE_R`.
@@ -585,6 +587,7 @@ doc	input::key	Key	ScrollLock	Android's `KEYCODE_SCROLL_LOCK`.
 doc	input::key	Key	Search	Android's `KEYCODE_SEARCH`.
 doc	single_instance		SecondInstanceHandler	Runs `onSecondInstance` each time the app is launched again while it runs, while `enabled` (KompozR's: the app asked to be a single instance as it started — `App.singleInstance(true)`, `application(singleInstance = true)`; on Android each new intent of the activity; on macOS the app opened again, or with URLs). The latest `onSecondInstance` given. The app's window has come to the front already (with the launch's activation token); another window brought forward with its state's `toFront` right then is the desktop's to allow.
 sample	SecondInstanceHandlerSample	var openedFiles by remember { mutableStateOf(listOf<String>()) }\n// The app started again (a file opened from the file manager, say): the new process hands its arguments over\n// to this one and exits.\nSecondInstanceHandler { launch ->\n    openedFiles = openedFiles + launch.args.drop(1)\n}\nColumn {\n    Text("Opened files:")\n    for (file in openedFiles) Text(file)\n}
+doc	content_resolver	ContentResolverError	Security	The provider refused the caller (Android's `SecurityException`: a permission the app doesn't hold, a provider not exported); its message.
 doc	semantics::properties	SemanticsProperties	SelectableGroup	The selectables in it are one group.
 doc	semantics::properties	SemanticsProperties	Selected	Whether it is selected (a tab, a list item).
 doc	semantics::configuration	SemanticsPropertyKey	new	A key telling accessibility nothing, merged by its default policy: the parent's value if it has one, else the child's (Compose's public constructor).
@@ -692,9 +695,15 @@ doc	permissions	PermissionStatus	Unavailable	It can't be had here: the app's man
 doc	window::backdrop	WindowBackdropMaterial	UnderPageBackground	macOS's material behind a document's pages.
 doc	window::backdrop	WindowBackdropMaterial	UnderWindowBackground	macOS's material under a window's background.
 doc	input::key	Key	Unknown	Android's `KEYCODE_UNKNOWN`.
+doc	content_resolver	ContentResolverError	UnknownAuthority	No content provider has the authority (Android's `IllegalArgumentException: Unknown authority …`: the app isn't installed, or its provider isn't visible to this app — a `<queries>` entry in the manifest makes it so).
 doc	layout::alignment_line	AlignmentLine	Unspecified	Where a line isn't (Compose's `AlignmentLine.Unspecified`).
 doc	clipboard_watch	ClipboardWatchSupport	Unsupported	Not told at all.
+doc	content_resolver	ContentResolverError	Unsupported	This platform has no content providers (the desktops, the web: Kotlin's `UnsupportedOperationException`).
 doc	shell	ShellError	Unsupported	The platform can't do it (the web's folders, Android's file managers), or no backend was set.
+doc	uri	Uri	decode	`s` with its `%XX` escapes read as UTF-8 (Android's `android.net.Uri.decode`; a malformed one is U+FFFD).
+param	s	with its `%XX` escapes read as UTF-8 (Android's `android.net.Uri.decode`; a malformed one is U+FFFD)
+doc	uri	Uri	encode	`s` with what a URI can't hold as it is written `%XX` (Android's `android.net.Uri.encode(s, allow)`: all but letters, digits, `_-!.~'()*` and the characters of `allow`; UTF-8 bytes, upper-case hex).
+doc	uri	Uri	parse	The URI `uriString` (Android's `android.net.Uri.parse`: nothing is checked, its parts are found when read).
 doc	input::nested_scroll	NestedScrollSource	UserInput	The user: a drag, a wheel, a key.
 doc	semantics::properties	ContentType	Username	The `username` autofill hint.
 doc	input::key	Key	V	Android's `KEYCODE_V`.
@@ -766,6 +775,7 @@ doc	input::velocity	VelocityTracker	add_pointer_input_change	A change of a gestu
 doc	input::velocity	VelocityTracker	add_pointer_input_change_offset	The same, the positions moved by `offset`.
 doc	input::velocity	VelocityTracker	add_position	A position at a time (Compose's `addPosition`).
 doc	platform	Clipboard	add_primary_clip_changed_listener	(stage 19) Runs `listener` each time the clipboard's content changes (Android's `ClipboardManager.addPrimaryClipChangedListener`): another app copied, or this one; on the UI thread, until it is taken back. The listeners are the process's: the first starts the platform following the clipboard, the last taken back stops it. How much the platform tells: `watchSupport`. `ClipboardChangedEffect` does this for a composition.
+doc	content_resolver	FakeContentProviders	add_provider	Adds `authority`'s provider (replacing one it had).
 doc	alignment	Alignment	align	Where a box of `size` goes in `space` (from its top left).
 doc	alignment	HorizontalAlignment	align	Where a line of `size` goes in `space`.
 doc	layout::measure		alignment_line	Where `line` is in it, or `AlignmentLine.Unspecified`.
@@ -814,6 +824,7 @@ doc	display_list	DisplayList	areas	The last `end()`'s damage as separate rects (
 doc	single_instance	SecondInstance	args	Its command line, the program first (as `App`'s `args`); on Android the program's name, then the intent's data URI where it has one; on macOS the URLs the system opened the app with.
 doc	draw::painter	dyn Painter	as_any	The painter itself, to downcast to its type (`painter.asAny().downcastRef<VectorPainter>()`).
 doc	modifier		as_approach_layout	An approach layout node's (Compose's `Nodes.ApproachMeasure`): its node is a layout node too.
+doc	uri	Uri	as_str	Its text, as it was given (Kotlin's `toString()`).
 doc	draw	DrawScope	at	A scope of `size` over `canvas`, its top left at `origin` there.
 doc	window::chrome	ResizeEdge	at	The edge or corner of a `width` by `height` area that (x, y) is within `thickness` of (inside it; a corner where two sides meet, as Compose Desktop's `UndecoratedWindowResizer` lays its corners out); none: further in, or outside.
 doc	modifier::node_base		attach_node_base	Attaches a node of Kotlin's `Modifier.Node` class: its place kept, then its `onAttach` (ModifierNodeBase::on_attach). What its `ModifierNode.onAttach` does.
@@ -859,6 +870,7 @@ doc	layout::coordinates	LayoutCoordinates	bounds_in_window	Its bounds in the win
 doc	spatial	RelativeLayoutBounds	bounds_in_window	Its bounds in the window (Compose's `boundsInWindow`).
 doc	focus::relocation		bring_into_view	Brings `bounds()` of `childCoordinates` (in their coordinates) into view.
 doc	focus::relocation		bring_layout_into_view	The same for a layout node (what tests' `performScrollTo` asks): the nearest bring-into-view node in its chain or above it, for its whole size (or `bounds`, in its coordinates); none if there is none.
+doc	content_resolver		bundle_of	A bundle of `entries`.
 doc	input::pointer	PointerEvent	button	The button pressed or let go, for a mouse's Press and Release.
 doc	clipboard	ClipItem	bytes	Its bytes as `mimeType` (one of its types, as it names it): text encoded as the type says, an image as PNG (for `image/png`), another app's read through the platform (once); none if it hasn't the type or it can't be read.
 doc	spatial	RelativeLayoutBounds	calculate_occlusions	The bounds in the root of the layouts drawn over it where they overlap it (Compose's `calculateOcclusions`): those drawn after it that aren't its ancestors or descendants, worked out now.
@@ -867,6 +879,10 @@ doc	input::velocity	VelocityTracker	calculate_velocity	The velocity, px/s (Compo
 doc	input::velocity	VelocityTracker1D	calculate_velocity	The velocity, units per second (Compose's `calculateVelocity`).
 doc	input::velocity	VelocityTracker	calculate_velocity_max	The velocity, no faster than `maximumVelocity` along either axis.
 doc	input::velocity	VelocityTracker1D	calculate_velocity_max	The velocity, no faster than `maximumVelocity` either way (Compose's `calculateVelocity(maximumVelocity)`).
+doc	content_resolver		call	The provider's answer (none: it answered null), or what it threw.
+doc	content_resolver	ContentResolver	call	The provider of `uri`'s authority's method `method`, called with `arg` and `extras`: what it answers (none: null). Blocks until it answers (call it off the UI thread). Throws as Android's does — a Kotlin exception: `IllegalArgumentException` (no provider has the authority), `SecurityException` (the provider refused the app), the provider's own, `UnsupportedOperationException` where there are no providers; `tryCall` (Self::try_call) gives these as an error.
+doc	content_resolver	ContentResolver	call_authority	The provider of `authority`'s method `method` (Android's `call(authority, …)`, API 29), as `call` (Self::call).
+doc	content_resolver	FakeContentProviders	calls	The calls taken so far, in order.
 doc	layout::layer	GraphicsLayerScope	camera_distance	How far the camera is for the 3D turns, in Android's units (inches of 72 px).
 doc	platform		can_control_ime	Whether the keyboard can be moved by hand (Android 11+'s WindowInsetsAnimationController): what `imeNestedScroll` drives through `imeControlBy` and `imeControlEnd`.
 doc	focus	Focusability	can_focus	Whether a target `cx` is can take the focus now (Compose's `canFocus`).
@@ -896,6 +912,7 @@ doc	node::layout_node	LayoutNode	children	Its children, in the order they were e
 doc	semantics::node	SemanticsNode	children	Its children in this tree (Compose's `children`): in the merged tree none past a clearing node; a merging node's only those below that merge their own.
 doc	input::pointer	PointerInputChange	claim_long_press	(stage 20, KompozR's own; Compose has none) A long-press handler's (a long click, `detectTapGestures`' `onLongPress`, a drag after a long press, a text's selection) taking the press's long press, as its down is seen in the main pass (a child's handlers before its parent's, a node's later modifiers before its earlier ones): whether it acts on it — not when a context menu inside it took it first (`claimLongPressForMenu`). Handlers of this kind don't keep each other from it: they act on it as in Compose.
 doc	input::pointer	PointerInputChange	claim_long_press_for_menu	(stage 20, KompozR's own; Compose has none) A context menu's taking the press's long press, as its down is seen in the main pass: whether it opens on it — only if nothing inside took it (a long-press handler or a menu), so the innermost opens and a long click inside wins. The press itself stays unconsumed, for the click of a parent (consuming it would take that too).
+doc	content_resolver	ContentResolverError	class	The class of the exception Android throws (simple name).
 doc	draw::picture	Picture	clear	Forgets what it holds.
 doc	semantics::modifier	Modifier	clear_and_set_semantics	Semantics properties set by `properties` instead of those of what is below (Compose's `Modifier.clearAndSetSemantics`).
 doc	focus	FocusManager	clear_focus	Takes the focus from where it is (Compose's `clearFocus(force)`).
@@ -956,6 +973,8 @@ doc	semantics::configuration	SemanticsConfiguration	contains_name	Whether the pr
 doc	window::application	WindowRequest	content	Its content, read (by the window's composition: it composes again as the caller does).
 doc	context_menu	PlatformContextMenu	content_color	The color the platform's menus of `style` draw their texts in, if it says (an icon the app draws for an item is drawn in it).
 doc	platform_text_input	PlatformTextInputMethodRequest	content_mime_types	The MIME types of content the editor takes from the input method besides text (Android's `EditorInfo.contentMimeTypes`; `*/*`: any); empty: text only.
+doc	content_resolver	Context	content_resolver	The app's content resolver (Android's `getContentResolver()`: Kotlin's `context.contentResolver`).
+doc	content_resolver		content_resolver_backend	The process's content resolver backend, if one is set.
 doc	semantics::accessibility	AccessibilityNode	content_type	A field's autofill hints (its own content type, or the nearest one above it).
 doc	draw	DrawScope	context	The context drawn into (its coordinates: this scope's top left is `origin`).
 doc	draw::canvas	Canvas	context	The context it draws into.
@@ -1012,6 +1031,8 @@ doc	modifier::node	DelegatedNode	cx	The delegate's own context (it invalidates a
 doc	modifier::node	NodeHandle	cx	The context, while the node is alive.
 doc	edge_to_edge	SystemBarStyle	dark	A dark bar, light icons over `scrim` (androidx.activity's `SystemBarStyle.dark`).
 doc	strings	Strings	decimal_separator	The language's decimal separator: a number field's text, typed and shown.
+doc	uri		decode	`s` with its `%XX` escapes read as UTF-8 (Android's `android.net.Uri.decode`; a malformed one is U+FFFD).
+param	s	with its `%XX` escapes read as UTF-8 (Android's `android.net.Uri.decode`; a malformed one is U+FFFD)
 doc	platform		decode_image_async	Decodes an image file's bytes away from the UI thread, as `loadImageAsync` does a file's (in every format it does), and calls `done` with it, from any thread. By default with KompozR's decoders alone.
 doc	platform	ImageRequestSize	decode_size	As kompoz-graphics' decoders take it.
 doc	clipboard		decode_text	Bytes of `mimeType` as text: by its charset (UTF-8 if it names none; Latin-1 for X11's `STRING`, ISO-8859-1 and ASCII; UTF-16 by its byte order mark, little-endian without one), a byte order mark taken off, a C string's ending NULs too. UTF-8 that isn't valid is replaced where it isn't.
@@ -1150,6 +1171,7 @@ default	statusBarStyle	SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
 doc	platform		enable_edge_to_edge	The window edge to edge with its system bars looking as `style` says (the app's `enableEdgeToEdge`, worked out for the configuration now): each bar's scrim, the navigation bar's contrast, dark icons over light bars or light ones over dark. Android's; the platforms without system bars ignore it.
 doc	draw::canvas	Canvas	enable_z	Android lets layers drawn after enableZ reorder by their elevation; KompozR draws them in order (z order is the layout's: `zIndex`), so these do nothing.
 doc	semantics::accessibility	AccessibilityNode	enabled	It isn't disabled.
+doc	uri		encode	`s` with what a URI can't hold as it is written `%XX` (Android's `android.net.Uri.encode(s, allow)`: all but letters, digits, `_-!.~'()*` and the characters of `allow`; UTF-8 bytes, upper-case hex).
 doc	clipboard		encode_text	`text` as bytes of `mimeType`: Latin-1 for X11's `STRING` and a Latin-1 charset (what it can't hold as '?'), UTF-16 for a UTF-16 charset (with a byte order mark for plain `utf-16`), else UTF-8.
 doc	display_list	DisplayList	end	Ends it: the area whose pixels differ from the last frame's (px), or nothing. That is `areas()`'s bounds; with moves allowed, what `moves()` leaves to draw.
 doc	platform_text_layout	PlatformTextLayout	end_cursor	Where a caret after the text's last character is, px in the window (no wide, as tall as the last line).
@@ -1157,6 +1179,7 @@ doc	graphics_context		end_node	After what the node last begun drew.
 doc	graphics_context		ended_node_shows	Whether anything the node last ended (end_node) drew, with those in it, can show: false only where the canvas knows all of it was clipped away (a recording canvas: scrolled out of view).
 doc	strings	Strings	english	English's.
 doc	platform		enter_picture_in_picture	Enters picture-in-picture with `params` (the activity's, with its tree's source: Android's `enterPictureInPictureMode`): whether the system did. None but Android's has one.
+doc	content_resolver		entries_of	A bundle's entries.
 doc	modifier		eq_dyn	Equal to `other` (of the same type and `==`).
 doc	semantics::accessibility	AccessibilityNode	error	What is wrong with its input (Compose's `error`), if something is.
 doc	platform_text_input		establish_text_input_session	Establishes a text input session for `node` (attached: `cx` is its context; Compose's `establishTextInputSession`): the interceptors around it (innermost first) and the host's text input service get `block`, which must start the input method (`PlatformTextInputSessionScope.startInputMethod`). It runs until cancelled (the node's coroutine cancelled, or another session established anywhere in the window).
@@ -1245,14 +1268,27 @@ doc	semantics::configuration	SemanticsConfiguration	get	`key`'s value, if it is 
 param	key	's value, if it is set (Compose's `getOrNull`)
 doc	semantics::node	SemanticsNode	get_alignment_line_position	Where `line` is in it, `AlignmentLine.Unspecified` if it has none (Compose's `getAlignmentLinePosition`).
 doc	layout::window_insets_rulers	WindowInsetsRulers	get_animation	How it moves, as of where `scope` places (Compose's `getAnimation`): what is read of it (whether it is shown, moving) places the reader again when it changes.
+doc	uri	Uri	get_authority	Its authority decoded (Android's `getAuthority()`: a content provider's name).
 doc	platform	ClipboardManager	get_clip	What the clipboard holds (Compose's `getClip`).
 doc	platform		get_clip_entry	What the clipboard holds (Compose's `Clipboard.getClipEntry`): another app's read only as its items are asked for (`ClipItem.fromReader`); the app's own as it put it there. None when it holds nothing.
 doc	platform	Clipboard	get_clip_entry	What the clipboard holds (Compose's `getClipEntry`); none when it holds nothing.
 doc	platform	Clipboard	get_clip_entry_now	`getClipEntry` without suspending.
 doc	layout::window_insets_rulers	PlacementScope	get_display_cutout_bounds	One rectangle of rulers for each display cutout, its bounds (Compose's `getDisplayCutoutBounds`): none where the window's root provides none.
 doc	tooling::preview		get_display_name	The name the preview shows for the value at `index`, none for the default (Compose's `getDisplayName`).
+doc	uri	Uri	get_encoded_authority	Its authority as written (still encoded: `com.example.provider` of `content://com.example.provider/x`), if it is hierarchical and has one.
+doc	uri	Uri	get_encoded_path	Its path as written (still encoded), if it is hierarchical.
+doc	uri	Uri	get_encoded_query	Its query as written (between the `?` and the `#`), if it has one.
+doc	uri	Uri	get_fragment	Its fragment decoded (after the `#`), if it has one.
 doc	clipboard	ClipEntry	get_item_at	Its item at `index` (Android's `getItemAt`).
+doc	uri	Uri	get_last_path_segment	Its path's last segment, decoded (Android's `getLastPathSegment()`).
 doc	clipboard	ClipMetadata	get_mime_type	Its type at `index` (Android's `getMimeType`).
+doc	uri	Uri	get_path	Its path decoded.
+doc	uri	Uri	get_path_segments	Its path's segments, decoded (empty ones left out: `/a//b/` is `a`, `b`).
+doc	uri	Uri	get_query	Its query decoded.
+doc	uri	Uri	get_query_parameter	The first value of `key`, decoded.
+doc	uri	Uri	get_query_parameter_names	The query's parameter names, decoded, each once, in order.
+doc	uri	Uri	get_query_parameters	The values of the query's parameter `key`, decoded (a `+` a space), in order (empty: none; an opaque URI has none — Android's throws).
+doc	uri	Uri	get_scheme	Its scheme (`kompoz` of `kompoz://item/1`), if it has one.
 doc	semantics::properties	SemanticsConfiguration	get_scroll_viewport_length	`getScrollViewportLength(…)`: `action` gives the length, none if it can't.
 doc	layout::subcompose	PrecomposedSlotHandle	get_size	The size the `index`th layout of it was premeasured to (Compose's `getSize`); zero before it was.
 doc	layout::subcompose		get_slots_to_retain	Takes the slots not to keep out of `slotIds` (those available to reuse).
@@ -1422,6 +1458,7 @@ doc	permissions	PermissionStatus	is_granted	Whether the app holds it (Accompanis
 doc	draganddrop	DragAndDropManager	is_handed_off	Whether a drag of the app's own is with the platform (it left the window).
 doc	platform	HdrCapabilities	is_hdr	Whether the display shows HDR (any HDR format).
 doc	semantics::node	SemanticsNode	is_hidden	Whether accessibility leaves it out (Compose's `isHidden`): transparent, or hidden from accessibility.
+doc	uri	Uri	is_hierarchical	Whether its scheme-specific part is a path (`scheme:/…` or no scheme), not opaque (`mailto:a@b`).
 doc	layout::alignment_line	AlignmentLine	is_horizontal	Whether it is a horizontal line (a y position).
 doc	graphics_context	LayerTransform	is_identity	Whether it leaves the layer where it is (whatever its origin).
 doc	semantics::configuration	SemanticsPropertyKey	is_important_for_accessibility	Whether it tells accessibility something.
@@ -1587,6 +1624,7 @@ doc	layout::alignment_line	AlignmentLine	merge	The value of the line where two c
 doc	semantics::configuration	SemanticsPropertyKey	merge	The value a merging parent ends up with (Compose's `merge`).
 doc	semantics::configuration	SemanticsConfiguration	merge_child	A child's properties taken in by a merging parent (Compose's `mergeChild`).
 doc	semantics::node	SemanticsNode	merging_enabled	Whether this tree merges (it was asked for merged).
+doc	content_resolver	ContentResolverError	message	The exception's message.
 doc	clipboard	ClipMetadata	mime_type_count	How many types it has (Android's `getMimeTypeCount`).
 doc	clipboard	ClipItem	mime_types	Its types, as it has them (the best first).
 doc	clipboard	ClipMetadata	mime_types	Its MIME types.
@@ -1633,6 +1671,7 @@ doc	draw::painter	BitmapPainter	new	Every parameter given. Panics, as Compose th
 doc	layout::measure	PlacementScope	new	A scope of a parent `parentWidth` wide laid out `parentLayoutDirection` (for placing outside a layout: tests, a host's root).
 doc	layout::pinnable	PinnedHandle	new	A pin whose release calls `release`.
 doc	layout::subcompose	SubcomposeLayoutState	new	A state keeping the slots `slotReusePolicy` says for reuse (Compose's `SubcomposeLayoutState(policy)`).
+doc	uri	Uri	new	The same as `parse`.
 doc	window::backdrop	WindowBackdropInfo	new	A window's, nothing asked for yet, nothing blurred (the app core's, which follows the platform).
 doc	window::fullscreen	WindowFullscreen	new	The full screen of the window whose state is `state` (its placement: what the app core gives the platform's window); `supported`: whether a window follows it.
 param	supported	: whether a window follows it
@@ -1660,6 +1699,7 @@ doc	input::pointer	PointerButtons	of	Those `buttons` (a mouse's buttons pressed)
 doc	modifier::local	ModifierLocalMap	of	A map providing `value` for `local` (Compose's `modifierLocalMapOf(key to value)`).
 doc	state	ToggleableState	of	On or off (Compose's `ToggleableState(value)`).
 doc	modifier	Modifier	of_element	A modifier of an element another modifier holds (Compose's `Modifier.Element` being a `Modifier` itself: what splits a chain's elements into several modifiers, `elements()` of one then `ofElement` each).
+doc	content_resolver	ContentResolverError	of_exception	The error of an exception Java threw, by its class (a qualified name taken to its simple one) and message.
 doc	clipboard	ClipMetadata	of_offered	What another app offers, as the platform lists it: its types as they are, X11's targets that aren't data (TARGETS, TIMESTAMP, …) left out, and `text/plain` added where text is offered only by X11's names (`UTF8_STRING`, `STRING`) — as Android describes text.
 doc	draw::layer_draw	LayerDraw	of_scope	A graphics layer's, of `size` at the origin.
 doc	platform_text_layout	PlatformTextLayout	of_text	The layout of a text as it is shown (no visual transformation) at `coordinates`, cut to `visible` (both in the window): a text node's, as accessibility reads it.
@@ -2125,6 +2165,7 @@ doc	host	KompozHost	set_content	Composes `content` instead (at the next frame): 
 doc	semantics::properties	SemanticsConfiguration	set_content_data_type	`contentDataType = …`.
 doc	semantics::properties	SemanticsConfiguration	set_content_description	`contentDescription = …`.
 doc	platform		set_content_min_size	(stage 19, KompozR's own) The least size the content of `owner` (a `SmoothScaling`'s layout: its number) needs the window to be, px of the window's content, title bar and all; none: it asks no longer (it left the tree). A desktop keeps the largest its owners ask as the window's minimum size (the size the user can't drag it under); a platform whose windows the system sizes keeps none.
+doc	content_resolver		set_content_resolver_backend	Sets the process's content resolver (the platform's, as the app starts; a test's `FakeContentProviders`); none: the call is unsupported.
 doc	semantics::properties	SemanticsConfiguration	set_content_type	`contentType = …`.
 doc	platform		set_covered	What the app draws over it (window px), where a layer laid over the content (X11's) is cut so that it shows; a layer under the content shows the app's drawing over it already (the hole is only where nothing is drawn).
 doc	semantics::properties	SemanticsConfiguration	set_custom_actions	`customActions = …`.
@@ -2403,6 +2444,8 @@ doc	modifier::node	NodeCx	traverse_descendants	The `TraversableNode`s with `key`
 doc	modifier::node		traverse_key	What it is known by: nodes of one kind share a key.
 doc	modifier::node		traverse_key_eq	Whether `key` is its key (by default: the same type and, for a `&'static str`, the same text).
 doc	layout::subcompose	SlotIdsSet	trim_to_size	Takes ids out, the last added first, until it has `maxSlotsToRetainForReuse` (Compose's `trimToSize`).
+doc	content_resolver	ContentResolver	try_call	`call` with what Android throws as an error.
+doc	content_resolver	ContentResolver	try_call_authority	`callAuthority` with what Android throws as an error.
 doc	shell	ShellAnswerReader	try_take	The answer, if it came.
 doc	strings	Strings	turkish	Turkish's.
 doc	input::key	Key	typed_code_point	The character it types on a US keyboard (shifted or not), 0 for none: what a key event without the platform's character carries.
@@ -2565,6 +2608,13 @@ type	configuration	Context	Where the app runs (Android's `android.content.Contex
 type	configuration	DisplayMetrics	The display's metrics (Android's `android.util.DisplayMetrics`), as a `android.content.res.Resources` gives them.
 type	configuration	Resources	A context's resources (Android's `android.content.res.Resources`): its `android.content.res.Configuration` and `android.util.DisplayMetrics`.
 type	configuration	WindowFacts	What a window is, for `ConfigurationValues.ofWindow`.
+type	content_resolver	BundleEntries	A bundle's entries as they cross to the platform (a `Bundle`'s saved value's map: plain values, `Send`).
+type	content_resolver	ContentResolver	The app's way to other apps' content providers (Android's `android.content.ContentResolver`, a context's `contentResolver`): here, their methods called (`call`). The process's, the same from every context; `Send` and `Copy`, so a background thread gets one and calls with it.
+type	content_resolver	ContentResolverError	Why a `android.content.ContentResolver.tryCall` failed: what Android throws, its class and message (`class`, `message`; `Display` writes them as Kotlin's `toString()` of the exception does).
+type	content_resolver	FakeContentProviders	A test's content providers (the process's backend while it is set: `setContentResolverBackend`): providers by authority, each a function of the method, the arg and the extras, called on the calling thread; an authority none has fails as Android's (`IllegalArgumentException: Unknown authority …`). It keeps the calls it took (`calls`).
+type	content_resolver	FakeProvider	A provider of a `FakeContentProviders`: its method called with the arg and the extras, its answer or what it throws.
+type	content_resolver	FakeProviderCall	A call a `FakeContentProviders` took.
+type	content_resolver	PlatformContentResolver	What a platform does for `android.content.ContentResolver`: a provider's method called (`authority`'s provider, its `method` with `arg` and `extras`), on the calling thread, blocking until it answers. Set for the process with `setContentResolverBackend`.
 type	context_menu	PlatformContextMenu	(stage 20, KompozR's own; Compose has none) The platform's own context menu, as the host hands it to the platform (`LocalPlatformContextMenu`): `show` a menu at an anchor, `dismiss` it.
 type	context_menu	PlatformContextMenuRequest	(stage 20, KompozR's own; Compose has none) A context menu as the platform is handed it (`PlatformCallbacks.showContextMenu`): its number (the one the platform tells back as it closes, the same while a floating toolbar is shown again), its anchor (px in the window: a point's zero-size rectangle, or a part's bounds), its items and its style.
 type	context_menu	PlatformContextMenuStyle	(stage 20, KompozR's own; Compose has none) How the platform shows a context menu.
@@ -2931,6 +2981,7 @@ type	tooling::preview	CollectionPreviewParameterProvider	A provider of a collect
 type	tooling::preview	LoremIpsum	A provider of one value, a text of `words` placeholder words (Compose's `LoremIpsum`, of 500 words without an argument): "Lorem ipsum dolor sit amet, …", the source's words over again as many times as it takes, joined by spaces.
 type	tooling::preview	PreviewParameterProvider	What gives a preview's parameter its values (Compose's interface `PreviewParameterProvider<T>`).
 type	unit	Velocity	How fast something moves, in px per second along each axis (Compose's `ui-unit` Velocity): what a velocity tracker measures, and what flings and nested scrolling hand on.
+type	uri	Uri	A URI (Android's `android.net.Uri`): made from its text with `android.net.Uri.Uri.parse`, read in parts. Two are equal when their texts are. What a `content://` provider is called with (`android.content.ContentResolver.call`), and navigation's deep links' `NavUri` (Android's `android.net.Uri` on Android).
 type	user_dirs	UserDirectory	One of the user's folders.
 type	user_dirs	UserDirsBackend	A platform's user folders (`setUserDirsBackend`); called from any thread.
 type	user_dirs	XdgUserDirs	The XDG user directories (freedesktop.org's xdg-user-dirs): `$XDG_CONFIG_HOME/user-dirs.dirs` (else `~/.config/user-dirs.dirs`) read as the spec says — `XDG_<NAME>_DIR="$HOME/<path>"` or an absolute path, one a line, `#` comments —, for Linux's platform and for any reader of them.

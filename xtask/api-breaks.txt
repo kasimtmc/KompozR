@@ -105,3 +105,13 @@ any kompoz_platform::headless::HeadlessWindow::impl*UnwindSafe an undecorated wi
 changed **::software_video::sound::SoftwareSound::start a sound starts with the player's settings (stage 20): a `SoundSettings` argument (volume, speed, pitch kept), so that what its decoding fills the feed with before the first set_volume/set_speed already has them
 changed **::MutableMap::impl*Unpin access-ordered LinkedHashMaps and their subclasses (stage 20): `MutableMap` holds an optional private `Linked` (access order, `removeEldestEntry`), its auto traits' bounds naming it beside the entries' cell (an `Rc` each: the same for every `K` and `V`)
 changed **::MutableMap::impl*Freeze access-ordered LinkedHashMaps and their subclasses (stage 20): `MutableMap` holds an optional private `Linked` (access order, `removeEldestEntry`), its auto traits' bounds naming it beside the entries' cell (an `Rc` each: the same for every `K` and `V`)
+removed **::webview::JsonValue kompoz-webview's JSON is kompoz-json's (stage 20): its own JSON model gone, kotlinx.serialization.json's `JsonElement` (kompoz_json, the `json` feature) in its place
+removed **::webview::json::JsonValue the same, by its module's path
+removed **::webview::json::quote kompoz-webview's JSON is kompoz-json's (stage 20): `kompoz_json::quote` writes a JSON string
+removed **::webview::json::quoted the same (`kompoz_json::quote`)
+removed kompoz_webview::JsonValue kompoz-webview's JSON is kompoz-json's (stage 20): kotlinx.serialization.json's `JsonElement` (kompoz_json) in its place
+removed kompoz_webview::json::JsonValue the same, by its module's path
+removed kompoz_webview::json::quote kompoz-webview's JSON is kompoz-json's (stage 20): `kompoz_json::quote` writes a JSON string
+removed kompoz_webview::json::quoted the same (`kompoz_json::quote`)
+removed kompoz_navigation::NavUri::* Android's `Uri` is kompoz-ui's (stage 20, `kompoz_ui::uri::Uri`, what `ContentResolver.call` takes): a `NavUri` derefs to it, its readers (`get_scheme`, `get_path_segments`, `get_query_parameter` …) that `Uri`'s, called on a `NavUri` as before
+changed kompoz_navigation::Uri Android's `Uri` is kompoz-ui's (stage 20): navigation's `Uri` (its static encoding helpers alone until now) is that type, its `Uri::encode` / `Uri::decode` the same functions, `Uri::parse` beside them

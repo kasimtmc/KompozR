@@ -76,12 +76,14 @@ kompoz-ui/tree kompozable Counted rr crates/core/kompoz-ui/tests/tree.rs
 * super DrawWithContentModifier - DrawModifierNode
 * super DrawWithContentModifier - ModifierNode
 * super Fake - ShellBackend
+* super FakeContentProviders - PlatformContentResolver
 * super FakePermissions - PlatformPermissions
 * super FakePlatform - PlatformCallbacks
 kompoz-ui/draw kompozable Fixed - crates/core/kompoz-ui/tests/draw.rs
 * super FixedCountSubcomposeSlotReusePolicy - SubcomposeSlotReusePolicy
 * super FixedSize - PlaceTarget
 * super Fn - ActionFn
+* super Fn - FakeProvider
 * super Fn - SubcomposeMeasureBlock
 * super FocusEventElement - ModifierNodeElement
 * super FocusEventModifierNode - KtClassOf
@@ -340,6 +342,7 @@ kompoz-ui/focus kompozable Target rrrr crates/core/kompoz-ui/tests/focus.rs
 * super ZIndexNode - ModifierNode
 * lambdas add_group 2/1:content:f0 crates/core/kompoz-ui/src/draw/vector.rs
 * method-lambdas add_handler 2/1:handle:V1 crates/core/kompoz-ui/src/platform.rs DeepLinks
+* method-lambdas add_provider 2/1:provider:V3 crates/core/kompoz-ui/src/content_resolver.rs FakeContentProviders
 * lambdas after_layout 2/1:f:F0 crates/core/kompoz-ui/src/layout/content_needs.rs
 * method-lambdas all 1/0:predicate:v1 crates/core/kompoz-ui/src/modifier/mod.rs Modifier
 * method-lambdas any 1/0:predicate:v1 crates/core/kompoz-ui/src/modifier/mod.rs Modifier

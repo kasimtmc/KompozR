@@ -313,10 +313,9 @@ impl Parser<'_> {
                 }
                 Some(b'\\') => {}
                 Some(_) => {
-                    return Err(self.error(format!(
-                        "Unescaped control character {} in a string",
-                        shown(self.peek_char())
-                    )));
+                    return Err(
+                        self.error(format!("Unescaped control character {} in a string", shown(self.peek_char())))
+                    );
                 }
             }
             let escape = self.at;
@@ -367,10 +366,7 @@ pub(crate) fn parse(text: &str) -> Result<JsonElement, JsonDecodingException> {
     let value = p.value(0)?;
     p.space();
     if p.at != p.s.len() {
-        return Err(p.error(format!(
-            "Expected EOF after parsing, but had {} instead",
-            shown(p.peek_char())
-        )));
+        return Err(p.error(format!("Expected EOF after parsing, but had {} instead", shown(p.peek_char()))));
     }
     Ok(value)
 }

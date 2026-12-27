@@ -46,7 +46,8 @@ impl IJsMessageHandler for Greet {
     }
     fn handle(&self, message: JsMessage, _: Option<WebViewNavigator>, callback: Rc<dyn Fn(String)>) {
         let params = kompoz::json::Json.try_parse_to_json_element(&message.params).ok();
-        let said = params.as_ref().and_then(|p| p.get("message")).map(|m| m.json_primitive().content()).unwrap_or_default();
+        let said =
+            params.as_ref().and_then(|p| p.get("message")).map(|m| m.json_primitive().content()).unwrap_or_default();
         callback(format!("KompozR: {said}"));
     }
 }

@@ -4,9 +4,9 @@
 
 use crate::engine::WebEngine;
 use crate::json::{integer, string_of};
-use kompoz_json::JsonElement;
 use crate::navigator::WebViewNavigator;
 use crate::types::JsMessage;
+use kompoz_json::JsonElement;
 use kompoz_runtime::{kompozable, remember};
 use std::cell::RefCell;
 use std::rc::{Rc, Weak};

@@ -93,7 +93,8 @@ fn standard_parent(name: &str) -> Option<&'static str> {
         | "NoWhenBranchMatchedException"
         | "DateTimeException"
         | "ArrayStoreException"
-        | "NegativeArraySizeException" => "RuntimeException",
+        | "NegativeArraySizeException"
+        | "SecurityException" => "RuntimeException",
         "NumberFormatException" | "PatternSyntaxException" | "IllegalFormatException" | "SerializationException" => {
             "IllegalArgumentException"
         }
