@@ -39,6 +39,7 @@ struct FakeVideo {
     info: VideoTrackInfo,
     next: i64,
     duration: i64,
+    recorded: Arc<Mutex<Recorded>>,
 }
 
 impl VideoDecoder for FakeVideo {
@@ -48,6 +49,7 @@ impl VideoDecoder for FakeVideo {
     fn seek(&mut self, time_us: i64) -> Result<(), String> {
         // (key frames each second)
         self.next = time_us / 1_000_000 * 1_000_000;
+        self.recorded.lock().unwrap().video_seeks.push(time_us);
         Ok(())
     }
     fn next_frame(&mut self) -> Result<Option<(i64, GpuVideoFrame)>, String> {
@@ -56,6 +58,7 @@ impl VideoDecoder for FakeVideo {
         }
         let t = self.next;
         self.next += 33_333;
+        self.recorded.lock().unwrap().decoded.push(t);
         let (w, h) = self.info.display_size;
         let (cw, ch) = (((w + 1) / 2) as usize, ((h + 1) / 2) as usize);
         let y = (w * h) as usize;
@@ -134,6 +137,9 @@ struct Recorded {
     audio: Vec<f32>,
     finished: bool,
     abandoned: bool,
+    /// (stage 20) The video decoders' seeks and the pictures they decoded (their times).
+    video_seeks: Vec<i64>,
+    decoded: Vec<i64>,
 }
 
 struct FakeSink {
@@ -142,6 +148,16 @@ struct FakeSink {
     channels: usize,
     /// Waits this long per picture (a slow encoder: time to cancel).
     slow: bool,
+    /// (stage 20) A fragmented output: a made-up initialization segment, then a fragment per picture.
+    output: Option<FragmentOutput>,
+}
+
+/// A box of `kind` holding `body`.
+fn mp4_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+    b.extend_from_slice(kind);
+    b.extend_from_slice(body);
+    b
 }
 
 impl MediaSink for FakeSink {
@@ -154,6 +170,12 @@ impl MediaSink for FakeSink {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
         self.recorded.lock().unwrap().video_times.push(time_us);
+        if let Some(out) = &self.output {
+            if out.is_empty() {
+                out.write(&[mp4_box(b"ftyp", b"isom"), mp4_box(b"moov", &[])].concat())?;
+            }
+            out.write(&[mp4_box(b"moof", &[]), mp4_box(b"mdat", &time_us.to_be_bytes())].concat())?;
+        }
         Ok(())
     }
     fn write_audio(&mut self, samples: &[f32], _time_us: i64) -> Result<(), String> {
@@ -165,7 +187,11 @@ impl MediaSink for FakeSink {
     }
     fn finish(self: Box<Self>) -> Result<SinkResult, String> {
         self.recorded.lock().unwrap().finished = true;
-        Ok(SinkResult { file_size: 1234, ..SinkResult::default() })
+        let file_size = match &self.output {
+            Some(out) => out.finish()? as i64,
+            None => 1234,
+        };
+        Ok(SinkResult { file_size, ..SinkResult::default() })
     }
     fn abandon(self: Box<Self>) {
         self.recorded.lock().unwrap().abandoned = true;
@@ -199,6 +225,7 @@ impl ExportPlatform for FakePlatform {
                 },
                 next: 0,
                 duration: f.duration_us,
+                recorded: self.recorded.clone(),
             }) as Box<dyn VideoDecoder>
         }))
     }
@@ -226,6 +253,10 @@ impl ExportPlatform for FakePlatform {
             layout: settings.video.as_ref().map(|v| YuvLayout::packed(v.width, v.height, v.hdr.is_some())),
             channels: settings.audio.as_ref().map_or(1, |a| a.channels),
             slow: self.slow,
+            output: match &settings.output {
+                SinkOutput::FragmentedMp4 { output, .. } => Some(output.clone()),
+                SinkOutput::Mp4(_) => None,
+            },
         }))
     }
 }
@@ -549,4 +580,143 @@ fn the_probe_says_what_the_platform_encodes() {
     assert!(!exports(Some(&platform(&[VIDEO_H264, VIDEO_H265]))));
     assert!(output_mime_types(None).is_empty());
     assert!(!exports(None));
+}
+
+/// (stage 20) A stream of the test's: the pieces as they came, or refusing from the `fail_at`th on.
+#[derive(Clone, Default)]
+struct Pieces {
+    got: Arc<Mutex<Vec<Vec<u8>>>>,
+    fail_at: Option<usize>,
+}
+
+impl std::io::Write for Pieces {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        let mut got = self.got.lock().unwrap();
+        if self.fail_at.is_some_and(|n| got.len() >= n) {
+            return Err(std::io::Error::new(std::io::ErrorKind::BrokenPipe, "the client went away"));
+        }
+        got.push(buf.to_vec());
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// An export of `composition` started by `start` on the fake platform.
+fn export_started(
+    composition: Composition,
+    setup: impl FnOnce(TransformerBuilder) -> TransformerBuilder,
+    start: impl FnOnce(&Transformer, Composition),
+) -> (Arc<Mutex<Recorded>>, Rc<RefCell<Heard>>) {
+    let recorded = Arc::new(Mutex::new(Recorded::default()));
+    let heard = Rc::new(RefCell::new(Heard::default()));
+    let platform = FakePlatform { recorded: recorded.clone(), slow: false, hdr_encoder: false, missing: &[] };
+    let t = setup(Transformer::Builder())
+        .set_export_platform(Arc::new(platform))
+        .set_frame_renderer(no_gpu())
+        .add_listener(Rc::new(Recording(heard.clone())))
+        .build();
+    start(&t, composition);
+    t.wait_for_completion();
+    (recorded, heard)
+}
+
+#[test]
+fn the_muxer_factory_and_a_stream_make_the_export_fragmented_mp4() {
+    let one = || Composition::of_item(item("b.mp4").build());
+    // The default: an MP4 file.
+    let (rec, _) = export_started(one(), |b| b, |t, c| t.start(c, "/tmp/never-written.mp4"));
+    let output = rec.lock().unwrap().settings.clone().unwrap().output;
+    assert_eq!(output, SinkOutput::Mp4("/tmp/never-written.mp4".into()));
+    assert_eq!(output.key_frame_interval_us(), None);
+    let (rec, _) = export_started(
+        one(),
+        |b| b.set_muxer_factory(InAppMp4Muxer::Factory()),
+        |t, c| t.start(c, "/tmp/never-written.mp4"),
+    );
+    assert!(matches!(rec.lock().unwrap().settings.clone().unwrap().output, SinkOutput::Mp4(_)));
+
+    // Fragmented to a file: fragments of the factory's duration, the video a key frame each.
+    let dir = std::env::temp_dir().join(format!("kompoz-transformer-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("fragmented.mp4").to_string_lossy().to_string();
+    let (rec, heard) = export_started(
+        one(),
+        |b| b.set_muxer_factory(InAppFragmentedMp4Muxer::Factory(500)),
+        |t, c| t.start(c, path.clone()),
+    );
+    let output = rec.lock().unwrap().settings.clone().unwrap().output;
+    let SinkOutput::FragmentedMp4 { output: out, fragment_duration_us } = &output else { panic!("{output:?}") };
+    assert_eq!(*fragment_duration_us, 500_000);
+    assert_eq!(output.key_frame_interval_us(), Some(500_000));
+    assert_eq!(out.path().as_deref(), Some(path.as_str()));
+    let result = heard.borrow().completed.clone().expect("completed");
+    let size = std::fs::metadata(&path).unwrap().len();
+    assert_eq!(result.file_size_bytes, size as i64);
+    // (the made-up init segment and a fragment per picture of the fake sink, in that order)
+    let pictures = rec.lock().unwrap().video_times.len();
+    assert!((30..=31).contains(&pictures), "{pictures}");
+    let written = std::fs::read(&path).unwrap();
+    let kinds: Vec<[u8; 4]> = kompoz_media_engine::mp4::boxes(&written).iter().map(|b| b.kind).collect();
+    assert_eq!(kinds.len(), 2 + 2 * pictures);
+    assert_eq!(&kinds[..4], [*b"ftyp", *b"moov", *b"moof", *b"mdat"]);
+
+    // To a stream: each piece written whole as it is made; a factory for files: fragments of its default, 2 s.
+    let stream = Pieces::default();
+    let got = stream.got.clone();
+    let (rec, heard) = export_started(one(), |b| b, move |t, c| t.start_to_stream(c, stream));
+    let output = rec.lock().unwrap().settings.clone().unwrap().output;
+    assert!(matches!(
+        &output,
+        SinkOutput::FragmentedMp4 { output, fragment_duration_us: 2_000_000 } if output.path().is_none()
+    ));
+    assert_eq!(InAppFragmentedMp4Muxer::Factory(TIME_UNSET).fragment_duration_ms, 2_000);
+    assert!(heard.borrow().completed.is_some(), "{:?}", heard.borrow().error);
+    {
+        let got = got.lock().unwrap();
+        assert_eq!(got.len(), 1 + rec.lock().unwrap().video_times.len());
+        assert_eq!(&got[0][4..8], b"ftyp");
+        assert!(got[1..].iter().all(|p| &p[4..8] == b"moof"));
+    }
+
+    // To a file and a stream: the same bytes in both.
+    let stream = Pieces::default();
+    let got = stream.got.clone();
+    let both = dir.join("both.mp4").to_string_lossy().to_string();
+    let (_, heard) = export_started(
+        one(),
+        |b| b.set_muxer_factory(InAppFragmentedMp4Muxer::Factory(1_000)),
+        |t, c| t.start_to_file_and_stream(c, both.clone(), stream),
+    );
+    assert!(heard.borrow().completed.is_some());
+    assert_eq!(got.lock().unwrap().concat(), std::fs::read(&both).unwrap());
+
+    // The stream refusing (the client gone): the output's failure, the file deleted.
+    let stream = Pieces { fail_at: Some(3), ..Pieces::default() };
+    let failing = dir.join("failing.mp4").to_string_lossy().to_string();
+    let (rec, heard) = export_started(one(), |b| b, |t, c| t.start_to_file_and_stream(c, failing.clone(), stream));
+    let e = heard.borrow().error.clone().expect("an error");
+    assert_eq!(e.error_code, ExportException::ERROR_CODE_MUXING_FAILED, "{e}");
+    assert!(e.message.contains("the client went away"), "{e}");
+    assert!(rec.lock().unwrap().abandoned && !std::path::Path::new(&failing).exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_clip_starts_from_the_key_frame_before_its_start_not_from_the_media_start() {
+    // a.mp4: 2 s, a key frame each second; the clip from 1.5 s.
+    let clip = ClippingConfiguration::Builder().set_start_position_ms(1_500).build();
+    let item = EditedMediaItem::Builder(MediaItem::Builder().set_uri("a.mp4").set_clipping_configuration(clip).build())
+        .build();
+    let (rec, heard) = export(Composition::of_item(item), false);
+    assert_eq!(heard.borrow().completed.as_ref().expect("completed").duration_ms, 500);
+    let r = rec.lock().unwrap();
+    // The decoder sought to the start (landing on the key frame at 1 s), nothing before it decoded; the pictures
+    // between the key frame and the start decoded and dropped, the rest written from the output's start.
+    assert_eq!(r.video_seeks, [1_500_000]);
+    assert_eq!(r.decoded.first(), Some(&1_000_000));
+    assert!(r.decoded.len() <= 31, "{} pictures decoded", r.decoded.len());
+    assert!(r.video_times.first().is_some_and(|t| *t < 33_334), "{:?}", r.video_times.first());
+    assert!((r.video_times.len() as i64 - 15).abs() <= 1, "{}", r.video_times.len());
 }

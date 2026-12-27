@@ -433,6 +433,9 @@ pub fn remux(ts: &[u8], start_us: i64) -> Result<Vec<u8>, String> {
             sample_rate: 0,
             codec: Codec::Avc { config: avc_config(sps, &pps) },
             language: "und".into(),
+            rotation_degrees: 0,
+            colour: None,
+            edit_media_time: None,
         });
         let mut samples = Vec::new();
         for (i, p) in pictures.iter().enumerate() {
@@ -475,6 +478,9 @@ pub fn remux(ts: &[u8], start_us: i64) -> Result<Vec<u8>, String> {
             sample_rate: rate,
             codec,
             language: "und".into(),
+            rotation_degrees: 0,
+            colour: None,
+            edit_media_time: None,
         });
         runs.push(TrackRun { track_id: id, base_decode_time: shift(frames[0].0) * u64::from(rate) / CLOCK, samples });
     }
@@ -559,6 +565,9 @@ pub fn remux_packed_audio(data: &[u8], start_us: i64) -> Result<Vec<u8>, String>
         sample_rate: rate,
         codec,
         language: "und".into(),
+        rotation_degrees: 0,
+        colour: None,
+        edit_media_time: None,
     };
     let mut out = mp4::init_segment(std::slice::from_ref(&track));
     let base = start_us.max(0) as u64 * u64::from(rate) / 1_000_000;

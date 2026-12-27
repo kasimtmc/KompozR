@@ -10,7 +10,7 @@
 
 mod asf;
 mod avi;
-mod codec;
+pub(crate) mod codec;
 mod flv;
 mod fourcc;
 mod input;
