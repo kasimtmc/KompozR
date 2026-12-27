@@ -793,7 +793,7 @@ const handlers = {
     thumb(m) {
         if (m.source.url && !m.source.len) m.source.len = lengthOf(m.source);
         const source = addSource(m.source);
-        const ok = x.kompoz_dw_thumbnail(source, sourceLength(m.source), m.us, m.max);
+        const ok = x.kompoz_dw_thumbnail(source, sourceLength(m.source), m.us, m.max, m.sync ? 1 : 0);
         releaseSource(source);
         const bytes = ok ? replied : null;
         replied = null;

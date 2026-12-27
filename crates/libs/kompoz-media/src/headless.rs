@@ -96,7 +96,7 @@ pub fn install() {
 mod tests {
     use super::*;
     use kompoz_coroutines::Dispatcher;
-    use kompoz_media_engine::{InitialPlayerState, MediaPlaybackState, TrackType, VideoPlayerError};
+    use kompoz_media_engine::{InitialPlayerState, MediaPlaybackState, SeekMode, TrackType, VideoPlayerError};
     use std::time::{Duration, Instant};
 
     fn media(name: &str) -> String {
@@ -207,8 +207,28 @@ mod tests {
         let engine =
             HeadlessEngine { software: Some(SoftwareEngine::new(&EngineConfig::default())), clocked: clocked(true) };
         let decode = engine.frame_decoder().expect("thumbnails");
-        let frame = decode(&media("sw-vp9.webm"), 1_000, &BTreeMap::new()).expect("a thumbnail");
+        let frame = decode(&media("sw-vp9.webm"), 1_000, SeekMode::EXACT, &BTreeMap::new()).expect("a thumbnail");
         assert_eq!((frame.width, frame.height), (160, 96));
+        // (stage 20) The frame containing the time, or the key frame nearest it (10 fps, a key frame every 10
+        // frames; a white bar 8 × (n + 1) wide on frame n, rows 64 to 87), by KompozR's decoders.
+        let frame_number = |rgba: &[u8]| {
+            let white = (0..160).take_while(|&x| rgba[(76 * 160 + x) * 4] > 160).count() as i64;
+            (white + 4) / 8 - 1
+        };
+        for clip in ["sw-av1.mkv", "sw-vp9.webm", "sw-vp8.webm", "sw-theora.ogv"] {
+            for (ms, mode, want) in [
+                (1_250, SeekMode::EXACT, 12),
+                (1_250, SeekMode::CLOSEST_SYNC, 10),
+                (700, SeekMode::EXACT, 7),
+                (700, SeekMode::CLOSEST_SYNC, 10),
+                (300, SeekMode::CLOSEST_SYNC, 0),
+                (1_900, SeekMode::CLOSEST_SYNC, 10),
+            ] {
+                let frame = decode(&media(clip), ms, mode, &BTreeMap::new()).expect("a thumbnail");
+                assert_eq!((frame.width, frame.height), (160, 96), "{clip}");
+                assert_eq!(frame_number(&frame.rgba), want, "{clip} at {ms} ({mode:?})");
+            }
+        }
         what_cant_be_opened_fails_with_exoplayers_kind_of_error();
     }
 }

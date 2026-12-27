@@ -231,19 +231,56 @@ impl PlaybackEngine for SoftwareEngine {
 
     fn frame_decoder(&self) -> Option<FrameDecoder> {
         let opener = Arc::clone(&self.opener);
-        Some(Arc::new(move |uri, position_ms, headers| {
+        Some(Arc::new(move |uri, position_ms, mode, headers| {
             let source = opener(uri, headers).ok()?;
-            decode_frame(source, position_ms.max(0) * 1000)
+            decode_frame(source, position_ms.max(0) * 1000, mode)
         }))
     }
 }
 
-/// The frame shown at `us` of a file, made RGBA on the CPU (a thumbnail), if KompozR decodes its video.
-pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64) -> Option<VideoFrame> {
+/// How many coded frames past a key frame [`nearest_key_frame`] reads (no decoding) for the next one: a long
+/// group of pictures' worth.
+const KEY_FRAME_SEARCH: usize = 2_000;
+
+/// The time of the key frame nearest `us` in `source` (the one before it on a tie; the first frame's where none is
+/// at or before it), its coded frames read but not decoded; none where it has no key frame. `source` is left
+/// anywhere: seek it again.
+pub(super) fn nearest_key_frame(source: &mut dyn super::presenter::CodedSource, us: i64) -> Option<i64> {
+    use super::presenter::SourceNext;
+    source.seek(us);
+    let (mut before, mut after) = (None, None);
+    for _ in 0..KEY_FRAME_SEARCH {
+        match source.next() {
+            SourceNext::Frame(f) if f.key => {
+                if f.pts_us <= us {
+                    before = Some(f.pts_us);
+                } else {
+                    after = Some(f.pts_us);
+                    break;
+                }
+            }
+            SourceNext::Frame(_) | SourceNext::Pending => continue,
+            SourceNext::End => break,
+        }
+    }
+    match (before, after) {
+        (Some(b), Some(a)) => Some(if us - b <= a - us { b } else { a }),
+        (b, a) => b.or(a),
+    }
+}
+
+/// The frame shown at `us` of a file ([`SeekMode::EXACT`]), or its key frame nearest `us`
+/// ([`SeekMode::CLOSEST_SYNC`]: [`nearest_key_frame`], that frame alone decoded), made RGBA on the CPU as it is
+/// shown (its pixels' aspect ratio applied, turned as the container says: a thumbnail), if KompozR decodes its video.
+pub fn decode_frame(source: Box<dyn ByteSource + Send>, us: i64, mode: SeekMode) -> Option<VideoFrame> {
     use super::presenter::{CodedSource, SourceNext};
     let mut demuxer = VideoDemuxer::open(source)?;
     let stream = demuxer.info().video.clone()?;
     let mut decoder = SoftwareVideoDecoder::new(stream.codec?, &stream.config, stream.hints, 0).ok()?;
+    let us = match mode {
+        SeekMode::CLOSEST_SYNC => nearest_key_frame(&mut demuxer, us)?,
+        SeekMode::EXACT => us,
+    };
     demuxer.seek(us);
     let mut out = Vec::new();
     let mut last = None;

@@ -3329,6 +3329,38 @@ Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime, Matroska/Web
 biçimde kendisi okur, yalnızca başlıklarını (bir taşıma akışının başını ve sonunu; HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
 söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 
+## Bir videonun kapağı
+
+`loadVideoThumbnail` (Rust'ta `load_video_thumbnail`, Nucleus'unki) bir videonun bir karesini, herhangi bir oynatıcıdan
+ayrı çözülmüş bir `ImageBitmap` olarak verir: bir galerinin kapağı, bir arama çubuğunun önizlemesi, bir bölümün resmi.
+Bir oynatıcının açtıklarını alır (bir yol, bir `file:` URI'si, `headers`'ıyla bir http(s) adresi; Android'de
+`content://`, `fd:N` ve `asset:///` de), milisaniye olarak zamanı ve `maxSize`'ı, uzun kenarın sınırını (öntanımlı 320):
+kare sığacak kadar küçültülür, biçimi korunur, hiç büyütülmez. Ortam okunamıyorsa ya da videosu yoksa null'dır.
+
+`seekMode` hangi kare olduğunu söyler: `SeekMode.EXACT` (öntanımlı) duraklatılmış bir oynatıcının o zamanda gösterdiği
+karedir, öncesindeki anahtar kareden çözülür; `SeekMode.CLOSEST_SYNC` zamana en yakın anahtar karedir, yalnızca o kare
+çözülür — bir galerinin kapaklarının istediği, anahtar kareler saniyelerce aralıklıysa çok daha hızlı (Android'in
+`MediaMetadataRetriever`'ı buna `OPTION_CLOSEST_SYNC` der). Kare bir oynatıcının gösterdiği gibidir: anamorfik bir
+videonun pikselleri biçimlerine göre gerilmiş, bir telefonun dik çekimi dik döndürülmüş, HDR bir SDR resim için ton
+eşlenmiş.
+
+<!-- example: kr/platform/video_cover.kr -->
+```kotlin
+```
+
+<!-- example: rs/platform/video_cover.rs -->
+```rust
+```
+
+Kare arka planda bir iş parçacığında çözülürken askıya alınır (arayüz iş parçacığı hiç beklemez); aynı anda birçok
+kapak her biri kendi başına çözülür. Ortamı oynatacak motor onu çözer, kod çözücüsünü oynatırken seçeceği gibi seçerek:
+Linux'ta kendine ait bir GStreamer hattı (GStreamer'ın akış için kod çözücüsü olmadığında KompozR'ın AV1, VP9, VP8 ve
+Theora kod çözücüleri), Windows'ta bir Media Foundation kaynak okuyucusu (IVF ve Ogg için KompozR'ın ayrıştırıcısı ve kod
+çözücüleri), macOS'ta `AVAssetImageGenerator` (AVFoundation'ın açmadıkları için KompozR'ın kod çözücüleri), Android'de
+MediaCodec üzerinden cihazın kod çözücüsü (ya da ExoPlayer'ın `MediaMetadataRetriever`'ı), başsız platformda KompozR'ın
+kod çözücüleri, web'de kendine ait bir `<video>` (başka bir kökenin ortamı CORS ister). Bir videonun onu çözmeden ne
+olduğu — boyutu, uzunluğu, HDR'ı — [`probeMedia`'nın](#bir-ortamın-ne-olduğu) işidir.
+
 ## Log görüntü ve LUT'lar
 
 Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her platformda (web'in SDR videosunda da), işleyici

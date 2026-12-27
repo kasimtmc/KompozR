@@ -1279,8 +1279,10 @@ impl PlaybackEngine for GstEngine {
     }
 }
 
-/// The frame of `uri` containing `position_ms`, turned as displayed (a pipeline of its own, paused there).
-fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+/// The frame of `uri` containing `position_ms` (an accurate seek), or (stage 20, [`SeekMode::CLOSEST_SYNC`]) its key
+/// frame nearest it (a key-unit seek snapping to the nearest, as a player's), turned as displayed (a pipeline of its
+/// own, paused there; KompozR's decoders where GStreamer has none for the stream).
+fn decode_frame(uri: &str, position_ms: i64, mode: SeekMode, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     let lib = lib().ok()?;
     let f = &lib.f;
     let (gst_uri, _, missing) = engine_uri(f, uri);
@@ -1330,12 +1332,11 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
                 == STATE_CHANGE_SUCCESS
         {
             if position_ms > 0 {
-                (f.gst_element_seek_simple)(
-                    pipeline,
-                    FORMAT_TIME,
-                    SEEK_FLUSH | SEEK_ACCURATE,
-                    position_ms * MSECOND as i64,
-                );
+                let landing = match mode {
+                    SeekMode::CLOSEST_SYNC => SEEK_KEY_UNIT | SEEK_SNAP_NEAREST,
+                    SeekMode::EXACT => SEEK_ACCURATE,
+                };
+                (f.gst_element_seek_simple)(pipeline, FORMAT_TIME, SEEK_FLUSH | landing, position_ms * MSECOND as i64);
                 (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND);
             }
             sample = (f.gst_app_sink_try_pull_preroll)(sink, 5 * SECOND);

@@ -1,0 +1,32 @@
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.player.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A gallery's cover of a video: the key frame nearest its first second (that frame alone decoded: fast), fitted to
+// 256 px with its shape kept, decoded on a background thread; a grey box until it comes, "No video" where none does.
+@Kompozable
+fun VideoCover(uri: String, modifier: Modifier = Modifier) {
+    var cover by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
+    var missing by remember(uri) { mutableStateOf(false) }
+    LaunchedEffect(uri) {
+        cover = loadVideoThumbnail(uri, positionMs = 1_000, maxSize = 256, seekMode = SeekMode.CLOSEST_SYNC)
+        missing = cover == null
+    }
+    val bitmap = cover
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = "Cover", modifier = modifier, contentScale = ContentScale.Crop)
+    } else {
+        Box(modifier.background(Color.LightGray)) {
+            if (missing) Text("No video")
+        }
+    }
+}
+
+// A seek bar's preview: exactly the frame at the time (decoded from the key frame before it).
+suspend fun seekPreview(uri: String, positionMs: Long): ImageBitmap? =
+    loadVideoThumbnail(uri, positionMs, maxSize = 160)

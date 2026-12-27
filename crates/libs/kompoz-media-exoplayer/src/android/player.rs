@@ -151,7 +151,7 @@ pub(super) fn load(env: &Env<'_>) -> bool {
             attach: s(c"attach", c"(Landroid/content/Context;)V")?,
             open: s(c"open", c"(J[B[BZIJI)Ldev/kompozr/media/exoplayer/KompozMediaPlayer;")?,
             clear_cache: s(c"clearCache", c"(J)V")?,
-            thumbnail: s(c"thumbnail", c"([BJ[B)[I")?,
+            thumbnail: s(c"thumbnail", c"([BJZ[B)[I")?,
             play: m(c"play", c"()V")?,
             pause: m(c"pause", c"()V")?,
             seek_to: m(c"seekTo", c"(J)V")?,
@@ -367,16 +367,19 @@ impl PlaybackEngine for ExoPlayerEngine {
     /// The frame at the position (the frame containing it) as the MediaCodec engine's thumbnails decode it — the
     /// device's decoder, else KompozR's —, else MediaMetadataRetriever's (aimed at the frame's middle). (Stage 18:
     /// MediaMetadataRetriever's "closest" frame of a WebM whose one cue point is its start was its first frame, on
-    /// Android 16; the two engines' thumbnails are now the same.)
+    /// Android 16; the two engines' thumbnails are now the same.) (Stage 20) [`SeekMode::CLOSEST_SYNC`]: the key
+    /// frame nearest the position (MediaMetadataRetriever's `OPTION_CLOSEST_SYNC`).
     fn frame_decoder(&self) -> Option<FrameDecoder> {
         JAVA.get()?;
-        Some(Arc::new(|uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
-            mediacodec::frame_at(uri, position_ms, &media3::headers_bytes(headers)).or_else(|| {
+        Some(Arc::new(|uri: &str, position_ms: i64, mode: SeekMode, headers: &BTreeMap<String, String>| {
+            mediacodec::frame_at(uri, position_ms, mode, &media3::headers_bytes(headers)).or_else(|| {
                 let java = JAVA.get()?;
                 let env = super::thread_env()?;
                 let u = env.new_bytes(uri.as_bytes())?;
                 let h = env.new_bytes(&media3::headers_bytes(headers))?;
-                let args = [jvalue::from(u.object()), position_ms.into(), jvalue::from(h.object())];
+                let closest_sync = mode == SeekMode::CLOSEST_SYNC;
+                let args =
+                    [jvalue::from(u.object()), position_ms.into(), closest_sync.into(), jvalue::from(h.object())];
                 let ints = env.call_static_object(java.class.object(), java.thumbnail, &args);
                 ints.and_then(|ints| media3::frame_of_argb(&env.ints(ints.object())))
             })

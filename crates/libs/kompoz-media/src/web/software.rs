@@ -1718,9 +1718,15 @@ mod page {
         }
     }
 
-    /// The frame at `us` of a file's bytes decoded by KompozR's decoders, fitted to `max` (a thumbnail).
-    pub(crate) fn decode_thumbnail(bytes: Arc<Vec<u8>>, us: i64, max: i32) -> Option<VideoFrame> {
-        let frame = kompoz_media_engine::software_video::decode_frame(Box::new(SharedBytes(bytes)), us)?;
+    /// The frame at `us` of a file's bytes (or its key frame nearest it, by `mode`) decoded by KompozR's decoders,
+    /// fitted to `max` (a thumbnail).
+    pub(crate) fn decode_thumbnail(
+        bytes: Arc<Vec<u8>>,
+        us: i64,
+        mode: kompoz_media_engine::SeekMode,
+        max: i32,
+    ) -> Option<VideoFrame> {
+        let frame = kompoz_media_engine::software_video::decode_frame(Box::new(SharedBytes(bytes)), us, mode)?;
         let (w, h) = super::fit(frame.width, frame.height, max);
         if (w, h) == (frame.width, frame.height) {
             return Some(frame);
