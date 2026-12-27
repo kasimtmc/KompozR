@@ -15,12 +15,20 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   in its WM_NORMAL_HINTS as the user's (ICCCM's USPosition | PPosition with x and y, as AWT and GTK ask for it)
   before it maps, so that window managers keep it: KWin and others placed it themselves (KWin centred it).
   `set_position` keeps the hints following, a tray panel's place and picture-in-picture's are told through the same
-  helper (a tray panel's size bounds no longer dropped by it). Tested under KWin's Xwayland and with no window
-  manager: X11's shaped window at its position and moved, and a display test of the place and its hints.
+  helper (a tray panel's size bounds no longer dropped by it).
+- X11: a decorated window's position, asked for and told back (`window_position`, `WindowState.position`), is its
+  window manager's frame's top left, as Compose's (AWT's) and as Windows and macOS already had it: told back, it was
+  the X window's inside the frame (28 px lower under KWin's decoration). The frame's extents are EWMH's
+  `_NET_FRAME_EXTENTS`, followed as the window manager sets and changes them; asked for, ICCCM's default
+  NorthWestGravity already has the window manager put the frame where the window is asked to be. A window coming back
+  from picture-in-picture goes back to its frame's place.
 - Tests: X11's backdrop test knows the room round an undecorated window from the frame style's default shadow
   (`window_shadow_insets`), checked against `_GTK_FRAME_EXTENTS` where there is xprop (CI's bare Xvfb has none, so
-  the room was taken for none); X11's shaped window opened at a position, its state's position checked where no
-  window manager places it. Windows' click-through test's window behind the app's isn't activated by the click
+  the room was taken for none). X11's shaped window opened at a position: its state's position and, where there is
+  a window manager and xprop, its WM_NORMAL_HINTS place checked, with no window manager (CI's bare Xvfb) and under
+  KWin, then moved by a click; X11 display tests of an undecorated and a decorated window at a place of their own
+  (the X window's place on the screen, the frame's told back, the hints) and moved, run under KWin's Xwayland and
+  with no window manager. Windows' click-through test's window behind the app's isn't activated by the click
   (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`): activated, it was raised above the app's window, so the pointer over the
   app's square found it.
 - CI: the windows-dist job installs the pinned kompoz tool (`cargo xtask tool install`) that `cargo xtask
