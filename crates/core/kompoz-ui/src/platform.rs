@@ -627,11 +627,6 @@ pub trait PlatformCallbacks {
     fn set_window_hit_area(&self, owner: u64, area: Option<(crate::window::WindowHitArea, Rect)>) {
         let _ = (owner, area);
     }
-    /// (stage 19, KompozR's own) The size of the screen the window is on, px (none: not told): a `SmoothScaling`
-    /// asks its window to show whole only what can fit on it.
-    fn screen_size(&self) -> Option<IntSize> {
-        None
-    }
     /// The platform's own window the UI is in (what a platform view is laid over: a `WebView`'s page on Windows,
     /// macOS and the web); none for a headless host.
     fn native_window(&self) -> Option<NativeWindow> {

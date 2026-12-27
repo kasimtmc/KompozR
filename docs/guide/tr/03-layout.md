@@ -384,9 +384,11 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   düşük `Modifier.overflowPriority(…)` önce gider).
 - Pencerenin en küçük boyutu gösterilen ekrandan gelir (`windowMinSize = WindowMinSize.FromContent`, varsayılan):
   hiçbir etiketinin alt satıra kaymadığı en dar genişlik (`maxLineLength` karaktere kadarki bir yazı etikettir ve tek
-  satırda kalır; daha uzunu paragraftır ve sözcük aralarından kayabilir) ve her kaydırıcının içeriğinin bütün
-  göründüğü, hiçbir yüzen eylem düğmesinin onu örtmediği en kısa yükseklik. Wayland, X11, Windows ve macOS'ta pencereye
-  verilir (ondan küçük bir pencere ona büyür); Android'de ve tarayıcıda yoktur, orada içerik kayar.
+  satırda kalır; daha uzunu paragraftır ve sözcük aralarından kayabilir) ve içeriğinin istediği en kısa yükseklik — bir
+  kaydırıcının (`verticalScroll`, tembel bir liste) içindeki hiçbir şey kaydığı yükseklikten pay istemez, böylece kayan
+  bir ekran çevresindekinin izin verdiği kadar kısaltılabilir. Gösterilen ekranı, küçük de olsa büyük de, izler.
+  Wayland, X11, Windows ve macOS'ta pencereye verilir (ondan küçük bir pencere ona büyür); Android'de ve tarayıcıda
+  yoktur, orada içerik kayar.
   `LocalSmoothScaling.current?.minimumSize()` onu okur. `WindowMinSize.Fixed(DpSize(…))` bir boyut koyar,
   `WindowMinSize.Unset` dokunmaz.
 - `Modifier.minimumTargetSize()`: parmak altında en az 48 dp, fare altında 24 dp (son görülen işaretçi ya da
@@ -537,10 +539,11 @@ pub fn SmoothShell(on_add: impl Fn() + Clone + 'static) {
   geçirir (içeriğin genişliği ya da yüksekliği onu izler), yeni çubuk ya da ray kendi kenarından kayarak gelir;
   Material'ın uzamsal yayıyla. Animasyon süre ölçeğine (azaltılmış hareket: 0) uyulur. Pencerenin boyut sınıfı yalnızca
   gecikme payı aşılınca değişir: bir eşiğin üstünden sürükleme her piksel için değil, bir kez geçiş başlatır.
-- En küçük boyut nasıl bulunur: her yerleşim geçişinden sonra bir kez, yerleşmiş ağacın gezilmesiyle (ölçmeden) — her
-  dikey kaydırıcının içeriği başına kaydırılmış gibi, yüzen düğmeler, gezinmenin yeri; genişlik etiketler açıkken en
-  küçük iç ölçülerden, yalnızca pencere onun altına küçülünce ya da içerik değişince yeniden. Tembel listeler ve ekranın
-  %90'ından uzun ekranlar doğaları gereği kayar, bir şey istemez.
+- En küçük boyut nasıl bulunur: en küçük iç ölçülerden (genişlik etiketler açıkken), yalnızca pencere onun altına
+  küçülünce ya da içerik değişince yeniden; bir kaydırıcının ya da tembel bir listenin içindeki, kaydığı eksen boyunca
+  bir şey istemez (karşısında yine ister: dikey bir kaydırıcıdaki geniş bir satır genişliğini). Bir
+  `NavigationSuiteScaffold`, hangi biçimi gösterirse göstersin, en dar biçimine göre yanıt verir (içeriğinin
+  gereksinimi ve çubuğun yeri); yanındaki — bir `ModalNavigationDrawer`'ın yaprağı — bununla karşılaştırılır.
 - Pencerenin duruşu (`currentWindowAdaptiveInfo().windowPosture`) Android'de katlanabilir bir aygıtın katlarından gelir
   (`collectFoldingFeaturesAsState()`, aygıtın WindowManager eklentilerinden, Compose'unki gibi): pencereyi boydan boya
   geçen bir kat yarı açıkken masa üstü duruşu; her kat ya da menteşe sınırları ve pencereyi ayırıp ayırmadığı, örtüp

@@ -384,11 +384,12 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   `Overflow.HideByPriority` (the lowest `Modifier.overflowPriority(…)` goes first).
 - The window's minimum size comes from the screen shown (`windowMinSize = WindowMinSize.FromContent`, the default):
   the smallest width at which none of its labels wraps (a text up to `maxLineLength` characters is a label and stays
-  on one line; a longer one is a paragraph and may wrap between words), and the smallest height at which each
-  scroller's content shows whole and no floating action button covers it. It is given to the window on Wayland, X11,
-  Windows and macOS (a window smaller than it grows to it); Android and the browser have none, the content scrolls
-  there. `LocalSmoothScaling.current?.minimumSize()` reads it. `WindowMinSize.Fixed(DpSize(…))` sets one,
-  `WindowMinSize.Unset` leaves it alone.
+  on one line; a longer one is a paragraph and may wrap between words), and the smallest height its content needs —
+  nothing in a scroller (`verticalScroll`, a lazy list) needing any of the height it scrolls along, so a screen that
+  scrolls can be made as short as what is around it allows. It follows the screen shown, smaller as well as larger. It
+  is given to the window on Wayland, X11, Windows and macOS (a window smaller than it grows to it); Android and the
+  browser have none, the content scrolls there. `LocalSmoothScaling.current?.minimumSize()` reads it.
+  `WindowMinSize.Fixed(DpSize(…))` sets one, `WindowMinSize.Unset` leaves it alone.
 - `Modifier.minimumTargetSize()`: at least 48 dp under a finger and 24 dp under a mouse (the last pointer seen decides,
   or the policy's `input`). `Modifier.readableWidth(maxCharacters = 75)`: no wider than that many characters.
 - A text that wraps to another line as it changes (a status that grows) makes what is below it jump; `SmoothText { … }`
@@ -537,10 +538,11 @@ pub fn SmoothShell(on_add: impl Fn() + Clone + 'static) {
   one's (the content's width or height follows) as the new bar or rail slides in from its edge, on Material's
   spatial spring; the animator duration scale (reduced motion: 0) is respected. The window's size class changes
   only past the hysteresis, so a drag across a breakpoint starts one transition, not one per pixel.
-- How the least size is found: once after each layout pass, a walk of the laid-out tree (no measuring) — each
-  vertical scroller's content as if scrolled to its start, floating buttons, the navigation's room; the width from
-  the min intrinsics with labels unwrapped, worked out again only when the window shrinks under it or the content
-  changes. Lazy lists and screens taller than 90% of the display scroll by nature and ask nothing.
+- How the least size is found: the min intrinsics (the width with labels unwrapped), worked out again only when the
+  window shrinks under it or the content changes; what is in a scroller or a lazy list asks nothing along the axis it
+  scrolls (still across it: a wide row in a vertical scroller needs its width). A `NavigationSuiteScaffold` answers
+  for its narrowest form (its content's need with the bar's room) whatever form it shows, so what is beside it — a
+  modal drawer's sheet — is compared with that.
 - The window's posture (`currentWindowAdaptiveInfo().windowPosture`) comes from a foldable's folds on Android
   (`collectFoldingFeaturesAsState()`, from the device's WindowManager extensions, as Compose's): tabletop while a
   fold across the window is half open, each fold or hinge in `hingeList` with its bounds and whether it separates or

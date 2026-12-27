@@ -37,8 +37,9 @@ kompoz-test-runner = { path = "../../core/kompoz-test-runner" }
 name = "scaling"
 harness = false
 
-# The window's least size a SmoothScaling finds by itself (labels whole, scrollers shown whole, floating buttons not
-# over them, the navigation's narrowest form) and the navigation's change of form.
+# The window's least size a SmoothScaling finds by itself (labels whole, nothing in a scroller asking for the axis it
+# scrolls along, the navigation's narrowest form, following the content down as well as up) and the navigation's
+# change of form.
 [[test]]
 name = "minimum"
 harness = false

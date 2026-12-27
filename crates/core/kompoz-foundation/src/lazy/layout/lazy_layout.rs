@@ -89,7 +89,7 @@ pub fn LazyLayout(
             state = Some(subcompose_layout_state),
             // (stage 19: a lazy layout scrolls by its nature; a window's minimum needs none of its items shown whole)
             modifier = traversable_prefetch_state(modifier.clone(), prefetch_state.clone())
-                .content_role(kompoz_ui::layout::FixedContentRole::ScrollsByNature),
+                .content_role(kompoz_ui::layout::ContentRole::ScrollsByNature),
             measure_policy = move |scope: &SubcomposeMeasureScope, constraints: Constraints| {
                 let scope = LazyLayoutMeasureScope::new(factory.clone(), scope.clone());
                 measure_policy.measure(&scope, constraints)

@@ -25,7 +25,9 @@ kompoz-scaling/minimum kompozable ListShell rrr crates/libs/kompoz-scaling/tests
 * super ReadableWidthElement - ModifierNodeElement
 * super ReadableWidthNode - LayoutModifierNode
 * super ReadableWidthNode - ModifierNode
-kompoz-scaling/minimum kompozable Shell rrr crates/libs/kompoz-scaling/tests/minimum.rs
+kompoz-scaling/minimum kompozable ScreenPage r crates/libs/kompoz-scaling/tests/minimum.rs
+kompoz-scaling/minimum kompozable ScrollingScreen rr crates/libs/kompoz-scaling/tests/minimum.rs
+kompoz-scaling/minimum kompozable Shell rrrrr crates/libs/kompoz-scaling/tests/minimum.rs
 * super SmoothReflowElement - ModifierNodeElement
 * super SmoothReflowNode - ApproachLayoutModifierNode
 * super SmoothReflowNode - LayoutModifierNode

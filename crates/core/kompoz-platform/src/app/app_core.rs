@@ -695,7 +695,6 @@ impl<P: Platform> AppCore<P> {
         }
         let point_to_px = self.point_to_px;
         let screen = self.platform.screen_size();
-        self.content_min.borrow_mut().set_screen(screen, point_to_px);
         let change = self.content_min.borrow_mut().take_change(point_to_px, screen);
         if let Some(size) = change {
             // (`KOMPOZ_LEAST_WINDOW_LOG=1`: each least size told, in points — what a test opening a real window reads
@@ -3517,9 +3516,6 @@ impl PlatformCallbacks for AppCallbacks {
         if before != area {
             h.changed = true;
         }
-    }
-    fn screen_size(&self) -> Option<IntSize> {
-        self.content_min.borrow().screen_px()
     }
 }
 
