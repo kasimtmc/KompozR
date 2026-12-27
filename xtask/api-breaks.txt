@@ -119,5 +119,3 @@ changed kompoz_navigation::Uri Android's `Uri` is kompoz-ui's (stage 20): naviga
 changed **::FrameDecoder a thumbnail's frame at a time or the key frame nearest it (stage 20, `load_video_thumbnail`'s `seek_mode`): the decoder takes the `SeekMode` after the position
 changed **::FrameLoader the same: the loader takes the `SeekMode` after the position
 changed **::software_video::decode_frame the same: it takes the `SeekMode` last
-changed **::android::shared::frame_at the same: Android's thumbnail takes the `SeekMode` after the position
-changed **::android::mediacodec::frame_at the same, by its module's path
