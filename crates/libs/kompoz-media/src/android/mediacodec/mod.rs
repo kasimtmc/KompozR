@@ -598,7 +598,7 @@ impl PlaybackSession for MediaCodecSession {
             return;
         }
         // (nothing of it reaches the output from now on: the thread checks before it hands a frame over)
-        self.status.released.store(true, Ordering::Relaxed);
+        self.status.released.store(true, Ordering::Release);
         // (stage 20: a stream read as it arrives closed: the player's thread, waiting for its bytes, goes on at once)
         if let Some(stream) = self.status.stream.lock().unwrap_or_else(|e| e.into_inner()).take() {
             stream.close();

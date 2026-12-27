@@ -610,7 +610,7 @@ doc	fragmented_mp4	FragmentOutput	pieces	The pieces handed to the stream so far 
 doc	probe::codec	VideoConfig	pixel_aspect	Its pixels' aspect ratio.
 doc	engine	VideoFrame	pixel_aspect_ratio	How many times as wide as high its pixels are shown (positive; 1: square pixels).
 doc	engine		play	Starts or resumes playback; nothing is reported back, `positionMs` moves.
-doc	state	MediaPlaybackState	play	Starts or resumes playback (from the start once the end was reached).
+doc	state	MediaPlaybackState	play	Starts or resumes playback (from the start once the end was reached). (stage 20) After a `stop` that released the media (one that can't be sought in, or one still opening), the current item is opened anew from its start — a live stream's live edge, on a new connection —, loading meanwhile, as Media3's `prepare()` after `stop()`.
 doc	types	MediaTrack	playable	Whether the device can play it: false for a sound track (DTS, say) Android has no decoder for, listed so that an app can tell why a media is silent. Selecting one that can't be played does nothing; a media whose only sound is such a track and that shows no picture fails with a codec error instead (`unplayableSound`). Linux's GStreamer engine asks its decoders the same way; the other platforms list what their engine gives them, always true.
 doc	downloads		playable_uri	What an engine opens for `uri`: its stored copy's path or loopback URL when it is stored (the desktop's), else `uri` itself.
 doc	state	MediaPlaybackState	playback_speed	The playback rate.
@@ -829,7 +829,7 @@ doc	http	HttpHead	status	The final answer's status (redirects followed).
 doc	http	HttpResponse	status	The final answer's status (redirects followed).
 doc	sound::matroska	MatroskaSound	step	The next frame, after a bounded part of the file.
 doc	sound::ts	TsSound	step	The next frame, after a bounded part of the file.
-doc	state	MediaPlaybackState	stop	Pauses and goes back to the start.
+doc	state	MediaPlaybackState	stop	Pauses and goes back to the start. (stage 20) A media that can't be sought in (`isSeekable` false: a live stream served as one progressive file) has no start to go back to: its session is released instead, as Media3's `ExoPlayer.stop()` releases the media and its loading, so its connection closes at once (the server's producer told so) — the same for a media still opening (`isLoading` before `hasMedia`), whose seekability isn't known yet. The current item and the playlist stay (`hasMedia` as it was, the position 0, not playing, no tracks), and `play` opens it anew from its start (a live stream's live edge). A seekable media keeps its session: paused at its start, its first frame shown, played again at once.
 doc	streaming		store_plan	What storing the manifest `text` read from `url` takes, and its stored text: each resource it references stored whole once (a byte range of it read from the stored file, as from the server), named by the format or by `name` (given the resource's absolute URL and whether it is a manifest: the downloader's names, unique in the stored media: Nucleus's `p<n>.m3u8`, `r<n><ext>`). A live stream can't be stored: an error.
 doc	streaming		stored_manifest_name	The name the stored copy's manifest is kept as.
 doc	downloads		stored_uri	What a desktop engine opens instead of `uri` when it is stored: a file's path, or a loopback URL serving a stored stream. (Android's and the web's engines read their stored copies themselves: none.)

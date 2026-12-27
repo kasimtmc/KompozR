@@ -105,7 +105,7 @@ doc	state		shuffle	Whether the playlist plays in a random order, each item once 
 doc	state		skip_to	Opens the item at `index` of the playlist.
 doc	state		slider_pos	The position as a slider's value, 0 to 1000.
 doc	state		stats	Frames shown and dropped, and media buffered ahead, since the media opened (a snapshot: poll it).
-doc	state		stop	Stops: pauses and goes back to the start.
+doc	state		stop	Stops: pauses and goes back to the start. (stage 20) A media that can't be sought in (`isSeekable` false: a live stream served as one progressive file) or one still opening is released instead — its connection closed at once, as Media3's `ExoPlayer.stop()` —, the item kept, and `play` opens it anew from its start (a live stream's live edge).
 doc	state		subtitle_background_color	What subtitles are drawn on.
 doc	state		subtitle_text_style	How subtitles are written (the media's own cues too).
 doc	state		subtitles_enabled	Whether the current subtitle track shows.

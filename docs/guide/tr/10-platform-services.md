@@ -3248,7 +3248,14 @@ ortamın başlığının örnek tablolarına da gerek yoktur. Böyle bir ortam s
 `C.TIME_UNSET`'i) ve içinde atlanamaz: `is_seekable` (Kotlin'de `isSeekable`) Media3'ün
 `isCurrentMediaItemSeekable`'ı gibi false'tur, böylece bir uygulama atlama çubuğunu gizler; `seek_to`/`seek_to_millis`
 onu olduğu yerde bırakır. Baytları beklenirken oynatıcı arabelleğe alır; sunucu bağlantıyı kapattığı yerde biter.
-Bitişinden sonra yeniden oynatılınca ya da döngüye alınınca sunucusundan başından yeniden istenir. Böyle bir akışta
+Bitişinden sonra yeniden oynatılınca ya da döngüye alınınca sunucusundan başından yeniden istenir. `stop()` onu
+bırakır, Media3'ün `ExoPlayer.stop()`'unun ortamı ve yüklemesini bırakması gibi: bağlantısı hemen kapanır (sunucunun
+üreticisi istemcinin gittiğini görür ve durabilir: örneğin okundukça kodlayan bir masaüstüne yayın yapan bir telefon),
+ileriye doğru daha fazla okunmaz ve öğe geçerli kalır, 0 konumunda, oynamadan (`has_media` true kalır, izler boşalır);
+`play()` sonra onu sunucusundan başından (canlı bir akışın canlı ucundan) yeniden ister, bu arada yükleniyor olur,
+Media3'ün `stop()`'tan sonraki `prepare()`'i gibi. Hâlâ açılmakta olan bir ortam da `stop()` ile aynı biçimde bırakılır.
+İçinde atlanabilen bir ortam `stop()`'ta oturumunu korur (başında duraklatılmış, ilk karesi gösterili, hemen yeniden
+oynatılır). Böyle bir akışta
 atlayan bir uygulama URL'sini sunucusunun aldığı başlangıçla yeniden açar (örneğin Konrul'un `?start_ms=…`'i).
 
 Ortamı kendisi okuyan her motor onu böyle oynatır: Android'de KompozR'ın MediaCodec motoru (NDK'nin MediaExtractor'ı
