@@ -1,10 +1,12 @@
 //! (stage 20) The media transformer's exports on Linux's GStreamer, for real: tests/media/clip.mp4 (3 s of 320 × 240
 //! H.264 at 30 fps, AAC) trimmed to 0.5–2.5 s and transcoded to H.264 and AAC in MP4 by the transformer over
 //! `LinuxExport`, then read back by GStreamer (its codec, duration, frames and sound); a sink writing a turned
-//! picture read back turned; a file that isn't media refused with GStreamer's words. The pictures are drawn by the
-//! GPU renderer where there is a device, else converted on the CPU here (the export's platform side is what is
-//! tested). Skipped where GStreamer, an H.264 decoder or encoder, an AAC encoder or mp4mux is missing, unless
-//! `KOMPOZ_GSTREAMER_REQUIRED=1`.
+//! picture read back turned; a file that isn't media refused with GStreamer's words; (stage 20) the clip streamed as
+//! fragmented MP4 piece by piece while it is exported (fragments handed on before its last picture, the file the
+//! same bytes, read back), Opus and a turned picture in fragments, a clip 8.5 s into a video decoded from the key
+//! frame before it (not from 0). The pictures are drawn by the GPU renderer where there is a device, else converted
+//! on the CPU here (the export's platform side is what is tested). Skipped where GStreamer, an H.264 decoder or
+//! encoder, an AAC encoder or mp4mux is missing, unless `KOMPOZ_GSTREAMER_REQUIRED=1`.
 
 // (stage 20) KompozR's own decoders, as an app that added them links them.
 kompoz_media_codec::link_codecs!(
@@ -21,17 +23,23 @@ kompoz_media_codec::link_codecs!(
 mod linux {
     use kompoz_media::linux::LinuxExport;
     use kompoz_media::linux::player::gstreamer_available;
-    use kompoz_media_engine::export::{ExportPlatform, SinkSettings, VideoEncoding, YuvLayout, set_export_platform};
+    use kompoz_media_engine::export::{
+        AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, SinkOutput, SinkResult, SinkSettings,
+        VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout, set_export_platform,
+    };
+    use kompoz_media_engine::mp4;
     use kompoz_media_transformer::pipeline::{FrameRenderer, RendererFactory, gpu_renderer};
     use kompoz_media_transformer::{
-        AUDIO_AAC, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult, Listener,
-        MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
+        AUDIO_AAC, AUDIO_OPUS, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult,
+        InAppFragmentedMp4Muxer, Listener, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
     };
     use kompoz_video::{ColorTransfer, GpuVideoFrame, VideoBuffer, VideoLook, VideoPixelFormat};
     use std::cell::RefCell;
+    use std::io::Write;
     use std::path::PathBuf;
     use std::rc::Rc;
-    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
 
     fn media(name: &str) -> String {
         format!("{}/tests/media/{name}", env!("CARGO_MANIFEST_DIR"))
@@ -246,7 +254,7 @@ mod linux {
         // 10 pictures of 64 × 48, written turned a quarter clockwise: read back as 48 × 64.
         let out = out_dir().join("turned.mp4");
         let settings = SinkSettings {
-            path: out.to_string_lossy().to_string(),
+            output: SinkOutput::Mp4(out.to_string_lossy().to_string()),
             video: Some(VideoEncoding {
                 mime: VIDEO_H264.into(),
                 width: 64,
@@ -269,14 +277,14 @@ mod linux {
         let written = sink.finish().unwrap();
         assert_eq!(written.video_frames, 10);
         assert!(written.file_size > 0);
-        let mut video = export.open_video(&settings.path, false).unwrap().expect("a video track");
+        let mut video = export.open_video(&out.to_string_lossy(), false).unwrap().expect("a video track");
         assert_eq!(video.info().display_size, (48, 64));
         // (a quarter clockwise, as the player turns it: the file's matrix as GStreamer reads it)
         video.seek(0).unwrap();
         let (_, first) = video.next_frame().unwrap().expect("a frame");
         assert_eq!((first.quarter_turns, first.mirrored, first.width, first.height), (1, false, 64, 48));
         drop((first, video));
-        assert_eq!(frames_of(&export, &settings.path).0, 10);
+        assert_eq!(frames_of(&export, &out.to_string_lossy()).0, 10);
 
         // Not media: refused, GStreamer's words said.
         let e = export.open_video(concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"), false).err();
@@ -322,5 +330,290 @@ mod linux {
         assert_eq!(video.info().mime, VIDEO_H265);
         assert_eq!(video.info().color.transfer, ColorTransfer::Pq);
         assert_eq!(video.info().display_size, (128, 96));
+    }
+
+    // ---- (stage 20) Fragmented MP4 written as it is made; a clip's start reached from the key frame before it ----
+
+    /// `LinuxExport` with its pictures written and decoded counted (what the stream and the fast start look at).
+    struct Counting {
+        written: Arc<AtomicUsize>,
+        decoded: Arc<AtomicUsize>,
+    }
+
+    struct CountingSink(Box<dyn MediaSink>, Arc<AtomicUsize>);
+
+    impl MediaSink for CountingSink {
+        fn video_layout(&self) -> Option<YuvLayout> {
+            self.0.video_layout()
+        }
+        fn write_video(&mut self, yuv: &[u8], time_us: i64) -> Result<(), String> {
+            self.0.write_video(yuv, time_us)?;
+            self.1.fetch_add(1, Ordering::SeqCst);
+            Ok(())
+        }
+        fn write_audio(&mut self, samples: &[f32], time_us: i64) -> Result<(), String> {
+            self.0.write_audio(samples, time_us)
+        }
+        fn finish(self: Box<Self>) -> Result<SinkResult, String> {
+            self.0.finish()
+        }
+        fn abandon(self: Box<Self>) {
+            self.0.abandon()
+        }
+    }
+
+    struct CountingDecoder(Box<dyn VideoDecoder>, Arc<AtomicUsize>);
+
+    impl VideoDecoder for CountingDecoder {
+        fn info(&self) -> &VideoTrackInfo {
+            self.0.info()
+        }
+        fn seek(&mut self, time_us: i64) -> Result<(), String> {
+            self.0.seek(time_us)
+        }
+        fn next_frame(&mut self) -> Result<Option<(i64, GpuVideoFrame)>, String> {
+            let frame = self.0.next_frame()?;
+            if frame.is_some() {
+                self.1.fetch_add(1, Ordering::SeqCst);
+            }
+            Ok(frame)
+        }
+    }
+
+    impl ExportPlatform for Counting {
+        fn open_video(&self, uri: &str, hardware: bool) -> Result<Option<Box<dyn VideoDecoder>>, String> {
+            Ok(LinuxExport
+                .open_video(uri, hardware)?
+                .map(|d| Box::new(CountingDecoder(d, self.decoded.clone())) as Box<dyn VideoDecoder>))
+        }
+        fn open_audio(&self, uri: &str) -> Result<Option<Box<dyn AudioDecoder>>, String> {
+            LinuxExport.open_audio(uri)
+        }
+        fn can_encode(&self, mime: &str, hdr: bool) -> bool {
+            LinuxExport.can_encode(mime, hdr)
+        }
+        fn create_sink(&self, settings: &SinkSettings) -> Result<Box<dyn MediaSink>, String> {
+            Ok(Box::new(CountingSink(LinuxExport.create_sink(settings)?, self.written.clone())))
+        }
+    }
+
+    /// The stream of a test: each piece as it came, with the pictures written into the encoder by then.
+    #[derive(Clone)]
+    struct Pieces {
+        got: Arc<Mutex<Vec<(Vec<u8>, usize)>>>,
+        written: Arc<AtomicUsize>,
+    }
+
+    impl Write for Pieces {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.got.lock().unwrap().push((buf.to_vec(), self.written.load(Ordering::SeqCst)));
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// A box's children (`moov`'s, `moof`'s, `traf`'s).
+    fn children<'a>(data: &'a [u8], path: &[&[u8; 4]]) -> Vec<mp4::Mp4Box<'a>> {
+        let mut body = data;
+        for kind in path {
+            body = mp4::find(body, kind).map(|b| b.body).unwrap_or_default();
+        }
+        mp4::boxes(body)
+    }
+
+    #[test]
+    fn a_clip_is_streamed_as_fragmented_mp4_piece_by_piece_while_it_is_exported() {
+        if !runnable(&LinuxExport) {
+            return;
+        }
+        let (written, decoded) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let platform = Arc::new(Counting { written: written.clone(), decoded });
+        let out = out_dir().join("streamed.mp4");
+        let _ = std::fs::remove_file(&out);
+        let stream = Pieces { got: Arc::default(), written: written.clone() };
+        let got = stream.got.clone();
+        let heard = Rc::new(RefCell::new(Heard::default()));
+        let t = Transformer::Builder()
+            .set_export_platform(platform)
+            .set_video_mime_type(VIDEO_H264)
+            .set_audio_mime_type(AUDIO_AAC)
+            .set_muxer_factory(InAppFragmentedMp4Muxer::Factory(500))
+            .set_frame_renderer(renderer())
+            .add_listener(Rc::new(Recording(heard.clone())))
+            .build();
+        let item = EditedMediaItem::Builder(MediaItem::from_uri(media("clip.mp4"))).build();
+        t.start_to_file_and_stream(Composition::of_item(item), out.to_string_lossy(), stream);
+        t.wait_for_completion();
+        let heard = heard.borrow();
+        let result = heard.completed.as_ref().unwrap_or_else(|| panic!("the export failed: {:?}", heard.error));
+        eprintln!("{result:?}");
+        let total = written.load(Ordering::SeqCst);
+        assert!((total as i64 - 90).abs() <= 2, "{total} pictures");
+        let got = got.lock().unwrap();
+
+        // Whole pieces, the first the initialization segment, then fragments: the first ones handed on while the
+        // export still had pictures to write.
+        assert!(got.len() >= 5, "{} pieces", got.len());
+        let kinds = |p: &[u8]| mp4::boxes(p).iter().map(|b| b.kind).collect::<Vec<_>>();
+        assert_eq!(kinds(&got[0].0), [*b"ftyp", *b"moov"]);
+        for (piece, _) in &got[1..] {
+            assert_eq!(kinds(piece), [*b"moof", *b"mdat"]);
+        }
+        let early = got[1..].iter().filter(|(_, by)| *by < total).count();
+        assert!(
+            early >= 1,
+            "no fragment came before the last picture: {:?}",
+            got.iter().map(|g| g.1).collect::<Vec<_>>()
+        );
+
+        // The file the same bytes; its tracks H.264 and AAC, the movie extended by fragments; each fragment's video
+        // starting at a key frame, its sound with it.
+        let file = std::fs::read(&out).unwrap();
+        let joined: Vec<u8> = got.iter().flat_map(|(p, _)| p.clone()).collect();
+        assert!(file == joined, "the file isn't what the stream got");
+        assert_eq!(result.file_size_bytes, file.len() as i64);
+        let moov = children(&file, &[b"moov"]);
+        assert!(moov.iter().any(|b| &b.kind == b"mvex"));
+        assert_eq!(moov.iter().filter(|b| &b.kind == b"trak").count(), 2);
+        let fragments: Vec<&[u8]> =
+            mp4::boxes(&file).into_iter().filter(|b| &b.kind == b"moof").map(|b| b.body).collect();
+        assert_eq!(fragments.len(), got.len() - 1);
+        for moof in &fragments {
+            assert_eq!(mp4::boxes(moof).iter().filter(|b| &b.kind == b"traf").count(), 2);
+        }
+
+        // Read back by GStreamer (qtdemux): H.264, about 3 s, its 90 pictures, the sound.
+        let path = out.to_string_lossy().to_string();
+        let video = LinuxExport.open_video(&path, false).unwrap().expect("a video track");
+        assert_eq!(video.info().mime, VIDEO_H264);
+        assert_eq!(video.info().display_size, (320, 240));
+        drop(video);
+        let (frames, last) = frames_of(&LinuxExport, &path);
+        assert!((frames as i64 - 90).abs() <= 2, "{frames} frames");
+        assert!((last - 2_966_667).abs() <= 70_000, "the last frame at {last} µs");
+        let mut audio = LinuxExport.open_audio(&path).unwrap().expect("a sound track");
+        audio.seek(0).unwrap();
+        let mut samples = 0usize;
+        let channels = audio.format().channels;
+        while let Some((_, s)) = audio.next_samples().unwrap() {
+            samples += s.len() / channels;
+        }
+        assert!((samples as i64 - 144_000).abs() <= 4096, "{samples} frames of sound");
+    }
+
+    #[test]
+    fn opus_and_a_turned_picture_are_written_into_fragments_and_read_back() {
+        if !runnable(&LinuxExport) || !LinuxExport.can_encode(AUDIO_OPUS, false) {
+            return eprintln!("skipped: no Opus encoder");
+        }
+        // 2 s of 64 × 48 H.264 turned a quarter, Opus stereo at 48 kHz, in fragments of half a second.
+        let out = out_dir().join("opus-fragments.mp4");
+        let output = FragmentOutput::create(Some(&out.to_string_lossy()), None).unwrap();
+        let settings = SinkSettings {
+            output: SinkOutput::FragmentedMp4 { output, fragment_duration_us: 500_000 },
+            video: Some(VideoEncoding {
+                mime: VIDEO_H264.into(),
+                width: 64,
+                height: 48,
+                frame_rate: 30.0,
+                bitrate: None,
+                hdr: None,
+            }),
+            audio: Some(AudioEncoding { mime: AUDIO_OPUS.into(), sample_rate: 48_000, channels: 2, bitrate: 96_000 }),
+            orientation_degrees: 90,
+        };
+        let mut sink = LinuxExport.create_sink(&settings).unwrap();
+        let layout = sink.video_layout().unwrap();
+        for i in 0..60i64 {
+            let mut yuv = vec![128u8; layout.len()];
+            yuv[..layout.stride * layout.slice_height].fill(16 + i as u8 * 3);
+            sink.write_video(&yuv, i * 33_333).unwrap();
+            // (a 440 Hz tone, 1600 frames a picture)
+            let tone: Vec<f32> = (0..1600)
+                .flat_map(|k| {
+                    let s = ((i * 1600 + k) as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin() * 0.3;
+                    [s, s]
+                })
+                .collect();
+            sink.write_audio(&tone, i * 33_333).unwrap();
+        }
+        let written = sink.finish().unwrap();
+        let file = std::fs::read(&out).unwrap();
+        assert_eq!(written.file_size, file.len() as i64);
+        let moofs = mp4::boxes(&file).iter().filter(|b| &b.kind == b"moof").count();
+        assert!(moofs >= 3, "{moofs} fragments");
+        let path = out.to_string_lossy().to_string();
+        let video = LinuxExport.open_video(&path, false).unwrap().expect("a video track");
+        assert_eq!(video.info().display_size, (48, 64));
+        drop(video);
+        assert!((frames_of(&LinuxExport, &path).0 as i64 - 60).abs() <= 1);
+        let mut audio = LinuxExport.open_audio(&path).unwrap().expect("a sound track");
+        assert_eq!(audio.format().channels, 2);
+        audio.seek(0).unwrap();
+        let mut samples = 0usize;
+        while let Some((_, s)) = audio.next_samples().unwrap() {
+            samples += s.len() / 2;
+        }
+        assert!((samples as i64 - 96_000).abs() <= 4096, "{samples} frames of sound");
+    }
+
+    #[test]
+    fn a_clip_far_into_a_video_starts_from_the_key_frame_before_it() {
+        if !runnable(&LinuxExport) {
+            return;
+        }
+        // 10 s of 64 × 48 H.264 at 30 fps, a key frame each 2 s (the sink's own: KompozR's MP4 file).
+        let input = out_dir().join("ten-seconds.mp4");
+        let settings = SinkSettings {
+            output: SinkOutput::Mp4(input.to_string_lossy().to_string()),
+            video: Some(VideoEncoding {
+                mime: VIDEO_H264.into(),
+                width: 64,
+                height: 48,
+                frame_rate: 30.0,
+                bitrate: None,
+                hdr: None,
+            }),
+            audio: None,
+            orientation_degrees: 0,
+        };
+        let mut sink = LinuxExport.create_sink(&settings).unwrap();
+        let layout = sink.video_layout().unwrap();
+        for i in 0..300 {
+            let mut yuv = vec![128u8; layout.len()];
+            yuv[..layout.stride * layout.slice_height].fill(16 + (i % 200) as u8);
+            sink.write_video(&yuv, i as i64 * 33_333).unwrap();
+        }
+        sink.finish().unwrap();
+
+        // From 8.5 s: decoded from the key frame at 8 s, not from 0 (a few pictures before the start, not 255).
+        let (written, decoded) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let platform = Arc::new(Counting { written: written.clone(), decoded: decoded.clone() });
+        let clip = ClippingConfiguration::Builder().set_start_position_ms(8_500).build();
+        let item = EditedMediaItem::Builder(
+            MediaItem::Builder().set_uri(input.to_string_lossy()).set_clipping_configuration(clip).build(),
+        )
+        .build();
+        let heard = Rc::new(RefCell::new(Heard::default()));
+        let t = Transformer::Builder()
+            .set_export_platform(platform)
+            .set_muxer_factory(InAppFragmentedMp4Muxer::Factory(500))
+            .set_frame_renderer(renderer())
+            .add_listener(Rc::new(Recording(heard.clone())))
+            .build();
+        let stream = Pieces { got: Arc::default(), written: written.clone() };
+        let started = std::time::Instant::now();
+        t.start_to_stream(Composition::of_item(item), stream);
+        t.wait_for_completion();
+        let heard = heard.borrow();
+        let result = heard.completed.as_ref().unwrap_or_else(|| panic!("the export failed: {:?}", heard.error));
+        let decoded = decoded.load(Ordering::SeqCst);
+        eprintln!("from 8.5 s in {:?}: {decoded} pictures decoded, {result:?}", started.elapsed());
+        assert!((result.duration_ms - 1_500).abs() <= 40, "{}", result.duration_ms);
+        assert!((written.load(Ordering::SeqCst) as i64 - 45).abs() <= 2);
+        // (the 15 from 8 s to 8.5 s, a few more where the encoder reordered pictures; from 0: 300)
+        assert!((45..=75).contains(&decoded), "{decoded} pictures decoded for 45 written");
     }
 }

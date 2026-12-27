@@ -9,7 +9,8 @@ use crate::speed::TimeMap;
 use crate::transformer::{AUDIO_AAC, AUDIO_OPUS, ExportException, ExportResult, VIDEO_H264, VIDEO_H265};
 use kompoz_media_effect::{Effect, VideoEffects};
 use kompoz_media_engine::export::{
-    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, SinkSettings, VideoDecoder, VideoEncoding, YuvLayout,
+    AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, SinkOutput, SinkSettings, VideoDecoder,
+    VideoEncoding, YuvLayout,
 };
 use kompoz_media_engine::time_stretch::TimeStretch;
 use kompoz_video::{ColorTransfer, LookHdr, VideoLook};
@@ -57,7 +58,12 @@ pub fn gpu_renderer() -> RendererFactory {
 /// What an export runs with.
 pub struct Job {
     pub composition: Composition,
-    pub path: String,
+    /// The file written (none: the stream alone).
+    pub path: Option<String>,
+    /// (stage 20) The app's stream the fragmented MP4 is written to too (taken as the sink is made).
+    pub output_stream: Mutex<Option<Box<dyn std::io::Write + Send>>>,
+    /// (stage 20) Fragmented MP4 in fragments of this (µs), none: an MP4 file.
+    pub fragment_duration_us: Option<i64>,
     pub video_mime: Option<String>,
     pub audio_mime: Option<String>,
     pub platform: Arc<dyn ExportPlatform>,
@@ -497,12 +503,6 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
             bitrate: 128_000 * first.channels.clamp(1, 2) as i32 / 2,
         }
     });
-    let settings = SinkSettings {
-        path: job.path.clone(),
-        video: video_encoding.clone(),
-        audio: audio_encoding.clone(),
-        orientation_degrees: 0,
-    };
     let mut renderer = match &video_encoding {
         Some(v) => Some(
             (job.renderer)(v.width, v.height, v.hdr.map(|h| h.0))
@@ -523,10 +523,22 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
             }
         }
     }
-    let mut sink = job
-        .platform
-        .create_sink(&settings)
-        .map_err(|e| ExportException::new(ExportException::ERROR_CODE_ENCODER_INIT_FAILED, e))?;
+    // Where it goes: an MP4 file, or fragmented MP4 to the file and/or the app's stream (the file made now).
+    let output = match job.fragment_duration_us {
+        Some(fragment_duration_us) => {
+            let stream = job.output_stream.lock().unwrap_or_else(|e| e.into_inner()).take();
+            let output = FragmentOutput::create(job.path.as_deref(), stream)
+                .map_err(|e| ExportException::new(ExportException::ERROR_CODE_IO_UNSPECIFIED, e))?;
+            SinkOutput::FragmentedMp4 { output, fragment_duration_us }
+        }
+        None => SinkOutput::Mp4(job.path.clone().unwrap_or_default()),
+    };
+    let settings =
+        SinkSettings { output, video: video_encoding.clone(), audio: audio_encoding.clone(), orientation_degrees: 0 };
+    let mut sink = job.platform.create_sink(&settings).map_err(|e| {
+        settings.output.abandon();
+        ExportException::new(ExportException::ERROR_CODE_ENCODER_INIT_FAILED, e)
+    })?;
     let mut writer = Writer {
         sequences: Vec::new(),
         audio: audio_encoding.clone(),
@@ -624,10 +636,22 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         Ok(f) => f,
         Err(e) => {
             sink.abandon();
-            return Err(e);
+            settings.output.abandon();
+            // (the app's stream refusing a piece: the output's failure, not the encoder's that met it)
+            return Err(match &settings.output {
+                SinkOutput::FragmentedMp4 { output, .. } if e != ExportException::cancelled() => match output.failure()
+                {
+                    Some(why) => ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, why),
+                    None => e,
+                },
+                _ => e,
+            });
         }
     };
-    let written = sink.finish().map_err(|e| ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, e))?;
+    let written = sink.finish().map_err(|e| {
+        settings.output.abandon();
+        ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, e)
+    })?;
     job.progress.store(100, Ordering::Relaxed);
     Ok(ExportResult {
         duration_ms: total_us / 1000,

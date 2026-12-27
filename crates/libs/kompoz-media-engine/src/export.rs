@@ -1,7 +1,8 @@
 //! (stage 18) What the media transformer (kompoz-media-transformer, Media3's Transformer) asks of the platform: a
 //! media's video decoded into V7's frames ([`GpuVideoFrame`]: the decoder's hardware buffers where the transformer's
 //! renderer imports them, else planes in memory), its sound decoded into samples, and a sink that encodes pictures
-//! (YCbCr 4:2:0 in the encoder's own layout) and sound and writes them into an MP4 file. Everything else — the
+//! (YCbCr 4:2:0 in the encoder's own layout) and sound and writes them into an MP4 file, or (stage 20) fragmented MP4
+//! piece by piece into a [`FragmentOutput`] (a file and/or a stream of the app's). Everything else — the
 //! composition's timeline, speed, effects drawn on the GPU, sound mixed and stretched — is the transformer's, the
 //! same on every platform.
 //!
@@ -9,6 +10,8 @@
 //! MediaCodec and MediaMuxer, Linux's GStreamer, Windows' Media Foundation, macOS' AVFoundation); elsewhere the
 //! transformer fails with an error saying the platform can't export.
 
+pub use crate::fragmented_mp4::FragmentOutput;
+use crate::mp4::{Codec, Nclx, TrackConfig};
 use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata, VideoColor};
 use std::sync::{Arc, RwLock};
 
@@ -93,6 +96,32 @@ pub struct VideoEncoding {
     pub hdr: Option<(ColorTransfer, Option<HdrMetadata>)>,
 }
 
+impl VideoEncoding {
+    /// (stage 20) Its colours as an MP4 track says them (`colr` nclx): BT.709, or BT.2020 in PQ or HLG.
+    pub fn nclx(&self) -> Nclx {
+        match self.hdr {
+            None => Nclx { primaries: 1, transfer: 1, matrix: 1, full_range: false },
+            Some((transfer, _)) => Nclx {
+                primaries: 9,
+                transfer: if transfer == ColorTransfer::Hlg { 18 } else { 16 },
+                matrix: 9,
+                full_range: false,
+            },
+        }
+    }
+
+    /// (stage 20) Its track in a fragmented MP4 output (KompozR's muxer): `codec`'s configuration, its size and
+    /// colours, turned `orientation_degrees` clockwise.
+    pub fn track(&self, codec: Codec, orientation_degrees: i32) -> TrackConfig {
+        let size = |n: i32| n.clamp(0, i32::from(u16::MAX)) as u16;
+        TrackConfig {
+            rotation_degrees: orientation_degrees,
+            colour: Some(self.nclx()),
+            ..TrackConfig::video(0, codec, size(self.width), size(self.height))
+        }
+    }
+}
+
 /// What the output's sound is encoded as (AAC LC, `audio/mp4a-latm`; or Opus, `audio/opus`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AudioEncoding {
@@ -102,10 +131,75 @@ pub struct AudioEncoding {
     pub bitrate: i32,
 }
 
-/// Where an export goes: an MP4 file at `path`, with these tracks.
+impl AudioEncoding {
+    /// (stage 20) Its track in a fragmented MP4 output (KompozR's muxer): `codec`'s configuration (Opus' times in
+    /// 48 kHz, as Opus always is), `priming_frames` of the encoder's delay left unplayed by its edit list.
+    pub fn track(&self, codec: Codec, priming_frames: u64) -> TrackConfig {
+        let rate = if matches!(codec, Codec::Opus { .. }) { 48_000 } else { self.sample_rate };
+        TrackConfig {
+            edit_media_time: (priming_frames > 0).then_some(priming_frames),
+            ..TrackConfig::audio(0, codec, rate, self.channels.clamp(1, 8) as u16)
+        }
+    }
+}
+
+/// (stage 20) What an export is written as, and where.
+#[derive(Clone, Debug, PartialEq)]
+pub enum SinkOutput {
+    /// An MP4 file at the path, as the platform's muxer writes it (its index where the muxer puts it: usable once
+    /// it is finished).
+    Mp4(String),
+    /// Fragmented MP4 (Media3's `InAppFragmentedMp4Muxer`), written into `output` piece by piece as it is made:
+    /// the initialization segment, then fragments of at least `fragment_duration_us`, each starting at a key frame
+    /// (the video encoded with a key frame every `fragment_duration_us`: a fragment a key frame's interval long).
+    FragmentedMp4 { output: FragmentOutput, fragment_duration_us: i64 },
+}
+
+impl SinkOutput {
+    /// The file written, if any.
+    pub fn path(&self) -> Option<String> {
+        match self {
+            SinkOutput::Mp4(path) => Some(path.clone()),
+            SinkOutput::FragmentedMp4 { output, .. } => output.path(),
+        }
+    }
+
+    /// What it is, for a log or an error ("out.mp4", "fragmented MP4 to out.mp4 and a stream").
+    pub fn describe(&self) -> String {
+        match self {
+            SinkOutput::Mp4(path) => path.clone(),
+            SinkOutput::FragmentedMp4 { output, .. } => match output.path() {
+                Some(p) => format!("fragmented MP4 to {p}"),
+                None => "fragmented MP4 to a stream".into(),
+            },
+        }
+    }
+
+    /// The interval of the video's key frames a fragmented output asks for (its fragments' duration, at least
+    /// 100 ms), none for a plain file (the platform's own choice).
+    pub fn key_frame_interval_us(&self) -> Option<i64> {
+        match self {
+            SinkOutput::Mp4(_) => None,
+            SinkOutput::FragmentedMp4 { fragment_duration_us, .. } => Some((*fragment_duration_us).max(100_000)),
+        }
+    }
+
+    /// Given up: what was written deleted.
+    pub fn abandon(&self) {
+        match self {
+            SinkOutput::Mp4(path) => {
+                let _ = std::fs::remove_file(path);
+            }
+            SinkOutput::FragmentedMp4 { output, .. } => output.abandon(),
+        }
+    }
+}
+
+/// Where an export goes (an MP4 file, or fragmented MP4 to a file and/or a stream), with these tracks.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SinkSettings {
-    pub path: String,
+    /// (stage 20: was `path`, an MP4 file's)
+    pub output: SinkOutput,
     pub video: Option<VideoEncoding>,
     pub audio: Option<AudioEncoding>,
     /// The turn a player shows the video at (degrees clockwise: 0, 90, 180, 270), written in the file.
@@ -147,7 +241,8 @@ pub trait ExportPlatform: Send + Sync {
     /// Whether it encodes `mime` (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`) into an MP4 file, at
     /// 10 bits with `hdr`.
     fn can_encode(&self, mime: &str, hdr: bool) -> bool;
-    /// A sink writing `settings.path`.
+    /// A sink writing `settings.output`: an MP4 file, or fragmented MP4 into its output as it is made (where a
+    /// platform's muxer can't, an error saying so).
     fn create_sink(&self, settings: &SinkSettings) -> Result<Box<dyn MediaSink>, String>;
 }
 

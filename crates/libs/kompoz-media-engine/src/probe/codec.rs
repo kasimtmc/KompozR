@@ -5,18 +5,18 @@ use crate::mp4::{AAC_FREQUENCIES, avc_codecs, hevc_codecs};
 use kompoz_video::dynamic::{SampleCodec, nal_units, unescape};
 
 /// Bits read from the first on, none past the end.
-struct Bits<'a> {
+pub(crate) struct Bits<'a> {
     data: &'a [u8],
     at: usize,
 }
 
 impl<'a> Bits<'a> {
-    fn new(data: &'a [u8]) -> Bits<'a> {
+    pub(crate) fn new(data: &'a [u8]) -> Bits<'a> {
         Bits { data, at: 0 }
     }
 
     /// The next `n` (at most 32) bits.
-    fn u(&mut self, n: u32) -> Option<u32> {
+    pub(crate) fn u(&mut self, n: u32) -> Option<u32> {
         let mut v = 0u32;
         for _ in 0..n {
             let byte = *self.data.get(self.at / 8)?;
@@ -26,17 +26,17 @@ impl<'a> Bits<'a> {
         Some(v)
     }
 
-    fn flag(&mut self) -> Option<bool> {
+    pub(crate) fn flag(&mut self) -> Option<bool> {
         Some(self.u(1)? == 1)
     }
 
-    fn skip(&mut self, n: usize) -> Option<()> {
+    pub(crate) fn skip(&mut self, n: usize) -> Option<()> {
         self.at += n;
         (self.at <= self.data.len() * 8).then_some(())
     }
 
     /// An unsigned Exp-Golomb value.
-    fn ue(&mut self) -> Option<u32> {
+    pub(crate) fn ue(&mut self) -> Option<u32> {
         let mut zeros = 0;
         while !self.flag()? {
             zeros += 1;

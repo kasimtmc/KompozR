@@ -7,6 +7,7 @@ doc	transformer		AUDIO_OPUS	Media3's `MimeTypes.AUDIO_OPUS` (Opus in MP4: where 
 doc	transformer	ProgressState	Available	Running, its progress in the holder.
 doc	transformer	Transformer	Builder	Kotlin: `Transformer.Builder(context: android.content.Context)` (no context: KompozR's platform is the app's).
 doc	audio	ChannelMixingMatrix	create	Media3's defaults: the same count as it is; mono to stereo both sides at full; stereo to mono half of each; otherwise each output channel the input channel of its index (the rest left out, or silent).
+doc	muxer	InAppFragmentedMp4Muxer	DEFAULT_FRAGMENT_DURATION_MS	Media3's `FragmentedMp4Muxer.DEFAULT_FRAGMENT_DURATION_MS`: what a factory without a duration takes.
 doc	audio		ENCODING_PCM_FLOAT	Media3's `C.ENCODING_PCM_FLOAT`.
 doc	composition	HdrMode	ExperimentalForceInterpretHdrAsSdr	HDR video's values taken as SDR's (no conversion: what an SDR encoder of HDR input gives).
 doc	gpu	GpuFrames	new	A renderer drawing `width` × `height` pictures, HDR in `hdr`'s transfer where given.
@@ -14,6 +15,7 @@ doc	composition	Composition	HDR_MODE_EXPERIMENTAL_FORCE_INTERPRET_HDR_AS_SDR	Med
 doc	composition	Composition	HDR_MODE_KEEP_HDR	Media3's `Composition.HDR_MODE_KEEP_HDR`.
 doc	composition	Composition	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC	Media3's `Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_MEDIACODEC`.
 doc	composition	Composition	HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL	Media3's `Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL`.
+doc	muxer	InAppFragmentedMp4Muxer	Factory	Fragments of `fragmentDurationMs` (`TIME_UNSET`, Media3's `C.TIME_UNSET`, or 0 or less: the default, 2 s).
 doc	composition	HdrMode	KeepHdr	Stays HDR (PQ stays PQ, HLG stays HLG; HEVC Main 10), effects applied in SDR space; tone mapped where the device can't encode HDR (a fallback the listener hears of).
 doc	speed		MIN_SPEED	The slowest and fastest speeds.
 doc	audio	AudioFormat	NOT_SET	Media3's `AudioFormat.NOT_SET`.
@@ -39,6 +41,9 @@ doc	gpu		fit	The transform putting `plan`'s output into a `w` × `h` frame: as i
 doc	composition	EditedMediaItem	flatten_for_slow_motion	Media3's `flattenForSlowMotion`: not read (KompozR reads no slow-motion metadata yet).
 doc	audio	AudioFormat	float	Floats at `sampleRate` × `channelCount`.
 doc	audio		flush	Forgets what it holds (its configuration kept).
+doc	muxer	InAppFragmentedMp4MuxerFactory	fragment_duration_ms	The fragments' duration (ms).
+doc	muxer		fragment_duration_us	The fragments' duration (µs) where it writes fragmented MP4, none for an MP4 file.
+doc	pipeline	Job	fragment_duration_us	(stage 20) Fragmented MP4 in fragments of this (µs), none: an MP4 file.
 doc	speed		get_next_speed_change_time_us	The next time after `timeUs` the speed changes; `TIME_UNSET`: never.
 doc	audio		get_output	What it has given since it was last asked.
 doc	transformer	Transformer	get_progress	The running export's progress into `holder` (0..100), and what it is.
@@ -58,7 +63,9 @@ doc	audio		mix_into	`samples` added into `into` (from its start; what is longer 
 doc	composition	Composition	of_item	One item alone (what `Transformer.start(editedMediaItem, path)` exports).
 doc	transformer		on_fallback_applied	Something asked for couldn't be done and something else was (HDR tone mapped where the device can't encode it, another encoder's format): before the end.
 doc	speed	TimeMap	output_duration_us	How long the item is in the output.
+doc	pipeline	Job	output_stream	(stage 20) The app's stream the fragmented MP4 is written to too (taken as the sink is made).
 doc	speed	TimeMap	output_us	Where `inputUs` of the item is in the output (µs from the item's start there).
+doc	pipeline	Job	path	The file written (none: the stream alone).
 doc	composition	Effects	processor	An audio processor as `Effects` takes it (Kotlin's `listOf(processor)`'s element).
 doc	pipeline	Job	progress	0..100, −1 until known.
 doc	transformer	ProgressHolder	progress	0..100.
@@ -68,11 +75,14 @@ doc	yuv		rgba8_to_nv12	An SDR frame's RGBA (opaque, 8 bits, BT.709 BT.1886-encod
 doc	pipeline		run	Runs an export to its end (or its cancel, or an error).
 doc	transformer	TransformerBuilder	set_export_platform	The platform's side to export with (KompozR's: the app's platform's by default; a test's own).
 doc	transformer	TransformerBuilder	set_frame_renderer	What draws the pictures (KompozR's: the GPU's by default; a test's own).
+doc	transformer	TransformerBuilder	set_muxer_factory	What writes the export: `InAppMp4Muxer.Factory`, an MP4 file (the default), or `InAppFragmentedMp4Muxer.Factory(…)`, fragmented MP4 written as the export goes.
 doc	transformer	TransformerBuilder	set_video_mime_type	The video's format: `video/avc` (H.264, the default) or `video/hevc` (H.265; HDR is always HEVC).
 doc	speed	TimeMap	speed_at	The speed at `inputUs`.
 doc	composition	EditedMediaItem	speed_provider	The speed through the item (none: 1).
-doc	transformer	Transformer	start	Exports `composition` to an MP4 file at `path` on a thread of its own; the listeners hear of its end on the UI thread. Where the platform can't export yet, they hear of an error saying so.\n\n**Panics**\n\nWhile another export of this transformer runs (Media3's IllegalStateException).
+doc	transformer	Transformer	start	Exports `composition` to an MP4 file at `path` on a thread of its own (fragmented MP4, written as it goes, where the muxer factory is `InAppFragmentedMp4Muxer`'s); the listeners hear of its end on the UI thread. Where the platform can't export yet, they hear of an error saying so.\n\n**Panics**\n\nWhile another export of this transformer runs (Media3's IllegalStateException).
 doc	transformer	Transformer	start_item	Exports one item to `path`.
+doc	transformer	Transformer	start_to_file_and_stream	`startToStream`, the same pieces written into a file at `path` too (the file a fragmented MP4 that plays as it grows). KompozR's.\n\n**Panics**\n\nWhile another export of this transformer runs.
+doc	transformer	Transformer	start_to_stream	Exports `composition` as fragmented MP4 to `outputStream`, piece by piece as it is made: the initialization segment, then each fragment, each in one `writeAll` followed by a `flush` (on the export's thread), so that a server sends each at once. The fragments' duration is the muxer factory's (`InAppFragmentedMp4Muxer.Factory`'s; another factory, or none: its default, 2 s). The stream refusing a piece (a client gone) ends the export with `ERROR_CODE_MUXING_FAILED`; `cancel` stops it. KompozR's (Media3's Transformer writes to a path; its `FragmentedMp4Muxer` writes to an `OutputStream`).\n\n**Panics**\n\nWhile another export of this transformer runs.
 doc	composition	ClippingConfiguration	start_us	The start in µs.
 doc	transformer	Transformer	supported_output_mime_types	The formats this device can export to, Media3's MIME types (`video/avc`, `video/hevc`, `audio/mp4a-latm`, `audio/opus`), video ones first; empty where the platform can't export (`setVideoMimeType` and `setAudioMimeType` take one of them; another falls back to the other format of its kind, said by `onFallbackApplied`). KompozR's, as `isSupported`.
 doc	composition	Composition	transmux_audio	Media3's `transmuxAudio` / `transmuxVideo`: not read (KompozR encodes again; copying the stream comes later).
@@ -97,6 +107,11 @@ type	composition	HdrMode	Media3's `Composition.HdrMode`: what HDR video becomes.
 type	composition	MediaItem	Media3's `MediaItem` as the transformer takes it: a URI (a file path, `file:`, `content://`, an `asset:///`, an http(s) URL: whatever the platform's player opens) and the part of it exported.
 type	composition	MediaItemBuilder	Media3's `MediaItem.Builder`.
 type	gpu	GpuFrames	What draws an export's pictures.
+type	muxer	InAppFragmentedMp4Muxer	Media3's `InAppFragmentedMp4Muxer`: fragmented MP4 (ISO 14496-12's movie fragments, as CMAF and HLS's fMP4 hold them), written as the export goes: the initialization segment (`ftyp`, `moov`), then fragments (`moof`, `mdat`) of at least the fragment duration, each starting at a key frame (the video encoded with a key frame each fragment duration). A player reads the file or stream as it grows; it has no index of its fragments (a player seeks in it once it has it all, or the app starts another export from where it is asked: `ClippingConfiguration`'s start, which starts from the key frame before it).
+type	muxer	InAppFragmentedMp4MuxerFactory	Media3's `InAppFragmentedMp4Muxer.Factory`.
+type	muxer	InAppMp4Muxer	Media3's `InAppMp4Muxer`: an MP4 file, its index written as the export ends (the default; the platform's muxer writes it: Android's MediaMuxer, GStreamer's mp4mux, Media Foundation's MP4 sink, AVAssetWriter).
+type	muxer	InAppMp4MuxerFactory	Media3's `InAppMp4Muxer.Factory`.
+type	muxer	MuxerFactory	Media3's `Muxer.Factory`: what an export is written by, given to `setMuxerFactory` (`InAppMp4Muxer.Factory`, `InAppFragmentedMp4Muxer.Factory`; KompozR's muxers are the platform's: an app doesn't make one).
 type	pipeline	FrameRenderer	What draws a decoded frame into the encoder's picture (the GPU's, or a test's).
 type	pipeline	Job	What an export runs with.
 type	pipeline	RendererFactory	Makes the renderer for an export of `width` × `height`, HDR in a transfer where given.

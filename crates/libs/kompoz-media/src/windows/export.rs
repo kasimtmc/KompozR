@@ -27,14 +27,14 @@ use super::sound_decoder::SoundRegistration;
 use super::video_tap::{self, VideoFacts};
 use ::windows::Win32::Media::MediaFoundation::*;
 use ::windows::Win32::System::Com::CoTaskMemFree;
-use ::windows_core::{GUID, HSTRING, Interface, PWSTR};
+use ::windows_core::{GUID, HSTRING, Interface, PWSTR, Ref, implement};
 use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::export::{
-    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, PcmFormat, SinkResult, SinkSettings, VideoDecoder,
-    VideoEncoding, VideoTrackInfo, YuvLayout,
+    AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, PcmFormat, SinkOutput, SinkResult,
+    SinkSettings, VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout,
 };
 use kompoz_video::{ColorTransfer, GpuVideoFrame};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 /// Media Foundation's side of exports, set as the platform starts.
 pub struct WindowsExport;
@@ -418,7 +418,14 @@ impl ExportPlatform for WindowsExport {
             Ok(sink) => Ok(Box::new(sink)),
             Err(e) => {
                 media_log(|| format!("export: with hardware encoders: {e}; trying without"));
-                let _ = std::fs::remove_file(&settings.path);
+                match &settings.output {
+                    SinkOutput::Mp4(path) => {
+                        let _ = std::fs::remove_file(path);
+                    }
+                    // (what was written can't be taken back from the app's stream: no second try then)
+                    SinkOutput::FragmentedMp4 { output, .. } if !output.is_empty() => return Err(e),
+                    SinkOutput::FragmentedMp4 { .. } => {}
+                }
                 Ok(Box::new(Sink::new(settings, false)?))
             }
         }
@@ -584,8 +591,115 @@ impl Resample {
     }
 }
 
+/// (stage 20) The byte stream Media Foundation's fragmented MP4 sink writes into: the export's fragment output (the
+/// file and/or the app's stream, each whole piece handed on as it is written). Written in place where the sink goes
+/// back (bytes the stream already has are not sent again); not read.
+#[implement(IMFByteStream)]
+struct FragmentStream {
+    output: FragmentOutput,
+    /// The position, and the bytes the last write wrote (for its `EndWrite`).
+    at: Mutex<(u64, u32)>,
+}
+
+impl FragmentStream {
+    fn lock(&self) -> std::sync::MutexGuard<'_, (u64, u32)> {
+        self.at.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// An error of the fragment output, as Media Foundation hears it.
+fn stream_error(why: String) -> ::windows_core::Error {
+    media_log(|| format!("export: the fragment output: {why}"));
+    ::windows_core::Error::new(::windows::Win32::Foundation::E_FAIL, why)
+}
+
+impl IMFByteStream_Impl for FragmentStream_Impl {
+    fn GetCapabilities(&self) -> ::windows_core::Result<u32> {
+        Ok(MFBYTESTREAM_IS_WRITABLE | MFBYTESTREAM_IS_SEEKABLE)
+    }
+    fn GetLength(&self) -> ::windows_core::Result<u64> {
+        Ok(self.output.len())
+    }
+    fn SetLength(&self, _length: u64) -> ::windows_core::Result<()> {
+        Ok(())
+    }
+    fn GetCurrentPosition(&self) -> ::windows_core::Result<u64> {
+        Ok(self.lock().0)
+    }
+    fn SetCurrentPosition(&self, position: u64) -> ::windows_core::Result<()> {
+        self.lock().0 = position;
+        Ok(())
+    }
+    fn IsEndOfStream(&self) -> ::windows_core::Result<::windows_core::BOOL> {
+        Ok((self.lock().0 >= self.output.len()).into())
+    }
+    fn Read(&self, _pb: *mut u8, _cb: u32, _read: *mut u32) -> ::windows_core::Result<()> {
+        Err(::windows::Win32::Foundation::E_NOTIMPL.into())
+    }
+    fn BeginRead(
+        &self,
+        _pb: *mut u8,
+        _cb: u32,
+        _callback: Ref<IMFAsyncCallback>,
+        _state: Ref<::windows_core::IUnknown>,
+    ) -> ::windows_core::Result<()> {
+        Err(::windows::Win32::Foundation::E_NOTIMPL.into())
+    }
+    fn EndRead(&self, _result: Ref<IMFAsyncResult>) -> ::windows_core::Result<u32> {
+        Err(::windows::Win32::Foundation::E_NOTIMPL.into())
+    }
+    fn Write(&self, pb: *const u8, cb: u32) -> ::windows_core::Result<u32> {
+        if cb == 0 {
+            return Ok(0);
+        }
+        // SAFETY: Media Foundation's buffer of `cb` bytes, read during the call.
+        let bytes = unsafe { std::slice::from_raw_parts(pb, cb as usize) };
+        let mut at = self.lock();
+        self.output.write_at(at.0, bytes).map_err(stream_error)?;
+        at.0 += u64::from(cb);
+        at.1 = cb;
+        Ok(cb)
+    }
+    fn BeginWrite(
+        &self,
+        pb: *const u8,
+        cb: u32,
+        callback: Ref<IMFAsyncCallback>,
+        state: Ref<::windows_core::IUnknown>,
+    ) -> ::windows_core::Result<()> {
+        // (written now; the callback told at once, its result the write's)
+        let written = self.Write(pb, cb);
+        // SAFETY: an async result of our own for the caller's callback, invoked once.
+        unsafe {
+            let result = MFCreateAsyncResult(None, callback.as_ref(), state.as_ref())?;
+            result.SetStatus(written.as_ref().map_or_else(|e| e.code(), |_| ::windows_core::HRESULT(0)))?;
+            MFInvokeCallback(&result)
+        }
+    }
+    fn EndWrite(&self, result: Ref<IMFAsyncResult>) -> ::windows_core::Result<u32> {
+        // SAFETY: the result handed to the callback by BeginWrite.
+        unsafe { result.ok()?.GetStatus()? };
+        Ok(self.lock().1)
+    }
+    fn Seek(&self, origin: MFBYTESTREAM_SEEK_ORIGIN, offset: i64, _flags: u32) -> ::windows_core::Result<u64> {
+        let mut at = self.lock();
+        let base = if origin == msoCurrent { at.0 as i64 } else { 0 };
+        at.0 = (base + offset).max(0) as u64;
+        Ok(at.0)
+    }
+    fn Flush(&self) -> ::windows_core::Result<()> {
+        Ok(())
+    }
+    fn Close(&self) -> ::windows_core::Result<()> {
+        Ok(())
+    }
+}
+
 struct Sink {
-    path: String,
+    /// The MP4 file the sink writer writes (none: fragments, into the export's fragment output).
+    path: Option<String>,
+    /// (stage 20) The fragment output the fragmented MP4 sink writes into.
+    fragments: Option<FragmentOutput>,
     writer: IMFSinkWriter,
     video: Option<(u32, VideoEncoding)>,
     audio: Option<(u32, AudioEncoding)>,
@@ -610,13 +724,47 @@ impl Sink {
             let mut attributes = None;
             MFCreateAttributes(&mut attributes, 3).map_err(fail("no attributes"))?;
             let attributes = attributes.ok_or("no attributes")?;
-            attributes.SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_MPEG4).map_err(fail("MP4"))?;
             attributes
                 .SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, hardware as u32)
                 .map_err(fail("attributes"))?;
-            let path = std::path::absolute(&settings.path).unwrap_or_else(|_| settings.path.clone().into());
-            let writer = MFCreateSinkWriterFromURL(&HSTRING::from(path.as_os_str()), None, &attributes)
-                .map_err(fail(format!("{} can't be written", settings.path)))?;
+            // An MP4 file at its path, or (stage 20) Media Foundation's fragmented MP4 sink into a byte stream of the
+            // fragment output's (a fragment from each key frame: one each fragment duration).
+            let writer = match &settings.output {
+                SinkOutput::Mp4(path) => {
+                    attributes
+                        .SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_MPEG4)
+                        .map_err(fail("MP4"))?;
+                    let absolute = std::path::absolute(path).unwrap_or_else(|_| path.clone().into());
+                    MFCreateSinkWriterFromURL(&HSTRING::from(absolute.as_os_str()), None, &attributes)
+                        .map_err(fail(format!("{path} can't be written")))?
+                }
+                SinkOutput::FragmentedMp4 { output, .. } => {
+                    attributes
+                        .SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_FMPEG4)
+                        .map_err(fail("fragmented MP4"))?;
+                    // (a fragment each coded sequence: each key frame)
+                    let _ = attributes.SetUINT32(&MF_MPEG4SINK_MAX_CODED_SEQUENCES_PER_FRAGMENT, 1);
+                    let stream: IMFByteStream =
+                        FragmentStream { output: output.clone(), at: Mutex::new((0, 0)) }.into();
+                    MFCreateSinkWriterFromURL(None, &stream, &attributes)
+                        .map_err(fail("no fragmented MP4 sink writer"))?
+                }
+            };
+            // (the video's key frames: a fragment's duration apart where fragments start at them)
+            let encoding = match settings.output.key_frame_interval_us() {
+                Some(interval_us) => {
+                    let mut parameters = None;
+                    MFCreateAttributes(&mut parameters, 1).map_err(fail("no attributes"))?;
+                    let parameters = parameters.ok_or("no attributes")?;
+                    let frames = settings
+                        .video
+                        .as_ref()
+                        .map_or(30.0, |v| v.frame_rate.clamp(1.0, 240.0) as f64 * interval_us as f64 / 1e6);
+                    let _ = parameters.SetUINT32(&CODECAPI_AVEncMPVGOPSize, (frames.round() as u32).max(1));
+                    Some(parameters)
+                }
+                None => None,
+            };
             let mut video = None;
             let mut layout = None;
             if let Some(v) = &settings.video {
@@ -680,7 +828,7 @@ impl Sink {
                 let _ = input.SetUINT32(&MF_MT_ALL_SAMPLES_INDEPENDENT, 1);
                 let _ = input.SetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE, MFNominalRange_16_235.0 as u32);
                 writer
-                    .SetInputMediaType(stream, &input, None)
+                    .SetInputMediaType(stream, &input, encoding.as_ref())
                     .map_err(fail(format!("the {} encoder refused its pictures' format", v.mime)))?;
                 video = Some((stream, v.clone()));
                 layout = Some(picture);
@@ -743,11 +891,18 @@ impl Sink {
             media_log(|| {
                 format!(
                     "export: {}: encoders {video_encoder:?}, {audio_encoder:?} (hardware allowed: {hardware})",
-                    settings.path
+                    settings.output.describe()
                 )
             });
             Ok(Sink {
-                path: settings.path.clone(),
+                path: match &settings.output {
+                    SinkOutput::Mp4(path) => Some(path.clone()),
+                    _ => None,
+                },
+                fragments: match &settings.output {
+                    SinkOutput::FragmentedMp4 { output, .. } => Some(output.clone()),
+                    SinkOutput::Mp4(_) => None,
+                },
                 writer,
                 video,
                 audio,
@@ -824,8 +979,14 @@ impl MediaSink for Sink {
     fn finish(self: Box<Self>) -> Result<SinkResult, String> {
         // SAFETY: the sink writer's end: its encoders drained, the file finished.
         unsafe { self.writer.Finalize() }.map_err(|e| format!("the sink writer couldn't finish the file ({e})"))?;
+        // (fragments: the rest handed on, the bytes written counted)
+        let file_size = match (&self.path, &self.fragments) {
+            (_, Some(output)) => output.finish()? as i64,
+            (Some(path), None) => std::fs::metadata(path).map_or(0, |m| m.len() as i64),
+            (None, None) => 0,
+        };
         Ok(SinkResult {
-            file_size: std::fs::metadata(&self.path).map_or(0, |m| m.len() as i64),
+            file_size,
             video_encoder_name: self.video.as_ref().and(self.video_encoder.clone()),
             audio_encoder_name: self.audio.as_ref().and(self.audio_encoder.clone()),
             video_frames: self.video_frames,
@@ -834,9 +995,12 @@ impl MediaSink for Sink {
     }
 
     fn abandon(self: Box<Self>) {
+        // (fragments: the transformer abandons their output)
         let path = self.path.clone();
         drop(self);
-        let _ = std::fs::remove_file(path);
+        if let Some(path) = path {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 

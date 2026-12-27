@@ -46,6 +46,52 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - `cargo xtask android audio-check` finds the test's program in either of cargo's build folder layouts (`deps`, or
   the new layout's `build/<package>/<hash>/out`, what CI's cargo makes), honouring `CARGO_BUILD_BUILD_DIR`.
 
+### An export streamed as fragmented MP4 while it is made, started fast from a position (stage 20)
+
+- Konrul's request: a desktop video shrunk live to 720p H.264 and AAC and sent over HTTP to a phone, from where the
+  phone asks. The media transformer writes fragmented MP4 (ISO 14496-12's movie fragments, as CMAF and HLS's fMP4
+  hold them) as Media3 does, with its names: `Transformer::Builder().set_muxer_factory(…)` (Kotlin
+  `setMuxerFactory`) takes `InAppFragmentedMp4Muxer::Factory(fragment_duration_ms)` (Kotlin
+  `InAppFragmentedMp4Muxer.Factory(fragmentDurationMs)`, 2 s by default as Media3's
+  `DEFAULT_FRAGMENT_DURATION_MS`) or `InAppMp4Muxer::Factory()` (the default, an MP4 file). The output is the
+  initialization segment (`ftyp`, `moov` with `mvex`), then fragments (`moof`, `mdat`), each starting at a key frame:
+  the video is encoded with a key frame each fragment duration.
+- KompozR's own: `Transformer::start_to_stream(composition, stream)` writes it to an `impl Write + Send` of the app's
+  (a socket, an HTTP response's body, a channel's sender), `start_to_file_and_stream` to a file and the stream at
+  once. Each piece — the initialization segment, then each fragment — is written whole in one `write_all` and
+  flushed on the export's thread as soon as it is made, so a server sends it at once and a player starts while the
+  export runs. A stream that refuses a piece (the client gone) ends the export with `ERROR_CODE_MUXING_FAILED` and
+  its error; `cancel()` stops it as before.
+- Each platform's writer: on Android and Linux KompozR's own fragmented MP4 muxer (kompoz-media-engine's
+  `FragmentedMp4Muxer`, as Media3's `InAppFragmentedMp4Muxer` is Media3's own: MediaMuxer and GStreamer's `mp4mux`
+  write no fragments an app can have as they are made) over the encoders' samples — MediaCodec's (the sound
+  encoder's priming in the track's edit list, on every Android version), GStreamer's taken from app sinks after
+  their parsers; on Windows Media Foundation's fragmented MP4 sink (`MFTranscodeContainerType_FMPEG4`) writing into
+  a byte stream of the export's, a fragment from each key frame (`CODECAPI_AVEncMPVGOPSize`); on macOS 11 and later
+  AVAssetWriter's segment output (`initWithContentType:`, Apple's HLS profile, `preferredOutputSegmentInterval`)
+  handing each segment to a delegate (before macOS 11 a fragmented export fails saying so). The web has no export
+  yet: the reference says what it could do (WebCodecs' encoders into KompozR's muxer).
+- kompoz-media-engine: `fragmented_mp4::FragmentedMp4Muxer` (fragments cut at video key frames, the samples'
+  decode times from their presentation order with composition offsets, sound alone cut by duration) and
+  `FragmentOutput` (a file and/or a stream, each whole piece handed on, a stream's failure kept); the MP4 writer's
+  tracks take Opus (`dOps`), their turn (the `tkhd` matrix), their colours (`colr` nclx) and an edit list;
+  `hevc_config`, `opus_config`, `video_codec_of_parameter_sets` and `length_prefixed` make sample entries and samples
+  of encoders' output. The export contract's `SinkSettings` says where its output goes (`output: SinkOutput`: an
+  MP4 file's path, or fragmented MP4 to a `FragmentOutput` in fragments of a duration) instead of a path.
+- A clip's start (`ClippingConfiguration::set_start_position_ms`) seeks to the key frame before it on every platform
+  (GStreamer's key-unit seek snapping before, MediaExtractor's previous sync sample, Media Foundation's source reader,
+  AVAssetReader's time range): only the pictures from that key frame on are decoded, then those before the start
+  dropped before they are drawn. Now tested: on Linux a clip 8.5 s into a 10 s video decodes about 60 pictures for its
+  45, not 300; the fake platform's decoder is sought once and decodes from the key frame before the start.
+- Tests: the box structure (key frames' fragments with their sound, pictures out of order decoded in order and shown
+  at their times, sound alone, whole pieces however the bytes come, an encoder's parameter sets as `avcC`); the
+  transformer over a fake platform (the factory and the stream make the export fragmented, file and stream the same
+  bytes, the stream's failure the output's error and the file deleted); Linux end to end (the clip streamed while
+  it is exported, its fragments handed on before its last picture is written, the file the stream's bytes, read back
+  by GStreamer; Opus and a turned picture in fragments); Windows' and macOS' fragmented export in CI's platform
+  export test; the showcase's transformer check takes `from=`, `fragments=` and `stream=` for a phone.
+- Docs: the guide's "Editing and exporting video" (English and Turkish), a fragmented MP4 reference page, the limits.
+
 ### The first combined CI run's display, packaging and web failures (stage 20)
 
 - A floating undecorated window with a shadow of KompozR's opened at a position (`WindowPosition::Absolute`) is placed

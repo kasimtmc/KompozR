@@ -4,6 +4,7 @@
 //! 320 × 240 H.264 at 30 fps, AAC at 48 kHz) trimmed to 0.5–2.5 s and exported to H.264 and AAC in MP4, then to HEVC
 //! where the platform encodes it (H.264 where it doesn't: the transformer's fallback); each output checked by its
 //! boxes — its length, its picture count, its codecs, its sound — and decoded again by the platform.
+//! (Stage 20) The same clip exported as fragmented MP4 to a file and a stream at once, piece by piece.
 //!
 //! The pictures go through the GPU's renderer where a device can be made, else a plain conversion on the CPU (the
 //! platform's side is what is tested). Skipped, saying why, where the platform has no H.264 or AAC encoder (a Windows
@@ -25,7 +26,7 @@ use kompoz_media_engine::export::{ExportPlatform, YuvLayout};
 use kompoz_media_transformer::pipeline::{FrameRenderer, RendererFactory};
 use kompoz_media_transformer::{
     AUDIO_AAC, AUDIO_OPUS, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult,
-    Listener, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
+    InAppFragmentedMp4Muxer, Listener, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -360,4 +361,105 @@ fn the_probe_reports_what_the_platform_encodes() {
     assert_eq!(hdr, platform.can_encode(VIDEO_H265, true), "is_hdr_output_supported");
     #[cfg(target_os = "macos")]
     assert!(supported && types.iter().any(|t| t == VIDEO_H265), "every Mac encodes H.264, HEVC and AAC: {types:?}");
+}
+
+/// A stream of the test's: each piece as it came.
+#[derive(Clone, Default)]
+struct Pieces(Arc<std::sync::Mutex<Vec<Vec<u8>>>>);
+
+impl std::io::Write for Pieces {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().push(buf.to_vec());
+        Ok(buf.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+/// (stage 20) Fragmented MP4 written as it is made (`InAppFragmentedMp4Muxer`): the clip trimmed to 0.5–2.5 s, in
+/// fragments of half a second, to a file and a stream at once — Media Foundation's fragmented MP4 sink on Windows,
+/// AVAssetWriter's segments on macOS (11 and later). The stream gets whole pieces, the initialization segment first
+/// (`ftyp`, `moov`), then fragments (`moof`, `mdat`); the file is as long, and decoded again by the platform: its
+/// pictures and its sound.
+#[test]
+fn exports_fragmented_mp4_to_a_file_and_a_stream_piece_by_piece() {
+    let Some((platform, encoders)) = platform() else {
+        eprintln!("skipped: the platform exports with its own encoders on Windows and macOS (this test's)");
+        return;
+    };
+    if !platform.can_encode(VIDEO_H264, false) || !platform.can_encode(AUDIO_AAC, false) {
+        assert!(
+            std::env::var_os("KOMPOZ_EXPORT_REQUIRED").is_none(),
+            "no H.264 or AAC encoder here ({encoders}) and KOMPOZ_EXPORT_REQUIRED is set"
+        );
+        eprintln!("skipped: no H.264 or AAC encoder here ({encoders})");
+        return;
+    }
+    let input = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/media/clip.mp4");
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("platform-export");
+    std::fs::create_dir_all(&dir).unwrap();
+    let output = dir.join("clip-fragmented.mp4");
+    let _ = std::fs::remove_file(&output);
+    let item = EditedMediaItem::Builder(
+        MediaItem::Builder()
+            .set_uri(input.display().to_string())
+            .set_clipping_configuration(
+                ClippingConfiguration::Builder().set_start_position_ms(500).set_end_position_ms(2500).build(),
+            )
+            .build(),
+    )
+    .build();
+    let heard = Rc::new(RefCell::new(Heard::default()));
+    let stream = Pieces::default();
+    let pieces = stream.0.clone();
+    let transformer = Transformer::Builder()
+        .set_export_platform(platform.clone())
+        .set_frame_renderer(renderer())
+        .set_video_mime_type(VIDEO_H264)
+        .set_audio_mime_type(AUDIO_AAC)
+        .set_muxer_factory(InAppFragmentedMp4Muxer::Factory(500))
+        .add_listener(Rc::new(Recording(heard.clone())))
+        .build();
+    transformer.start_to_file_and_stream(Composition::of_item(item), output.display().to_string(), stream);
+    transformer.wait_for_completion();
+    let heard = heard.borrow();
+    if let Some(e) = &heard.error {
+        panic!("the fragmented export failed: {} ({})", e.message, e.get_error_code_name());
+    }
+    let result = heard.completed.as_ref().expect("the export told no end");
+    eprintln!("fragmented: {result:?}");
+    assert!((result.duration_ms - 2000).abs() <= 50, "{} ms", result.duration_ms);
+
+    // The stream's pieces: whole boxes, the initialization segment, then fragments.
+    let pieces = pieces.lock().unwrap();
+    let kinds: Vec<Vec<[u8; 4]>> = pieces.iter().map(|p| boxes(p).iter().map(|b| b.0).collect()).collect();
+    eprintln!("fragmented: {} pieces: {kinds:?}", pieces.len());
+    assert!(kinds[0].contains(b"ftyp") && kinds[0].contains(b"moov"), "{:?}", kinds[0]);
+    let fragments = kinds.iter().filter(|k| k.contains(b"moof")).count();
+    assert!(fragments >= 3, "{fragments} fragments in 2 s of half a second each");
+    assert!(kinds.iter().all(|k| !k.is_empty()), "a piece that isn't whole boxes: {kinds:?}");
+    let streamed: usize = pieces.iter().map(Vec::len).sum();
+    let file = std::fs::read(&output).expect("no output file");
+    assert_eq!(file.len(), streamed, "the file and the stream differ in length");
+    assert_eq!(result.file_size_bytes, file.len() as i64);
+    let moov = child(&file, b"moov").expect("no moov");
+    assert!(child(moov, b"mvex").is_some(), "the movie isn't extended by fragments");
+
+    // Decoded again by the platform.
+    let uri = output.display().to_string();
+    let mut decoder = platform.open_video(&uri, false).expect("the output can't be opened").expect("no video track");
+    let mut pictures = 0;
+    while decoder.next_frame().expect("the output's pictures can't be decoded").is_some() {
+        pictures += 1;
+    }
+    assert!((pictures as i64 - 60).abs() <= 2, "{pictures} pictures decoded");
+    let mut sound = platform.open_audio(&uri).expect("the output's sound can't be opened").expect("no sound track");
+    let format = sound.format();
+    let mut frames = 0usize;
+    while let Some((_, samples)) = sound.next_samples().expect("the output's sound can't be decoded") {
+        frames += samples.len() / format.channels.max(1);
+    }
+    let heard_s = frames as f64 / format.sample_rate as f64;
+    assert!((heard_s - 2.0).abs() < 0.15, "{heard_s} s of sound decoded ({format:?})");
 }

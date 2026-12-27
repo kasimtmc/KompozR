@@ -49,6 +49,7 @@ param	full_range	fullRange	Option<bool>	none		0
 item	Cues	Cues	Variant	engine	SessionEvent		None	SessionEvent	REACHABLE
 param	0	0	Vec<String>	none		0
 item	DEBUG	DEBUG	Variant	util	MediaPlayerLoggingLevel		None	MediaPlayerLoggingLevel	
+item	DEFAULT_FRAGMENT_DURATION_US	DEFAULT_FRAGMENT_DURATION_US	Constant	fragmented_mp4	FragmentedMp4Muxer		None	i64	REACHABLE
 item	DOWNLOADING	DOWNLOADING	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
 item	DTS_EXPRESS	DTS_EXPRESS	Value	sound			None	&str	REACHABLE
 item	DirectComposition	DirectComposition	Variant	engine	NativeVideoSurface		None	NativeVideoSurface	REACHABLE
@@ -92,6 +93,12 @@ param	0	0	PathBuf	none		0
 item	FileDownloads	new	Function	offline	FileDownloads		None	FileDownloads	REACHABLE
 param	root	root	PathBuf	none		0
 item	Flac	Flac	Variant	software_video::demux	Container		None	Container	REACHABLE
+item	FragmentedMp4	FragmentedMp4	Variant	export	SinkOutput		None	SinkOutput	REACHABLE
+param	output	output	FragmentOutput	none		0
+param	fragment_duration_us	fragmentDurationUs	i64	none		0
+item	FragmentedMp4Muxer	new	Function	fragmented_mp4	FragmentedMp4Muxer		None	FragmentedMp4Muxer	REACHABLE
+param	output	output	FragmentOutput	none		0
+param	fragment_duration_us	fragmentDurationUs	i64	none		0
 item	Frame	Frame	Variant	engine	OutputChange		None	OutputChange	REACHABLE
 param	0	0	VideoFrame	none		0
 item	Frame	Frame	Variant	software_video::presenter	SourceNext		None	SourceNext	
@@ -166,6 +173,8 @@ param	playable	playable	bool	rust	true	0
 param	sample_mime_type	sampleMimeType	Option<String>	rust	None	0
 item	MixWithOthers	MixWithOthers	Variant	types	InterruptionMode		None	InterruptionMode	
 item	Mp3	Mp3	Variant	mp4	Codec		None	Codec	REACHABLE
+item	Mp4	Mp4	Variant	export	SinkOutput		None	SinkOutput	REACHABLE
+param	0	0	String	none		0
 item	Mp4	Mp4	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Mp4	Mp4	Variant	sound	SoundContainer		None	SoundContainer	REACHABLE
 item	Mp4	Mp4	Variant	streaming	Container		None	Container	REACHABLE
@@ -185,6 +194,8 @@ item	OFF	OFF	Variant	types	RepeatMode		None	RepeatMode
 item	ON	ON	Variant	types	ExtensionRendererMode		None	ExtensionRendererMode	
 item	ONE	ONE	Variant	types	RepeatMode		None	RepeatMode	
 item	Ogg	Ogg	Variant	software_video::demux	Container		None	Container	REACHABLE
+item	Opus	Opus	Variant	mp4	Codec		None	Codec	REACHABLE
+param	config	config	Vec<u8>	none		0
 item	PAUSE	PAUSE	Variant	types	InitialPlayerState		None	InitialPlayerState	
 item	PAUSED	PAUSED	Variant	downloads	DownloadState		None	DownloadState	REACHABLE
 item	PLAY	PLAY	Variant	types	InitialPlayerState		None	InitialPlayerState	
@@ -357,11 +368,15 @@ param	object_type	objectType	u8	none		0
 param	frequency_index	frequencyIndex	u8	none		0
 param	channels	channels	u8	none		0
 item	abandon	abandon	Method	export		MediaSink	Value	()	REACHABLE
+item	abandon	abandon	Method	export	SinkOutput		Ref	()	REACHABLE
+item	abandon	abandon	Method	fragmented_mp4	FragmentOutput		Ref	()	REACHABLE
 item	ac3	ac3	Function	probe::codec			None	AudioShape	
 param	record	record	&[u8]	none		0
 item	add	add	Method	probe::sources	Fetched		RefMut	()	
 param	at	at	u64	none		0
 param	part	part	Vec<u8>	none		0
+item	addTrack	add_track	Method	fragmented_mp4	FragmentedMp4Muxer		RefMut	Result<usize, String>	REACHABLE
+param	config	config	TrackConfig	none		0
 item	adtsConfig	adts_config	Function	sound::frames			None	Option<Vec<u8>>	
 param	b	b	&[u8]	none		0
 item	advance	advance	Method	sound	SoundReader		RefMut	()	REACHABLE
@@ -392,6 +407,11 @@ field	attributes	attributes	streaming	StreamTrack	BTreeMap<String, String>
 item	audio	audio	Function	clocked	ClockedMedia		None	ClockedMedia	REACHABLE
 param	duration_ms	durationMs	i64	none		0
 field	audio	audio	export	SinkSettings	Option<AudioEncoding>
+item	audio	audio	Function	mp4	TrackConfig		None	TrackConfig	REACHABLE
+param	id	id	u32	none		0
+param	codec	codec	Codec	none		0
+param	sample_rate	sampleRate	u32	none		0
+param	channels	channels	u16	none		0
 field	audioChannels	audio_channels	engine	MediaInfo	Option<i32>
 item	audioEffectsCalls	audio_effects_calls	Method	test_engine	TestSession		Ref	Vec<(f32, Vec<EqualizerBand>)>	REACHABLE
 field	audioEncoderName	audio_encoder_name	export	SinkResult	Option<String>
@@ -503,6 +523,7 @@ field	color	color	export	VideoTrackInfo	VideoColor
 item	color	color	Property	probe	ProbedVideo		Ref	VideoColor	REACHABLE
 item	colorTransform	color_transform	Method	engine	VideoOutput		Ref	kompoz_video::ColorTransform	REACHABLE
 item	colorTransform	color_transform	Method	state	MediaPlaybackState		Ref	kompoz_video::ColorTransform	
+field	colour	colour	mp4	TrackConfig	Option<Nclx>
 item	commands	commands	Method	test_engine	TestSession		Ref	Vec<String>	REACHABLE
 item	compatibilityId	compatibility_id	Method	probe	DynamicRangeDolbyVision		Ref	i32	REACHABLE
 field	compositionOffset	composition_offset	mp4	Sample	i32
@@ -533,6 +554,9 @@ param	frame_rate	frameRate	Option<f32>	rust	self.frame_rate()	0
 param	mime_type	mimeType	Option<String>	rust	self.mime_type()	0
 param	audio_channels	audioChannels	Option<i32>	rust	self.audio_channels()	0
 param	audio_sample_rate	audioSampleRate	Option<i32>	rust	self.audio_sample_rate()	0
+item	create	create	Function	fragmented_mp4	FragmentOutput		None	Result<FragmentOutput, String>	REACHABLE
+param	path	path	Option<&str>	none		0
+param	stream	stream	Option<Box<dyn Write + Send>>	none		0
 item	createMediaPlaybackState	create_media_playback_state	Function	state			None	MediaPlaybackState	NAMED
 param	audio_mode	audioMode	AudioMode	rust	AudioMode::default()	0
 param	cache_config	cacheConfig	CacheConfig	rust	CacheConfig::default()	0
@@ -612,6 +636,7 @@ field	default	default	streaming	StreamTrack	bool
 item	defaultAndroidEngine	default_android_engine	Function	types			None	AndroidEngine	
 item	defaultDownloadsDir	default_downloads_dir	Function	offline			None	Option<PathBuf>	REACHABLE
 param	app_id	appId	&str	none		0
+item	describe	describe	Method	export	SinkOutput		Ref	String	REACHABLE
 item	detectedLogCurve	detected_log_curve	Method	state	MediaPlaybackState		Ref	Option<kompoz_video::LogCurve>	
 item	directoryOf	directory_of	Method	offline	FileDownloads		Ref	PathBuf	REACHABLE
 param	uri	uri	&str	none		0
@@ -672,6 +697,7 @@ item	e	e	Method	util	TaggedLogger		Ref	()
 param	message	message	impl FnOnce() -> String	none		0	FnOnce	0	String		0	0
 item	eac3	eac3	Function	probe::codec			None	AudioShape	
 param	record	record	&[u8]	none		0
+field	editMediaTime	edit_media_time	mp4	TrackConfig	Option<u64>
 item	element	element	Method	probe::input	Input		RefMut	Option<Element>	
 param	at	at	u64	none		0
 param	end	end	u64	none		0
@@ -705,6 +731,7 @@ field	extended	extended	sound::frames	Header	bool
 item	extensionOf	extension_of	Function	streaming			None	String	REACHABLE
 param	url	url	&str	none		0
 field	extensionRendererMode	extension_renderer_mode	engine	EngineConfig	crate::types::ExtensionRendererMode
+item	failure	failure	Method	fragmented_mp4	FragmentOutput		Ref	Option<String>	REACHABLE
 item	feed	feed	Method	audio	SilenceSkipper		Ref	()	REACHABLE
 param	start_us	startUs	i64	none		0
 param	rate	rate	u32	none		0
@@ -762,6 +789,8 @@ item	finish	finish	Method	audio	EffectsProcessor		Ref	()	REACHABLE
 param	sum	sum	f64	none		0
 param	count	count	usize	none		0
 item	finish	finish	Method	export		MediaSink	Value	Result<SinkResult, String>	REACHABLE
+item	finish	finish	Method	fragmented_mp4	FragmentOutput		Ref	Result<u64, String>	REACHABLE
+item	finish	finish	Method	fragmented_mp4	FragmentedMp4Muxer		Value	Result<u64, String>	REACHABLE
 item	finish	finish	Method	software_video::sound::output	SoundFeed		Ref	()	REACHABLE
 item	finishSegment	finish_segment	Method	streaming		StreamingFormat	Ref	Result<Vec<u8>, String>	REACHABLE
 param	track	track	&StreamTrack	none		0
@@ -795,6 +824,7 @@ field	frameRate	frame_rate	probe::codec	VideoConfig	Option<f32>
 field	frameRate	frame_rate	software_video::demux	VideoStream	Option<f32>
 field	frameRate	frame_rate	streaming	StreamTrack	Option<f32>
 item	frequencyHz	frequency_hz	Property	types	EqualizerBand		Ref	f32	
+field	fullRange	full_range	mp4	Nclx	bool
 field	fullRange	full_range	probe::codec	Codes	Option<bool>
 item	gainDb	gain_db	Property	types	EqualizerBand		Ref	f32	
 item	generation	generation	Method	engine	VideoOutput		Ref	u64	REACHABLE
@@ -858,6 +888,10 @@ item	height	height	Property	types	MediaTrack		Ref	i32
 item	hevc	hevc	Function	probe::codec			None	VideoConfig	
 param	entry	entry	&str	none		0
 param	record	record	&[u8]	none		0
+item	hevcConfig	hevc_config	Function	mp4			None	Option<Vec<u8>>	REACHABLE
+param	vps	vps	&[&[u8]]	none		0
+param	sps	sps	&[&[u8]]	none		0
+param	pps	pps	&[&[u8]]	none		0
 item	hints	hints	Method	software_video::decoder	SoftwareVideoDecoder		Ref	&StreamHints	
 field	hints	hints	software_video::demux	VideoStream	StreamHints
 item	i	i	Method	util	TaggedLogger		Ref	()	
@@ -897,6 +931,7 @@ item	isAllNull	is_all_null	Method	metadata	VideoMetadata		Ref	bool	NAMED
 item	isDefault	is_default	Property	probe	ProbedAudioTrack		Ref	bool	REACHABLE
 item	isDefault	is_default	Property	probe	ProbedSubtitleTrack		Ref	bool	REACHABLE
 item	isEmpty	is_empty	Method	export	YuvLayout		Ref	bool	REACHABLE
+item	isEmpty	is_empty	Method	fragmented_mp4	FragmentOutput		Ref	bool	REACHABLE
 item	isEnabled	is_enabled	Method	audio	SilenceSkipper		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	engine	VideoOutput		Ref	bool	REACHABLE
 item	isHdr	is_hdr	Method	probe	DynamicRange		Ref	bool	REACHABLE
@@ -925,6 +960,7 @@ param	keep	keep	&StreamTrack	none		0
 field	key	key	mp4	Sample	bool
 field	key	key	software_video	CodedFrame	bool
 field	key	key	streaming	Segment	Option<SegmentKey>
+item	keyFrameIntervalUs	key_frame_interval_us	Method	export	SinkOutput		Ref	Option<i64>	REACHABLE
 item	keyFrameNear	key_frame_near	Function	software_video::session			None	Option<i64>	
 param	source	source	Box<dyn ByteSource + Send>	none		0
 param	us	us	i64	none		0
@@ -964,8 +1000,11 @@ param	head	head	&[u8]	none		0
 field	layout	layout	sound::ts	Scan	Layout
 field	left	left	engine	PicturePart	i32
 item	len	len	Method	export	YuvLayout		Ref	usize	REACHABLE
+item	len	len	Method	fragmented_mp4	FragmentOutput		Ref	u64	REACHABLE
 item	len	len	Method	probe::input	Input		Ref	u64	
 field	length	length	streaming	ByteRange	u64
+item	lengthPrefixed	length_prefixed	Function	mp4			None	Vec<u8>	REACHABLE
+param	access_unit	accessUnit	&[u8]	none		0
 field	lengthSize	length_size	probe::codec	VideoConfig	usize
 item	levelDb	level_db	Method	audio	AudioEffects		Ref	Option<f32>	REACHABLE
 item	listener	listener	Method	test_engine	TestSession		Ref	SessionListener	REACHABLE
@@ -988,6 +1027,7 @@ param	config	config	&EngineConfig	none		0
 field	manifest	manifest	streaming	StoreResource	bool
 item	masterPlaylist	master_playlist	Function	bridge			None	String	REACHABLE
 param	p	p	&Presentation	none		0
+field	matrix	matrix	mp4	Nclx	u16
 field	matrix	matrix	probe::codec	Codes	Option<u8>
 item	maxCacheSizeBytes	max_cache_size_bytes	Property	types	CacheConfig		Ref	i64	
 item	mayWalk	may_walk	Method	probe::input	Input		Ref	bool	
@@ -1044,6 +1084,7 @@ field	muxedAudio	muxed_audio	streaming	StreamTrack	bool
 item	name	name	Method	streaming		StreamingFormat	Ref	&'static str	REACHABLE
 field	name	name	streaming	StoreResource	String
 item	nativeSurfaces	native_surfaces	Method	test_engine	TestSession		Ref	Vec<Option<NativeVideoSurface>>	REACHABLE
+item	nclx	nclx	Method	export	VideoEncoding		Ref	Nclx	REACHABLE
 item	new	new	Function	downloads	MediaDownload		None	MediaDownload	REACHABLE
 param	uri	uri	impl Into<String>	none		0
 param	state	state	DownloadState	none		0
@@ -1151,10 +1192,17 @@ param	initializeplayer_state	initializeplayerState	InitialPlayerState	rust	Initi
 item	openVideo	open_video	Method	export		ExportPlatform	Ref	Result<Option<Box<dyn VideoDecoder>>, String>	REACHABLE
 param	uri	uri	&str	none		0
 param	hardware_frames	hardwareFrames	bool	none		0
+item	opusConfig	opus_config	Function	mp4			None	Vec<u8>	REACHABLE
+param	channels	channels	u8	none		0
+param	pre_skip	preSkip	u16	none		0
+param	input_sample_rate	inputSampleRate	u32	none		0
+item	opusConfigOfHead	opus_config_of_head	Function	mp4			None	Option<Vec<u8>>	REACHABLE
+param	head	head	&[u8]	none		0
 item	or	or	Method	probe::codec	Codes		Value	Codes	
 param	other	other	Codes	none		0
 field	orientationDegrees	orientation_degrees	export	SinkSettings	i32
 field	out	out	mp4	BoxWriter	Vec<u8>
+field	output	output	export	SinkSettings	SinkOutput
 item	outputLevelDb	output_level_db	Method	engine		PlaybackSession	Ref	Option<f32>	REACHABLE
 item	outputLevelDb	output_level_db	Method	state	MediaPlaybackState		Ref	Option<f32>	
 item	packed	packed	Function	export	YuvLayout		None	YuvLayout	REACHABLE
@@ -1174,7 +1222,8 @@ param	track	track	&mut StreamTrack	none		0
 item	parseRange	parse_range	Function	loopback			None	Option<(u64, u64)>	REACHABLE
 param	header	header	&str	none		0
 param	length	length	u64	none		0
-field	path	path	export	SinkSettings	String
+item	path	path	Method	export	SinkOutput		Ref	Option<String>	REACHABLE
+item	path	path	Method	fragmented_mp4	FragmentOutput		Ref	Option<String>	REACHABLE
 field	path	path	loopback	LoopbackRequest	String
 item	pathOf	path_of	Function	streaming			None	&str	REACHABLE
 param	url	url	&str	none		0
@@ -1191,6 +1240,7 @@ item	pictureInPictureSupported	picture_in_picture_supported	Method	engine		Playb
 item	pictureInPictureSupported	picture_in_picture_supported	Method	state	MediaPlaybackState		Ref	bool	
 field	pictures	pictures	sound::ts	Scan	Vec<i64>
 field	pid	pid	sound::ts	Stream	u16
+item	pieces	pieces	Method	fragmented_mp4	FragmentOutput		Ref	u64	REACHABLE
 field	pixelAspect	pixel_aspect	probe::codec	VideoConfig	Option<(u32, u32)>
 field	pixelAspectRatio	pixel_aspect_ratio	engine	VideoFrame	f32
 item	play	play	Method	engine		PlaybackSession	Ref	()	REACHABLE
@@ -1220,6 +1270,7 @@ field	presentationTime	presentation_time	mp4	Emsg	u64
 item	presentationTimeMs	presentation_time_ms	Property	types	TimedMetadata		Ref	i64	
 item	preservesPitch	preserves_pitch	Method	state	MediaPlaybackState		Ref	bool	
 item	previous	previous	Method	state	MediaPlaybackState		Ref	()	
+field	primaries	primaries	mp4	Nclx	u16
 field	primaries	primaries	probe::codec	Codes	Option<u8>
 item	probe	probe	Function	probe::session			None	Option<MediaProbe>	SUSPEND
 param	engine	engine	Rc<dyn PlaybackEngine>	none		0
@@ -1363,6 +1414,7 @@ param	uri	uri	impl Into<String>	none		0
 field	rgba	rgba	engine	VideoFrame	Vec<u8>
 field	right	right	engine	PicturePart	i32
 item	rotation	rotation	Property	probe	ProbedVideo		Ref	i32	REACHABLE
+field	rotationDegrees	rotation_degrees	mp4	TrackConfig	i32
 item	run	run	Method	audio	EffectsProcessor		RefMut	f64	REACHABLE
 param	data	data	&mut [f32]	none		0
 param	stride	stride	usize	none		0
@@ -1736,6 +1788,12 @@ field	top	top	engine	PicturePart	i32
 item	totalBytes	total_bytes	Property	downloads	MediaDownload		Ref	i64	REACHABLE
 field	totalLength	total_length	http	HttpResponse	Option<u64>
 item	traceObserver	trace_observer	Method	state	MediaPlaybackState		Ref	Option<Rc<dyn Fn(PlayerTrace)>>	
+item	track	track	Method	export	AudioEncoding		Ref	TrackConfig	REACHABLE
+param	codec	codec	Codec	none		0
+param	priming_frames	primingFrames	u64	none		0
+item	track	track	Method	export	VideoEncoding		Ref	TrackConfig	REACHABLE
+param	codec	codec	Codec	none		0
+param	orientation_degrees	orientationDegrees	i32	none		0
 field	track	track	sound	SoundTrack	ProbedAudioTrack
 item	track	track	Method	streaming	Presentation		Ref	Option<&StreamTrack>	REACHABLE
 param	id	id	&str	none		0
@@ -1753,6 +1811,7 @@ param	info	info	&Demuxed	none		0
 param	sound	sound	Option<u64>	none		0
 item	tracksOf	tracks_of	Method	streaming	Presentation		Ref	impl Iterator<Item = &StreamTrack>	REACHABLE
 param	type	type	TrackType	none		0
+field	transfer	transfer	mp4	Nclx	u16
 field	transfer	transfer	probe::codec	Codes	Option<u8>
 field	type	type	streaming	StreamTrack	Option<TrackType>
 item	type	type	Property	types	MediaTrack		Ref	TrackType	
@@ -1797,8 +1856,16 @@ param	duration_ms	durationMs	i64	none		0
 param	width	width	i32	none		0
 param	height	height	i32	none		0
 field	video	video	export	SinkSettings	Option<VideoEncoding>
+item	video	video	Function	mp4	TrackConfig		None	TrackConfig	REACHABLE
+param	id	id	u32	none		0
+param	codec	codec	Codec	none		0
+param	width	width	u16	none		0
+param	height	height	u16	none		0
 item	video	video	Property	probe	MediaProbe		Ref	Option<ProbedVideo>	REACHABLE
 field	video	video	software_video::demux	Demuxed	Option<VideoStream>
+item	videoCodecOfParameterSets	video_codec_of_parameter_sets	Function	mp4			None	Option<Codec>	REACHABLE
+param	hevc	hevc	bool	none		0
+param	annex_b	annexB	&[u8]	none		0
 item	videoColor	video_color	Method	engine	VideoOutput		Ref	Option<kompoz_video::VideoColor>	REACHABLE
 item	videoEffects	video_effects	Method	state	MediaPlaybackState		Ref	Option<Rc<dyn std::any::Any>>	
 field	videoEncoderName	video_encoder_name	export	SinkResult	Option<String>
@@ -1866,13 +1933,23 @@ param	opener	opener	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Result<Box<dy
 item	withSoundOutput	with_sound_output	Method	software_video::session	SoftwareEngine		Value	SoftwareEngine	
 param	opener	opener	Arc<dyn Fn(SoundFormat, Arc<SoundFeed>) -> Result<Box<dyn SoundDevice>, String> + Send + Sync>	none		0	Fn	2	SoundFormat	Arc<SoundFeed>	Result<Box<dyn SoundDevice>, String>		0	0
 item	withVideo	with_video	Function	test_engine	TestEngine		None	Rc<TestEngine>	REACHABLE
+item	write	write	Method	fragmented_mp4	FragmentOutput		Ref	Result<(), String>	REACHABLE
+param	bytes	bytes	&[u8]	none		0
 item	write	write	Method	software_video::sound::output	SoundFeed		Ref	usize	REACHABLE
 param	samples	samples	&[f32]	none		0
 param	media_us	mediaUs	i64	none		0
 param	per_frame_us	perFrameUs	f64	none		0
+item	writeAt	write_at	Method	fragmented_mp4	FragmentOutput		Ref	Result<(), String>	REACHABLE
+param	position	position	u64	none		0
+param	bytes	bytes	&[u8]	none		0
 item	writeAudio	write_audio	Method	export		MediaSink	RefMut	Result<(), String>	REACHABLE
 param	samples	samples	&[f32]	none		0
 param	time_us	timeUs	i64	none		0
+item	writeSample	write_sample	Method	fragmented_mp4	FragmentedMp4Muxer		RefMut	Result<(), String>	REACHABLE
+param	track	track	usize	none		0
+param	data	data	&[u8]	none		0
+param	time_us	timeUs	i64	none		0
+param	key	key	bool	none		0
 item	writeVideo	write_video	Method	export		MediaSink	RefMut	Result<(), String>	REACHABLE
 param	yuv	yuv	&[u8]	none		0
 param	time_us	timeUs	i64	none		0
@@ -1977,6 +2054,7 @@ copy	MediaPlayerLoggingLevel
 copy	MediaPlaylistInfo
 copy	Mp4Box
 copy	NativeVideoSurface
+copy	Nclx
 copy	PcmFormat
 copy	PicturePart
 copy	PlaybackStats
@@ -2033,6 +2111,8 @@ package	FailedSession
 package	Fetched
 package	Fetcher
 package	FileDownloads
+package	FragmentOutput
+package	FragmentedMp4Muxer
 package	FrameDecoder
 package	FrameLoader
 package	Framer
@@ -2079,6 +2159,7 @@ package	Mp4Box
 package	NO_MEDIA_LIBRARY
 package	NO_PLATFORM_ENGINE
 package	NativeVideoSurface
+package	Nclx
 package	NullDevice
 package	OutputChange
 package	POSITION_TICK_MS
@@ -2120,6 +2201,7 @@ package	SessionEvent
 package	SessionListener
 package	SessionThread
 package	SilenceSkipper
+package	SinkOutput
 package	SinkResult
 package	SinkSettings
 package	SoftwareEngine
@@ -2182,6 +2264,7 @@ package	aacConfig
 package	abandon
 package	ac3
 package	add
+package	addTrack
 package	adtsConfig
 package	advance
 package	alac
@@ -2252,6 +2335,7 @@ package	decodesMime
 package	decodesSoundMime
 package	defaultAndroidEngine
 package	defaultDownloadsDir
+package	describe
 package	detectedLogCurve
 package	directoryOf
 package	discardUs
@@ -2286,6 +2370,7 @@ package	error
 package	escapeSegment
 package	exportPlatform
 package	extensionOf
+package	failure
 package	feed
 package	feedAudio
 package	feedBuffers
@@ -2323,6 +2408,7 @@ package	heard
 package	heardAudio
 package	heardTimeUs
 package	hevc
+package	hevcConfig
 package	hints
 package	i
 package	id3TextFrames
@@ -2347,6 +2433,7 @@ package	isRunning
 package	isWhole
 package	jumpFrom
 package	keepVariant
+package	keyFrameIntervalUs
 package	keyFrameNear
 package	kind
 package	knows
@@ -2356,6 +2443,7 @@ package	latencyFrames
 package	latencyUs
 package	layout
 package	len
+package	lengthPrefixed
 package	levelDb
 package	listener
 package	localFileError
@@ -2393,6 +2481,7 @@ package	name
 package	nativeSurface
 package	nativeSurfaces
 package	nativeVideoSurface
+package	nclx
 package	next
 package	nextFrame
 package	nextSamples
@@ -2429,17 +2518,21 @@ package	openFile
 package	openSoundDevice
 package	openUri
 package	openVideo
+package	opusConfig
+package	opusConfigOfHead
 package	or
 package	outputLevelDb
 package	panicOnOpen
 package	parse
 package	parseMedia
 package	parseRange
+package	path
 package	pathOf
 package	pause
 package	percentDecode
 package	pictureInPicture
 package	pictureInPictureSupported
+package	pieces
 package	plainFrames
 package	play
 package	playableUri
@@ -2636,6 +2729,7 @@ package	userDragging
 package	usesOurs
 package	usesOursForSound
 package	v
+package	videoCodecOfParameterSets
 package	videoColor
 package	videoEffects
 package	videoHeight
@@ -2654,7 +2748,9 @@ package	wants
 package	withMedia
 package	withSoundOutput
 package	write
+package	writeAt
 package	writeAudio
+package	writeSample
 package	writeVideo
 package	zeroBySample
 package	zeros
@@ -2690,6 +2786,8 @@ outside	FailedSession	engine
 outside	Fetched	probe
 outside	Fetcher	engine
 outside	FileDownloads	offline
+outside	FragmentOutput	fragmented_mp4
+outside	FragmentedMp4Muxer	fragmented_mp4
 outside	FrameDecoder	engine
 outside	FrameLoader	engine
 outside	HttpGet	engine
@@ -2717,6 +2815,7 @@ outside	Mp4Box	mp4
 outside	NO_MEDIA_LIBRARY	engine
 outside	NO_PLATFORM_ENGINE	engine
 outside	NativeVideoSurface	engine
+outside	Nclx	mp4
 outside	NullDevice	software_video::sound::output
 outside	OutputChange	engine
 outside	POSITION_TICK_MS	
@@ -2747,6 +2846,7 @@ outside	SessionEvent	engine
 outside	SessionListener	engine
 outside	SessionThread	engine
 outside	SilenceSkipper	audio
+outside	SinkOutput	export
 outside	SinkResult	export
 outside	SinkSettings	export
 outside	SoftwareEngine	software_video
@@ -2836,12 +2936,14 @@ outside	fragment	mp4
 outside	get_media	http
 outside	has_playback_engine	engine
 outside	has_playback_engine_factory	engine
+outside	hevc_config	mp4
 outside	id3_text_frames	mp4
 outside	id_of	downloads
 outside	init_segment	mp4
 outside	init_tracks	mp4
 outside	is_http	http
 outside	key_frame_near	software_video
+outside	length_prefixed	mp4
 outside	local_file_error	http
 outside	local_path	http
 outside	loopback_url	loopback
@@ -2859,6 +2961,8 @@ outside	of_codecs	codec_mime
 outside	of_gstreamer_caps	codec_mime
 outside	of_media_foundation	codec_mime
 outside	open_sound_device	software_video::sound::output
+outside	opus_config	mp4
+outside	opus_config_of_head	mp4
 outside	parse_range	loopback
 outside	path_of	streaming
 outside	percent_decode	http
@@ -2892,6 +2996,7 @@ outside	tracks_of	software_video
 outside	unplayable_sound	engine
 outside	uses_ours	software_video
 outside	uses_ours_for_sound	software_video::sound
+outside	video_codec_of_parameter_sets	mp4
 module	DownloadState	downloads
 module	DynamicRange	probe
 module	DynamicRangeDolbyVision	probe

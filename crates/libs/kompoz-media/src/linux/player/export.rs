@@ -25,9 +25,12 @@
 use super::*;
 use crate::color::MediaColor;
 use kompoz_media_engine::export::{
-    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, PcmFormat, SinkResult, SinkSettings, VideoDecoder,
-    VideoEncoding, VideoTrackInfo, YuvLayout,
+    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, PcmFormat, SinkOutput, SinkResult, SinkSettings,
+    VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout,
 };
+use kompoz_media_engine::fragmented_mp4::FragmentedMp4Muxer;
+use kompoz_media_engine::mp4::{self, Codec, TrackConfig};
+use std::collections::VecDeque;
 
 const SEEK_SNAP_BEFORE: c_uint = 32;
 const AUTOPLUG_SELECT_TRY: c_int = 0;
@@ -124,10 +127,19 @@ pub(super) fn default_video_bitrate(width: i32, height: i32, frame_rate: f32, he
     bits.clamp(200_000.0, 200_000_000.0) as u32
 }
 
+/// The interval of the video's key frames where the output doesn't ask for one (a fragmented one does).
+pub(super) const KEY_FRAME_INTERVAL_US: i64 = 2_000_000;
+
 /// The properties an encoder element is set up with (as text: `gst_util_set_object_arg`), its bitrate in its own
-/// unit, a key frame every two seconds.
-pub(super) fn encoder_settings(encoder: &str, bitrate: u32, frame_rate: f32) -> Vec<(&'static str, String)> {
-    let gop = ((frame_rate.clamp(1.0, 240.0) * 2.0).round() as u32).to_string();
+/// unit, a key frame every `key_frame_interval_us`.
+pub(super) fn encoder_settings(
+    encoder: &str,
+    bitrate: u32,
+    frame_rate: f32,
+    key_frame_interval_us: i64,
+) -> Vec<(&'static str, String)> {
+    let frames = frame_rate.clamp(1.0, 240.0) as f64 * key_frame_interval_us.max(1) as f64 / 1e6;
+    let gop = (frames.round() as u32).max(1).to_string();
     let kbps = (bitrate / 1000).max(1).to_string();
     let bps = bitrate.to_string();
     match encoder {
@@ -139,6 +151,18 @@ pub(super) fn encoder_settings(encoder: &str, bitrate: u32, frame_rate: f32) -> 
         "openh264enc" => vec![("bitrate", bps), ("gop-size", gop)],
         "fdkaacenc" | "avenc_aac" | "voaacenc" | "faac" | "opusenc" => vec![("bitrate", bps)],
         _ => Vec::new(),
+    }
+}
+
+/// (stage 20) The caps an encoded stream is taken in for KompozR's fragmented MP4 muxer (after its parser): H.264
+/// and HEVC as MP4 holds them (length-prefixed access units, the decoder configuration record as `codec_data`),
+/// AAC raw (its AudioSpecificConfig as `codec_data`); Opus as its parser gives it.
+pub(super) fn fragment_caps(mime: &str) -> &'static str {
+    match mime {
+        "video/avc" => "video/x-h264,stream-format=(string)avc,alignment=(string)au",
+        "video/hevc" => "video/x-h265,stream-format=(string)hvc1,alignment=(string)au",
+        "audio/mp4a-latm" => "audio/mpeg,mpegversion=(int)4,stream-format=(string)raw",
+        _ => "",
     }
 }
 
@@ -927,7 +951,8 @@ fn has_element(f: &Functions, name: &CStr) -> bool {
 
 // ---- The sink ----
 
-/// Encodes the export's pictures and sound and writes them into an MP4 file.
+/// Encodes the export's pictures and sound and writes them into an MP4 file (mp4mux), or (stage 20) into fragmented
+/// MP4 by KompozR's own muxer, the encoded streams taken from app sinks.
 struct GstSink {
     pipeline: Pipeline,
     video: Ptr,
@@ -941,9 +966,129 @@ struct GstSink {
     audio_format: Option<(u32, usize)>,
     video_encoder: Option<String>,
     audio_encoder: Option<String>,
-    path: String,
+    /// The MP4 file mp4mux writes (none: fragmented).
+    path: Option<String>,
+    /// (stage 20) Fragmented MP4: the encoded streams and the muxer.
+    fragments: Option<Fragments>,
     frames: i64,
     end_us: i64,
+}
+
+/// `GST_BUFFER_FLAG_DELTA_UNIT` (not a key frame) and `GST_BUFFER_FLAG_HEADER` (a codec header, not a sample).
+const BUFFER_FLAG_DELTA_UNIT: c_uint = 1 << 13;
+const BUFFER_FLAG_HEADER: c_uint = 1 << 10;
+
+/// (stage 20) One encoded stream of a fragmented export: its app sink, its track once its format is known (its first
+/// sample's caps), its samples until every track's format is.
+struct Branch {
+    sink: Ptr,
+    mime: String,
+    config: Option<TrackConfig>,
+    track: Option<usize>,
+    queued: VecDeque<(Vec<u8>, i64, bool)>,
+    ended: bool,
+}
+
+/// (stage 20) A fragmented export's encoded streams and KompozR's muxer writing them.
+struct Fragments {
+    muxer: Option<FragmentedMp4Muxer>,
+    started: bool,
+    branches: Vec<Branch>,
+    video: Option<VideoEncoding>,
+    audio: Option<AudioEncoding>,
+    orientation_degrees: i32,
+}
+
+impl Fragments {
+    /// `branch`'s track as its first sample's caps say it.
+    ///
+    /// # Safety
+    /// `caps` are live caps (or null).
+    unsafe fn track_of(&self, f: &Functions, branch: &Branch, caps: Ptr) -> Result<TrackConfig, String> {
+        // SAFETY: the caller's caps; their codec data and stream headers copied.
+        let (codec_data, headers) = unsafe {
+            let st = if caps.is_null() { std::ptr::null_mut() } else { (f.gst_caps_get_structure)(caps, 0) };
+            let value = if st.is_null() {
+                std::ptr::null_mut()
+            } else {
+                (f.gst_structure_get_value)(st, c"codec_data".as_ptr())
+            };
+            let data = if value.is_null() {
+                Vec::new()
+            } else {
+                super::software_decoder::bytes_of(f, (f.g_value_get_boxed)(value))
+            };
+            let headers = if caps.is_null() { Vec::new() } else { super::software_decoder::stream_headers(f, caps) };
+            (data, headers)
+        };
+        let missing = || format!("the {} encoder's stream has no decoder configuration", branch.mime);
+        match (branch.mime.as_str(), &self.video, &self.audio) {
+            (mime @ ("video/avc" | "video/hevc"), Some(v), _) => {
+                if codec_data.is_empty() {
+                    return Err(missing());
+                }
+                let codec = if mime == "video/avc" {
+                    Codec::Avc { config: codec_data }
+                } else {
+                    Codec::Hevc { config: codec_data }
+                };
+                Ok(v.track(codec, self.orientation_degrees))
+            }
+            ("audio/mp4a-latm", _, Some(a)) => {
+                let config = if codec_data.is_empty() {
+                    let index = mp4::AAC_FREQUENCIES.iter().position(|r| *r == a.sample_rate).unwrap_or(3) as u8;
+                    mp4::aac_config(2, index, a.channels as u8)
+                } else {
+                    codec_data
+                };
+                Ok(a.track(Codec::Aac { config }, 0))
+            }
+            ("audio/opus", _, Some(a)) => {
+                let config = headers
+                    .first()
+                    .and_then(|h| mp4::opus_config_of_head(h))
+                    .unwrap_or_else(|| mp4::opus_config(a.channels as u8, 312, a.sample_rate));
+                Ok(a.track(Codec::Opus { config }, 0))
+            }
+            (other, _, _) => Err(format!("{other} isn't written into fragmented MP4 here")),
+        }
+    }
+
+    /// What waits written into the muxer, once every track's format is known (the tracks added then): the tracks'
+    /// samples by their times, each track's in its order, while every track still going has one waiting (so that
+    /// each fragment holds the sound of its pictures), or (`to_end`) all.
+    fn feed_ready(&mut self, to_end: bool) -> Result<(), String> {
+        let Some(muxer) = self.muxer.as_mut() else { return Ok(()) };
+        if !self.started {
+            if self.branches.iter().any(|b| b.config.is_none() && !b.ended) {
+                return Ok(());
+            }
+            for b in &mut self.branches {
+                if let Some(config) = b.config.clone() {
+                    b.track = Some(muxer.add_track(config)?);
+                }
+            }
+            self.started = true;
+        }
+        loop {
+            if !to_end && self.branches.iter().any(|b| !b.ended && b.queued.is_empty()) {
+                return Ok(());
+            }
+            let next = self
+                .branches
+                .iter()
+                .enumerate()
+                .filter_map(|(i, b)| b.queued.front().map(|s| (i, s.1)))
+                .min_by_key(|(_, t)| *t)
+                .map(|(i, _)| i);
+            let Some(i) = next else { return Ok(()) };
+            let b = &mut self.branches[i];
+            let (data, time_us, key) = b.queued.pop_front().unwrap_or_default();
+            if let Some(track) = b.track {
+                muxer.write_sample(track, &data, time_us, key)?;
+            }
+        }
+    }
 }
 
 // SAFETY: its GStreamer objects are thread-safe; used by one thread at a time (the export's).
@@ -953,6 +1098,11 @@ impl GstSink {
     fn create(settings: &SinkSettings) -> Result<GstSink, String> {
         let lib = lib().map_err(no_gstreamer)?;
         let f = &lib.f;
+        let fragmented = match &settings.output {
+            SinkOutput::FragmentedMp4 { output, fragment_duration_us } => Some((output.clone(), *fragment_duration_us)),
+            SinkOutput::Mp4(_) => None,
+        };
+        let key_frame_interval_us = settings.output.key_frame_interval_us().unwrap_or(KEY_FRAME_INTERVAL_US);
         let mut description = String::new();
         let mut video_encoder = None;
         if let Some(v) = &settings.video {
@@ -976,20 +1126,26 @@ impl GstSink {
                 .filter(|b| *b > 0)
                 .map(|b| b as u32)
                 .unwrap_or_else(|| default_video_bitrate(v.width, v.height, v.frame_rate, hevc, hdr));
-            let settings_text: String = encoder_settings(encoder, bitrate, v.frame_rate)
+            let settings_text: String = encoder_settings(encoder, bitrate, v.frame_rate, key_frame_interval_us)
                 .into_iter()
                 .map(|(k, val)| format!(" {k}={val}"))
                 .collect();
             let profile = if hdr { " ! video/x-h265,profile=main-10" } else { "" };
             // (the encoder's input at the pictures' depth: 10 bits stay 10 bits, as each encoder takes them)
             let depth = video_input_caps(hdr);
-            let tag = orientation_tag(settings.orientation_degrees)
-                .map(|t| format!(" ! taginject tags=\"image-orientation={t}\""))
-                .unwrap_or_default();
+            // (an MP4 file: its turn a tag mp4mux writes; fragmented: KompozR's muxer's track turned)
+            let (tag, out) = match fragmented {
+                None => (
+                    orientation_tag(settings.orientation_degrees)
+                        .map(|t| format!(" ! taginject tags=\"image-orientation={t}\""))
+                        .unwrap_or_default(),
+                    "queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mux.".to_string(),
+                ),
+                Some(_) => (String::new(), format!("{} ! appsink name=vout sync=false", fragment_caps(&v.mime))),
+            };
             description.push_str(&format!(
                 "appsrc name=video format=time is-live=false do-timestamp=false ! videoconvert ! {depth} ! \
-                 {encoder} name=venc{settings_text}{profile} ! {}{tag} ! \
-                 queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mux. ",
+                 {encoder} name=venc{settings_text}{profile} ! {}{tag} ! {out} ",
                 parser_of(&v.mime)
             ));
             video_encoder = Some(encoder.to_string());
@@ -999,33 +1155,50 @@ impl GstSink {
             let encoder = encoder_for(f, &a.mime, false).ok_or_else(|| {
                 format!("no {} encoder works here (GStreamer's: {})", a.mime, encoder_candidates(&a.mime).join(", "))
             })?;
-            let settings_text: String = encoder_settings(encoder, a.bitrate.max(16_000) as u32, 0.0)
-                .into_iter()
-                .map(|(k, val)| format!(" {k}={val}"))
-                .collect();
+            let settings_text: String =
+                encoder_settings(encoder, a.bitrate.max(16_000) as u32, 0.0, key_frame_interval_us)
+                    .into_iter()
+                    .map(|(k, val)| format!(" {k}={val}"))
+                    .collect();
             let parser = parser_of(&a.mime);
             let parser = if has_element(f, &CString::new(parser).unwrap_or_default()) { parser } else { "identity" };
+            let out = match fragmented {
+                None => "queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mux.".to_string(),
+                Some(_) => {
+                    let caps = fragment_caps(&a.mime);
+                    format!("{caps}{}appsink name=aout sync=false", if caps.is_empty() { "" } else { " ! " })
+                }
+            };
             description.push_str(&format!(
                 "appsrc name=audio format=time is-live=false do-timestamp=false ! audioconvert ! audioresample ! \
-                 {encoder} name=aenc{settings_text} ! {parser} ! \
-                 queue max-size-buffers=0 max-size-bytes=0 max-size-time=0 ! mux. "
+                 {encoder} name=aenc{settings_text} ! {parser} ! {out} "
             ));
             audio_encoder = Some(encoder.to_string());
         }
         if description.is_empty() {
             return Err("nothing to write: neither video nor sound".into());
         }
-        let mux = if has_element(f, c"mp4mux") {
-            "mp4mux"
-        } else if has_element(f, c"qtmux") {
-            "qtmux"
-        } else {
-            return Err(describe_error("GStreamer has no MP4 muxer", None, &["mp4mux (gst-plugins-good)".into()]));
+        let path = match &settings.output {
+            SinkOutput::Mp4(path) => {
+                let mux = if has_element(f, c"mp4mux") {
+                    "mp4mux"
+                } else if has_element(f, c"qtmux") {
+                    "qtmux"
+                } else {
+                    return Err(describe_error(
+                        "GStreamer has no MP4 muxer",
+                        None,
+                        &["mp4mux (gst-plugins-good)".into()],
+                    ));
+                };
+                description.push_str(&format!("{mux} name=mux ! filesink name=file async=false"));
+                Some(CString::new(path.as_str()).map_err(|_| format!("{path}: not a path"))?)
+            }
+            SinkOutput::FragmentedMp4 { .. } => None,
         };
-        description.push_str(&format!("{mux} name=mux ! filesink name=file async=false"));
+        let description = description.trim_end().to_string();
         media_log(|| format!("export: {description}"));
         let c = CString::new(description).map_err(|e| e.to_string())?;
-        let path = CString::new(settings.path.as_str()).map_err(|_| format!("{}: not a path", settings.path))?;
         // SAFETY: the pipeline parsed (ours, sunk), its elements found by name (new references, let go of by drop),
         // set up before it runs.
         unsafe {
@@ -1039,9 +1212,38 @@ impl GstSink {
             }
             (f.gst_object_ref_sink)(element);
             let pipeline = Pipeline::new(f, element);
-            let file = (f.gst_bin_get_by_name)(element, c"file".as_ptr());
-            (f.g_object_set)(file, c"location".as_ptr(), path.as_ptr(), std::ptr::null::<c_char>());
-            (f.gst_object_unref)(file);
+            if let Some(path) = &path {
+                let file = (f.gst_bin_get_by_name)(element, c"file".as_ptr());
+                (f.g_object_set)(file, c"location".as_ptr(), path.as_ptr(), std::ptr::null::<c_char>());
+                (f.gst_object_unref)(file);
+            }
+            let fragments = fragmented.map(|(output, fragment_duration_us)| {
+                let mut branches = Vec::new();
+                for (name, mime) in [
+                    (c"vout", settings.video.as_ref().map(|v| v.mime.clone())),
+                    (c"aout", settings.audio.as_ref().map(|a| a.mime.clone())),
+                ] {
+                    if let Some(mime) = mime {
+                        let sink = (f.gst_bin_get_by_name)(element, name.as_ptr());
+                        branches.push(Branch {
+                            sink,
+                            mime,
+                            config: None,
+                            track: None,
+                            queued: VecDeque::new(),
+                            ended: sink.is_null(),
+                        });
+                    }
+                }
+                Fragments {
+                    muxer: Some(FragmentedMp4Muxer::new(output, fragment_duration_us)),
+                    started: false,
+                    branches,
+                    video: settings.video.clone(),
+                    audio: settings.audio.clone(),
+                    orientation_degrees: settings.orientation_degrees,
+                }
+            });
             let mut sink = GstSink {
                 pipeline,
                 video: std::ptr::null_mut(),
@@ -1053,7 +1255,11 @@ impl GstSink {
                 audio_format: None,
                 video_encoder,
                 audio_encoder,
-                path: settings.path.clone(),
+                path: match &settings.output {
+                    SinkOutput::Mp4(p) => Some(p.clone()),
+                    _ => None,
+                },
+                fragments,
                 frames: 0,
                 end_us: 0,
             };
@@ -1098,6 +1304,97 @@ impl GstSink {
                 return Err(format!("the encoder took nothing for {} s", STALL.as_secs()));
             }
             std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
+    /// (stage 20) A fragmented export's encoded samples taken from its app sinks into KompozR's muxer: those there
+    /// now, or (`to_end`) all of them to the streams' ends (the app sinks hold back their end until all is taken).
+    fn collect(&mut self, to_end: bool) -> Result<(), String> {
+        let f = self.pipeline.f;
+        let Some(fragments) = self.fragments.as_mut() else { return Ok(()) };
+        let deadline = Instant::now() + STALL;
+        loop {
+            let mut took = false;
+            for i in 0..fragments.branches.len() {
+                let branch = &fragments.branches[i];
+                if branch.ended || branch.sink.is_null() {
+                    continue;
+                }
+                let wait = if to_end { 20 * MSECOND } else { 0 };
+                // SAFETY: the app sink; a sample is a new reference (ours, let go of below).
+                let sample = unsafe { (f.gst_app_sink_try_pull_sample)(branch.sink, wait) };
+                if sample.is_null() {
+                    // SAFETY: as above.
+                    if unsafe { (f.gst_app_sink_is_eos)(branch.sink) } != 0 {
+                        fragments.branches[i].ended = true;
+                    }
+                    continue;
+                }
+                took = true;
+                // SAFETY: the sample's buffer and caps borrowed while it lives: its bytes copied, its flags and time
+                // read; the sample let go of.
+                let taken = unsafe {
+                    let buffer = (f.gst_sample_get_buffer)(sample);
+                    let result = if buffer.is_null() {
+                        Ok(None)
+                    } else {
+                        let flags = (*buffer).mini.flags;
+                        let raw = if (*buffer).pts != CLOCK_TIME_NONE { (*buffer).pts } else { (*buffer).dts };
+                        // (the stream's time: encoders put their output 1000 hours on, in their segment too)
+                        let segment = (f.gst_sample_get_segment)(sample);
+                        let mut pts = raw;
+                        if raw != CLOCK_TIME_NONE
+                            && !segment.is_null()
+                            && (f.gst_segment_to_stream_time_full)(segment, FORMAT_TIME, raw, &mut pts) < 0
+                        {
+                            pts = 0;
+                        }
+                        // (h264parse marks its key frames with their parameter sets as headers: only sound's
+                        // headers, Opus's, aren't samples)
+                        let header = flags & BUFFER_FLAG_HEADER != 0 && branch.mime.starts_with("audio/");
+                        let config = if branch.config.is_none() {
+                            fragments.track_of(f, branch, (f.gst_sample_get_caps)(sample)).map(Some)
+                        } else {
+                            Ok(None)
+                        };
+                        config.map(|config| {
+                            let sample = (!header && pts != CLOCK_TIME_NONE).then(|| {
+                                (
+                                    super::software_decoder::bytes_of(f, buffer as Ptr),
+                                    (pts / 1000) as i64,
+                                    flags & BUFFER_FLAG_DELTA_UNIT == 0,
+                                )
+                            });
+                            Some((config, sample))
+                        })
+                    };
+                    (f.gst_mini_object_unref)(sample);
+                    result
+                };
+                if let Some((config, sample)) = taken? {
+                    let branch = &mut fragments.branches[i];
+                    if config.is_some() {
+                        branch.config = config;
+                    }
+                    if let Some(s) = sample.filter(|s| !s.0.is_empty()) {
+                        branch.queued.push_back(s);
+                    }
+                }
+            }
+            let all_ended = fragments.branches.iter().all(|b| b.ended);
+            fragments.feed_ready(all_ended)?;
+            if !to_end || fragments.branches.iter().all(|b| b.ended || b.sink.is_null()) {
+                return Ok(());
+            }
+            if took {
+                continue;
+            }
+            if let Some(e) = self.pipeline.take_error() {
+                return Err(e);
+            }
+            if Instant::now() >= deadline {
+                return Err(format!("the encoders gave nothing for {} s", STALL.as_secs()));
+            }
         }
     }
 
@@ -1217,11 +1514,12 @@ impl Drop for GstSink {
     fn drop(&mut self) {
         let f = self.pipeline.f;
         self.pipeline.set_state(STATE_NULL);
-        // SAFETY: the sources' references (taken by name), let go of once, the pipeline stopped.
+        // SAFETY: the sources' and app sinks' references (taken by name), let go of once, the pipeline stopped.
         unsafe {
-            for src in [self.video, self.audio] {
-                if !src.is_null() {
-                    (f.gst_object_unref)(src);
+            let sinks = self.fragments.iter().flat_map(|fr| fr.branches.iter().map(|b| b.sink));
+            for element in [self.video, self.audio].into_iter().chain(sinks) {
+                if !element.is_null() {
+                    (f.gst_object_unref)(element);
                 }
             }
         }
@@ -1242,7 +1540,7 @@ impl MediaSink for GstSink {
         self.push(self.video, &yuv[..layout.len()], time_us, self.frame_ns)?;
         self.frames += 1;
         self.end_us = self.end_us.max(time_us + (self.frame_ns / 1000) as i64);
-        Ok(())
+        self.collect(false)
     }
 
     fn write_audio(&mut self, samples: &[f32], time_us: i64) -> Result<(), String> {
@@ -1256,10 +1554,10 @@ impl MediaSink for GstSink {
         let duration_ns = frames * SECOND / rate as u64;
         self.push(self.audio, &bytes, time_us, duration_ns)?;
         self.end_us = self.end_us.max(time_us + (duration_ns / 1000) as i64);
-        Ok(())
+        self.collect(false)
     }
 
-    fn finish(self: Box<Self>) -> Result<SinkResult, String> {
+    fn finish(mut self: Box<Self>) -> Result<SinkResult, String> {
         let f = self.pipeline.f;
         for src in [self.video, self.audio] {
             if !src.is_null() {
@@ -1267,20 +1565,38 @@ impl MediaSink for GstSink {
                 unsafe { (f.gst_app_src_end_of_stream)(src) };
             }
         }
+        // (fragmented: the encoders' last samples taken — the app sinks end once all is — and the muxer's last
+        // fragment written)
+        let fragmented = match self.collect(true) {
+            Ok(()) => self.fragments.as_mut().and_then(|fr| fr.muxer.take()).map(|muxer| muxer.finish()),
+            Err(e) => Some(Err(e)),
+        };
         // (the encoders drained, the muxer's file finished: its end of stream)
-        let ended = self.pipeline.wait(MESSAGE_EOS, Duration::from_secs(600), |_, _| true);
+        let ended = match &fragmented {
+            Some(Err(e)) => Err(e.clone()),
+            _ => self.pipeline.wait(MESSAGE_EOS, Duration::from_secs(600), |_, _| true),
+        };
         self.pipeline.set_state(STATE_NULL);
+        let remove = |path: &Option<String>| {
+            if let Some(path) = path {
+                let _ = std::fs::remove_file(path);
+            }
+        };
         match ended {
             Err(e) => {
-                let _ = std::fs::remove_file(&self.path);
+                remove(&self.path);
                 Err(e)
             }
             Ok(None) => {
-                let _ = std::fs::remove_file(&self.path);
+                remove(&self.path);
                 Err("the encoders didn't finish within 10 minutes".into())
             }
             Ok(Some(_)) => Ok(SinkResult {
-                file_size: std::fs::metadata(&self.path).map(|m| m.len() as i64).unwrap_or(0),
+                file_size: match (fragmented, &self.path) {
+                    (Some(written), _) => written? as i64,
+                    (None, Some(path)) => std::fs::metadata(path).map(|m| m.len() as i64).unwrap_or(0),
+                    (None, None) => 0,
+                },
                 video_encoder_name: self.video_encoder.clone(),
                 audio_encoder_name: self.audio_encoder.clone(),
                 video_frames: self.frames,
@@ -1291,7 +1607,9 @@ impl MediaSink for GstSink {
 
     fn abandon(self: Box<Self>) {
         self.pipeline.set_state(STATE_NULL);
-        let _ = std::fs::remove_file(&self.path);
+        if let Some(path) = &self.path {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 
@@ -1431,13 +1749,24 @@ mod tests {
     #[test]
     fn encoders_get_their_bitrate_in_their_own_unit_and_a_key_frame_every_two_seconds() {
         assert_eq!(
-            encoder_settings("x264enc", 6_000_000, 30.0),
+            encoder_settings("x264enc", 6_000_000, 30.0, KEY_FRAME_INTERVAL_US),
             vec![("bitrate", "6000".to_string()), ("key-int-max", "60".to_string())]
         );
-        assert_eq!(encoder_settings("openh264enc", 6_000_000, 25.0)[0], ("bitrate", "6000000".to_string()));
-        assert_eq!(encoder_settings("nvh264enc", 2_000_000, 60.0)[1], ("gop-size", "120".to_string()));
-        assert_eq!(encoder_settings("avenc_aac", 128_000, 0.0), vec![("bitrate", "128000".to_string())]);
-        assert!(encoder_settings("v4l2h264enc", 1, 30.0).is_empty());
+        assert_eq!(
+            encoder_settings("openh264enc", 6_000_000, 25.0, KEY_FRAME_INTERVAL_US)[0],
+            ("bitrate", "6000000".to_string())
+        );
+        assert_eq!(
+            encoder_settings("nvh264enc", 2_000_000, 60.0, KEY_FRAME_INTERVAL_US)[1],
+            ("gop-size", "120".to_string())
+        );
+        assert_eq!(
+            encoder_settings("avenc_aac", 128_000, 0.0, KEY_FRAME_INTERVAL_US),
+            vec![("bitrate", "128000".to_string())]
+        );
+        assert!(encoder_settings("v4l2h264enc", 1, 30.0, KEY_FRAME_INTERVAL_US).is_empty());
+        // (a fragmented output's: a key frame each fragment, here half a second)
+        assert_eq!(encoder_settings("x264enc", 6_000_000, 30.0, 500_000)[1], ("key-int-max", "15".to_string()));
         // (1080p30: about 6 Mbit/s in H.264, less in HEVC, more for HDR; never under 200 kbit/s)
         let avc = default_video_bitrate(1920, 1080, 30.0, false, false);
         assert!((6_000_000..=6_500_000).contains(&avc), "{avc}");

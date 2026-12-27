@@ -30,6 +30,7 @@ pub mod codec_mime;
 pub mod downloads;
 pub mod engine;
 pub mod export;
+pub mod fragmented_mp4;
 pub mod http;
 #[cfg(not(target_family = "wasm"))]
 pub mod loopback;

@@ -3511,6 +3511,39 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
   device's encoders (hardware ones where it has them; another format when the one asked for has none, said in
   `on_fallback_applied`). The listeners are told on the UI thread; without one (a tool, a test)
   `wait_for_completion()` waits and tells them on the calling thread.
+- **Fragmented MP4, as it is made.** `set_muxer_factory(InAppFragmentedMp4Muxer::Factory(fragment_duration_ms))`
+  (Media3's `Muxer.Factory`; `InAppMp4Muxer::Factory()` is the default, an MP4 file) writes fragmented MP4: the
+  initialization segment (`ftyp`, `moov`), then fragments (`moof`, `mdat`) of about that duration, each starting at
+  a key frame (the video is encoded with one each fragment duration; 2 s where none is given). `start` writes them
+  into the file as they are made; `start_to_stream(composition, stream)` hands them to an `impl Write + Send` of the
+  app's — a socket, an HTTP response's body, a channel's sender — and `start_to_file_and_stream` to both. Each piece
+  (the initialization segment, then each fragment) is written whole in one `write_all` and flushed, on the export's
+  thread, as soon as it is made, so a server sends it at once and a player starts before the export ends. The stream
+  refusing a piece (the client gone) ends the export with `ERROR_CODE_MUXING_FAILED`; `cancel()` stops it.
+- **Starting far into a video.** A clip's start (`ClippingConfiguration::set_start_position_ms`) is reached by
+  seeking to the key frame before it, on every platform: the export decodes only the pictures from that key frame on,
+  never the media from its beginning. A player seeking in a stream it is being sent (fragmented MP4 carries no index
+  of its fragments) is the app starting another export from the new position.
+
+```rust
+use kompoz::media_effect::*;
+use kompoz::media_transformer::*;
+
+// A desktop video shrunk to 720p H.264 and AAC, streamed from where the phone asks, as it is made.
+fn stream_from(uri: &str, position_ms: i64, response_body: impl std::io::Write + Send + 'static) -> Transformer {
+    let clip = ClippingConfiguration::Builder().set_start_position_ms(position_ms).build();
+    let item = EditedMediaItem::Builder(MediaItem::Builder().set_uri(uri).set_clipping_configuration(clip).build())
+        .set_effects(Effects::new(vec![], vec![Presentation::create_for_height(720).into()]))
+        .build();
+    let transformer = Transformer::Builder()
+        .set_video_mime_type(VIDEO_H264)
+        .set_audio_mime_type(AUDIO_AAC)
+        .set_muxer_factory(InAppFragmentedMp4Muxer::Factory(1_000))
+        .build();
+    transformer.start_to_stream(Composition::of_item(item), response_body);
+    transformer // (the client gone, or a seek: transformer.cancel())
+}
+```
 - **Preview.** `VideoPlayerState::set_video_effects(effects)` (ExoPlayer's `setVideoEffects`) draws a playing video
   through the same effects, HDR kept HDR — in `VideoPlayerSurface`'s texture mode (the default), and in its native
   layer where KompozR draws into it (Windows; on Android the frames of KompozR's decoders), not where the platform's
@@ -3518,7 +3551,10 @@ transformer.start(composition, "/sdcard/Movies/out.mp4");
 
 The export runs on Android (MediaCodec and MediaMuxer), Linux (GStreamer), Windows (Media Foundation's source reader,
 encoders and sink writer) and macOS (AVFoundation's AVAssetReader and AVAssetWriter, VideoToolbox's and AudioToolbox's
-encoders); other platforms tell the listener's `on_error` it isn't supported there yet (see the limits).
+encoders); other platforms tell the listener's `on_error` it isn't supported there yet (see the limits). Fragmented
+MP4 is KompozR's own muxer's on Android and Linux (MediaMuxer and GStreamer's `mp4mux` write no fragments an app
+can have as they are made), Media Foundation's fragmented MP4 sink on Windows and AVAssetWriter's segments on macOS
+11 and later; the [fragmented MP4 reference](../../reference/en/fragmented-mp4.md) says what each writes.
 
 ## mpv in the window
 

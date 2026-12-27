@@ -3,6 +3,7 @@
 //! that started it, through its main dispatcher, as Media3 calls them on the application's looper).
 
 use crate::composition::{Composition, EditedMediaItem};
+use crate::muxer::{InAppFragmentedMp4MuxerFactory, MuxerFactory};
 use crate::pipeline::{self, Job, RendererFactory};
 use kompoz_media_engine::export::{ExportPlatform, export_platform};
 use kompoz_video::ColorTransfer;
@@ -173,6 +174,7 @@ struct Inner {
     audio_mime: Option<String>,
     platform: Option<Arc<dyn ExportPlatform>>,
     renderer: RendererFactory,
+    muxer: Option<Rc<dyn MuxerFactory>>,
     running: RefCell<Option<Running>>,
 }
 
@@ -187,6 +189,7 @@ pub struct TransformerBuilder {
     audio_mime: Option<String>,
     platform: Option<Arc<dyn ExportPlatform>>,
     renderer: Option<RendererFactory>,
+    muxer: Option<Rc<dyn MuxerFactory>>,
 }
 
 /// Media3's `MimeTypes.VIDEO_H264`.
@@ -242,7 +245,14 @@ impl Transformer {
     /// Kotlin: `Transformer.Builder(context: Context)` (no context: KompozR's platform is the app's).
     #[allow(non_snake_case)]
     pub fn Builder() -> TransformerBuilder {
-        TransformerBuilder { listeners: Vec::new(), video_mime: None, audio_mime: None, platform: None, renderer: None }
+        TransformerBuilder {
+            listeners: Vec::new(),
+            video_mime: None,
+            audio_mime: None,
+            platform: None,
+            renderer: None,
+            muxer: None,
+        }
     }
 
     /// Kotlin: `addListener(listener: Transformer.Listener)`
@@ -267,21 +277,73 @@ impl Transformer {
         self.start(Composition::of_item(edited_media_item), path);
     }
 
-    /// Exports `composition` to an MP4 file at `path` on a thread of its own; the listeners hear of its end on the
-    /// UI thread. Where the platform can't export yet, they hear of an error saying so.
+    /// Exports `composition` to an MP4 file at `path` on a thread of its own (fragmented MP4, written as it goes,
+    /// where the muxer factory is [`InAppFragmentedMp4Muxer`](crate::InAppFragmentedMp4Muxer)'s); the listeners
+    /// hear of its end on the UI thread. Where the platform can't export yet, they hear of an error saying so.
     ///
     /// # Panics
     /// While another export of this transformer runs (Media3's IllegalStateException).
     ///
     /// Kotlin: `start(composition: Composition, path: String)`
     pub fn start(&self, composition: Composition, path: impl Into<String>) {
+        self.start_output(composition, Some(path.into()), None);
+    }
+
+    /// Exports `composition` as fragmented MP4 to `output_stream`, piece by piece as it is made: the initialization
+    /// segment, then each fragment, each in one `write_all` followed by a `flush` (on the export's thread), so that
+    /// a server sends each at once. The fragments' duration is the muxer factory's
+    /// ([`InAppFragmentedMp4Muxer::Factory`](crate::InAppFragmentedMp4Muxer::Factory)'s; another factory, or none:
+    /// its default, 2 s). The stream refusing a piece (a client gone) ends the export with
+    /// `ERROR_CODE_MUXING_FAILED`; [`cancel`](Self::cancel) stops it. KompozR's (Media3's Transformer writes to a
+    /// path; its `FragmentedMp4Muxer` writes to an `OutputStream`).
+    ///
+    /// # Panics
+    /// While another export of this transformer runs.
+    pub fn start_to_stream(&self, composition: Composition, output_stream: impl std::io::Write + Send + 'static) {
+        self.start_output(composition, None, Some(Box::new(output_stream)));
+    }
+
+    /// [`start_to_stream`](Self::start_to_stream), the same pieces written into a file at `path` too (the file a
+    /// fragmented MP4 that plays as it grows). KompozR's.
+    ///
+    /// # Panics
+    /// While another export of this transformer runs.
+    pub fn start_to_file_and_stream(
+        &self,
+        composition: Composition,
+        path: impl Into<String>,
+        output_stream: impl std::io::Write + Send + 'static,
+    ) {
+        self.start_output(composition, Some(path.into()), Some(Box::new(output_stream)));
+    }
+
+    /// The fragments' duration (µs) the export is written in, none for an MP4 file: the muxer factory's; with a
+    /// stream, fragmented whatever the factory (its default where it writes a file).
+    fn fragment_duration_us(&self, streamed: bool) -> Option<i64> {
+        let asked = self.0.muxer.as_ref().and_then(|m| m.fragment_duration_us());
+        match asked {
+            Some(d) => Some(d),
+            None if streamed => InAppFragmentedMp4MuxerFactory::default().fragment_duration_us(),
+            None => None,
+        }
+    }
+
+    fn start_output(
+        &self,
+        composition: Composition,
+        path: Option<String>,
+        output_stream: Option<Box<dyn std::io::Write + Send>>,
+    ) {
         assert!(self.0.running.borrow().is_none(), "an export is already running: cancel it or wait for its end");
         let slot: Arc<(Mutex<Slot>, Condvar)> = Arc::default();
         let (cancel, progress) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicI32::new(-1)));
         let platform = self.0.platform.clone().or_else(export_platform);
+        let fragment_duration_us = self.fragment_duration_us(output_stream.is_some());
         let job = platform.map(|platform| Job {
             composition: composition.clone(),
-            path: path.into(),
+            path,
+            output_stream: Mutex::new(output_stream),
+            fragment_duration_us,
             video_mime: self.0.video_mime.clone(),
             audio_mime: self.0.audio_mime.clone(),
             platform,
@@ -455,6 +517,15 @@ impl TransformerBuilder {
         self.platform = Some(platform);
         self
     }
+    /// What writes the export: [`InAppMp4Muxer::Factory()`](crate::InAppMp4Muxer::Factory), an MP4 file (the
+    /// default), or [`InAppFragmentedMp4Muxer::Factory(…)`](crate::InAppFragmentedMp4Muxer::Factory), fragmented MP4
+    /// written as the export goes.
+    ///
+    /// Kotlin: `setMuxerFactory(muxerFactory: Muxer.Factory)`
+    pub fn set_muxer_factory(mut self, muxer_factory: impl MuxerFactory + 'static) -> Self {
+        self.muxer = Some(Rc::new(muxer_factory));
+        self
+    }
     /// What draws the pictures (KompozR's: the GPU's by default; a test's own).
     pub fn set_frame_renderer(mut self, renderer: RendererFactory) -> Self {
         self.renderer = Some(renderer);
@@ -467,6 +538,7 @@ impl TransformerBuilder {
             audio_mime: self.audio_mime,
             platform: self.platform,
             renderer: self.renderer.unwrap_or_else(pipeline::gpu_renderer),
+            muxer: self.muxer,
             running: RefCell::new(None),
         }))
     }

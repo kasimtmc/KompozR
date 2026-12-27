@@ -10,6 +10,8 @@
 * super FakeSink - MediaSink
 * super FakeVideo - VideoDecoder
 * super GpuFrames - FrameRenderer
+* super InAppFragmentedMp4MuxerFactory - MuxerFactory
+* super InAppMp4MuxerFactory - MuxerFactory
 * super ListenerFns - Listener
 * super NoGpu - FrameRenderer
 * super Recording - Listener
