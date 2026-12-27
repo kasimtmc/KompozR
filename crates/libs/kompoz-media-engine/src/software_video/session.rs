@@ -269,6 +269,15 @@ pub(super) fn nearest_key_frame(source: &mut dyn super::presenter::CodedSource, 
     }
 }
 
+/// The time (µs) of the video's key frame nearest `us` in a file KompozR's demuxer reads (MP4, Matroska/WebM, IVF,
+/// Ogg), read from its coded frames whatever its index says (a WebM whose one cue point is its start, too); none
+/// where it doesn't read the file or the file has no video. What a platform's thumbnail then decodes exactly.
+pub fn key_frame_near(source: Box<dyn ByteSource + Send>, us: i64) -> Option<i64> {
+    let mut demuxer = VideoDemuxer::open(source)?;
+    demuxer.info().video.as_ref()?;
+    nearest_key_frame(&mut demuxer, us)
+}
+
 /// The frame shown at `us` of a file ([`SeekMode::EXACT`]), or its key frame nearest `us`
 /// ([`SeekMode::CLOSEST_SYNC`]: [`nearest_key_frame`], that frame alone decoded), made RGBA on the CPU as it is
 /// shown (its pixels' aspect ratio applied, turned as the container says: a thumbnail), if KompozR decodes its video.

@@ -718,7 +718,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   that engine's limits: none on Linux without GStreamer (and, from the kompoz tool's packages, no H.264 frame without
   `gstreamer-libav`), none of a format the platform's engine and KompozR's decoders both lack. The key frame nearest
   the time (`SeekMode.CLOSEST_SYNC`) is looked for over at most 1000 coded frames after the one before (2000 by
-  KompozR's demuxer; a longer group of pictures gives the key frame before); on the web an element's (not KompozR's
+  KompozR's demuxer; a longer group of pictures gives the key frame before; on Linux a media KompozR's demuxer doesn't read, or one over HTTP, by GStreamer's key-unit seek, which snaps by the container's index); on the web an element's (not KompozR's
   decoders') where the browser has `fastSeek` (Firefox, Safari), elsewhere (Chrome) the exact frame; Android's
   `MediaMetadataRetriever` (ExoPlayer's fallback) picks its own. It is decoded whole and scaled down on the CPU (a
   box filter); it suspends (a coroutine's), there is no blocking call of it.
