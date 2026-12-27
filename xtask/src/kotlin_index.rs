@@ -1359,6 +1359,10 @@ struct Scan {
     items: Vec<KItem>,
     /// The types that are futures (`impl Future for Delay`): a function giving one suspends.
     futures: BTreeSet<String>,
+    /// (stage 20) Those futures' outputs, by name: the impl's type parameters in the type's order and its `type Output`
+    /// (`impl<T> Future for WithContextBackground<T> { type Output = T; }`): what a call of a function giving one is
+    /// in Kotlin, awaited (`withContext(Dispatchers.IO) { … }` a `T`).
+    future_outputs: BTreeMap<String, (Vec<String>, Type)>,
     /// `impl XArgs for (…)`'s, by trait: the overloads of the function taking `impl XArgs`, with the impl's
     /// associated types (`type Animatable = Animatable<f32, AnimationVector1D>`: what that overload gives).
     overloads: BTreeMap<String, Vec<(Type, Option<String>, Vec<(String, Type)>)>>,
@@ -1985,6 +1989,31 @@ fn prescan(items: &[Item], scan: &mut Scan) {
                     }
                     if trait_name == "Future" {
                         scan.futures.insert(type_name(&imp.self_ty));
+                        let output = imp.items.iter().find_map(|i| match i {
+                            syn::ImplItem::Type(t) if t.ident == "Output" => Some(t.ty.clone()),
+                            _ => None,
+                        });
+                        // (the type's arguments, each a type parameter of the impl's: what the output names)
+                        let params: Option<Vec<String>> = match &*imp.self_ty {
+                            Type::Path(p) => match p.path.segments.last().map(|s| &s.arguments) {
+                                Some(syn::PathArguments::AngleBracketed(a)) => a
+                                    .args
+                                    .iter()
+                                    .filter(|g| !matches!(g, syn::GenericArgument::Lifetime(_)))
+                                    .map(|g| match g {
+                                        syn::GenericArgument::Type(Type::Path(t)) => {
+                                            t.path.get_ident().map(|i| i.to_string())
+                                        }
+                                        _ => None,
+                                    })
+                                    .collect(),
+                                _ => Some(Vec::new()),
+                            },
+                            _ => None,
+                        };
+                        if let (Some(output), Some(params)) = (output, params) {
+                            scan.future_outputs.insert(type_name(&imp.self_ty), (params, output));
+                        }
                     }
                     if trait_name == "Deref"
                         && let Some(target) = imp.items.iter().find_map(|i| match i {
@@ -2839,6 +2868,16 @@ fn function(cx: &Cx, attrs: &[Attribute], sig: &Signature, owner: &str, via: &st
         if p.path.segments.last().is_some_and(|s| scan.boxed_futures.contains_key(&s.ident.to_string()))));
     if sig.asyncness.is_some() || returns_future(&sig.output, &bounds, &scan.futures) || boxed {
         it.flags.insert("SUSPEND");
+    }
+    // ((stage 20) a named future of the crate's that is generic — `WithContextBackground<T>` —: its output, what the
+    // awaited call is (a future of no type parameters, `Delay`, keeps its name, as before))
+    if let ReturnType::Type(_, t) = &sig.output
+        && let Type::Path(p) = &**t
+        && let Some(last) = p.path.segments.last()
+        && scan.future_outputs.get(&last.ident.to_string()).is_some_and(|(params, _)| !params.is_empty())
+        && let Some(output) = boxed_output(t, &scan.future_outputs)
+    {
+        it.ret = output;
     }
     if sig.constness.is_some() {
         it.flags.insert("CONST");
