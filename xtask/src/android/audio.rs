@@ -133,15 +133,30 @@ fn build(workspace: &Path, abi: &str) -> Result<PathBuf, String> {
     if !status.success() {
         return Err(format!("cargo ndk: {status}"));
     }
-    // (cargo-ndk passes none of cargo's messages on: the test's program is the newest of its name)
+    // (cargo-ndk passes none of cargo's messages on: the test's program is the newest of its name, where cargo
+    // keeps a test's program — its build directory, the target directory unless configured otherwise)
     let target = std::env::var_os("CARGO_TARGET_DIR").map(PathBuf::from).unwrap_or_else(|| workspace.join("target"));
-    let deps = target.join(triple).join("debug/deps");
-    let programs = std::fs::read_dir(&deps).map_err(|e| format!("{}: {e}", deps.display()))?.filter_map(|e| {
-        let e = e.ok()?;
-        let modified = e.metadata().ok()?.modified().ok()?;
-        Some((e.file_name().to_string_lossy().into_owned(), modified, e.path()))
+    let build_dir = std::env::var_os("CARGO_BUILD_BUILD_DIR").map(PathBuf::from).unwrap_or(target);
+    let debug = build_dir.join(triple).join("debug");
+    let programs = program_dirs(&debug, "kompoz-audio").into_iter().flat_map(|dir| {
+        std::fs::read_dir(dir).into_iter().flatten().filter_map(|e| {
+            let e = e.ok()?;
+            let modified = e.metadata().ok()?.modified().ok()?;
+            Some((e.file_name().to_string_lossy().into_owned(), modified, e.path()))
+        })
     });
-    test_program(programs).ok_or(format!("cargo ndk built no audio_device test program in {}", deps.display()))
+    test_program(programs).ok_or(format!("cargo ndk built no audio_device test program in {}", debug.display()))
+}
+
+/// The folders of a profile's build folder (`debug`) where cargo puts `package`'s test programs: `deps` (the layout
+/// of cargo before its build directory's new one), and each `build/<package>/<hash>/out` (the new layout's: a unit's
+/// own folder, its program not copied to `deps`).
+fn program_dirs(debug: &Path, package: &str) -> Vec<PathBuf> {
+    let mut dirs = vec![debug.join("deps")];
+    if let Ok(units) = std::fs::read_dir(debug.join("build").join(package)) {
+        dirs.extend(units.filter_map(|u| u.ok()).map(|u| u.path().join("out")).filter(|d| d.is_dir()));
+    }
+    dirs
 }
 
 /// The `audio_device` test's program among a deps folder's files (name, when written, path): the newest
@@ -255,7 +270,7 @@ impl Capture {
 
 #[cfg(test)]
 mod tests {
-    use super::{Capture, test_program, volume_range};
+    use super::{Capture, program_dirs, test_program, volume_range};
     use std::path::PathBuf;
 
     /// A WAV of QEMU's driver (16-bit stereo; its lengths not written yet) of `samples` (mono, both channels).
@@ -332,5 +347,20 @@ mod tests {
         ];
         assert_eq!(test_program(files.into_iter()), Some(PathBuf::from("/deps/audio_device-3c4d")));
         assert_eq!(test_program(vec![file("libkompoz_audio-1.rlib", 1)].into_iter()), None);
+    }
+
+    /// Cargo's two layouts of a build folder: a test's program in `deps`, or in its unit's own `out` folder (the new
+    /// layout's `build/<package>/<hash>/out`, what CI's cargo makes).
+    #[test]
+    fn test_programs_are_looked_for_in_both_layouts() {
+        let debug = std::env::temp_dir().join(format!("kompoz-xtask-program-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&debug);
+        let unit = debug.join("build/kompoz-audio/0123abcd/out");
+        std::fs::create_dir_all(&unit).unwrap();
+        std::fs::create_dir_all(debug.join("build/kompoz-audio/4567ef01")).unwrap(); // (a unit without one)
+        std::fs::create_dir_all(debug.join("build/kompoz-other/89ab/out")).unwrap();
+        assert_eq!(program_dirs(&debug, "kompoz-audio"), [debug.join("deps"), unit]);
+        let _ = std::fs::remove_dir_all(&debug);
+        assert_eq!(program_dirs(&debug, "kompoz-audio"), [debug.join("deps")]);
     }
 }

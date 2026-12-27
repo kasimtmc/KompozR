@@ -1659,8 +1659,10 @@ köşeleri düzdür.
 - Windows 11 22H2 ve sonrası: saydam bir pencerenin DirectComposition içeriğinin arkasında DWM'nin sistem arka planı
   (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` ve macOS'un malzemeleri en yakınına eşlenir), DWM'nin
   çerçevesi istemci alanına genişletilmiş olarak (onunla ince bir kenarlık ve DWM'nin gölgesi gelir). Çerçeveli bir
-  pencere standart başlık çubuğunu, düğmelerini ve boyutlandırma kenarlıklarını korur (malzeme başlık çubuğunun altında
-  da sürer, köşeler DWM'nin varsayılanıdır); çerçevesiz bir pencerenin köşeleri DWM'nindir (`cornerRadius`'a göre
+  pencere arka planla açıldığında standart başlık çubuğunu, düğmelerini ve boyutlandırma kenarlıklarını korur (malzeme
+  başlık çubuğunun altında da sürer, köşeler DWM'nin varsayılanıdır; çerçevesi açılırken seçilir: arka planı sonradan
+  verilen bir pencere, her saydam pencere gibi KompozR'ın başlık çubuğunu korur, malzeme onun altında); onda Windows'un
+  kendi menü çubuğu gösterilmez (menüleri uygulama çizer); çerçevesiz bir pencerenin köşeleri DWM'nindir (`cornerRadius`'a göre
   yuvarlak, küçük ya da kare: 2 dp'nin altı kare, 6 dp'nin altı küçük), tam yarıçap değil; arka planla açılan bir
   pencerenin DWM'nin gölgesi olur, KompozR `shadow` için yer ayırmaz. Acrylic yalnızca pencere etkinken görünür (DWM etkin olmayanı düz doldurur); saydamlık efektleri kapalıyken ya
   da yüksek karşıtlıkta DWM onu yine düz doldurur (`isBlurred` yanlış). Cam pencerenindir: işaretçi, saydam bir

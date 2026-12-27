@@ -122,6 +122,9 @@ struct WinPip {
 }
 
 // DWM's window attributes (dwmapi.h) and their values.
+/// Whether DWM renders the window's non-client area (a BOOL), read back: the policy below is only set.
+#[cfg(test)]
+const DWMWA_NCRENDERING_ENABLED: u32 = 1;
 const DWMWA_NCRENDERING_POLICY: u32 = 2;
 const DWMNCRP_DISABLED: u32 = 1;
 const DWMNCRP_ENABLED: u32 = 2;
@@ -748,10 +751,14 @@ impl WindowState {
         }
     }
 
-    /// Whether the window has no frame of the system's (undecorated, or transparent): a popup, its client area the
-    /// whole window.
+    /// Whether the window has no frame of the system's (undecorated, or transparent without a backdrop under the
+    /// system's frame): a popup, its client area the whole window.
     fn popup(&self) -> bool {
-        self.frame.get() == Frame::None || self.transparency.get() != Transparency::Opaque
+        match self.frame.get() {
+            Frame::None => true,
+            Frame::Own => self.transparency.get() != Transparency::Opaque,
+            Frame::System => false,
+        }
     }
 
     /// Whether it is a layered window (transparent where DirectComposition can't be had): its frames its pixels.
@@ -939,7 +946,8 @@ impl WindowState {
                 if self.backdrop_frame(hwnd, desktop) {
                     return;
                 }
-                Frame::None
+                // (a decorated one's backdrop taken back: still the system's caption)
+                if self.frame.get() == Frame::System { Frame::System } else { Frame::None }
             }
             Transparency::Opaque => self.frame.get(),
         };
@@ -1012,7 +1020,9 @@ impl WindowState {
     /// draws them), its shortcuts as the window's accelerators; who shows them.
     fn show_menus(&self, hwnd: Hwnd) -> MenuBarShown {
         let menus = self.menus.borrow().clone();
-        let native = self.frame.get() == Frame::System && !self.popup();
+        // (A transparent window's non-client area has no surface of GDI's to draw Windows' menu bar on: drawn.)
+        let native =
+            self.frame.get() == Frame::System && !self.popup() && self.transparency.get() == Transparency::Opaque;
         let made = match (&menus, native, hwnd.is_none()) {
             // (No menus: no row of Windows' at all, nothing drawn either.)
             (Some(menus), true, false) if !menus.is_empty() => {
@@ -1407,6 +1417,15 @@ impl WindowHandler for WindowState {
             // frame paints nothing, as a layered window's fully transparent pixels let it through (Windows hit-tests
             // those, not DirectComposition's content); its frame's answer where it paints.
             wm::WM_NCHITTEST if self.transparency.get() == Transparency::Composed => {
+                // (A decorated window's frame first, the system's: its caption, buttons and borders Windows' answers,
+                // never let through.)
+                if self.frame.get() == Frame::System && !self.popup() && self.windowed.get().is_none() {
+                    let system = hwnd.default_procedure(message, w, l);
+                    if system != frame::HTCLIENT {
+                        self.let_through(hwnd, false);
+                        return Some(system);
+                    }
+                }
                 let (sx, sy) = point_of(l);
                 let (x, y) = hwnd.screen_to_client(sx, sy);
                 if frame::lets_through(true, self.paints_at(x, y), self.buttons.get() != 0) {
@@ -2009,7 +2028,6 @@ impl Platform for Win32Window {
         let state = &self.state;
         *state.title.borrow_mut() = spec.title.clone();
         let own = self.option("KOMPOZ_DECORATIONS").is_some_and(|v| v.trim() == "kompoz");
-        state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own));
         // (A transparent window: shown through DirectComposition where it can be had, made for it — no redirection
         // surface, a style fixed as the window is made —, else layered.)
         state.transparency.set(match spec.transparent {
@@ -2017,6 +2035,11 @@ impl Platform for Win32Window {
             true if super::native_layer::available() => Transparency::Composed,
             true => Transparency::Layered,
         });
+        // (stage 20) A decorated transparent window opened with a backdrop keeps the system's frame, DWM's material
+        // under its caption (shown through DirectComposition: a layered window has no backdrop); decided as the
+        // window is made, its style with it.
+        let backdrop = !spec.backdrop.is_none() && state.transparency.get() == Transparency::Composed;
+        state.frame.set(Frame::of(spec.undecorated || spec.popup.is_some(), spec.transparent, own, backdrop));
         // (nothing drawn in it yet, nothing let through: a window opened again starts afresh)
         state.drawn.borrow_mut().take();
         state.through.set(false);
@@ -2846,11 +2869,23 @@ mod tests {
         assert_eq!((r.width(), r.height()), (cw, ch));
         assert!(w.metrics().title_bar.is_none());
         let edge = (8.0 * w.scale()).round() as i32;
+        // (The band is KompozR's resize handles, laid over the content by the app as Compose Desktop's
+        // UndecoratedWindowResizer — its window's `resizer`, while resizable and floating —: none yet, the edges are
+        // the client area's; the handles placed, their edges'.)
+        assert_eq!(hit_at(hwnd, 1, ch / 2), HTCLIENT);
+        use kompoz_ui::window::ResizeEdge;
+        w.set_window_hit_areas(&[
+            (WindowHitArea::Resize(ResizeEdge::Left), IntRect::new(0, edge, edge, ch - edge)),
+            (WindowHitArea::Resize(ResizeEdge::Top), IntRect::new(edge, 0, cw - edge, edge)),
+            (WindowHitArea::Resize(ResizeEdge::BottomRight), IntRect::new(cw - edge, ch - edge, cw, ch)),
+        ]);
         assert_eq!(hit_at(hwnd, 1, ch / 2), HTLEFT);
         assert_eq!(hit_at(hwnd, cw - 1, ch - 1), HTBOTTOMRIGHT);
         assert_eq!(hit_at(hwnd, cw / 2, edge - 1), HTTOP);
         assert_eq!(hit_at(hwnd, cw / 2, edge), HTCLIENT);
+        // (not resizable: the app takes its handles away)
         w.set_resizable(false);
+        w.set_window_hit_areas(&[]);
         assert_eq!(hit_at(hwnd, 1, ch / 2), HTCLIENT);
         assert_eq!(w.set_menu_bar(Some(&[])), MenuBarShown::Drawn);
         assert!(!w.presents_pixels());
@@ -2985,7 +3020,7 @@ mod tests {
             return;
         }
         assert_eq!(taken, Some(2), "Mica (DWMSBT_MAINWINDOW)");
-        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_POLICY), Some(DWMNCRP_ENABLED), "DWM's frame rendered");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1), "DWM's frame rendered");
         assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
         assert_eq!(w.state.shadow_margin(), [0; 4], "DWM's shadow: no room for KompozR's");
         assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects(), "shown as the effects are on");
@@ -3031,12 +3066,22 @@ mod tests {
         );
         let hwnd = w.hwnd();
         let (cw, ch) = hwnd.client_size();
+        let composed = super::super::native_layer::available();
+        if !composed {
+            // (layered where DirectComposition can't be had (wine): no backdrop, KompozR's title bar as any
+            // transparent window's)
+            assert_eq!(w.state.frame.get(), Frame::Own);
+            assert!(!w.backdrop_shown(), "no backdrop behind a layered window");
+            drop(w);
+            shared.close();
+            return;
+        }
         assert_eq!(w.state.frame.get(), Frame::System, "the system's frame");
         assert_eq!(w.state.shadow_margin(), [0; 4]);
+        assert_eq!(w.metrics().title_bar, None, "no title bar of KompozR's");
         // (the system's caption: its middle drags, its close button closes)
         assert_eq!(hit_at(hwnd, cw / 2, -8), frame::HTCAPTION, "its title bar");
         assert_eq!(hit_at(hwnd, cw - 12, -8), frame::HTCLOSE, "its close button");
-        let composed = super::super::native_layer::available();
         let taken = hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE);
         if !composed || taken.is_none_or(|t| t <= DWMSBT_NONE) {
             println!("  (no system backdrop here: composed {composed}, DWM's answer {taken:?})");
@@ -3046,7 +3091,7 @@ mod tests {
             return;
         }
         assert_eq!(taken, Some(2), "Mica (DWMSBT_MAINWINDOW)");
-        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_POLICY), Some(DWMNCRP_ENABLED), "DWM's frame rendered");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1), "DWM's frame rendered");
         assert_eq!(
             hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE),
             Some(0),
@@ -3062,6 +3107,7 @@ mod tests {
         w.set_backdrop(&WindowBackdrop::None);
         assert!(!w.backdrop_shown());
         assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
+        assert_eq!(w.state.frame.get(), Frame::System);
         assert_eq!(hit_at(hwnd, cw / 2, -8), frame::HTCAPTION, "its title bar still the system's");
         drop(w);
         shared.close();

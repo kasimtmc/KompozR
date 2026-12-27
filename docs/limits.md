@@ -1576,7 +1576,9 @@ for its shadow, and square while it is maximized or full screen.
 - Windows 11 22H2 on: DWM's system backdrop (`DWMWA_SYSTEMBACKDROP_TYPE`: Mica, Acrylic, Mica Alt; `Blur` and macOS's
   materials map to the nearest), behind the DirectComposition content of a transparent window, DWM's frame extended
   over the client area (a thin border and DWM's shadow come with it). A decorated window keeps the standard caption,
-  its buttons and its resizing borders (the material under the caption as well, DWM's corners its default); an
+  its buttons and its resizing borders (the material under the caption as well, DWM's corners its default) when it
+  opens with a backdrop (its frame is chosen as it opens: one given its backdrop later keeps KompozR's title bar, as
+  any transparent window, the material under it); Windows' own menu bar isn't shown on it (the app draws its menus); an
   undecorated window's corners are DWM's (round, small or square by `cornerRadius`: under 2 dp square, under 6 dp
   small), not the exact radius, and a window opened with a backdrop has DWM's shadow, no room of KompozR's for
   `shadow`. Acrylic shows only while the window is

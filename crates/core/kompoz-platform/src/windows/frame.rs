@@ -47,12 +47,13 @@ pub enum Frame {
 impl Frame {
     /// The frame a window has: none undecorated, KompozR's where asked (`own`) or where the window is transparent
     /// (a transparent window shows no frame of the system's: its title bar is KompozR's, as the `Window` docs say), else
-    /// the system's.
-    pub fn of(undecorated: bool, transparent: bool, own: bool) -> Frame {
-        match (undecorated, transparent || own) {
-            (true, _) => Frame::None,
-            (false, true) => Frame::Own,
-            (false, false) => Frame::System,
+    /// the system's — a transparent window's too where it has a system backdrop (`backdrop`: shown through
+    /// DirectComposition, DWM's material under the standard caption and the client area alike).
+    pub fn of(undecorated: bool, transparent: bool, own: bool, backdrop: bool) -> Frame {
+        match (undecorated, own, transparent && !backdrop) {
+            (true, ..) => Frame::None,
+            (false, true, _) | (false, false, true) => Frame::Own,
+            (false, false, false) => Frame::System,
         }
     }
 }
@@ -319,10 +320,14 @@ mod tests {
 
     #[test]
     fn frames_and_sizes() {
-        assert_eq!(Frame::of(false, false, false), Frame::System);
-        assert_eq!(Frame::of(false, false, true), Frame::Own);
-        assert_eq!(Frame::of(false, true, false), Frame::Own);
-        assert_eq!(Frame::of(true, true, true), Frame::None);
+        assert_eq!(Frame::of(false, false, false, false), Frame::System);
+        assert_eq!(Frame::of(false, false, true, false), Frame::Own);
+        assert_eq!(Frame::of(false, true, false, false), Frame::Own);
+        assert_eq!(Frame::of(true, true, true, false), Frame::None);
+        // (stage 20) A decorated transparent window's backdrop: the system's frame round it, unless KompozR's is asked.
+        assert_eq!(Frame::of(false, true, false, true), Frame::System);
+        assert_eq!(Frame::of(false, true, true, true), Frame::Own);
+        assert_eq!(Frame::of(true, true, false, true), Frame::None);
         // (Windows 11's at 96 DPI: 8 px borders around, a 31 px caption with its border.)
         let insets = (8, 31, 8, 8);
         assert_eq!(outer_size(Frame::System, false, 400, 300, insets), (416, 339));

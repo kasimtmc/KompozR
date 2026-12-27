@@ -236,13 +236,15 @@ fn hexadecimal_floats_from_text_as_java_reads_them() {
     assert_eq!("0x1p-149".to_float(), f32::from_bits(1));
     assert_eq!("0x1p128".to_float(), f32::INFINITY);
     assert_eq!("0x1.fffffep127".to_float(), f32::MAX);
-    // One rounding, to the nearest, ties to even, a float's own (not through a double).
-    assert_eq!("0x1.fffffffffp0".to_double(), 1.0 + (2f64.powi(36) - 1.0) / 2f64.powi(36));
+    // One rounding, to the nearest, ties to even, a float's own (not through a double). (The powers of two exact,
+    // from integers: Miri adds its noise to powi.)
+    let two_to = |n: u32| (1u128 << n) as f64;
+    assert_eq!("0x1.fffffffffp0".to_double(), 2.0 - 1.0 / two_to(36));
     assert_eq!("0x1.fffffffffp0".to_float(), 2.0);
     assert_eq!("0x1.000001p0".to_float(), 1.0);
-    assert_eq!("0x1.000003p0".to_float(), 1.0 + 2f32.powi(-22));
-    assert_eq!("0x1.0000010000000000000001p0".to_float(), 1.0 + 2f32.powi(-23));
-    assert_eq!("0x100000000000000000000p0".to_double(), 2f64.powi(80));
+    assert_eq!("0x1.000003p0".to_float(), 1.0 + 1.0 / two_to(22) as f32);
+    assert_eq!("0x1.0000010000000000000001p0".to_float(), 1.0 + 1.0 / two_to(23) as f32);
+    assert_eq!("0x100000000000000000000p0".to_double(), two_to(80));
     // Not numbers: no binary exponent, no digits, anything after it, a second sign.
     for s in ["0x1.8", "0xp1", "0x.p1", "0x1.8p", "0x1.8p1x", "0x", "0x1.8pf", "0x1g", "+-1", "--0x1p0", "0x1p1.5"] {
         assert_eq!(s.to_double_or_null(), None, "{s}");

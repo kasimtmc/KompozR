@@ -2148,15 +2148,13 @@ mod tests {
     fn dep_info(deps: &Path, krate: &str, hash: &str, package: &Path) {
         fs::create_dir_all(deps).unwrap();
         let rmeta = deps.join(format!("lib{krate}-{hash}.rmeta"));
+        // (the sources joined as paths: on Windows a canonical path is a verbatim one, `\\?\C:\…`, where `/` isn't
+        // a separator — rustc names the sources as cargo gives them, never so)
+        let src = package.join("src");
+        let (lib, more) = (src.join("lib.rs"), src.join("more.rs"));
         fs::write(
             deps.join(format!("{krate}-{hash}.d")),
-            format!(
-                "{}: {}/src/lib.rs {}/src/more.rs\n\n{}/src/lib.rs:\n",
-                rmeta.display(),
-                package.display(),
-                package.display(),
-                package.display()
-            ),
+            format!("{}: {} {}\n\n{}:\n", rmeta.display(), lib.display(), more.display(), lib.display()),
         )
         .unwrap();
     }

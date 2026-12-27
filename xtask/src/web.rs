@@ -546,22 +546,25 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                 // last shot (the web's script waits before it quits), a screen reader activates the e-mail field and types into
                 // it (the text area linked to it), then the password field (a password input linked), then a message
                 // row's custom action (its button beside the row: the count of unread messages, a live region, said).
-                // (stage 20) Then a finger's long press on the e-mail field's first word ("ali"), the text toolbar it
-                // shows (its items, the framework's Turkish texts) and its Copy tapped; another long press on its last
-                // word ("ornek.com") and Paste tapped (the app's own copy pasted: a script's tap may not read the
-                // browser's clipboard), then ".tr" typed after it; meanwhile the text area's keyboard attributes (and `aria-multiline`) never
+                // (stage 20) Then a finger's long press on the e-mail field's first word ("ali"), its selection grown
+                // to the whole address by smart selection (Compose's `isSmartSelectionEnabled`, on by default), the text
+                // toolbar it shows (its items, the framework's Turkish texts: no Select All, all of it selected) and its
+                // Copy tapped; another long press on its last word ("ornek.com"), the whole address selected again, and
+                // Paste tapped (the app's own copy pasted: a script's tap may not read the browser's clipboard), then
+                // ".tr" typed after it; meanwhile the text area's keyboard attributes (and `aria-multiline`) never
                 // written again nor its focus lost, as the selection moved or the long press ended (a phone's keyboard
                 // closed and opened again). In Chrome the fingers are a touch screen's (devtools.rs), the browser's
                 // gestures with them. (Headless Chrome on Linux makes no context menu of a long press: the focus
                 // Chrome on Android took at its end is checked on a phone.)
-                // (stage 20) Then, in the e-mail field (its text "ali@ali.tr", the caret at its end), the browser's
+                // (stage 20) Then, in the e-mail field (its text "ali@ornek.com.tr", the caret at its end), the browser's
                 // own input (drive.rs: Chrome's DevTools protocol, Firefox's WebDriver BiDi): an input method's
                 // composition as a Japanese one's — its composing text grown, its caret moved inside it, committed as
                 // its conversion; another called off —, the field as the app told the platform checked at each step
                 // (its text, its caret, the span composed, which the field underlines); then the clipboard, the
                 // browser's own: Ctrl+A and Ctrl+C (the app's copy in the browser's copy event: the clipboard holds
                 // it), another part of the page's copy, Ctrl+V (the browser's paste event bringing it), and the text
-                // toolbar's Copy and Paste clicked (a user's gesture: the clipboard written, and read, within it).
+                // toolbar's Copy and Paste clicked (a user's gesture: the clipboard written, and read, within it), each
+                // after a long press selecting the whole address the field then holds.
                 let web = s.replace("shot 02.png; quit", "shot 02.png; wait 800; quit");
                 let drive = "72:aria:00.aria.txt;166:aria:01.aria.txt;228:aria:02.aria.txt;\
                              262:ariaclick:textbox:E-posta E-posta;268:watch;270:type:ali@ornek.com;278:watched:03.watch.txt;\
@@ -650,28 +653,35 @@ fn runs(workspace: &Path, names: &[&str]) -> Result<Vec<Run>, String> {
                             vec!["\"Ayşe: Toplantı yarın 10'da Son eylem: okundu\"", "polite: 2 okunmamış ileti"],
                         ),
                         ("03.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
-                        ("06.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
-                        ("07.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
-                        ("08.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali.tr\" (text area) focused"]),
+                        // (a long press in an address selects all of it: no Select All)
+                        ("06.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        ("07.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        (
+                            "08.aria.txt",
+                            vec!["  textbox \"E-posta E-posta … value=\"ali@ornek.com.tr\" (text area) focused"],
+                        ),
                         ("08.watch.txt", vec!["attribute writes: 0", "blurs: 0"]),
                         // (the composition: UTF-16 offsets)
-                        ("09.field.txt", vec!["text=\"ali@ali.trか\" selection=11,11 composition=10,11"]),
-                        ("10.field.txt", vec!["text=\"ali@ali.trかな\" selection=12,12 composition=10,12"]),
-                        ("11.field.txt", vec!["text=\"ali@ali.trかんな\" selection=11,11 composition=10,13"]),
-                        ("12.field.txt", vec!["text=\"ali@ali.tr仮名\" selection=12,12 composition=none"]),
-                        ("13.field.txt", vec!["text=\"ali@ali.tr仮名あ\" selection=13,13 composition=12,13"]),
-                        ("14.field.txt", vec!["text=\"ali@ali.tr仮名\" selection=12,12 composition=none"]),
-                        ("14.aria.txt", vec!["  textbox \"E-posta E-posta … value=\"ali@ali.tr仮名\" (text area) focused"]),
+                        ("09.field.txt", vec!["text=\"ali@ornek.com.trか\" selection=17,17 composition=16,17"]),
+                        ("10.field.txt", vec!["text=\"ali@ornek.com.trかな\" selection=18,18 composition=16,18"]),
+                        ("11.field.txt", vec!["text=\"ali@ornek.com.trかんな\" selection=17,17 composition=16,19"]),
+                        ("12.field.txt", vec!["text=\"ali@ornek.com.tr仮名\" selection=18,18 composition=none"]),
+                        ("13.field.txt", vec!["text=\"ali@ornek.com.tr仮名あ\" selection=19,19 composition=18,19"]),
+                        ("14.field.txt", vec!["text=\"ali@ornek.com.tr仮名\" selection=18,18 composition=none"]),
+                        (
+                            "14.aria.txt",
+                            vec!["  textbox \"E-posta E-posta … value=\"ali@ornek.com.tr仮名\" (text area) focused"],
+                        ),
                         // (the clipboard)
-                        ("15.field.txt", vec!["text=\"ali@ali.tr仮名\" selection=0,12 composition=none"]),
-                        ("16.clipboard.txt", vec!["clipboard: \"ali@ali.tr仮名\""]),
+                        ("15.field.txt", vec!["text=\"ali@ornek.com.tr仮名\" selection=0,18 composition=none"]),
+                        ("16.clipboard.txt", vec!["clipboard: \"ali@ornek.com.tr仮名\""]),
                         ("17.clipboard.txt", vec!["clipboard: \"dış@pano.tr\""]),
                         ("18.field.txt", vec!["text=\"dış@pano.tr\" selection=11,11 composition=none"]),
-                        ("19.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
-                        ("20.clipboard.txt", vec!["clipboard: \"dış\""]),
+                        ("19.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        ("20.clipboard.txt", vec!["clipboard: \"dış@pano.tr\""]),
                         ("21.clipboard.txt", vec!["clipboard: \"pano\""]),
-                        ("22.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes | Tümünü seç"]),
-                        ("23.field.txt", vec!["text=\"pano@pano.tr\" selection=4,4 composition=none"]),
+                        ("22.toolbar.txt", vec!["toolbar shown: Kopyala | Yapıştır | Kes"]),
+                        ("23.field.txt", vec!["text=\"pano\" selection=4,4 composition=none"]),
                     ],
                     extra: vec![],
                 })
