@@ -2125,7 +2125,10 @@ impl Platform for X11Platform {
         if let Some(anchor) = app.popup.and_then(|p| p.anchor) {
             self.place_popup(anchor);
         } else if let Some((x, y)) = app.position {
-            let (x, y) = ((x.0 as f64 * scale).round() as i32, (y.0 as f64 * scale).round() as i32);
+            // (stage 20: the position is the window's own, as `set_position` and `window_position` have it — a
+            // floating window's room for its shadow outside it, the X window that much up and to the left)
+            let [l, t, ..] = self.shadow_margin();
+            let (x, y) = ((x.0 as f64 * scale).round() as i32 - l, (y.0 as f64 * scale).round() as i32 - t);
             d.move_window(window, x, y);
             self.win.position = (x, y);
         }

@@ -5,6 +5,22 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The first combined CI run's display, packaging and web failures (stage 20)
+
+- A floating undecorated window with a shadow of KompozR's opened at a position (`WindowPosition::Absolute`) is placed
+  with the room for its shadow outside that position on Windows and X11, as `set_position` and `window_position`
+  already had it: the window itself was off by the room (the HWND or X window put where the window was meant to
+  be), and X11 told its state a position moved by the room.
+- Tests: X11's backdrop test knows the room round an undecorated window from the frame style's default shadow
+  (`window_shadow_insets`), checked against `_GTK_FRAME_EXTENTS` where there is xprop (CI's bare Xvfb has none, so
+  the room was taken for none); X11's shaped window opened at a position, its state's position checked where no
+  window manager places it. Windows' click-through test's window behind the app's isn't activated by the click
+  (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`): activated, it was raised above the app's window, so the pointer over the
+  app's square found it.
+- CI: the windows-dist job installs the pinned kompoz tool (`cargo xtask tool install`) that `cargo xtask
+  windows-dist` runs. `cargo xtask web test`: an app's page is read where the kompoz tool puts it,
+  `target/web/<package>/` (the Counter's session run looked in `target/web/counter-session/`).
+
 ### A video's thumbnail and a media's probe from any thread: the platform's engine is the process's (stage 20)
 
 - Konrul's bug: `load_video_thumbnail` (Kotlin's `loadVideoThumbnail`) called on a worker thread waiting for it with
