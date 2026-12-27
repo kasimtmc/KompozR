@@ -346,7 +346,8 @@ Android'in MediaCodec motorunda ve Linux'ta örnek düzeyinde gerçek boşluksuz
 iTunSMPB ve düzenleme listesi) ve isteğe bağlı çapraz geçiş; (ses etiketi okuyucusu yazmasıyla birlikte 20. aşamaya
 taşındı: kompoz-audio-tags); kendi ALAC çözücümüz, AIFF/AIFF-C, DSD'den (DSF, DFF) PCM'e dönüştürme;
 yeniden örneklemesiz hi-res çıkış (AAudio dosyanın hızında ve bit derinliğinde, PipeWire'a dosyanın hızı; isteğe bağlı
-USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; çalan sesin spektrum verisi; WavPack ve APE
+USB DAC'a bit-perfect); çıkış cihazı seçimi ve değişiklik olayı; (çalan sesin spektrum verisi 20. aşamaya taşındı:
+kompoz-audio-spectrum); WavPack ve APE
 çözücüleri. *Doğrulama:* her eklentinin yalnız başına derlenmesi, testler ve başvuru dosyaları, gerçek cihazda ve
 masaüstlerinde (GNOME, KDE) deneme.
 

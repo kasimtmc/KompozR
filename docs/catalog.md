@@ -46,6 +46,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`textviewer`](#textviewer) | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
 | [`pdf`](#pdf) | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
 | [`audio-tags`](#audio-tags) | `kompoz-audio-tags` | `kompoz::audio_tags` | `dev.kompozr.audio.tags` |  |
+| [`audio-spectrum`](#audio-spectrum) | `kompoz-audio-spectrum` | `kompoz::audio_spectrum` | `dev.kompozr.audio.spectrum` | `media` |
 | [`hyphenation-patterns`](#hyphenation-patterns) | `kompoz-hyphenation-patterns` | `kompoz::hyphenation_patterns` |  |  |
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
@@ -698,6 +699,19 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - Rust `kompoz::audio_tags` · Kotlin `dev.kompozr.audio.tags`
 - **Counterpart:** none, KompozR's own
 - **In `kompoz::prelude`:** these names: `AudioTags`, `PictureType`, `ReplayGain`, `SaveOutcome`, `TagError`, `TagKey`
+
+### `audio-spectrum`
+
+- **Turns on:** `media`
+- **Guide:** [10. Platform services: The spectrum of the sound playing](guide/en/10-platform-services.md#the-spectrum-of-the-sound-playing)
+
+#### kompoz-audio-spectrum
+
+*KompozR's audio spectrum: the spectrum of the sound a player plays, frame by frame and in time with what is heard — log-spaced band magnitudes, the level, a beat's accent, the raw FFT and waveform — for seek bars drawn of the music and visualisers (rememberAudioSpectrum), the same numbers on every engine (one analysis of KompozR's own, a radix-2 real FFT); nothing analysed or kept unless observed*
+
+- Rust `kompoz::audio_spectrum` · Kotlin `dev.kompozr.audio.spectrum`
+- **Counterpart:** none, KompozR's own
+- **In `kompoz::prelude`:** its prelude, `kompoz_audio_spectrum::prelude`
 
 ### `hyphenation-patterns`
 

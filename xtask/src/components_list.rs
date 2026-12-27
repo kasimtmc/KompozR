@@ -95,6 +95,8 @@ const GROUPS: &[(&str, &[(&str, &str)])] = &[
             ("kompoz_media_exoplayer", "Media3's ExoPlayer"),
             ("kompoz_media_control", "Nucleus's media-control"),
             ("kompoz_audio_player", "Nucleus's audio-player"),
+            // (stage 20: the spectrum of the sound playing, KompozR's own)
+            ("kompoz_audio_spectrum", ""),
             ("kompoz_media_hls", "Nucleus's media-hls"),
             ("kompoz_media_dash", "Nucleus's media-dash"),
             ("kompoz_media_smoothstreaming", "Nucleus's media-smoothstreaming"),

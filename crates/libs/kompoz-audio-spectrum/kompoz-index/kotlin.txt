@@ -1,0 +1,107 @@
+kompoz-kotlin-index 1.2
+# KompozR's API index for the Kotlin front end: kompoz_audio_spectrum's fragment. Written by `cargo xtask kotlin-index`
+# from the sources (don't edit by hand; `--check` in CI). The format: crates/core/kompoz-api-index/src/lib.rs.
+crate	kompoz_audio_spectrum
+item	AudioSpectrum	new	Function	spectrum	AudioSpectrum		None	AudioSpectrum	
+param	playback	playback	&MediaPlaybackState	none		0
+param	config	config	SpectrumConfig	none		0
+item	MAX_BANDS	MAX_BANDS	Value	analyzer			None	i32	
+item	MAX_FFT_SIZE	MAX_FFT_SIZE	Value	analyzer			None	i32	
+item	MIN_FFT_SIZE	MIN_FFT_SIZE	Value	analyzer			None	i32	
+item	NONE	NONE	Constant	analyzer	SpectrumSmoothing		None	SpectrumSmoothing	
+item	SpectrumAnalyzer	new	Function	analyzer	SpectrumAnalyzer		None	SpectrumAnalyzer	
+param	config	config	SpectrumConfig	none		0
+item	SpectrumSmoothing	SpectrumSmoothing	Function	analyzer			None	SpectrumSmoothing	NAMED
+param	attack_ms	attackMs	f32	rust	20.0	0
+param	release_ms	releaseMs	f32	rust	250.0	0
+param	beat_release_ms	beatReleaseMs	f32	rust	150.0	0
+item	analyze	analyze	Method	analyzer	SpectrumAnalyzer		RefMut	&SpectrumFrame	
+param	samples	samples	&[f32]	none		0
+param	rate	rate	u32	none		0
+param	dt_s	dtS	f32	none		0
+item	analyzer	analyzer	Method	spectrum	AudioSpectrum		Ref	&SpectrumAnalyzer	
+item	attackMs	attack_ms	Property	analyzer	SpectrumSmoothing		Ref	f32	
+item	bandEdgesHz	band_edges_hz	Method	analyzer	SpectrumAnalyzer		Ref	Vec<(f32, f32)>	
+param	rate	rate	u32	none		0
+item	bandLevelsDb	band_levels_db	Method	analyzer	SpectrumAnalyzer		Ref	&[f32]	
+field	bands	bands	analyzer	SpectrumConfig	i32
+field	bands	bands	analyzer	SpectrumFrame	Vec<f32>
+item	bands	bands	Method	spectrum	AudioSpectrumState		Ref	Vec<f32>	
+field	beat	beat	analyzer	SpectrumFrame	f32
+item	beat	beat	Method	spectrum	AudioSpectrumState		Ref	f32	
+item	beatReleaseMs	beat_release_ms	Property	analyzer	SpectrumSmoothing		Ref	f32	
+field	beats	beats	analyzer	SpectrumFrame	i64
+item	beats	beats	Method	spectrum	AudioSpectrumState		Ref	i64	
+field	ceilingDb	ceiling_db	analyzer	SpectrumConfig	f32
+item	clamped	clamped	Method	analyzer	SpectrumConfig		Value	SpectrumConfig	
+item	config	config	Method	analyzer	SpectrumAnalyzer		Ref	&SpectrumConfig	
+field	fft	fft	analyzer	SpectrumFrame	Vec<f32>
+item	fft	fft	Method	spectrum	AudioSpectrumState		Ref	Vec<f32>	
+field	fftSize	fft_size	analyzer	SpectrumConfig	i32
+field	floorDb	floor_db	analyzer	SpectrumConfig	f32
+item	frame	frame	Method	analyzer	SpectrumAnalyzer		Ref	&SpectrumFrame	
+item	frame	frame	Method	spectrum	AudioSpectrum		Ref	&SpectrumFrame	
+item	frame	frame	Method	spectrum	AudioSpectrumState		Ref	Arc<SpectrumFrame>	
+item	isAtRest	is_at_rest	Method	analyzer	SpectrumAnalyzer		Ref	bool	
+item	isAtRest	is_at_rest	Method	spectrum	AudioSpectrum		Ref	bool	
+field	level	level	analyzer	SpectrumFrame	f32
+item	level	level	Method	spectrum	AudioSpectrumState		Ref	f32	
+field	maxHz	max_hz	analyzer	SpectrumConfig	f32
+field	minHz	min_hz	analyzer	SpectrumConfig	f32
+field	peak	peak	analyzer	SpectrumFrame	f32
+item	peak	peak	Method	spectrum	AudioSpectrumState		Ref	f32	
+field	rate	rate	analyzer	SpectrumFrame	u32
+item	releaseMs	release_ms	Property	analyzer	SpectrumSmoothing		Ref	f32	
+item	rememberAudioSpectrum	remember_audio_spectrum	Function	spectrum			None	AudioSpectrumState	KOMPOZABLE|NAMED
+param	playback	playback	MediaPlaybackState	none		0
+param	bands	bands	i32	rust	32	0
+param	min_hz	minHz	f32	rust	20.0	0
+param	max_hz	maxHz	f32	rust	20_000.0	0
+param	smoothing	smoothing	SpectrumSmoothing	rust	SpectrumSmoothing::default()	0
+param	fft_size	fftSize	i32	rust	2048	0
+field	rms	rms	analyzer	SpectrumFrame	f32
+item	rms	rms	Method	spectrum	AudioSpectrumState		Ref	f32	
+item	silence	silence	Method	analyzer	SpectrumAnalyzer		RefMut	&SpectrumFrame	
+param	dt_s	dtS	f32	none		0
+field	smoothing	smoothing	analyzer	SpectrumConfig	SpectrumSmoothing
+item	update	update	Method	spectrum	AudioSpectrum		RefMut	&SpectrumFrame	
+param	frame_time_nanos	frameTimeNanos	i64	none		0
+field	waveform	waveform	analyzer	SpectrumFrame	Vec<f32>
+item	waveform	waveform	Method	spectrum	AudioSpectrumState		Ref	Vec<f32>	
+item	windowSize	window_size	Method	analyzer	SpectrumAnalyzer		Ref	usize	
+type	AudioSpectrumState	AudioSpectrumState
+copy	SpectrumConfig
+copy	SpectrumSmoothing
+package	AudioSpectrum
+package	AudioSpectrumState
+package	MAX_BANDS
+package	MAX_FFT_SIZE
+package	MIN_FFT_SIZE
+package	SpectrumAnalyzer
+package	SpectrumConfig
+package	SpectrumFrame
+package	SpectrumSmoothing
+package	analyze
+package	analyzer
+package	bandEdgesHz
+package	bandLevelsDb
+package	bands
+package	beat
+package	beats
+package	clamped
+package	config
+package	fft
+package	frame
+package	isAtRest
+package	level
+package	peak
+package	rememberAudioSpectrum
+package	rms
+package	silence
+package	update
+package	waveform
+package	windowSize
+outside	MAX_BANDS	
+outside	MAX_FFT_SIZE	
+outside	MIN_FFT_SIZE	
+outside	SpectrumAnalyzer	

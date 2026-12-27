@@ -5,6 +5,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### The spectrum of the sound a player plays: a KompozR library (stage 20)
+
+- New KompozR library kompoz-audio-spectrum (umbrella feature `audio-spectrum`, in `full`, enabling `media`;
+  KompozR's own, no new dependency), Tını's request — its seek bar's strings vibrating with their band:
+  `rememberAudioSpectrum(player, bands, minHz, maxHz, smoothing, fftSize)` gives an `AudioSpectrumState` changing
+  once a display frame, read in a drawing without composing again: `bands` (log-spaced, 0..1 from -60 to 0 dBFS),
+  `level`, `rms`, `peak`, `beat` (an onset by spectral flux against the last second, fading) and `beats`, `fft`
+  (each bin's magnitude) and `waveform`; `SpectrumSmoothing(attackMs, releaseMs, beatReleaseMs)`. Without Compose,
+  `AudioSpectrum` (`update(frame_time_nanos)`) and `SpectrumAnalyzer` (any samples). The analysis is KompozR's own:
+  a Hann window, a radix-2 real FFT, the bands integrated over their bins. Paused, stopped or seeking, the values
+  fall back to 0 at the release speed; at rest and not playing it asks for no frames.
+- kompoz-media-engine: the player's audio tap (`MediaPlaybackState.audioTap`, `heardAudio(out)`) — the sound each
+  engine plays, after the audio effects, kept with the media time it's heard at, only while observed (an
+  `AudioTapObserver`; nothing kept, no work otherwise) —; `PlaybackSession.set_audio_tap`, `heard_time_us` (the
+  clock the blocks are stamped on, the output's latency counted) and `heard_audio` (an engine measuring it itself).
+  Fed by KompozR's own engine (its sound player, read at its sound clock), GStreamer (the effects probe, by the
+  pad's segment: the time stretcher's spans kept; the sink's position in µs), Media Foundation (its effect, by the
+  samples' time), AVFoundation (the audio mix's taps, put in once a spectrum observes the player), Android's
+  MediaCodec engine (its decoded sound by its presentation time, the AAudio clock) and ExoPlayer (`KompozAudioSink`
+  telling `KompozAudioEffects` each buffer's presentation time and the session its position while observed: no
+  `Visualizer`, no record permission), the web element (its WebAudio graph's analyser, made the first time) and
+  KompozR's own sound on the web. mpv gives no samples: an `MpvPlayer` has none.
+- GStreamer: a seek of a media without a picture lands on the sound's flush (wavparse doesn't keep the seek's
+  number on its flush, so such a seek never landed and the position stayed at its target).
+- Tests: the analysis on synthetic signals (a sine in its band at its level, white noise rising 3 dB an octave and
+  pink noise flat, silence to 0 and the decay, the attack and release times, a click train's beats, the clamps);
+  the spectrum following the heard position, not the decoded one (the test engine), paused and let go; in a Canvas
+  drawn each frame without composing, asleep at rest; end to end on KompozR's own engine with a test device's
+  80 ms latency (a WAV's tones first drawn when heard); the engine's tap holding the samples heard at its clock;
+  GStreamer's tap holding the tone heard and the silence after a seek (also run on Media Foundation and
+  AVFoundation by their suites); the guide's example (Kotlin and Rust) drawing the tone's band and falling back.
+
 ### Tests made deterministic, runnable here, and covering more (stage 20)
 
 - A software sound (`kompoz-media-engine`'s `SoftwareSound::start`) takes the player's settings — volume, speed,

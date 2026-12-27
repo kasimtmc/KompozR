@@ -1,0 +1,48 @@
+kompoz-docs-index 1.1
+# KompozR's documentation for the editors: kompoz_audio_spectrum's, for a Kotlin reader. Written by `cargo xtask
+# kotlin-index` from the doc comments (don't edit by hand). The format: crates/core/kompoz-api-index/src/docs.rs.
+crate	kompoz_audio_spectrum
+doc	analyzer		MAX_BANDS	The most bands a spectrum has.
+doc	analyzer		MIN_FFT_SIZE	The smallest and largest FFT (`SpectrumConfig.fftSize`).
+doc	analyzer	SpectrumSmoothing	NONE	No smoothing: every value is the last window's (the beat's accent still fades, by its default).
+doc	analyzer		SpectrumSmoothing	The smoothing (Kotlin's constructor).
+doc	analyzer	SpectrumAnalyzer	analyze	Analyses `samples` (the latest `windowSize` of them at `rate`: fewer are padded with silence before them, more are cut to the newest), `dtS` seconds after the last frame.
+doc	spectrum	AudioSpectrum	analyzer	The analysis (its configuration, its bands' edges, their levels in dB).
+doc	analyzer	SpectrumAnalyzer	band_edges_hz	Each band's lower and upper edge in Hz at `rate` (log-spaced from `minHz` to `maxHz`, the top cut at the Nyquist frequency).
+doc	analyzer	SpectrumAnalyzer	band_levels_db	The last window's band levels in dB (0: a full-scale sine wave in the band), unsmoothed.
+doc	analyzer	SpectrumFrame	bands	Each band's magnitude, 0..1, bass first, smoothed.
+doc	spectrum	AudioSpectrumState	bands	Each band's magnitude, 0..1, bass first.
+doc	analyzer	SpectrumFrame	beat	The beat's accent, 0..1: the strength of the last onset (a sudden rise of energy: a drum's hit), fading.
+doc	spectrum	AudioSpectrumState	beat	The beat's accent, 0..1: the last onset's strength, fading.
+doc	analyzer	SpectrumFrame	beats	How many onsets there were (each one new in the frame it is counted).
+doc	spectrum	AudioSpectrumState	beats	How many onsets there were.
+doc	analyzer	SpectrumConfig	clamped	The configuration as it is used: the counts clamped, the FFT's size a power of two, the range ordered.
+doc	analyzer	SpectrumAnalyzer	config	The configuration, as clamped.
+doc	analyzer	SpectrumFrame	fft	The FFT's magnitude of each bin (`fft_size / 2 + 1`, from 0 Hz to the Nyquist frequency), linear (1: a full-scale sine wave centred on the bin), unsmoothed.
+doc	spectrum	AudioSpectrumState	fft	The FFT's magnitude of each bin, linear (`SpectrumFrame.fft`).
+doc	analyzer	SpectrumAnalyzer	frame	The last frame.
+doc	spectrum	AudioSpectrum	frame	The last frame.
+doc	spectrum	AudioSpectrumState	frame	The whole frame (nothing copied).
+doc	analyzer	SpectrumAnalyzer	is_at_rest	Whether every value is 0 (nothing heard for a while: nothing to draw again).
+doc	spectrum	AudioSpectrum	is_at_rest	Whether every value is 0 (nothing heard for a while).
+doc	analyzer	SpectrumFrame	level	The overall level, 0..1 (the RMS level in dB, mapped and smoothed as the bands are).
+doc	spectrum	AudioSpectrumState	level	The overall level, 0..1.
+doc	spectrum	AudioSpectrumState	peak	The window's peak, linear (unsmoothed).
+doc	analyzer	SpectrumFrame	rate	The samples' rate (0 before any): bin `k` of `fft` is at `k * rate / fft_size` Hz.
+doc	spectrum		remember_audio_spectrum	The spectrum of what `playback` plays (an `AudioPlayer`'s `playback()`, a video player's), remembered while this composes and analysed every frame (KompozR's own): `bands` bands log-spaced from `minHz` to `maxHz`, 0..1, following the sound by `smoothing`, the overall level and a beat's accent, in time with what the listener hears; everything falls to 0 when playback pauses, stops or seeks. Nothing runs while nothing plays and everything is 0, and nothing is analysed or kept by the engine once this leaves the composition. `fftSize` (a power of two): see `SpectrumConfig`.
+param	fftSize	(a power of two): see `SpectrumConfig`
+default	maxHz	20000f
+sample	RememberAudioSpectrumSample	val player = remember { createMediaPlaybackState(audioOnly = true) }\nLaunchedEffect(Unit) { player.openUri("https://example.com/song.mp3") }\n// 24 bands from 40 Hz to 16 kHz, quick to rise and slow to fall\nval spectrum = rememberAudioSpectrum(\n    player,\n    bands = 24,\n    minHz = 40f,\n    maxHz = 16000f,\n    smoothing = SpectrumSmoothing(attackMs = 15f, releaseMs = 300f),\n)\nColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    // Read while drawing: drawn again each frame, never composed again\n    Canvas(modifier = Modifier.fillMaxWidth().height(96.dp)) {\n        val bands = spectrum.bands\n        val width = size.width / bands.size\n        // (brighter on a beat)\n        val alpha = 0.6f + 0.4f * spectrum.beat\n        for (i in bands.indices) {\n            val height = size.height * bands[i]\n            drawRect(\n                Color(0xFF6750A4),\n                topLeft = Offset(i * width + 1f, size.height - height),\n                size = Size(width - 2f, height),\n                alpha = alpha,\n            )\n        }\n    }\n    Button(onClick = { if (player.isPlaying) player.pause() else player.play() }) {\n        Text(if (player.isPlaying) "Pause" else "Play")\n    }\n}
+doc	analyzer	SpectrumFrame	rms	The window's RMS and peak, linear (1: full scale), unsmoothed.
+doc	spectrum	AudioSpectrumState	rms	The window's RMS, linear (unsmoothed).
+doc	analyzer	SpectrumAnalyzer	silence	A frame with nothing heard (paused, stopped, seeking, nothing decoded there yet): every value falls toward 0 by the smoothing, `dtS` seconds after the last frame.
+doc	spectrum	AudioSpectrum	update	The frame at `frameTimeNanos` (a frame clock's time: the time since the last update is what the values are smoothed by; the first update smooths by none).
+doc	analyzer	SpectrumFrame	waveform	The window's samples (mono, oldest first), as analysed.
+doc	spectrum	AudioSpectrumState	waveform	The samples analysed, mono, oldest first.
+doc	analyzer	SpectrumAnalyzer	window_size	How many samples a window has: `SpectrumConfig.fftSize`.
+type	analyzer	SpectrumAnalyzer	Analyses windows of samples into `SpectrumFrame`s, the same for every engine (KompozR's own): a Hann window, a real FFT, each band's power integrated over its frequencies (the bins' power density interpolated between them, so a band narrower than a bin still reads what is there), dB, mapped to 0..1 and smoothed; the RMS and the peak; onsets from the spectral flux. Feed it one window a frame (`analyze`) or none when nothing is heard (`silence`: everything falls to 0 by the smoothing).
+type	analyzer	SpectrumConfig	What a spectrum measures: `bands` bands spaced evenly on a logarithmic scale from `minHz` to `maxHz` (bass first; the top one ends at the sound's Nyquist frequency if that is lower), measured over `fftSize` samples (a power of two: 2048 at 48 kHz is 43 ms, bins 23 Hz apart; larger resolves the bass better and smears the beats), each band's level in dB (0: a full-scale sine wave in it) mapped from `floorDb .. ceilingDb` to 0..1; followed by `smoothing`. Values out of range are clamped. KompozR's own.
+type	analyzer	SpectrumFrame	One frame of a spectrum: what an app draws. KompozR's own.
+type	analyzer	SpectrumSmoothing	How the values follow the sound (each a time constant: how long a change takes to get about two thirds of the way; 0: at once): rising by `attackMs`, falling by `releaseMs`, and the beat's accent fading by `beatReleaseMs`. KompozR's own.
+type	spectrum	AudioSpectrum	The spectrum of what `playback` plays, one frame at a time, without a composition (KompozR's own): observes the player's tap while it lives, and each `update` analyses the samples heard at that moment — the output's latency accounted for by the engine's clock —, or lets the values fall to 0 while nothing plays (paused, stopped, seeking, not decoded there yet). The same numbers on every engine for the same sound.
+type	spectrum	AudioSpectrumState	The spectrum of what a player plays, as a composition reads it (`rememberAudioSpectrum`; KompozR's own): each read is a snapshot state's, so reading it in a draw (a `Canvas`'s, `Modifier.drawBehind`'s) draws again every frame the sound changes, without composing again; reading it in a composable composes that again each frame. A class: clones are the same state.

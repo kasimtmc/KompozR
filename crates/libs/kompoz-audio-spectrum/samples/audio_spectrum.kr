@@ -1,0 +1,46 @@
+// Samples of kompoz-audio-spectrum: the spectrum of the sound a player plays, drawn as bars every frame.
+package dev.kompozr.audio.spectrum.samples
+
+import dev.kompozr.audio.spectrum.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.engine.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+@Sample(rememberAudioSpectrum)
+@Kompozable
+fun RememberAudioSpectrumSample() {
+    val player = remember { createMediaPlaybackState(audioOnly = true) }
+    LaunchedEffect(Unit) { player.openUri("https://example.com/song.mp3") }
+    // 24 bands from 40 Hz to 16 kHz, quick to rise and slow to fall
+    val spectrum = rememberAudioSpectrum(
+        player,
+        bands = 24,
+        minHz = 40f,
+        maxHz = 16000f,
+        smoothing = SpectrumSmoothing(attackMs = 15f, releaseMs = 300f),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Read while drawing: drawn again each frame, never composed again
+        Canvas(modifier = Modifier.fillMaxWidth().height(96.dp)) {
+            val bands = spectrum.bands
+            val width = size.width / bands.size
+            // (brighter on a beat)
+            val alpha = 0.6f + 0.4f * spectrum.beat
+            for (i in bands.indices) {
+                val height = size.height * bands[i]
+                drawRect(
+                    Color(0xFF6750A4),
+                    topLeft = Offset(i * width + 1f, size.height - height),
+                    size = Size(width - 2f, height),
+                    alpha = alpha,
+                )
+            }
+        }
+        Button(onClick = { if (player.isPlaying) player.pause() else player.play() }) {
+            Text(if (player.isPlaying) "Pause" else "Play")
+        }
+    }
+}

@@ -46,6 +46,7 @@ Bu dosyayı `cargo xtask catalog`, paketlerin bildirim dosyalarından, şemsiyen
 | [`textviewer`](#textviewer) | `kompoz-textviewer` | `kompoz::textviewer` | `dev.kompozr.textviewer` | `material3` |
 | [`pdf`](#pdf) | `kompoz-pdf` | `kompoz::pdf` | `dev.kompozr.pdf` |  |
 | [`audio-tags`](#audio-tags) | `kompoz-audio-tags` | `kompoz::audio_tags` | `dev.kompozr.audio.tags` |  |
+| [`audio-spectrum`](#audio-spectrum) | `kompoz-audio-spectrum` | `kompoz::audio_spectrum` | `dev.kompozr.audio.spectrum` | `media` |
 | [`hyphenation-patterns`](#hyphenation-patterns) | `kompoz-hyphenation-patterns` | `kompoz::hyphenation_patterns` |  |  |
 | [`preview`](#preview) | `kompoz-preview` | `kompoz::preview` | `dev.kompozr.preview` |  |
 | [`mpv`](#mpv) | `kompoz-mpv` | `kompoz::mpv` | `dev.kompozr.mpv` | `video` |
@@ -698,6 +699,19 @@ Hiçbir özelliği açılmamış `kompoz`: her zaman var olan bu paketler (Kompo
 - Rust `kompoz::audio_tags` · Kotlin `dev.kompozr.audio.tags`
 - **Karşılığı:** yok, KompozR'ın kendi
 - **`kompoz::prelude` içinde:** şu adlar: `AudioTags`, `PictureType`, `ReplayGain`, `SaveOutcome`, `TagError`, `TagKey`
+
+### `audio-spectrum`
+
+- **Açtıkları:** `media`
+- **Rehber:** [10. Platform hizmetleri: Çalan sesin spektrumu](guide/tr/10-platform-services.md#çalan-sesin-spektrumu)
+
+#### kompoz-audio-spectrum
+
+*KompozR's audio spectrum: the spectrum of the sound a player plays, frame by frame and in time with what is heard — log-spaced band magnitudes, the level, a beat's accent, the raw FFT and waveform — for seek bars drawn of the music and visualisers (rememberAudioSpectrum), the same numbers on every engine (one analysis of KompozR's own, a radix-2 real FFT); nothing analysed or kept unless observed*
+
+- Rust `kompoz::audio_spectrum` · Kotlin `dev.kompozr.audio.spectrum`
+- **Karşılığı:** yok, KompozR'ın kendi
+- **`kompoz::prelude` içinde:** kendi ön yüklemesi, `kompoz_audio_spectrum::prelude`
 
 ### `hyphenation-patterns`
 

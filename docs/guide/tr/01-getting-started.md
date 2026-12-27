@@ -92,6 +92,7 @@ KompozR'ın deposunda çekirdeğin paketleri `crates/core/`, kütüphanelerinki 
 | `mpv` | Pencerede mpv (libmpv çalışma zamanında yüklenir) | `video`'yu açar |
 | `media` | Her platformun kendi motoru üzerindeki ortam motoru (Android'de KompozR'ın MediaCodec üzerindeki kendi motoru: AndroidX yok, Media3 yok), oynatıcı, ses oynatıcısı, efektler, dönüştürücü; `filekit` ile oynatıcının `open_file(PlatformFile)`'ı | `video`'yu, `audio`'yu açar |
 | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` | KompozR'ın kendi çözücüleri, her kodek ailesi kendi başına bir kütüphane (AV1; VP8 ve VP9; Theora; Opus; Vorbis; FLAC; MPEG sesi): platformun çözücüsü olmayan yerde oynatıcı o kodeği kendisi çözer (AV1'in derlenmesi nasm ister) | `media-codecs` hepsi; her biri `media`'yı açar |
+| `audio-spectrum` | Bir oynatıcının çaldığı sesin spektrumu, kare kare: logaritmik aralıklı bantlar, düzey, vuruşlar, FFT, dalga biçimi | `media`'yı açar |
 | `media-exoplayer` | Android'in ortam motoru olarak Media3'ün ExoPlayer'ı: uyarlamalı akışlar, çevrimdışı indirmeler, disk önbelleği (başka yerde bir şey yapmaz) | `media`'yı açar |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | `media`'yı, `media-exoplayer`'ı açar |
 | `media-control` | Sistemin ortam denetimleri, bir oynatmanın ortam oturumu (Android'de Media3'ün oturum kitaplığı) | `media`'yı açar |

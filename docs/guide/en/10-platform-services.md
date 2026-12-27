@@ -2419,6 +2419,83 @@ Reading and saving do the file's I/O where they're called: a player calls them o
 
 On Android a document picked with the Storage Access Framework can't be replaced by a new file: open it with `contentResolver.openFileDescriptor(uri, "rw")` and pass its `fd` to `readFd(fd)` and `saveFd(fd)` (Rust: `save_to` over any file open to read and write, `save_fd`); the descriptor stays open and yours. Over an open file nothing is renamed, so a save that grows the tags does the safest thing each format allows. Where the tags are, or can be put, after the audio (an MP3's APEv2 and ID3v1, a WAV's or an AIFF's chunk, an MP4's `moov` — a new one appended and the old one made a `free` atom by one 4-byte write) the audio's bytes are never written (`SaveOutcome.Resized`): an interruption leaves an MP4, a WAV or an AIFF whole and playable with its old or its new tags. Where the tags must stay before the audio (a FLAC's metadata, an MP3's ID3v2 tag, an Ogg file's comment header) the audio is moved toward the end in pieces of 1 MiB from its end backwards, synced, and only then the new tags written (`SaveOutcome.Shifted`): an interruption while it moves leaves the old tags and every byte of the audio in the file, a stretch as long as the growth twice — recoverable by saving again, but it may not play cleanly past that point until then. An MP4 saved over a descriptor keeps its old `moov` as a `free` atom and its new one at the end; a save over a path writes it compactly, the chunk offsets (`stco`, `co64`) moved with it. See [what KompozR doesn't do](../../limits.md).
 
+## The spectrum of the sound playing
+
+The `audio-spectrum` library (crate kompoz-audio-spectrum, KompozR's own, built on `media`) analyses the sound a `MediaPlaybackState` plays, frame by frame: a music player's bars, or a seek bar whose strings vibrate with their band. `rememberAudioSpectrum(player, bands = 32, minHz = 20f, maxHz = 20000f, smoothing = SpectrumSmoothing(), fftSize = 2048)` gives an `AudioSpectrumState` whose `bands` are the energy of `bands` log-spaced bands between `minHz` and `maxHz` (1 to 256 bands; `fftSize` 256 to 32768, a power of two), each 0..1 (-60 dBFS to 0 dBFS: a full-scale sine in a band reads 1); `level` is the RMS level on the same scale, `rms` and `peak` the linear ones; `beat` is 1 at an onset (a jump in the bands' energy well above the last second's, spectral flux) and falls to 0, `beats` counts them; `fft` is the magnitude of every FFT bin (`fftSize / 2 + 1`, each a sine's amplitude) and `waveform` the window of samples analysed (mono, -1..1). `SpectrumSmoothing(attackMs = 20f, releaseMs = 250f, beatReleaseMs = 150f)` sets how fast the bands and the level rise and fall (`SpectrumSmoothing.NONE`: as they are).
+
+The state changes once a display frame. Read in a `Canvas`'s drawing (or a `drawBehind`, a `graphicsLayer`), it draws that again each frame without composing anything again, as an animation does; read in a composable it would compose it again every frame. It is the analysis of what is *heard*: each engine hands the sound it plays, after the audio effects, to the player's tap stamped with the media time it's heard at, and the spectrum reads it at the position the listener hears now (the output's latency counted, as the engine's position counts it). Paused, stopped, between items or while seeking, nothing is heard and the bars fall back to 0 at the release speed; at rest and not playing, it stops asking for frames.
+
+It costs nothing unless it's used: the tap keeps nothing until a spectrum observes it (a buffer of about 5.5 s of mono samples then, released when the last spectrum leaves the composition), and only an app that adds the library builds it. The analysis — a Hann window and KompozR's own radix-2 FFT, the bands integrated over the bins they span — runs once a frame on the UI thread.
+
+<!-- example: kr/platform/audio_spectrum.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.spectrum.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.dp
+import dev.kompozr.media.engine.MediaPlaybackState
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+@Kompozable
+fun SpectrumBars(player: MediaPlaybackState) {
+    val spectrum = rememberAudioSpectrum(player, bands = 8, minHz = 100f, maxHz = 10000f)
+    Canvas(modifier = Modifier.size(160.dp, 64.dp)) {
+        val bands = spectrum.bands
+        val width = size.width / bands.size
+        for (i in bands.indices) {
+            val height = size.height * bands[i]
+            drawRect(
+                Color(0xFF6750A4),
+                topLeft = Offset(i * width, size.height - height),
+                size = Size(width * 0.8f, height),
+                alpha = 0.6f + 0.4f * spectrum.beat,
+            )
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_spectrum.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::draw::DrawScope;
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+#[kompozable]
+pub fn SpectrumBars(player: MediaPlaybackState) {
+    let spectrum = named_args!(remember_audio_spectrum(player, bands = 8, min_hz = 100.0, max_hz = 10_000.0));
+    Canvas(
+        Modifier.size_wh(160.dp(), 64.dp()),
+        on_draw = move |scope: &mut DrawScope| {
+            let bands = spectrum.bands();
+            let size = scope.size();
+            let width = size.width / bands.len() as f32;
+            for (i, band) in bands.iter().enumerate() {
+                let height = size.height * band;
+                named_args!(scope.draw_rect(
+                    Color(0xFF6750A4_i64),
+                    top_left = Offset::new(i as f32 * width, size.height - height),
+                    size = Size::new(width * 0.8, height),
+                    alpha = 0.6 + 0.4 * spectrum.beat(),
+                ));
+            }
+        },
+    );
+}
+```
+
+A video player's `playerState.playback` is its `MediaPlaybackState`; an audio player is `createMediaPlaybackState(audioOnly = true)`. Without Compose, `AudioSpectrum::new(&player, SpectrumConfig { .. })` observes the tap and `update(frame_time_nanos)` analyses what is heard at that frame, its `frame()` the same `SpectrumFrame`; `SpectrumAnalyzer` analyses any samples (`analyze(samples, rate, dt_s)`), and `player.heard_audio(&mut window)` gives the samples heard now.
+
+Every engine KompozR plays through feeds the tap: its own (the software engine, every platform), GStreamer on Linux, Media Foundation on Windows, AVFoundation on macOS (the media's audio mix put in once a spectrum observes it), KompozR's MediaCodec engine and ExoPlayer on Android (their audio chain: no `Visualizer`, no record permission), and on the web the element's WebAudio graph (made for it the first time, as for the audio effects) or the sound KompozR plays there. mpv's client API gives no samples, so an `MpvPlayer` has no spectrum; nor has a web media of another origin served without CORS (the page may not read its sound), nor an AVFoundation HLS stream (its audio mix doesn't apply). See [what KompozR doesn't do](../../limits.md).
+
 ## Android: without an activity, and an activity made again
 
 KompozR's native side starts with the app's process, not with its activity: `KompozRuntime.ensureStarted(context)` loads the app's library and gives it its assets, files and cache, the media engines' context and a queue on the main thread. `KompozActivity` calls it, and so do `KompozApplication` (an app's `android:name` for its `<application>`, to start it with the process), `KompozService` and the notifications' receiver and job service: a notification's button pressed while the app's UI is closed runs Rust code without an activity. `android_app!(App, Content, process = on_start)` runs `on_start` once as the process starts (a place for `set_background_notification_action_handler`, `register_service`); `android::runtime::run_on_main_thread` and `spawn_on_main_thread` run work on the main thread, an activity there or not.

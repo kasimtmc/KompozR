@@ -92,6 +92,7 @@ In KompozR's repository the core's crates are in `crates/core/` and the librarie
 | `mpv` | mpv in the window (libmpv loaded at run time) | enables `video` |
 | `media` | The media engine over each platform's own (on Android KompozR's own on MediaCodec: no AndroidX, no Media3), the player, the audio player, effects, the transformer; with `filekit`, the player's `open_file(PlatformFile)` | enables `video`, `audio` |
 | `media-codecs-av1`, `-vpx`, `-theora`, `-opus`, `-vorbis`, `-flac`, `-mp3` | KompozR's own decoders, each codec family a library of its own (AV1; VP8 and VP9; Theora; Opus; Vorbis; FLAC; MPEG audio): the player decodes that codec itself where the platform has no decoder (AV1 needs nasm to build) | `media-codecs` all of them; each enables `media` |
+| `audio-spectrum` | The spectrum of the sound a player plays, frame by frame: log-spaced bands, level, beats, FFT, waveform | enables `media` |
 | `media-exoplayer` | Media3's ExoPlayer as Android's media engine: adaptive streams, offline downloads, a disk cache (nothing elsewhere) | enables `media` |
 | `media-streaming` | HLS, MPEG-DASH, Smooth Streaming | enables `media`, `media-exoplayer` |
 | `media-control` | The system's media controls, a playback's media session (on Android Media3's session library) | enables `media` |
