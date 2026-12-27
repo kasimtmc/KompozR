@@ -14,7 +14,8 @@
 //! | headless | KompozR's own engine for what it decodes, the clock for the other local media ([`headless`]) |
 //!
 //! The library registers itself as it is linked (kompoz-platform-sys's `library!`): its start hook sets the
-//! platform's engine as the platform starts, on the UI thread, before the first window. The umbrella `kompoz` links
+//! platform's engine as the platform starts, before the first window — the process's, every thread's (a video's
+//! thumbnail decoded and a media probed on a thread of the app's own go through it as the UI thread's players do). The umbrella `kompoz` links
 //! it; an app on the crates directly names it once: `kompoz_platform::link_libraries!(kompoz_media);`.
 //!
 //! What every engine shares: the colours a media's container says ([`color`]), its own subtitle tracks
@@ -65,11 +66,9 @@ fn start(start: &Start) {
     match start.platform {
         // (No platform media engine here: the same pictures on every machine, whatever it has installed — KompozR's
         // own engine plays the AV1, VP9, VP8 and Theora files it reads, the other local media play on the clock. A
-        // test that plays sets its own engine, kompoz_media_engine::test_engine's, which this leaves alone.)
+        // test that plays sets its thread's own engine, kompoz_media_engine::test_engine's, which comes before this.)
         PlatformKind::Headless => {
-            if !kompoz_media_engine::engine::has_playback_engine_factory() {
-                headless::install();
-            }
+            headless::install();
             // (stage 20) An export draws nothing on the screen: a headless run (an app's UI tests, a server) exports
             // with the machine's own encoders as a windowed one does, unless a test set its own platform.
             #[cfg(target_os = "linux")]

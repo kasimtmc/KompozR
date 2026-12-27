@@ -99,7 +99,8 @@ use kompoz_gpu::{HdrEncoding, VideoTarget};
 use kompoz_media_engine::audio::{AudioEffects, AudioTap, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
-    SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,
+    SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client,
+    set_platform_playback_engine_factory,
 };
 use kompoz_media_engine::software_video::SoftwareEngine;
 use kompoz_media_engine::{
@@ -1458,7 +1459,7 @@ fn source_facts(url: &str) -> Option<SourceFacts> {
     }
 }
 
-/// Windows' media engine, set as the platform starts (on the UI thread): Media Foundation's, every open failing with
+/// Windows' media engine, set as the platform starts (the process's, every thread's): Media Foundation's, every open failing with
 /// an error saying so where it isn't installed; `KOMPOZ_MEDIA=0` turns playback off. The media modules fetch their
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
@@ -1466,7 +1467,7 @@ pub fn install_media_engine() {
     // (stage 17 V6a) The downloads, fetched with WinHTTP (the adaptive streams' formats — variants, events — are
     // their libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(Arc::new(crate::downloads::WinHttp));
-    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;

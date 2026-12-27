@@ -49,7 +49,7 @@ impl TestEngine {
         Rc::new(TestEngine { frames: true, ..TestEngine::default() })
     }
 
-    /// Makes it the platform's engine on this thread (each state made from now on opens through it).
+    /// Makes it this thread's own engine, before the platform's (each state made here from now on opens through it).
     pub fn install(self: &Rc<Self>) {
         let engine = self.clone();
         set_playback_engine_factory(Some(Rc::new(move |_| engine.clone() as Rc<dyn PlaybackEngine>)));

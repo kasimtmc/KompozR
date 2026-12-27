@@ -19,11 +19,12 @@ use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::clocked::ClockedEngine;
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, PlaybackEngine, PlaybackSession, SessionListener, UnavailableEngine,
-    set_playback_engine_factory,
+    set_platform_playback_engine_factory,
 };
 use kompoz_media_engine::software_video::SoftwareEngine;
 use std::collections::BTreeMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 /// KompozR's own engine for the media it plays, the clock for the other local ones, the unavailable one for the rest.
 struct HeadlessEngine {
@@ -82,10 +83,11 @@ fn clocked(ours: bool) -> Rc<ClockedEngine> {
     engine
 }
 
-/// Sets the engine maker (on the UI thread, as the platform starts). The unavailable engine's text is taken at each
-/// open, so it follows `KOMPOZ_LANGUAGE` as the app's texts do.
+/// Sets the engine maker, the process's (as the platform starts: every thread's — a thumbnail decoded on a thread of
+/// the app's own is KompozR's own decoders' too). The unavailable engine's text is taken at each open, so it follows
+/// `KOMPOZ_LANGUAGE` as the app's texts do.
 pub fn install() {
-    set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(|config: &EngineConfig| {
         let ours = config.extension_renderer_mode != ExtensionRendererMode::OFF;
         let software = ours.then(|| SoftwareEngine::new(config));
         Rc::new(HeadlessEngine { software, clocked: clocked(ours) }) as Rc<dyn PlaybackEngine>

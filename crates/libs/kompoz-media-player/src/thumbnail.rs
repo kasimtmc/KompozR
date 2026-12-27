@@ -69,6 +69,11 @@ fn scaled(frame: &VideoFrame, width: i32, height: i32) -> Vec<u8> {
 /// of another origin needs CORS). The decoding runs on a background thread (the web's in the browser): the call
 /// suspends meanwhile.
 ///
+/// (stage 20) It may be called from any thread, as Android's `MediaMetadataRetriever` may: a coroutine on the UI
+/// thread, or a thread of the app's own polling it with an executor of its own (`block_on`) — the platform's engine is
+/// the process's, set as the platform starts, so it decodes there as it would for the UI thread. Called on such a
+/// thread before the platform started (no engine yet), it is none, and that is logged once.
+///
 /// Kotlin: `loadVideoThumbnail(uri: String, positionMs: Long, maxSize: Int = DEFAULT_THUMBNAIL_SIZE, headers: Map<String, String> = emptyMap(), seekMode: SeekMode = SeekMode.EXACT): ImageBitmap?`
 #[kompoz_runtime::named]
 pub async fn load_video_thumbnail(

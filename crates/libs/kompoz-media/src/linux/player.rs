@@ -41,8 +41,8 @@
 use kompoz_media_engine::audio::{AudioEffects, AudioTap, EffectsProcessor, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
-    unplayable_sound,
+    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client,
+    set_platform_playback_engine_factory, unplayable_sound,
 };
 use kompoz_media_engine::{
     ChromaSiting, EqualizerBand, ExtensionRendererMode, GpuVideoFrame, HdrMetadata, MediaTrack, PicturePart,
@@ -1423,7 +1423,7 @@ pub fn gstreamer_available() -> bool {
     lib().is_ok()
 }
 
-/// Linux's media engine, set as the platform starts (on the UI thread): GStreamer where it is installed (loaded when
+/// Linux's media engine, set as the platform starts (the process's, every thread's): GStreamer where it is installed (loaded when
 /// the first media opens), else every open failing with an error saying it isn't; `KOMPOZ_MEDIA_AUDIO_SINK` names
 /// the sink the sound goes to instead of the desktop's (`fakeaudiosink` where there is no sound device). The media
 /// modules fetch their side files (subtitles) with the images' HTTP client. (stage 20) The media transformer's
@@ -1435,7 +1435,7 @@ pub fn install_media_engine() {
     // libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(std::sync::Arc::new(crate::downloads::CurlHttp));
     let sink = std::env::var("KOMPOZ_MEDIA_AUDIO_SINK").ok().filter(|s| !s.is_empty());
-    set_playback_engine_factory(Some(Rc::new(move |config: &EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(move |config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;

@@ -32,6 +32,9 @@ kompoz-filekit = { path = "../kompoz-filekit", version = "0.4.0", optional = tru
 kompoz-graphics = { path = "../../core/kompoz-graphics", version = "0.4.0" }
 kompoz-video = { path = "../kompoz-video", version = "0.4.0" }
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+# (stage 20) Whether a platform started (an engine missing there is the media library's absence, never stood in for)
+# and its log.
+kompoz-platform-sys = { path = "../../core/kompoz-platform-sys", version = "0.4.0" }
 parking_lot = { workspace = true }
 
 # (the unit tests decode with every one of KompozR's own decoders: the codec libraries, linked by the tests'

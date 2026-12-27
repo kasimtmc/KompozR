@@ -5,6 +5,38 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A video's thumbnail and a media's probe from any thread: the platform's engine is the process's (stage 20)
+
+- Konrul's bug: `load_video_thumbnail` (Kotlin's `loadVideoThumbnail`) called on a worker thread waiting for it with
+  its own `block_on` was always none. The platform's engine maker was the UI thread's (a thread-local set as the
+  platform started), so any other thread silently got the engine on the clock (`ClockedEngine`), which decodes no
+  platform format. The platform's engine is now the process's (`set_platform_playback_engine_factory`, a
+  `PlatformEngineFactory`: `Send + Sync`, set once as the platform starts — GStreamer, Media Foundation, AVFoundation,
+  MediaCodec or ExoPlayer, the web's, the headless platform's), every thread making its engine with it: a thumbnail
+  decoded and a media probed on a thread of the app's own go through the same engine as the UI thread's players, as
+  Android's `MediaMetadataRetriever` works on any thread. The frame decoders and probers were already `Send + Sync`
+  and decode on whichever thread calls them (Android's attach it to the JVM). A thread's own maker
+  (`set_playback_engine_factory`, a test's engine) still comes first, on that thread only.
+- Never a stand-in engine: with no platform started, the clock's engine stays only where it is meant (a thread of a
+  KompozR host or a coroutine of KompozR's: a test rule's, stage 19); any other thread gets an `UnavailableEngine`
+  saying the platform hasn't started (`NO_PLATFORM_ENGINE`), logged once: a thumbnail is none, a probe tells what
+  KompozR reads itself.
+- `probe_media` on a thread of the app's own: a session it opens for what KompozR's reader doesn't tell is timed by the
+  wall clock there (a coroutine's dispatcher otherwise, a test's virtual clock), opened on that thread where the
+  engine's sessions run on threads of their own (GStreamer, Media Foundation, AVFoundation, MediaCodec, KompozR's),
+  and on the engine's one thread where it has one (`PlaybackEngine::session_thread`, a `SessionThread`: ExoPlayer's,
+  Java's main thread), parked, read and released there. One session at a time on a thread.
+- API: `set_platform_playback_engine_factory`, `PlatformEngineFactory`, `SessionThread`,
+  `PlaybackEngine::session_thread`, `NO_PLATFORM_ENGINE` (kompoz-media-engine), `Dispatcher::try_current`
+  (kompoz-coroutines) are new; the platforms set theirs with the new call; `has_playback_engine_factory` also counts
+  the platform's.
+- Tests: a thumbnail on threads of their own with a plain `block_on` (kompoz-media-player's `any_thread`: none before
+  the platform, the platform's engine's frame, many threads at once, a thread's own engine first); the headless
+  platform's and GStreamer's engines as their platforms install them (kompoz-media's `any_thread`: the software
+  fixtures' frames on threads at once, the colour bars' H.264 by GStreamer alone, `probe_media` of a file and of an
+  MPEG-TS file through a GStreamer session opened on the worker); the UI thread's paths as before. The guide's "A
+  video's cover" (en, tr) and "Testing".
+
 ### A video's cover: the key frame nearest a time, on every platform (stage 20)
 
 - `load_video_thumbnail` (Kotlin's `loadVideoThumbnail`, kompoz-media-player's; Nucleus's) takes

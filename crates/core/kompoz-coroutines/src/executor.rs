@@ -175,6 +175,13 @@ impl Dispatcher {
         Dispatcher(current().0)
     }
 
+    /// (stage 20) [`current`](Self::current), or none outside a coroutine of KompozR's (a future polled by an
+    /// executor of the app's own on a thread of its own): what a suspending call that times itself by a dispatcher
+    /// tells its way of waiting by.
+    pub fn try_current() -> Option<Dispatcher> {
+        CURRENT.with(|c| c.borrow().last().cloned()).map(|(inner, _)| Dispatcher(inner))
+    }
+
     /// Kotlin's `Dispatchers.Main` (and `Dispatchers.Main.immediate`: a KompozR dispatcher runs on the UI thread,
     /// where what calls this runs): the dispatcher of the coroutine running now, else this thread's main one — the
     /// one its host made last ([`make_main`](Self::make_main)), while it lives. What a lifecycle's or a ViewModel's

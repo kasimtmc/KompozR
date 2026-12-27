@@ -3428,6 +3428,14 @@ MediaCodec üzerinden cihazın kod çözücüsü (ya da ExoPlayer'ın `MediaMeta
 kod çözücüleri, web'de kendine ait bir `<video>` (başka bir kökenin ortamı CORS ister). Bir videonun onu çözmeden ne
 olduğu — boyutu, uzunluğu, HDR'ı — [`probeMedia`'nın](#bir-ortamın-ne-olduğu) işidir.
 
+İkisi de, Android'in `MediaMetadataRetriever`'ı gibi, herhangi bir iş parçacığından çağrılabilir: bir eşyordamdan ya da
+uygulamanın onları kendi yürütücüsüyle (`block_on`) bekleyen kendi bir iş parçacığından. Platformun motoru sürecindir,
+platform başlarken kurulur; böyle bir iş parçacığı da arayüz iş parçacığının yapacağı gibi çözer ve inceler
+(`probeMedia`'nın süre sınırları o zaman duvar saatinindir; açtığı bir oturum motorunun oturumlarının yaşadığı yerde
+çalışır: ExoPlayer'ınki Java'nın ana iş parçacığında). Platform başlamadan önce böyle bir iş parçacığında henüz motor
+yoktur: `loadVideoThumbnail` null'dır, `probeMedia` yalnızca KompozR'ın kendi okuduğunu söyler ve bu bir kez günlüğe
+yazılır.
+
 ## Log görüntü ve LUT'lar
 
 Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her platformda (web'in SDR videosunda da), işleyici
