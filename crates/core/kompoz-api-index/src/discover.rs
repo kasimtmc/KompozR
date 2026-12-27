@@ -1,11 +1,11 @@
 //! Which index fragments a crate sees: those of the packages it depends on.
 //!
 //! The macros and the Kotlin front end run inside rustc, for one crate at a time (cargo's `CARGO_MANIFEST_DIR`
-//! names its package). The packages it depends on are cargo's resolve of its workspace as `Cargo.lock` has it (every
-//! optional dependency counted, as the lock file has every feature's: a crate a feature leaves out is told apart
-//! where rustc compiles the use, see the umbrella's library markers), from the package its normal and
-//! dev-dependencies, from those their normal dependencies, transitively. Each of them that has a `kompoz-index/`
-//! directory has fragments.
+//! names its package). The packages a workspace's own package depends on are cargo's resolve of its workspace as
+//! `Cargo.lock` has it (every optional dependency counted, as the lock file has every feature's: a crate a feature
+//! leaves out is told apart where rustc compiles the use, see the umbrella's library markers), from the package its
+//! normal and dev-dependencies, from those their normal dependencies, transitively. Each of them that has a
+//! `kompoz-index/` directory has fragments.
 //!
 //! (stage 20) Nothing is run to find them — no `cargo metadata` in rustc's process (a registry's crates offline, a
 //! lock file cargo would rewrite, cargo's own lock held by the build that runs the macros): the files cargo reads
@@ -18,25 +18,30 @@
 //! checkout (`git/checkouts/*/<revision>`), its dependencies' kinds from its manifest. A package not there isn't
 //! built for this target: it is left out, with what only it depends on.
 //!
-//! A package that isn't a workspace's own (a registry's or a git dependency compiled for an app) is in the app's
-//! lock file: found from where rustc writes (its `--out-dir`, `-L dependency=`: the target directory, usually in the
-//! app's workspace), else from the dep-info files there (`*.d`, each naming the sources of a crate of the build: a
-//! path package's are in the app's workspace), the nearest `Cargo.lock` above that has the package. Where there is
-//! no lock file, the workspace's own packages are counted, every one of them. A build without cargo names the
+//! (stage 20) A package that isn't a workspace's own — a registry's, a git checkout's, a directory source's (`cargo
+//! vendor`'s, a Flatpak's) compiled for an app — resolves its own dependencies, transitively, never the app's lock
+//! file: its build can't always find that (a target directory outside the app, the first crates of a cold build),
+//! and one target directory may build it for several apps. A dependency with a path (a git checkout's workspace's
+//! own, through `[workspace.dependencies]` too) is the very package there; another is the crate rustc is given
+//! (`--extern`, the dep-info file beside it naming its sources), else the build's crate of its name meeting its
+//! requirement (the dep-info files of rustc's `-L dependency=` directories: cargo compiles every dependency of a
+//! crate before it), else, without cargo, the downloaded package on disk ([`downloaded_graph`]). So a crate's
+//! fragments are the same wherever and whenever it is compiled: what it depends on, from its own files. Where there
+//! is no lock file, the workspace's own packages are counted, every one of them. A build without cargo names the
 //! packages itself: [`PATH_VAR`], the directories of the packages whose fragments to read.
 //!
-//! The resolve is kept between the processes of a build (each rustc asks once) in the system's temporary directory,
-//! one file per lock file (and package, for one that isn't the workspace's own), used while `Cargo.lock`, the
-//! manifests of the path packages and cargo's configuration files (`.cargo/config.toml` above the package and in
-//! cargo's home, whose `[patch]` can name another checkout of the same version) are as they were (their times and
-//! sizes; a file not there still not there), and while nothing more is downloaded (the times of cargo's
-//! `registry/src` and `git/checkouts` directories, and of the directory sources); and only for a package of it
-//! (another workspace's package below this one, a test's, has its own resolve).
+//! A workspace's resolve is kept between the processes of a build (each rustc asks once) in the system's temporary
+//! directory, one file per lock file (its path the key, in the file too: another's entry is never taken), used
+//! while `Cargo.lock`, the manifests of the path packages and cargo's configuration files (`.cargo/config.toml`
+//! above the package and in cargo's home, whose `[patch]` can name another checkout of the same version) are as
+//! they were (their content: size and hash; a file not there still not there), and while nothing more is
+//! downloaded (the times of cargo's `registry/src` and `git/checkouts` directories, and of the directory sources);
+//! and only for a package of it (another workspace's package below this one, a test's, has its own resolve). An
+//! entry of another format, or one that doesn't read, is made anew: the cache only spares the work.
 //!
-//! Two views: what a crate depends on ([`current`]: the Kotlin front end's, whose names of a library not depended
-//! on say which library they need), and every package of the resolve ([`current_graph`]: the macros', whose
-//! rewriting of a method call they can't tell the receiver of goes by the names of the whole graph's methods, as a
-//! library compiled before the packages using it must agree with them).
+//! Two views: what a crate depends on ([`current`]: the macros' and the Kotlin front end's), and every package of
+//! the resolve ([`current_graph`]: the Kotlin front end's names of a library the crate doesn't depend on, which say
+//! which library they need).
 
 use crate::compat::{Version, VersionReq};
 use crate::{DIR, escape, json, unescape};

@@ -109,6 +109,10 @@
 //!                                the fuzz targets of fuzz/ (cargo-fuzz on nightly) run one at a time for a bounded
 //!                                time each, seeded from the test fixtures; `--check`: the list against
 //!                                fuzz/Cargo.toml (fuzz.rs)
+//! cargo xtask downstream [--features <a,b,…>] [--keep]
+//!                                KompozR compiled as an app's downloaded dependency: its files where cargo keeps a
+//!                                git checkout, an app using the umbrella there checked with an empty target
+//!                                directory outside it and an empty temporary directory (downstream.rs)
 //! cargo xtask local-tests [tray | webview | gradle]… [--list]
 //!                                the tests CI runs on real displays, engines and build tools — the tray's, the
 //!                                WebView's engine, the Android build by Gradle — run here as CI runs them where
@@ -140,6 +144,7 @@ mod compose_l10n;
 mod compose_ui_strings;
 mod devtools;
 mod docs;
+mod downstream;
 mod drive;
 mod features;
 mod fuzz;
@@ -179,7 +184,8 @@ const USAGE: &str = "usage: cargo xtask shaders [--check] [crate…] | cargo xta
                      build|serve … (the kompoz tool's commands: `kompoz <command> --help`) | cargo xtask tool \
                      install|test … | cargo xtask versions [--check | --set <what> <version>] | cargo xtask compat \
                      [--list] [--all] | cargo xtask publish --list | --dry-run [--verify] | --yes [--from <crate>] | cargo xtask fuzz list | run … | --check (cargo \
-                     xtask fuzz for its usage) | cargo xtask local-tests [tray | webview | gradle]… [--list]";
+                     xtask fuzz for its usage) | cargo xtask local-tests [tray | webview | gradle]… [--list] | cargo xtask downstream \
+                     [--features <a,b,…>] [--keep]";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -238,6 +244,7 @@ fn main() -> ExitCode {
         ["publish", rest @ ..] => publish::run(&workspace(), rest),
         ["fuzz", rest @ ..] => fuzz::run(&workspace(), rest),
         ["local-tests", rest @ ..] => local_tests::run(&workspace(), rest),
+        ["downstream", rest @ ..] => downstream::run(&workspace(), rest),
         ["help" | "--help" | "-h"] => {
             println!("{USAGE}");
             Ok(())
