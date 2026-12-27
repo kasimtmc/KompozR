@@ -97,6 +97,11 @@ struct Inner {
     /// Target (ms) of the latest seek not yet applied, or `NO_SEEK`.
     pending_seek: Cell<i64>,
     reconcile_queued: Cell<bool>,
+    /// (stage 20) The current item's session released by [`stop`](MediaPlaybackState::stop) (a media that can't be
+    /// sought in, or one still opening: Media3's `STATE_IDLE` after `ExoPlayer.stop()`): the item and the playlist
+    /// kept, no engine session, the events of the released one ignored; [`play`](MediaPlaybackState::play) opens it
+    /// anew from its start (Media3's `prepare()`), any other open forgets it.
+    released_by_stop: Cell<bool>,
 
     // ---- Engine side: only touched on the serialized queue ----
     session: RefCell<Option<Rc<dyn PlaybackSession>>>,
@@ -264,6 +269,7 @@ impl MediaPlaybackState {
             want_playing: Cell::new(false),
             pending_seek: Cell::new(NO_SEEK),
             reconcile_queued: Cell::new(false),
+            released_by_stop: Cell::new(false),
             session: RefCell::new(None),
             native_surface: Cell::new(None),
             color_transform: RefCell::new(kompoz_video::ColorTransform::None),
@@ -883,13 +889,20 @@ impl MediaPlaybackState {
 
     // ---- Transport ----
 
-    /// Starts or resumes playback (from the start once the end was reached).
+    /// Starts or resumes playback (from the start once the end was reached). (stage 20) After a
+    /// [`stop`](Self::stop) that released the media (one that can't be sought in, or one still opening), the current
+    /// item is opened anew from its start — a live stream's live edge, on a new connection —, loading meanwhile, as
+    /// Media3's `prepare()` after `stop()`.
     pub fn play(&self) {
         let i = &self.0;
         if i.disposed.get() {
             return;
         }
         i.want_playing.set(true);
+        if i.released_by_stop.get() {
+            i.open_index(i.index());
+            return;
+        }
         if i.has_media.peek() {
             i.is_playing.set(true);
         }
@@ -907,7 +920,14 @@ impl MediaPlaybackState {
         i.request_reconcile();
     }
 
-    /// Pauses and goes back to the start.
+    /// Pauses and goes back to the start. (stage 20) A media that can't be sought in
+    /// ([`is_seekable`](Self::is_seekable) false: a live stream served as one progressive file) has no start to go
+    /// back to: its session is released instead, as Media3's `ExoPlayer.stop()` releases the media and its loading,
+    /// so its connection closes at once (the server's producer told so) — the same for a media still opening
+    /// ([`is_loading`](Self::is_loading) before [`has_media`](Self::has_media)), whose seekability isn't known yet.
+    /// The current item and the playlist stay ([`has_media`](Self::has_media) as it was, the position 0, not
+    /// playing, no tracks), and [`play`](Self::play) opens it anew from its start (a live stream's live
+    /// edge). A seekable media keeps its session: paused at its start, its first frame shown, played again at once.
     pub fn stop(&self) {
         let i = &self.0;
         if i.disposed.get() {
@@ -915,6 +935,11 @@ impl MediaPlaybackState {
         }
         i.want_playing.set(false);
         i.is_playing.set(false);
+        let opening = !i.has_media.peek() && i.is_loading.peek();
+        if (i.has_media.peek() && !i.seekable.peek()) || opening {
+            i.release_for_stop();
+            return;
+        }
         if i.has_media.peek() {
             i.slider_pos.set(0.0);
             i.current_time.set(0.0);
@@ -1131,6 +1156,7 @@ impl Inner {
 
     fn open_index(self: &Rc<Self>, target: i32) {
         let Some(item) = self.item(target) else { return };
+        self.released_by_stop.set(false);
         self.set_index(target);
         self.current_index.set(target);
         self.open_request.set(self.open_request.get() + 1);
@@ -1322,6 +1348,26 @@ impl Inner {
         }
     }
 
+    /// (stage 20) [`stop`](MediaPlaybackState::stop)'s release of the current session (and of the next item
+    /// prepared): what is read says so at once, the engine is released on the serialized queue, after the commands
+    /// queued before; the released session's events still queued are ignored from now on.
+    fn release_for_stop(self: &Rc<Self>) {
+        self.released_by_stop.set(true);
+        self.pending_seek.set(NO_SEEK);
+        self.is_loading.set(false);
+        self.slider_pos.set(0.0);
+        self.current_time.set(0.0);
+        self.tracks.set(Vec::new());
+        self.cues.set(Vec::new());
+        self.post(|i| {
+            // (a play() since: its open, queued after this, closes what this would)
+            if i.released_by_stop.get() {
+                i.drop_prepared();
+                i.close_session();
+            }
+        });
+    }
+
     fn close_session(&self) {
         self.picture_in_picture.set(false);
         if let Some(job) = self.ticker.borrow_mut().take() {
@@ -1441,6 +1487,7 @@ impl Inner {
 
     fn is_current(&self, listener: u64, generation: u64) -> bool {
         !self.disposed.get()
+            && !self.released_by_stop.get()
             && generation == self.open_request.get()
             && listener != 0
             && listener == self.session_listener.get()
@@ -1448,6 +1495,7 @@ impl Inner {
 
     fn is_prepared(&self, listener: u64, generation: u64) -> bool {
         !self.disposed.get()
+            && !self.released_by_stop.get()
             && generation == self.open_request.get()
             && self.prepared.borrow().as_ref().is_some_and(|p| !p.queued && p.listener == listener)
     }
@@ -1661,6 +1709,10 @@ impl Inner {
 
     /// One tick of the position; false once there is no session (the ticker stops).
     fn tick(self: &Rc<Self>) -> bool {
+        // (released by stop(): the position stays at its 0 until the release on the queue stops the ticker)
+        if self.released_by_stop.get() {
+            return false;
+        }
         let Some(s) = self.session() else { return false };
         if self.seek_hold_ticks.get() > 0 {
             self.seek_hold_ticks.set(self.seek_hold_ticks.get() - 1);

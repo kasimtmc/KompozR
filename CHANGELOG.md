@@ -13,6 +13,36 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   and they were cut to `Sinfonia `, `Track ` and `what`, which made them Unknown. The whole-name table (`Makefile`)
   and the double extensions (`.tar.gz`) are unchanged.
 
+### stop() of a live stream closes its connection; play() opens it anew (stage 20)
+
+- `MediaPlaybackState::stop()` (and so `VideoPlayerState.stop()`, `AudioPlayer::stop()` and a media session's Stop)
+  of a media that can't be sought in (`is_seekable` false: a live stream served as one progressive fragmented MP4,
+  no length and no ranges) only paused it and asked for a seek to 0 that an unseekable media skips: its session and
+  its connection stayed open, read on up to 8 MiB ahead, so a producer streaming to it (a phone to a desktop that
+  encodes as it is read) never saw the client go. Now such a stop releases the session, as Media3's
+  `ExoPlayer.stop()` releases the media and its loading: the connection closes at once, the item and the playlist
+  stay (`has_media` as it was, position 0, not playing, the tracks empty, no error), the released session's events
+  are ignored, and `play()` opens the current item anew from its start — a live stream's live edge, a new
+  connection —, loading meanwhile (Media3's `prepare()` after `stop()`); any other open (`next`, a new playlist)
+  opens what it asks for. A media still opening (its seekability not known yet) is released by `stop()` the same
+  way. A seekable media keeps its session on `stop()` as before (paused at its start, its first frame shown, played
+  again at once: Nucleus's contract; Media3 releases every media on `stop()`, but a seekable one has a start to go
+  back to and nothing is held open behind it).
+- KompozR's software engine keeps a progressive stream for its release before it reads the media's header, and the
+  MediaCodec engine before its extractor does (and before a restart's): a session released while the header was
+  awaited (a producer not started yet) closed its connection only once the header came; now at once.
+- Every engine's release closes the connection: the MediaCodec engine's closes the stream and Java's connection
+  (`httpClose`), the software engine's closes the stream (the platform's HTTP client cancelled), ExoPlayer's is
+  `ExoPlayer.release()`, GStreamer's sets the pipeline to `NULL` (its HTTP source's read cancelled), Media
+  Foundation's and AVFoundation's tear their sessions down.
+- Tests: the state's contract tests (a stop of an unseekable media releasing its session on the queue, the position
+  0 at once, the released session's events ignored, play() opening a new session and playing it without a seek; a
+  stop while opening releasing it, a seekable media keeping its session, `next` after such a stop); the software
+  engine through a state, a live fragmented MP4 served by a client of the test's own that holds the connection open
+  after the first fragment: the connection closed within 2 s of `stop()`, `play()` a second request and playing,
+  and a stop while the header is withheld closing the waiting connection. The guide's "A live stream served as one
+  file" (en, tr) and the players' `stop()` docs.
+
 ### The second combined CI run's Media Foundation and macOS context menu failures (stage 20)
 
 - Media Foundation: an audio stream asked for (another language) is never selected while the source is being opened

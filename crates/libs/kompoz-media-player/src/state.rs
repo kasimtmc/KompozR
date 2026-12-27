@@ -167,7 +167,10 @@ pub trait VideoPlayerState: kompoz_runtime::kt::KtClassOf {
     fn play(&self);
     /// Pauses playback.
     fn pause(&self);
-    /// Stops: pauses and goes back to the start.
+    /// Stops: pauses and goes back to the start. (stage 20) A media that can't be sought in (`is_seekable` false: a
+    /// live stream served as one progressive file) or one still opening is released instead — its connection closed
+    /// at once, as Media3's `ExoPlayer.stop()` —, the item kept, and [`play`](Self::play) opens it anew from its start
+    /// (a live stream's live edge).
     fn stop(&self);
     /// Seeks to `value`, a slider's position between 0 and 1000.
     fn seek_to(&self, value: f32);

@@ -44,7 +44,7 @@ doc		AudioPlayer	set_volume	Sets the output gain, clamped to `0..=1`; it does no
 doc		AudioPlayer	shuffle	Plays the playlist in a random order, each item once per pass.
 doc		AudioPlayer	skip_to	Opens the item at `index` of the playlist.
 doc		AudioPlayer	state	What the player is doing now.
-doc		AudioPlayer	stop	Pauses and goes back to the start.
+doc		AudioPlayer	stop	Pauses and goes back to the start. (stage 20) A stream that can't be sought in (a live stream served as one progressive file) or one still opening is released instead — its connection closed at once, as Media3's `ExoPlayer.stop()` —, the item kept, and `play` opens it anew from its start (its live edge).
 doc		AudioPlayer	tracks	The media's tracks; an audio player selects among the audio ones.
 doc		AudioPlayer	volume	Output gain, `0..=1` (`setVolume`).
 doc		AudioPlayer	with_playback	A player of `playback` (another engine's: a test's, a conformance runner's).

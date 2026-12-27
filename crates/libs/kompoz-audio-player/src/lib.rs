@@ -256,7 +256,9 @@ impl AudioPlayer {
         self.playback.pause();
     }
 
-    /// Pauses and goes back to the start.
+    /// Pauses and goes back to the start. (stage 20) A stream that can't be sought in (a live stream served as one
+    /// progressive file) or one still opening is released instead — its connection closed at once, as Media3's
+    /// `ExoPlayer.stop()` —, the item kept, and [`play`](Self::play) opens it anew from its start (its live edge).
     pub fn stop(&self) {
         self.playback.stop();
     }

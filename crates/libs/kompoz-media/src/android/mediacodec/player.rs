@@ -89,6 +89,18 @@ pub struct Status {
 }
 
 impl Status {
+    /// (stage 20) Keeps `source`'s stream (one read as it arrives) for the release to close; false when the session
+    /// was released already (the caller drops the source, which closes its connection). Under the stream's lock, which
+    /// the release takes after it marks the session released: either it finds the stream, or this finds it released.
+    pub fn keep_stream(&self, source: &Source) -> bool {
+        let mut slot = self.stream.lock().unwrap_or_else(|e| e.into_inner());
+        if self.released.load(Ordering::Acquire) {
+            return false;
+        }
+        *slot = source.stream().cloned();
+        true
+    }
+
     /// The position now, in µs.
     pub fn position_us(&self) -> i64 {
         let base = self.base_us.load(Ordering::Relaxed);
@@ -383,7 +395,12 @@ impl Player {
                 return None;
             }
         };
-        *status.stream.lock().unwrap_or_else(|e| e.into_inner()) = source.stream().cloned();
+        // (stage 20: released while the source opened — a stop() of the state's —: the source dropped, its connection
+        // closed at once rather than once the extractor has read the header for nothing; under the stream's lock, as
+        // the release takes it after it is marked released)
+        if !status.keep_stream(&source) {
+            return None;
+        }
         // (a file whose end isn't known is the extractor's alone: seeking in it reads it again from its start)
         let budget =
             if matches!(source, Source::Http(_) | Source::Live { .. }) { Budget::REMOTE } else { Budget::LOCAL };
@@ -1138,7 +1155,10 @@ impl Player {
                 return;
             }
         };
-        *self.status.stream.lock().unwrap_or_else(|e| e.into_inner()) = source.stream().cloned();
+        // (released meanwhile: the new source dropped, its connection closed)
+        if !self.status.keep_stream(&source) {
+            return;
+        }
         // (the connection read until now closed with its source)
         self.source = source;
         self.watch_stream();

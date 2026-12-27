@@ -3235,7 +3235,13 @@ sample tables. Such a media is ready with no duration (`duration_ms` 0, Media3's
 `is_seekable` (Kotlin's `isSeekable`) is false, as Media3's `isCurrentMediaItemSeekable`, so an app hides its seek bar,
 and `seek_to`/`seek_to_millis` leave it where it is. While its bytes are awaited the player is buffering; where the
 server closes the connection it ends. Played again after its end, or looped, it is asked of its server anew from its
-start. An app that seeks in such a stream opens its URL again with the start its server takes (Konrul's `?start_ms=…`,
+start. `stop()` releases it, as Media3's `ExoPlayer.stop()` releases the media and its loading: its connection closes
+at once (the server's producer sees the client gone and can stop: a phone streaming to a desktop that encodes as it
+is read, say), nothing more is read ahead, and the item stays current, at position 0, not playing (`has_media` stays
+true, the tracks empty); `play()` then asks its server anew, from its start (a live stream's live edge), loading
+meanwhile, as Media3's `prepare()` after `stop()`. A media still opening is released by `stop()` the same way. A
+seekable media keeps its session on `stop()` (paused at its start, its first frame shown, played again at once).
+An app that seeks in such a stream opens its URL again with the start its server takes (Konrul's `?start_ms=…`,
 say).
 
 Every engine that reads the media itself plays it this way: KompozR's MediaCodec engine on Android (the NDK's

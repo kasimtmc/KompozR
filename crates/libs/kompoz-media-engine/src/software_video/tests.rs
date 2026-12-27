@@ -655,23 +655,13 @@ impl crate::http::MediaHttp for LoopbackHttp {
     }
 }
 
-/// (stage 20) A live stream served as one progressive fragmented MP4 (CMAF's: a `moov` of empty sample tables and
-/// `trex` defaults, then `moof` + `mdat` pairs) over plain HTTP — sent in chunks, no `Content-Length`, no byte
-/// ranges, its fragments a while apart, its end where the connection closes —, as a desktop shrunk live by another
-/// app is: the engine of our own plays its picture and its sound as the fragments arrive, before the stream ends,
-/// reads it on that one connection with no `Range` header, tells no duration and that it can't be sought in
-/// (Media3's TIME_UNSET and isCurrentMediaItemSeekable false), ends as the connection closes; a seek (here, a replay
-/// after the end) asks the server for it anew from its start (Media3's restart of an unseekable media), and a
-/// session released while it waits for bytes that don't come is released at once.
-#[test]
-fn a_progressive_fragmented_mp4_plays_as_its_fragments_arrive() {
-    use crate::engine::PlaybackEngine;
-    use std::io::{Read, Write};
+/// (stage 20) A live stream's fragmented MP4 (VP9 and Opus) in its parts as a live server sends them: the header —
+/// `ftyp`, `moov` —, then each `moof` with its `mdat`, the `mfra` index left out (a live stream has none); none
+/// without FFmpeg.
+fn live_fragments() -> Option<Vec<Vec<u8>>> {
     let fragmented = ["-c:a", "libopus", "-movflags", "+frag_keyframe+empty_moov+default_base_moof"];
-    let Some(path) = stream("live-vp9.mp4", VP9, true, &fragmented) else { return };
+    let path = stream("live-vp9.mp4", VP9, true, &fragmented)?;
     let file = std::fs::read(&path).unwrap();
-    // (its top-level boxes: the header — ftyp, moov —, then each moof with its mdat; the mfra index left out, as a
-    // live stream has none)
     let mut parts: Vec<Vec<u8>> = vec![Vec::new()];
     let mut at = 0;
     while at + 8 <= file.len() {
@@ -684,6 +674,132 @@ fn a_progressive_fragmented_mp4_plays_as_its_fragments_arrive() {
         at += size;
     }
     assert!(parts.len() >= 4, "a header and fragments: {}", parts.len());
+    Some(parts)
+}
+
+/// (stage 20) A live producer's server as an HTTP client of the test's own sees it: each request answered with no
+/// length and no ranges, the header and the first fragment sent, then the connection held open — the producer's next
+/// fragment not made yet — until the client closes it (a real client's cancel, polled as libcurl's progress callback
+/// polls it); with `withheld`, nothing is sent after the head (a producer not started yet). How many requests it had,
+/// and how many of their connections are open now.
+struct HeldLive {
+    parts: Vec<Vec<u8>>,
+    withheld: std::sync::atomic::AtomicBool,
+    requests: std::sync::atomic::AtomicUsize,
+    open: Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl crate::http::MediaHttp for HeldLive {
+    fn get(
+        &self,
+        _: &str,
+        _: &[(String, String)],
+        _: Option<(u64, Option<u64>)>,
+    ) -> Result<crate::http::HttpResponse, String> {
+        Err("a live stream is read as it arrives".into())
+    }
+
+    fn stream(&self, _: &str, _: &[(String, String)], sink: &mut dyn crate::http::HttpBodySink) -> Result<(), String> {
+        struct Open(Arc<std::sync::atomic::AtomicUsize>);
+        impl Drop for Open {
+            fn drop(&mut self) {
+                self.0.fetch_sub(1, Ordering::SeqCst);
+            }
+        }
+        self.requests.fetch_add(1, Ordering::SeqCst);
+        self.open.fetch_add(1, Ordering::SeqCst);
+        let _open = Open(Arc::clone(&self.open));
+        if !sink.head(&crate::http::HttpHead { status: 200, ..crate::http::HttpHead::default() }) {
+            return Ok(());
+        }
+        let sent = if self.withheld.load(Ordering::SeqCst) { 0 } else { 2 };
+        for part in &self.parts[..sent] {
+            if !sink.data(part) {
+                return Ok(());
+            }
+        }
+        while !sink.cancelled() {
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        Ok(())
+    }
+}
+
+/// (stage 20) The state's stop() of a live stream read as it arrives, through the engine of our own: its session
+/// released and its connection closed at once (the producer told so: Media3's `ExoPlayer.stop()` releases the media
+/// and its loading), the item kept; play() asks the server anew (Media3's `prepare()` after `stop()`), a new
+/// connection, and plays. Stopped while its header is still awaited (opening), its connection closes at once too.
+#[test]
+fn a_stopped_live_stream_closes_its_connection_and_play_opens_a_new_one() {
+    use crate::state::MediaPlaybackState;
+    use crate::types::InitialPlayerState;
+    let Some(parts) = live_fragments() else { return };
+    let open = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let http = Arc::new(HeldLive {
+        parts,
+        withheld: Default::default(),
+        requests: Default::default(),
+        open: Arc::clone(&open),
+    });
+    let client = Arc::clone(&http);
+    let engine = super::SoftwareEngine::with_opener(
+        &crate::engine::EngineConfig::default(),
+        Arc::new(move |uri: &str, headers: &std::collections::BTreeMap<String, String>| {
+            super::session::open_uri_with(Some(Arc::clone(&client) as Arc<dyn crate::http::MediaHttp>), uri, headers)
+        }),
+    );
+    let dispatcher = kompoz_coroutines::Dispatcher::new();
+    let player = MediaPlaybackState::with_engine(std::rc::Rc::new(engine), &dispatcher);
+    let settle = |what: &str, f: &dyn Fn() -> bool| {
+        wait_for(what, || {
+            dispatcher.run_ready();
+            assert!(player.error().is_none(), "{:?}", player.error());
+            f()
+        })
+    };
+    kompoz_runtime::named_args!(
+        player.open_uri("http://phone.local/live.mp4", initializeplayer_state = InitialPlayerState::PLAY)
+    );
+    settle("ready and playing", &|| player.has_media() && player.is_playing());
+    assert!(!player.is_seekable());
+    assert_eq!((http.requests.load(Ordering::SeqCst), open.load(Ordering::SeqCst)), (1, 1));
+    let stopped = Instant::now();
+    player.stop();
+    settle("the connection closed", &|| open.load(Ordering::SeqCst) == 0);
+    assert!(stopped.elapsed() < Duration::from_secs(2), "{:?}", stopped.elapsed());
+    assert!(player.has_media() && !player.is_playing() && !player.is_loading());
+    assert_eq!((player.position_ms(), player.current_index()), (0, 0));
+    assert_eq!(http.requests.load(Ordering::SeqCst), 1, "nothing asked of the server until play()");
+    player.play();
+    settle("opened anew and playing", &|| player.has_media() && player.is_playing());
+    assert_eq!((http.requests.load(Ordering::SeqCst), open.load(Ordering::SeqCst)), (2, 1));
+    // (opened again, its header not sent yet: stopped while it waits for it)
+    http.withheld.store(true, Ordering::SeqCst);
+    kompoz_runtime::named_args!(
+        player.open_uri("http://phone.local/live.mp4?start_ms=0", initializeplayer_state = InitialPlayerState::PLAY)
+    );
+    settle("asked anew", &|| http.requests.load(Ordering::SeqCst) == 3 && open.load(Ordering::SeqCst) == 1);
+    assert!(player.is_loading());
+    player.stop();
+    settle("the waiting connection closed", &|| open.load(Ordering::SeqCst) == 0);
+    assert!(!player.is_loading() && !player.has_media() && player.error().is_none());
+    player.dispose();
+    settle("its connection closed with the player", &|| open.load(Ordering::SeqCst) == 0);
+}
+
+/// (stage 20) A live stream served as one progressive fragmented MP4 (CMAF's: a `moov` of empty sample tables and
+/// `trex` defaults, then `moof` + `mdat` pairs) over plain HTTP — sent in chunks, no `Content-Length`, no byte
+/// ranges, its fragments a while apart, its end where the connection closes —, as a desktop shrunk live by another
+/// app is: the engine of our own plays its picture and its sound as the fragments arrive, before the stream ends,
+/// reads it on that one connection with no `Range` header, tells no duration and that it can't be sought in
+/// (Media3's TIME_UNSET and isCurrentMediaItemSeekable false), ends as the connection closes; a seek (here, a replay
+/// after the end) asks the server for it anew from its start (Media3's restart of an unseekable media), and a
+/// session released while it waits for bytes that don't come is released at once.
+#[test]
+fn a_progressive_fragmented_mp4_plays_as_its_fragments_arrive() {
+    use crate::engine::PlaybackEngine;
+    use std::io::{Read, Write};
+    let Some(parts) = live_fragments() else { return };
     let server_socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/live.mp4?start_ms=0", server_socket.local_addr().unwrap());
     let requests = Arc::new(Mutex::new(Vec::<String>::new()));

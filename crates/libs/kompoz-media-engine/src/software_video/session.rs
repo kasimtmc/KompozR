@@ -660,8 +660,21 @@ fn open_session(o: Opening) {
         Ok(source) => source,
         Err((kind, why)) => return fail(kind, why),
     };
-    // (stage 20: a stream read as it arrives: a reader of it kept for the sound, and to close it by)
+    // (stage 20: a stream read as it arrives: a reader of it kept for the sound, and to close it by — kept before its
+    // header is read, so a release meanwhile, a stop() of the state's, closes its connection at once)
     let stream = source.is_progressive().then(|| source.another_reader()).flatten();
+    let progressive = stream.is_some();
+    {
+        let mut s = lock(&shared);
+        if s.released {
+            drop(s);
+            if let Some(k) = stream {
+                k.close();
+            }
+            return;
+        }
+        s.stream = stream;
+    }
     let Some(demuxer) = VideoDemuxer::open(source) else {
         return fail(SessionErrorKind::Source, "format not supported: not a container KompozR reads".into());
     };
@@ -675,13 +688,11 @@ fn open_session(o: Opening) {
     let picture = info.video.clone().filter(|_| !audio_only);
     let video_codec = picture.as_ref().and_then(|v| v.codec).filter(|c| c.decodes());
     let sound_id = default_sound(&info);
-    let progressive = stream.is_some();
     {
         let mut s = lock(&shared);
         s.info = Some(info.clone());
         s.reopen = Some((Arc::clone(&opener), uri.clone(), headers.clone()));
         s.output = sound_output;
-        s.stream = stream;
         s.audio_only = audio_only;
     }
     if video_codec.is_none() && sound_id.is_none() {

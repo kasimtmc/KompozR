@@ -2032,6 +2032,7 @@ deref	FailedSession	PlaybackSession
 deref	Feeder	HttpBodySink
 deref	Fetched	ByteSource
 deref	FileDownloads	DownloadsBackend
+deref	HeldLive	MediaHttp
 deref	HttpSource	ByteSource
 deref	Input	ByteSource
 deref	LoopbackHttp	MediaHttp
