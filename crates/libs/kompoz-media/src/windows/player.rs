@@ -855,8 +855,9 @@ struct Shared {
     /// The audio stream asked for and not switched to yet (`u32::MAX`: none). Media Foundation's switch reconfigures
     /// the engine for seconds, and a paused engine whose streams were reselected leaves its next seek unfinished
     /// until it plays: the stream is switched to as playback starts, or while playing once the asks have settled
-    /// and no seek is in flight (a choice taken back meanwhile costs nothing). It is reported as selected from the
-    /// ask on (nothing is heard of it before).
+    /// and no seek is in flight (a choice taken back meanwhile costs nothing); never while the source is being opened
+    /// again (a variant chosen) and can't play yet. It is reported as selected from the ask on (nothing is heard of
+    /// it before).
     audio_wanted: AtomicU32,
     /// One track report at a time: the last delivered is the last read (the first, with ready, ahead of it).
     report_tracks_lock: Mutex<()>,

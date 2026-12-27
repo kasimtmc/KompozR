@@ -49,6 +49,14 @@ impl Shared {
         lock(&self.engine_ref).clone()
     }
 
+    /// The source is being opened again (a variant chosen) and can't play yet, or can and the render thread hasn't
+    /// taken it back where it was yet. The session stays ready meanwhile, but the engine is loading a new source: its
+    /// streams aren't selected until it plays on (a selection applied while the engine resolved the new source's
+    /// streams left it stuck, never reaching CANPLAY, on CI's Windows).
+    pub(super) fn reloading(&self) -> bool {
+        self.reload_at.load(Ordering::Acquire) >= 0 || self.reload_resume.load(Ordering::Acquire) >= 0
+    }
+
     /// Under the lock. An exact seek lands on the frame containing the target (a key-frame seek is an exact one to
     /// the key frame found); an approximate one wherever the engine finds it quickest (where no key frame could be
     /// found).
@@ -543,10 +551,10 @@ impl Shared {
                             }
                         }
                         idle &= !seeking;
-                        // The audio stream asked for while playing, once the asks have settled and no seek is in
-                        // flight.
+                        // The audio stream asked for while playing, once the asks have settled, no seek is in flight
+                        // and the source isn't being opened again (switched to once it can play, after its resume).
                         let wanted = self.audio_wanted.load(Ordering::Acquire);
-                        if wanted != u32::MAX && self.playing.load(Ordering::Acquire) && !seeking {
+                        if wanted != u32::MAX && self.playing.load(Ordering::Acquire) && !seeking && !self.reloading() {
                             if inner.audio_asked_at.elapsed() >= AUDIO_SETTLE {
                                 self.audio_wanted.store(u32::MAX, Ordering::Release);
                                 self.select_audio_stream(&inner, wanted);
