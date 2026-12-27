@@ -1900,6 +1900,7 @@ deref	Ranges	ByteSource
 deref	Server	MediaHttp
 deref	SoftwareEngine	PlaybackEngine
 deref	SoftwareSession	PlaybackSession
+deref	SteppedDevice	SoundDevice
 deref	TestClock	PresentationClock
 deref	TestDevice	SoundDevice
 deref	TestEngine	PlaybackEngine

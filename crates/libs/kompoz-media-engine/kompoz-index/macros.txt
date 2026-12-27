@@ -26,6 +26,7 @@
 * super Server - MediaHttp
 * super SoftwareEngine - PlaybackEngine
 * super SoftwareSession - PlaybackSession
+* super SteppedDevice - SoundDevice
 * super TestClock - PresentationClock
 * super TestDevice - SoundDevice
 * super TestEngine - PlaybackEngine
