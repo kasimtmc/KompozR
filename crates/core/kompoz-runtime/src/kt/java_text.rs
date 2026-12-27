@@ -148,6 +148,8 @@ impl SimpleDateFormat {
 ///
 /// ```
 /// use kompoz_runtime::kt::{DateFormat, JavaLocale, TimeZone};
+/// // (a user who chose a 24-hour clock: Turkish's own, which a 12-hour one would change)
+/// kompoz_runtime::environment::set_system_24_hour_format(Some(true));
 /// let format = DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::SHORT, JavaLocale::new("tr"));
 /// format.set_time_zone(TimeZone::get_time_zone("UTC"));
 /// assert_eq!(format.format(std::time::UNIX_EPOCH), "1.01.1970 00:00");
@@ -877,6 +879,8 @@ mod tests {
     #[cfg_attr(miri, ignore = "reads the system's zoneinfo, which Miri's isolation forbids")]
     fn styles_are_written_as_the_locale_writes_them() {
         let _clock = crate::environment::HOUR_FORMAT_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        // (the locales' own clocks: no user's choice, not Windows' either)
+        let _own = crate::environment::locales_own_clocks();
         let when = at(2026, 12, 26, 5, 21, 30);
         let tr = JavaLocale::new("tr");
         let short = in_utc(DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::SHORT, tr.clone()));
@@ -916,12 +920,16 @@ mod tests {
         use crate::kt::zoneinfo::{ZoneRules, fixture};
         let rules = ZoneRules::from_tzif(&fixture::new_york()).unwrap();
         let ny = TimeZone::of_rules("America/New_York", std::sync::Arc::new(rules));
-        // (made in the zone set as the default, as Java's formats are: the system's isn't read, which Miri's
-        // isolation forbids)
+        // (made in the zone set as the default, as Java's formats are, at a fixed instant, the one its two-digit
+        // years start 80 years before: neither the system's zone nor its clock is read, which Miri's isolation
+        // forbids)
         let format = {
             let _zone = crate::kt::java_util::DEFAULT_ZONE_TESTS.lock().unwrap_or_else(|e| e.into_inner());
             TimeZone::set_default(Some(ny));
-            let format = DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::LONG, JavaLocale::US);
+            let made = crate::clock::UnixTime::from_nanos(at(2026, 12, 26, 12, 0, 0).time() as i128 * 1_000_000);
+            let format = crate::clock::with_wall_clock_at(made, || {
+                DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::LONG, JavaLocale::US)
+            });
             TimeZone::set_default(None);
             format
         };

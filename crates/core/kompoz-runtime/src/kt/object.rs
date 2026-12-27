@@ -1200,9 +1200,14 @@ mod tests {
     /// `kotlin` for a kt shim.
     #[test]
     fn renamed_types_are_linked() {
-        let tables = renamed_section::entries();
-        let own = tables.iter().find(|t| t.krate == "kompoz_runtime").expect("the runtime's own table, linked");
-        assert!(std::ptr::eq(*own, &crate::kotlin_names::KOTLIN_RENAMED));
+        // (Miri links nothing: the section has no entries there)
+        #[cfg(not(miri))]
+        {
+            let tables = renamed_section::entries();
+            let own = tables.iter().find(|t| t.krate == "kompoz_runtime").expect("the runtime's own table, linked");
+            assert!(std::ptr::eq(*own, &crate::kotlin_names::KOTLIN_RENAMED));
+        }
+        let own = &crate::kotlin_names::KOTLIN_RENAMED;
         assert_eq!(own.kotlin_name("JavaLocale"), Some("java.util.Locale"));
         assert_eq!(own.kotlin_name("KtVar"), None);
         let locale = kt_api_class_names(std::any::type_name::<crate::kt::JavaLocale>());

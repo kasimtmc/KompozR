@@ -183,7 +183,8 @@ macro_rules! linked_slot {
 /// between them (the registry's own and a linker's padding counted: for a test's log) — from the registry's own slot
 /// in the section (ELF, Mach-O), its bounds, the web's exports of `$wasm`. The names are as
 /// [`linked_slot!`](crate::linked_slot) takes them; `$wasm` the prefix of the slots' export names. `$T` is named as
-/// the module's parent names it. On a target with none of those formats, no entries.
+/// the module's parent names it. On a target with none of those formats, no entries; none under Miri either (its
+/// interpreter links nothing: a test of what was linked is left out there).
 ///
 /// ```ignore
 /// kompoz_runtime::linked_section!(
@@ -204,8 +205,11 @@ macro_rules! linked_section {
         $vis mod $name {
             use super::*;
 
-            /// The section's bounds (none: the web's, or a target without sections).
+            /// The section's bounds (none: the web's, a target without sections, or Miri's interpreter, which has
+            /// no linker: its bounds' symbols are extern statics, which it doesn't support).
             fn bounds() -> ::core::option::Option<(*const $crate::linked::Slot<$T>, *const $crate::linked::Slot<$T>)> {
+                #[cfg(miri)]
+                return ::core::option::Option::None;
                 #[cfg(any(
                     target_os = "linux",
                     target_os = "android",
