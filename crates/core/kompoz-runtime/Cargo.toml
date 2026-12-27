@@ -25,6 +25,9 @@ trybuild = "1"
 # indexed `copy(alpha = …, …)` there (`tests/ui/positional_collision.rs`).
 kompoz-graphics = { path = "../kompoz-graphics" }
 kompoz-test-runner = { path = "../kompoz-test-runner" }
+# (stage 20) The macros read the index of what a crate depends on: kompoz-coroutines' `Flow::map` makes `map` a
+# method taking a lambda, which std's iterators' `map({ it * it })` takes in Kotlin's form (`tests/no_lambda.rs`).
+kompoz-coroutines = { path = "../kompoz-coroutines" }
 
 # (stage 15) The system's word without a platform's: Windows' user locale and time zone (its zone's name mapped to an
 # IANA ID by CLDR's table, ICU4X's); Android's system properties (its time zone).

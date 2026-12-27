@@ -273,7 +273,8 @@ fn Calculations() {
     let seen = Rc::new(RefCell::new(Vec::new()));
     Pair(on_pair = |x, y| seen.borrow_mut().push((x, y)));
     Text(format!("{a} {b} {c} {s} {} {} {:?}", sum.get(), counter.seen.get(), seen.borrow()));
-    // std's methods of a lambda's name take braces too: `it`
+    // std's methods of a lambda's name (kompoz-coroutines' `map`, a dev-dependency: the index of what the crate
+    // depends on) take braces too: `it`
     let squares: Vec<i32> = (1..4).map({ it * it }).collect();
     Text(format!("{squares:?}"));
 }
