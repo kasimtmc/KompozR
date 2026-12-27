@@ -2268,11 +2268,13 @@ pub fn device_names(answer_line: &str) -> Vec<String> {
 // The same element written for people to read.
 pub fn pretty(answer_line: &str) -> String {
     let answer = Json.parse_to_json_element(answer_line);
-    Json::new(|j| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &answer)
+    Json::new(|j| j.pretty_print = true).encode_to_string_with(JsonElement::serializer(), &answer)
 }
 ```
 
-A number keeps its text (`12345678901234567890`, `1e2`): nothing is lost until it is read as a number, and it is written back as it was read. A document that isn't JSON throws kotlinx's `SerializationException` (in Rust `try_parse_to_json_element` gives a `JsonDecodingException`): its message says what was wrong and where — the byte offset, the path (`$.result[2].name`), the line and column — with the text around it. Arrays and objects may nest 512 deep; a deeper document is refused rather than read. With the `json-serde` feature the elements are serde's `Serialize` and `Deserialize`, for a Rust app that has its own types. kotlinx's typed serialization (`@Serializable` classes, `Json.decodeFromString<T>(text)`) and its lenient mode aren't KompozR's: see [what KompozR doesn't do](../../limits.md).
+A number keeps its text (`12345678901234567890`, `1e2`): nothing is lost until it is read as a number, and it is written back as it was read. A document that isn't JSON throws kotlinx's `SerializationException` (in Rust `try_parse_to_json_element` gives a `JsonDecodingException`): its message says what was wrong and where — the byte offset, the path (`$.result[2].name`), the line and column — with the text around it. Arrays and objects may nest 512 deep; a deeper document is refused rather than read. With the `json-serde` feature the elements are serde's `Serialize` and `Deserialize`, for a Rust app that has its own serde types.
+
+A Rust app's own types are kotlinx's `@Serializable` classes with `#[derive(Serializable)]`: `Json.encode_to_string(&value)` writes one, `Json.decode_from_string::<T>(text)` reads it back, and `Json::new(|j| { j.ignore_unknown_keys = true; j.encode_defaults = true; })` configures them as `Json { … }` does — a struct is an object of its properties, an enum of unit variants its entry's name, an enum with fields a sealed class (`{"type":"file_offer",…}`), with kotlinx's `@SerialName`, `@Transient`, default values, `@EncodeDefault` and `@JsonClassDiscriminator` as attributes. For the shapes an app moving from serde has, the text is byte for byte serde_json's, so it keeps talking to its builds that used serde: the [typed JSON reference](../../reference/en/json-serialization.md) has each attribute, the configuration, serde's attributes beside them and where the texts differ. The Kotlin syntax's `@Serializable` classes are savedstate's, and its lenient mode isn't KompozR's: see [what KompozR doesn't do](../../limits.md).
 
 ### Rust's own forms, and moving from serde_json's `Value`
 
@@ -2292,7 +2294,7 @@ Each of serde_json's calls, and its kompoz-json form:
 | `json!({ "a": x, "b": [1, null] })` | `json_of!({ "a": x, "b": [1, null] })` |
 | `serde_json::from_str::<Value>(text)` | `Json.try_parse_to_json_element(text)` (a `JsonDecodingException` that says where); `.unwrap_or_default()` is `JsonNull` as serde_json's is `Value::Null` |
 | `value.to_string()`, `serde_json::to_string(&value)` | `element.to_string()` |
-| `serde_json::to_string_pretty(&value)` | `Json::new(\|j\| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &element)` (four spaces a level, as kotlinx) |
+| `serde_json::to_string_pretty(&value)` | `Json::new(\|j\| j.pretty_print = true).encode_to_string(&element)` (four spaces a level, as kotlinx) |
 | `v["a"]["b"]`, `v[0]`, `v.get("a")` | the same: `e["a"]["b"]`, `e[0]` (`JsonNull` where there is nothing), `e.get("a")` (`Option<&JsonElement>`) |
 | `v.as_str()`, `as_i64()`, `as_u64()`, `as_f64()`, `as_bool()` | the same names; an integer written with an exponent (`1e3`) is one, as kotlinx reads it |
 | `v.is_null()`, `is_object()`, `is_array()`, `is_string()`, `is_number()`, `is_boolean()` | the same names |
@@ -2302,6 +2304,8 @@ Each of serde_json's calls, and its kompoz-json form:
 | the changed object as a value: `v` | `m.into_json_object()`, `JsonElement::from(m)` |
 | `Value::from(vec)`, `Value::Array(vec)` | `JsonElement::from(vec)`, `JsonArray::from(vec)` |
 | `Value::from(map)` (a map with `String` keys) | `JsonElement::from(map)`, `JsonObject::from(map)` (a `HashMap` or `BTreeMap` with text keys) |
+| `serde_json::to_string(&my_struct)`, `from_str::<MyStruct>(text)` (a `#[derive(Serialize, Deserialize)]` type) | `#[derive(Serializable)]`: `json.encode_to_string(&v)`, `json.try_decode_from_string::<MyStruct>(text)`, the same text (the [typed JSON reference](../../reference/en/json-serialization.md) has each serde attribute's) |
+| `serde_json::to_value(&v)`, `from_value::<T>(value)` | `json.encode_to_json_element(&v)`, `json.try_decode_from_json_element::<T>(&element)` |
 
 What differs: an element is shared and immutable — a clone is a reference count's step, so a document read on a worker thread goes to the UI thread whole — and is changed only through its copy; an object keeps its members in the order they came (serde_json's does only with its `preserve_order` feature); a number keeps its text, so `as_u64` of `18446744073709551615` is exact and an integer is written back as it was read.
 

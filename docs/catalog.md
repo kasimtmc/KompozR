@@ -1024,11 +1024,11 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 #### kompoz-json
 
-*KompozR's JSON: kotlinx.serialization.json's element API (Json.parseToJsonElement, JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull, buildJsonObject and buildJsonArray, the readers' helpers), Rust's own forms beside them (json_of! for an element written as JSON, an object changed through its copy, reads that never panic: element["a"][0] and the readers giving none), strict RFC 8259 reading with each error's place, numbers kept as written, writing compact or indented, with no dependency but KompozR's runtime*
+*KompozR's JSON: kotlinx.serialization.json's element API (Json.parseToJsonElement, JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull, buildJsonObject and buildJsonArray, the readers' helpers) and its typed serialization (#[derive(Serializable)], Json.encodeToString and decodeFromString, Json { encodeDefaults, ignoreUnknownKeys, classDiscriminator … }, serde_json's text for the shapes a serde app has), Rust's own forms beside them (json_of! for an element written as JSON, an object changed through its copy, reads that never panic: element["a"][0] and the readers giving none), strict RFC 8259 reading with each error's place, numbers kept as written, writing compact or indented, with no dependency but KompozR's runtime and macros*
 
 - Rust `kompoz::json` · Kotlin `dev.kompozr.json`
 - **Counterpart:** kotlinx.serialization.json
-- **In `kompoz::prelude`:** these names: `Json`, `JsonArray`, `JsonArrayBuilder`, `JsonBuilder`, `JsonDecodingException`, `JsonElement`, `JsonNull`, `JsonObject`, `JsonObjectBuilder`, `JsonPrimitive`, `MutableJsonObject`, `build_json_array`, `build_json_object`, `json_of`
+- **In `kompoz::prelude`:** these names: `Json`, `JsonArray`, `JsonArrayBuilder`, `JsonBuilder`, `JsonDecodingException`, `JsonElement`, `JsonNull`, `JsonObject`, `JsonObjectBuilder`, `JsonPrimitive`, `MutableJsonObject`, `Serializable`, `SerializationException`, `build_json_array`, `build_json_object`, `json_of`
 
 ### `folder-watch`
 

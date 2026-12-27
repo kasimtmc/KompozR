@@ -100,7 +100,7 @@ doc	ui::nav_display		default_pop_transition_spec	`NavDisplay`'s default transiti
 doc	ui::nav_display		default_predictive_pop_transition_spec	`NavDisplay`'s default transition of a predictive pop (Compose's `defaultPredictivePopTransitionSpec()`): a fade in (material3's default effects spring: damping 1, stiffness 1600) and a scale out to 0.7.
 doc	ui::nav_display		default_transition_spec	`NavDisplay`'s default transition of a navigation (Compose's `defaultTransitionSpec()`, Android's actual): a fade in and out over 700 ms.
 doc	runtime::deeplink::serializer		descriptor	A `STRING` primitive of its serial name.
-doc	runtime::deeplink::serializer		deserialize	`value` read as a value (what `serialize` writes). A text it can't read is, as in Kotlin, the serializer's own exception to throw: a panic (`SerializationException`).
+doc	runtime::deeplink::serializer		deserialize	`value` read as a value (what `serialize` writes). A text it can't read is, as in Kotlin, the serializer's own exception to throw: a panic (`kotlinx.serialization.SerializationException`).
 param	value	read as a value (what `serialize` writes)
 doc	scene::dialog	DialogSceneStrategy	dialog	The metadata of an entry shown in a dialog of `dialogProperties` (Compose's `DialogSceneStrategy.dialog(…)`).
 doc	runtime::nav_key	dyn NavKey	downcast_ref	It as a `K`, if it is one (Kotlin's `key as? K`).

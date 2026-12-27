@@ -5,6 +5,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### Typed JSON: `@Serializable` types, `Json.encodeToString(value)`, serde_json's text (stage 20)
+
+- kompoz-json has kotlinx.serialization's typed JSON for a Rust app's own types: `#[derive(Serializable)]` (in
+  kompoz-macros, re-exported by kompoz-json and the prelude), `Json.encode_to_string(&value)`,
+  `encode_to_json_element`, `Json.decode_from_string::<T>(text)`, `decode_from_json_element` and their `try_…`
+  forms. A struct is an object of its properties in order, a newtype struct its field (a value class), an enum of unit
+  variants its entry's name, an enum with fields a sealed class (the class discriminator first, then the variant's
+  properties; `V(Inner)` has `Inner`'s); numbers, strings, `bool`, `char`, `Option`, lists, sets, maps (keys as
+  primitives' texts), boxes, the elements, paths and socket addresses are built in. The attributes are kotlinx's
+  annotations — `#[serial_name]`, `#[json_names]`, `#[transient]`, `#[default_value]` / `#[default_value(expr)]`
+  (a default value; on a struct, `Self::default()`'s), `#[encode_default]` / `#[encode_default(never)]`,
+  `#[json_class_discriminator]`, `#[json_ignore_unknown_keys]` — and KompozR's `#[serial_names("snake_case")]`,
+  `#[default_deserializer]` (serde's `#[serde(other)]`, a module's default deserializer) and `#[sealed]`. A type
+  written another way implements `Serializable` by hand through `JsonEncoder` / `JsonDecoder`
+  (`SerializationException`). An error is a `JsonDecodingException` at the value's place in the text with its path
+  (kotlinx's messages: a missing field, an unknown key, an unknown subclass or entry).
+- `Json { … }` gains `encodeDefaults`, `explicitNulls`, `ignoreUnknownKeys`, `classDiscriminator`,
+  `coerceInputValues`, `useAlternativeNames` and `decodeEnumsCaseInsensitive`, and `json.configuration()`
+  (`JsonConfiguration`).
+- Wire compatibility with serde_json, for an app moving from serde (Konrul): for the shapes it uses (internally tagged
+  enums, unit enums renamed, `#[serde(other)]`, defaulted fields, `skip_serializing_if` of a default, `Option`, `Vec`,
+  maps, nested structs) the compact and the two-space pretty text are byte for byte serde_json's, and serde_json's
+  text reads back; floats are laid out as serde_json lays them out (`1.0`, `0.00001`, `1e+16`, a tie to the even
+  digit), checked against serde_json on random values (20 000 of each kind in the suite). docs/reference has the
+  typed JSON's page (English and Turkish) with serde's attributes beside these and where the texts differ (`NaN`, a
+  `HashMap`'s order).
+- Breaking: `Json::encode_to_string`, `try_encode_to_string`, `decode_from_string` and `try_decode_from_string` take
+  a `Serializable` value (an element is one) as kotlinx's reified forms do; the forms with an element serializer are
+  `encode_to_string_with(JsonElement::serializer(), &e)`, `decode_from_string_with` and their `try_…_with`, as
+  savedstate's `…_with` are. The Kotlin syntax's `encodeToString(serializer, value)` goes to them as it did.
+
 ### kompoz-json in Rust's own forms: json_of!, an object changed through its copy, reads that never panic (stage 20)
 
 - `json_of!` writes an element as JSON (`json_of!({ "id": id, "params": { "online": true }, "fields": [a, b] })`),

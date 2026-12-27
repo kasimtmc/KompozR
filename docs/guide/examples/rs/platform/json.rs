@@ -25,5 +25,5 @@ pub fn device_names(answer_line: &str) -> Vec<String> {
 // The same element written for people to read.
 pub fn pretty(answer_line: &str) -> String {
     let answer = Json.parse_to_json_element(answer_line);
-    Json::new(|j| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &answer)
+    Json::new(|j| j.pretty_print = true).encode_to_string_with(JsonElement::serializer(), &answer)
 }

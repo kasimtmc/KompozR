@@ -60,6 +60,8 @@ mod resources;
 // (stage 13 WP1: #[derive(Saveable)])
 mod route;
 mod saveable;
+// (stage 20: #[derive(Serializable)], kotlinx.serialization's @Serializable for kompoz-json)
+mod serializable;
 mod trailing;
 mod transform;
 
@@ -283,6 +285,27 @@ pub fn kotlin_properties(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(Saveable, attributes(saveable))]
 pub fn saveable(item: TokenStream) -> TokenStream {
     saveable::derive(parse_macro_input!(item as DeriveInput), runtime()).unwrap_or_else(|e| e.to_compile_error()).into()
+}
+
+/// `#[derive(Serializable)]`: kotlinx.serialization's `@Serializable` for kompoz-json's typed JSON (`Json.encodeToString
+/// (value)`, `Json.decodeFromString<T>(text)`; see `serializable`). Re-exported by kompoz-json.
+#[proc_macro_derive(
+    Serializable,
+    attributes(
+        serial_name,
+        serial_names,
+        json_names,
+        transient,
+        default_value,
+        encode_default,
+        json_class_discriminator,
+        json_ignore_unknown_keys,
+        default_deserializer,
+        sealed
+    )
+)]
+pub fn derive_serializable(item: TokenStream) -> TokenStream {
+    serializable::derive(parse_macro_input!(item as DeriveInput)).unwrap_or_else(|e| e.to_compile_error()).into()
 }
 
 /// `#[derive(Route)]`: a typed navigation route (Compose's `@Serializable` route class or object; see `route`).

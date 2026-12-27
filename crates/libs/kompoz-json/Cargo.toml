@@ -1,6 +1,6 @@
 [package]
 name = "kompoz-json"
-description = "KompozR's JSON: kotlinx.serialization.json's element API (Json.parseToJsonElement, JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull, buildJsonObject and buildJsonArray, the readers' helpers), Rust's own forms beside them (json_of! for an element written as JSON, an object changed through its copy, reads that never panic: element[\"a\"][0] and the readers giving none), strict RFC 8259 reading with each error's place, numbers kept as written, writing compact or indented, with no dependency but KompozR's runtime"
+description = "KompozR's JSON: kotlinx.serialization.json's element API (Json.parseToJsonElement, JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull, buildJsonObject and buildJsonArray, the readers' helpers) and its typed serialization (#[derive(Serializable)], Json.encodeToString and decodeFromString, Json { encodeDefaults, ignoreUnknownKeys, classDiscriminator … }, serde_json's text for the shapes a serde app has), Rust's own forms beside them (json_of! for an element written as JSON, an object changed through its copy, reads that never panic: element[\"a\"][0] and the readers giving none), strict RFC 8259 reading with each error's place, numbers kept as written, writing compact or indented, with no dependency but KompozR's runtime and macros"
 version = "0.4.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -23,8 +23,13 @@ serde = ["dep:serde"]
 # (Kotlin's collections and texts: a JSON array is a Kotlin list, a number is written as Kotlin writes it, Json's
 # builder has Kotlin properties)
 kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+# (`#[derive(Serializable)]`, kotlinx.serialization's `@Serializable`: KompozR's macros, which every KompozR app
+# builds already for its runtime)
+kompoz-macros = { path = "../../core/kompoz-macros", version = "0.4.0" }
 serde = { version = "1", optional = true }
 
 [dev-dependencies]
-# (the `serde` feature's test: an element written and read by serde's JSON)
+# (the `serde` feature's test: an element written and read by serde's JSON; the typed path's wire test: a
+# `#[derive(Serializable)]` value's text byte for byte serde_json's of the same `#[derive(Serialize)]` value)
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"

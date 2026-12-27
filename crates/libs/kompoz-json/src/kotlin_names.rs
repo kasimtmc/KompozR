@@ -3,15 +3,31 @@
 //! Kotlin text (`modes.joinToString()`, `listOf(mode).toString()`, `"$mode"`) —, and the names of its
 //! types Kotlin names otherwise than Rust, what a value's `::class` names (`kt::KtRenamed`).
 
+const _: () = {
+    use crate::serial::derive::EncodeDefault;
+    impl ::kompoz_runtime::kt::KtToString for EncodeDefault {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::Always => "Always",
+                Self::Never => "Never",
+            });
+        }
+    }
+};
+
 // The crate's types Kotlin names otherwise than Rust: what a value's `::class` names.
 ::kompoz_runtime::kt_renamed!(
     "Json" => "kotlinx.serialization.json.Json",
     "JsonArray" => "kotlinx.serialization.json.JsonArray",
     "JsonArrayBuilder" => "kotlinx.serialization.json.JsonArrayBuilder",
     "JsonBuilder" => "kotlinx.serialization.json.JsonBuilder",
+    "JsonConfiguration" => "kotlinx.serialization.json.JsonConfiguration",
+    "JsonDecoder" => "kotlinx.serialization.json.JsonDecoder",
     "JsonDecodingException" => "kotlinx.serialization.json.internal.JsonDecodingException",
     "JsonElement" => "kotlinx.serialization.json.JsonElement",
+    "JsonEncoder" => "kotlinx.serialization.json.JsonEncoder",
     "JsonObject" => "kotlinx.serialization.json.JsonObject",
     "JsonObjectBuilder" => "kotlinx.serialization.json.JsonObjectBuilder",
     "JsonPrimitive" => "kotlinx.serialization.json.JsonPrimitive",
+    "SerializationException" => "kotlinx.serialization.SerializationException",
 );
