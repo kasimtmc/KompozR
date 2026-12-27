@@ -1515,7 +1515,7 @@ class WebMedia {
 
     // A thumbnail by KompozR's decoders in the worker (a source as remoteNew's): a `done` record of `id`, its bytes
     // (width, height, RGBA) or none.
-    remoteThumbnail(id, kind, a, b, len, us, max) {
+    remoteThumbnail(id, kind, a, b, len, us, max, sync) {
         const dw = this.decoderWorker();
         const done = (bytes) => {
             this.mediaJobs.set(id, bytes);
@@ -1525,7 +1525,7 @@ class WebMedia {
         const req = dw.next++;
         dw.thumbs.set(req, done);
         this.remoteSource(kind, a, b, len).then(
-            (source) => (source ? dw.w.postMessage({ thumb: true, req, source, us, max }) : this.remoteThumbDone(dw, req, null)),
+            (source) => (source ? dw.w.postMessage({ thumb: true, req, source, us, max, sync }) : this.remoteThumbDone(dw, req, null)),
             () => this.remoteThumbDone(dw, req, null),
         );
     }
@@ -1537,10 +1537,11 @@ class WebMedia {
         done(bytes ? new Uint8Array(bytes) : null);
     }
 
-    // A thumbnail (Nucleus's grabFrame): `url` decoded in an element of its own, sought to `seconds`, the frame
-    // drawn into a canvas fitted to `max`; its bytes (width, height, RGBA) kept for the module, a `thumbnail`
-    // record told. `headers` fetch the file first; `blob` (a file the app holds) is played as it is.
-    mediaThumbnail(id, url, seconds, max, headers, blob) {
+    // A thumbnail (Nucleus's grabFrame): `url` decoded in an element of its own, sought to `seconds` (`sync`, stage
+    // 20: with fastSeek, to a key frame near it, where the browser has it), the frame drawn into a canvas fitted to
+    // `max`; its bytes (width, height, RGBA) kept for the module, a `thumbnail` record told. `headers` fetch the
+    // file first; `blob` (a file the app holds) is played as it is.
+    mediaThumbnail(id, url, seconds, max, headers, blob, sync) {
         const v = document.createElement("video");
         v.muted = true;
         v.preload = "auto";
@@ -1600,7 +1601,9 @@ class WebMedia {
                     { once: true },
                 );
                 const d = v.duration;
-                v.currentTime = Number.isFinite(d) ? Math.min(seconds, Math.max(0, d - 0.001)) : seconds;
+                const t = Number.isFinite(d) ? Math.min(seconds, Math.max(0, d - 0.001)) : seconds;
+                if (sync && typeof v.fastSeek === "function") v.fastSeek(t);
+                else v.currentTime = t;
             },
             { once: true },
         );
@@ -1768,12 +1771,12 @@ class WebMedia {
             web_media_effects: (h, gain, bp, bl) => this.mediaEffects(h, gain, s(bp, bl)),
             web_media_level: (h) => this.mediaLevel(h),
             web_media_heard: (h, p, n) => this.mediaHeard(h, p, n),
-            web_media_thumbnail: (id, up, ul, ms, max, hp, hl) =>
-                this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null),
-            web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max) => {
+            web_media_thumbnail: (id, up, ul, ms, max, hp, hl, sync) =>
+                this.mediaThumbnail(id, s(up, ul), ms / 1000, max, s(hp, hl), null, sync !== 0),
+            web_media_thumbnail_bytes: (id, dp, dl, mp, ml, ms, max, sync) => {
                 const mime = s(mp, ml);
                 const blob = new Blob([glue.view(dp, dl).slice()], mime ? { type: mime } : {});
-                this.mediaThumbnail(id, "", ms / 1000, max, "", blob);
+                this.mediaThumbnail(id, "", ms / 1000, max, "", blob, sync !== 0);
             },
             web_media_fetch: (id, p, l) => {
                 // (a subtitle file, any URL the page can fetch: a blob's, a relative one, another origin's with CORS)
@@ -1812,8 +1815,8 @@ class WebMedia {
             web_remote_sound_state: (h) => this.remoteSoundState(h),
             web_remote_sound_seek: (h, us) => this.remoteSoundSeek(h, us),
             web_remote_sound_next: (h) => this.remoteSoundNext(h),
-            web_remote_thumbnail: (id, kind, ap, al, bp, bl, len, us, max) =>
-                this.remoteThumbnail(id, kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, us, max),
+            web_remote_thumbnail: (id, kind, ap, al, bp, bl, len, us, max, sync) =>
+                this.remoteThumbnail(id, kind, kind === 1 ? glue.view(ap, al).slice() : s(ap, al), s(bp, bl), len, us, max, sync !== 0),
             // (the decoding worker's imports: its instance's, never the page's — decoder-worker.js gives them)
             web_dw_read: () => -1,
             web_dw_frame: () => {},

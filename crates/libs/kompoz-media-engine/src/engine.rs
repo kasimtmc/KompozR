@@ -708,16 +708,19 @@ impl VideoOutput {
 }
 
 /// What decodes the frame of a media at a time, apart from any player (Nucleus's thumbnails): `(uri, position_ms,
-/// headers)` to the frame containing the position, as displayed; none when the media can't be read. Run off the
-/// UI thread (it blocks while it decodes).
-pub type FrameDecoder = Arc<dyn Fn(&str, i64, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>;
+/// seek_mode, headers)` to the frame containing the position ([`SeekMode::EXACT`]) or the key frame nearest it
+/// ([`SeekMode::CLOSEST_SYNC`]: that frame alone decoded, none before it), as displayed (its pixels' aspect ratio
+/// said, turned as the container says); none when the media can't be read or has no video. Run off the UI thread
+/// (it blocks while it decodes).
+pub type FrameDecoder = Arc<dyn Fn(&str, i64, SeekMode, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>;
 
 /// What decodes the frame of a media at a time where the platform has no thread to block on it (the web: its own
-/// `<video>`, sought, drawn into a canvas), on the UI thread: `(uri, position_ms, max_size, headers)` to the frame
-/// containing the position, as displayed, already scaled to fit `max_size` × `max_size` or not; none when the media
+/// `<video>`, sought, drawn into a canvas), on the UI thread: `(uri, position_ms, seek_mode, max_size, headers)` to
+/// the frame a [`FrameDecoder`] gives, already scaled to fit `max_size` × `max_size` or not; none when the media
 /// can't be read.
-pub type FrameLoader =
-    Rc<dyn Fn(&str, i64, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>>;
+pub type FrameLoader = Rc<
+    dyn Fn(&str, i64, SeekMode, i32, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = Option<VideoFrame>>>>,
+>;
 
 /// What looks into a media without playing it ([`probe_media`](crate::probe_media)): `(uri, headers)` to what it is.
 /// Run off the UI thread (it blocks while it reads).

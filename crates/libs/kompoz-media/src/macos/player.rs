@@ -132,6 +132,8 @@ const TIME_INDEFINITE: u32 = 16;
 impl CMTime {
     const ZERO: CMTime = CMTime { value: 0, timescale: 1, flags: TIME_VALID, epoch: 0 };
     pub(super) const INVALID: CMTime = CMTime { value: 0, timescale: 0, flags: 0, epoch: 0 };
+    /// `kCMTimePositiveInfinity`.
+    const POSITIVE_INFINITY: CMTime = CMTime { value: 0, timescale: 0, flags: TIME_VALID | 4, epoch: 0 };
 
     fn from_ms(ms: i64) -> CMTime {
         CMTime { value: ms, timescale: 1000, flags: TIME_VALID, epoch: 0 }
@@ -1825,19 +1827,25 @@ struct HandedObserver(Retained<Observer>);
 // touched on the queue from here on.
 unsafe impl Send for HandedObserver {}
 
-/// The frame of `uri` containing `position_ms`, turned as displayed (an image generator of its own, zero
-/// tolerance: the frame containing the time, not the nearest key frame).
-fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+/// The frame of `uri` containing `position_ms` (zero tolerance), or (stage 20, [`SeekMode::CLOSEST_SYNC`]) its key
+/// frame nearest it (the video track's sample cursors, as a player's key-frame seeks find it), turned as displayed
+/// (an image generator of its own: the preferred track transform and the clean aperture applied).
+fn decode_frame(uri: &str, position_ms: i64, seek: SeekMode, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     // (stage 18) What AVFoundation doesn't decode (a file it doesn't open, a picture VideoToolbox doesn't decode):
     // KompozR's decoders.
-    av_decode_frame(uri, position_ms, headers).or_else(|| {
+    av_decode_frame(uri, position_ms, seek, headers).or_else(|| {
         let source = software_choice::byte_source(uri, headers)?;
-        kompoz_media_engine::software_video::decode_frame(source, position_ms.max(0) * 1000)
+        kompoz_media_engine::software_video::decode_frame(source, position_ms.max(0) * 1000, seek)
     })
 }
 
 /// The frame AVFoundation decodes (module docs of [`decode_frame`]).
-fn av_decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+fn av_decode_frame(
+    uri: &str,
+    position_ms: i64,
+    seek: SeekMode,
+    headers: &BTreeMap<String, String>,
+) -> Option<VideoFrame> {
     autoreleasepool(|_| {
         let url = url_of(uri).ok()?;
         if let Some(path) = file_path(&url)
@@ -1856,13 +1864,25 @@ fn av_decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, Strin
                 let _: () = msg_send![&*generator, setAppliesPreferredTrackTransform: true];
                 // (the picture as shown: its pixels' aspect ratio and clean aperture applied, an anamorphic one stretched)
                 let _: () = msg_send![&*generator, setApertureMode: AVAssetImageGeneratorApertureModeCleanAperture];
-                let _: () = msg_send![&*generator, setRequestedTimeToleranceBefore: CMTime::ZERO];
-                let _: () = msg_send![&*generator, setRequestedTimeToleranceAfter: CMTime::ZERO];
+                // (stage 20) The key frame nearest: its own time, exactly (as a player's key-frame seek finds it),
+                // else (a track that can't tell) wherever AVFoundation finds a frame fastest.
+                let (mut at, mut tolerance) = (CMTime::from_ms(position_ms.max(0)), CMTime::ZERO);
+                if seek == SeekMode::CLOSEST_SYNC {
+                    let video_type = AVMediaTypeVideo;
+                    let tracks: Option<Retained<AnyObject>> = msg_send![&*asset, tracksWithMediaType: video_type];
+                    let track: Option<Retained<AnyObject>> = tracks.and_then(|t| msg_send![&*t, firstObject]);
+                    match track.and_then(|t| transport::closest_key_frame_of(&t, at)) {
+                        Some(key) => at = key,
+                        None => tolerance = CMTime::POSITIVE_INFINITY,
+                    }
+                }
+                let _: () = msg_send![&*generator, setRequestedTimeToleranceBefore: tolerance];
+                let _: () = msg_send![&*generator, setRequestedTimeToleranceAfter: tolerance];
                 let mut actual = CMTime::INVALID;
                 let mut error: *mut AnyObject = std::ptr::null_mut();
                 let image: *mut CGImage = msg_send![
                     &*generator,
-                    copyCGImageAtTime: CMTime::from_ms(position_ms.max(0)),
+                    copyCGImageAtTime: at,
                     actualTime: &mut actual,
                     error: &mut error
                 ];

@@ -4,7 +4,7 @@
 //! test's own); an ordered broadcast answered; JSON lines built and read; another app's content provider called (a
 //! fake of the test's); a music file's tags (a sample copied into the test's folder); the spectrum of the sound a player
 //! plays (the test engine's); the WebView;
-//! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
+//! a video's window on Android; a video's cover. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
 //! test's own, picture-in-picture a platform of the test's, the notifications written down by the test's own.
@@ -59,6 +59,7 @@ mod kotlin {
     kompoz_file!("kr/platform/video.kr");
     kompoz_file!("kr/platform/media_engine.kr");
     kompoz_file!("kr/platform/media_probe.kr");
+    kompoz_file!("kr/platform/video_cover.kr");
     kompoz_file!("kr/platform/software_decoders.kr");
     kompoz_file!("kr/platform/mpv.kr");
     kompoz_file!("kr/platform/desktop_services.kr");
@@ -132,6 +133,8 @@ mod text_viewer;
 mod title_bar;
 #[path = "../rs/platform/video.rs"]
 mod video;
+#[path = "../rs/platform/video_cover.rs"]
+mod video_cover;
 #[path = "../rs/platform/webview.rs"]
 mod webview;
 #[path = "../rs/platform/windows.rs"]
@@ -1326,6 +1329,53 @@ fn media_probe_rust() {
     let _ = media_probe::is_hdr_online;
 }
 
+/// (stage 20) A gallery's cover of a video (the key frame nearest its first second, KompozR's decoders on the
+/// headless platform), "No video" for a file that isn't there; a seek bar's preview, fitted.
+fn covers<C: Content + 'static, F: std::future::Future<Output = Option<ImageBitmap>> + 'static>(
+    cover: fn(String) -> C,
+    preview: fn(String, i64) -> F,
+) {
+    kompoz::media_engine::engine::set_playback_engine_factory(None);
+    let media =
+        |name: &str| format!("{}/../../../crates/libs/kompoz-media/tests/media/{name}", env!("CARGO_MANIFEST_DIR"));
+    let wait = |rule: &KompozTestRule, what: &str, found: &dyn Fn(&KompozTestRule) -> bool| {
+        // (decoded off the UI thread)
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while !found(rule) {
+            assert!(std::time::Instant::now() < end, "no {what}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            rule.wait_for_idle();
+        }
+    };
+    let rule = KompozTestRule::new(cover(media("sw-vp9.webm")));
+    wait(&rule, "cover", &|r| !r.on_all_nodes_with_content_description("Cover").fetch_semantics_nodes().is_empty());
+    drop(rule);
+    let rule = KompozTestRule::new(cover(media("no-such-file.mp4")));
+    wait(&rule, "\"No video\"", &|r| !r.on_all_nodes_with_text("No video").fetch_semantics_nodes().is_empty());
+    rule.on_node_with_content_description("Cover").assert_does_not_exist();
+    drop(rule);
+    let got: Rc<RefCell<Option<Option<ImageBitmap>>>> = Rc::default();
+    let g = got.clone();
+    let uri = media("sw-vp9.webm");
+    let rule = KompozTestRule::new(kompozable_lambda!(move || {
+        let (g, uri) = (g.clone(), uri.clone());
+        LaunchedEffect((), async move {
+            *g.borrow_mut() = Some(preview(uri, 1_250).await);
+        });
+    }));
+    wait(&rule, "preview", &|_| got.borrow().is_some());
+    let frame = got.borrow().clone().flatten().expect("a preview");
+    assert_eq!((frame.width(), frame.height()), (160, 96), "160 px wide: as it is");
+    drop(rule);
+}
+
+fn video_cover_kotlin() {
+    covers(|uri| kompozable_lambda!(move || kotlin::VideoCover(uri.clone())), kotlin::seek_preview);
+}
+fn video_cover_rust() {
+    covers(|uri| kompozable_lambda!(move || video_cover::VideoCover(uri.clone())), video_cover::seek_preview);
+}
+
 // ---- JSON: a local API's line built and its answer read ------------------------------------------------------------
 
 /// Konrul's request on one line, and its answer's devices read; the answer written for people.
@@ -1736,6 +1786,8 @@ guide_examples::checks!(
     media_engine_rust,
     media_probe_kotlin,
     media_probe_rust,
+    video_cover_kotlin,
+    video_cover_rust,
     software_decoders_kotlin,
     software_decoders_rust,
     mpv_kotlin,

@@ -750,6 +750,15 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
   yerde (Firefox, Safari); Chrome tam arar. HLS, DASH ve Smooth Streaming: "Uyarlanabilir akışlar ve
   çevrimdışı indirmeler"e bakın. FileKit'in seçtiği ya da bırakılan bir dosya baytlarının blob kopyasından oynatılır (ikisi de bellekte).
   `Res.getUri` orada paketlenmiş bir dosyanın `blob:` URL'sini verir.
+- Bir videonun bir karesinin resim olarak alınması (`loadVideoThumbnail`) ortamı oynatacak motorca çözülür, yani o
+  motorun sınırları onda da vardır: GStreamer olmayan Linux'ta hiçbiri (kompoz aracının paketlerinden de
+  `gstreamer-libav` olmadan H.264 karesi yok), platformun motorunun da KompozR'ın kod çözücülerinin de bilmediği bir
+  biçimde hiçbiri. Zamana en yakın anahtar kare (`SeekMode.CLOSEST_SYNC`) öncekinden sonraki en çok 1000 kodlanmış
+  karede aranır (KompozR'ın ayrıştırıcısında 2000; daha uzun bir resim grubu öncesindeki anahtar kareyi verir; Linux'ta KompozR'ın ayrıştırıcısının okumadığı ya da HTTP üzerinden gelen bir ortamda kapsayıcının dizinine göre yerleşen GStreamer'ın anahtar birim aramasıyla); web'de
+  bir öğeninki (KompozR'ın kod çözücülerininki değil) tarayıcının `fastSeek`'i olan yerde (Firefox, Safari),
+  ötekilerde (Chrome) tam kare; Android'in `MediaMetadataRetriever`'ı (ExoPlayer'ın yedeği) kendisi seçer. Bütünüyle
+  çözülür ve işlemcide küçültülür (bir kutu süzgeci); askıya alınır (bir eş yordamınki), onun engelleyen bir çağrısı
+  yoktur.
 - Kendiliğinden oynatma: bir tarayıcı kullanıcının ilk hareketinden önce sesli oynatmayı başlatmayı reddedebilir;
   oynatıcı o zaman kendini duraklatılmış bildirir (`isPlaying` false), sistem duraklattığında olduğu gibi.
 - Android aygıtın çözücülerinin oynattığını oynatır (MP4, WebM ve Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH ve

@@ -714,6 +714,14 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   seeks exactly. HLS, DASH and Smooth Streaming: see "Adaptive streams and offline downloads". A file FileKit picked, or one
   dropped, is played from a blob copy of its bytes (both in memory). `Res.getUri` gives a bundled file's `blob:` URL
   there.
+- A video's frame as a picture (`loadVideoThumbnail`) is decoded by the engine that would play the media, so it has
+  that engine's limits: none on Linux without GStreamer (and, from the kompoz tool's packages, no H.264 frame without
+  `gstreamer-libav`), none of a format the platform's engine and KompozR's decoders both lack. The key frame nearest
+  the time (`SeekMode.CLOSEST_SYNC`) is looked for over at most 1000 coded frames after the one before (2000 by
+  KompozR's demuxer; a longer group of pictures gives the key frame before; on Linux a media KompozR's demuxer doesn't read, or one over HTTP, by GStreamer's key-unit seek, which snaps by the container's index); on the web an element's (not KompozR's
+  decoders') where the browser has `fastSeek` (Firefox, Safari), elsewhere (Chrome) the exact frame; Android's
+  `MediaMetadataRetriever` (ExoPlayer's fallback) picks its own. It is decoded whole and scaled down on the CPU (a
+  box filter); it suspends (a coroutine's), there is no blocking call of it.
 - Autoplay: a browser may refuse to start playback with sound before the user's first gesture; the player then
   reports itself paused (`isPlaying` false), as when the system pauses it.
 - Android plays what the device's decoders do (MP4, WebM and Matroska, Ogg, MP3, FLAC, WAV, …; HLS, DASH and Smooth

@@ -23,7 +23,7 @@ use crate::engine::{
     VideoOutput, set_playback_engine_factory,
 };
 use crate::probe::{MediaProbe, ProbeOutcome, probe_uri};
-use crate::types::{MediaTrack, TrackType};
+use crate::types::{MediaTrack, SeekMode, TrackType};
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -151,15 +151,17 @@ impl PlaybackEngine for ClockedEngine {
             return None;
         }
         // (a thumbnail: the file's own frame where KompozR decodes it)
-        Some(Arc::new(|uri: &str, position_ms: i64, _: &BTreeMap<String, String>| decoded_frame(uri, position_ms)))
+        Some(Arc::new(|uri: &str, position_ms: i64, mode: SeekMode, _: &BTreeMap<String, String>| {
+            decoded_frame(uri, position_ms, mode)
+        }))
     }
 }
 
-/// The frame of a local file at `position_ms`, where KompozR decodes its video.
-fn decoded_frame(uri: &str, position_ms: i64) -> Option<VideoFrame> {
+/// The frame of a local file at `position_ms` (or its key frame nearest it), where KompozR decodes its video.
+fn decoded_frame(uri: &str, position_ms: i64, mode: SeekMode) -> Option<VideoFrame> {
     let path = crate::http::local_path(uri)?;
     let file = std::fs::File::open(path).ok()?;
-    crate::software_video::decode_frame(Box::new(file), position_ms.max(0) * 1000)
+    crate::software_video::decode_frame(Box::new(file), position_ms.max(0) * 1000, mode)
 }
 
 /// The time now, in ns: the UI thread's dispatcher's, else the wall clock's.
@@ -302,7 +304,7 @@ impl ClockedSession {
     fn show_frame(&self, position_ms: i64) {
         let Some(output) = self.output.borrow().clone() else { return };
         if self.decodes.get()
-            && let Some(frame) = decoded_frame(&self.uri, position_ms)
+            && let Some(frame) = decoded_frame(&self.uri, position_ms, SeekMode::EXACT)
         {
             output.publish(frame);
             return;

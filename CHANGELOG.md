@@ -5,6 +5,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A video's cover: the key frame nearest a time, on every platform (stage 20)
+
+- `load_video_thumbnail` (Kotlin's `loadVideoThumbnail`, kompoz-media-player's; Nucleus's) takes
+  `seek_mode: SeekMode = SeekMode::EXACT`, Konrul's request for its gallery's covers of desktop videos:
+  `SeekMode::CLOSEST_SYNC` gives the key frame nearest the time with that frame alone decoded (Android's
+  `MediaMetadataRetriever.OPTION_CLOSEST_SYNC`), `EXACT` the frame containing it as before. It was already one
+  function on every platform (Linux, Windows, macOS, Android, headless, web), fitted to `max_size` with its pixels'
+  shape and the container's turn applied; each engine now finds the key frame and decodes it alone: GStreamer, for a
+  file KompozR's demuxer reads, by its coded frames (`software_video::key_frame_near`) then an accurate seek to it
+  (GStreamer's key-unit seek snaps by the container's index: a WebM whose one cue point is its start gave its first
+  frame), else a key-unit seek snapping to the nearest; Media Foundation and AVFoundation by reading the compressed
+  samples around the time (the session's search, now one function shared with the thumbnail: `nearest_key_frame`,
+  `closest_key_frame_of`), then the frame at the key frame's own time; MediaCodec by `SEEK_CLOSEST_SYNC`, ExoPlayer's
+  `MediaMetadataRetriever` fallback by `OPTION_CLOSEST_SYNC` (`KompozMediaPlayer.thumbnail` takes `closestSync`);
+  KompozR's decoders (`software_video::decode_frame(source, us, mode)`) by their demuxer's key frames; the web's
+  element by `fastSeek`, its worker's decoders as KompozR's. A Media Foundation thumbnail at a frame's own time now
+  stops there (one frame decoded, not two).
+- API: `FrameDecoder` and `FrameLoader` (kompoz-media-engine) take the `SeekMode` after the position;
+  `software_video::decode_frame` takes it last; `software_video::key_frame_near` is new.
+- Tests: KompozR's decoders give each container's key frame nearest (before, after, past the last) the same as an
+  exact frame at its time; GStreamer's (the colour bars clip at its start and middle either way, the upright clip
+  turned, sw-vp9/vp8/av1/theora's frame numbers exact and nearest-key), the headless engine's (the same four),
+  the test engine's through `load_video_thumbnail` (the mode passed, a cover fitted); Media Foundation's and
+  AVFoundation's in their CI suites (`a_thumbnail_is_the_frame_at_its_time`, `thumbnails_are_the_frames_shown` in
+  every renderer mode). The guide's "A video's cover" (en, tr) in Kotlin's syntax and Rust; the limits.
+
 ### KompozR as a git dependency builds from a cold start: the macros' index of what a crate depends on (stage 20)
 
 - Fixed: an app depending on KompozR by git (Tını: `cargo build` in an empty `CARGO_TARGET_DIR`) failed to compile

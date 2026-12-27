@@ -3329,6 +3329,105 @@ Arayüz iş parçacığı onu hiç beklemez. KompozR MP4/QuickTime, Matroska/Web
 biçimde kendisi okur, yalnızca başlıklarını (bir taşıma akışının başını ve sonunu; HTTP üzerinden birkaç aralık isteği); öteki ortamlar platforma sorulur ve o daha azını
 söyleyebilir: [sınırlara](../../limits.tr.md#video-oynatıcı) bakın.
 
+## Bir videonun kapağı
+
+`loadVideoThumbnail` (Rust'ta `load_video_thumbnail`, Nucleus'unki) bir videonun bir karesini, herhangi bir oynatıcıdan
+ayrı çözülmüş bir `ImageBitmap` olarak verir: bir galerinin kapağı, bir arama çubuğunun önizlemesi, bir bölümün resmi.
+Bir oynatıcının açtıklarını alır (bir yol, bir `file:` URI'si, `headers`'ıyla bir http(s) adresi; Android'de
+`content://`, `fd:N` ve `asset:///` de), milisaniye olarak zamanı ve `maxSize`'ı, uzun kenarın sınırını (öntanımlı 320):
+kare sığacak kadar küçültülür, biçimi korunur, hiç büyütülmez. Ortam okunamıyorsa ya da videosu yoksa null'dır.
+
+`seekMode` hangi kare olduğunu söyler: `SeekMode.EXACT` (öntanımlı) duraklatılmış bir oynatıcının o zamanda gösterdiği
+karedir, öncesindeki anahtar kareden çözülür; `SeekMode.CLOSEST_SYNC` zamana en yakın anahtar karedir, yalnızca o kare
+çözülür — bir galerinin kapaklarının istediği, anahtar kareler saniyelerce aralıklıysa çok daha hızlı (Android'in
+`MediaMetadataRetriever`'ı buna `OPTION_CLOSEST_SYNC` der). Kare bir oynatıcının gösterdiği gibidir: anamorfik bir
+videonun pikselleri biçimlerine göre gerilmiş, bir telefonun dik çekimi dik döndürülmüş, HDR bir SDR resim için ton
+eşlenmiş.
+
+<!-- example: kr/platform/video_cover.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.*
+import dev.kompozr.material3.*
+import dev.kompozr.media.player.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// A gallery's cover of a video: the key frame nearest its first second (that frame alone decoded: fast), fitted to
+// 256 px with its shape kept, decoded on a background thread; a grey box until it comes, "No video" where none does.
+@Kompozable
+fun VideoCover(uri: String, modifier: Modifier = Modifier) {
+    var cover by remember(uri) { mutableStateOf<ImageBitmap?>(null) }
+    var missing by remember(uri) { mutableStateOf(false) }
+    LaunchedEffect(uri) {
+        cover = loadVideoThumbnail(uri, positionMs = 1_000, maxSize = 256, seekMode = SeekMode.CLOSEST_SYNC)
+        missing = cover == null
+    }
+    val bitmap = cover
+    if (bitmap != null) {
+        Image(bitmap = bitmap, contentDescription = "Cover", modifier = modifier, contentScale = ContentScale.Crop)
+    } else {
+        Box(modifier.background(Color.LightGray)) {
+            if (missing) Text("No video")
+        }
+    }
+}
+
+// A seek bar's preview: exactly the frame at the time (decoded from the key frame before it).
+suspend fun seekPreview(uri: String, positionMs: Long): ImageBitmap? =
+    loadVideoThumbnail(uri, positionMs, maxSize = 160)
+```
+
+<!-- example: rs/platform/video_cover.rs -->
+```rust
+use kompoz::graphics::ImageBitmap;
+use kompoz::media_player::{SeekMode, load_video_thumbnail};
+use kompoz::prelude::*;
+
+// A gallery's cover of a video: the key frame nearest its first second (that frame alone decoded: fast), fitted to
+// 256 px with its shape kept, decoded on a background thread; a grey box until it comes, "No video" where none does.
+#[kompozable]
+pub fn VideoCover(uri: String, #[default(Modifier)] modifier: Modifier) {
+    let mut cover = remember_keyed(uri.clone(), mutable_state_of(None::<ImageBitmap>));
+    let mut missing = remember_keyed(uri.clone(), mutable_state_of(false));
+    LaunchedEffect(uri.clone(), {
+        cover =
+            kompoz::named_args!(load_video_thumbnail(uri, 1_000, max_size = 256, seek_mode = SeekMode::CLOSEST_SYNC))
+                .await;
+        missing = cover.is_none();
+    });
+    match cover.clone() {
+        Some(bitmap) => {
+            BitmapImage(bitmap, Some("Cover".into()), modifier = modifier, content_scale = ContentScale::Crop)
+        }
+        None => Box(
+            modifier = modifier.background(Color::LightGray),
+            content = || {
+                if missing {
+                    Text("No video");
+                }
+            },
+        ),
+    }
+}
+
+// A seek bar's preview: exactly the frame at the time (decoded from the key frame before it).
+pub async fn seek_preview(uri: String, position_ms: i64) -> Option<ImageBitmap> {
+    kompoz::named_args!(load_video_thumbnail(uri, position_ms, max_size = 160)).await
+}
+```
+
+Kare arka planda bir iş parçacığında çözülürken askıya alınır (arayüz iş parçacığı hiç beklemez); aynı anda birçok
+kapak her biri kendi başına çözülür. Ortamı oynatacak motor onu çözer, kod çözücüsünü oynatırken seçeceği gibi seçerek:
+Linux'ta kendine ait bir GStreamer hattı (GStreamer'ın akış için kod çözücüsü olmadığında KompozR'ın AV1, VP9, VP8 ve
+Theora kod çözücüleri), Windows'ta bir Media Foundation kaynak okuyucusu (IVF ve Ogg için KompozR'ın ayrıştırıcısı ve kod
+çözücüleri), macOS'ta `AVAssetImageGenerator` (AVFoundation'ın açmadıkları için KompozR'ın kod çözücüleri), Android'de
+MediaCodec üzerinden cihazın kod çözücüsü (ya da ExoPlayer'ın `MediaMetadataRetriever`'ı), başsız platformda KompozR'ın
+kod çözücüleri, web'de kendine ait bir `<video>` (başka bir kökenin ortamı CORS ister). Bir videonun onu çözmeden ne
+olduğu — boyutu, uzunluğu, HDR'ı — [`probeMedia`'nın](#bir-ortamın-ne-olduğu) işidir.
+
 ## Log görüntü ve LUT'lar
 
 Bir videonun renkleri, etiketlerinin söylediğinin ötesinde, her platformda (web'in SDR videosunda da), işleyici

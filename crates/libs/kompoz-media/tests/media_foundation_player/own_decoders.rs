@@ -492,10 +492,10 @@ pub fn kompoz_hdr_frames_come_as_decoded() {
     assert!(kompoz_decoders_opened() >= before + 2, "KompozR's decoder decoded both");
 }
 
-/// Thumbnails (the engine's frame decoder) in every mode: AV1, VP9 and VP8 at their time (the frame there, by
-/// KompozR's decoder or Windows'), and HDR — HEVC, VP9 and AV1 HDR10, HLG — tone mapped for an SDR picture as the
-/// player shows it (each quadrant within a few codes of the specifications' colour), never the bare PQ / HLG codes
-/// made RGB. A thumbnail comes exactly where a decoder is: KompozR's (AV1, VP9, VP8) but under OFF, and Windows' own
+/// Thumbnails (the engine's frame decoder) in every mode: AV1, VP9 and VP8 at their time (the frame there, or — stage
+/// 20 — the key frame nearest, by KompozR's decoder or Windows'), and HDR — HEVC, VP9 and AV1 HDR10, HLG — tone mapped
+/// for an SDR picture as the player shows it (each quadrant within a few codes of the specifications' colour), never
+/// the bare PQ / HLG codes made RGB. A thumbnail comes exactly where a decoder is: KompozR's (AV1, VP9, VP8) but under OFF, and Windows' own
 /// where the system has one — HEVC's is a Store extension, on most PCs but not on a bare Windows (CI's), where the
 /// HEVC clips have no thumbnail in any mode.
 pub fn thumbnails_are_the_frames_shown() {
@@ -522,7 +522,7 @@ pub fn thumbnails_are_the_frames_shown() {
         let decoder = engine(mode).frame_decoder().expect("frames decoded");
         for clip in clips {
             let path = common::fixtures().join(clip).display().to_string();
-            let frame = decoder(&path, 1_250, &Default::default());
+            let frame = decoder(&path, 1_250, SeekMode::EXACT, &Default::default());
             assert_eq!(frame.is_some(), has_decoder(clip, mode), "{clip}: {mode:?}: a thumbnail where a decoder is");
             let Some(frame) = frame else {
                 println!("  {clip}: {mode:?}: no thumbnail (no decoder in this mode)");
@@ -530,12 +530,17 @@ pub fn thumbnails_are_the_frames_shown() {
             };
             assert_eq!((frame.width, frame.height), (160, 96), "{clip}: {mode:?}");
             assert_eq!(frame_number(160, &frame.rgba), 12, "{clip}: {mode:?}: the frame at 1.25 s");
+            // (stage 20) The key frame nearest (frames 0 and 10 are), by the same decoder.
+            for (ms, want) in [(1_250, 10), (700, 10), (300, 0)] {
+                let key = decoder(&path, ms, SeekMode::CLOSEST_SYNC, &Default::default()).expect("a key frame");
+                assert_eq!(frame_number(160, &key.rgba), want, "{clip}: {mode:?}: the key frame nearest {ms} ms");
+            }
         }
         let pq = [[509, 512, 512], [573, 512, 512], [723, 512, 512], [567, 477, 537]];
         let hlg = [[283, 512, 512], [502, 512, 512], [721, 512, 512], [706, 438, 566]];
         for clip in hdr_clips {
             let path = common::fixtures().join(clip).display().to_string();
-            let frame = decoder(&path, 500, &Default::default());
+            let frame = decoder(&path, 500, SeekMode::EXACT, &Default::default());
             assert_eq!(frame.is_some(), has_decoder(clip, mode), "{clip}: {mode:?}: a thumbnail where a decoder is");
             let Some(frame) = frame else {
                 println!("  {clip}: {mode:?}: no thumbnail (no decoder in this mode)");

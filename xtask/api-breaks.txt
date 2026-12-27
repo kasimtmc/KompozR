@@ -117,3 +117,6 @@ removed kompoz_webview::json::quote kompoz-webview's JSON is kompoz-json's (stag
 removed kompoz_webview::json::quoted the same (`kompoz_json::quote`)
 removed kompoz_navigation::NavUri::* Android's `Uri` is kompoz-ui's (stage 20, `kompoz_ui::uri::Uri`, what `ContentResolver.call` takes): a `NavUri` derefs to it, its readers (`get_scheme`, `get_path_segments`, `get_query_parameter` …) that `Uri`'s, called on a `NavUri` as before
 changed kompoz_navigation::Uri Android's `Uri` is kompoz-ui's (stage 20): navigation's `Uri` (its static encoding helpers alone until now) is that type, its `Uri::encode` / `Uri::decode` the same functions, `Uri::parse` beside them
+changed **::FrameDecoder a thumbnail's frame at a time or the key frame nearest it (stage 20, `load_video_thumbnail`'s `seek_mode`): the decoder takes the `SeekMode` after the position
+changed **::FrameLoader the same: the loader takes the `SeekMode` after the position
+changed **::software_video::decode_frame the same: it takes the `SeekMode` last

@@ -1279,13 +1279,30 @@ impl PlaybackEngine for GstEngine {
     }
 }
 
-/// The frame of `uri` containing `position_ms`, turned as displayed (a pipeline of its own, paused there).
-fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
+/// The frame of `uri` containing `position_ms` (an accurate seek), or (stage 20, [`SeekMode::CLOSEST_SYNC`]) its key
+/// frame nearest it, turned as displayed (a pipeline of its own, paused there; KompozR's decoders where GStreamer has
+/// none for the stream). The key frame of a file KompozR's demuxer reads is found by its coded frames
+/// ([`key_frame_near`](kompoz_media_engine::software_video::key_frame_near)) and sought to exactly: a demuxer's
+/// key-unit seek snaps by the container's index, and a WebM whose one cue point is its start snapped every time to
+/// its first frame; other media take that key-unit seek, snapping to the nearest.
+fn decode_frame(uri: &str, position_ms: i64, mode: SeekMode, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     let lib = lib().ok()?;
     let f = &lib.f;
     let (gst_uri, _, missing) = engine_uri(f, uri);
     if missing {
         return None;
+    }
+    let mut target_ns = position_ms.max(0) * MSECOND as i64;
+    let mut landing = SEEK_ACCURATE;
+    if mode == SeekMode::CLOSEST_SYNC {
+        let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
+        let key = file.and_then(|path| std::fs::File::open(path).ok()).and_then(|file| {
+            kompoz_media_engine::software_video::key_frame_near(Box::new(file), position_ms.max(0) * 1000)
+        });
+        match key {
+            Some(us) => target_ns = us * 1000,
+            None => landing = SEEK_KEY_UNIT | SEEK_SNAP_NEAREST,
+        }
     }
     // SAFETY: a pipeline of its own, made, run to its preroll, read and stopped here; its references released.
     unsafe {
@@ -1329,13 +1346,8 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
             && (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND)
                 == STATE_CHANGE_SUCCESS
         {
-            if position_ms > 0 {
-                (f.gst_element_seek_simple)(
-                    pipeline,
-                    FORMAT_TIME,
-                    SEEK_FLUSH | SEEK_ACCURATE,
-                    position_ms * MSECOND as i64,
-                );
+            if target_ns > 0 {
+                (f.gst_element_seek_simple)(pipeline, FORMAT_TIME, SEEK_FLUSH | landing, target_ns);
                 (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND);
             }
             sample = (f.gst_app_sink_try_pull_preroll)(sink, 5 * SECOND);

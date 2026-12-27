@@ -107,47 +107,7 @@ impl Shared {
                 })
             };
         }
-        let reader = slot.as_ref()?;
-        let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
-        // 100 ns units.
-        let target = ms.max(0) * 10_000;
-        let (mut before, mut after) = (None, None);
-        // SAFETY: the session's key-frame reader, under its lock; the out values written; each sample's attribute
-        // read.
-        unsafe {
-            reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target)).ok()?;
-            for _ in 0..KEY_FRAME_SEARCH {
-                let (mut flags, mut at) = (0u32, 0i64);
-                let mut sample = None;
-                if reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)).is_err() {
-                    break;
-                }
-                if let Some(sample) = sample
-                    && sample.GetUINT32(&MFSampleExtension_CleanPoint).is_ok_and(|c| c != 0)
-                {
-                    if at <= target {
-                        before = Some(at);
-                    } else {
-                        after = Some(at);
-                        break;
-                    }
-                }
-                if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 | MF_SOURCE_READERF_ERROR.0) as u32 != 0 {
-                    break;
-                }
-            }
-        }
-        media_log(|| format!("key frames around {ms} ms: {before:?}, {after:?} (100 ns)"));
-        let key = match (before, after) {
-            (Some(b), Some(a)) => {
-                if target - b <= a - target {
-                    b
-                } else {
-                    a
-                }
-            }
-            (b, a) => b.or(a)?,
-        };
+        let key = nearest_key_frame(slot.as_ref()?, ms.max(0) * 10_000)?;
         Some((key + 5_000) / 10_000)
     }
 

@@ -351,7 +351,7 @@ pub fn an_anamorphic_picture_is_shown_as_wide_as_its_pixels_say(engine: Rc<dyn P
     assert_eq!((seen.colour, seen.bars), ('b', false), "the whole picture, no bars: {frame:?}");
     assert!(same_shape(seen.shown, (320, 180)), "handed 16:9: {frame:?}");
     let decoder = engine.frame_decoder().expect("frames decoded");
-    let thumbnail = decoder(&clip, 500, &BTreeMap::new()).expect("a thumbnail's frame");
+    let thumbnail = decoder(&clip, 500, SeekMode::EXACT, &BTreeMap::new()).expect("a thumbnail's frame");
     let seen = look(&thumbnail);
     println!("  anamorphic.mp4's thumbnail: {thumbnail:?}, {seen:?}");
     assert_eq!((seen.colour, seen.bars), ('b', false), "the thumbnail's whole picture: {thumbnail:?}");
@@ -487,14 +487,37 @@ pub fn headers_go_with_http_requests(engine: Rc<dyn PlaybackEngine>, x: &Expect)
 }
 
 pub fn a_thumbnail_is_the_frame_at_its_time(engine: Rc<dyn PlaybackEngine>, x: &Expect) {
+    const EXACT: SeekMode = SeekMode::EXACT;
+    const SYNC: SeekMode = SeekMode::CLOSEST_SYNC;
     let decoder = engine.frame_decoder().expect("frames decoded");
-    let frame = decoder(&x.clip.display().to_string(), 1_500, &BTreeMap::new()).expect("a frame");
-    assert_eq!((frame.width, frame.height), (320, 240));
-    assert_eq!(frame.rgba.len(), 320 * 240 * 4);
-    assert!(frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255), "a light bar at the top left");
-    let turned = decoder(&fixtures().join("rotated.mp4").display().to_string(), 0, &BTreeMap::new()).expect("a frame");
-    assert_eq!((turned.width, turned.height), (48, 64), "turned as shown");
-    assert!(decoder(&fixtures().join("no-such-file.mp4").display().to_string(), 0, &BTreeMap::new()).is_none());
+    let fixture = |name: &str| fixtures().join(name).display().to_string();
+    // (stage 20) Either way, a frame of the bars: the one containing the time, or the key frame nearest it (one
+    // every 0.5 s).
+    for (ms, mode) in [(1_500, EXACT), (0, SYNC), (1_400, SYNC)] {
+        let frame = decoder(&x.clip.display().to_string(), ms, mode, &BTreeMap::new()).expect("a frame");
+        assert_eq!((frame.width, frame.height), (320, 240), "{ms} {mode:?}");
+        assert_eq!(frame.rgba.len(), 320 * 240 * 4);
+        assert!(
+            frame.rgba.chunks(4).take(10).all(|px| px[0] > 150 && px[3] == 255),
+            "a light bar at the top left ({ms} {mode:?})"
+        );
+    }
+    for mode in [EXACT, SYNC] {
+        let turned = decoder(&fixture("rotated.mp4"), 0, mode, &BTreeMap::new()).expect("a frame");
+        assert_eq!((turned.width, turned.height), (48, 64), "turned as shown ({mode:?})");
+    }
+    assert!(decoder(&fixture("no-such-file.mp4"), 0, EXACT, &BTreeMap::new()).is_none());
+    // (stage 20) The key frame nearest the time (sw-vp9.webm: 10 fps, a key frame every 10 frames; a white bar
+    // 8 × (n + 1) wide on frame n, rows 64 to 87), by whichever decoder the engine takes for it.
+    let frame_number = |rgba: &[u8]| {
+        let white = (0..160).take_while(|&x| rgba[(76 * 160 + x) * 4] > 160).count() as i64;
+        (white + 4) / 8 - 1
+    };
+    for (ms, mode, want) in [(1_250, EXACT, 12), (1_250, SYNC, 10), (700, SYNC, 10), (300, SYNC, 0)] {
+        let frame = decoder(&fixture("sw-vp9.webm"), ms, mode, &BTreeMap::new()).expect("a frame of sw-vp9.webm");
+        assert_eq!((frame.width, frame.height), (160, 96));
+        assert_eq!(frame_number(&frame.rgba), want, "sw-vp9.webm at {ms} ({mode:?})");
+    }
 }
 
 /// What `probe_media` is expected to find with an engine.

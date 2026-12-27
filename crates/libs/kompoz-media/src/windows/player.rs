@@ -1145,7 +1145,8 @@ impl PlaybackEngine for MfEngine {
         self.register_decoders();
         let mode = self.config.extension_renderer_mode;
         let own = mode != ExtensionRendererMode::OFF;
-        Some(Arc::new(move |uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
+        Some(Arc::new(move |uri: &str, position_ms: i64, seek: SeekMode, headers: &BTreeMap<String, String>| {
+            let position_ms = position_ms.max(0);
             // (stage 18) IVF and Ogg Media Foundation doesn't read: KompozR's demuxer and decoder (files)
             let file = kompoz_media_engine::http::local_path(&kompoz_media_engine::downloads::playable_uri(uri));
             if own
@@ -1153,7 +1154,7 @@ impl PlaybackEngine for MfEngine {
                 && own_container_of(&path.display().to_string(), headers, false, mode).is_some()
             {
                 let source = std::fs::File::open(path).ok()?;
-                return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000);
+                return kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000, seek);
             }
             // (stage 18) A video KompozR's decoder decodes in this mode: its frame as the player shows it (its own
             // colours and layout, its dynamic HDR), not the source reader's RGB32 conversion.
@@ -1162,12 +1163,12 @@ impl PlaybackEngine for MfEngine {
                 && let Some(codec) = own_codec_of(path)
                 && mode.uses_ours(decoder::system_decoder(codec) && windows_decodes_file(path), codec.decodes())
                 && let Some(frame) = std::fs::File::open(path).ok().and_then(|source| {
-                    kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000)
+                    kompoz_media_engine::software_video::decode_frame(Box::new(source), position_ms * 1000, seek)
                 })
             {
                 return Some(frame);
             }
-            decode_frame(uri, position_ms, headers)
+            decode_frame(uri, position_ms, seek, headers)
         }))
     }
 }
@@ -1216,20 +1217,12 @@ pub(super) fn file_stream(path: &std::path::Path) -> (bool, Option<VideoFacts>) 
     (decoder_pack::windows_decodes(codec, layout), facts)
 }
 
-/// The frame of `uri` containing `position_ms`, decoded by a source reader of its own (no engine, no texture),
-/// turned as displayed: (stage 18) the decoder's own frame converted by KompozR, else (a decoder that gives none
-/// without the reader's video processor) the reader's RGB32.
-fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
-    decode_frame_as(uri, position_ms, headers, true).or_else(|| decode_frame_as(uri, position_ms, headers, false))
-}
-
-/// [`decode_frame`], the decoder's own format taken where `as_decoded` and the effect reads it.
-fn decode_frame_as(
-    uri: &str,
-    position_ms: i64,
-    headers: &BTreeMap<String, String>,
-    as_decoded: bool,
-) -> Option<VideoFrame> {
+/// The frame of `uri` containing `position_ms`, or (stage 20, [`SeekMode::CLOSEST_SYNC`]) its key frame nearest it
+/// (found by a reader of the compressed samples, as a player's key-frame seeks find it: [`nearest_key_frame`]),
+/// decoded by a source reader of its own (no engine, no texture), turned as displayed: (stage 18) the decoder's own
+/// frame converted by KompozR, else (a decoder that gives none without the reader's video processor) the reader's
+/// RGB32.
+fn decode_frame(uri: &str, position_ms: i64, seek: SeekMode, headers: &BTreeMap<String, String>) -> Option<VideoFrame> {
     media_foundation().ok()?;
     let (url, _, missing) = engine_url(uri);
     if missing {
@@ -1237,7 +1230,68 @@ fn decode_frame_as(
     }
     // (its proxy's port served while the frame is read)
     let proxied = proxy::uri_for(&url, &header_list(headers));
-    let url = proxied.url.clone();
+    let url = proxied.url.as_str();
+    // 100 ns units.
+    let mut target = position_ms.max(0) * 10_000;
+    if seek == SeekMode::CLOSEST_SYNC {
+        // SAFETY: a source reader of its own, its first video stream read in its native (compressed) type, released
+        // here.
+        let key = unsafe {
+            MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url), None).ok().and_then(|reader| {
+                let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
+                reader.SetStreamSelection(MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32, true).ok()?;
+                nearest_key_frame(&reader, target)
+            })
+        };
+        target = key.unwrap_or(target);
+    }
+    decode_frame_as(uri, url, target, true).or_else(|| decode_frame_as(uri, url, target, false))
+}
+
+/// The key frame of a source reader's first video stream nearest `target` (its start; both in 100 ns units): the
+/// reader (reading compressed samples) is moved to the target — a source starts reading at the key frame at or
+/// before it — and read on to the first key frame after it; the one before on a tie. None where it can't be read so.
+///
+/// Media Foundation's own approximate seek mode can't stand in for this: the position it lands on is the target
+/// itself, wherever decoding started.
+pub(super) fn nearest_key_frame(reader: &IMFSourceReader, target: i64) -> Option<i64> {
+    let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
+    let (mut before, mut after) = (None, None);
+    // SAFETY: the caller's reader, used by this thread alone meanwhile; the out values written; each sample's
+    // attribute read.
+    unsafe {
+        reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target)).ok()?;
+        for _ in 0..KEY_FRAME_SEARCH {
+            let (mut flags, mut at) = (0u32, 0i64);
+            let mut sample = None;
+            if reader.ReadSample(video, 0, None, Some(&mut flags), Some(&mut at), Some(&mut sample)).is_err() {
+                break;
+            }
+            if let Some(sample) = sample
+                && sample.GetUINT32(&MFSampleExtension_CleanPoint).is_ok_and(|c| c != 0)
+            {
+                if at <= target {
+                    before = Some(at);
+                } else {
+                    after = Some(at);
+                    break;
+                }
+            }
+            if flags & (MF_SOURCE_READERF_ENDOFSTREAM.0 | MF_SOURCE_READERF_ERROR.0) as u32 != 0 {
+                break;
+            }
+        }
+    }
+    media_log(|| format!("key frames around {target}: {before:?}, {after:?} (100 ns)"));
+    match (before, after) {
+        (Some(b), Some(a)) => Some(if target - b <= a - target { b } else { a }),
+        (b, a) => b.or(a),
+    }
+}
+
+/// [`decode_frame`] at `target` (100 ns) of `uri` read at `url`, the decoder's own format taken where `as_decoded`
+/// and the effect reads it.
+fn decode_frame_as(uri: &str, url: &str, target: i64, as_decoded: bool) -> Option<VideoFrame> {
     // SAFETY: a source reader of its own, used and released here; the sample's buffer locked while read.
     unsafe {
         let mut attributes = None;
@@ -1245,7 +1299,7 @@ fn decode_frame_as(
         let attributes = attributes?;
         // Any decoder's output converted to RGB32.
         attributes.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1).ok()?;
-        let reader = MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url.as_str()), &attributes).ok()?;
+        let reader = MFCreateSourceReaderFromURL(&::windows_core::HSTRING::from(url), &attributes).ok()?;
         let video = MF_SOURCE_READER_FIRST_VIDEO_STREAM.0 as u32;
         let _ = reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false);
         reader.SetStreamSelection(video, true).ok()?;
@@ -1307,8 +1361,8 @@ fn decode_frame_as(
         .map(ratio)
         .find(|&r| r > 0.0)
         .unwrap_or(1.0);
-        // 100 ns units. The frame containing the target is the last one starting at or before it.
-        let target = position_ms.max(0) * 10_000;
+        // The frame containing the target is the last one starting at or before it (one starting at it: that one,
+        // nothing more decoded — a key frame's own time).
         let _ = reader.SetCurrentPosition(&GUID::zeroed(), &i8_variant(target));
         let mut best = None;
         for _ in 0..1000 {
@@ -1319,13 +1373,14 @@ fn decode_frame_as(
                 break;
             }
             if let Some(sample) = sample {
-                if at > target {
-                    if best.is_none() {
-                        best = Some(sample);
-                    }
+                if at > target && best.is_some() {
                     break;
                 }
+                let reached = at >= target;
                 best = Some(sample);
+                if reached {
+                    break;
+                }
             }
             if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
                 break;

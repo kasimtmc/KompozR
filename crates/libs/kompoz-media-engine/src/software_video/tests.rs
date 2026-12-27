@@ -6,7 +6,7 @@ use super::demux::{Container, VideoDemuxer};
 use super::presenter::{CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SourceNext};
 use super::{SoftwareVideoDecoder, VideoCodec, xiph_lace, xiph_unlace};
 use crate::engine::{SerialQueue, SessionEvent, SessionListener, VideoOutput};
-use crate::types::{ExtensionRendererMode, TrackType};
+use crate::types::{ExtensionRendererMode, SeekMode, TrackType};
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicI64, Ordering};
@@ -637,9 +637,34 @@ fn what_the_engine_of_our_own_cant_open_fails_with_exoplayers_kind() {
 #[test]
 fn thumbnails_are_decoded_at_their_time() {
     let Some(path) = stream("av1.mp4", AV1, true, &["-c:a", "aac"]) else { return };
-    let frame = super::decode_frame(Box::new(std::fs::File::open(&path).unwrap()), 500_000).unwrap();
+    let frame = super::decode_frame(Box::new(std::fs::File::open(&path).unwrap()), 500_000, SeekMode::EXACT).unwrap();
     assert_eq!((frame.width, frame.height), (64, 48));
     assert_eq!(frame.rgba.len(), 64 * 48 * 4);
+}
+
+/// (stage 20) A thumbnail of the key frame nearest its time ([`SeekMode::CLOSEST_SYNC`]) is that key frame, the
+/// one before or the one after, in every container: the frame an exact thumbnail at the key frame's time is.
+#[test]
+fn closest_sync_thumbnails_are_the_nearest_key_frame() {
+    let decode = |path: &PathBuf, us: i64, mode: SeekMode| {
+        super::decode_frame(Box::new(std::fs::File::open(path).unwrap()), us, mode)
+            .unwrap_or_else(|| panic!("{} at {us}: no frame", path.display()))
+    };
+    for (path, _, _) in streams() {
+        let mut d = VideoDemuxer::open_file(&path).unwrap();
+        // (key frames at frames 0, 10 and 20: 0, 333 and 667 ms)
+        for (target, key) in [(100_000, 0), (340_000, 10), (420_000, 10), (600_000, 20), (900_000, 20), (0, 0)] {
+            let found = super::session::nearest_key_frame(&mut d, target);
+            assert!(found.is_some_and(|k| near(k, key * FRAME_US)), "{} near {target}: {found:?}", path.display());
+            let synced = decode(&path, target, SeekMode::CLOSEST_SYNC);
+            let exact = decode(&path, found.unwrap(), SeekMode::EXACT);
+            assert_eq!((synced.width, synced.height), (64, 48), "{}", path.display());
+            assert!(synced.rgba == exact.rgba, "{} near {target}: the key frame's picture", path.display());
+        }
+        // (testsrc2 moves: frame 18's picture isn't the key frame 20's it lands on)
+        let off = decode(&path, 600_000, SeekMode::EXACT);
+        assert!(off.rgba != decode(&path, 600_000, SeekMode::CLOSEST_SYNC).rgba, "{}", path.display());
+    }
 }
 
 // ---- (stage 18) dynamic HDR metadata and Dolby Vision on KompozR's decoders ----

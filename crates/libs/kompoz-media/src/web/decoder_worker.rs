@@ -277,12 +277,12 @@ mod worker {
     use super::super::ranges::{Got, RangeFile, RangeSource};
     use super::super::software::{codec_string, fit, shrink};
     use super::FrameHeader;
-    use kompoz_media_engine::VideoBuffer;
     use kompoz_media_engine::software_video::demux::VideoDemuxer;
     use kompoz_media_engine::software_video::sound::SoundDecoder;
     use kompoz_media_engine::software_video::{
         CodedFrame, CodedSource, DecodedFrame, SoftwareVideoDecoder, SourceNext, VideoCodec,
     };
+    use kompoz_media_engine::{SeekMode, VideoBuffer};
     use std::cell::RefCell;
     use std::collections::{HashMap, VecDeque};
 
@@ -788,12 +788,14 @@ mod worker {
         })
     }
 
-    /// The frame at `us` of the file `source` (`length` bytes) decoded by KompozR's decoders, fitted to `max`
-    /// (a thumbnail): replied as its width and height (u32 each) and RGBA. 1 if there is one.
+    /// The frame at `us` of the file `source` (`length` bytes; `sync` 1: its key frame nearest `us`) decoded by
+    /// KompozR's decoders, fitted to `max` (a thumbnail): replied as its width and height (u32 each) and RGBA. 1 if
+    /// there is one.
     #[unsafe(no_mangle)]
-    pub extern "C" fn kompoz_dw_thumbnail(source: u32, length: f64, us: f64, max: u32) -> u32 {
+    pub extern "C" fn kompoz_dw_thumbnail(source: u32, length: f64, us: f64, max: u32, sync: u32) -> u32 {
         let ranged = ranged(source, length);
-        let Some(frame) = kompoz_media_engine::software_video::decode_frame(Box::new(ranged), us as i64) else {
+        let mode = if sync != 0 { SeekMode::CLOSEST_SYNC } else { SeekMode::EXACT };
+        let Some(frame) = kompoz_media_engine::software_video::decode_frame(Box::new(ranged), us as i64, mode) else {
             return 0;
         };
         let (w, h) = fit(frame.width, frame.height, max as i32);

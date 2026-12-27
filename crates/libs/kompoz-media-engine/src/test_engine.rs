@@ -446,9 +446,12 @@ pub fn tone_and_silence_wav() -> Vec<u8> {
     wav
 }
 
-/// A frame decoder for tests: every frame `width` × `height` of one color, the position in its red.
+/// A frame decoder for tests: every frame `width` × `height` of one color, the position in its red (a key frame
+/// each second: [`SeekMode::CLOSEST_SYNC`] gives the nearest whole second's).
 pub fn solid_frame_decoder(width: i32, height: i32) -> FrameDecoder {
-    Arc::new(move |_, position_ms, _| {
+    Arc::new(move |_, position_ms, mode, _| {
+        let position_ms =
+            if mode == SeekMode::CLOSEST_SYNC { (position_ms + 500).div_euclid(1000) * 1000 } else { position_ms };
         let red = (position_ms / 100).clamp(0, 255) as u8;
         Some(VideoFrame::new(width, height, [red, 0, 0, 255].repeat((width * height) as usize)))
     })

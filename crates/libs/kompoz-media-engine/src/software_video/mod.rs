@@ -31,7 +31,7 @@ pub use decoder::{DecodedFrame, SoftwareVideoDecoder, dynamic_of_t35};
 pub use presenter::{
     CodedSource, PresentationClock, PresenterEvent, SoftwareVideo, SoftwareVideoStats, SourceNext, WallClock,
 };
-pub use session::{SoftwareEngine, SourceOpener, decode_frame, pump, tracks_of};
+pub use session::{SoftwareEngine, SourceOpener, decode_frame, key_frame_near, pump, tracks_of};
 
 use crate::types::ExtensionRendererMode;
 use theora_id::TheoraId;

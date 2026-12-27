@@ -140,10 +140,16 @@ fn video_path(
     super::ndk_media::video_path(format, mode, has_decoder, has_decoder_profile)
 }
 
-/// (stage 18) The frame at `position_ms` of `uri` as this engine's thumbnails decode it (the device's decoder, else
-/// KompozR's own): the ExoPlayer engine's too, where MediaMetadataRetriever can't decode it.
-pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<kompoz_media_engine::engine::VideoFrame> {
-    thumbnail::frame_at(uri, position_ms, headers)
+/// (stage 18) The frame at `position_ms` of `uri` (or, stage 20, its key frame nearest it, by `mode`) as this
+/// engine's thumbnails decode it (the device's decoder, else KompozR's own): the ExoPlayer engine's too, where
+/// MediaMetadataRetriever can't decode it.
+pub fn frame_at(
+    uri: &str,
+    position_ms: i64,
+    mode: SeekMode,
+    headers: &[u8],
+) -> Option<kompoz_media_engine::engine::VideoFrame> {
+    thumbnail::frame_at(uri, position_ms, mode, headers)
 }
 
 /// (stage 18) Whether `uri` has a video only KompozR's own reader lists (Theora's): local media by its first bytes,
@@ -408,9 +414,9 @@ impl PlaybackEngine for MediaCodecEngine {
 
     /// A frame at a time, decoded by its own extractor and decoder (off the UI thread).
     fn frame_decoder(&self) -> Option<FrameDecoder> {
-        Some(Arc::new(|uri: &str, position_ms: i64, headers: &BTreeMap<String, String>| {
+        Some(Arc::new(|uri: &str, position_ms: i64, mode: SeekMode, headers: &BTreeMap<String, String>| {
             let _ = super::thread_env();
-            thumbnail::frame_at(uri, position_ms, &super::wire::headers_bytes(headers))
+            thumbnail::frame_at(uri, position_ms, mode, &super::wire::headers_bytes(headers))
         }))
     }
 }

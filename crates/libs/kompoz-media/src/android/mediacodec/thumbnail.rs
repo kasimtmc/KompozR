@@ -1,21 +1,24 @@
 //! A single frame of a media at a time, decoded apart from any player (the MediaCodec engine's
 //! [`FrameDecoder`](kompoz_media_engine::FrameDecoder): `load_video_thumbnail`): its own extractor and decoder into
 //! an ImageReader of YUV in memory, the frame whose interval holds the position (decoded from the key frame before
-//! it), made RGBA as the renderer would show it (kompoz-graphics' CPU model: colours, crop, turn, pixels' shape).
+//! it) or (stage 20, [`SeekMode::CLOSEST_SYNC`]) the key frame nearest it (MediaExtractor's `SEEK_CLOSEST_SYNC`, that
+//! frame alone decoded), made RGBA as the renderer would show it (kompoz-graphics' CPU model: colours, crop, turn,
+//! pixels' shape).
 
 use super::ffi::*;
 use super::frames;
 use super::source::Source;
 use crate::android::ndk_media::{self, VideoDecoderChoice};
-use kompoz_media_engine::TrackType;
 use kompoz_media_engine::engine::VideoFrame;
 use kompoz_media_engine::software_video::{VideoCodec, decode_frame};
+use kompoz_media_engine::{SeekMode, TrackType};
 use kompoz_video::container::Seekable;
 
-/// The frame at `position_ms` of `uri`, none when it can't be decoded: by the device's decoder, else (stage 18) by
+/// The frame at `position_ms` of `uri` (or its key frame nearest it, by `mode`), none when it can't be decoded: by
+/// the device's decoder, else (stage 18) by
 /// KompozR's own (AV1, VP9, VP8 and Theora — a 10-bit AV1 the device's decoder doesn't take, a Theora MediaExtractor
 /// doesn't list —, read by KompozR's demuxer).
-pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<VideoFrame> {
+pub fn frame_at(uri: &str, position_ms: i64, mode: SeekMode, headers: &[u8]) -> Option<VideoFrame> {
     let source = Source::open(uri, headers).ok()?;
     let video = source.extractor().ok().and_then(|extractor| {
         let index = (0..extractor.track_count()).find(|&i| {
@@ -36,7 +39,7 @@ pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<VideoFram
         None => (true, false),
     };
     let device = match video {
-        Some((extractor, index)) if device_takes => device_frame_at(extractor, index, position_ms),
+        Some((extractor, index)) if device_takes => device_frame_at(extractor, index, position_ms, mode),
         _ => None,
     };
     device.or_else(|| {
@@ -46,12 +49,12 @@ pub fn frame_at(uri: &str, position_ms: i64, headers: &[u8]) -> Option<VideoFram
         // (KompozR's decoder: where the device has none for it, or its own failed on a picture KompozR decodes)
         let reader = source.reader()?;
         let len = reader.len().filter(|n| *n > 0)?;
-        decode_frame(Box::new(Seekable(reader, len)), position_ms.max(0) * 1000)
+        decode_frame(Box::new(Seekable(reader, len)), position_ms.max(0) * 1000, mode)
     })
 }
 
 /// The frame at `position_ms` of the extractor's video track `index`, by the device's decoder.
-fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Option<VideoFrame> {
+fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64, mode: SeekMode) -> Option<VideoFrame> {
     let track_format = extractor.track_format(index)?;
     let format = super::player::read_format_public(&track_format);
     let (mime, forced) = match ndk_media::video_decoder(&format, super::has_decoder) {
@@ -80,7 +83,10 @@ fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Opti
     }
     extractor.select(index);
     let target = position_ms.max(0) * 1000;
-    extractor.seek(target, AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC);
+    // (the key frame nearest: the first frame out of the decoder is it)
+    let key_only = mode == SeekMode::CLOSEST_SYNC;
+    extractor
+        .seek(target, if key_only { AMEDIAEXTRACTOR_SEEK_CLOSEST_SYNC } else { AMEDIAEXTRACTOR_SEEK_PREVIOUS_SYNC });
     let mut desc = format.video_description(if ten_bit { 10 } else { 8 });
     if let Some((transfer, primaries, matrix)) = forced {
         desc.color.transfer = transfer;
@@ -119,7 +125,7 @@ fn device_frame_at(extractor: Extractor, index: usize, position_ms: i64) -> Opti
         }
         let eos = info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM != 0;
         let i = i as usize;
-        if info.presentation_time_us <= target && info.size > 0 && !eos {
+        if !key_only && info.presentation_time_us <= target && info.size > 0 && !eos {
             if let Some(before) = held.replace(i) {
                 codec.release(before, false);
             }

@@ -3,7 +3,7 @@
 
 use kompoz_coroutines::with_background;
 use kompoz_graphics::ImageBitmap;
-use kompoz_media_engine::{EngineConfig, VideoFrame, make_playback_engine};
+use kompoz_media_engine::{EngineConfig, SeekMode, VideoFrame, make_playback_engine};
 use kompoz_runtime::kt::KtMap;
 use std::collections::BTreeMap;
 
@@ -50,27 +50,43 @@ fn scaled(frame: &VideoFrame, width: i32, height: i32) -> Vec<u8> {
 
 /// The frame of `uri` containing `position_ms` (the frame a paused player would show there), scaled to fit
 /// `max_size` × `max_size` with its aspect ratio, decoded apart from any player; `headers` go with its HTTP requests
-/// (Nucleus's `loadVideoThumbnail`; the headers Kotlin's map). None when the media can't be read, or where the
-/// platform's engine can't decode frames yet. Linux: a GStreamer pipeline of its own, paused at the position; the
-/// web: a `<video>` of its own, sought there and drawn into a canvas (a media of another origin needs CORS).
+/// (Nucleus's `loadVideoThumbnail`; the headers Kotlin's map). None when the media can't be read or has no video, or
+/// where the platform's engine can't decode frames. A video's cover, a gallery's picture, a seek bar's preview.
 ///
-/// Kotlin: `loadVideoThumbnail(uri: String, positionMs: Long, maxSize: Int = DEFAULT_THUMBNAIL_SIZE, headers: Map<String, String> = emptyMap()): ImageBitmap?`
+/// `seek_mode` (KompozR's; [`SeekMode`], as a player's seeks): [`SeekMode::EXACT`] (the default) decodes from the key
+/// frame before the position up to it; [`SeekMode::CLOSEST_SYNC`] gives the key frame nearest the position, that
+/// frame alone decoded — much faster on a video whose key frames are seconds apart (Android's
+/// `MediaMetadataRetriever.OPTION_CLOSEST_SYNC`, what a gallery's covers take).
+///
+/// The frame is as a player shows it: its pixels' aspect ratio applied (an anamorphic video's stretched), turned as
+/// the container says (a phone's upright clip upright). It is decoded by the engine that would play the media, as
+/// that engine picks a decoder: Linux, a GStreamer pipeline of its own (KompozR's AV1, VP9, VP8 and Theora decoders
+/// where GStreamer has none for the stream); Windows, a Media Foundation source reader of its own (KompozR's demuxer
+/// and decoders for IVF and Ogg, and the codecs it decodes better); macOS, an `AVAssetImageGenerator` (zero
+/// tolerance, or AVFoundation's nearest key frame), KompozR's decoders for what AVFoundation doesn't open; Android,
+/// the device's decoder (MediaCodec) or ExoPlayer's `MediaMetadataRetriever`, KompozR's decoders for what it lacks;
+/// the headless platform, KompozR's; the web, a `<video>` of its own, sought there and drawn into a canvas (a media
+/// of another origin needs CORS). The decoding runs on a background thread (the web's in the browser): the call
+/// suspends meanwhile.
+///
+/// Kotlin: `loadVideoThumbnail(uri: String, positionMs: Long, maxSize: Int = DEFAULT_THUMBNAIL_SIZE, headers: Map<String, String> = emptyMap(), seekMode: SeekMode = SeekMode.EXACT): ImageBitmap?`
 #[kompoz_runtime::named]
 pub async fn load_video_thumbnail(
     uri: impl Into<String>,
     position_ms: i64,
     #[default(DEFAULT_THUMBNAIL_SIZE)] max_size: i32,
     #[default(KtMap::new())] headers: KtMap<String, String>,
+    #[default(SeekMode::EXACT)] seek_mode: SeekMode,
 ) -> Option<ImageBitmap> {
     let engine = make_playback_engine(&EngineConfig::default());
     let uri = uri.into();
     let headers: BTreeMap<String, String> = headers.into_iter().collect();
     let frame = match engine.frame_loader() {
         // (the web's: no thread to block, the browser decodes)
-        Some(loader) => loader(&uri, position_ms.max(0), max_size, &headers).await?,
+        Some(loader) => loader(&uri, position_ms.max(0), seek_mode, max_size, &headers).await?,
         None => {
             let decoder = engine.frame_decoder()?;
-            with_background(move || decoder(&uri, position_ms.max(0), &headers)).await?
+            with_background(move || decoder(&uri, position_ms.max(0), seek_mode, &headers)).await?
         }
     };
     if frame.width <= 0 || frame.height <= 0 || frame.rgba.len() < (frame.width * frame.height * 4) as usize {

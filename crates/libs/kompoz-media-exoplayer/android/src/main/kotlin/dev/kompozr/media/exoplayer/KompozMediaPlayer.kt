@@ -955,11 +955,12 @@ internal class KompozMediaPlayer private constructor(
         }
 
         /**
-         * The frame of [uri] containing [positionMs], as `[width, height, ARGB…]` (null: unreadable), decoded apart
-         * from any player (MediaMetadataRetriever, on the calling worker thread), `headers` as in [open].
+         * The frame of [uri] containing [positionMs] (or, [closestSync], its sync frame nearest it:
+         * OPTION_CLOSEST_SYNC), as `[width, height, ARGB…]` (null: unreadable), decoded apart from any player
+         * (MediaMetadataRetriever, on the calling worker thread), `headers` as in [open].
          */
         @JvmStatic
-        fun thumbnail(uri: ByteArray, positionMs: Long, headers: ByteArray): IntArray? {
+        fun thumbnail(uri: ByteArray, positionMs: Long, closestSync: Boolean, headers: ByteArray): IntArray? {
             val text = String(uri)
             val fields = String(headers).split('\u0000').dropLast(1)
             val map = LinkedHashMap<String, String>()
@@ -978,8 +979,12 @@ internal class KompozMediaPlayer private constructor(
                     }
                     else -> retriever.setDataSource(context ?: return null, Uri.parse(text))
                 }
-                val timeUs = frameMiddleUs(text, map, positionMs.coerceAtLeast(0))
-                val bitmap = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST) ?: return null
+                val bitmap = if (closestSync) {
+                    retriever.getFrameAtTime(positionMs.coerceAtLeast(0) * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } else {
+                    val timeUs = frameMiddleUs(text, map, positionMs.coerceAtLeast(0))
+                    retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                } ?: return null
                 val argb = if (bitmap.config == Bitmap.Config.ARGB_8888) bitmap else bitmap.copy(Bitmap.Config.ARGB_8888, false)
                 val out = IntArray(2 + argb.width * argb.height)
                 out[0] = argb.width
