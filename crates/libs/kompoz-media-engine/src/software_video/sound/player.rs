@@ -513,6 +513,8 @@ impl Pipeline {
         if !self.decoded.is_empty() {
             shared.skipper.feed_f32(start_us, self.format.rate, c, &self.decoded);
             self.processor.process_f32(&mut self.decoded);
+            // (stage 20) What is heard, after the effects and before the volume, by its media time (the clock's)
+            self.processor.tap_f32(start_us, &self.decoded);
         }
         if self.applied != (settings.speed, settings.keep_pitch) {
             self.applied = (settings.speed, settings.keep_pitch);
