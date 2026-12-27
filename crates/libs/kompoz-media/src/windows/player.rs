@@ -139,6 +139,17 @@ const SEEK_DETOUR_MS: i64 = 1_000;
 const KEY_FRAME_SEARCH: usize = 1000;
 /// How long the audio stream asked for stays the same before the playing engine is switched to it.
 const AUDIO_SETTLE: Duration = Duration::from_millis(100);
+/// An audio stream switch (`ApplyStreamSelections`, which reconfigures the engine's pipeline on its own threads) is
+/// taken as landed once this long has passed, the engine isn't seeking and — playing — its position has moved on;
+/// whatever it says, after [`SWITCH_LIMIT`]. The source isn't opened again (a variant chosen) before.
+const SWITCH_SETTLE: Duration = Duration::from_millis(500);
+const SWITCH_LIMIT: Duration = Duration::from_secs(4);
+/// A source opened again (a variant chosen) plays on once its position is this far past where it was taken back.
+const RELOAD_PLAYED_ON_MS: i64 = 100;
+/// How long a release waits for the render thread to end, and for the engine to shut down (before and after the
+/// session's media sources are shut down to free a session stuck on them): a release returns whatever the engine
+/// does.
+const RELEASE_WAIT: Duration = Duration::from_secs(3);
 const TICK: Duration = Duration::from_millis(4);
 const IDLE_TICK: Duration = Duration::from_millis(50);
 const ACTIVE: Duration = Duration::from_secs(1);
@@ -733,6 +744,13 @@ struct Inner {
     frame_retries: u32,
     /// When the audio stream wanted was last asked for.
     audio_asked_at: Instant,
+    /// An audio stream switch in flight: since when, and the position then ([`SWITCH_SETTLE`]).
+    switch_since: Option<(Instant, i64)>,
+    /// A variant chosen while an audio stream switch was in flight (its index, and its URL served): the source is
+    /// opened again once the switch has landed ([`Shared::reloading`] meanwhile).
+    reload_queued: Option<(i64, proxy::Proxied)>,
+    /// When the source opened again was taken back where it was (`Shared::reload_landing`).
+    landing_since: Instant,
     closest_sync: bool,
     /// (stage 17 V7) A native layer's visual the frames are presented into instead (its swapchain).
     native: Option<NativeTarget>,
@@ -859,6 +877,12 @@ struct Shared {
     /// again (a variant chosen) and can't play yet. It is reported as selected from the ask on (nothing is heard of
     /// it before).
     audio_wanted: AtomicU32,
+    /// The audio track the app chose (`None`: the source's own default), as it is told apart from the others: kept
+    /// through a source opened again (a variant chosen), whose streams may be numbered otherwise, and switched to
+    /// there once it plays on (Media3's selection, applied after its reload).
+    audio_choice: Mutex<Option<AudioChoice>>,
+    /// The audio tracks last reported (their streams and languages, in order): what the app's `a:` ids name.
+    reported_audio: Mutex<Vec<(u32, Option<String>)>>,
     /// One track report at a time: the last delivered is the last read (the first, with ready, ahead of it).
     report_tracks_lock: Mutex<()>,
     /// The loudness and equalizer asked for, and the level measured (by the audio effect, when it is in).
@@ -876,6 +900,8 @@ struct Shared {
     /// Wakes the render thread (a command), and the reader (a text track chosen, the session released).
     wake: (Mutex<Instant>, Condvar),
     reader_wake: Condvar,
+    /// The render thread has ended (a release waits for it, at most [`RELEASE_WAIT`]).
+    render_ended: Ended,
     /// (stage 17 V6a) An adaptive stream's manifest as kompoz-media-engine's formats read it (the engine plays it
     /// itself but tells none of its variants): its video variants are the `v:` tracks, its events (DASH's) delivered
     /// as playback crosses them.
@@ -883,17 +909,44 @@ struct Shared {
     /// The variant chosen (an index among the video tracks), -1: the engine's own choice.
     variant_choice: AtomicI64,
     /// The source is being opened again (a variant chosen: the manifest served with it alone): the position to go
-    /// back to once it can play, -1 for none; and whether to play then.
+    /// back to once it can play, -1 for none (played on then if the session is playing).
     reload_at: AtomicI64,
-    reload_play: AtomicBool,
+    /// A variant chosen waits for an audio switch in flight to land before the source is opened again.
+    reload_waiting: AtomicBool,
     /// The position to go back to, for the render thread (the notification that tells it can't command the engine).
     reload_resume: AtomicI64,
+    /// The source opened again has been taken back to this position and isn't playing on from it yet (paused: its
+    /// seek hasn't landed yet), -1 for none: no audio switch meanwhile — Media3's track selection during a reload
+    /// is applied once it is over ([`Shared::reloading`]); at most [`SWITCH_LIMIT`].
+    reload_landing: AtomicI64,
     events_from: AtomicI64,
     /// The source as opened (a stored download's place, else the item's URI) and its headers.
     source: String,
     source_headers: Vec<(String, String)>,
     /// The source's URL through the header proxy (its port served while this is kept), until the session is released.
     proxied: Mutex<Option<proxy::Proxied>>,
+}
+
+/// An audio track as the app chose it: its language, and its place among the audio streams.
+#[derive(Clone, Debug, PartialEq)]
+struct AudioChoice {
+    language: Option<String>,
+    ordinal: usize,
+}
+
+impl AudioChoice {
+    /// The stream it is among `streams` (each with its language, in order): the one of its language where exactly
+    /// one has it, else the one at its place.
+    fn among(&self, streams: &[(u32, Option<String>)]) -> Option<u32> {
+        let same: Vec<u32> = match &self.language {
+            Some(l) => streams.iter().filter(|(_, sl)| sl.as_ref() == Some(l)).map(|&(i, _)| i).collect(),
+            None => Vec::new(),
+        };
+        match same[..] {
+            [one] => Some(one),
+            _ => streams.get(self.ordinal).map(|&(i, _)| i),
+        }
+    }
 }
 
 /// What an adaptive stream's manifest tells that the engine doesn't.
@@ -913,6 +966,27 @@ struct Notify {
 struct MfSession {
     shared: Arc<Shared>,
     render: Mutex<Option<std::thread::JoinHandle<()>>>,
+}
+
+/// A thread's end, waited for with a time limit (a thread can't be joined so).
+#[derive(Default)]
+struct Ended {
+    done: Mutex<bool>,
+    told: Condvar,
+}
+
+impl Ended {
+    fn set(&self) {
+        *lock(&self.done) = true;
+        self.told.notify_all();
+    }
+
+    /// Whether it ended within `limit`.
+    fn wait(&self, limit: Duration) -> bool {
+        let done = lock(&self.done);
+        let (done, _) = self.told.wait_timeout_while(done, limit, |d| !*d).unwrap_or_else(|e| e.into_inner());
+        *done
+    }
 }
 
 /// Windows' engine: Media Foundation's media engine for each session (an audio player's without a picture).
@@ -1480,6 +1554,37 @@ pub fn install_media_engine() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An audio track chosen is found again among a source opened again: by its language where exactly one stream
+    /// has it (numbered otherwise there), else at its place.
+    #[test]
+    fn an_audio_choice_is_found_again_in_a_source_opened_again() {
+        let fr = |ordinal| AudioChoice { language: Some("fr".into()), ordinal };
+        let streams = [(1, Some("en".to_string())), (2, Some("fr".to_string()))];
+        assert_eq!(fr(1).among(&streams), Some(2));
+        let renumbered = [(3, Some("fr".to_string())), (4, Some("en".to_string()))];
+        assert_eq!(fr(1).among(&renumbered), Some(3), "its language, wherever it is");
+        let unnamed = [(1, None), (2, None)];
+        assert_eq!(fr(1).among(&unnamed), Some(2), "its place where none is named");
+        let twice = [(1, Some("fr".to_string())), (2, Some("fr".to_string()))];
+        assert_eq!(fr(1).among(&twice), Some(2), "its place where its language is twice");
+        assert_eq!(AudioChoice { language: None, ordinal: 0 }.among(&streams), Some(1));
+        assert_eq!(fr(2).among(&unnamed), None, "none where it has no place");
+    }
+
+    /// A thread's end is waited for at most the time given: told, at once; not told, not past it.
+    #[test]
+    fn a_threads_end_is_waited_for_with_a_limit() {
+        let ended = Arc::new(Ended::default());
+        let t = Instant::now();
+        assert!(!ended.wait(Duration::from_millis(50)));
+        assert!(t.elapsed() >= Duration::from_millis(50));
+        let told = ended.clone();
+        let thread = std::thread::spawn(move || told.set());
+        assert!(ended.wait(Duration::from_secs(10)));
+        thread.join().unwrap();
+        assert!(ended.wait(Duration::ZERO), "told stays told");
+    }
 
     /// (stage 18) Never no picture: a session whose frames come from the link holds the frame shown while the link
     /// has none for a time of the engine's (a loop's flush, a frame on its way), shows the engine's once it has had
