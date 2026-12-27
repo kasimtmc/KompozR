@@ -132,6 +132,8 @@ const DWMWA_USE_IMMERSIVE_DARK_MODE: u32 = 20;
 /// The same before Windows 10 20H1.
 const DWMWA_USE_IMMERSIVE_DARK_MODE_OLD: u32 = 19;
 const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+/// DWM's own corners for the window's kind (a framed window's round on Windows 11).
+const DWMWCP_DEFAULT: u32 = 0;
 const DWMWCP_DONOTROUND: u32 = 1;
 const DWMWCP_ROUND: u32 = 2;
 const DWMWA_CAPTION_COLOR: u32 = 35;
@@ -418,15 +420,17 @@ impl Shared {
 
 /// The system's caption (DWM's frame, KompozR leaving it to the system) in the app's theme (the system's, the app's
 /// night mode applied): dark or light;
-/// Mica behind it where Windows 11 has the backdrop (22H2), else the caption and its text in the colors KompozR's own
+/// Mica behind it where Windows 11 has the backdrop (22H2) and `mica` lets it (an opaque window's caption; a
+/// transparent window's backdrop taken back has none: DWM's system backdrop is the window's `backdrop`, `None`
+/// there), else the caption and its text in the colors KompozR's own
 /// title bar would have (Material 3's surface container and on-surface: the accent's palette's where the system has
 /// one, else the baseline's) — DWM's own (the accent) where the user shows the accent on the title bars; the borders
 /// DWM's (the accent there too, as the user chose); round corners (Windows 11). What DWM doesn't know (Windows 10,
 /// wine) it refuses: the frame stays as it is.
-fn caption(hwnd: Hwnd, dark: bool, palette: Option<&DynamicTonalPalette>, accent_on_title_bars: bool) {
+fn caption(hwnd: Hwnd, dark: bool, palette: Option<&DynamicTonalPalette>, accent_on_title_bars: bool, mica: bool) {
     dark_mode(hwnd, dark);
     hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
-    if !hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW) {
+    if !(mica && hwnd.set_dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE, DWMSBT_MAINWINDOW)) {
         let (caption, text) = if accent_on_title_bars {
             (DWMWA_COLOR_DEFAULT, DWMWA_COLOR_DEFAULT)
         } else {
@@ -956,7 +960,13 @@ impl WindowState {
         let dark = app_dark(desktop);
         sys::menus_dark(dark);
         match frame {
-            Frame::System => caption(hwnd, dark, desktop.accent_palette().as_ref(), desktop.accent_on_title_bars()),
+            Frame::System => {
+                // (Mica under an opaque window's caption; a transparent one's backdrop taken back leaves DWM's
+                // system backdrop none, as `backdrop_frame` set it: the caption in KompozR's title bar's colors)
+                let mica = self.transparency.get() == Transparency::Opaque;
+                let palette = desktop.accent_palette();
+                caption(hwnd, dark, palette.as_ref(), desktop.accent_on_title_bars(), mica);
+            }
             Frame::Own => {
                 dark_mode(hwnd, dark);
                 hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
@@ -996,10 +1006,15 @@ impl WindowState {
         dark_mode(hwnd, app_dark(desktop));
         hwnd.set_dwm_attribute(DWMWA_NCRENDERING_POLICY, DWMNCRP_ENABLED);
         hwnd.extend_frame(true);
-        // (A decorated window's corners DWM's own; an undecorated one's the nearest to its corner radius, KompozR's
-        // own title bar's DWM's round ones.)
+        // (A decorated window's corners DWM's own, its caption's colors DWM's (a caption color of KompozR's, set while
+        // its backdrop was taken back, would cover the material under the title bar); an undecorated one's the
+        // nearest to its corner radius, KompozR's own title bar's DWM's round ones.)
         match self.frame.get() {
-            Frame::System => {}
+            Frame::System => {
+                hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DEFAULT);
+                hwnd.set_dwm_attribute(DWMWA_CAPTION_COLOR, DWMWA_COLOR_DEFAULT);
+                hwnd.set_dwm_attribute(DWMWA_TEXT_COLOR, DWMWA_COLOR_DEFAULT);
+            }
             Frame::Own => {
                 hwnd.set_dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND);
             }
@@ -3052,6 +3067,12 @@ mod tests {
         assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_DONOTROUND));
         w.frame_recorded(&painted(cw, ch, (ch / 3) as f32));
         assert_eq!(hit_at(hwnd, cw / 2, ch * 2 / 3), frame::HTTRANSPARENT);
+        // Asked again: the material, DWM's frame rendered and the window's corners back.
+        w.set_backdrop(&WindowBackdrop::Mica);
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(2));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(DWMWCP_ROUND));
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects());
         drop(w);
         shared.close();
     }
@@ -3061,7 +3082,8 @@ mod tests {
     /// (HTCAPTION), its own close button (HTCLOSE) — and, where DWM takes the system backdrop, Mica under the title
     /// bar and the client area alike (DWM's frame extended over it, rendered), DWM's own corners (no preference of
     /// KompozR's), its edges resizing (HTLEFT, HTBOTTOMRIGHT) and the glass not let through where nothing is painted;
-    /// taken back, the window plain transparent, its caption still the system's.
+    /// taken back, the window plain transparent, its caption still the system's; asked again (Acrylic) and taken back
+    /// again alike.
     #[test]
     fn a_decorated_transparent_window_s_backdrop() {
         let shared = Shared::connect(WindowId::MAIN).expect("the platform");
@@ -3121,6 +3143,19 @@ mod tests {
         assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
         assert_eq!(w.state.frame.get(), Frame::System);
         assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION, "its title bar still the system's");
+        // (asked again, another material: DWM's frame extended and rendered again, DWM's own corners, the frame
+        // still the system's; taken back again, none)
+        w.set_backdrop(&WindowBackdrop::Acrylic);
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(3), "Acrylic (DWMSBT_TRANSIENTWINDOW)");
+        assert_eq!(hwnd.dwm_attribute(DWMWA_NCRENDERING_ENABLED), Some(1));
+        assert_eq!(hwnd.dwm_attribute(DWMWA_WINDOW_CORNER_PREFERENCE), Some(0), "DWM's own corners again");
+        assert_eq!(w.backdrop_shown(), shared.desktop.transparency_effects());
+        assert_eq!(w.state.frame.get(), Frame::System);
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION);
+        w.set_backdrop(&WindowBackdrop::None);
+        assert!(!w.backdrop_shown());
+        assert_eq!(hwnd.dwm_attribute(DWMWA_SYSTEMBACKDROP_TYPE), Some(DWMSBT_NONE));
+        assert_eq!(hit_at(hwnd, caption, -8), frame::HTCAPTION);
         drop(w);
         shared.close();
     }
