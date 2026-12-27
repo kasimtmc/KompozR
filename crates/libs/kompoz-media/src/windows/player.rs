@@ -885,6 +885,8 @@ struct Shared {
     reported_audio: Mutex<Vec<(u32, Option<String>)>>,
     /// One track report at a time: the last delivered is the last read (the first, with ready, ahead of it).
     report_tracks_lock: Mutex<()>,
+    /// The engine said its tracks changed (`MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE`): reported by the render thread.
+    tracks_changed: AtomicBool,
     /// The loudness and equalizer asked for, and the level measured (by the audio effect, when it is in).
     effects: Arc<AudioEffects>,
     /// Silences skipped (fed by the audio effect).

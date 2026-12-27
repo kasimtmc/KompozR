@@ -15,7 +15,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   tests run the whole cycle (Mica, none, another material, none).
 - Media Foundation: an audio language chosen and a variant change at once (`select_track` of an `a:` track and of a
   `v:` track, or `clear_track_selection(VIDEO)`) always land and play on, in either order, as Media3 applies a track
-  selection made during a reload after it. A source is no longer opened again while an audio switch is in flight
+  selection made during a reload after it. The stall itself was a deadlock: the engine's notification of its tracks
+  changed (`MF_MEDIA_ENGINE_EVENT_TRACKSCHANGE`, sent as an audio switch applies, while the engine holds its own lock)
+  read the tracks under the tracks' report lock, which the render thread held right after the switch while it read
+  the engine's streams (waiting on the engine's lock): playback stopped there, the render thread and the engine's
+  shutdown with it. The notification now only tells the render thread, which reads and reports the tracks. A source
+  is no longer opened again while an audio switch is in flight
   (`ApplyStreamSelections` reconfigures the engine on its own threads; opening another source meanwhile left HLS stuck
   where it was taken back, and its release with it): the variant waits until the switch has landed. The language
   chosen is kept through the source opened again, found there by its language (or its place), and switched to once

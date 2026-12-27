@@ -745,8 +745,8 @@ impl Shared {
                     }
                 }
             }
-            // Reports outside the lock.
-            if tracks_changed {
+            // Reports outside the lock (the engine's own change told by its notification too).
+            if self.tracks_changed.swap(false, Ordering::AcqRel) | tracks_changed {
                 self.report_tracks();
             }
             if let Some(frame) = frame {

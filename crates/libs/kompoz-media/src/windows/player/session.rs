@@ -547,6 +547,7 @@ pub(super) fn open_session(
         audio_choice: Mutex::new(None),
         reported_audio: Mutex::new(Vec::new()),
         report_tracks_lock: Mutex::new(()),
+        tracks_changed: AtomicBool::new(false),
         effects: AudioEffects::new(),
         skipper: SilenceSkipper::new(),
         effect_in: AtomicBool::new(false),
