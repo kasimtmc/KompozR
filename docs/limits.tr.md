@@ -1474,6 +1474,44 @@ Android telefon).
   denendi (CI'ın yayın denetimi: `am broadcast`'ten sıralı bir yayın, öncelikleri, izinleri ve sonucun ekleri,
   uygulama duraklayınca alıcının gitmesi); henüz gerçek bir telefonda Konrul ile denenmedi.
 
+## JSON
+
+- Yalnızca kotlinx.serialization.json'ın öğe API'si: `Json.parseToJsonElement`, öğeler ve okuyucuları, kurucular,
+  `toString()`, `Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), …)` ve öğelerin
+  serileştiricileriyle `decodeFromString`. kotlinx'in türlü serileştirmesi yok: `@Serializable` sınıflar yok,
+  uygulamanın kendi türleri için `Json.encodeToString(değer)` / `Json.decodeFromString<T>(metin)` yok,
+  `JsonTransformingSerializer`, `JsonContentPolymorphicSerializer` yok (bir Rust uygulamasının öğeler için serde
+  köprüsü var, `json-serde` özelliği). `Json { … }` içinde `prettyPrint`, `prettyPrintIndent` ve
+  `allowSpecialFloatingPointValues` var; `isLenient`, `ignoreUnknownKeys`, `explicitNulls`, `coerceInputValues`,
+  `allowComments`, `allowTrailingComma` ve adlandırma stratejileri (türlü serileştirmeye ya da hoşgörülü okumaya
+  etki edenler) yok; `JsonUnquotedLiteral` ve akışların `decodeFromStream` / `encodeToStream`'i de yok.
+- Okuma her zaman katı RFC 8259'dur. Bir belge 512 düzey iç içe dizi ve nesne içerebilir; daha derini reddedilir (bir
+  `SerializationException`), kotlinx ise yığın bitene kadar sürer. Bir nesnede iki kez geçen bir anahtar ilk yerini
+  ve son değerini korur, kotlinx'in eşlemi gibi.
+- Çıplak bir `null` ile `put(anahtar, null)` Rust'ta belirsizdir: `JsonNull` yazın (`put(anahtar, JsonNull)`) ya da
+  türlü bir null (`null as String?`).
+- Bir hatanın iletisi kotlinx'in biçimindedir (`Unexpected JSON token at offset …: … at path: …`), satır ve sütun
+  eklenmiştir; sözcükleri her zaman kotlinx'inkiyle birebir aynı değildir.
+
+## Başka bir uygulamanın içerik sağlayıcısı (ContentResolver)
+
+- Yalnızca `ContentResolver.call` (URI ile ve yetkiyle): bir sağlayıcının `query`, `insert`, `update`, `delete`,
+  `openInputStream` / `openOutputStream`, `getType`, gözlemcileri (`registerContentObserver`) ve
+  `acquireContentProviderClient` yok (bir `content://` URI'sinin baytlarını resim ve varlık yükleyicileri Android'in
+  kendi yoluyla okur). Uygulamanın kendi içerik sağlayıcısını bildirmek de yok.
+- Çağrının `extras`'ında ve yanıtında geçen, yayınların taşıdığı gibi KompozR'ın `Bundle`'ıdır: bir tam sayı `Int` ya
+  da `Long`, bir kayan noktalı sayı `Double` olarak geçer; türleri karışık bir liste taşınmaz, bir yanıtta `Bundle`
+  dışındaki bir `Parcelable` (bir `Uri`, bir `PendingIntent`, bir dosya tanımlayıcısı) metni olarak gelir ve bir
+  `Binder` dışarıda kalır.
+- Çağrı, yapıldığı iş parçacığını sağlayıcı yanıtlayana kadar bekletir; KompozR onu uygulama için UI iş parçacığının
+  dışına taşımaz, süre sınırı da koymaz (Android'in binder çağrısı da koymaz). Sağlayıcının `SecurityException` ya da
+  `IllegalArgumentException` dışındaki bir istisnası sınıfının kısa adı ve iletisiyle gelir (bir Kotlin
+  `catch (e: Exception)` onu yakalar), kendi sınıfı olarak gelmez.
+- Masaüstlerinde ve web'de içerik sağlayıcı yoktur: çağrı `UnsupportedOperationException` fırlatır. Oralarda yerel bir
+  API bir Unix soketi ya da adlandırılmış bir borudur, Rust'ın standart kütüphanesiyle ulaşılır; KompozR'ın bunlar
+  için kendi satır protokolü istemcisi de, `java.net` soketleri için bir Kotlin sözdizimi de yoktur. Testin sahtesiyle
+  ve JNI'dan geçen baytların JVM birim testiyle denendi; henüz gerçek bir telefonda Konrul ile denenmedi.
+
 ## Akıcı ölçekleme
 
 - Canlı boyutlandırma yalnızca Linux'ta ölçüldü: iç içe bir KWin'de (Wayland ve Xwayland'i, 16 ms arayla 230

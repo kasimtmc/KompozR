@@ -5,6 +5,37 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### JSON as kotlinx.serialization.json's elements, and another app's content provider called: a local API's line protocol (stage 20)
+
+- New KompozR library kompoz-json (umbrella feature `json`, in `full`; `json-serde` adds serde's `Serialize` /
+  `Deserialize` of the elements): kotlinx.serialization.json's element API, written with
+  `import kotlinx.serialization.json.*`. `Json.parseToJsonElement` (strict RFC 8259; Rust `try_parse_to_json_element`
+  gives a `JsonDecodingException` with the byte offset, the path, the line and column and the text around them;
+  512 levels of nesting at most), `JsonElement`, `JsonObject` (its keys in order), `JsonArray`, `JsonPrimitive`,
+  `JsonNull`, the readers (`jsonObject`, `jsonArray`, `jsonPrimitive`, `content`, `contentOrNull`, `int`, `long`,
+  `double`, `float`, `boolean` and their `…OrNull`, `isString`), `buildJsonObject` / `buildJsonArray` with `put`,
+  `putJsonObject`, `putJsonArray`, `add`, `addAll`, `addJsonObject`, `addJsonArray`, `toString()` escaped as
+  kotlinx's, and `Json { prettyPrint = true; prettyPrintIndent = … }` with `encodeToString` /
+  `decodeFromString` of `JsonElement.serializer()` and the other elements' serializers. Numbers keep their text.
+  A fuzz target (`json`, group `json`) reads any bytes and writes back what it read.
+- kompoz-webview's JSON is kompoz-json's: its own `JsonValue`, parser and `quote` / `quoted` are gone (the
+  `@JavascriptInterface` bridge, the console messages and the overlay's messages read and write with kompoz-json).
+- kompoz-ui has Android's `ContentResolver.call` (`context.contentResolver.call(Uri.parse("content://…"), method,
+  arg, extras)`, and `call(authority, …)`): another app's content provider's method called with a string and a
+  `Bundle`, its `Bundle` the answer, blocking the calling thread (made from `withContext(Dispatchers.IO)`); throwing
+  as Android's (`IllegalArgumentException: Unknown authority …`, `SecurityException`, the provider's own; Rust
+  `try_call` gives a `ContentResolverError`). On Android through KompozContent's `callProvider` with the app's
+  context; desktops and the web throw `UnsupportedOperationException`; `FakeContentProviders`
+  (`set_content_resolver_backend`) answers in tests. kompoz-ui has Android's `android.net.Uri` too (`Uri.parse`,
+  its scheme, authority, path, segments, query parameters and fragment, `Uri.encode` / `Uri.decode`): navigation's
+  `NavUri` is it, and navigation's `Uri` (until now its encoding helpers alone) is this one. `SecurityException` is a
+  standard exception class of the Kotlin syntax.
+- How a `Bundle` crosses JNI is the core's now: kompoz-platform-sys's `bundle_wire` and the core Android module's
+  `KompozBundleWire` / `KompozBundles` (both halves tested against the same bytes), which kompoz-broadcast's records
+  and the provider call are built on (kompoz-broadcast's Gradle module tests with the core module on its classpath).
+- The guide's platform chapter has "JSON" and "Talking to another app's local API" (Konrul's line protocol on
+  Android's provider, a Unix socket and a named pipe), each example in Kotlin and Rust, run by the guide's tests.
+
 ### Tests made deterministic, runnable here, and covering more (stage 20)
 
 - A software sound (`kompoz-media-engine`'s `SoftwareSound::start`) takes the player's settings — volume, speed,

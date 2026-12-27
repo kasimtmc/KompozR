@@ -1,7 +1,8 @@
 //! The platform-services part: windows, a tray icon and a notification; a window's backdrop; the clipboard, its changes followed; a single
 //! instance's later launches; drag and drop; the file dialog; the authentication prompt; the secret store (a memory
 //! backend of the test's); haptics; a sound output (a recorder of the test's); QR codes and their scanner; the app's notifications and a long job; run-time permissions and storage volumes (the
-//! test's own); a music file's tags (a sample copied into the test's folder); the WebView;
+//! test's own); an ordered broadcast answered; JSON lines built and read; another app's content provider called (a
+//! fake of the test's); a music file's tags (a sample copied into the test's folder); the WebView;
 //! a video's window on Android. Each in Kotlin's syntax and in Rust, composed headless: the
 //! windows as the platform sees them (the host's window registry) and the tray (kompoz-tray's), the clipboard the test host's, a drag
 //! the mouse's and one from another app the host's, the file dialog, the page engine and the external surfaces the
@@ -45,6 +46,8 @@ mod kotlin {
     kompoz_file!("kr/platform/permissions.kr");
     kompoz_file!("kr/platform/storage_volumes.kr");
     kompoz_file!("kr/platform/broadcast.kr");
+    kompoz_file!("kr/platform/json.kr");
+    kompoz_file!("kr/platform/provider_call.kr");
     kompoz_file!("kr/platform/file_types.kr");
     kompoz_file!("kr/platform/text_viewer.kr");
     kompoz_file!("kr/platform/pdf_pages.kr");
@@ -90,6 +93,8 @@ mod glass_window;
 mod gpu_backend;
 #[path = "../rs/platform/haptics.rs"]
 mod haptics;
+#[path = "../rs/platform/json.rs"]
+mod json;
 #[path = "../rs/platform/media_engine.rs"]
 mod media_engine;
 #[path = "../rs/platform/media_probe.rs"]
@@ -102,6 +107,8 @@ mod notifications;
 mod pdf_pages;
 #[path = "../rs/platform/permissions.rs"]
 mod permissions;
+#[path = "../rs/platform/provider_call.rs"]
+mod provider_call;
 #[path = "../rs/platform/qr.rs"]
 mod qr;
 #[path = "../rs/platform/secrets.rs"]
@@ -1214,6 +1221,81 @@ fn media_probe_rust() {
     let _ = media_probe::is_hdr_online;
 }
 
+// ---- JSON: a local API's line built and its answer read ------------------------------------------------------------
+
+/// Konrul's request on one line, and its answer's devices read; the answer written for people.
+fn konrul_lines(
+    request_line: impl Fn(i32, &str, bool) -> String,
+    device_names: impl Fn(&str) -> Vec<String>,
+    pretty: impl Fn(&str) -> String,
+) {
+    assert_eq!(request_line(7, "devices", true), r#"{"id":7,"method":"devices","params":{"visibleOnly":true}}"#);
+    let answer = r#"{"id":7,"result":[{"name":"Kasım's phone","id":"a1"},{"id":"b2"}]}"#;
+    assert_eq!(device_names(answer), ["Kasım's phone", "?"]);
+    assert!(device_names(r#"{"id":7,"error":{"code":-32601}}"#).is_empty());
+    assert_eq!(
+        pretty(r#"{"a":[1,{}],"b":null}"#),
+        "{\n    \"a\": [\n        1,\n        {}\n    ],\n    \"b\": null\n}"
+    );
+}
+
+fn json_kotlin() {
+    konrul_lines(
+        |id, method, visible| kotlin::request_line(id, method.to_string(), visible),
+        |answer| kotlin::device_names(answer.to_string()),
+        |answer| kotlin::pretty(answer.to_string()),
+    );
+}
+fn json_rust() {
+    konrul_lines(json::request_line, json::device_names, json::pretty);
+}
+
+// ---- another app's content provider called ---------------------------------------------------------------------------
+
+/// Konrul's provider, a fake of the test's: its status asked off the UI thread and shown; with no Konrul (no
+/// provider of the authority), what the screen says then.
+fn konrul_status(kotlin: bool) {
+    use kompoz::ui::content_resolver::{FakeContentProviders, set_content_resolver_backend};
+    let fake = FakeContentProviders::new();
+    fake.add_provider("com.plyg.airlink.api", |method, arg, _| {
+        assert_eq!(method, "request");
+        assert!(arg.is_some_and(|a| a.contains(r#""method":"status""#)), "{arg:?}");
+        let answer = Bundle::new();
+        answer.put_string("response", Some(r#"{"id":1,"result":"ready"}"#.to_string()));
+        Ok(Some(answer))
+    });
+    let wait_for = |rule: &KompozTestRule, text: &str| {
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while rule.on_all_nodes_with_text(text).fetch_semantics_nodes().is_empty() {
+            assert!(std::time::Instant::now() < end, "no {text}");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            rule.wait_for_idle();
+        }
+    };
+    let status = move || {
+        KompozTestRule::new(kompozable_lambda!(move || {
+            if kotlin { kotlin::KonrulStatus() } else { provider_call::KonrulStatus() }
+        }))
+    };
+    set_content_resolver_backend(Some(fake.clone()));
+    let rule = status();
+    wait_for(&rule, "ready");
+    assert_eq!(fake.calls().len(), 1);
+    drop(rule);
+    set_content_resolver_backend(Some(FakeContentProviders::new()));
+    let rule = status();
+    wait_for(&rule, "Konrul isn't there");
+    drop(rule);
+    set_content_resolver_backend(None);
+}
+
+fn provider_call_kotlin() {
+    konrul_status(true);
+}
+fn provider_call_rust() {
+    konrul_status(false);
+}
+
 // ---- the authentication prompt --------------------------------------------------------------------------------------
 
 /// The platform's prompt: what comes of it, the test's (kompoz-authentication's backend).
@@ -1515,6 +1597,10 @@ guide_examples::checks!(
     storage_volumes_rust,
     broadcast_kotlin,
     broadcast_rust,
+    json_kotlin,
+    json_rust,
+    provider_call_kotlin,
+    provider_call_rust,
     file_types_kotlin,
     file_types_rust,
     text_viewer_kotlin,

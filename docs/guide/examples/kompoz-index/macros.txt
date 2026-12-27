@@ -42,6 +42,7 @@ guide-examples/resources kompozable Inbox rr docs/guide/examples/rs/resources/gr
 guide-examples/text_input kompozable KeyPad - docs/guide/examples/rs/text_input/keys.rs
 guide-examples/layout kompozable KioskScrolling r docs/guide/examples/rs/layout/mouse_scroll.rs
 guide-examples/layout lambdas KioskScrolling 1/0:content:F0 docs/guide/examples/rs/layout/mouse_scroll.rs
+guide-examples/platform kompozable KonrulStatus - docs/guide/examples/rs/platform/provider_call.rs
 guide-examples/testing kompozable Likes - docs/guide/examples/rs/testing/likes.rs
 guide-examples/platform kompozable LockedNote r docs/guide/examples/rs/platform/authentication.rs
 guide-examples/platform kompozable LogViewer r docs/guide/examples/rs/platform/text_viewer.rs

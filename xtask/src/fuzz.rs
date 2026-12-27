@@ -68,6 +68,8 @@ const CONTAINERS: &[Seeds] = &[Seeds {
 pub(crate) const TARGETS: &[Target] = &[
     Target { name: "kotlin_parse", group: "kotlin", seeds: KOTLIN },
     Target { name: "kotlin_translate", group: "kotlin", seeds: KOTLIN },
+    // (stage 20; fuzz/seeds/json: documents of every kind of value, escapes, numbers' edges)
+    Target { name: "json", group: "json", seeds: &[] },
     // (fuzz/seeds/dbus_message: a few messages as the bus sends them)
     Target { name: "dbus_message", group: "linux", seeds: &[] },
     Target { name: "wayland_events", group: "linux", seeds: &[] },

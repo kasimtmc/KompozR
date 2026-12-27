@@ -2124,6 +2124,175 @@ pub fn FlingAnswer(selected: Vec<String>) {
 
 `onReceive` UI iş parçacığında çalışır (Android'in ana iş parçacığı, alıcının kaydedildiği yer); bu yüzden uygulamanın durumunu o anki hâliyle okur ve yanıtı, döner dönmez yayının sonucu olur: hiçbir iş parçacığı beklenmez. `rememberUpdatedState`, ekran açıkken bir kez kaydedilen alıcıya en son değeri verir. Android'de her alıcı, uygulamanın bağlamıyla kaydedilen bir `BroadcastReceiver`'dır (Android 13'ten önce dışa açık olmayan bir alıcıya, `ContextCompat`'ın yaptığı gibi androidx'in `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` izni verilir); gönderenin sahip olduğu izni uygulama kendi manifestinde bildirir (`<uses-permission>`), imza izninde uygulama iznin sahibiyle aynı imzayı taşımalıdır. Bir sonucun ekleri Android'in kendi türlerinden bir `Bundle` olarak geçer. Masaüstlerinde ve web'de yayın yoktur: kayıt bir şey yapmaz, hiçbir alıcı çağrılmaz. Testler bir `FakeBroadcasts` kurar (`set_broadcast_receivers_backend`) ve uygulamaya yayınları kendileri gönderir. Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
+## JSON
+
+`kompoz-json` kütüphanesi (`json` özelliği) kotlinx.serialization.json'ın öğe API'sidir; JSON'ı öğeler olarak okuyan ve yazan Kotlin kodu `import kotlinx.serialization.json.*` ile olduğu gibi taşınır: `Json.parseToJsonElement(metin)` bir belgeyi (katı RFC 8259: yorum yok, sondaki virgül yok, tırnaksız anahtar ya da değer yok, belgeden sonra bir şey yok) bir `JsonElement`'e okur — bir `JsonObject` (anahtarları kendi sıralarıyla; `nesne["anahtar"]`, `keys`, `entries`, `containsKey` … ile okunur), bir `JsonArray` (bir liste: `dizi[0]`, `map { … }` …), bir `JsonPrimitive` ya da `JsonNull`. Her değer olması gereken tür olarak okunur: `element.jsonObject`, `.jsonArray`, `.jsonPrimitive` (değilse bir `IllegalArgumentException`), `primitive.content`, `contentOrNull`, `int`, `long`, `double`, `boolean` ve bunların `…OrNull`'ları, `isString`. `buildJsonObject { put(anahtar, değer); putJsonObject(anahtar) { … }; putJsonArray(anahtar) { … } }` ve `buildJsonArray { add(değer) … }` bir öğe kurar; `toString()` onu kotlinx'in kaçışlarıyla tek satıra yazar. `Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), element)` onu insanlar için yazar (`prettyPrintIndent` de var).
+
+<!-- example: kr/platform/json.kr -->
+```kotlin
+package guide.platform
+
+import kotlinx.serialization.json.*
+
+// One request of a local API that speaks a JSON object per line (Konrul's): built, written on one line; its answer
+// read as elements — what is there, looked up by key, each value as the type it should be.
+fun requestLine(id: Int, method: String, visibleOnly: Boolean): String {
+    val request = buildJsonObject {
+        put("id", id)
+        put("method", method)
+        putJsonObject("params") {
+            put("visibleOnly", visibleOnly)
+        }
+    }
+    return request.toString()
+}
+
+fun deviceNames(answerLine: String): List<String> {
+    val answer = Json.parseToJsonElement(answerLine).jsonObject
+    val devices = answer["result"]?.jsonArray ?: return emptyList()
+    return devices.map { it.jsonObject["name"]?.jsonPrimitive?.content ?: "?" }
+}
+
+// The same element written for people to read.
+fun pretty(answerLine: String): String {
+    val answer = Json.parseToJsonElement(answerLine)
+    return Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), answer)
+}
+```
+
+<!-- example: rs/platform/json.rs -->
+```rust
+use kompoz::prelude::*;
+
+// One request of a local API that speaks a JSON object per line (Konrul's): built, written on one line; its answer
+// read as elements — what is there, looked up by key, each value as the type it should be.
+pub fn request_line(id: i32, method: &str, visible_only: bool) -> String {
+    let request = build_json_object(|o| {
+        o.put("id", id);
+        o.put("method", method);
+        o.put_json_object("params", |p| {
+            p.put("visibleOnly", visible_only);
+        });
+    });
+    request.to_string()
+}
+
+pub fn device_names(answer_line: &str) -> Vec<String> {
+    let answer = Json.parse_to_json_element(answer_line).json_object();
+    let Some(devices) = answer.get("result").map(|r| r.json_array()) else { return Vec::new() };
+    devices
+        .iter()
+        .map(|d| d.json_object().get("name").map(|n| n.json_primitive().content()).unwrap_or_else(|| "?".into()))
+        .collect()
+}
+
+// The same element written for people to read.
+pub fn pretty(answer_line: &str) -> String {
+    let answer = Json.parse_to_json_element(answer_line);
+    Json::new(|j| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &answer)
+}
+```
+
+Bir sayı metnini korur (`12345678901234567890`, `1e2`): sayı olarak okunana kadar hiçbir şey kaybolmaz ve okunduğu gibi geri yazılır. JSON olmayan bir belge kotlinx'in `SerializationException`'ını fırlatır (Rust'ta `try_parse_to_json_element` bir `JsonDecodingException` verir): iletisi neyin yanlış olduğunu ve nerede olduğunu söyler — bayt konumu, yol (`$.result[2].name`), satır ve sütun — çevresindeki metinle birlikte. Diziler ve nesneler 512 düzey iç içe olabilir; daha derin bir belge okunmaz, reddedilir. `json-serde` özelliğiyle öğeler serde'nin `Serialize` ve `Deserialize`'ıdır; kendi türleri olan bir Rust uygulaması için. kotlinx'in türlü serileştirmesi (`@Serializable` sınıflar, `Json.decodeFromString<T>(metin)`) ve hoşgörülü kipi KompozR'da yoktur: bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
+## Başka bir uygulamanın yerel API'siyle konuşmak
+
+Başkalarına yerel bir API sunan bir uygulama genellikle platformun bir kanalı üzerinden satır başına bir JSON nesnesi konuşur: Linux'ta ve macOS'te bir Unix soketi, Windows'ta adlandırılmış bir boru, Android'de bir içerik sağlayıcı. Örneğin Konrul'unki: bir istek `{"id":1,"method":"status"}` tek satır olarak yazılır, yanıtı `{"id":1,"result":"ready"}` tek satır olarak okunur.
+
+Android'de bir sağlayıcının yöntemi, Android'deki gibi `context.contentResolver.call(Uri.parse("content://<yetki>"), yöntem, arg, extras)` ile çağrılır: istek satırı `arg`'a girer, yanıt `Bundle` içinde döner (Konrul'unki `"response"` içinde). `ContentResolver` ve `Uri` (`android.net.Uri`: `Uri.parse`, `getAuthority()`, `getPathSegments()`, `getQueryParameter(anahtar)`, `Uri.encode` …) KompozR'ın kendisinindir; `Bundle` yaşam döngüsü kütüphanesininkidir (`getString`, `bundleOf` …). Çağrı sağlayıcı yanıtlayana kadar bekler, bu da saniyeler sürebilir; bu yüzden UI iş parçacığının dışında yapılır (`withContext(Dispatchers.IO)`); UI iş parçacığında yapılırsa Android'deki gibi çalışır ve dönene kadar kareyi tutar. Android'inki gibi fırlatır: kurulu hiçbir uygulamada o yetki yoksa bir `IllegalArgumentException`, sağlayıcı bu uygulamanın çağırmasına izin vermiyorsa bir `SecurityException`, yoksa sağlayıcının kendi istisnası (Rust'ta `try_call` her birini bir `ContentResolverError` olarak verir).
+
+<!-- example: kr/platform/provider_call.kr -->
+```kotlin
+package guide.platform
+
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// Another app's local API on Android (Konrul's): one JSON request in a content provider call's arg, its JSON answer
+// in the bundle's "response" — called off the UI thread, as a provider may take seconds to answer. Null when the app
+// isn't installed (IllegalArgumentException) or doesn't let this one call (SecurityException).
+suspend fun konrulRequest(context: Context, method: String): JsonObject? {
+    val line = buildJsonObject {
+        put("id", 1)
+        put("method", method)
+    }.toString()
+    val resolver = context.contentResolver
+    val response = withContext(Dispatchers.IO) {
+        try {
+            resolver.call(Uri.parse("content://com.plyg.airlink.api"), "request", line, null)?.getString("response")
+        } catch (e: IllegalArgumentException) {
+            null
+        } catch (e: SecurityException) {
+            null
+        }
+    } ?: return null
+    return Json.parseToJsonElement(response).jsonObject
+}
+
+@Kompozable
+fun KonrulStatus() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf("Asking Konrul…") }
+    LaunchedEffect(context) {
+        val answer = konrulRequest(context, "status")
+        status = answer?.get("result")?.jsonPrimitive?.content ?: "Konrul isn't there"
+    }
+    Text(status)
+}
+```
+
+<!-- example: rs/platform/provider_call.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::configuration::Context;
+
+// Another app's local API on Android (Konrul's): one JSON request in a content provider call's arg, its JSON answer
+// in the bundle's "response" — called off the UI thread, as a provider may take seconds to answer. None when the app
+// isn't installed or doesn't let this one call (the call's error).
+pub async fn konrul_request(context: &Context, method: &str) -> Option<JsonObject> {
+    let line = build_json_object(|o| {
+        o.put("id", 1);
+        o.put("method", method);
+    })
+    .to_string();
+    let resolver = context.content_resolver();
+    let response = with_context_background(Dispatchers::IO, move || async move {
+        let uri = Uri::parse("content://com.plyg.airlink.api");
+        let answer = resolver.try_call(&uri, "request", Some(&line), None).ok().flatten();
+        answer.and_then(|a| a.get_string("response"))
+    })
+    .await?;
+    Json.try_parse_to_json_element(&response).ok().map(|e| e.json_object())
+}
+
+#[kompozable]
+pub fn KonrulStatus() {
+    let context = LocalContext.current();
+    let status = remember(|| mutable_state_of("Asking Konrul…".to_string()));
+    let s = status.clone();
+    LaunchedEffect(context.clone(), async move {
+        let answer = konrul_request(&context, "status").await;
+        s.set(
+            answer
+                .and_then(|a| a.get("result"))
+                .map(|r| r.json_primitive().content())
+                .unwrap_or_else(|| "Konrul isn't there".into()),
+        );
+    });
+    Text(status.get());
+}
+```
+
+Android 11'den beri bir uygulama yalnızca adını verdiği uygulamaları görür: başkasının sağlayıcısını çağıran uygulama onu manifestinin `<queries>` kısmında adlandırır (`<provider android:authorities="com.plyg.airlink.api" />`) ve sağlayıcının istediği izne sahip olur (`<uses-permission>`). Masaüstlerinde ve web'de içerik sağlayıcı yoktur: çağrı `UnsupportedOperationException` fırlatır. Testler bir `FakeContentProviders` kurar (`set_content_resolver_backend`); sağlayıcıları testin dediği gibi yanıtlar.
+
+Linux'ta ve macOS'te aynı satırlar bir Unix soketinden, Windows'ta adlandırılmış bir borudan, Rust'ın standart kütüphanesiyle geçer: `std::os::unix::net::UnixStream::connect(yol)` ve `std::fs::OpenOptions::new().read(true).write(true).open(r"\\.\pipe\<ad>")`; her satır `write_all` ile yazılır, bir `std::io::BufReader`'ın `read_line`'ıyla geri okunur, sonra `Json.parseToJsonElement` ile çözümlenir. KompozR'ın bunlar için kendi satır protokolü yardımcısı yoktur: Kotlin sözdiziminden uygulamanın bir Rust işleviyle ulaşılır.
+
 ## Dosyaların türleri ve simgeleri
 
 `mime` kütüphanesi (kompoz-mime crate'i) Android'in `MimeTypeMap`'i ve `URLConnection`'ın tahminleridir, her platformda aynı tablo: `MimeTypeMap.getSingleton().getMimeTypeFromExtension("pdf")` `"application/pdf"`'tir; `getExtensionFromMimeType`, `hasMimeType`, `hasExtension` ve `MimeTypeMap.getFileExtensionFromUrl(url)` Android'dekiler gibidir. `guessContentTypeFromName(name)` bir adı okur (uzantısını, `.tar.gz` gibi olanları ve `Makefile`, `Dockerfile`, `.bashrc` gibi adları); `guessContentTypeFromBytes(bytes)` bir dosyanın ilk baytlarını okur — resimler, ses ve video kapsayıcıları, PDF, ZIP ve ondan yapılan biçimler (APK, JAR, OpenDocument ve Office dosyaları, EPUB), arşivler, çalıştırılabilir dosyalar, yazı tipleri, SQLite ve metin (bir betiğin `#!`'i, HTML, SVG, XML) —; `guessContentTypeFromFile(path)` ikisini de yapar, bir klasörün türü `MIME_TYPE_DIR`'dir (`inode/directory`; Android'in kendi `vnd.android.document/directory`'si `ANDROID_MIME_TYPE_DIR`). FileKit'in `PlatformFile.mimeType()`'ı da aynı tabloyu okur.

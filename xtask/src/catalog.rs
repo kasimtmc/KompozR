@@ -79,6 +79,7 @@ const CHAPTERS: &[(&str, &str, &str, &str)] = &[
         "Answering a broadcast while on screen",
         "Ekrandayken bir yayını yanıtlamak",
     ),
+    ("json", "10-platform-services.md", "JSON", "JSON"),
     ("mime", "10-platform-services.md", "Files' types and icons", "Dosyaların türleri ve simgeleri"),
     ("file-icons", "10-platform-services.md", "Files' types and icons", "Dosyaların türleri ve simgeleri"),
     ("textviewer", "10-platform-services.md", "Viewing huge text files", "Büyük metin dosyalarını görüntüleme"),
