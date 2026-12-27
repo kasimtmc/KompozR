@@ -241,6 +241,17 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 - CI: `kompoz-media-engine`'s library is linted without its features too (its tests turn them all on);
   `kompoz-single-instance`'s headless handover runs in the gpu job (lavapipe), and `cargo xtask affected` knows it.
 - serde 1.0.229 (yanked) → 1.0.230 in Cargo.lock.
+- Stage 20's first combined CI run's failures: `kompoz-lsp`'s process tests, all of them Unix commands, are one
+  `cfg(all(test, unix))` module (Windows' lint saw an unused import); `kompoz-pdf`'s unit tests name the sample file
+  writer only in the test that runs where a system engine can be (Android's lint saw an unused import); the JPEG
+  decoder's `cfg(miri)` narrow calls its NEON intrinsics inside its `unsafe` block (Miri's 64-bit Arm run, 2024
+  edition's `unsafe_op_in_unsafe_fn`); `styles_follow_a_zones_daylight_time` makes its format in a default zone it
+  sets (Java's `TimeZone.setDefault`), so the system's zoneinfo isn't read and it runs under Miri's isolation (the
+  tests that set the default zone take one lock). `cargo xtask semver` reads cargo-semver-checks 0.52's other line
+  forms: a trait impl a type lost (`type T is no longer Sync`, `type T no longer derives Copy`) is the type's
+  `impl Sync` member as the api check names it, a variant written `Enum:Variant` and a method whose parameters
+  changed (`T::m now takes 1 instead of 3 parameters`) their own paths, so `api-breaks.txt`'s lines acknowledge them
+  (they were read as `kompoz_ui::Copy`, `kompoz_platform::Event:ContextMenuClosed`, `kompoz_ui::parameters::instead`).
 
 ### The platform's own context menus: Windows' popup menu, macOS's NSMenu, Android's floating toolbar (stage 20)
 

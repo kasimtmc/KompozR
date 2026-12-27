@@ -285,6 +285,9 @@ pub struct TimeZone {
 }
 
 static DEFAULT_ZONE: RwLock<Option<TimeZone>> = RwLock::new(None);
+/// Held by the crate's tests that set the default zone.
+#[cfg(test)]
+pub(crate) static DEFAULT_ZONE_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
 /// The system's zone, read once (until a `set_default(None)` reads it again, the platform says another, or what it
 /// was read from changed), with what it was read from as it was then and when that was last looked at. Kept apart
 /// from the set one, so a first read racing a `set_default` on another thread can't overwrite it.
@@ -1835,6 +1838,7 @@ mod tests {
     #[test]
     #[cfg_attr(miri, ignore = "reads the system's zoneinfo, which Miri's isolation forbids")]
     fn dates_print_as_javas() {
+        let _zone = DEFAULT_ZONE_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let date = Date::of_millis(millis(2023, 4, 15, 10, 15) + 30_000);
         TimeZone::set_default(Some(TimeZone::get_time_zone("GMT+03:00")));
         assert_eq!(date.to_string(), "Sat Apr 15 13:15:30 GMT+03:00 2023");

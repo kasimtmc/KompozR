@@ -916,8 +916,16 @@ mod tests {
         use crate::kt::zoneinfo::{ZoneRules, fixture};
         let rules = ZoneRules::from_tzif(&fixture::new_york()).unwrap();
         let ny = TimeZone::of_rules("America/New_York", std::sync::Arc::new(rules));
-        let format = DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::LONG, JavaLocale::US);
-        format.set_time_zone(ny);
+        // (made in the zone set as the default, as Java's formats are: the system's isn't read, which Miri's
+        // isolation forbids)
+        let format = {
+            let _zone = crate::kt::java_util::DEFAULT_ZONE_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+            TimeZone::set_default(Some(ny));
+            let format = DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::LONG, JavaLocale::US);
+            TimeZone::set_default(None);
+            format
+        };
+        assert_eq!(format.time_zone().id(), "America/New_York");
         // 2006 (the table): April 2's 02:00 EST is 03:00 EDT.
         assert_eq!(format.format(at(2006, 4, 2, 6, 59, 0)), "4/2/06, 1:59:00\u{202f}AM EST");
         assert_eq!(format.format(at(2006, 4, 2, 7, 0, 0)), "4/2/06, 3:00:00\u{202f}AM EDT");

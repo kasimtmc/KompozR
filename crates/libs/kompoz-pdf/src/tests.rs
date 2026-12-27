@@ -2,7 +2,7 @@ use super::*;
 
 #[path = "../tests/support/sample_pdf.rs"]
 mod sample_pdf;
-use sample_pdf::{pixel, sample_pdf_file};
+use sample_pdf::pixel;
 
 /// A fake engine: documents of two pages, 100 x 50 and 50 x 100 points, a page rendered as its index's gray.
 struct Fake;
@@ -100,7 +100,7 @@ fn file_uris_for_poppler() {
 fn the_systems_engine_renders_a_document() {
     let _one = lock(&ENGINE);
     set_pdf_backend(None);
-    let path = sample_pdf_file("unit");
+    let path = sample_pdf::sample_pdf_file("unit");
     let renderer = match PdfRenderer::open(&path) {
         Err(PdfError::Unsupported(why)) => {
             eprintln!("no PDF engine here: {why}");
