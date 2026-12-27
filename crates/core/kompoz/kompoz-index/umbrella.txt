@@ -4198,6 +4198,7 @@ catalog	RailwayAlert	kompoz_material_icons_extended
 catalog	RamenDining	kompoz_material_icons_extended
 catalog	RampLeft	kompoz_material_icons_extended
 catalog	RampRight	kompoz_material_icons_extended
+catalog	RandomAccess	kompoz_media_engine
 catalog	RangeSlider	kompoz_material3
 catalog	RangeSliderState	kompoz_material3
 catalog	RateReview	kompoz_material_icons_extended
@@ -8319,6 +8320,7 @@ catalog	finishComposingText	kompoz_ui
 catalog	finishFragment	kompoz_media_smoothstreaming
 catalog	finishSegment	kompoz_media_engine
 catalog	finishVersion	kompoz_graphics
+catalog	finishWithIndex	kompoz_media_engine
 catalog	finishedTimeNanos	kompoz_animation
 catalog	first	kompoz_coroutines
 catalog	first	kompoz_splitpane
@@ -8984,6 +8986,7 @@ catalog	hasExpandedState	kompoz_material3
 catalog	hasExtension	kompoz_mime
 catalog	hasExternalSurfaceFactory	kompoz_foundation
 catalog	hasExtra	kompoz_broadcast
+catalog	hasFile	kompoz_media_engine
 catalog	hasFixedHeight	kompoz_graphics
 catalog	hasFixedWidth	kompoz_graphics
 catalog	hasFocus	kompoz_foundation
@@ -10451,6 +10454,7 @@ catalog	metadataKeyName	kompoz_navigation3
 catalog	metadataOf	kompoz_navigation3
 catalog	methodName	kompoz_webview
 catalog	metrics	kompoz_text
+catalog	mfra	kompoz_media_engine
 catalog	micros	kompoz_media_engine
 catalog	migrate	kompoz_datastore
 catalog	mime	kompoz_media_codec

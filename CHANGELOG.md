@@ -63,6 +63,32 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   variant, then the release hung to the deadline) is its test, with `hls_audio_choice_outlasts_a_variant_change` and
   `dash_audio_choice_outlasts_a_variant_change` (both orders, the language checked, the release timed).
 
+### The fourth combined CI run's Linux failure: a fragmented MP4's fragment read from the wrong place (stage 20)
+
+- CI's `a_clip_is_streamed_as_fragmented_mp4_piece_by_piece_while_it_is_exported` read 75 of the 90 pictures back
+  (reproduced here, about one run in 13, with x264enc, avenc_aac and the pictures converted on the CPU, as on CI).
+  The cause is GStreamer's `qtdemux` (1.28.2 on CI, 1.28.9 here): reading a fragmented MP4 from a file, it looks for
+  the next `moof` ahead of time, and a flushing seek landing while it looks leaves it pointing at the `mdat` before;
+  the next fragment, found from there, takes that stale place as its default-base-is-moof base, so its samples are
+  read from the previous fragment's bytes (the decoder refuses them: 15 pictures, or half a second of sound, lost).
+  The read-back's seek to 0 right after opening landed there now and then.
+- KompozR's fragmented MP4 muxer (`FragmentedMp4Muxer`, Android's and Linux's) ends a file with its index, an `mfra`
+  (a `tfra` per track: each fragment's `moof` offset and first sample's time; its `mfro`), as FFmpeg's and
+  GStreamer's muxers end a fragmented file. A reader of the file seeks by it; `qtdemux` takes a seek's fragment from
+  it rather than from its look-ahead. The stream doesn't get it (`FragmentOutput::finish_with_index`: the file alone).
+- Pictures reordered by B-frames are each shown after they are decoded: the composition offsets are raised by the
+  first fragment's deepest reordering and the video track's edit list starts there (the first picture still shown at
+  0), as FFmpeg's and GStreamer's muxers write them, where Media3's negative offsets left each reader its own shift
+  (`qtdemux` moves the video by each run's most negative offset). The initialization segment is written just before
+  the first fragment, when that delay is known.
+- Linux's decoders (`LinuxExport::open_video` / `open_audio`) don't seek to where they already are: a seek to the
+  first sample or before, while nothing was pulled since opening, starts from the prerolled sample without a flush
+  (the transformer seeks every decoder to its clip's start as it opens it).
+- Tests: the muxer's offsets and edit list with B-frames (a later fragment reordering deeper), its index in a file
+  and not in the stream; the Linux export's fragments shown after they are decoded, the file's `mfra`, and its
+  read-back sought back to 0 after a few pictures. Locally 800 runs of the CI test with CI's encoders, and 1000
+  read-backs of the old file (17 short) against the new one (none short).
+
 ### A file name's '#' and '?' kept: only a URL has a query and a fragment (stage 20)
 
 - `kompoz_mime::guess_content_type_from_name` (and `FileType::of_file_name` / `FileType::of`, which use it) drops a

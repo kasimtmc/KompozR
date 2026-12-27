@@ -468,11 +468,16 @@ mod linux {
             got.iter().map(|g| g.1).collect::<Vec<_>>()
         );
 
-        // The file the same bytes; its tracks H.264 and AAC, the movie extended by fragments; each fragment's video
-        // starting at a key frame, its sound with it.
+        // The file the same bytes, then its index (`mfra`: each track's fragments, what a reader of the file seeks
+        // by); its tracks H.264 and AAC, the movie extended by fragments; each fragment's video starting at a key
+        // frame, its sound with it.
         let file = std::fs::read(&out).unwrap();
         let joined: Vec<u8> = got.iter().flat_map(|(p, _)| p.clone()).collect();
-        assert!(file == joined, "the file isn't what the stream got");
+        assert!(file.starts_with(&joined), "the file doesn't start with what the stream got");
+        let index = mp4::boxes(&file[joined.len()..]);
+        assert_eq!(index.iter().map(|b| b.kind).collect::<Vec<_>>(), [*b"mfra"]);
+        let tfras = mp4::boxes(index[0].body).into_iter().filter(|b| &b.kind == b"tfra").count();
+        assert_eq!(tfras, 2);
         assert_eq!(result.file_size_bytes, file.len() as i64);
         let moov = children(&file, &[b"moov"]);
         assert!(moov.iter().any(|b| &b.kind == b"mvex"));
@@ -482,6 +487,24 @@ mod linux {
         assert_eq!(fragments.len(), got.len() - 1);
         for moof in &fragments {
             assert_eq!(mp4::boxes(moof).iter().filter(|b| &b.kind == b"traf").count(), 2);
+        }
+        // (every picture shown at or after its decoding time — composition offsets of 0 or more, the video's edit
+        // list starting where its first picture is shown —, as every reader takes it: a negative offset leaves each
+        // its own shift, GStreamer's out of step with the sound)
+        let video_trak = &moov.iter().find(|b| &b.kind == b"trak").unwrap().body;
+        let edit_start = mp4::find(video_trak, b"edts")
+            .and_then(|e| mp4::find(e.body, b"elst"))
+            .map(|elst| u64::from_be_bytes(elst.body[16..24].try_into().unwrap()))
+            .unwrap_or(0);
+        for (n, moof) in fragments.iter().enumerate() {
+            let traf = mp4::boxes(moof).into_iter().find(|b| &b.kind == b"traf").unwrap();
+            let trun = mp4::find(traf.body, b"trun").unwrap().body;
+            let be = |at: usize| u32::from_be_bytes(trun[at..at + 4].try_into().unwrap());
+            let offsets: Vec<i32> = (0..be(4) as usize).map(|i| be(24 + i * 16) as i32).collect();
+            assert!(offsets.iter().all(|o| *o >= 0), "fragment {n}: {offsets:?}");
+            if n == 0 {
+                assert_eq!(offsets[0] as u64, edit_start, "the first picture shown where the edit list starts");
+            }
         }
 
         // Read back by GStreamer (qtdemux): H.264, about 3 s, its 90 pictures, the sound.
@@ -493,6 +516,19 @@ mod linux {
         let (frames, last) = frames_of(&LinuxExport, &path);
         assert!((frames as i64 - 90).abs() <= 2, "{frames} frames");
         assert!((last - 2_966_667).abs() <= 70_000, "the last frame at {last} µs");
+        // (sought back to the start after a few pictures: from the first again, all of them)
+        let mut video = LinuxExport.open_video(&path, false).unwrap().expect("a video track");
+        for _ in 0..5 {
+            video.next_frame().unwrap().expect("a picture");
+        }
+        video.seek(0).unwrap();
+        let mut times = Vec::new();
+        while let Some((t, _)) = video.next_frame().unwrap() {
+            times.push(t);
+        }
+        assert_eq!(times.first(), Some(&0));
+        assert!((times.len() as i64 - 90).abs() <= 2, "{} frames after seeking back", times.len());
+        drop(video);
         let mut audio = LinuxExport.open_audio(&path).unwrap().expect("a sound track");
         audio.seek(0).unwrap();
         let mut samples = 0usize;
