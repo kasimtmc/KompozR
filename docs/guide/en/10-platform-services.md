@@ -2274,6 +2274,37 @@ pub fn pretty(answer_line: &str) -> String {
 
 A number keeps its text (`12345678901234567890`, `1e2`): nothing is lost until it is read as a number, and it is written back as it was read. A document that isn't JSON throws kotlinx's `SerializationException` (in Rust `try_parse_to_json_element` gives a `JsonDecodingException`): its message says what was wrong and where — the byte offset, the path (`$.result[2].name`), the line and column — with the text around it. Arrays and objects may nest 512 deep; a deeper document is refused rather than read. With the `json-serde` feature the elements are serde's `Serialize` and `Deserialize`, for a Rust app that has its own types. kotlinx's typed serialization (`@Serializable` classes, `Json.decodeFromString<T>(text)`) and its lenient mode aren't KompozR's: see [what KompozR doesn't do](../../limits.md).
 
+### Rust's own forms, and moving from serde_json's `Value`
+
+Kotlin builds elements with builders and reads them with safe calls because its syntax has nothing else; Rust has a literal, indexing and borrowing, and kompoz-json has their forms beside kotlinx's, so a Rust app that holds its JSON as serde_json's `Value` moves to elements without its code changing shape:
+
+- `json_of!` writes an element as JSON: `json_of!({ "id": id, "method": "devices.list", "params": { "online": true, "name": name }, "fields": ["name", "address"] })` is what `buildJsonObject { put("id", id); … putJsonObject("params") { … }; putJsonArray("fields") { … } }` builds (its members in the order written). A value is `null`, a nested object or array, or any Rust expression whose value becomes an element — a string (`&str`, `String`, `Cow<str>`), any integer or float, a `bool`, an `Option` (none is `null`), a `Vec`, a slice or an array, a `HashMap` or `BTreeMap` with text keys, a `JsonElement`, `JsonObject` or `JsonArray`, or a reference to any of these. A key is a string or any expression of text (`name: 1`, `format!("k{i}"): 2`); a trailing comma is allowed. It is named `json_of!` (Kotlin's `listOf`, `mapOf`), not `json!`, so an app that has both while it moves never mistakes one for the other, and `kompoz::json` stays the library's module.
+- Changing: kotlinx's `JsonObject` is a read-only map, shared and never changed in place, and Kotlin changes one by copying it — `JsonObject(obj.toMutableMap().apply { put("k", v) })` — so Rust's is `obj.to_mutable_map()`: a `MutableJsonObject` (`put`, `put_all`, `remove`, `get`, `get_mut`, `m["k"] = v`, which puts a missing member), made an object again with `into_json_object()` (no copy). `into_mutable_map()` takes an object nothing else shares (one just read) without copying it. A changed copy at once is Kotlin's `obj + ("k" to v)` and `obj - "k"`: `obj.plus("k", v)`, `obj.minus("k")`; an array's are `array.to_mutable_list()` (a `Vec`) and back with `JsonArray::from(list)`, and `array.plus(e)`.
+- Reading without a panic: `element["result"]["devices"][0]` is `JsonNull` where there is nothing — a missing member, an index out of range, a step into a string, a number or null — as serde_json's indexing is, and the element has the readers that give none where the value isn't there or isn't the type asked for: kotlinx's `jsonPrimitive.…OrNull` on the element itself (`content_or_null`, `int_or_null`, `long_or_null`, `double_or_null`, `float_or_null`, `boolean_or_null`: a primitive's content read as kotlinx reads it, the string `"12"` an `Int` too) and the JSON type's (`as_str`, `as_i64`, `as_u64`, `as_f64`, `as_bool`: a string only from a string, a number only from a number, as serde_json's). `e["a"]["b"].int_or_null()` is Kotlin's `e.jsonObject["a"]?.jsonObject?.get("b")?.jsonPrimitive?.intOrNull`.
+
+Each of serde_json's calls, and its kompoz-json form:
+
+| serde_json | kompoz-json |
+|---|---|
+| `Value`, `Value::Null` | `JsonElement`, `JsonNull` |
+| `Value::Object(map)`, `Value::Array(vec)` | `JsonElement::Object(object)`, `JsonElement::Array(array)` |
+| `Value::String`, `Value::Number`, `Value::Bool` | `JsonElement::Primitive(p)`: `e.is_string()`, `e.is_number()`, `e.is_boolean()` |
+| `json!({ "a": x, "b": [1, null] })` | `json_of!({ "a": x, "b": [1, null] })` |
+| `serde_json::from_str::<Value>(text)` | `Json.try_parse_to_json_element(text)` (a `JsonDecodingException` that says where); `.unwrap_or_default()` is `JsonNull` as serde_json's is `Value::Null` |
+| `value.to_string()`, `serde_json::to_string(&value)` | `element.to_string()` |
+| `serde_json::to_string_pretty(&value)` | `Json::new(\|j\| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &element)` (four spaces a level, as kotlinx) |
+| `v["a"]["b"]`, `v[0]`, `v.get("a")` | the same: `e["a"]["b"]`, `e[0]` (`JsonNull` where there is nothing), `e.get("a")` (`Option<&JsonElement>`) |
+| `v.as_str()`, `as_i64()`, `as_u64()`, `as_f64()`, `as_bool()` | the same names; an integer written with an exponent (`1e3`) is one, as kotlinx reads it |
+| `v.is_null()`, `is_object()`, `is_array()`, `is_string()`, `is_number()`, `is_boolean()` | the same names |
+| `v.as_object()`, `v.as_array()` | the same names: `Option<&JsonObject>` (`get`, `iter`, `keys`, `len`), `Option<&JsonArray>` (a slice: `iter`, `len`, `first`) |
+| `v.as_object_mut()`, `let Value::Object(mut m) = v` | `let JsonElement::Object(o) = e else { … }; let mut m = o.into_mutable_map()` (no copy where nothing else shares it), or `object.to_mutable_map()` for a copy |
+| `v["k"] = x.into()`, `m.insert("k".into(), x)`, `m.remove("k")` | `m["k"] = x.into()`, `m.put("k", x)`, `m.remove("k")` (the others keep their order) |
+| the changed object as a value: `v` | `m.into_json_object()`, `JsonElement::from(m)` |
+| `Value::from(vec)`, `Value::Array(vec)` | `JsonElement::from(vec)`, `JsonArray::from(vec)` |
+| `Value::from(map)` (a map with `String` keys) | `JsonElement::from(map)`, `JsonObject::from(map)` (a `HashMap` or `BTreeMap` with text keys) |
+
+What differs: an element is shared and immutable — a clone is a reference count's step, so a document read on a worker thread goes to the UI thread whole — and is changed only through its copy; an object keeps its members in the order they came (serde_json's does only with its `preserve_order` feature); a number keeps its text, so `as_u64` of `18446744073709551615` is exact and an integer is written back as it was read.
+
 ## Talking to another app's local API
 
 An app that offers others a local API usually speaks one JSON object per line over a channel of the platform's: a Unix socket on Linux and macOS, a named pipe on Windows, a content provider on Android. Konrul's, for instance: a request `{"id":1,"method":"status"}` written as one line, its answer `{"id":1,"result":"ready"}` read as one line.

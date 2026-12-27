@@ -2283,6 +2283,37 @@ pub fn pretty(answer_line: &str) -> String {
 
 Bir sayı metnini korur (`12345678901234567890`, `1e2`): sayı olarak okunana kadar hiçbir şey kaybolmaz ve okunduğu gibi geri yazılır. JSON olmayan bir belge kotlinx'in `SerializationException`'ını fırlatır (Rust'ta `try_parse_to_json_element` bir `JsonDecodingException` verir): iletisi neyin yanlış olduğunu ve nerede olduğunu söyler — bayt konumu, yol (`$.result[2].name`), satır ve sütun — çevresindeki metinle birlikte. Diziler ve nesneler 512 düzey iç içe olabilir; daha derin bir belge okunmaz, reddedilir. `json-serde` özelliğiyle öğeler serde'nin `Serialize` ve `Deserialize`'ıdır; kendi türleri olan bir Rust uygulaması için. kotlinx'in türlü serileştirmesi (`@Serializable` sınıflar, `Json.decodeFromString<T>(metin)`) ve hoşgörülü kipi KompozR'da yoktur: bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
 
+### Rust'ın kendi biçimleri ve serde_json'ın `Value`'sundan geçiş
+
+Kotlin öğeleri kurucularla kurar ve güvenli çağrılarla okur, çünkü sözdiziminde başka bir şey yoktur; Rust'ta bir yazım biçimi, dizinleme ve ödünç alma vardır ve kompoz-json'ın bunlara ait biçimleri kotlinx'inkilerin yanında durur; böylece JSON'ını serde_json'ın `Value`'su olarak tutan bir Rust uygulaması, kodunun biçimi değişmeden öğelere geçer:
+
+- `json_of!` bir öğeyi JSON olarak yazar: `json_of!({ "id": id, "method": "devices.list", "params": { "online": true, "name": name }, "fields": ["name", "address"] })`, `buildJsonObject { put("id", id); … putJsonObject("params") { … }; putJsonArray("fields") { … } }`'un kurduğunu kurar (üyeleri yazıldıkları sırayla). Bir değer `null`, iç içe bir nesne ya da dizi veya değeri bir öğe olan herhangi bir Rust ifadesidir — bir metin (`&str`, `String`, `Cow<str>`), herhangi bir tamsayı ya da kayan noktalı sayı, bir `bool`, bir `Option` (yoksa `null`), bir `Vec`, bir dilim ya da bir dizi, metin anahtarlı bir `HashMap` ya da `BTreeMap`, bir `JsonElement`, `JsonObject` ya da `JsonArray` veya bunlardan birine bir başvuru. Bir anahtar bir metin ya da metin veren herhangi bir ifadedir (`name: 1`, `format!("k{i}"): 2`); sondaki virgüle izin verilir. Adı `json!` değil `json_of!`'dur (Kotlin'in `listOf`'u, `mapOf`'u gibi): geçiş sürerken ikisine birden sahip bir uygulama birini ötekiyle hiç karıştırmaz ve `kompoz::json` kütüphanenin modülü olarak kalır.
+- Değiştirmek: kotlinx'in `JsonObject`'i salt okunur bir eşlemdir, paylaşılır ve yerinde hiç değişmez; Kotlin onu kopyalayarak değiştirir — `JsonObject(obj.toMutableMap().apply { put("k", v) })` —, bu yüzden Rust'ınki `obj.to_mutable_map()`'tir: bir `MutableJsonObject` (`put`, `put_all`, `remove`, `get`, `get_mut`, olmayan bir üyeyi koyan `m["k"] = v`), `into_json_object()` ile (kopyasız) yeniden bir nesne yapılır. `into_mutable_map()` başka hiçbir şeyin paylaşmadığı bir nesneyi (yeni okunmuş birini) kopyalamadan alır. Bir kerede değişmiş bir kopya Kotlin'in `obj + ("k" to v)` ve `obj - "k"`'sıdır: `obj.plus("k", v)`, `obj.minus("k")`; bir dizininkiler `array.to_mutable_list()` (bir `Vec`), `JsonArray::from(list)` ile geri dönüş ve `array.plus(e)`'dir.
+- Paniksiz okumak: `element["result"]["devices"][0]`, orada bir şey olmadığında — olmayan bir üye, aralık dışında bir dizin, bir metne, bir sayıya ya da null'a atılan bir adım — serde_json'ın dizinlemesinde olduğu gibi `JsonNull`'dır; öğede, değer orada değilse ya da istenen türde değilse hiçbir şey vermeyen okuyucular vardır: öğenin kendisinde kotlinx'in `jsonPrimitive.…OrNull`'ları (`content_or_null`, `int_or_null`, `long_or_null`, `double_or_null`, `float_or_null`, `boolean_or_null`: bir ilkelin içeriği kotlinx'in okuduğu gibi okunur, `"12"` metni de bir `Int`'tir) ve JSON türününkiler (`as_str`, `as_i64`, `as_u64`, `as_f64`, `as_bool`: serde_json'ınkiler gibi, metin yalnızca bir metinden, sayı yalnızca bir sayıdan). `e["a"]["b"].int_or_null()`, Kotlin'in `e.jsonObject["a"]?.jsonObject?.get("b")?.jsonPrimitive?.intOrNull`'udur.
+
+serde_json'ın her çağrısı ve kompoz-json'daki biçimi:
+
+| serde_json | kompoz-json |
+|---|---|
+| `Value`, `Value::Null` | `JsonElement`, `JsonNull` |
+| `Value::Object(map)`, `Value::Array(vec)` | `JsonElement::Object(object)`, `JsonElement::Array(array)` |
+| `Value::String`, `Value::Number`, `Value::Bool` | `JsonElement::Primitive(p)`: `e.is_string()`, `e.is_number()`, `e.is_boolean()` |
+| `json!({ "a": x, "b": [1, null] })` | `json_of!({ "a": x, "b": [1, null] })` |
+| `serde_json::from_str::<Value>(metin)` | `Json.try_parse_to_json_element(metin)` (nerede olduğunu söyleyen bir `JsonDecodingException`); `.unwrap_or_default()`, serde_json'ınki `Value::Null` olduğu gibi `JsonNull`'dır |
+| `value.to_string()`, `serde_json::to_string(&value)` | `element.to_string()` |
+| `serde_json::to_string_pretty(&value)` | `Json::new(\|j\| j.pretty_print = true).encode_to_string(JsonElement::serializer(), &element)` (kotlinx'teki gibi düzey başına dört boşluk) |
+| `v["a"]["b"]`, `v[0]`, `v.get("a")` | aynısı: `e["a"]["b"]`, `e[0]` (bir şey olmadığında `JsonNull`), `e.get("a")` (`Option<&JsonElement>`) |
+| `v.as_str()`, `as_i64()`, `as_u64()`, `as_f64()`, `as_bool()` | aynı adlar; üslü yazılmış bir tamsayı (`1e3`), kotlinx'in okuduğu gibi bir tamsayıdır |
+| `v.is_null()`, `is_object()`, `is_array()`, `is_string()`, `is_number()`, `is_boolean()` | aynı adlar |
+| `v.as_object()`, `v.as_array()` | aynı adlar: `Option<&JsonObject>` (`get`, `iter`, `keys`, `len`), `Option<&JsonArray>` (bir dilim: `iter`, `len`, `first`) |
+| `v.as_object_mut()`, `let Value::Object(mut m) = v` | `let JsonElement::Object(o) = e else { … }; let mut m = o.into_mutable_map()` (başka hiçbir şey paylaşmıyorsa kopyasız) ya da bir kopya için `object.to_mutable_map()` |
+| `v["k"] = x.into()`, `m.insert("k".into(), x)`, `m.remove("k")` | `m["k"] = x.into()`, `m.put("k", x)`, `m.remove("k")` (ötekiler sıralarını korur) |
+| değişmiş nesne bir değer olarak: `v` | `m.into_json_object()`, `JsonElement::from(m)` |
+| `Value::from(vec)`, `Value::Array(vec)` | `JsonElement::from(vec)`, `JsonArray::from(vec)` |
+| `Value::from(map)` (`String` anahtarlı bir eşlem) | `JsonElement::from(map)`, `JsonObject::from(map)` (metin anahtarlı bir `HashMap` ya da `BTreeMap`) |
+
+Farklı olan: bir öğe paylaşılır ve değişmez — bir kopyası bir başvuru sayacı adımıdır, böylece bir iş parçacığında okunan bir belge arayüz iş parçacığına bütün olarak gider — ve yalnızca kopyası üzerinden değişir; bir nesne üyelerini geldikleri sırayla tutar (serde_json'ınki bunu yalnızca `preserve_order` özelliğiyle yapar); bir sayı metnini korur, böylece `18446744073709551615`'in `as_u64`'ü tamdır ve bir tamsayı okunduğu gibi geri yazılır.
+
 ## Başka bir uygulamanın yerel API'siyle konuşmak
 
 Başkalarına yerel bir API sunan bir uygulama genellikle platformun bir kanalı üzerinden satır başına bir JSON nesnesi konuşur: Linux'ta ve macOS'te bir Unix soketi, Windows'ta adlandırılmış bir boru, Android'de bir içerik sağlayıcı. Örneğin Konrul'unki: bir istek `{"id":1,"method":"status"}` tek satır olarak yazılır, yanıtı `{"id":1,"result":"ready"}` tek satır olarak okunur.

@@ -3336,6 +3336,7 @@ catalog	MutableCubic	kompoz_graphics
 catalog	MutableEntry	kompoz_runtime
 catalog	MutableInteractionSource	kompoz_foundation
 catalog	MutableIntervalList	kompoz_foundation
+catalog	MutableJsonObject	kompoz_json
 catalog	MutablePoint	kompoz_graphics
 catalog	MutablePreferences	kompoz_datastore
 catalog	MutableSharedFlow	kompoz_coroutines
@@ -6368,6 +6369,7 @@ catalog	asAny	kompoz_vico
 catalog	asApproachLayout	kompoz_ui
 catalog	asArray	kompoz_json
 catalog	asBeyondBoundsLayout	kompoz_ui
+catalog	asBool	kompoz_json
 catalog	asBool	kompoz_runtime
 catalog	asBoolean	kompoz_mpv
 catalog	asBringIntoView	kompoz_ui
@@ -6381,6 +6383,7 @@ catalog	asDraggable	kompoz_foundation
 catalog	asDraw	kompoz_ui
 catalog	asDyn	kompoz_graphics
 catalog	asElement	kompoz_resources
+catalog	asF64	kompoz_json
 catalog	asF64	kompoz_runtime
 catalog	asFlow	kompoz_coroutines
 catalog	asFocusEvent	kompoz_ui
@@ -6390,6 +6393,7 @@ catalog	asGeneric	kompoz_text
 catalog	asGlobalPositionAware	kompoz_ui
 catalog	asGraph	kompoz_navigation
 catalog	asHasDefaultViewModelProviderFactory	kompoz_lifecycle
+catalog	asI64	kompoz_json
 catalog	asIndirectPointerInput	kompoz_ui
 catalog	asInt	kompoz_runtime
 catalog	asInteractionSource	kompoz_foundation
@@ -6440,6 +6444,7 @@ catalog	asStyleState	kompoz_foundation
 catalog	asTag	kompoz_text
 catalog	asThreePane	kompoz_material3_adaptive
 catalog	asTraversable	kompoz_ui
+catalog	asU64	kompoz_json
 catalog	asUnplacedAware	kompoz_ui
 catalog	asUri	kompoz_navigation
 catalog	asUriMatchResult	kompoz_navigation3
@@ -6946,6 +6951,7 @@ catalog	cleanUp	kompoz_datastore
 catalog	clear	kompoz_datastore
 catalog	clear	kompoz_foundation
 catalog	clear	kompoz_graphics
+catalog	clear	kompoz_json
 catalog	clear	kompoz_lifecycle
 catalog	clear	kompoz_material3_adaptive
 catalog	clear	kompoz_media_engine
@@ -8708,6 +8714,7 @@ catalog	getMinValue	kompoz_graphics
 catalog	getMinX	kompoz_vico
 catalog	getMinY	kompoz_vico
 catalog	getMixingCoefficient	kompoz_media_transformer
+catalog	getMut	kompoz_json
 catalog	getMutableStateFlow	kompoz_lifecycle
 catalog	getNavigator	kompoz_navigation
 catalog	getNavigatorOf	kompoz_navigation
@@ -9329,7 +9336,10 @@ catalog	intoEntryKey	kompoz_navigation3
 catalog	intoHandler	kompoz_webview
 catalog	intoInteraction	kompoz_foundation
 catalog	intoItems	kompoz_foundation
+catalog	intoJsonObject	kompoz_json
 catalog	intoMetadataValue	kompoz_navigation3
+catalog	intoMutableList	kompoz_json
+catalog	intoMutableMap	kompoz_json
 catalog	intoNavTarget	kompoz_navigation
 catalog	intoSaver	kompoz_runtime
 catalog	intoScroll	kompoz_vico
@@ -9397,6 +9407,7 @@ catalog	isAnimationRunning	kompoz_material3
 catalog	isAnimationRunning	kompoz_zoomable
 catalog	isAnyItemDragging	kompoz_reorderable
 catalog	isApplied	kompoz_runtime
+catalog	isArray	kompoz_json
 catalog	isAtLeast	kompoz_lifecycle
 catalog	isAtLeastBreakpoint	kompoz_material3_adaptive
 catalog	isAtRest	kompoz_audio_spectrum
@@ -9415,6 +9426,7 @@ catalog	isBackground	kompoz_graphics
 catalog	isBehindContent	kompoz_foundation
 catalog	isBetterCandidate	kompoz_ui
 catalog	isBlurred	kompoz_ui
+catalog	isBoolean	kompoz_json
 catalog	isBrowsable	kompoz_media_session
 catalog	isBuffering	kompoz_mpv
 catalog	isCancelled	kompoz_coroutines
@@ -9669,6 +9681,8 @@ catalog	isNullable	kompoz_navigation
 catalog	isNullableAllowed	kompoz_navigation
 catalog	isNumLockOn	kompoz_test
 catalog	isNumLockOn	kompoz_ui
+catalog	isNumber	kompoz_json
+catalog	isObject	kompoz_json
 catalog	isObserved	kompoz_media_engine
 catalog	isOf	kompoz_graphics
 catalog	isOff	kompoz_test
@@ -10464,6 +10478,7 @@ catalog	minimumInteractiveComponentSize	kompoz_material3
 catalog	minimumSize	kompoz_scaling
 catalog	minimumTargetSize	kompoz_scaling
 catalog	minmax	kompoz_foundation
+catalog	minus	kompoz_json
 catalog	minus	kompoz_navigation3
 catalog	minusAssign	kompoz_datastore
 catalog	minusKey	kompoz_coroutines
@@ -11393,6 +11408,7 @@ catalog	pluralStringResourceById	kompoz_resources
 catalog	plus	kompoz_animation
 catalog	plus	kompoz_coroutines
 catalog	plus	kompoz_foundation
+catalog	plus	kompoz_json
 catalog	plus	kompoz_navigation3
 catalog	plusAssign	kompoz_datastore
 catalog	plusElement	kompoz_coroutines
@@ -11652,6 +11668,7 @@ catalog	put	kompoz_navigation3
 catalog	put	kompoz_runtime
 catalog	put	kompoz_text
 catalog	putAll	kompoz_datastore
+catalog	putAll	kompoz_json
 catalog	putAll	kompoz_lifecycle
 catalog	putAll	kompoz_runtime
 catalog	putBoolean	kompoz_lifecycle
@@ -11985,6 +12002,7 @@ catalog	rememberWindowState	kompoz_ui
 catalog	rememberZoomableState	kompoz_zoomable
 catalog	remove	kompoz_datastore
 catalog	remove	kompoz_foundation
+catalog	remove	kompoz_json
 catalog	remove	kompoz_lifecycle
 catalog	remove	kompoz_media_engine
 catalog	remove	kompoz_navigation
@@ -13907,6 +13925,8 @@ catalog	toMarkdown	kompoz_richtext
 catalog	toMatrix	kompoz_media_effect
 catalog	toMediaItem	kompoz_media_session
 catalog	toMpvString	kompoz_mpv
+catalog	toMutableList	kompoz_json
+catalog	toMutableMap	kompoz_json
 catalog	toMutablePreferences	kompoz_datastore
 catalog	toNavValue	kompoz_navigation
 catalog	toNavigationEvent	kompoz_ui
