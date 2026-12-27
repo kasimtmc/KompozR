@@ -23,15 +23,15 @@ use super::player::{
 use block2::RcBlock;
 use kompoz_media_engine::engine::display_width;
 use kompoz_media_engine::export::{
-    AudioDecoder, AudioEncoding, ExportPlatform, MediaSink, PcmFormat, SinkResult, SinkSettings, VideoDecoder,
-    VideoEncoding, VideoTrackInfo, YuvLayout,
+    AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, PcmFormat, SinkOutput, SinkResult,
+    SinkSettings, VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout,
 };
 use kompoz_platform_sys::macos::exception::catch;
 use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata, PlaneLayout, VideoPixelFormat};
 use objc2::encode::{Encode, Encoding, RefEncode};
 use objc2::rc::{Allocated, Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
-use objc2::{class, msg_send};
+use objc2::{DefinedClass, class, msg_send};
 use objc2_core_foundation::{CFData, CFRetained, CFString};
 use objc2_core_video::{
     CVAttachmentMode, CVPixelBuffer, CVPixelBufferGetBaseAddressOfPlane, CVPixelBufferGetBytesPerRowOfPlane,
@@ -242,6 +242,82 @@ unsafe extern "C" {
     static AVVideoYCbCrMatrixKey: &'static NSString;
     static AVFileTypeMPEG4: &'static NSString;
     static AVFileTypeQuickTimeMovie: &'static NSString;
+    static AVVideoMaxKeyFrameIntervalDurationKey: &'static NSString;
+}
+
+// (stage 20) What fragmented exports need of macOS 11 and later, looked up as they start (the oldest macOS KompozR
+// runs on has no segment output): the dynamic linker's lookups, libSystem's.
+unsafe extern "C" {
+    fn dlopen(path: *const std::ffi::c_char, mode: std::ffi::c_int) -> *mut c_void;
+    fn dlsym(handle: *mut c_void, symbol: *const std::ffi::c_char) -> *mut c_void;
+}
+
+/// `RTLD_DEFAULT` (every image loaded) and `RTLD_LAZY`, as macOS defines them.
+const RTLD_DEFAULT: *mut c_void = -2isize as *mut c_void;
+const RTLD_LAZY: std::ffi::c_int = 1;
+
+/// An AVFoundation string constant newer than the oldest macOS (`AVFileTypeProfileMPEG4AppleHLS`), none where this
+/// macOS hasn't it.
+fn av_constant(name: &std::ffi::CStr) -> Option<&'static NSString> {
+    // SAFETY: the symbol, where there, is an `NSString *const` of AVFoundation's (alive as long as the process).
+    unsafe {
+        let symbol = dlsym(RTLD_DEFAULT, name.as_ptr()) as *const *const NSString;
+        if symbol.is_null() { None } else { (*symbol).as_ref() }
+    }
+}
+
+/// The content type a fragmented MP4 writer is made with (`[UTType typeWithIdentifier:@"public.mpeg-4"]`: the
+/// UniformTypeIdentifiers framework loaded first, macOS 11's), none before macOS 11.
+fn mpeg4_content_type() -> Option<Retained<AnyObject>> {
+    // SAFETY: the system framework loaded (kept loaded); its class looked up by name; UTType's class method.
+    unsafe {
+        dlopen(
+            c"/System/Library/Frameworks/UniformTypeIdentifiers.framework/UniformTypeIdentifiers".as_ptr(),
+            RTLD_LAZY,
+        );
+        let class = objc2::runtime::AnyClass::get(c"UTType")?;
+        msg_send![class, typeWithIdentifier: &*NSString::from_str("public.mpeg-4")]
+    }
+}
+
+/// (stage 20) What a fragmented export's writer hands its segments to.
+pub struct SegmentsIvars {
+    output: FragmentOutput,
+}
+
+objc2::define_class!(
+    // SAFETY: NSObject's subclassing rules are kept: nothing of NSObject's is overridden; its one method is
+    // AVAssetWriterDelegate's, called on the writer's own queue, one segment at a time and in order.
+    #[unsafe(super(objc2::runtime::NSObject))]
+    #[name = "KompozMediaExportSegments"]
+    #[ivars = SegmentsIvars]
+    struct Segments;
+
+    impl Segments {
+        #[unsafe(method(assetWriter:didOutputSegmentData:segmentType:))]
+        fn segment(&self, _writer: &AnyObject, data: &AnyObject, _segment_type: isize) {
+            // SAFETY: the delegate method's NSData: `length` bytes at `bytes`, copied while it lives.
+            let bytes = unsafe {
+                let bytes: *const c_void = msg_send![data, bytes];
+                let length: usize = msg_send![data, length];
+                if bytes.is_null() || length == 0 {
+                    return;
+                }
+                std::slice::from_raw_parts(bytes.cast::<u8>(), length)
+            };
+            // (a failure kept by the output: the sink says it at its next write)
+            let _ = self.ivars().output.write(bytes);
+        }
+    }
+);
+
+impl Segments {
+    fn new(output: FragmentOutput) -> Retained<Segments> {
+        use objc2::AnyThread;
+        let this = Segments::alloc().set_ivars(SegmentsIvars { output });
+        // SAFETY: NSObject's `init`.
+        unsafe { msg_send![super(this), init] }
+    }
 }
 
 /// FourCCs: Core Video's pixel formats, the codecs' types, Core Audio's formats.
@@ -848,7 +924,11 @@ fn rotation(degrees: i32) -> CGAffineTransform {
 }
 
 struct Sink {
-    path: String,
+    /// The MP4 (or QuickTime) file written; none: fragments, handed to the export's fragment output.
+    path: Option<String>,
+    /// (stage 20) The fragment output and the writer's delegate handing it the segments (the writer holds its
+    /// delegate weakly: kept here).
+    fragments: Option<(FragmentOutput, Retained<Segments>)>,
     writer: Retained<AnyObject>,
     video: Option<(Retained<AnyObject>, Retained<AnyObject>, VideoEncoding)>,
     audio: Option<(Retained<AnyObject>, AudioEncoding)>,
@@ -889,21 +969,45 @@ impl Drop for Sink {
 
 impl Sink {
     fn new(settings: &SinkSettings) -> Result<Sink, String> {
-        let path = std::path::absolute(&settings.path).unwrap_or_else(|_| settings.path.clone().into());
-        // (the writer refuses a file that is there)
-        let _ = std::fs::remove_file(&path);
-        let mov = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mov"));
-        let url = url_of(&path.display().to_string())?;
-        // SAFETY: AVAssetWriter's constructor (the error autoreleased), its inputs (output settings dictionaries of
-        // AVFoundation's keys), the pixel buffer adaptor, writing started at time 0.
+        // SAFETY: AVAssetWriter's constructors (the error autoreleased) and (fragments) its segment output's
+        // properties, its inputs (output settings dictionaries of AVFoundation's keys), the pixel buffer adaptor,
+        // writing started at time 0.
         unsafe {
-            let mut error: *mut AnyObject = std::ptr::null_mut();
-            let file_type = if mov { AVFileTypeQuickTimeMovie } else { AVFileTypeMPEG4 };
-            let allocated: Allocated<AnyObject> = msg_send![class!(AVAssetWriter), alloc];
-            let writer: Option<Retained<AnyObject>> =
-                msg_send![allocated, initWithURL: &*url, fileType: file_type, error: &mut error];
-            let writer =
-                writer.ok_or_else(|| format!("{} can't be written: {}", settings.path, describe(error.as_ref())))?;
+            let (writer, path, fragments) = match &settings.output {
+                SinkOutput::Mp4(given) => {
+                    let path = std::path::absolute(given).unwrap_or_else(|_| given.clone().into());
+                    // (the writer refuses a file that is there)
+                    let _ = std::fs::remove_file(&path);
+                    let mov = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("mov"));
+                    let url = url_of(&path.display().to_string())?;
+                    let mut error: *mut AnyObject = std::ptr::null_mut();
+                    let file_type = if mov { AVFileTypeQuickTimeMovie } else { AVFileTypeMPEG4 };
+                    let allocated: Allocated<AnyObject> = msg_send![class!(AVAssetWriter), alloc];
+                    let writer: Option<Retained<AnyObject>> =
+                        msg_send![allocated, initWithURL: &*url, fileType: file_type, error: &mut error];
+                    let writer =
+                        writer.ok_or_else(|| format!("{given} can't be written: {}", describe(error.as_ref())))?;
+                    (writer, Some(path.display().to_string()), None)
+                }
+                // (stage 20) AVAssetWriter's segment output (macOS 11): the initialization segment, then a segment
+                // each preferred interval (from a key frame), handed to its delegate as they are made. Apple's HLS
+                // profile (fMP4 of one or more tracks, as HLS and CMAF players read it).
+                SinkOutput::FragmentedMp4 { output, fragment_duration_us } => {
+                    let profile = av_constant(c"AVFileTypeProfileMPEG4AppleHLS");
+                    let (Some(content_type), Some(profile)) = (mpeg4_content_type(), profile) else {
+                        return Err("fragmented MP4 exports need macOS 11 or later (AVAssetWriter's segments)".into());
+                    };
+                    let allocated: Allocated<AnyObject> = msg_send![class!(AVAssetWriter), alloc];
+                    let writer: Option<Retained<AnyObject>> = msg_send![allocated, initWithContentType: &*content_type];
+                    let writer = writer.ok_or("AVAssetWriter makes no fragmented MP4 here")?;
+                    let _: () = msg_send![&*writer, setOutputFileTypeProfile: profile];
+                    let _: () = msg_send![&*writer, setPreferredOutputSegmentInterval: Time::us(*fragment_duration_us)];
+                    let _: () = msg_send![&*writer, setInitialSegmentStartTime: Time::ZERO];
+                    let segments = Segments::new(output.clone());
+                    let _: () = msg_send![&*writer, setDelegate: &*segments];
+                    (writer, None, Some((output.clone(), segments)))
+                }
+            };
             let mut video = None;
             let mut layout = None;
             let mut hdr = None;
@@ -918,12 +1022,17 @@ impl Sink {
                     _ => "H264_High_AutoLevel",
                 });
                 let bitrate = NSNumber::new_i32(video_bitrate(v));
-                let key_interval = NSNumber::new_i32((v.frame_rate.round() as i32).max(1));
+                // (a key frame each second; fragments: each fragment duration, where segments start)
+                let interval_us = settings.output.key_frame_interval_us().unwrap_or(1_000_000);
+                let frames = (v.frame_rate as f64 * interval_us as f64 / 1e6).round() as i32;
+                let key_interval = NSNumber::new_i32(frames.max(1));
+                let key_duration = NSNumber::new_f64(interval_us as f64 / 1e6);
                 let rate = NSNumber::new_i32((v.frame_rate.round() as i32).max(1));
                 let compression = dictionary(&[
                     (AVVideoAverageBitRateKey, &bitrate),
                     (AVVideoProfileLevelKey, &profile),
                     (AVVideoMaxKeyFrameIntervalKey, &key_interval),
+                    (AVVideoMaxKeyFrameIntervalDurationKey, &key_duration),
                     (AVVideoExpectedSourceFrameRateKey, &rate),
                 ]);
                 let (primaries, transfer, matrix) = match &v.hdr {
@@ -1040,7 +1149,8 @@ impl Sink {
                 audio = Some((input, AudioEncoding { channels, ..a.clone() }));
             }
             let sink = Sink {
-                path: path.display().to_string(),
+                path,
+                fragments,
                 writer,
                 video,
                 audio,
@@ -1062,7 +1172,7 @@ impl Sink {
                 return Err(format!("the writer couldn't start: {}", describe(error.as_deref())));
             }
             let _: () = msg_send![&*sink.writer, startSessionAtSourceTime: Time::ZERO];
-            media_log(|| format!("export: {}: video encoder {:?}", settings.path, sink.video_encoder));
+            media_log(|| format!("export: {}: video encoder {:?}", settings.output.describe(), sink.video_encoder));
             Ok(sink)
         }
     }
@@ -1318,6 +1428,14 @@ impl Sink {
         self.drain()
     }
 
+    /// (stage 20) The fragment output's failure (the app's stream refusing a segment the delegate handed it).
+    fn stream_failure(&self) -> Result<(), String> {
+        match self.fragments.as_ref().and_then(|(output, _)| output.failure()) {
+            Some(why) => Err(why),
+            None => Ok(()),
+        }
+    }
+
     fn finish_writing(&mut self) -> Result<(), String> {
         self.flush()?;
         let done: Arc<(Mutex<bool>, Condvar)> = Arc::default();
@@ -1358,17 +1476,26 @@ impl MediaSink for Sink {
     }
 
     fn write_video(&mut self, yuv: &[u8], time_us: i64) -> Result<(), String> {
+        self.stream_failure()?;
         guarded(|| self.write_picture(yuv, time_us))
     }
 
     fn write_audio(&mut self, samples: &[f32], time_us: i64) -> Result<(), String> {
+        self.stream_failure()?;
         guarded(|| self.write_sound(samples, time_us))
     }
 
     fn finish(mut self: Box<Self>) -> Result<SinkResult, String> {
         guarded(|| self.finish_writing())?;
+        // (fragments: the segments all handed over by now — the writer finishes after its delegate has them —, the
+        // rest sent, the bytes counted)
+        let file_size = match (&self.path, &self.fragments) {
+            (_, Some((output, _))) => output.finish()? as i64,
+            (Some(path), None) => std::fs::metadata(path).map_or(0, |m| m.len() as i64),
+            (None, None) => 0,
+        };
         Ok(SinkResult {
-            file_size: std::fs::metadata(&self.path).map_or(0, |m| m.len() as i64),
+            file_size,
             video_encoder_name: self
                 .video
                 .as_ref()
@@ -1387,7 +1514,10 @@ impl MediaSink for Sink {
             Ok(())
         });
         drop(self);
-        let _ = std::fs::remove_file(path);
+        // (fragments: the transformer abandons their output)
+        if let Some(path) = path {
+            let _ = std::fs::remove_file(path);
+        }
     }
 }
 

@@ -11,6 +11,7 @@
 //! transformer fails with an error saying the platform can't export.
 
 pub use crate::fragmented_mp4::FragmentOutput;
+use crate::mp4::{Codec, Nclx, TrackConfig};
 use kompoz_video::{ColorTransfer, GpuVideoFrame, HdrMetadata, VideoColor};
 use std::sync::{Arc, RwLock};
 
@@ -95,6 +96,32 @@ pub struct VideoEncoding {
     pub hdr: Option<(ColorTransfer, Option<HdrMetadata>)>,
 }
 
+impl VideoEncoding {
+    /// (stage 20) Its colours as an MP4 track says them (`colr` nclx): BT.709, or BT.2020 in PQ or HLG.
+    pub fn nclx(&self) -> Nclx {
+        match self.hdr {
+            None => Nclx { primaries: 1, transfer: 1, matrix: 1, full_range: false },
+            Some((transfer, _)) => Nclx {
+                primaries: 9,
+                transfer: if transfer == ColorTransfer::Hlg { 18 } else { 16 },
+                matrix: 9,
+                full_range: false,
+            },
+        }
+    }
+
+    /// (stage 20) Its track in a fragmented MP4 output (KompozR's muxer): `codec`'s configuration, its size and
+    /// colours, turned `orientation_degrees` clockwise.
+    pub fn track(&self, codec: Codec, orientation_degrees: i32) -> TrackConfig {
+        let size = |n: i32| n.clamp(0, i32::from(u16::MAX)) as u16;
+        TrackConfig {
+            rotation_degrees: orientation_degrees,
+            colour: Some(self.nclx()),
+            ..TrackConfig::video(0, codec, size(self.width), size(self.height))
+        }
+    }
+}
+
 /// What the output's sound is encoded as (AAC LC, `audio/mp4a-latm`; or Opus, `audio/opus`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct AudioEncoding {
@@ -102,6 +129,18 @@ pub struct AudioEncoding {
     pub sample_rate: u32,
     pub channels: usize,
     pub bitrate: i32,
+}
+
+impl AudioEncoding {
+    /// (stage 20) Its track in a fragmented MP4 output (KompozR's muxer): `codec`'s configuration (Opus' times in
+    /// 48 kHz, as Opus always is), `priming_frames` of the encoder's delay left unplayed by its edit list.
+    pub fn track(&self, codec: Codec, priming_frames: u64) -> TrackConfig {
+        let rate = if matches!(codec, Codec::Opus { .. }) { 48_000 } else { self.sample_rate };
+        TrackConfig {
+            edit_media_time: (priming_frames > 0).then_some(priming_frames),
+            ..TrackConfig::audio(0, codec, rate, self.channels.clamp(1, 8) as u16)
+        }
+    }
 }
 
 /// (stage 20) What an export is written as, and where.

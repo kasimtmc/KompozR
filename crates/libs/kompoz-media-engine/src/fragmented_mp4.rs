@@ -527,11 +527,10 @@ mod tests {
         assert_eq!(pieces.len(), 2);
         // Decoded at 0, 10, 20, 30 ms; shown at 0, 30, 10, 20 ms (offsets in 90 kHz units; the last picture as long
         // as the one before it).
-        assert_eq!(trun(&pieces[1], 0), [(900, 0x0200_0000, 0), (900, 0x0101_0000, 1800), (900, 0x0101_0000, -900), (
-            900,
-            0x0101_0000,
-            -900
-        )]);
+        assert_eq!(
+            trun(&pieces[1], 0),
+            [(900, 0x0200_0000, 0), (900, 0x0101_0000, 1800), (900, 0x0101_0000, -900), (900, 0x0101_0000, -900)]
+        );
         assert_eq!(out.len(), (pieces[0].len() + pieces[1].len()) as u64);
     }
 

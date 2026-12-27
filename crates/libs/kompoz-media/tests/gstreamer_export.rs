@@ -24,20 +24,20 @@ mod linux {
     use kompoz_media::linux::LinuxExport;
     use kompoz_media::linux::player::gstreamer_available;
     use kompoz_media_engine::export::{
-        AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, SinkOutput, SinkResult, SinkSettings, VideoDecoder, VideoEncoding,
-        VideoTrackInfo, YuvLayout, set_export_platform,
+        AudioDecoder, AudioEncoding, ExportPlatform, FragmentOutput, MediaSink, SinkOutput, SinkResult, SinkSettings,
+        VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout, set_export_platform,
     };
     use kompoz_media_engine::mp4;
     use kompoz_media_transformer::pipeline::{FrameRenderer, RendererFactory, gpu_renderer};
     use kompoz_media_transformer::{
-        AUDIO_AAC, AUDIO_OPUS, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult, Listener,
-        InAppFragmentedMp4Muxer, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
+        AUDIO_AAC, AUDIO_OPUS, ClippingConfiguration, Composition, EditedMediaItem, ExportException, ExportResult,
+        InAppFragmentedMp4Muxer, Listener, MediaItem, Transformer, VIDEO_H264, VIDEO_H265,
     };
     use kompoz_video::{ColorTransfer, GpuVideoFrame, VideoBuffer, VideoLook, VideoPixelFormat};
     use std::cell::RefCell;
+    use std::io::Write;
     use std::path::PathBuf;
     use std::rc::Rc;
-    use std::io::Write;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Mutex};
 
@@ -462,7 +462,11 @@ mod linux {
             assert_eq!(kinds(piece), [*b"moof", *b"mdat"]);
         }
         let early = got[1..].iter().filter(|(_, by)| *by < total).count();
-        assert!(early >= 1, "no fragment came before the last picture: {:?}", got.iter().map(|g| g.1).collect::<Vec<_>>());
+        assert!(
+            early >= 1,
+            "no fragment came before the last picture: {:?}",
+            got.iter().map(|g| g.1).collect::<Vec<_>>()
+        );
 
         // The file the same bytes; its tracks H.264 and AAC, the movie extended by fragments; each fragment's video
         // starting at a key frame, its sound with it.
@@ -473,7 +477,8 @@ mod linux {
         let moov = children(&file, &[b"moov"]);
         assert!(moov.iter().any(|b| &b.kind == b"mvex"));
         assert_eq!(moov.iter().filter(|b| &b.kind == b"trak").count(), 2);
-        let fragments: Vec<&[u8]> = mp4::boxes(&file).into_iter().filter(|b| &b.kind == b"moof").map(|b| b.body).collect();
+        let fragments: Vec<&[u8]> =
+            mp4::boxes(&file).into_iter().filter(|b| &b.kind == b"moof").map(|b| b.body).collect();
         assert_eq!(fragments.len(), got.len() - 1);
         for moof in &fragments {
             assert_eq!(mp4::boxes(moof).iter().filter(|b| &b.kind == b"traf").count(), 2);

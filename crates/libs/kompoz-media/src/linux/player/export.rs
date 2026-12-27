@@ -29,7 +29,7 @@ use kompoz_media_engine::export::{
     VideoDecoder, VideoEncoding, VideoTrackInfo, YuvLayout,
 };
 use kompoz_media_engine::fragmented_mp4::FragmentedMp4Muxer;
-use kompoz_media_engine::mp4::{self, Codec, Nclx, TrackConfig};
+use kompoz_media_engine::mp4::{self, Codec, TrackConfig};
 use std::collections::VecDeque;
 
 const SEEK_SNAP_BEFORE: c_uint = 32;
@@ -163,19 +163,6 @@ pub(super) fn fragment_caps(mime: &str) -> &'static str {
         "video/hevc" => "video/x-h265,stream-format=(string)hvc1,alignment=(string)au",
         "audio/mp4a-latm" => "audio/mpeg,mpegversion=(int)4,stream-format=(string)raw",
         _ => "",
-    }
-}
-
-/// (stage 20) The colours written in a fragmented output's video track: BT.709, or BT.2020 in PQ or HLG.
-pub(super) fn track_colour(v: &VideoEncoding) -> Nclx {
-    match v.hdr {
-        None => Nclx { primaries: 1, transfer: 1, matrix: 1, full_range: false },
-        Some((transfer, _)) => Nclx {
-            primaries: 9,
-            transfer: if transfer == kompoz_video::ColorTransfer::Hlg { 18 } else { 16 },
-            matrix: 9,
-            full_range: false,
-        },
     }
 }
 
@@ -1021,8 +1008,11 @@ impl Fragments {
         // SAFETY: the caller's caps; their codec data and stream headers copied.
         let (codec_data, headers) = unsafe {
             let st = if caps.is_null() { std::ptr::null_mut() } else { (f.gst_caps_get_structure)(caps, 0) };
-            let value =
-                if st.is_null() { std::ptr::null_mut() } else { (f.gst_structure_get_value)(st, c"codec_data".as_ptr()) };
+            let value = if st.is_null() {
+                std::ptr::null_mut()
+            } else {
+                (f.gst_structure_get_value)(st, c"codec_data".as_ptr())
+            };
             let data = if value.is_null() {
                 Vec::new()
             } else {
@@ -1042,12 +1032,7 @@ impl Fragments {
                 } else {
                     Codec::Hevc { config: codec_data }
                 };
-                let size = |n: i32| n.clamp(0, i32::from(u16::MAX)) as u16;
-                Ok(TrackConfig {
-                    rotation_degrees: self.orientation_degrees,
-                    colour: Some(track_colour(v)),
-                    ..TrackConfig::video(0, codec, size(v.width), size(v.height))
-                })
+                Ok(v.track(codec, self.orientation_degrees))
             }
             ("audio/mp4a-latm", _, Some(a)) => {
                 let config = if codec_data.is_empty() {
@@ -1056,14 +1041,14 @@ impl Fragments {
                 } else {
                     codec_data
                 };
-                Ok(TrackConfig::audio(0, Codec::Aac { config }, a.sample_rate, a.channels as u16))
+                Ok(a.track(Codec::Aac { config }, 0))
             }
             ("audio/opus", _, Some(a)) => {
                 let config = headers
                     .first()
                     .and_then(|h| mp4::opus_config_of_head(h))
                     .unwrap_or_else(|| mp4::opus_config(a.channels as u8, 312, a.sample_rate));
-                Ok(TrackConfig::audio(0, Codec::Opus { config }, 48_000, a.channels as u16))
+                Ok(a.track(Codec::Opus { config }, 0))
             }
             (other, _, _) => Err(format!("{other} isn't written into fragmented MP4 here")),
         }
@@ -1270,7 +1255,10 @@ impl GstSink {
                 audio_format: None,
                 video_encoder,
                 audio_encoder,
-                path: match &settings.output { SinkOutput::Mp4(p) => Some(p.clone()), _ => None },
+                path: match &settings.output {
+                    SinkOutput::Mp4(p) => Some(p.clone()),
+                    _ => None,
+                },
                 fragments,
                 frames: 0,
                 end_us: 0,
@@ -1580,10 +1568,7 @@ impl MediaSink for GstSink {
         // (fragmented: the encoders' last samples taken — the app sinks end once all is — and the muxer's last
         // fragment written)
         let fragmented = match self.collect(true) {
-            Ok(()) => match self.fragments.as_mut().and_then(|fr| fr.muxer.take()) {
-                Some(muxer) => Some(muxer.finish()),
-                None => None,
-            },
+            Ok(()) => self.fragments.as_mut().and_then(|fr| fr.muxer.take()).map(|muxer| muxer.finish()),
             Err(e) => Some(Err(e)),
         };
         // (the encoders drained, the muxer's file finished: its end of stream)
@@ -1767,9 +1752,18 @@ mod tests {
             encoder_settings("x264enc", 6_000_000, 30.0, KEY_FRAME_INTERVAL_US),
             vec![("bitrate", "6000".to_string()), ("key-int-max", "60".to_string())]
         );
-        assert_eq!(encoder_settings("openh264enc", 6_000_000, 25.0, KEY_FRAME_INTERVAL_US)[0], ("bitrate", "6000000".to_string()));
-        assert_eq!(encoder_settings("nvh264enc", 2_000_000, 60.0, KEY_FRAME_INTERVAL_US)[1], ("gop-size", "120".to_string()));
-        assert_eq!(encoder_settings("avenc_aac", 128_000, 0.0, KEY_FRAME_INTERVAL_US), vec![("bitrate", "128000".to_string())]);
+        assert_eq!(
+            encoder_settings("openh264enc", 6_000_000, 25.0, KEY_FRAME_INTERVAL_US)[0],
+            ("bitrate", "6000000".to_string())
+        );
+        assert_eq!(
+            encoder_settings("nvh264enc", 2_000_000, 60.0, KEY_FRAME_INTERVAL_US)[1],
+            ("gop-size", "120".to_string())
+        );
+        assert_eq!(
+            encoder_settings("avenc_aac", 128_000, 0.0, KEY_FRAME_INTERVAL_US),
+            vec![("bitrate", "128000".to_string())]
+        );
         assert!(encoder_settings("v4l2h264enc", 1, 30.0, KEY_FRAME_INTERVAL_US).is_empty());
         // (a fragmented output's: a key frame each fragment, here half a second)
         assert_eq!(encoder_settings("x264enc", 6_000_000, 30.0, 500_000)[1], ("key-int-max", "15".to_string()));

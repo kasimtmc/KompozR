@@ -910,6 +910,24 @@ pub fn opus_config_of_head(head: &[u8]) -> Option<Vec<u8>> {
 
 /// (stage 20) An access unit of H.264 or HEVC as MP4 holds it: its NAL units each after its length in 4 bytes (an
 /// encoder's Annex B start codes replaced; already so: as it is).
+/// (stage 20) An H.264 or HEVC encoder's parameter sets in Annex B (MediaCodec's `csd-0` and `csd-1`, joined) as
+/// the MP4 sample entry's codec: `avcC` from its SPS and PPS, `hvcC` from its VPS, SPS and PPS. None without an
+/// SPS.
+pub fn video_codec_of_parameter_sets(hevc: bool, annex_b: &[u8]) -> Option<Codec> {
+    let units = kompoz_video::dynamic::nal_units(annex_b, 4);
+    if hevc {
+        let of = |kind: u8| -> Vec<&[u8]> {
+            units.iter().copied().filter(|u| u.first().is_some_and(|b| (b >> 1) & 0x3f == kind)).collect()
+        };
+        let config = hevc_config(&of(32), &of(33), &of(34))?;
+        Some(Codec::Hevc { config })
+    } else {
+        let sps = units.iter().copied().find(|u| u.first().is_some_and(|b| b & 0x1f == 7))?;
+        let pps: Vec<&[u8]> = units.iter().copied().filter(|u| u.first().is_some_and(|b| b & 0x1f == 8)).collect();
+        Some(Codec::Avc { config: avc_config(sps, &pps) })
+    }
+}
+
 pub fn length_prefixed(access_unit: &[u8]) -> Vec<u8> {
     if !(access_unit.starts_with(&[0, 0, 1]) || access_unit.starts_with(&[0, 0, 0, 1])) {
         return access_unit.to_vec();
@@ -937,6 +955,19 @@ mod tests {
             320,
             240,
         )
+    }
+
+    #[test]
+    fn an_encoders_parameter_sets_become_its_sample_entrys_configuration() {
+        // (MediaCodec's csd-0 and csd-1: the SPS and PPS with their start codes; an access unit made length-prefixed)
+        let sets = [&[0, 0, 0, 1, 0x67, 0x42, 0xc0, 0x14, 0xaa][..], &[0, 0, 0, 1, 0x68, 0xce]].concat();
+        let Some(Codec::Avc { config }) = video_codec_of_parameter_sets(false, &sets) else { panic!("no avcC") };
+        assert_eq!(config, avc_config(&[0x67, 0x42, 0xc0, 0x14, 0xaa], &[&[0x68, 0xce]]));
+        assert!(video_codec_of_parameter_sets(false, &[0, 0, 0, 1, 0x68, 0xce]).is_none());
+        assert_eq!(
+            length_prefixed(&[0, 0, 0, 1, 0x65, 1, 2, 0, 0, 1, 0x06, 3]),
+            [0, 0, 0, 3, 0x65, 1, 2, 0, 0, 0, 2, 0x06, 3]
+        );
     }
 
     #[test]

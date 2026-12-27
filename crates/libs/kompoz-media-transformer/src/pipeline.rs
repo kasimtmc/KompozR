@@ -533,12 +533,8 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
         }
         None => SinkOutput::Mp4(job.path.clone().unwrap_or_default()),
     };
-    let settings = SinkSettings {
-        output,
-        video: video_encoding.clone(),
-        audio: audio_encoding.clone(),
-        orientation_degrees: 0,
-    };
+    let settings =
+        SinkSettings { output, video: video_encoding.clone(), audio: audio_encoding.clone(), orientation_degrees: 0 };
     let mut sink = job.platform.create_sink(&settings).map_err(|e| {
         settings.output.abandon();
         ExportException::new(ExportException::ERROR_CODE_ENCODER_INIT_FAILED, e)
@@ -643,7 +639,8 @@ pub fn run(job: &Job) -> Result<ExportResult, ExportException> {
             settings.output.abandon();
             // (the app's stream refusing a piece: the output's failure, not the encoder's that met it)
             return Err(match &settings.output {
-                SinkOutput::FragmentedMp4 { output, .. } if e != ExportException::cancelled() => match output.failure() {
+                SinkOutput::FragmentedMp4 { output, .. } if e != ExportException::cancelled() => match output.failure()
+                {
                     Some(why) => ExportException::new(ExportException::ERROR_CODE_MUXING_FAILED, why),
                     None => e,
                 },
