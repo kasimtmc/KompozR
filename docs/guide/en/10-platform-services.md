@@ -829,7 +829,7 @@ focus. Its items are Compose Desktop's menu items, built in a `MenuScope` as a t
 `CheckboxItem`, `RadioButtonItem`, `Separator` and `Menu` (a submenu), with icons, enabled states and checks. Each
 platform shows them its own way:
 
-- Windows: a popup menu (`TrackPopupMenuEx`) at the pointer, in the system's light or dark theme, with submenus,
+- Windows: a popup menu (`TrackPopupMenuEx`) at the pointer, in the app's light or dark theme, with submenus,
   checks, disabled items, icons and shortcuts' texts;
 - macOS: an `NSMenu` popped up at the pointer in the window;
 - Android: the floating toolbar (a floating `ActionMode`) over the place, its items in the row while there is room
@@ -968,6 +968,94 @@ activities, as in Compose's Android menus —, while `KompozFoundationFlags.isSm
 runs on the selection, and in a text field the text it gives back takes the selection's place. Their keys are
 `TextContextMenuKey.ProcessText`, for `filterTextContextMenuComponents` to leave them out. On the web the page's
 toolbar keeps the five standard items; the app's items show in the right click's dropdown there.
+
+## The app's own light or dark: the night mode
+
+An app with a theme setting of its own — the system's, light, dark — tells KompozR its choice with
+`setDefaultNightMode(mode)` (KompozR's own; Compose has none, and it works as AndroidX AppCompat's
+`AppCompatDelegate.setDefaultNightMode` does on Android): `NightMode.FollowSystem` (the default), `NightMode.No`
+(light) or `NightMode.Yes` (dark). From then on `isSystemInDarkTheme()` answers the app's choice (as Compose's does on
+Android under AppCompat's night mode, the configuration's `uiMode` being the app's), so the app's theme picks its
+scheme by it as before, and everything the platform draws for the app is light or dark with the app, not with the
+system:
+
+- Android: the app's night mode is its configuration's (from Android 12 `UiModeManager.setApplicationNightMode`,
+  which the system keeps across launches so the app starts in it; on Android 10 and 11 the activity's), so the
+  floating toolbar of the context menus and of the text selection, the system bars' icons and the activity's theme
+  (a DayNight one) follow it;
+- Windows: the window's frame (DWM's dark mode, the caption's colors) and the popup menus — context menus, the menu
+  bar's, the tray icons', the system menu;
+- macOS: the app's appearance (Aqua or Dark Aqua), so its windows, menus and panels;
+- Linux on X11: the window's frame where the window manager draws it by the window's theme variant (GNOME's,
+  Xfce's); the web: the page's `color-scheme` (what the browser draws light or dark) and the text toolbar;
+- KompozR's own title bar and menu bar everywhere.
+
+`PlatformContextMenu.contentColor` answers the color of the menus' texts in the app's form, so icons tinted with it
+match the toolbar. The night mode is the app's (every window of it); set it from the app's setting as it changes,
+in an effect — the theme isn't guessed from `MaterialTheme`'s colors, which can't tell "dark because the system is"
+from "dark by choice".
+
+<!-- example: kr/platform/night_mode.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `isSystemInDarkTheme()` answers it,
+// and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+@Kompozable
+fun ThemeSetting() {
+    var choice by remember { mutableStateOf(NightMode.FollowSystem) }
+    LaunchedEffect(choice) { setDefaultNightMode(choice) }
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        Column {
+            Text(if (dark) "The app is dark" else "The app is light")
+            Row {
+                TextButton(onClick = { choice = NightMode.FollowSystem }) { Text("System") }
+                TextButton(onClick = { choice = NightMode.No }) { Text("Light") }
+                TextButton(onClick = { choice = NightMode.Yes }) { Text("Dark") }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/night_mode.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `is_system_in_dark_theme()` answers
+// it, and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+#[kompozable]
+pub fn ThemeSetting() {
+    let mut choice = remember(mutable_state_of(NightMode::FollowSystem));
+    LaunchedEffect(choice, {
+        set_default_night_mode(choice);
+    });
+    let dark = is_system_in_dark_theme();
+    MaterialTheme(
+        color_scheme = if dark { dark_color_scheme() } else { light_color_scheme() },
+        content = {
+            Column(
+                content = {
+                    Text(if dark { "The app is dark" } else { "The app is light" });
+                    Row(content = {
+                        TextButton(on_click = { choice = NightMode::FollowSystem }, content = { Text("System") });
+                        TextButton(on_click = { choice = NightMode::No }, content = { Text("Light") });
+                        TextButton(on_click = { choice = NightMode::Yes }, content = { Text("Dark") });
+                    });
+                },
+            );
+        },
+    );
+}
+```
 
 ## Drag and drop
 

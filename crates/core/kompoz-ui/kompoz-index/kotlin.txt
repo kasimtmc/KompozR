@@ -538,6 +538,7 @@ item	FoldingFeature	new	Function	window_layout	FoldingFeature		None	Option<Foldi
 param	bounds	bounds	IntRect	none		0
 param	type	type	FoldingFeatureType	none		0
 param	state	state	FoldingFeatureState	none		0
+item	FollowSystem	FollowSystem	Variant	night_mode	NightMode		None	NightMode	REACHABLE
 item	Forward	Forward	Constant	input::key	Key		None	Key	
 item	Forward	Forward	Constant	input::pointer	PointerButton		None	PointerButton	
 item	Four	Four	Constant	input::key	Key		None	Key	
@@ -922,6 +923,7 @@ item	NewUsername	NewUsername	Function	semantics::properties	ContentType		None	Co
 item	Next	Next	Variant	focus	FocusDirection		None	FocusDirection	REACHABLE
 item	Next	Next	Variant	platform	ImeAction		None	ImeAction	REACHABLE
 item	Nine	Nine	Constant	input::key	Key		None	Key	
+item	No	No	Variant	night_mode	NightMode		None	NightMode	REACHABLE
 item	NoHandler	NoHandler	Variant	shell	ShellError		None	ShellError	REACHABLE
 param	0	0	String	none		0
 item	NoIntrinsicsMessage	NoIntrinsicsMessage	Value	layout::subcompose			None	&str	
@@ -1599,6 +1601,7 @@ item	Y	Y	Variant	input::indirect	IndirectPointerEventPrimaryDirectionalMotionAxi
 item	Y	Y	Constant	input::key	Key		None	Key	
 item	YEAR_IN_MILLIS	YEAR_IN_MILLIS	Constant	text_format	DateUtils		None	i64	REACHABLE
 item	Yen	Yen	Constant	input::key	Key		None	Key	
+item	Yes	Yes	Variant	night_mode	NightMode		None	NightMode	REACHABLE
 item	Z	Z	Constant	input::key	Key		None	Key	
 item	ZenkakuHankaru	ZenkakuHankaru	Constant	input::key	Key		None	Key	
 item	Zero	Zero	Constant	graphics_context	CornerRadii		None	CornerRadii	REACHABLE
@@ -2203,6 +2206,7 @@ item	context	context	Method	draw	DrawScope		RefMut	&mut dyn GraphicsContext	REAC
 item	context	context	Method	draw::canvas	Canvas		RefMut	&mut dyn GraphicsContext	
 item	contextMenuContentColor	context_menu_content_color	Method	platform		PlatformCallbacks	Ref	Option<Color>	REACHABLE
 param	style	style	crate::context_menu::PlatformContextMenuStyle	none		0
+param	dark	dark	bool	none		0
 item	controlBy	control_by	Method	platform	ImeController		Ref	f32	REACHABLE
 param	px	px	f32	none		0
 item	controlEnd	control_end	Method	platform	ImeController		Ref	()	REACHABLE
@@ -2294,6 +2298,7 @@ item	cx	cx	Method	modifier::node	DelegatableNode		Ref	NodeCx
 item	cx	cx	Method	modifier::node	DelegatedNode		Ref	NodeCx	
 item	cx	cx	Method	modifier::node	NodeHandle		Ref	Option<NodeCx>	
 field	dark	dark	configuration	WindowFacts	bool
+field	dark	dark	context_menu	PlatformContextMenuRequest	bool
 item	dark	dark	Function	edge_to_edge	SystemBarStyle		None	SystemBarStyle	REACHABLE
 param	scrim	scrim	i32	none		0
 item	dateValue	date_value	Method	semantics::properties	FillableData		Ref	Option<i64>	
@@ -3160,6 +3165,7 @@ item	getClip	get_clip	Method	platform	ClipboardManager		Ref	Option<ClipEntry>	RE
 item	getClipEntry	get_clip_entry	Method	platform		PlatformCallbacks	Ref	Option<ClipEntry>	REACHABLE
 item	getClipEntry	get_clip_entry	Method	platform	Clipboard		Ref	Option<ClipEntry>	REACHABLE|SUSPEND
 item	getClipEntryNow	get_clip_entry_now	Method	platform	Clipboard		Ref	Option<ClipEntry>	REACHABLE
+item	getDefaultNightMode	default_night_mode	Function	night_mode			None	NightMode	REACHABLE
 item	getDisplayCutoutBounds	get_display_cutout_bounds	Method	layout::window_insets_rulers	PlacementScope		Ref	Vec<RectRulers>	
 item	getDisplayName	get_display_name	Method	tooling::preview		PreviewParameterProvider	Ref	Option<String>	REACHABLE
 param	index	index	i32	none		0
@@ -3509,6 +3515,8 @@ item	isControlling	is_controlling	Method	platform	ImeController		Ref	bool	REACHA
 item	isCtrlPressed	is_ctrl_pressed	Method	input::key	KeyEvent		Ref	bool	
 item	isCtrlPressed	is_ctrl_pressed	Method	input::pointer	PointerKeyboardModifiers		Value	bool	
 item	isCursorInBounds	is_cursor_in_bounds	Method	input::hover_icon	HoverIconModifierNode		Ref	bool	
+item	isDark	is_dark	Method	night_mode	NightMode		Value	bool	REACHABLE
+param	system_dark	systemDark	bool	none		0
 item	isDataDifferential	is_data_differential	Method	input::velocity	VelocityTracker1D		Ref	bool	
 item	isDeactivated	is_deactivated	Method	node::layout_node	LayoutNode		Ref	bool	
 item	isDeepPress	is_deep_press	Method	input::pointer	PointerEvent		Ref	bool	
@@ -4082,6 +4090,8 @@ field	next	next	strings	Strings	String
 item	next	next	Function	window::application	WindowId		None	WindowId	REACHABLE
 item	nextAppIconHolder	next_app_icon_holder	Function	window::app_icon			None	u64	REACHABLE
 item	nextDeadline	next_deadline	Method	host	KompozHost		Ref	Option<i64>	REACHABLE
+item	nightModeChanged	night_mode_changed	Method	platform		PlatformCallbacks	Ref	()	REACHABLE
+param	mode	mode	crate::night_mode::NightMode	none		0
 item	noSystemInsets	no_system_insets	Function	platform			None	SystemInsetsHolder	REACHABLE
 item	node	node	Method	modifier::node_base		ModifierNodeBase	Ref	&Self	
 field	node	node	semantics::accessibility	SeenNode	AccessibilityNode
@@ -5356,6 +5366,8 @@ item	setCovered	set_covered	Method	platform		NativeLayer	Ref	()	REACHABLE
 param	covered	covered	&[IntRect]	none		0
 item	setCustomActions	set_custom_actions	Method	semantics::properties	SemanticsConfiguration		RefMut	()	
 param	actions	actions	Vec<CustomAccessibilityAction>	none		0
+item	setDefaultNightMode	set_default_night_mode	Function	night_mode			None	()	REACHABLE
+param	mode	mode	NightMode	none		0
 item	setDefaultStatus	set_default_status	Method	permissions	FakePermissions		Ref	()	REACHABLE
 param	status	status	PermissionStatus	none		0
 item	setDensity	set_density	Method	host	KompozHost		Ref	()	REACHABLE
@@ -6814,6 +6826,7 @@ copy	NativeLayerHandle
 copy	NativeWindow
 copy	NestedScrollInput
 copy	NestedScrollSource
+copy	NightMode
 copy	NodeKind
 copy	NodeRecording
 copy	PaintingStyle
@@ -7165,6 +7178,7 @@ package	NestedScrollDispatcher
 package	NestedScrollInput
 package	NestedScrollNode
 package	NestedScrollSource
+package	NightMode
 package	NoIntrinsicsMessage
 package	NoPlatform
 package	NodeCoordinator
@@ -7774,6 +7788,7 @@ package	getBrush
 package	getClip
 package	getClipEntry
 package	getClipEntryNow
+package	getDefaultNightMode
 package	getDisplayCutoutBounds
 package	getDisplayName
 package	getFloat
@@ -7895,6 +7910,7 @@ package	isContainer
 package	isControlling
 package	isCtrlPressed
 package	isCursorInBounds
+package	isDark
 package	isDataDifferential
 package	isDeactivated
 package	isDeepPress
@@ -8102,6 +8118,7 @@ package	nestedScroll
 package	nestedScrollModifierNode
 package	nextAppIconHolder
 package	nextDeadline
+package	nightModeChanged
 package	noSystemInsets
 package	node
 package	nodeHandle
@@ -8498,6 +8515,7 @@ package	setContentMinSize
 package	setContentType
 package	setCovered
 package	setCustomActions
+package	setDefaultNightMode
 package	setDefaultStatus
 package	setDensity
 package	setDensityDpi
@@ -9405,6 +9423,7 @@ module	MultiplePermissionsState	permissions
 module	NestedScrollConnection	input
 module	NestedScrollInput	input
 module	NestedScrollSource	input
+module	NightMode	night_mode
 module	NodeCx	modifier
 module	NodeHandle	modifier
 module	NodeKind	modifier
@@ -9463,6 +9482,7 @@ module	WindowScope	window::application
 module	WindowState	window::application
 module	canvas_of_image	draw
 module	current_nested_scroll_input	input
+module	default_night_mode	night_mode
 module	drag_and_drop_transfer_data	draganddrop
 module	exit_application	window::application
 module	is_system_in_dark_theme	platform
@@ -9474,6 +9494,7 @@ module	remember_permission_state	permissions
 module	remember_vector_painter	draw::painter
 module	remember_vector_painter_content	draw::vector
 module	remember_window_state	window::application
+module	set_default_night_mode	night_mode
 module	show_in_folder	shell
 module	user_directory	user_dirs
 module	user_directory_path	user_dirs

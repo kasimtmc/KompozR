@@ -58,7 +58,7 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   `Item`, `CheckboxItem` and `RadioButtonItem` take `placement`.
 - Windows: `TrackPopupMenuEx` at the anchor (posted to run out of the app's frame, the app stepped by a timer while
   it shows), submenus, checks, radio items, disabled items, icons at the DPI's small icon size, shortcuts' texts;
-  dark in the system's dark theme (uxtheme's `SetPreferredAppMode`). macOS: an `NSMenu` popped up at the anchor in
+  dark in the app's dark theme (uxtheme's `SetPreferredAppMode`). macOS: an `NSMenu` popped up at the anchor in
   the view (the app stepped in its tracking mode), `cancelTracking` to dismiss it. Android: KompozView's
   `KompozContextMenu`, a floating `ActionMode` over the anchor with the app's items (overflow, icons, the system's
   strings for the text actions), closed by a pick, a touch elsewhere (left out) or back as a menu; kept as a text
@@ -92,6 +92,39 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   put in place, the dropdown's, the flag off); the text actions' results routed once; the app core on the headless
   platform, the text actions' too; Android's flattened items and text actions; a Windows
   test of the popup menu's items, shown and cancelled by `WM_CANCELMODE` (CI); a macOS display test (CI).
+
+### The app's own light or dark choice reaches what the platform draws: `set_default_night_mode` (stage 20)
+
+- kompoz-ui's `night_mode` (KompozR's own; Compose has none, AndroidX AppCompat's `setDefaultNightMode` is its
+  model): `set_default_night_mode(NightMode::FollowSystem | No | Yes)` and `default_night_mode()`. An app with a
+  theme setting of its own (the file manager Raf's System/Light/Dark) sets it from that setting: every host composes
+  with it (`is_system_in_dark_theme`, `current_system_theme` and `LocalConfiguration`'s `uiMode` night bits answer the
+  app's choice, as Compose's `isSystemInDarkTheme` does on Android under AppCompat's night mode), and each platform
+  draws its own UI light or dark with it, not with the system (`PlatformCallbacks::night_mode_changed`, told at each
+  call and to a platform attached after it). Before, the platform's context menu and the text toolbar followed the
+  system's night mode: in a dark system with the app's "Light" theme, Android's floating toolbar stayed dark.
+- The context menus are asked in the app's form: `PlatformContextMenuRequest::dark`, `Platform::show_context_menu`'s
+  `dark`, and `PlatformCallbacks::context_menu_content_color(style, dark)` answers that form's text color (an icon
+  tinted with `PlatformContextMenu.contentColor` matches the toolbar; read in a composition, it is composed again as
+  the app's theme changes).
+- Android: the app's night mode is its configuration's — `UiModeManager.setApplicationNightMode` from Android 12 (the
+  system keeps it across launches, so the app starts in it), the activity's resources and theme made again with it on
+  Android 10 and 11 (as AppCompat does for an activity taking `uiMode` changes) —, so the theme (a DayNight one), the
+  system bars' icons and the floating toolbars follow it; the activity's `android:isLightTheme` is made the app's
+  (`KompozLightTheme`/`KompozDarkTheme` applied over the manifest's theme where it has no night form), which is what
+  the floating toolbar picks its DeviceDefault light or dark theme by; `contentColor` answers for the form asked.
+- Windows: the windows' frames (`DWMWA_USE_IMMERSIVE_DARK_MODE`, the caption's colors) and the app's popup menus —
+  context menus, the menu bar's, the tray icons', the system menu (uxtheme's preferred app mode) — are the app's
+  light or dark. macOS: the app's appearance (`NSApp.appearance`: Aqua, Dark Aqua, or the system's), so its windows,
+  menus and panels; each context menu's `NSMenu` gets the form asked. X11: `_GTK_THEME_VARIANT` on each window (what
+  Mutter and xfwm4 draw its frame in). The web: the page's `color-scheme` and the text toolbar's look. KompozR's own
+  title bar and menu bar read `is_system_in_dark_theme`, so they follow it everywhere.
+- Tests: kompoz-ui's night mode (set, told to each listener kept), the menu asked in the theme it is made with and its
+  content color, the host (the system dark, the app light: `is_system_in_dark_theme`, the configuration's night
+  bits, the menus asked light and their color, the platform told each mode and a late platform told at once); the app
+  core on the headless platform (a menu asked dark by the app's night mode in a light system, the platform told it);
+  the guide's example in both syntaxes; an X11 display test of `_GTK_THEME_VARIANT` (CI). Android's and the Windows
+  and macOS backends' parts are compile-checked here.
 
 ### Scripts wait for the background work: a video's picture at the same frame on a loaded machine (stage 20)
 

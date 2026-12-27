@@ -31,6 +31,7 @@ mod kotlin {
     kompoz_file!("kr/platform/clipboard.kr");
     kompoz_file!("kr/platform/clipboard_watch.kr");
     kompoz_file!("kr/platform/context_menu.kr");
+    kompoz_file!("kr/platform/night_mode.kr");
     kompoz_file!("kr/platform/single_instance.kr");
     kompoz_file!("kr/platform/gpu_backend.kr");
     kompoz_file!("kr/platform/dragdrop.kr");
@@ -96,6 +97,8 @@ mod media_engine;
 mod media_probe;
 #[path = "../rs/platform/mpv.rs"]
 mod mpv;
+#[path = "../rs/platform/night_mode.rs"]
+mod night_mode;
 #[path = "../rs/platform/notifications.rs"]
 mod notifications;
 #[path = "../rs/platform/pdf_pages.rs"]
@@ -861,6 +864,48 @@ fn context_menu(content: impl Content + 'static) {
     rule.on_node_with_text("notes.txt: deleted").assert_exists();
 }
 
+// ---- the app's night mode ------------------------------------------------------------------------------------------
+
+/// A platform hearing the app's night mode.
+#[derive(Default)]
+struct NightModes(RefCell<Vec<NightMode>>);
+
+impl PlatformCallbacks for NightModes {
+    fn night_mode_changed(&self, mode: NightMode) {
+        self.0.borrow_mut().push(mode);
+    }
+}
+
+fn night_mode(content: impl Content + 'static) {
+    let rule = KompozTestRule::new(content);
+    let platform = Rc::new(NightModes::default());
+    rule.host().set_callbacks(platform.clone());
+    // The system dark, the app following it: dark.
+    rule.host().set_system_dark_theme(true);
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is dark").assert_exists();
+    // Light by the app's choice, the system still dark; then dark by it with the system light.
+    rule.on_node_with_text("Light").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is light").assert_exists();
+    rule.host().set_system_dark_theme(false);
+    rule.on_node_with_text("Dark").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is dark").assert_exists();
+    rule.on_node_with_text("System").perform_click();
+    rule.wait_for_idle();
+    rule.on_node_with_text("The app is light").assert_exists();
+    assert_eq!(platform.0.borrow().last(), Some(&NightMode::FollowSystem));
+    assert!(platform.0.borrow().ends_with(&[NightMode::No, NightMode::Yes, NightMode::FollowSystem]));
+}
+
+fn night_mode_kotlin() {
+    night_mode(kompozable_lambda!(|| kotlin::ThemeSetting()));
+}
+fn night_mode_rust() {
+    night_mode(kompozable_lambda!(|| night_mode::ThemeSetting()));
+}
+
 fn context_menu_kotlin() {
     context_menu(kompozable_lambda!(|| kotlin::FileActions("notes.txt".to_string())));
 }
@@ -1497,6 +1542,8 @@ guide_examples::checks!(
     clipboard_watch_rust,
     context_menu_kotlin,
     context_menu_rust,
+    night_mode_kotlin,
+    night_mode_rust,
     single_instance_kotlin,
     single_instance_rust,
     gpu_backend_kotlin,

@@ -3448,6 +3448,7 @@ catalog	Newspaper	kompoz_material_icons_extended
 catalog	NextPlan	kompoz_material_icons_extended
 catalog	NextWeek	kompoz_material_icons_extended
 catalog	Nfc	kompoz_material_icons_extended
+catalog	NightMode	kompoz_ui
 catalog	NightShelter	kompoz_material_icons_extended
 catalog	Nightlife	kompoz_material_icons_extended
 catalog	Nightlight	kompoz_material_icons_extended
@@ -8472,6 +8473,7 @@ catalog	getCursorRect	kompoz_foundation
 catalog	getCursorRect	kompoz_text
 catalog	getDeadChar	kompoz_foundation
 catalog	getDefaultLazyLayoutKey	kompoz_foundation
+catalog	getDefaultNightMode	kompoz_ui
 catalog	getDelta	kompoz_vico
 catalog	getDisplayCutoutBounds	kompoz_ui
 catalog	getDisplayName	kompoz_ui
@@ -9315,6 +9317,7 @@ catalog	isCursorInBounds	kompoz_ui
 catalog	isCurve	kompoz_graphics
 catalog	isCutAllowed	kompoz_foundation
 catalog	isCutout	kompoz_material3
+catalog	isDark	kompoz_ui
 catalog	isDashUri	kompoz_media_dash
 catalog	isDataDifferential	kompoz_ui
 catalog	isDeactivated	kompoz_runtime
@@ -10495,6 +10498,7 @@ catalog	nextStartBoundary	kompoz_text
 catalog	nextTab	kompoz_text
 catalog	nextTransition	kompoz_foundation
 catalog	nextWordEndOnTwoWordBoundary	kompoz_text
+catalog	nightModeChanged	kompoz_ui
 catalog	nitsToPq	kompoz_graphics
 catalog	noNetwork	kompoz_media_engine
 catalog	noSnapFlingBehavior	kompoz_material3
@@ -12543,6 +12547,7 @@ catalog	setDecorationBoxCoordinates	kompoz_foundation
 catalog	setDecoratorNodeCoordinates	kompoz_foundation
 catalog	setDeepLinks	kompoz_navigation
 catalog	setDefaultAndroidEngine	kompoz_media_engine
+catalog	setDefaultNightMode	kompoz_ui
 catalog	setDefaultStatus	kompoz_ui
 catalog	setDefaultValue	kompoz_navigation
 catalog	setDefaultValueNull	kompoz_navigation
