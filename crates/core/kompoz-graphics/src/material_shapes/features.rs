@@ -1,5 +1,9 @@
 //! Features (androidx.graphics.shapes' Feature and FeatureDetector): cubics grouped into edges, convex corners and
 //! concave corners, what a morph maps between shapes.
+//!
+//! Closely adapted, in whole or in part, from AndroidX graphics-shapes' `androidx/graphics/shapes/Cubic.kt` (Copyright
+//! 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::cubic::{Cubic, PointTransformer};
 use super::utils::*;

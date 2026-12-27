@@ -1,4 +1,7 @@
 //! An animation's whole course from a start (Compose's Animation.kt): to a target along a spec, or a decay.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/Animation.kt` (Copyright 2020 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::MillisToNanos;
 use crate::converter::{TwoWayConverter, VectorConverter};

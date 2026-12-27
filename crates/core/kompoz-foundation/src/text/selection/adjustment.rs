@@ -1,5 +1,9 @@
 //! How a raw selection snaps (Compose's SelectionAdjustment.kt): to characters, words (ICU's word boundaries),
 //! paragraphs, or words while growing and characters while shrinking.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/selection/SelectionAdjustment.kt` (Copyright
+//! 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::layout::{CrossStatus, SelectableInfo, SelectionLayout, is_collapsed};
 use super::selection::{AnchorInfo, Selection};

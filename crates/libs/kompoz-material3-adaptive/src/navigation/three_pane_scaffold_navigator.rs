@@ -3,6 +3,10 @@
 //! its directive, state and value, the destination history it navigates and goes back in, seeking back for a predictive
 //! back gesture), the remembered navigators of the list-detail and supporting pane scaffolds, and how far back goes
 //! ([`BackNavigationBehavior`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/navigation/ThreePaneScaffoldNavigator.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::layout::{
     ListDetailPaneScaffoldDefaults, ListDetailPaneScaffoldRole, MutableThreePaneScaffoldState, PaneScaffoldDirective,

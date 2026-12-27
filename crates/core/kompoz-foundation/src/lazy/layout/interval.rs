@@ -1,6 +1,9 @@
 //! What a lazy layout's DSL builds (Compose's IntervalList.kt and LazyLayoutIntervalContent.kt): a list of
 //! intervals, each a run of items sharing how their keys, content types and content are made, found by an item's
 //! index with a binary search.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/IntervalList.kt` (Copyright 2022 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::key::{LazyKey, get_default_lazy_layout_key};
 use kompoz_ui::layout::SlotKey;

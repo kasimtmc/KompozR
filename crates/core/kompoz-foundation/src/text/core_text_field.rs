@@ -3,6 +3,9 @@
 //! and what it composes — the decoration box (focus, the input session through its own text input service, keys,
 //! scrolling, gestures, semantics, autofill's highlight) around the inner field (its size in lines, scrolling, the
 //! cursor, the text and selection drawn, its layout), the selection's handles and toolbar, the cursor's handle.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/CoreTextField.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::handwriting::StylusHandwritingModifiers;
 use super::input::internal::core_text_field_semantics_modifier::CoreTextFieldSemanticsModifier;

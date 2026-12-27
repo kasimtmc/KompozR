@@ -1,5 +1,8 @@
 //! What an animation does over time, of any type (Compose's AnimationSpec.kt): tween, spring, snap, keyframes
 //! (with arcs, or along a spline), repeats, an arc, a start delay; vectorized for a type's converter.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/AnimationSpec.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::converter::TwoWayConverter;
 use crate::easing::{Easing, FastOutSlowInEasing, LinearEasing, arc_easing, easing_eq};

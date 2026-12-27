@@ -3,6 +3,10 @@
 //! take all of a scroll yet (its items not at their lookahead size: what lookahead scrolled to may be past the
 //! approach's end, which then scrolls back). What it scrolled back is taken as a delta the approach measures with,
 //! animated down to nothing, so the approach doesn't jump.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/lazy/layout/LazyLayoutScrollDeltaBetweenPasses.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_animation::{AnimationState, AnimationVector1D, Spring, VectorConverter, spring};
 use kompoz_coroutines::{CoroutineScope, Job};

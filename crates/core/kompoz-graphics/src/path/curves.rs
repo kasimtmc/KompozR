@@ -1,6 +1,7 @@
 //! The curve geometry paths are built on, ported from Skia's (SkGeometry, SkCubicClipper, SkPathPriv's winding and
 //! convexity), so that a Path is what an Android one is: quadratics, conics (rational quadratics: arcs and ovals
-//! exactly), cubics; their roots, chops, conversions, and whether a point is inside.
+//! exactly), cubics; their roots, chops, conversions, and whether a point is inside. Skia's code is under the BSD
+//! 3-Clause License (Copyright 2011 Google Inc.), whose notice NOTICE carries; so is this port of it.
 
 use super::path::{PathCommand, PathFillType};
 use crate::geometry::Offset;

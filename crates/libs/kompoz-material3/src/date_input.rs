@@ -2,6 +2,9 @@
 //! field the date is typed in by the locale's short pattern (its digits only, an input transformation refusing the
 //! rest, the delimiters shown by an output transformation), checked as typed — the pattern, the year range, the
 //! selectable dates, a range's order — the error under it.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/DateInput.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::cell::Cell;
 use std::ops::RangeInclusive;

@@ -7,6 +7,9 @@
 //! A scheme is a value here: two with the same colors are the same scheme (Compose's class compares instances,
 //! and keeps on each the default colors of the components it has worked out, an allocation saving; KompozR's
 //! component colors are plain values, made where they are asked for).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ColorScheme.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::content_color::LocalContentColor;
 use crate::material_theme::MaterialTheme;

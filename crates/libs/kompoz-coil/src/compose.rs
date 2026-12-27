@@ -3,6 +3,9 @@
 //! loads when remembered, at the original size), `SubcomposeAsyncImage` (slots for loading, success and error),
 //! the painter's states (`Empty`, `Loading`, `Success`, `Error`), placeholder, error and fallback painters,
 //! cross-fades, and the size resolver of a layout's constraints.
+//!
+//! Closely adapted, in whole or in part, from Coil's `coil3/compose/internal/ContentPainterModifier.kt` (Copyright 2025
+//! Coil Contributors, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::loader::{ImageLoader, SingletonImageLoader};
 use crate::request::{

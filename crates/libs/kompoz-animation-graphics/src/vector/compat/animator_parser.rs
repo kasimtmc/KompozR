@@ -1,6 +1,10 @@
 //! Animators and interpolators read from XML (Compose's XmlAnimatorParser.android.kt): `<set>`, `<objectAnimator>`
 //! (a property and its values, a path's two properties, or `<propertyValuesHolder>`s with `<keyframe>`s), and the
 //! interpolator elements; each value's type taken from `valueType`, else from its values (colors), else a float.
+//!
+//! Translated from Jetpack Compose's
+//! `androidx/compose/animation/graphics/vector/compat/AndroidVectorResources.android.kt` (Copyright 2021 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::resources::{AttrDef, Resources, TypedArray, XmlResourceError, attrs};
 use super::xml::{XmlEvent, XmlPullParser};

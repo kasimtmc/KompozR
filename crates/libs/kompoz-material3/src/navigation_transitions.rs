@@ -4,6 +4,9 @@
 //! ([`HorizontalSharedAxisNavigationTransitions`]: forward, backward and a predictive back gesture's) for
 //! destinations with a spatial or directional relationship, and fade through ([`FadeThroughNavigationTransitions`])
 //! for those without (a bottom bar's tabs) — consistent with the system's cross-activity animations.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/NavigationTransitions.kt` (Copyright 2026 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::back_handler::PredictiveBack;
 use crate::material_theme::MaterialTheme;

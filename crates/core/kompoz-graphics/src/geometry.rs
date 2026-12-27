@@ -1,5 +1,8 @@
 //! Geometry (Compose's `androidx.compose.ui.geometry` and the Int types of `ui.unit`): offsets, sizes, rectangles
 //! and rounded rectangles, in pixels.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/geometry/Rect.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_runtime::KotlinProperties;
 use std::ops::{Add, Div, Mul, Neg, Rem, Sub};

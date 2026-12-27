@@ -8,6 +8,9 @@
 //! Compose's scopes are interfaces extending `RowScope` (their `SegmentedButton`s extension functions of them); here
 //! structs whose composables are methods (KompozR's `RowScope` members are `Modifier`'s own, so a scope carries
 //! nothing else). The Kotlin syntax calls `SegmentedButton(…)` inside a row's lambda on its implicit receiver.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SegmentedButton.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::icons::Icons;
 use crate::material_theme::MaterialTheme;

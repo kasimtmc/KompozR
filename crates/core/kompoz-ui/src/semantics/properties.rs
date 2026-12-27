@@ -5,6 +5,10 @@
 //! `set_*` (Compose's `x = …`), those Compose writes as functions keep their names (`heading()`, `on_click(…)`);
 //! the actions `SetText` and `SetTextSubstitution`, whose names a property setter has, are set by
 //! `set_text_action` and `set_text_substitution_action`.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/semantics/SemanticsProperties.kt`
+//! (Copyright 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::configuration::{SemanticsConfiguration, SemanticsPropertyKey, keep_parent_only};
 use crate::platform::ImeAction;

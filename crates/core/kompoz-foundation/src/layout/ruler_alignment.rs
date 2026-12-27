@@ -1,5 +1,9 @@
 //! Fitting inside or outside rulers, as Compose's `Modifier.fitInside` and `Modifier.fitOutside`: what a layout
 //! wraps sized and placed by a rectangle of rulers (the window insets rulers, say), read as it is placed.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/layout/RulerAlignment.kt`
+//! (Copyright 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::{coerce_in, round};
 use kompoz_ui::layout::{LayoutModifierNode, RectRulers};

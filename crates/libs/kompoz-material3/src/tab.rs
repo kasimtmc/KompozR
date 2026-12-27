@@ -3,6 +3,9 @@
 //! ([`TextIconTab`], Kotlin's `Tab(selected, onClick, text, icon)`), or an icon before its text ([`LeadingIconTab`]).
 //! A tab's content takes the selected or the unselected content color, faded between them as it turns
 //! (`TabTransition`); its ripple is always the selected color.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Tab.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::badge::badge_bounds;
 use crate::content_color::LocalContentColor;

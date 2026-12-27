@@ -1,5 +1,9 @@
 //! A foldable's posture, as Compose's adaptive Posture.kt (material3-adaptive 1.4.0-alpha03): [`Posture`] (tabletop or
 //! not, the hinges) and [`HingeInfo`], the hinge bounds a layout keeps clear of ([`PostureHingeBounds`]).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/adaptive/Posture.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use kompoz_graphics::Rect;
 use kompoz_runtime::kt::KtToString;

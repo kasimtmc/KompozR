@@ -7,6 +7,9 @@
 //! As the filled field's: [`OutlinedTextField`] (Kotlin's `OutlinedTextField(state: TextFieldState, …)`),
 //! [`StringOutlinedTextField`] (`OutlinedTextField(value: String, onValueChange, …)`) and
 //! [`ValueOutlinedTextField`] (`OutlinedTextField(value: TextFieldValue, onValueChange, …)`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/OutlinedTextField.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the value-based fields, deprecated as Compose's, decorate with the deprecated value-based decoration box)
 #![allow(deprecated)]

@@ -1,6 +1,10 @@
 //! Compose for desktop's DragGesture.skiko.kt: drags of the pointer events a [`PointerMatcher`] takes —
 //! `detect_drag_gestures_with_matcher` (Kotlin's `detectDragGestures(matcher, onDragStart, onDragCancel, onDragEnd,
 //! onDrag)`) and `Modifier.on_drag`.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/gestures/DragGesture.skiko.kt` (Copyright 2022 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::AwaitPointerEventScopeGestures;
 use super::drag::await_pointer_slop_or_cancellation;

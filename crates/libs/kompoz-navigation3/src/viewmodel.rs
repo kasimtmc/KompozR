@@ -1,4 +1,8 @@
 //! lifecycle-viewmodel-navigation3 2.11 (androidx.lifecycle.viewmodel.navigation3): ViewModelStoreNavEntryDecorator.kt.
+//!
+//! Closely adapted, in whole or in part, from AndroidX's
+//! `androidx/lifecycle/viewmodel/navigation3/ViewModelStoreNavEntryDecorator.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::runtime::{NavEntry, NavEntryDecorator, NavEntryKey, saveable_key};
 use kompoz_lifecycle::{

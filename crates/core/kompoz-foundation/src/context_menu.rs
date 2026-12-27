@@ -4,6 +4,10 @@
 //! [`LightDefaultContextMenuRepresentation`]: a focusable popup at the click, a column of rows (Material's menu
 //! sizes: 112 to 280 dp wide, at least 32 dp high), hovered rows tinted, the arrows moving the focus, a click on an
 //! item running it and closing the menu.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/BasicContextMenuRepresentation.skiko.kt` (Copyright
+//! 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::interaction::MutableInteractionSource;
 use crate::prelude::*;

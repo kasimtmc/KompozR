@@ -2,6 +2,9 @@
 //! a [`WideNavigationRail`](crate::WideNavigationRail) is collapsed or expanded ([`WideNavigationRailValue`]), the
 //! state an app hoists to watch and set it ([`WideNavigationRailState`], [`remember_wide_navigation_rail_state`]),
 //! and what the modal rail adds (its anchored dragging, the predictive back's edge).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/WideNavigationRailState.kt` (Copyright 2024 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::tokens::MotionSchemeKeyTokens;
 use kompoz_animation::{Animatable, AnimationSpec, AnimationVector1D, VectorConverter};

@@ -4,6 +4,9 @@
 //! it last settled on and the page it is heading to; what its last layout showed; scrolling (a `ScrollableState`
 //! of whole pixels, kept between its first and last snap positions, measured again only when the pages in view
 //! change); scrolling to a page at once or animated; prefetching through a cache window of one page ahead.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/pager/PagerState.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_info::PagerLayoutInfo;
 use super::measure::{MaxPageOffset, MinPageOffset, PagerMeasureResult};

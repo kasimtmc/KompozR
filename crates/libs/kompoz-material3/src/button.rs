@@ -9,6 +9,9 @@
 //! Compose's overloads taking `shapes: ButtonShapes` are composables of their own here: [`ButtonWithShapes`]
 //! (Kotlin's `Button(onClick, shapes, …)`), [`ElevatedButtonWithShapes`], [`FilledTonalButtonWithShapes`],
 //! [`OutlinedButtonWithShapes`] and [`TextButtonWithShapes`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Button.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::ColorScheme;
 use crate::internal::animated_shape::remember_animated_shape;

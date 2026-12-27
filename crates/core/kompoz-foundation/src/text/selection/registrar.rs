@@ -1,4 +1,8 @@
 //! What selectables subscribe to (Compose's SelectionRegistrar.kt and SelectionRegistrarImpl.kt).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/selection/SelectionRegistrarImpl.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::adjustment::SelectionAdjustment;
 use super::selectable::Selectable;

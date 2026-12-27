@@ -1,6 +1,10 @@
 //! Which lane each item of a staggered grid went to (Compose's LazyStaggeredGridLaneInfo.kt): a window of item
 //! indices (moved with the scroll; at most 2^17 wide) to each item's lane — unset, a lane, or the full line — and
 //! the gaps above full-line items, so items go back to the lanes they were in when scrolled back to.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/staggeredgrid/LazyStaggeredGridLaneInfo.kt`
+//! (Copyright 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use std::collections::VecDeque;
 

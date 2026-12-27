@@ -3,6 +3,10 @@
 //! smallest of them the state's first visible item), kept by the first item's key as items change; which lane
 //! each item went to; what its last layout showed; scrolling (a `ScrollableState` whose deltas measure the grid
 //! again at once), scrolling to an item at once or animated; prefetching the next item of each lane as it scrolls.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/staggeredgrid/LazyStaggeredGridState.kt`
+//! (Copyright 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::grid::LazyStaggeredGridItemProvider;
 use super::lane_info::{LaneFullSpan, LaneUnset, LazyStaggeredGridLaneInfo};

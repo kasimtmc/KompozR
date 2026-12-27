@@ -2,6 +2,10 @@
 //! one-to-one where it can be told, else to the range of offsets it could be (an insertion point maps to all of the
 //! inserted text, the inside of a replaced range to all of the replacement). Edits are recorded in order, each in
 //! the terms of the text the ones before left. Offsets are bytes.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/OffsetMappingCalculator.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_text::TextRange;
 

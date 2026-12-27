@@ -2,6 +2,9 @@
 //! committed, a key down mapped to a [`KeyCommand`] by the platform's key mapping and run — copy, cut and paste
 //! through the selection manager, moves and deletions as the text was laid out, a new line or tab (or a single
 //! line's action key), undo and redo through the field's history.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/TextFieldKeyInput.kt` (Copyright 2021 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::core_text_field::LegacyTextFieldState;
 use super::selection::text_field_selection_manager::TextFieldSelectionManager;

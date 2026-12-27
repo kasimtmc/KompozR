@@ -1,6 +1,10 @@
 //! A lazy layout's semantics (Compose's LazyLayoutSemantics.kt): a traversal group with its scroll axis' range (a
 //! pseudo offset: the sizes of the items out of view aren't known), its collection's size, the index of an item's
 //! key, and scrolling to an index; the length of its viewport past its padding.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/LazyLayoutSemantics.kt` (Copyright 2022
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::LazyKey;
 use super::item_provider::LazyLayoutItemProvider;

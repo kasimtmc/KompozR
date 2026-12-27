@@ -2,6 +2,9 @@
 //! LazyListBeyondBoundsModifier.kt, LazyListSemantics.kt, LazyLayoutSemanticState.kt): a `LazyLayout` of the
 //! block's items, its measure policy, its modifiers (remeasurement, waiting for the first layout, semantics,
 //! beyond-bounds layout, item animations, a scrollable area of its state).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/LazyList.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::dsl::LazyListScope;
 use super::item_scope::{LazyItemScopeImpl, LocalLazyItemScope};

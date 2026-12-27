@@ -5,6 +5,10 @@
 //! Compose's is an `InteractionSource` (an interface: its `interactions` the mapped flow); here it is one by
 //! [`InteractionSource::from_flow`] ([`source`](MappedInteractionSource::source), or `.into()`), what an indication
 //! is given.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/MappedInteractionSource.kt` (Copyright 2022
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use kompoz_coroutines::Flow;
 use kompoz_foundation::interaction::{Interaction, InteractionSource, PressInteraction};

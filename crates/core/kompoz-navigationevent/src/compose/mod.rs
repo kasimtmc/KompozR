@@ -2,6 +2,9 @@
 //! [`remember_navigation_event_dispatcher_owner`], [`NavigationEventState`] and
 //! [`remember_navigation_event_state`], the [`NavigationEventHandler`](NavigationEventHandler()),
 //! [`NavigationBackHandler`] and [`NavigationForwardHandler`] composables.
+//!
+//! Translated from AndroidX's `androidx/navigationevent/compose/NavigationEventHandler.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::dispatcher::{NavigationEventDispatcher, NavigationEventDispatcherOwner};
 use crate::event::{NavigationEvent, NavigationEventInfo, NavigationEventTransitionState};

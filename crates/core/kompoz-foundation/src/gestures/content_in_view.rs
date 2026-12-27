@@ -2,6 +2,9 @@
 //! BringIntoViewRequestPriorityQueue.kt and UpdatableAnimationState.kt: requests queued by containment, the
 //! smallest one that fits brought in by a spring animation whose target is worked out again each frame (things
 //! move, requests come and go); a focused child the viewport shrank over kept in view.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/ContentInViewNode.kt` (Copyright 2022 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::Orientation;
 use super::bring_into_view_spec::{BringIntoViewSpec, LocalBringIntoViewSpec};

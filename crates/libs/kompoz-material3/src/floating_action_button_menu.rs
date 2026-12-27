@@ -9,6 +9,9 @@
 //! are methods. The Kotlin syntax calls `FloatingActionButtonMenuItem(…)` inside the menu's lambda on its implicit
 //! receiver, and reads `checkedProgress` inside a toggleable FAB's (a lambda kept past it — a graphics layer's block —
 //! holding a clone of the scope).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/FloatingActionButtonMenu.kt` (Copyright 2024 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::content_color_for;
 use crate::interactive_component_size::LocalMinimumInteractiveComponentSize;

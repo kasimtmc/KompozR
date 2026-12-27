@@ -1,6 +1,10 @@
 //! ui's spatial layout modifiers, as Compose's: `on_layout_rect_changed` (OnLayoutRectChangedModifier),
 //! `on_visibility_changed` (OnVisibilityChangedModifier), `on_first_visible` (OnFirstVisibleModifier) and
 //! `layout_bounds` with its [`LayoutBoundsHolder`].
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/layout/OnFirstVisibleModifier.kt`
+//! (Copyright 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::{GlobalPositionAwareModifierNode, LayoutCoordinates, UnplacedAwareModifierNode};
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement, NodeCx, NodeHandle, ObserverModifierNode};

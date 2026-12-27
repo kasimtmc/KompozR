@@ -4,6 +4,9 @@
 //! viewport (and its content padding) is filled, scrolling back when the end leaves room; each line's items
 //! measured in the cells they span, the line as long as its longest item; the pinned items kept, the lines
 //! arranged when they all fit, animated, sticky headers applied.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/grid/LazyGridMeasure.kt` (Copyright 2021 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cells::{GridItemSpan, LazyGridSlots};
 use super::grid::LazyGridItemProvider;

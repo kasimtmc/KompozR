@@ -1,6 +1,10 @@
 //! A value-based field's scroll state an app holds (Compose for desktop's TextFieldScrollState.skiko.kt): what a
 //! scrollbar beside the field reads ([`remember_scrollbar_adapter`](crate::scrollbar::remember_scrollbar_adapter)),
 //! given to `BasicTextFieldString`/`BasicTextFieldValue`'s `scroll_state`.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/TextFieldScrollState.skiko.kt` (Copyright 2023 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::text_field_scroll::TextFieldScrollerPosition;
 use crate::gestures::{DefaultScrollableState, LocalFuture, Orientation, ScrollBlock, ScrollableState};

@@ -3,6 +3,9 @@
 //! direction's) of a vertical one, at the bottom of a horizontal one —, shown while it scrolls and fading out after
 //! (or always shown); it can't be dragged ([`NonInteractiveScrollbarModifiers::non_interactive_scrollbar`],
 //! [`NonInteractiveScrollbarDefaults`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Scrollbar.kt` (Copyright 2026 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::material_theme::MaterialTheme;
 use kompoz_animation::{Animatable, AnimationVector1D, FiniteAnimationSpec, TweenSpec, tween};

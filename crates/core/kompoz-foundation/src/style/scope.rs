@@ -6,6 +6,9 @@
 //!
 //! A scope is used as `&dyn StyleScope`: its methods take `&self` (a block given to `pressed`, `animate` or
 //! `state` sets properties on the same scope, as Kotlin's lambdas do through their outer receiver).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/style/ResolvedStyle.kt` (Copyright 2025 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::state::{StyleState, StyleStateKey};
 use super::styles::CustomStyle;

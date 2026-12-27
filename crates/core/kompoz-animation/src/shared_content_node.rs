@@ -1,6 +1,9 @@
 //! The node of `shared_element`/`shared_bounds`, as Compose's internal `SharedContentNode.kt` (SharedBoundsNode): it
 //! records the target's bounds in the lookahead pass of the entry becoming visible, animates the layout's bounds in
 //! the approach pass, and draws its content in place or, during the transition, in a layer the scope's overlay draws.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/SharedContentNode.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::bounds::BoundsTransform;
 use crate::bounds_animation::BoundsAnimation;

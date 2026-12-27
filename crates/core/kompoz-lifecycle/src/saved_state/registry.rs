@@ -1,5 +1,8 @@
 //! savedstate's SavedStateRegistry.kt, SavedStateRegistryImpl.kt, SavedStateRegistryOwner.kt and
 //! SavedStateRegistryController.kt.
+//!
+//! Translated from AndroidX's `androidx/savedstate/internal/SavedStateRegistryImpl.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::{SavedState, saved_state};
 use crate::lifecycle::{LifecycleEvent, LifecycleObserver, LifecycleOwner, LifecycleState};

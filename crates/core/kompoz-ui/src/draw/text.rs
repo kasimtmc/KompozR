@@ -7,6 +7,10 @@
 //! text calls.
 //!
 //! [`GraphicsContext`]: crate::graphics_context::GraphicsContext
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/text/TextPainter.kt` (Copyright
+//! 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::scope::faded;
 use super::{DefaultBlendMode, DrawScope, DrawStyle};

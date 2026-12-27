@@ -2,6 +2,10 @@
 //! out with, auto sizing included.
 //!
 //! [`TextAnnotatedStringNode`]: super::text_annotated_string::TextAnnotatedStringNode
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/modifiers/MultiParagraphLayoutCache.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_utils::{ceil_to_int_px, final_constraints, final_max_lines};
 use super::min_lines_constrainer::MinLinesConstrainer;

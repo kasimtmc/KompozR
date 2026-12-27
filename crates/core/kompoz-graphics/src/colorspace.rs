@@ -4,6 +4,9 @@
 //! not fuse multiply-adds, as the JVM does not), so the results are its own to the last bit.
 //!
 //! [`Color`]: crate::Color
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/colorspace/Rgb.kt` (Copyright 2019 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's literals as it writes them.)
 #![allow(clippy::excessive_precision)]

@@ -6,6 +6,9 @@
 //! [`BottomSheetScaffold`](crate::BottomSheetScaffold) share: the drag handle in its tooltip, the nested scroll
 //! connection moving the sheet before (and after) what scrolls in it, the predictive back scaling, and the
 //! vertical scaling covering a bouncy opening's overshoot.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SheetDefaults.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated SheetStateSkipping and Saver overload are defined here)
 #![allow(deprecated)]

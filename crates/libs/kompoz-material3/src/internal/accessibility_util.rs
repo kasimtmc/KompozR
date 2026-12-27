@@ -1,6 +1,9 @@
 //! Larger bounds for accessibility, as Compose's internal AccessibilityUtil.kt: a small component's semantics node
 //! made 10 dp bigger each way across (or down), so that a screen reader's box around it is big enough, while it
 //! keeps its own size and place ("negative padding").
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/AccessibilityUtil.kt` (Copyright 2024 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_foundation::layout::PaddingModifiers;
 use kompoz_graphics::Dp;

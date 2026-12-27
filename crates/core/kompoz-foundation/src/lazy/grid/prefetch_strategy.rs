@@ -2,6 +2,10 @@
 //! default the line next in the scroll's direction, scheduled as the grid scrolls (urgent when the next frame's
 //! scroll would show it), cancelled when the direction changes; with a cache window, as far as the window reaches.
 //! Nested lazy layouts in a prefetched item prefetch their first items.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/grid/LazyGridPrefetchStrategy.kt` (Copyright
+//! 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::layout_info::LazyGridLayoutInfo;
 use crate::gestures::Orientation;

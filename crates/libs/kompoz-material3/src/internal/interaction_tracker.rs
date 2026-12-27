@@ -1,6 +1,9 @@
 //! Which interactions of a source are active, for a modifier node (Compose's internal InteractionTracker.kt): the
 //! node collects its source in its own coroutine and is told as focus, press, hover or drag starts or ends —
 //! what the text fields' container and indicator line nodes follow the focus with, without a composition.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/InteractionTracker.kt` (Copyright 2026 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_coroutines::Job;
 use kompoz_foundation::interaction::InteractionId;

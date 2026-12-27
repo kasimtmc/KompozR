@@ -4,6 +4,10 @@
 //! What is consumed passes down the tree as Compose's does: each insets node finds the nearest one above it (a
 //! traversal by the nodes' shared key), takes what that one consumed, works out what it consumes itself, and
 //! hands that down to the nearest ones below whenever it changes.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/layout/WindowInsetsPadding.kt` (Copyright 2022 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::padding::{PaddingValues, offset};
 use super::window_insets::WindowInsets;

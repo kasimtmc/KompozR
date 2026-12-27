@@ -5,6 +5,10 @@
 //! progress is not finite, an arc turning and growing and shrinking as Compose's indeterminate circular indicator,
 //! run by the node's own clock (turning back to 12 o'clock as it hands off to the progress once it is known); the
 //! paths cached and cut with a [`PathMeasure`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/CircularWavyProgressModifiers.kt` (Copyright
+//! 2025 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::internal::linear_wavy_progress_modifiers::{fast_round_to_int, on_frame_of};
 use crate::progress_indicator::{

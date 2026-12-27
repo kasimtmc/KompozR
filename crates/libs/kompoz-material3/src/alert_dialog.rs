@@ -3,6 +3,9 @@
 //! the dialog any content makes ([`BasicAlertDialog`]: 280 to 560 dp wide, a pane titled "Dialog" to
 //! accessibility). (material3 1.6 removed the experimental override API that could replace how a basic alert
 //! dialog is made.)
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/AlertDialog.kt` (Copyright 2021 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated AlertDialog(content) overload is defined here)
 #![allow(deprecated)]

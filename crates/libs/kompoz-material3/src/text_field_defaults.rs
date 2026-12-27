@@ -8,6 +8,9 @@
 //! ([`TextFieldDefaults::shape`]); a default naming another parameter (a content padding by the label, a container
 //! of the colors and shape given) is an `Option` here, `None` for it. The composables among them delegate to
 //! restartable composables of their own (Compose's restart and skip as members of a stable object).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/TextFieldDefaults.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (Compose's deprecated members, kept public as Compose has them, name their own replacements)
 #![allow(deprecated)]

@@ -3,6 +3,10 @@
 //! its `TextInputService` starts its sessions with — going through the field's modifier node into the platform
 //! text input API (`establish_text_input_session`, a [`PlatformTextInputMethodRequest`] reading the value the field
 //! last told it), so interceptors and the one-session-at-a-time rule apply to it as to the state-based field.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/input/internal/LegacyPlatformTextInputServiceAdapter.skiko.kt` (Copyright 2024 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::text::core_text_field::LegacyTextFieldState;
 use crate::text::selection::text_field_selection_manager::TextFieldSelectionManager;

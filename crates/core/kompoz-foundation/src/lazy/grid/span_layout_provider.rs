@@ -2,6 +2,10 @@
 //! `slots_per_line` items; with spans of one's own the lines are worked out item by item, from the closest known
 //! line start — the starts of every `bucket_size`-th line kept, the last line asked for and the bucket being walked
 //! back through cached — so that scrolling either way doesn't walk from the first item.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/grid/LazyGridSpanLayoutProvider.kt` (Copyright
+//! 2021 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::cells::{GridItemSpan, LazyGridItemSpanScope};
 use super::dsl::LazyGridScope;

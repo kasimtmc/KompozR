@@ -6,6 +6,9 @@
 //!
 //! and back: ActiveMatchFoundConfigPending → NoMatchFound or → ActiveMatchRemovedDuringTransition,
 //! ActiveMatchConfigured → NoMatchFound, ActiveMatchRemovedDuringTransition → NoMatchFound.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/SharedTransitionStateMachine.kt` (Copyright 2025 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::shared_element::{BoundsProvider, SharedElement, same_provider};
 use crate::shared_transition::{Observed, Same};

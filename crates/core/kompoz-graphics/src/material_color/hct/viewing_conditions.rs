@@ -1,4 +1,8 @@
 //! Material Color Utilities' ViewingConditions: what CAM16 assumes about how a color is seen.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/internal/colorUtil/Frame.android.kt` (Copyright 2024 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::cam16::XYZ_TO_CAM16RGB;
 use crate::material_color::utils::color_utils::{white_point_d65, y_from_lstar};

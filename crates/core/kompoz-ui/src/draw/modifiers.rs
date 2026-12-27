@@ -6,6 +6,9 @@
 //! `blur` also takes a [`BlurRadiusSpec`] (a progressive blur, Compose 1.13's), a block read while drawing, and a
 //! [`BlurType`] (KompozR's: what is blurred — the node and its children as Compose's, only what the node
 //! draws itself, or what is behind it).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/GraphicsLayerModifier.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layer_draw::{DRAW_PART, DrawPart, LayerDraw, StateOnly, draw_layer, push_outline_clip};
 use super::{ContentDrawScope, DrawModifierNode, DrawScope, GraphicsLayer};

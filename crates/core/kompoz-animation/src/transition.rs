@@ -17,6 +17,9 @@
 //!     let _ = width.value();
 //! }
 //! ```
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/Transition.kt` (Copyright 2020 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::animation::{Animation, TargetBasedAnimation};
 use crate::color::ColorVectorConverter;

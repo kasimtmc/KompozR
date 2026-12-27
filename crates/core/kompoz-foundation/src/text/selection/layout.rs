@@ -13,6 +13,10 @@
 //!
 //! The end that isn't being dragged is always on a selectable (it is anchored somewhere), so when both slots are
 //! the same they are odd.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/selection/SelectionLayout.kt` (Copyright 2023
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::helpers::get_text_direction_for_offset;
 use super::selection::{AnchorInfo, Selection};

@@ -3,6 +3,9 @@
 //! composition until they leave it, frame by frame through the coroutine context's
 //! [`InfiniteAnimationPolicy`](kompoz_ui::InfiniteAnimationPolicy) (a test's cancels them while its clock advances
 //! on its own).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/animation/core/InfiniteTransition.kt` (Copyright 2021 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::animation::{Animation, TargetBasedAnimation};
 use crate::color::ColorVectorConverter;

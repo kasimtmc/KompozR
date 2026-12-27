@@ -1,4 +1,8 @@
 //! What turns gestures into a selection container's selection (Compose's SelectionManager.kt).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/selection/SelectionManager.kt` (Copyright 2021
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::adjustment::SelectionAdjustment;
 use super::gestures::{MouseSelectionObserver, await_selection_gestures, update_selection_touch_mode};

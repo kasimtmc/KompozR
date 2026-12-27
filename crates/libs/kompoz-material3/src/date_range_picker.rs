@@ -3,6 +3,9 @@
 //! another (a day tapped starts the range, a later one ends it, the days between banded) or the start's and end's
 //! text fields. Its [`DateRangePickerState`] holds the start and end dates and the month shown as UTC milliseconds
 //! ([`remember_date_range_picker_state`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/DateRangePicker.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::ops::RangeInclusive;
 use std::rc::Rc;

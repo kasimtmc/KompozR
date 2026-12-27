@@ -1,6 +1,9 @@
 //! Roots and bounds of Bézier curves along one axis (Compose's Bezier.kt: evaluateCubic, findFirstCubicRoot,
 //! computeCubicVerticalBounds, what Compose's CubicBezierEasing solves its curves with; and over a path's segment
 //! evaluateY, findFirstRoot, computeHorizontalBounds, what its PathEasing solves with).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/graphics/Bezier.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::iterator::{PathSegment, PathSegmentType};
 use std::f64::consts::PI;

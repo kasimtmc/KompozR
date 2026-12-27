@@ -3,6 +3,9 @@
 //! ([`ScrollFieldState`], [`remember_scroll_field_state`]), colors ([`ScrollFieldColors`]) and defaults
 //! ([`ScrollFieldDefaults`]: its height, shape, colors and item). The time picker's scroll mode
 //! ([`TimeScroll`](crate::TimeScroll)) is two of them.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ScrollField.kt` (Copyright 2026 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::calendar_locale::{default_locale, to_local_string_min};
 use crate::color_scheme::DisabledAlpha;

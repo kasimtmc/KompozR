@@ -6,6 +6,9 @@
 //!
 //! Compose's `SplitButtonDefaults.TrailingButton(checked, onCheckedChange, …)` overload is
 //! [`SplitButtonDefaults::ToggleableTrailingButton`] here (doc-lined: Kotlin calls it `TrailingButton`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/SplitButton.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::button::{ButtonColors, ButtonDefaults, ButtonElevation, corner_based_shape_of, rounded_corner_shape_of};
 use crate::horizontal_center_optically::{

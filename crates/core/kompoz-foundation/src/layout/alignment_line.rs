@@ -1,5 +1,9 @@
 //! Padding from alignment lines, as Compose's `Modifier.paddingFrom` and `Modifier.paddingFromBaseline`: space
 //! enough that a line of what a layout wraps is a given distance from its edges.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/layout/AlignmentLine.kt`
+//! (Copyright 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::{coerce_in, same_dp};
 use kompoz_graphics::{Dp, TextUnit};

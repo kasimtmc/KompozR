@@ -1,6 +1,10 @@
 //! The pointer model, as Compose's `PointerEvent.kt`: events of changes (one per pointer) whose consumption is
 //! shared by every handler that sees them, the passes they go through, buttons and keyboard modifiers, and the
 //! change helpers (`changed_to_down`, `position_change`, `is_out_of_bounds`, …).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/input/pointer/PointerEvent.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use kompoz_graphics::{IntSize, Offset, Size};
 use std::cell::Cell;

@@ -4,6 +4,9 @@
 //! overflow menu's state ([`AppBarMenuState`]), the default overflow indicator ([`AppBarOverflowIndicator`]: a ⋮
 //! icon button), and the measure policy that puts in the bar what fits (keeping room for the indicator) and the rest
 //! in the menu.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/AppBarDsl.kt` (Copyright 2025 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::IconButtonColors;
 use crate::icon::VectorIcon;

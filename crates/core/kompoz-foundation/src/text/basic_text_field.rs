@@ -4,6 +4,9 @@
 //! [`input::internal`](super::input::internal): the decorator node (focus, input session, keys, gestures,
 //! semantics) on the decoration box, the core node (scroll, cursor, selection, drawing) on the inner field, the
 //! text layout node inside it; and the selection state's handles, magnifier and toolbar.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/BasicTextField.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::core_text_field::{CoreTextFieldArgs, DecorationBox, core_text_field};
 use super::handwriting::StylusHandwritingModifiers;

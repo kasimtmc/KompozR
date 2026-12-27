@@ -1,4 +1,7 @@
 //! What a lazy list's last layout showed (Compose's LazyListLayoutInfo.kt and LazyListItemInfo.kt).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/LazyListLayoutInfo.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::gestures::Orientation;
 use crate::lazy::layout::LazyKey;

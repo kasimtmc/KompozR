@@ -2,6 +2,10 @@
 //! up later on a `Transition<Boolean>` (the shared element's visibility: its child transition of the
 //! AnimatedVisibilityScope's, or one of its own for a visibility the caller manages), from where it is shown to its
 //! target, along the spec its bounds transform gives when it starts.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/animation/BoundsAnimation.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::bounds::BoundsTransform;
 use crate::shared_transition::{Observed, SharedTransitionScopeImpl};

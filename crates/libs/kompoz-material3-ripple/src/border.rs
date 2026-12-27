@@ -1,6 +1,10 @@
 //! A focus ring's stroke (Compose's material3-ripple Border.kt, foundation's BorderLogic with an inset): a border
 //! `inset` in from an outline's edge, `width` wide, both read as it is drawn (an animated ring redraws without being
 //! worked out again), what it draws worked out again only for another brush or outline.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/internal/ripple/Border.kt`
+//! (Copyright 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use kompoz_graphics::{
     BlendMode, Brush, CornerRadius, Dp, IntSize, Offset, Outline, Path, PathDirection, PathOperation, RoundRect, Size,

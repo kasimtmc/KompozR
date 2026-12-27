@@ -1,6 +1,9 @@
 //! The type scale, as Compose's Typography.kt: a theme's text styles ([`Typography`]) — display, headline, title,
 //! body and label in three sizes, and Material Expressive's emphasized ones — of Material's tokens unless given,
 //! in a font family of one's own if asked ([`Typography::with_font_family`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Typography.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::material_theme::MaterialTheme;
 use crate::tokens::{TypographyKeyTokens, TypographyTokens};

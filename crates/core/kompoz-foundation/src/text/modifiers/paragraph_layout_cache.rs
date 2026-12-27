@@ -1,6 +1,10 @@
 //! A plain string's layout, kept (Compose's ParagraphLayoutCache): what [`TextStringSimpleNode`] lays out with.
 //!
 //! [`TextStringSimpleNode`]: super::text_string_simple::TextStringSimpleNode
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/modifiers/ParagraphLayoutCache.kt` (Copyright
+//! 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::layout_utils::{ceil_to_int_px, final_constraints, final_max_lines};
 use super::min_lines_constrainer::MinLinesConstrainer;

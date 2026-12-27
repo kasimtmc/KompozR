@@ -6,6 +6,9 @@
 //! thumb when there is nothing to scroll. They read a [`ScrollbarAdapter`](crate::v2::ScrollbarAdapter) (made of a
 //! scroll state, a lazy list's or a lazy grid's: [`remember_scrollbar_adapter`]), or the deprecated
 //! [`OldScrollbarAdapter`].
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/Scrollbar.skiko.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::background::BackgroundModifiers;
 use crate::gestures::{AwaitPointerEventScopeGestures, LocalFuture, PointerInputScopeGestures};

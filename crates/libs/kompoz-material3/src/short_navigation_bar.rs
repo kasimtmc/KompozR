@@ -4,6 +4,9 @@
 //! (crate::navigation_item) with its icon on top of its label (phones in portrait) or at its start (medium
 //! widths), a pill behind it growing in as it is picked. (material3 1.6 removed the experimental override API
 //! that could replace how a bar is made.)
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ShortNavigationBar.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::{ColorScheme, DisabledAlpha, content_color_for};
 use crate::internal::system_bars_default_insets::system_bars_for_visual_components;

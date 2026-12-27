@@ -1,5 +1,9 @@
 //! Plural rules (CMP's `plural` package): CLDR's categories, the rules' syntax parsed and simplified for whole
 //! numbers, the list of a language (and region), which picks the category of a quantity.
+//!
+//! Closely adapted, in whole or in part, from Compose Multiplatform's
+//! `org/jetbrains/compose/resources/plural/PluralRule.kt` (Copyright 2020-2024 JetBrains s.r.o. and respective authors
+//! and developers, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 mod cldr;
 

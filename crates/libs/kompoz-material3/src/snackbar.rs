@@ -4,6 +4,9 @@
 //! action on the message's baseline), or the action goes on a line of its own; two lines are 68 dp tall at least,
 //! one 48 dp; 600 dp wide at most. (Both of Compose's layouts are here: the styling fix's, the default, and the
 //! legacy one, by [`KompozMaterial3Flags::is_snackbar_styling_fix_enabled`].)
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Snackbar.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::button::{ButtonDefaults, TextButton};
 use crate::content_color::LocalContentColor;

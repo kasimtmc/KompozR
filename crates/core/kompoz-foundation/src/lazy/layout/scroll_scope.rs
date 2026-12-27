@@ -2,6 +2,10 @@
 //! view, snaps to an item and tells the distance to one; `animate_scroll_to_item` glides there by a spring, heading
 //! for where the item really is once it shows (its distance guessed from the average item size until then),
 //! jumping to near it first when it is far (more than a hundred items past those in view).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/LazyLayoutScrollScope.kt` (Copyright 2022
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::gestures::ScrollScope;
 use kompoz_animation::{AnimationScope, AnimationState, AnimationVector1D, float_animation_state};

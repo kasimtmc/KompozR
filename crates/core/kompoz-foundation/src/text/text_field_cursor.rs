@@ -2,6 +2,10 @@
 //! its window have the focus and the selection is a caret, a line of `cursor_brush` at the caret, shown at once
 //! after each edit or move and blinking every half second (the system's caret blink time where it says one; unless
 //! `LocalCursorBlinkEnabled` says not to).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/text/TextFieldCursor.kt`
+//! (Copyright 2020 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::core_text_field::LegacyTextFieldState;
 use crate::text::input::internal::CursorAnimationState;

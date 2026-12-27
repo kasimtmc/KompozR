@@ -1,4 +1,7 @@
 //! A style for paragraphs (Compose's ParagraphStyle).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/text/ParagraphStyle.kt` (Copyright 2019 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::lerp_discrete;
 use crate::platform_style::{PlatformParagraphStyle, lerp_platform_paragraph_style};

@@ -1,6 +1,9 @@
 //! Destinations and graphs (Compose's `NavDestination`, `NavGraph`, `FloatingWindow`, `SupportingPane`): a
 //! destination is a node of the navigation graph — a route, arguments, deep links — of a navigator; a graph is a
 //! destination holding others, one of them its start.
+//!
+//! Translated from AndroidX's `androidx/navigation/internal/NavDestinationImpl.kt` (Copyright 2025 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::argument::{NavArgument, NavArguments, missing_required_arguments};
 use crate::deep_link::{NavDeepLink, NavDeepLinkBuilder, NavDeepLinkRequest};

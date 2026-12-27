@@ -1,6 +1,10 @@
 //! Where a scrollable brings what asks to be seen (Compose's BringIntoViewSpec.kt and its Android actual,
 //! BringIntoViewSpec.android.kt): how far it scrolls for an item at an offset of a size in a container of a size;
 //! Android TV's pivot.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/gestures/BringIntoViewSpec.android.kt` (Copyright 2024 The Android Open Source Project,
+//! Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_animation::{AnimationSpec, spring};
 use kompoz_runtime::KompozitionLocal;

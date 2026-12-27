@@ -2,6 +2,10 @@
 //! carry it (within the snap distance) less one; the snap goes to the page before or after the snap position, by
 //! the fling's velocity — or, slow, by how far the drag pulled the page (past the positional threshold: the next
 //! one).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/snapping/PagerSnapLayoutInfoProvider.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::{
     FinalSnappingItem, SnapLayoutInfoProvider, SnapPosition, calculate_distance_to_desired_snap_position,

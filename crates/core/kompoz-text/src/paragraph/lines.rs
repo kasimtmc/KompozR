@@ -15,6 +15,10 @@
 //! justified spaces stretched (or squeezed), an ellipsis taking the room of the text it replaces; its visual runs
 //! (UAX #9's L1 and L2, trailing whitespace at the paragraph's level) laid side by side from where its alignment,
 //! indent and direction put it.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/ui/text/android/style/LineHeightStyleSpan.android.kt` (Copyright 2019 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::Line;
 use super::ellipsis::{ELLIPSIS, Ellipsis};

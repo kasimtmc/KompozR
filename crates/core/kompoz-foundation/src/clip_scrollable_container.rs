@@ -1,5 +1,9 @@
 //! Clipping a scroll container (Compose's ClipScrollableContainer.kt and CheckScrollableContainerConstraints.kt):
 //! cut along its axis, with room across for what its content's shadows and stretch reach out.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/CheckScrollableContainerConstraints.kt` (Copyright
+//! 2022 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::gestures::Orientation;
 use kompoz_graphics::{Density, Dp, LayoutDirection, Outline, Rect, Shape, Size};

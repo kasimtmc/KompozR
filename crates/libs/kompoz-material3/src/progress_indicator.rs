@@ -6,6 +6,9 @@
 //!
 //! The progress keeps a gap from its track (4 dp, and the round caps' room), the bar ends in a stop indicator. What
 //! they tell accessibility is a progress in 0..1 (an endless one: an indeterminate one).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/ProgressIndicator.kt` (Copyright 2022 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (the deprecated forms' own generated items name them; the deprecated circularTrackColor is their default)
 #![allow(deprecated)]

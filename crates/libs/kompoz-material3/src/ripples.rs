@@ -5,6 +5,9 @@
 //! [`RippleThemeConfiguration`]) — and how a subtree's ripples look or whether it has any
 //! ([`LocalRippleConfiguration`], [`RippleConfiguration`]). `MaterialTheme` provides the bounded one as
 //! `LocalIndication`.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Ripple.kt` (Copyright 2024 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 #![allow(deprecated)]
 

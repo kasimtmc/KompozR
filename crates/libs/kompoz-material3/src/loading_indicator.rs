@@ -8,6 +8,9 @@
 //! The shapes are [`RoundedPolygon`]s (kompoz-graphics' MaterialShapes), morphed by [`Morph`]s of their normalized
 //! forms, drawn 38 dp across in a 48 dp container. What they tell accessibility is a progress in 0..1 (an endless
 //! one: an indeterminate one).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/LoadingIndicator.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::internal::shape_util::ClipShape;
 use crate::internal::shape_util::RoundedPolygonPaths;

@@ -1,6 +1,9 @@
 //! Text sized to fit (Compose's TextAutoSize.kt and TextAutoSizeLayoutScope): a [`TextAutoSize`] picks the font
 //! size a text is laid out in, laying it out in sizes it tries through a [`TextAutoSizeLayoutScope`];
 //! [`TextAutoSize::step_based`] takes the largest of a range of steps that fits.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/TextAutoSize.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::modifiers::multi_paragraph_layout_cache::MultiParagraphLayoutCache;
 use kompoz_graphics::{Constraints, Density, TextUnit, TextUnitType, UnitExt};

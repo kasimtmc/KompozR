@@ -1,5 +1,8 @@
 //! A combination of large, medium and small items fitted to a carousel's space (Compose's internal
 //! `carousel.Arrangement`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/carousel/Arrangement.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 /// Data about a combination of large, medium and small items: knows how to alter an arrangement to fit within an
 /// available space and assesses the arrangement's desirability by a priority heuristic (Compose's internal

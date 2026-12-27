@@ -1,6 +1,10 @@
 //! Pinned items (Compose's LazyLayoutPinnableItem.kt): an item is the pinnable container of its content
 //! (`LocalPinnableContainer`); content that pins it (a focused text field scrolled away) keeps it composed and
 //! laid out while it is out of view, until it releases the pin.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/layout/LazyLayoutPinnableItem.kt` (Copyright
+//! 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::key::LazyKey;
 use kompoz_runtime::{

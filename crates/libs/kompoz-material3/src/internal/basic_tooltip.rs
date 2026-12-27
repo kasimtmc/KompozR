@@ -5,6 +5,9 @@
 //! accessibility's long click, while the anchor has the keyboard focus (Escape dismisses it), or from code; one at a
 //! time through a mutator mutex, for a while or until dismissed. A tooltip with an action takes the focus where
 //! accessibility or the keyboard needs it (Tab from the anchor moves into it).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/BasicTooltip.kt` (Copyright 2023 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::accessibility_service_state_provider::remember_accessibility_service_state;
 use super::child_parent_semantics::ChildParentSemanticsModifiers;

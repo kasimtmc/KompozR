@@ -6,6 +6,9 @@
 //! [`TopAppBarScrollBehavior`] moving it with a scrolled content (material3 1.6 removed the experimental
 //! component override API that made them). Their state, colors, defaults and behaviors are in
 //! top_app_bar_defaults.rs.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/AppBar.kt` (Copyright 2021 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::content_color::LocalContentColor;
 use crate::internal::provide_content_color_text_style::ProvideContentColorTextStyle;

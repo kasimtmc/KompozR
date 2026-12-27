@@ -1,6 +1,10 @@
 //! Material's password fields, as Compose's SecureTextField.kt: a filled ([`SecureTextField`]) or outlined
 //! ([`OutlinedSecureTextField`]) field on foundation's `BasicSecureTextField`, its text obfuscated, one line, a
 //! password's keyboard, copying and cutting refused.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/SecureTextField.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::internal::strings::{Strings, get_string};
 use crate::internal::text_field_impl::TextFieldImplModifiers;

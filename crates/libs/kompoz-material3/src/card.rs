@@ -4,6 +4,9 @@
 //! Their clickable kinds ([`ClickableCard`], [`ClickableElevatedCard`], [`ClickableOutlinedCard`]: Kotlin's
 //! overloads taking `onClick`) take clicks, show the ripple, and raise or lower their shadow as they are pressed,
 //! hovered, focused or dragged ([`CardElevation`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Card.kt` (Copyright 2022 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::{ColorScheme, DisabledAlpha, content_color_for};
 use crate::internal::elevation::AnimateElevation;

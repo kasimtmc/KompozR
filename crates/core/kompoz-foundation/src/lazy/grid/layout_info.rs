@@ -1,4 +1,7 @@
 //! What a lazy grid's last layout showed (Compose's LazyGridLayoutInfo.kt and LazyGridItemInfo.kt).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/lazy/grid/LazyGridLayoutInfo.kt` (Copyright 2022 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::gestures::Orientation;
 use crate::lazy::layout::LazyKey;

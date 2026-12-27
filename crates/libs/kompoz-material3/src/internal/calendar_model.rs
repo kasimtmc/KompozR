@@ -1,6 +1,9 @@
 //! The calendar the date pickers count in (Compose's internal/CalendarModel.kt, with Compose for desktop's actuals
 //! of CalendarModel.skiko.kt: the model is [`KotlinxDatetimeCalendarModel`], skeletons are formatted by
 //! [`PlatformDateFormat`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/CalendarModel.kt` (Copyright 2022 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use std::any::Any;
 use std::cell::RefCell;

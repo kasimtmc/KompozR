@@ -1,6 +1,10 @@
 //! Remembering helpers, as Compose's internal RememberUtils.kt (adaptive-layout 1.4.0-alpha03): a value remembered (and
 //! saved) per key ([`remember_persistently_with_key`], its map and entry savers) and a remembered mutable reference
 //! ([`remember_ref`], [`remember_updated_ref`], [`RefHolder`]).
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/material3/adaptive/layout/internal/RememberUtils.kt` (Copyright 2025 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_runtime::{SavedValue, Saver, list_saver, remember, remember_saveable_with};
 use std::cell::RefCell;

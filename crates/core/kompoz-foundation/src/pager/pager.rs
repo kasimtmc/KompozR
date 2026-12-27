@@ -1,6 +1,9 @@
 //! `HorizontalPager` and `VerticalPager` (Compose's Pager.kt): pages of a page size laid out lazily, snapping to
 //! a page when let go; [`PagerDefaults`] (the snapping fling, the pages' nested scroll connection); the pager's
 //! paging semantics.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/pager/Pager.kt` (Copyright 2023 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::layout_info::{PageSize, PagerSnapDistance};
 use super::lazy_layout_pager::Pager;

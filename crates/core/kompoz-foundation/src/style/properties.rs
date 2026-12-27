@@ -5,6 +5,10 @@
 //!
 //! Compose packs the text "enums" (font style, alignment, direction, hyphens, synthesis, decoration, weight) into
 //! one `Int`; they are kept as fields here, their ids saying which are set as Compose's bits do.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/style/StyleProperties.kt`
+//! (Copyright 2026 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::animations::StyleAnimations;
 use kompoz_graphics::{

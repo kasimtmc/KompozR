@@ -1,4 +1,8 @@
 //! CLDR's plural rules (CMP's CLDRPluralRuleLists.kt, generated there from CLDR by its build: copied as it is).
+//!
+//! Translated from Compose Multiplatform's `org/jetbrains/compose/resources/plural/CLDRPluralRuleLists.kt` (Copyright
+//! 2020-2024 JetBrains s.r.o. and respective authors and developers, Apache License 2.0); the rules are CLDR's data
+//! (Copyright Unicode, Inc., Unicode License V3); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::PluralCategory;
 

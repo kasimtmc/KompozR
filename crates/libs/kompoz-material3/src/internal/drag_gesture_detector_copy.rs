@@ -2,6 +2,10 @@
 //! version of DragGestureDetector.kt"): waiting for a pointer to move past the slop across (the slider's thumb, the
 //! time picker's clock), the slop a mouse's fraction of a finger's. Its algorithm is the one foundation had when it
 //! was copied: the moves along the axis added up until past the slop, then the change offered with what went past.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/DragGestureDetectorCopy.kt` (Copyright 2022
+//! The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use kompoz_graphics::{Dp, Offset};
 use kompoz_ui::input::{

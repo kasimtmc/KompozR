@@ -1,5 +1,8 @@
 //! Window insets, as Compose's `WindowInsets`: how far the system's UI (bars, the keyboard, a display cutout,
 //! gesture edges) reaches into the window on each side, the kinds the platform reports, and their arithmetic.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/platform/PlatformWindowInsets.skiko.kt` (Copyright 2025 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::padding::PaddingValues;
 use kompoz_graphics::{Density, Dp, LayoutDirection, Path, UnitExt};

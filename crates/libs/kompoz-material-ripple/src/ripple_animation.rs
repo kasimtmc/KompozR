@@ -1,6 +1,9 @@
 //! One ripple, as Compose's RippleAnimation.kt: it fades in (75 ms) while it spreads (225 ms, FastOutSlowIn) from
 //! a third of the larger side to its radius, its center drifting from the press to the middle; once let go (and
 //! faded in) it fades out (150 ms).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material/ripple/RippleAnimation.kt` (Copyright 2019 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use kompoz_animation::{Animatable, AnimationVector1D, FastOutSlowInEasing, LinearEasing, TweenSpec};
 use kompoz_coroutines::coroutine_scope;

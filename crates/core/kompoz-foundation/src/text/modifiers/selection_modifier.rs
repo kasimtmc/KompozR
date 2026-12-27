@@ -1,5 +1,9 @@
 //! A selectable text's selection gestures (Compose's SelectionModifierElement.kt and SelectionModifierNode.kt):
 //! the long press and drag of a finger and the mouse's clicks and drags, told to the registrar.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/text/modifiers/SelectionModifierNode.kt` (Copyright 2026 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::text::long_press_text_drag_observer::TextDragObserver;
 use crate::text::selection::{

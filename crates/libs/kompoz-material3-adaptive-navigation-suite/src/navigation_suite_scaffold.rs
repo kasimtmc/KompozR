@@ -6,6 +6,10 @@
 //! [`NavigationSuite`], [`NavigationSuiteItem`]); the older API of items given to a scope
 //! ([`NavigationSuiteScaffoldWithLayoutType`], [`NavigationSuiteScope`]); colors and defaults (1.6 removed the
 //! experimental override API).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/adaptive/navigationsuite/NavigationSuiteScaffold.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::window_size_class_helper::{HeightSizeClasses, WidthSizeClasses, WindowSizeClassDp};
 use kompoz_animation::{

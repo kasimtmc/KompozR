@@ -8,6 +8,9 @@
 //! navigation bars' looks (`light_status_bars`, `light_navigation_bars`) are Android's, ignored there. KompozR's
 //! [`Dialog`] has no scrim, transition or keyboard inset of its own, and limits its content to the system's insets
 //! only where `decor_fits_system_windows` (Compose for desktop's `usePlatformInsets`): it is false here.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/BasicEdgeToEdgeDialog.kt` (Copyright 2024 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::back_handler::{BackEventCompat, PredictiveBackHandler, SwipeEdge as BackSwipeEdge};
 use crate::content_color::LocalContentColor;

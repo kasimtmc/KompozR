@@ -1,6 +1,9 @@
 //! Material-specific anchor layout logic which considers lookahead, as Compose's internal DraggableAnchors.kt: a
 //! layout's anchored-draggable state given its anchors from the layout's size (sheets, drawers, swipe-to-dismiss
 //! rows), and the layout moved by the state's offset.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/internal/DraggableAnchors.kt` (Copyright 2025 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::flags::KompozMaterial3Flags;
 use kompoz_foundation::gestures::{

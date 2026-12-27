@@ -2,6 +2,10 @@
 //! [`Scrollable2DState`] takes 2D scroll deltas inside a mutation ([`Scrollable2DState::scroll_block`], one at a
 //! time, a newer one of at least its priority cancelling an older), in its [`Scroll2DScope`];
 //! [`Scrollable2DState()`] makes one of a closure consuming them.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's
+//! `androidx/compose/foundation/gestures/Scrollable2DState.kt` (Copyright 2025 The Android Open Source Project, Apache
+//! License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::scrollable_state::{LocalFuture, ScrollableStateEq};
 use kompoz_animation::{AnimationSpec, MutatePriority, MutatorMutex, VectorConverter, animate_value, spring};

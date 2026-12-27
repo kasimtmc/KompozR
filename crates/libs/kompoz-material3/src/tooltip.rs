@@ -2,6 +2,9 @@
 //! scope its content is in ([`TooltipScope`]), where it goes around its anchor ([`TooltipAnchorPosition`]) and the
 //! position provider that puts it there, flipping it to the other side at the window's edges
 //! ([`TooltipDefaults::remember_tooltip_position_provider`]).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/Tooltip.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 // (WP5: the deprecated #[named] position providers' builders call them, as chip.rs's)
 #![allow(deprecated)]

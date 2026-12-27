@@ -1,6 +1,9 @@
 //! `Row` and `Column`, as Compose's: children one after the other along the main axis, weighted children sharing
 //! what the others leave, each placed across by its alignment or by an alignment line shared with its siblings
 //! (Compose's RowColumnMeasurePolicy and RowColumnImpl, intrinsics included).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/layout/RowColumnMeasurePolicy.kt` (Copyright 2022 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::arrangement::{HorizontalArrangement, VerticalArrangement};
 use super::{coerce_in, round};

@@ -1,5 +1,9 @@
 //! Constraints, the sizes a layout may take (Compose's `ui-unit` Constraints): what a parent lets a child measure
 //! itself to, and what text is laid out in.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/ui/unit/Constraints.kt` (Copyright
+//! 2019 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use crate::geometry::IntSize;
 use kompoz_runtime::{KotlinProperties, named};

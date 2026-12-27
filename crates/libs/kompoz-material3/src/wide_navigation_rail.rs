@@ -5,6 +5,9 @@
 //! over the content in a dialog with a scrim, or slides in from off screen; its items ([`WideNavigationRailItem`],
 //! moving between the two layouts as the rail does), colors ([`WideNavigationRailColors`]) and defaults
 //! (material3 1.6 removed the experimental override API of both rails).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/WideNavigationRail.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::color_scheme::{ColorScheme, DisabledAlpha, content_color_for};
 use crate::interactive_component_size::LocalMinimumInteractiveComponentSize;

@@ -10,6 +10,9 @@
 //! Android's views do (the same stretch shows). The layer is the node's size widened across by
 //! [`MaxSupportedElevation`] (Compose's RenderNode is its canvas', which the scroll container's clip layer makes
 //! the node's size).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/AndroidOverscroll.android.kt` (Copyright 2021 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::clip_scrollable_container::MaxSupportedElevation;
 use crate::edge_effect::{EdgeEffect, Now};

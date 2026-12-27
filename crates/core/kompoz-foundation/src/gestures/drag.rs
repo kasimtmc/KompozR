@@ -1,5 +1,8 @@
 //! Drags, as Compose's `DragGestureDetector.kt`: the touch slop (`await_touch_slop_or_cancellation`), following a
 //! pointer (`await_drag_or_cancellation`, `drag`), and the detectors made of them.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/gestures/DragGestureDetector.kt` (Copyright 2020 The
+//! Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::Orientation;
 use super::for_each::await_each_gesture;

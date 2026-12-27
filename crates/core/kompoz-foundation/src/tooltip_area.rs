@@ -1,6 +1,9 @@
 //! `TooltipArea`, as Compose for desktop's TooltipArea.desktop.kt: a tooltip shown in a popup after the mouse rested
 //! over the area for a while — by the cursor (following it) or by the area's bounds ([`TooltipPlacement`]) —, hidden
 //! by a press, or once the mouse left both the area and the tooltip.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/TooltipArea.desktop.kt` (Copyright 2020 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::layout::Box;
 use kompoz_coroutines::{Job, LaunchedEffect, delay_ms, remember_coroutine_scope, snapshot_flow};

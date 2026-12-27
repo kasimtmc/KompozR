@@ -1,4 +1,7 @@
 //! Keylines and keyline lists, the structure every carousel is built on (Compose's internal `KeylineList.kt`).
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/carousel/KeylineList.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::carousel::CarouselAlignment;
 use kompoz_graphics::lerp as lerp_float;

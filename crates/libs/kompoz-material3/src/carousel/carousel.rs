@@ -1,6 +1,9 @@
 //! The carousels and their defaults (Compose's `Carousel.kt`): the multi-browse, uncontained and centered hero
 //! carousels over the internal [`Carousel`], a pager whose page size and snap position its keylines give, each item
 //! masked and moved by the keylines as it scrolls.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/carousel/Carousel.kt` (Copyright 2024 The Android Open
+//! Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::carousel_item_scope::CarouselItemScope;
 use super::carousel_state::{CarouselItemDrawInfo, CarouselState};

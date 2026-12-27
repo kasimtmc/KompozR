@@ -6,6 +6,9 @@
 //! here each callback's node is told where its layout went after each layout pass that moved it (the global
 //! position callbacks), and keeps its own throttle and debounce on the frame clock — the same callbacks, at the
 //! same times.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/ui/spatial/RelativeLayoutBounds.kt` (Copyright 2024 The Android
+//! Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use crate::layout::{GlobalPositionAwareModifierNode, LayoutCoordinates, UnplacedAwareModifierNode};
 use crate::modifier::{DelegatedNode, ModifierNode, NodeCx, NodeHandle, ObserverModifierNode};

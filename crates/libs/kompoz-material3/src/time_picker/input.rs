@@ -1,5 +1,9 @@
 //! The text input ([`TimeInput`]'s): its hour and minute fields, what they accept as typed, their supporting
 //! text and what happens when what is typed is wrong.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/material3/TimePicker.kt` (Copyright
+//! 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see
+//! NOTICE).
 
 use super::*;
 

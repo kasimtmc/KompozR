@@ -1,4 +1,7 @@
 //! The scroll input ([`TimeScroll`]'s): two wheels of numbers scrolled to the time.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/material3/TimePicker.kt` (Copyright 2023 The Android Open Source
+//! Project, Apache License 2.0); changed: translated to Rust and adapted for KompozR (see NOTICE).
 
 use super::*;
 

@@ -4,6 +4,10 @@
 //! visual_text): what is laid out and drawn), each with the selection and composition mapped onto it, kept in
 //! derived states; the edits the field makes, in the shown text's terms, mapped back and made as the user (through
 //! the field's [`InputTransformation`]); offsets mapped both ways.
+//!
+//! Translated from Jetpack Compose's `androidx/compose/foundation/text/input/internal/TransformedTextFieldState.kt`
+//! (Copyright 2024 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use super::codepoint_transformation::{CodepointTransformation, same_codepoint_transformation, to_visual_text};
 use super::offset_mapping_calculator::OffsetMappingCalculator;

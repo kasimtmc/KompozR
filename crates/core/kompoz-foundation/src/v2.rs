@@ -1,6 +1,10 @@
 //! Compose for desktop's `androidx.compose.foundation.v2`: the [`ScrollbarAdapter`] scrollbars take (v2/Scrollbar.skiko.kt),
 //! in `f64` (a list of millions of items, or content measured in fractions), and its adapters of a scroll state, a
 //! lazy list's and a lazy grid's.
+//!
+//! Closely adapted, in whole or in part, from Jetpack Compose's `androidx/compose/foundation/v2/Scrollbar.skiko.kt`
+//! (Copyright 2023 The Android Open Source Project, Apache License 2.0); changed: translated to Rust and adapted for
+//! KompozR (see NOTICE).
 
 use crate::gestures::{LocalFuture, Orientation, ScrollableStateExtensions};
 use crate::lazy::LazyListState;
