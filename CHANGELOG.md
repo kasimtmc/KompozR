@@ -212,6 +212,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   pitch kept — as it starts (`SoundSettings`): its first samples were decoded at full volume and normal speed before
   the settings set right after the start arrived (what a player resumed at another speed heard for its first 400 ms,
   and why `volume_and_speed_apply` failed under load). The web's software player starts with them too.
+- The engine's audio tap test (`the_tap_holds_the_samples_heard_at_the_heard_clock`) hears the sound through a
+  stepped device the test takes 16 ms at a time from, so every one of its 60 windows is checked however busy the
+  machine (on macOS CI, its real-time device and 16 ms sleeps gave 10 windows a second where 20 were asked for).
+  It found that a tap's window reached back across a seek into samples decoded ahead and never heard: they read 0
+  now, as before a new media. A seek of KompozR's own sound no longer lets a playing device take what was decoded
+  before it, nor drops the first samples after it: the feed is flushed as the seek is asked for with the decoding
+  thread held off, and nothing pending is written once a seek is asked for (`seeks_land_on_the_sample_of_their_time`
+  failed now and then on one busy core).
 - The JPEG decoder's NEON code runs under Miri, interpreted for 64-bit Arm (CI's `miri` job runs it with
   `--target aarch64-unknown-linux-gnu`): its narrowing shifts by an immediate, and the two saturating narrows Miri
   doesn't implement are written under `cfg(miri)` as they are defined. The codecs' own NEON paths are still not run
