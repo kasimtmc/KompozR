@@ -277,10 +277,10 @@ mod tests {
             fn data(&mut self, bytes: &[u8]) -> bool {
                 self.body.extend_from_slice(bytes);
                 // (the first part came before the server sent the rest)
-                if self.body == b"first" {
-                    if let Some(gate) = self.gate.take() {
-                        gate.send(()).unwrap();
-                    }
+                if self.body == b"first"
+                    && let Some(gate) = self.gate.take()
+                {
+                    gate.send(()).unwrap();
                 }
                 true
             }
