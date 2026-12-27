@@ -1,0 +1,36 @@
+// Kotlin/JVM's access-ordered `LinkedHashMap` and the LRU cache idiom: a subclass overriding `removeEldestEntry`.
+
+fun lru(): String {
+    val recent = LinkedHashMap<String, Int>(16, 0.75f, true)
+    recent["a"] = 1
+    recent["b"] = 2
+    recent["a"]
+    val cache = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > 2
+    }
+    cache["x"] = 1
+    cache["y"] = 2
+    cache["x"]
+    cache["z"] = 3
+    val bounded: MutableMap<String, Int> = object : LinkedHashMap<String, Int>(4) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean {
+            return size > 1 && eldest?.key == "drop"
+        }
+    }
+    bounded["drop"] = 0
+    bounded["keep"] = 1
+    return "$recent $cache $bounded"
+}
+
+class LruCache(private val max: Int) : LinkedHashMap<String, Int>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > max
+}
+
+fun cached(): String {
+    val cache: MutableMap<String, Int> = LruCache(2)
+    cache["a"] = 1
+    cache["b"] = 2
+    cache["a"]
+    cache["c"] = 3
+    return "$cache"
+}

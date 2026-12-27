@@ -66,11 +66,13 @@ mod pipeline;
 mod session;
 mod software_decoder;
 mod software_sound;
+mod typefind_gate;
 
 use callbacks::*;
 pub use export::LinuxExport;
 use gpu_frames::*;
 use session::*;
+use typefind_gate::TypefindGate;
 
 /// (stage 18) How many times KompozR's decoder elements (`kompozav1dec`, `kompozvp9dec`, `kompozvp8dec`,
 /// `kompoztheoradec`) opened to decode a stream in this process: which decoder played, for tests and diagnostics.
@@ -444,6 +446,11 @@ functions! {
     gst_element_class_set_static_metadata: fn(Ptr, *const c_char, *const c_char, *const c_char, *const c_char) = c"gst_element_class_set_static_metadata";
     gst_element_message_full: fn(Ptr, c_uint, u32, c_int, *mut c_char, *mut c_char, *const c_char, *const c_char, c_int) = c"gst_element_message_full";
     gst_object_get_parent: fn(Ptr) -> Ptr = c"gst_object_get_parent";
+    // (stage 20) typefind_gate.rs: `have-type`'s emission hook
+    g_type_from_name: fn(*const c_char) -> GType = c"g_type_from_name";
+    g_signal_lookup: fn(*const c_char, GType) -> c_uint = c"g_signal_lookup";
+    g_signal_add_emission_hook: fn(c_uint, u32, unsafe extern "C" fn(Ptr, c_uint, Ptr, Ptr) -> Gboolean, Ptr, Ptr) -> c_ulong = c"g_signal_add_emission_hook";
+    g_value_get_object: fn(Ptr) -> Ptr = c"g_value_get_object";
     gst_structure_get_value: fn(Ptr, *const c_char) -> Ptr = c"gst_structure_get_value";
     gst_value_array_get_size: fn(Ptr) -> c_uint = c"gst_value_array_get_size";
     gst_value_array_get_value: fn(Ptr, c_uint) -> Ptr = c"gst_value_array_get_value";
@@ -760,6 +767,8 @@ struct State {
 struct Shared {
     lib: &'static Lib,
     pipeline: Ptr,
+    /// (stage 20) Its typefinds held while a change of its state up runs (see [`TypefindGate`]).
+    typefinds: Arc<TypefindGate>,
     /// The app sink frames reach (owned), or null for an audio player.
     video_sink: Ptr,
     /// (stage 17 V7) The video bin the app sink is in (owned), playbin3's video sink unless a native layer's is.
@@ -1057,6 +1066,7 @@ fn open_session(
         let shared = Arc::new(Shared {
             lib,
             pipeline,
+            typefinds: TypefindGate::new(lib, pipeline),
             video_sink,
             video_bin: if video_bin.is_null() { video_bin } else { (f.gst_object_ref)(video_bin) },
             native: Mutex::new(None),
@@ -1202,7 +1212,9 @@ fn open_session(
             session.shared.post_application(c"kompoz-missing");
         } else if session.shared.color.refused.is_some() {
             session.shared.post_application(c"kompoz-refused");
-        } else if (f.gst_element_set_state)(pipeline, STATE_PAUSED) == STATE_CHANGE_FAILURE {
+        } else if session.shared.typefinds.up(|| (f.gst_element_set_state)(pipeline, STATE_PAUSED))
+            == STATE_CHANGE_FAILURE
+        {
             media_log(|| format!("{uri}: the pipeline didn't start"));
         }
         media_log(|| format!("open {uri} audio_only={audio_only}"));
@@ -1311,8 +1323,9 @@ fn decode_frame(uri: &str, position_ms: i64, headers: &BTreeMap<String, String>)
             std::ptr::null_mut(),
             0,
         );
+        let typefinds = TypefindGate::new(lib, pipeline);
         let mut sample: Ptr = std::ptr::null_mut();
-        if (f.gst_element_set_state)(pipeline, STATE_PAUSED) != STATE_CHANGE_FAILURE
+        if typefinds.up(|| (f.gst_element_set_state)(pipeline, STATE_PAUSED)) != STATE_CHANGE_FAILURE
             && (f.gst_element_get_state)(pipeline, std::ptr::null_mut(), std::ptr::null_mut(), 10 * SECOND)
                 == STATE_CHANGE_SUCCESS
         {

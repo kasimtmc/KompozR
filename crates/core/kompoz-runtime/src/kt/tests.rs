@@ -414,6 +414,59 @@ fn hash_collection_constructors_are_javas() {
 }
 
 #[test]
+fn linked_hash_maps_in_access_order_and_of_subclasses() {
+    // Access order: each use moves its entry last, `containsKey` isn't a use.
+    let m: MutableMap<&str, i32> = LinkedHashMap((16, 0.75, true));
+    m.put("a", 1);
+    m.put("b", 2);
+    m.put("c", 3);
+    assert_eq!(m.get("a"), Some(1));
+    assert!(m.contains_key("b"));
+    m.put("b", 20);
+    assert_eq!(template!(m), "{c=3, a=1, b=20}");
+    assert_eq!(m.get_or_put("c", || 0), 3);
+    assert_eq!(template!(m), "{a=1, b=20, c=3}");
+    // (not asked: insertion order, a put of a key it has keeping its place)
+    let plain: MutableMap<&str, i32> = LinkedHashMap((16, 0.75, false));
+    plain.put("a", 1);
+    plain.put("b", 2);
+    plain.get("a");
+    plain.put("a", 3);
+    assert_eq!(template!(plain), "{a=3, b=2}");
+    // A subclass's `removeEldestEntry`: an LRU cache of 2, asked after each new entry only, `this` the map.
+    struct Lru(std::rc::Rc<std::cell::RefCell<Vec<String>>>);
+    impl LinkedHashMapCallbacks<&'static str, i32> for Lru {
+        fn remove_eldest_entry(
+            &self,
+            map: &MutableMap<&'static str, i32>,
+            eldest: MutableEntry<&'static str, i32>,
+        ) -> bool {
+            self.0.borrow_mut().push(format!("{}={}", eldest.key(), eldest.value()));
+            map.size() > 2
+        }
+    }
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let lru = MutableMap::linked(16, 0.75, true, Lru(asked.clone()));
+    lru.put("a", 1);
+    lru.put("b", 2);
+    lru.get("a");
+    lru.put("c", 3);
+    lru.put("c", 30);
+    assert_eq!(template!(lru), "{a=1, c=30}");
+    assert_eq!(*asked.borrow(), ["a=1", "a=1", "b=2"]);
+    lru.put_all([("d", 4), ("e", 5)]);
+    assert_eq!(template!(lru), "{d=4, e=5}");
+    // (the entry given is the map's: its `setValue` writes into it, not a use)
+    let m2 = lru.clone();
+    m2.entry_list()[0].set_value(40);
+    assert_eq!(template!(lru), "{d=40, e=5}");
+    assert_eq!(
+        thrown(|| drop(LinkedHashMap::<i32, i32>((-1, 0.75, true)))),
+        "IllegalArgumentException: Illegal initial capacity: -1"
+    );
+}
+
+#[test]
 fn mutable_collections_are_one_object_shared() {
     // A function given the list changes the caller's; two holders see one object; `==` the elements, `same` the object.
     fn drop_first(xs: MutableList<i32>) -> i32 {

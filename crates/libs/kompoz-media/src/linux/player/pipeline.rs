@@ -35,7 +35,13 @@ impl Shared {
 
     pub(super) fn set_state(&self, state: c_uint) {
         // SAFETY: the pipeline lives as long as the session.
-        unsafe { (self.f().gst_element_set_state)(self.pipeline, state) };
+        let change = || unsafe { (self.f().gst_element_set_state)(self.pipeline, state) };
+        // ((stage 20) a change up — from READY after a video sink's swap too —: its typefinds held while it runs)
+        if state > self.current_state() {
+            self.typefinds.up(change)
+        } else {
+            change()
+        };
     }
 
     fn current_state(&self) -> c_uint {

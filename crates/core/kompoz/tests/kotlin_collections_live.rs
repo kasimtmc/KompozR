@@ -188,6 +188,47 @@ kompoz! {
         } catch (e: IllegalArgumentException) {
             "IllegalArgumentException: ${e.message}"
         }
+
+    // ---- an access-ordered LinkedHashMap, and the LRU cache of a subclass's removeEldestEntry ----
+
+    fun lruMaps(): String {
+        val recent = LinkedHashMap<String, Int>(16, 0.75f, true)
+        recent["a"] = 1
+        recent["b"] = 2
+        recent["a"]
+        recent.containsKey("b")
+        val cache = object : LinkedHashMap<String, Int>(16, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > 2
+        }
+        cache["x"] = 1
+        cache["y"] = 2
+        cache["x"]
+        cache["z"] = 3
+        val bounded: MutableMap<String, Int> = object : LinkedHashMap<String, Int>(4) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean {
+                return size > 1 && eldest?.key == "drop"
+            }
+        }
+        bounded["drop"] = 0
+        bounded["keep"] = 1
+        bounded["more"] = 2
+        return "$recent $cache $bounded"
+    }
+
+    class LruCache(private val max: Int) : LinkedHashMap<String, Int>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Int>?): Boolean = size > max
+    }
+
+    fun lruClass(): String {
+        val cache: MutableMap<String, Int> = LruCache(2)
+        cache["a"] = 1
+        cache["b"] = 2
+        cache["a"]
+        cache["c"] = 3
+        cache.getOrPut("a") { 0 }
+        cache["d"] = 4
+        return "$cache"
+    }
 }
 
 fn mutable_maps_views_are_live() {
@@ -244,6 +285,11 @@ fn hash_collection_constructors() {
     assert_eq!(bad_load_factor(), "IllegalArgumentException: Illegal load factor: 0.0");
 }
 
+fn access_ordered_linked_hash_maps() {
+    assert_eq!(lru_maps(), "{b=2, a=1} {x=1, z=3} {keep=1, more=2}");
+    assert_eq!(lru_class(), "{a=1, d=4}");
+}
+
 fn map_entries_by_kotlins_names() {
     assert_eq!(entries(), "x1y2xy3x1y2z3z3");
 }
@@ -257,5 +303,6 @@ fn main() {
         ("mutable_entries_write_through", mutable_entries_write_through),
         ("array_list_constructors", array_list_constructors),
         ("hash_collection_constructors", hash_collection_constructors),
+        ("access_ordered_linked_hash_maps", access_ordered_linked_hash_maps),
     ]);
 }

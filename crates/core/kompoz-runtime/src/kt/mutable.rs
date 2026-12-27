@@ -899,33 +899,113 @@ impl<T: KtToString> fmt::Display for MutableSet<T> {
 /// Kotlin's `LinkedHashMap`) shared by every clone of it.
 pub struct MutableMap<K, V> {
     cell: Rc<RefCell<KtMap<K, V>>>,
+    /// (stage 20) Kotlin/JVM's `LinkedHashMap` made in access order or of a subclass's (see
+    /// [`LinkedHashMapCallbacks`]); none for every other map.
+    linked: Option<Rc<Linked<K, V>>>,
+}
+
+/// (stage 20) How a `LinkedHashMap` made with Java's three-parameter constructor, or a subclass's, keeps itself.
+struct Linked<K, V> {
+    /// Its entries in the order they were last used (`get`, `put`, `getOrPut`: the least recently used first), not
+    /// the order they were put in.
+    access_order: bool,
+    /// A subclass's `removeEldestEntry`.
+    callbacks: Option<Box<dyn LinkedHashMapCallbacks<K, V>>>,
+}
+
+/// (stage 20) Kotlin/JVM's `LinkedHashMap`'s open member, which a subclass overrides — Android's LRU cache idiom:
+/// `object : LinkedHashMap<K, V>(16, 0.75f, true) { override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K,
+/// V>?) = size > 100 }`, a [`MutableMap`] made by [`MutableMap::linked`] of an implementation of it.
+///
+/// Kotlin: `open class LinkedHashMap<K, V>(initialCapacity: Int, loadFactor: Float, accessOrder: Boolean) : MutableMap<K, V>`
+pub trait LinkedHashMapCallbacks<K, V> {
+    /// Whether the map removes its eldest entry (the one put, or in access order used, longest ago), asked each
+    /// time a new entry was put into it (`map` the map, Kotlin's `this`: its `size` counts the new entry). Java's:
+    /// never.
+    fn remove_eldest_entry(&self, map: &MutableMap<K, V>, eldest: MutableEntry<K, V>) -> bool {
+        let _ = (map, eldest);
+        false
+    }
 }
 
 impl<K, V> Clone for MutableMap<K, V> {
     /// The same map.
     fn clone(&self) -> Self {
-        MutableMap { cell: self.cell.clone() }
+        MutableMap { cell: self.cell.clone(), linked: self.linked.clone() }
     }
 }
 
 impl<K, V> Default for MutableMap<K, V> {
     fn default() -> Self {
-        MutableMap { cell: Rc::new(RefCell::new(KtMap::default())) }
+        MutableMap { cell: Rc::new(RefCell::new(KtMap::default())), linked: None }
     }
 }
 
 impl<K, V> MutableMap<K, V> {
     /// A new map of `entries`.
     pub fn of(entries: KtMap<K, V>) -> MutableMap<K, V> {
-        MutableMap { cell: Rc::new(RefCell::new(entries)) }
+        MutableMap { cell: Rc::new(RefCell::new(entries)), linked: None }
     }
     /// A new empty map.
     pub fn new() -> MutableMap<K, V> {
         MutableMap::default()
     }
+    /// Whether it keeps its entries in the order they were last used (a `LinkedHashMap` made in access order).
+    pub fn access_order(&self) -> bool {
+        self.linked.as_ref().is_some_and(|l| l.access_order)
+    }
     /// Whether it is the same map as `other` (Kotlin's `===`).
     pub fn same(&self, other: &MutableMap<K, V>) -> bool {
         Rc::ptr_eq(&self.cell, &other.cell)
+    }
+}
+
+impl<K: 'static, V: 'static> MutableMap<K, V> {
+    /// (stage 20) Java's `LinkedHashMap(initialCapacity, loadFactor, accessOrder)` of a subclass whose open member
+    /// `callbacks` are: in access order, its entries in the order they were last used (`get`, `put`, `getOrPut`),
+    /// else in the order they were put in; after each new entry it removes its eldest when the callbacks say.
+    ///
+    /// # Panics
+    /// Java's `IllegalArgumentException` for a negative capacity or a load factor that isn't above 0.
+    pub fn linked(
+        initial_capacity: i32,
+        load_factor: f32,
+        access_order: bool,
+        callbacks: impl LinkedHashMapCallbacks<K, V> + 'static,
+    ) -> MutableMap<K, V> {
+        let capacity = super::collections::checked_capacity(initial_capacity, load_factor);
+        MutableMap {
+            cell: Rc::new(RefCell::new(KtMap { entries: Vec::with_capacity(capacity) })),
+            linked: Some(Rc::new(Linked { access_order, callbacks: Some(Box::new(callbacks)) })),
+        }
+    }
+    /// [`linked`](Self::linked) of Java's other constructors: `LinkedHashMap(initialCapacity, loadFactor)`, kept in
+    /// the order its entries are put in.
+    pub fn linked_with_load_factor(
+        initial_capacity: i32,
+        load_factor: f32,
+        callbacks: impl LinkedHashMapCallbacks<K, V> + 'static,
+    ) -> MutableMap<K, V> {
+        MutableMap::linked(initial_capacity, load_factor, false, callbacks)
+    }
+    /// `LinkedHashMap(initialCapacity)`'s (see [`linked`](Self::linked)).
+    pub fn linked_with_capacity(
+        initial_capacity: i32,
+        callbacks: impl LinkedHashMapCallbacks<K, V> + 'static,
+    ) -> MutableMap<K, V> {
+        MutableMap::linked(initial_capacity, 0.75, false, callbacks)
+    }
+    /// `LinkedHashMap()`'s (see [`linked`](Self::linked)).
+    pub fn linked_empty(callbacks: impl LinkedHashMapCallbacks<K, V> + 'static) -> MutableMap<K, V> {
+        MutableMap::linked(16, 0.75, false, callbacks)
+    }
+    /// Java's own `LinkedHashMap(initialCapacity, loadFactor, accessOrder)`, no subclass's.
+    pub(crate) fn linked_plain(initial_capacity: i32, load_factor: f32, access_order: bool) -> MutableMap<K, V> {
+        let capacity = super::collections::checked_capacity(initial_capacity, load_factor);
+        MutableMap {
+            cell: Rc::new(RefCell::new(KtMap { entries: Vec::with_capacity(capacity) })),
+            linked: Some(Rc::new(Linked { access_order, callbacks: None::<Box<dyn LinkedHashMapCallbacks<K, V>>> })),
+        }
     }
 }
 
@@ -945,6 +1025,11 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
     /// Kotlin's `map[key]`: its value, or null.
     /// Kotlin: `get(key: K): V?`
     pub fn get(&self, key: K) -> Option<V> {
+        if self.access_order() {
+            let mut m = self.cell.borrow_mut();
+            m.touch(&key);
+            return m.get(key);
+        }
         self.cell.borrow().get(key)
     }
     /// Kotlin: `containsKey(key: K): Boolean`
@@ -954,7 +1039,27 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
     /// Sets the key's value (keeping its place if it has one): the value it had.
     /// Kotlin: `put(key: K, value: V): V?`
     pub fn put(&self, key: K, value: V) -> Option<V> {
-        self.cell.borrow_mut().put(key, value)
+        let Some(linked) = &self.linked else { return self.cell.borrow_mut().put(key, value) };
+        let old = {
+            let mut m = self.cell.borrow_mut();
+            if linked.access_order {
+                m.touch(&key);
+            }
+            m.put(key, value)
+        };
+        if old.is_none() {
+            self.after_insertion(linked);
+        }
+        old
+    }
+    /// (stage 20) A new entry put into a `LinkedHashMap` of a subclass's: its eldest removed when the subclass's
+    /// `removeEldestEntry` says (asked with the map not borrowed: it reads it).
+    fn after_insertion(&self, linked: &Linked<K, V>) {
+        let Some(callbacks) = &linked.callbacks else { return };
+        let Some((k, v)) = self.cell.borrow().as_slice().first().cloned() else { return };
+        if callbacks.remove_eldest_entry(self, self.entry_of(k.clone(), v)) {
+            self.cell.borrow_mut().remove(k);
+        }
     }
     /// Kotlin's `map[key] = value`.
     /// Kotlin: `set(key: K, value: V)`
@@ -964,6 +1069,13 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
     /// Kotlin: `putAll(from: Map<out K, V>)`
     pub fn put_all(&self, entries: impl IntoIterator<Item = (K, V)>) {
         let entries: Vec<(K, V)> = entries.into_iter().collect();
+        if self.linked.is_some() {
+            // (each one as `put`: used, and the eldest asked about after each new one)
+            for (k, v) in entries {
+                self.put(k, v);
+            }
+            return;
+        }
         self.cell.borrow_mut().put_all(entries);
     }
     /// The value the key had, removed.
@@ -1013,18 +1125,30 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
     /// (stage 16 K4) Its entries as they are now, each Kotlin's `MutableEntry` of it (what `for (e in map)` gives).
     pub fn entry_list(&self) -> Vec<MutableEntry<K, V>> {
         let pairs: Vec<(K, V)> = self.cell.borrow().as_slice().to_vec();
+        let backing = self.entry_backing();
+        pairs.into_iter().map(|(k, v)| MutableEntry::new(k, v, backing.clone())).collect()
+    }
+    /// An entry of it (`MutableEntry`, its `setValue` the map's).
+    fn entry_of(&self, key: K, value: V) -> MutableEntry<K, V> {
+        MutableEntry::new(key, value, self.entry_backing())
+    }
+    /// What its entries read and write (an entry's `setValue` sets the value in its place: not a use of it, as
+    /// Java's `LinkedHashMap`'s).
+    fn entry_backing(&self) -> Rc<EntryBacking<K, V>> {
         let (read, write) = (self.clone(), self.clone());
-        let backing: Rc<EntryBacking<K, V>> = Rc::new(EntryBacking {
+        Rc::new(EntryBacking {
             read: Box::new(move |k: &K| read.cell.borrow().get_ref(k).cloned()),
             write: Box::new(move |k: K, v: V| {
-                write.put(k, v);
+                write.cell.borrow_mut().put(k, v);
             }),
-        });
-        pairs.into_iter().map(|(k, v)| MutableEntry::new(k, v, backing.clone())).collect()
+        })
     }
     /// Kotlin's `getOrPut(key) { … }`: its value, else `default`'s (made with the map not borrowed), put first.
     /// Kotlin: `getOrPut(key: K, defaultValue: () -> V): V`
     pub fn get_or_put(&self, key: K, default: impl FnOnce() -> V) -> V {
+        if self.access_order() && self.cell.borrow_mut().touch(&key) {
+            return self.cell.borrow().get_ref(&key).cloned().expect("the entry just used");
+        }
         if let Some(v) = self.cell.borrow().get_ref(&key) {
             return v.clone();
         }
@@ -1035,6 +1159,9 @@ impl<K: PartialEq + Clone + 'static, V: Clone + 'static> MutableMap<K, V> {
     /// [`get_or_put`](Self::get_or_put)'s suspending twin.
     #[doc(hidden)]
     pub async fn get_or_put_async(&self, key: K, default: impl AsyncFnOnce() -> V) -> V {
+        if self.access_order() && self.cell.borrow_mut().touch(&key) {
+            return self.cell.borrow().get_ref(&key).cloned().expect("the entry just used");
+        }
         if let Some(v) = self.cell.borrow().get_ref(&key) {
             return v.clone();
         }
