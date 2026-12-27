@@ -33,6 +33,12 @@ pub use exoplayer::{ExoPlayerMaker, exoplayer_engine_registered, register_exopla
 pub mod shared {
     pub use super::mediacodec::video_layer::{LayerHolder, holder_of_surface, sink as layer_sink};
     pub use super::mediacodec::{container_color, engine as mediacodec_engine, frame_at, has_own_video, prober};
+
+    /// Java's main thread, where ExoPlayer's sessions live: a job queued there from any thread (the process's
+    /// runtime's main queue, run between the looper's other work).
+    pub fn main_thread() -> kompoz_media_engine::engine::SessionThread {
+        std::sync::Arc::new(|job: Box<dyn FnOnce() + Send>| kompoz_platform::android::runtime::run_on_main_thread(job))
+    }
 }
 
 /// ExoPlayer's engine as a library registers it (kompoz-media-exoplayer: its natives found in its JNI hook).
@@ -64,14 +70,16 @@ mod exoplayer {
 }
 
 /// `JNI_OnLoad` (the library's JNI hook, where the app's classes are): KompozMediaCodecSupport's natives registered,
-/// the engine maker set.
+/// the engine maker set (the process's, every thread's: a thumbnail decoded on a thread of the app's own attaches it
+/// to the JVM).
 #[cfg(target_os = "android")]
 pub(crate) fn load(env: &jni::Env<'_>) {
     use kompoz_media_engine::engine::{
-        PlaybackEngine, UnavailableEngine, set_media_http_client, set_playback_engine_factory,
+        PlaybackEngine, UnavailableEngine, set_media_http_client, set_platform_playback_engine_factory,
     };
     use kompoz_media_engine::{AndroidEngine, default_android_engine};
     use std::rc::Rc;
+    use std::sync::Arc;
 
     // (The media modules fetch their side files — an http(s) subtitle track's file — with the images' HTTP client,
     // as on the desktops: KompozContent's.)
@@ -81,7 +89,7 @@ pub(crate) fn load(env: &jni::Env<'_>) {
     // (stage 17 V8; stage 20) The engine an app asked for: ExoPlayer's where kompoz-media-exoplayer registered it,
     // else KompozR's own (the NDK's MediaCodec); AndroidEngine::MediaCodec always the latter. Asked for when a player
     // opens: the libraries' JNI hooks have all run by then, in whatever order.
-    set_playback_engine_factory(Some(Rc::new(|config: &kompoz_media_engine::engine::EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(|config: &kompoz_media_engine::engine::EngineConfig| {
         let asked = match config.android_engine {
             AndroidEngine::Auto => default_android_engine(),
             asked => asked,

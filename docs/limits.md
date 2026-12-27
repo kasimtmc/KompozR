@@ -827,7 +827,7 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   fragmented MP4 that has neither a duration nor an index is measured only from a file (over HTTP its `durationMs` is
   null), a Matroska track's `bitrate` is known only from its muxer's statistics tags, and HDR10+ is looked for in the
   first three pictures. Other media are the platform's to tell: on Android the NDK's MediaExtractor (no HDR10+); on the
-  desktop and the web, and for adaptive streams everywhere, a paused, silent session of the engine (one at a time, given
+  desktop and the web, and for adaptive streams everywhere, a paused, silent session of the engine (one at a time on a thread, given
   up after 15 seconds), which tells no codec MIME types or `codecs`, no Dolby Vision, the channels and sample rate of the
   playing audio track alone, and only media the engine can open. A server without byte ranges is read up to 4 MiB. On the web a media of another
   origin without CORS is told by the browser's element: its size and duration.

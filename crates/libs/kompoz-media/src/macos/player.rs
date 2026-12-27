@@ -60,7 +60,8 @@ use kompoz_media_engine::ExtensionRendererMode;
 use kompoz_media_engine::audio::{AudioEffects, AudioTap, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
+    UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client,
+    set_platform_playback_engine_factory,
 };
 use kompoz_media_engine::software_video::CodedSource as _;
 use kompoz_media_engine::software_video::{
@@ -1914,7 +1915,7 @@ fn av_decode_frame(
     })
 }
 
-/// macOS's media engine, set as the platform starts (on the main thread): AVFoundation, always there;
+/// macOS's media engine, set as the platform starts (the process's, every thread's): AVFoundation, always there;
 /// `KOMPOZ_MEDIA=0` turns playback off (every open failing with an error saying so). The media modules fetch their
 /// side files (subtitles) with the images' HTTP client.
 pub fn install_media_engine() {
@@ -1922,7 +1923,7 @@ pub fn install_media_engine() {
     // (stage 17 V6a) The downloads, fetched with NSURLSession (the adaptive streams' formats, which the bridge reads
     // DASH and Smooth Streaming with, are their libraries', registered as they are linked).
     crate::downloads::install_desktop_downloads(Arc::new(super::http::NsHttp));
-    set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
+    set_platform_playback_engine_factory(Some(Arc::new(|config: &EngineConfig| {
         if std::env::var_os("KOMPOZ_MEDIA").is_some_and(|v| v == "0") {
             return Rc::new(UnavailableEngine::new("media playback was turned off (KOMPOZ_MEDIA=0)"))
                 as Rc<dyn PlaybackEngine>;

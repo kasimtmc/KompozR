@@ -1,20 +1,27 @@
 //! What the platform's engine says of a media KompozR's own reader doesn't know: opened in a session that is never
 //! played, silent, its description, its tracks and its first frame's colours taken, then released.
+//!
+//! (stage 20) From any thread: the session is opened on the calling thread (every engine's sessions run on threads of
+//! their own), or on its engine's one thread where it has one ([`PlaybackEngine::session_thread`]: ExoPlayer's, Java's
+//! main thread), parked there and released there; what it reports is read here. Its time limits are the coroutine's
+//! dispatcher's (a test's virtual clock), the wall clock's on a thread of the app's own with its own executor.
 
 use super::{DynamicRange, MediaProbe, ProbedAudioTrack, ProbedSubtitleTrack, ProbedVideo};
 use crate::engine::{
-    GpuVideoFrame, Job, MediaInfo, OutputChange, PlaybackEngine, PlaybackSession, SerialQueue, SessionEvent,
-    SessionListener, VideoOutput,
+    EngineConfig, GpuVideoFrame, Job, MediaInfo, OutputChange, PlaybackEngine, PlaybackSession, SerialQueue,
+    SessionEvent, SessionListener, SessionThread, VideoOutput,
 };
 use crate::types::{MediaTrack, TrackType};
 use kompoz_coroutines::sync::Mutex;
 use kompoz_coroutines::with_timeout_or_null;
 use kompoz_video::{ColorTransfer, VideoColor};
 use std::cell::RefCell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
+use std::future::Future;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::task::Poll;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::task::{Poll, Waker};
 use std::time::Duration;
 
 /// How long a session has to open.
@@ -23,9 +30,13 @@ const OPENING: Duration = Duration::from_secs(15);
 const SETTLING: Duration = Duration::from_secs(2);
 
 kompoz_runtime::tls::thread_local! {
-    /// One session at a time: a list probing hundreds of files doesn't open hundreds of decoders.
+    /// One session at a time on a thread: a list probing hundreds of files doesn't open hundreds of decoders.
     static ONE: Mutex = Mutex::new(false);
+    /// The sessions opened on this thread (an engine's session thread) for probes on other threads, by id.
+    static PARKED: RefCell<HashMap<u64, Rc<dyn PlaybackSession>>> = RefCell::new(HashMap::new());
 }
+
+static NEXT_PARKED: AtomicU64 = AtomicU64::new(1);
 
 /// The lock, given back however the probe ends.
 struct Turn(Mutex);
@@ -36,15 +47,32 @@ impl Drop for Turn {
     }
 }
 
+/// Where an open session is: here, or parked on its engine's thread.
+enum Held {
+    Here(Rc<dyn PlaybackSession>),
+    There(SessionThread, u64),
+}
+
 /// An open session, released however the probe ends (its coroutine cancelled too).
 struct Opened {
-    session: Rc<dyn PlaybackSession>,
+    held: Held,
     queue: Arc<SerialQueue>,
 }
 
 impl Drop for Opened {
     fn drop(&mut self) {
-        self.session.release();
+        match &self.held {
+            Held::Here(session) => session.release(),
+            // (queued after its opening: released there once opened)
+            Held::There(thread, id) => {
+                let id = *id;
+                thread(Box::new(move || {
+                    if let Some(session) = PARKED.with(|p| p.borrow_mut().remove(&id)) {
+                        session.release();
+                    }
+                }));
+            }
+        }
         self.queue.close();
     }
 }
@@ -67,9 +95,10 @@ impl Said {
     }
 }
 
-/// Opens `uri` with `engine`: what it is, none when it can't be opened in time.
+/// Opens `uri` with `engine` (made for `config`): what it is, none when it can't be opened in time.
 pub async fn probe(
     engine: Rc<dyn PlaybackEngine>,
+    config: EngineConfig,
     uri: String,
     headers: BTreeMap<String, String>,
 ) -> Option<MediaProbe> {
@@ -77,14 +106,35 @@ pub async fn probe(
     one.lock(None).await;
     let _turn = Turn(one);
     let queue = Arc::new(SerialQueue::default());
-    let session = engine.open(&uri, SessionListener::new(0, queue.clone()), &headers);
-    session.set_volume(0.0);
-    let output = session.video_output();
-    let opened = Rc::new(Opened { session, queue });
+    let listener = SessionListener::new(0, queue.clone());
+    let (opened, output) = match engine.session_thread() {
+        None => {
+            let session = engine.open(&uri, listener, &headers);
+            session.set_volume(0.0);
+            let output = session.video_output();
+            (Rc::new(Opened { held: Held::Here(session), queue }), output)
+        }
+        Some(thread) => {
+            let id = NEXT_PARKED.fetch_add(1, Ordering::Relaxed);
+            let reply = Arc::new(Reply::default());
+            let r = reply.clone();
+            thread(Box::new(move || {
+                let session = crate::engine::make_playback_engine(&config).open(&uri, listener, &headers);
+                session.set_volume(0.0);
+                let output = session.video_output();
+                PARKED.with(|p| p.borrow_mut().insert(id, session));
+                r.give(output);
+            }));
+            // (released there however this ends, even before it was opened)
+            let opened = Rc::new(Opened { held: Held::There(thread, id), queue });
+            let output = within(OPENING, reply.taken()).await?;
+            (opened, output)
+        }
+    };
     let said = Rc::new(RefCell::new(Said::default()));
     let wait = |limit: Duration, done: fn(&Said) -> bool| {
         let (opened, said, output) = (opened.clone(), said.clone(), output.clone());
-        with_timeout_or_null(limit, move |_| async move { listen(&opened.queue, output.as_ref(), &said, done).await })
+        within(limit, async move { listen(&opened.queue, output.as_ref(), &said, done).await })
     };
     wait(OPENING, |s| s.info.is_some()).await?;
     if said.borrow().failed {
@@ -94,6 +144,99 @@ pub async fn probe(
     wait(SETTLING, Said::complete).await;
     let said = said.take();
     described(&said.info?, said.tracks.unwrap_or_default(), said.frame.as_deref())
+}
+
+/// A session's output, handed back from its engine's thread.
+#[derive(Default)]
+struct Reply {
+    slot: parking_lot::Mutex<(Option<Option<VideoOutput>>, Option<Waker>)>,
+}
+
+impl Reply {
+    fn give(&self, output: Option<VideoOutput>) {
+        let waker = {
+            let mut s = self.slot.lock();
+            s.0 = Some(output);
+            s.1.take()
+        };
+        if let Some(w) = waker {
+            w.wake();
+        }
+    }
+
+    async fn taken(self: Arc<Self>) -> Option<VideoOutput> {
+        std::future::poll_fn(|cx| {
+            let mut s = self.slot.lock();
+            match s.0.take() {
+                Some(output) => Poll::Ready(output),
+                None => {
+                    s.1 = Some(cx.waker().clone());
+                    Poll::Pending
+                }
+            }
+        })
+        .await
+    }
+}
+
+/// `work`, given up after `limit`: by the coroutine's dispatcher (its clock: a test's virtual one), or — polled by an
+/// executor of the app's own on a thread of its own, outside KompozR's coroutines — by the wall clock.
+async fn within<T: 'static>(limit: Duration, work: impl Future<Output = T> + 'static) -> Option<T> {
+    #[cfg(not(target_family = "wasm"))]
+    if kompoz_coroutines::Dispatcher::try_current().is_none() {
+        let deadline = Deadline::after(limit);
+        let mut work = std::pin::pin!(work);
+        return std::future::poll_fn(|cx| {
+            if let Poll::Ready(value) = work.as_mut().poll(cx) {
+                return Poll::Ready(Some(value));
+            }
+            if deadline.passed(cx.waker()) { Poll::Ready(None) } else { Poll::Pending }
+        })
+        .await;
+    }
+    with_timeout_or_null(limit, move |_| work).await
+}
+
+/// A time limit on the wall clock: a thread of its own waits for it, gone as soon as the limit is dropped.
+#[cfg(not(target_family = "wasm"))]
+struct Deadline {
+    state: Arc<parking_lot::Mutex<(bool, Option<Waker>)>>,
+    _stop: std::sync::mpsc::Sender<()>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl Deadline {
+    fn after(limit: Duration) -> Deadline {
+        let state = Arc::new(parking_lot::Mutex::new((false, None::<Waker>)));
+        let (stop, stopped) = std::sync::mpsc::channel::<()>();
+        let s = state.clone();
+        let waited = std::thread::Builder::new().name("kompoz-probe-deadline".into()).spawn(move || {
+            if stopped.recv_timeout(limit) == Err(std::sync::mpsc::RecvTimeoutError::Timeout) {
+                let waker = {
+                    let mut s = s.lock();
+                    s.0 = true;
+                    s.1.take()
+                };
+                if let Some(w) = waker {
+                    w.wake();
+                }
+            }
+        });
+        // (no thread to wait with: no time at all)
+        if waited.is_err() {
+            state.lock().0 = true;
+        }
+        Deadline { state, _stop: stop }
+    }
+
+    /// Whether the time ran out; if not, `waker` is woken when it does.
+    fn passed(&self, waker: &Waker) -> bool {
+        let mut s = self.state.lock();
+        if !s.0 {
+            s.1 = Some(waker.clone());
+        }
+        s.0
+    }
 }
 
 /// Takes what the session reports and its frames into `said`, until it is `done` or failed.

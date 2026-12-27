@@ -14,9 +14,9 @@
 //! output's lock (what the UI thread reads after the lock is what the decoding thread wrote before it: no torn or
 //! early frame), and wakes the surface.
 //!
-//! The platform sets its engine maker as it starts ([`set_playback_engine_factory`]: kompoz-platform's, one per
-//! platform: GStreamer on Linux; the others say their engine isn't there yet with an [`UnavailableEngine`]); a test
-//! sets its own ([`crate::test_engine`]). Without a maker, opening a media fails with an error saying so.
+//! The platform sets its engine maker as it starts ([`set_platform_playback_engine_factory`]: kompoz-media's, one per
+//! platform, the process's — every thread's engine, a worker's as the UI thread's); a test sets its thread's own
+//! ([`set_playback_engine_factory`], [`crate::test_engine`]). Without either, see [`make_playback_engine`].
 
 use crate::probe::ProbeOutcome;
 use crate::types::{
@@ -30,7 +30,7 @@ use std::future::Future;
 use std::ops::RangeInclusive;
 use std::pin::Pin;
 use std::rc::Rc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 use std::task::{Poll, Waker};
 
@@ -711,7 +711,8 @@ impl VideoOutput {
 /// seek_mode, headers)` to the frame containing the position ([`SeekMode::EXACT`]) or the key frame nearest it
 /// ([`SeekMode::CLOSEST_SYNC`]: that frame alone decoded, none before it), as displayed (its pixels' aspect ratio
 /// said, turned as the container says); none when the media can't be read or has no video. Run off the UI thread
-/// (it blocks while it decodes).
+/// (it blocks while it decodes), on any thread: every platform's decodes on whichever thread calls it (Android's
+/// attaching it to the JVM), as Android's `MediaMetadataRetriever` does.
 pub type FrameDecoder = Arc<dyn Fn(&str, i64, SeekMode, &BTreeMap<String, String>) -> Option<VideoFrame> + Send + Sync>;
 
 /// What decodes the frame of a media at a time where the platform has no thread to block on it (the web: its own
@@ -723,12 +724,16 @@ pub type FrameLoader = Rc<
 >;
 
 /// What looks into a media without playing it ([`probe_media`](crate::probe_media)): `(uri, headers)` to what it is.
-/// Run off the UI thread (it blocks while it reads).
+/// Run off the UI thread (it blocks while it reads), on any thread.
 pub type MediaProber = Arc<dyn Fn(&str, &BTreeMap<String, String>) -> ProbeOutcome + Send + Sync>;
 
 /// The same where the platform has no thread to block on it (the web: the page fetches the file's parts), on the UI
 /// thread.
 pub type MediaProbeLoader = Rc<dyn Fn(&str, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = ProbeOutcome>>>>;
+
+/// (stage 20) What runs a job on the one thread an engine's sessions must be opened, called and released on, where
+/// they can't be on any thread (ExoPlayer's: Java's main thread, its application looper): the job queued there.
+pub type SessionThread = Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>;
 
 /// What fetches a side file of a media (an external subtitle track's) where the platform has no blocking HTTP
 /// client to run off the UI thread (the web: the page's `fetch`), on the UI thread: a URL (or a file the app holds)
@@ -918,6 +923,13 @@ pub trait PlaybackEngine {
     fn plays(&self) -> bool {
         true
     }
+    /// (stage 20) The one thread its sessions live on, where that isn't whichever thread opens them (ExoPlayer's: Java's
+    /// main thread); none (the default): any thread — GStreamer's, Media Foundation's, AVFoundation's, MediaCodec's
+    /// and KompozR's own sessions run on threads of their own, whatever thread calls them. What opens a session off
+    /// the UI thread ([`probe_media`](crate::probe_media) on a thread of the app's own) opens it there.
+    fn session_thread(&self) -> Option<SessionThread> {
+        None
+    }
 }
 
 /// What an engine is made for (Nucleus's `createMediaPlaybackState`'s parameters).
@@ -936,22 +948,36 @@ pub struct EngineConfig {
     pub extension_renderer_mode: crate::types::ExtensionRendererMode,
 }
 
-/// The platform's engine maker.
+/// A thread's own engine maker ([`set_playback_engine_factory`]: a test's engine).
 pub type PlaybackEngineFactory = Rc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine>>;
+
+/// (stage 20) The platform's engine maker ([`set_platform_playback_engine_factory`]): the process's, reached from
+/// every thread, each making its engine on the thread that asks.
+pub type PlatformEngineFactory = Arc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine> + Send + Sync>;
 
 kompoz_runtime::tls::thread_local! {
     static FACTORY: RefCell<Option<PlaybackEngineFactory>> = const { RefCell::new(None) };
 }
 
-/// Sets the platform's engine maker (the platform as it starts; a test's own), on the UI thread; none: the media
-/// play on the clock ([`ClockedEngine`](crate::clocked::ClockedEngine), stage 19: a test rule's thread).
+static PLATFORM_FACTORY: RwLock<Option<PlatformEngineFactory>> = RwLock::new(None);
+
+/// Sets this thread's own engine maker, before the platform's (a test's engine, on its thread: the media states made
+/// there open through it, whatever the platform's); none: the platform's again.
 pub fn set_playback_engine_factory(factory: Option<PlaybackEngineFactory>) {
     FACTORY.with(|f| *f.borrow_mut() = factory);
 }
 
-/// Whether an engine maker is set.
+/// (stage 20) Sets the platform's engine maker, the process's (the platform as it starts, once, before its first
+/// window): every thread's engine from then on, the UI thread's and any other's — what decodes a video's thumbnail
+/// on a thread of the app's own, and probes a media off the UI thread, is the platform's engine, as what plays on the
+/// UI thread is. None: no platform engine (see [`make_playback_engine`]).
+pub fn set_platform_playback_engine_factory(factory: Option<PlatformEngineFactory>) {
+    *PLATFORM_FACTORY.write().unwrap_or_else(|e| e.into_inner()) = factory;
+}
+
+/// Whether an engine maker reaches this thread: its own, or the platform's.
 pub fn has_playback_engine_factory() -> bool {
-    FACTORY.with(|f| f.borrow().is_some())
+    FACTORY.with(|f| f.borrow().is_some()) || PLATFORM_FACTORY.read().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
 /// Whether the platform has an engine that plays (its maker set, and its engine not one saying it has none: the
@@ -960,21 +986,47 @@ pub fn has_playback_engine() -> bool {
     has_playback_engine_factory() && make_playback_engine(&EngineConfig::default()).plays()
 }
 
-/// An engine of the platform's maker for `config`; without one (stage 19: a test rule's thread, no platform started),
-/// the engine on the clock ([`ClockedEngine`](crate::clocked::ClockedEngine)): the media an app's headless tests
-/// open play — their length and picture read from their headers, their position moving with the test's clock —
-/// rather than failing.
+/// An engine for `config`, made on the calling thread, from any thread: this thread's own maker's (a test's), else
+/// the platform's ([`set_platform_playback_engine_factory`]: every thread's, the same engine on a worker as on the UI
+/// thread).
+///
+/// Without either and with no platform started in the process: on a thread of a KompozR host or in a coroutine of
+/// KompozR's (stage 19: a test rule's thread, a test's dispatcher), the engine on the clock
+/// ([`ClockedEngine`](crate::clocked::ClockedEngine)): the media an app's headless tests open play — their length and
+/// picture read from their headers, their position moving with the test's clock — rather than failing. Elsewhere an
+/// engine that plays and decodes nothing ([`UnavailableEngine`]), saying why, logged once — a thread of the app's own
+/// before the platform started ([`NO_PLATFORM_ENGINE`]), a started platform without the media library
+/// ([`NO_MEDIA_LIBRARY`]): never an engine that only seems to play.
 pub fn make_playback_engine(config: &EngineConfig) -> Rc<dyn PlaybackEngine> {
-    let factory = FACTORY.with(|f| f.borrow().clone());
-    match factory {
-        Some(make) => make(config),
-        None => {
-            let engine = crate::clocked::ClockedEngine::new();
-            engine.set_plain_frames(config.extension_renderer_mode == crate::types::ExtensionRendererMode::OFF);
-            engine
-        }
+    let own = FACTORY.with(|f| f.borrow().clone());
+    if let Some(make) = own {
+        return make(config);
     }
+    let platform = PLATFORM_FACTORY.read().unwrap_or_else(|e| e.into_inner()).clone();
+    if let Some(make) = platform {
+        return make(config);
+    }
+    let started = kompoz_platform_sys::library::started_platform().is_some();
+    if !started && kompoz_coroutines::Dispatcher::try_main().is_some() {
+        let engine = crate::clocked::ClockedEngine::new();
+        engine.set_plain_frames(config.extension_renderer_mode == crate::types::ExtensionRendererMode::OFF);
+        return engine;
+    }
+    let why = if started { NO_MEDIA_LIBRARY } else { NO_PLATFORM_ENGINE };
+    static TOLD: AtomicBool = AtomicBool::new(false);
+    if !TOLD.swap(true, Ordering::Relaxed) {
+        kompoz_platform_sys::system::log(&format!("kompoz: media: {why}"));
+    }
+    Rc::new(UnavailableEngine::new(why))
 }
+
+/// Why a thread before the platform started has no engine.
+pub const NO_PLATFORM_ENGINE: &str = "no media engine: the platform hasn't started (it sets its engine as it starts, \
+     before its first window; what opens, decodes or probes a media on a thread of its own before then finds none)";
+
+/// Why a started platform has no engine: the media library (which sets the platform's) isn't in the app.
+pub const NO_MEDIA_LIBRARY: &str = "no media engine: the app doesn't have KompozR's media library (kompoz-media: the \
+     `media` feature of `kompoz`), which sets the platform's engine as it starts";
 
 /// An engine that plays nothing and says why (a platform whose engine isn't there yet): every open fails with an
 /// [`UnknownError`](crate::VideoPlayerError::UnknownError) of its reason.

@@ -3414,6 +3414,13 @@ through MediaCodec (or ExoPlayer's `MediaMetadataRetriever`), on the headless pl
 `<video>` of its own (a media of another origin needs CORS). What a video is without decoding it — its size, length,
 HDR — is [`probeMedia`'s](#what-a-media-is).
 
+Both may be called from any thread, as Android's `MediaMetadataRetriever` may: from a coroutine, or from a thread of the
+app's own that waits for them with an executor of its own (`block_on`). The platform's engine is the process's, set as
+the platform starts, so such a thread decodes and probes exactly as the UI thread would (`probeMedia`'s time limits are
+then the wall clock's, and a session it opens runs where its engine's sessions live: ExoPlayer's on Java's main
+thread). On such a thread before the platform started there is no engine yet: `loadVideoThumbnail` is null, `probeMedia`
+tells only what KompozR reads itself, and that is logged once.
+
 ## Log footage and LUTs
 
 A video's colours can be changed beyond what its tags say, on every platform (the web's SDR video too), by the

@@ -172,6 +172,8 @@ item	Mp4	Mp4	Variant	streaming	Container		None	Container	REACHABLE
 item	Mpa	Mpa	Variant	software_video::demux	Container		None	Container	REACHABLE
 item	Mpeg	Mpeg	Variant	sound::frames	Coding		None	Coding	
 item	MpegTs	MpegTs	Variant	sound	SoundContainer		None	SoundContainer	REACHABLE
+item	NO_MEDIA_LIBRARY	NO_MEDIA_LIBRARY	Value	engine			None	&str	REACHABLE
+item	NO_PLATFORM_ENGINE	NO_PLATFORM_ENGINE	Value	engine			None	&str	REACHABLE
 item	Network	Network	Variant	engine	SessionErrorKind		None	SessionErrorKind	REACHABLE
 item	NetworkError	NetworkError	Variant	types	VideoPlayerError		None	VideoPlayerError	
 param	message	message	String	none		0
@@ -1221,6 +1223,7 @@ item	previous	previous	Method	state	MediaPlaybackState		Ref	()
 field	primaries	primaries	probe::codec	Codes	Option<u8>
 item	probe	probe	Function	probe::session			None	Option<MediaProbe>	SUSPEND
 param	engine	engine	Rc<dyn PlaybackEngine>	none		0
+param	config	config	EngineConfig	none		0
 param	uri	uri	String	none		0
 param	headers	headers	BTreeMap<String, String>	none		0
 item	probeHttp	probe_http	Function	probe::sources			None	ProbeOutcome	
@@ -1427,6 +1430,7 @@ item	selected	selected	Property	types	MediaTrack		Ref	bool
 item	send	send	Method	engine	SessionListener		Ref	()	REACHABLE
 param	event	event	SessionEvent	none		0
 item	service	service	Method	software_video::sound::output		SoundDevice	RefMut	()	REACHABLE
+item	sessionThread	session_thread	Method	engine		PlaybackEngine	Ref	Option<Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>>	REACHABLE
 item	sessions	sessions	Method	test_engine	TestEngine		Ref	Vec<Rc<TestSession>>	REACHABLE
 item	set	set	Method	audio	AudioEffects		Ref	()	REACHABLE
 param	loudness_gain_db	loudnessGainDb	f32	none		0
@@ -1514,6 +1518,8 @@ item	setPictureInPictureSupported	set_picture_in_picture_supported	Method	test_e
 param	supported	supported	bool	none		0
 item	setPlainFrames	set_plain_frames	Method	clocked	ClockedEngine		Ref	()	REACHABLE
 param	plain	plain	bool	none		0
+item	setPlatformPlaybackEngineFactory	set_platform_playback_engine_factory	Function	engine			None	()	REACHABLE
+param	factory	factory	Option<Arc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine> + Send + Sync>>	none		0	Fn	1	&EngineConfig	Rc<dyn PlaybackEngine>	EngineConfig	0	0
 item	setPlaybackEngineFactory	set_playback_engine_factory	Function	engine			None	()	REACHABLE
 param	factory	factory	Option<Rc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine>>>	none		0	Fn	1	&EngineConfig	Rc<dyn PlaybackEngine>	EngineConfig	0	0
 item	setPlaybackSpeed	set_playback_speed	Method	state	MediaPlaybackState		Ref	()	
@@ -1927,7 +1933,9 @@ alias	FrameLoader	Rc<dyn Fn(&str, i64, SeekMode, i32, &BTreeMap<String, String>)
 alias	LoopbackRoute	Arc<dyn Fn(&LoopbackRequest) -> LoopbackResponse + Send + Sync>
 alias	MediaProbeLoader	Rc<dyn Fn(&str, &BTreeMap<String, String>) -> Pin<Box<dyn Future<Output = ProbeOutcome>>>>
 alias	MediaProber	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> ProbeOutcome + Send + Sync>
+alias	PlatformEngineFactory	Arc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine> + Send + Sync>
 alias	PlaybackEngineFactory	Rc<dyn Fn(&EngineConfig) -> Rc<dyn PlaybackEngine>>
+alias	SessionThread	Arc<dyn Fn(Box<dyn FnOnce() + Send>) + Send + Sync>
 alias	SoundDeviceOpener	Arc<dyn Fn(SoundFormat, Arc<SoundFeed>) -> Result<Box<dyn SoundDevice>, String> + Send + Sync>
 alias	SoundError	String
 alias	SourceOpener	Arc<dyn Fn(&str, &BTreeMap<String, String>) -> Result<Box<dyn ByteSource + Send>, (SessionErrorKind, String)> + Send + Sync>
@@ -2067,6 +2075,8 @@ package	MediaProber
 package	MediaSink
 package	MediaTrack
 package	Mp4Box
+package	NO_MEDIA_LIBRARY
+package	NO_PLATFORM_ENGINE
 package	NativeVideoSurface
 package	NullDevice
 package	OutputChange
@@ -2076,6 +2086,7 @@ package	PREVIOUS_RESTARTS_AFTER_MS
 package	Packets
 package	PcmFormat
 package	PicturePart
+package	PlatformEngineFactory
 package	PlatformFileUri
 package	PlaybackEngine
 package	PlaybackEngineFactory
@@ -2106,6 +2117,7 @@ package	SegmentKey
 package	SessionErrorKind
 package	SessionEvent
 package	SessionListener
+package	SessionThread
 package	SilenceSkipper
 package	SinkResult
 package	SinkSettings
@@ -2502,6 +2514,7 @@ package	segmentAt
 package	selectTrack
 package	send
 package	service
+package	sessionThread
 package	sessions
 package	set
 package	setAllowMediaPlayerLogging
@@ -2540,6 +2553,7 @@ package	setOutputLevelDb
 package	setPictureInPicture
 package	setPictureInPictureSupported
 package	setPlainFrames
+package	setPlatformPlaybackEngineFactory
 package	setPlaybackEngineFactory
 package	setPlaybackSpeed
 package	setPlaying
@@ -2699,6 +2713,8 @@ outside	MediaProbeLoader	engine
 outside	MediaProber	engine
 outside	MediaSink	export
 outside	Mp4Box	mp4
+outside	NO_MEDIA_LIBRARY	engine
+outside	NO_PLATFORM_ENGINE	engine
 outside	NativeVideoSurface	engine
 outside	NullDevice	software_video::sound::output
 outside	OutputChange	engine
@@ -2707,6 +2723,7 @@ outside	PRELOAD_MS
 outside	PREVIOUS_RESTARTS_AFTER_MS	
 outside	PcmFormat	export
 outside	PicturePart	engine
+outside	PlatformEngineFactory	engine
 outside	PlaybackEngine	engine
 outside	PlaybackEngineFactory	engine
 outside	PlaybackSession	engine
@@ -2727,6 +2744,7 @@ outside	SegmentKey	streaming
 outside	SessionErrorKind	engine
 outside	SessionEvent	engine
 outside	SessionListener	engine
+outside	SessionThread	engine
 outside	SilenceSkipper	audio
 outside	SinkResult	export
 outside	SinkSettings	export
@@ -2857,6 +2875,7 @@ outside	set_export_platform	export
 outside	set_media_http	http
 outside	set_media_http_client	engine
 outside	set_media_player_logging_level	
+outside	set_platform_playback_engine_factory	engine
 outside	set_playback_engine_factory	engine
 outside	set_sound_device_opener	software_video::sound::output
 outside	solid_frame_decoder	test_engine

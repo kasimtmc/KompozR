@@ -364,7 +364,7 @@ pub(super) mod page {
     use kompoz_media_engine::{
         EngineConfig, EqualizerBand, ExtensionRendererMode, Fetcher, FrameLoader, GpuVideoFrame, PlaybackEngine,
         PlaybackSession, PlaybackStats, SeekMode, SessionErrorKind, SessionListener, TrackType, VideoFrame,
-        VideoOutput, set_playback_engine_factory,
+        VideoOutput, set_platform_playback_engine_factory,
     };
     use kompoz_platform::backend::web as backend;
     use kompoz_video::container::Bytes;
@@ -882,9 +882,10 @@ pub(super) mod page {
         })
     }
 
-    /// The web's engine, set as the platform starts.
+    /// The web's engine, set as the platform starts (the page has one thread: its frames and probes are loaded
+    /// asynchronously there).
     pub(crate) fn install() {
-        set_playback_engine_factory(Some(Rc::new(|config: &EngineConfig| {
+        set_platform_playback_engine_factory(Some(Arc::new(|config: &EngineConfig| {
             Rc::new(WebEngine { audio_only: config.audio_only, mode: config.extension_renderer_mode })
                 as Rc<dyn PlaybackEngine>
         })));

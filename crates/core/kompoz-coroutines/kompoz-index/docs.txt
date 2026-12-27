@@ -158,6 +158,7 @@ doc	channel	ChannelResult	success	A success with `value` (Kotlin's `ChannelResul
 doc	scope		supervisor_scope	The same, its children failing on their own (Kotlin's supervisorScope): a child's failure is reported and cancels nothing; only the block's own fails the scope.
 doc	flow	Flow	take	The first `count` values; then the producer is stopped.
 doc	flow	Flow	transform	Any number of values of each: `transform(v, emit)` emits them.
+doc	executor	Dispatcher	try_current	(stage 20) `current`, or none outside a coroutine of KompozR's (a future polled by an executor of the app's own on a thread of its own): what a suspending call that times itself by a dispatcher tells its way of waiting by.
 doc	hot	MutableSharedFlow	try_emit	Hands `value` to every collector (from any thread); never waits.
 doc	sync	Mutex	try_lock	Locks the mutex if it is unlocked and none waits for it: whether it did (kotlinx's `tryLock(owner: Any? = null)`). Panics (kotlinx's IllegalStateException) if `owner` already holds it.
 doc	executor	Dispatcher	try_main	`main`, or none outside a coroutine on a thread without a host (where Kotlin's `Dispatchers.Main` throws: what a ViewModel made outside a host falls back from).

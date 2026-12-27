@@ -36,7 +36,7 @@ use kompoz_media::color::MediaColor;
 use kompoz_media_engine::audio::{AudioEffects, AudioTap, EffectsProcessor};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaProber, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
-    VideoOutput, unplayable_sound,
+    SessionThread, VideoOutput, unplayable_sound,
 };
 use kompoz_media_engine::{EqualizerBand, InterruptionMode, PlaybackStats, SeekMode, TrackType};
 use kompoz_platform_sys::android::{env, guard};
@@ -362,6 +362,12 @@ impl PlaybackEngine for ExoPlayerEngine {
     /// (the same on both engines: KompozR's own reader, then the NDK's MediaExtractor)
     fn media_prober(&self) -> Option<MediaProber> {
         Some(mediacodec::prober())
+    }
+
+    /// (stage 20) Java's main thread, ExoPlayer's application looper: a session opened off the UI thread (a probe on a
+    /// thread of the app's own) is opened, called and released there.
+    fn session_thread(&self) -> Option<SessionThread> {
+        Some(mediacodec::main_thread())
     }
 
     /// The frame at the position (the frame containing it) as the MediaCodec engine's thumbnails decode it — the

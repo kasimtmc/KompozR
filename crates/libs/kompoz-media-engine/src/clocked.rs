@@ -9,8 +9,9 @@
 //!
 //! What a media is can also be given for a URI no file is behind ([`ClockedEngine::with_media`]: a remote URL in a
 //! test). It fetches nothing: an http(s) URL it wasn't given fails as on a device offline, with the network's error
-//! (ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`). It is the engine of a thread with no platform engine (`make_playback_engine` without a maker set: a
-//! kompoz-test rule's), and the headless platform's for the media KompozR doesn't decode.
+//! (ExoPlayer's `ERROR_CODE_IO_NETWORK_CONNECTION_FAILED`). It is the engine of a KompozR host's thread when no platform
+//! started (`make_playback_engine` without a maker set: a kompoz-test rule's), and the headless platform's for the
+//! media KompozR doesn't decode.
 //!
 //! ```ignore
 //! let engine = ClockedEngine::new();

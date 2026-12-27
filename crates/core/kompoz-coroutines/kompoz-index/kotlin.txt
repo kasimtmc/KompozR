@@ -286,6 +286,7 @@ item	take	take	Method	hot		AsFlow	Ref	Flow<T>
 param	count	count	usize	none		0
 item	transform	transform	Method	flow	Flow		Ref	Flow<R>	
 param	transform	transform	impl Fn(T, FlowCollector<R>) -> Fut + 'static	none		0	Fn	2	T	FlowCollector<R>	()		1	0
+item	tryCurrent	try_current	Function	executor	Dispatcher		None	Option<Dispatcher>	
 item	tryEmit	try_emit	Method	hot	MutableSharedFlow		Ref	bool	
 param	value	value	T	none		0
 item	tryLock	try_lock	Method	sync	Mutex		Ref	bool	REACHABLE
