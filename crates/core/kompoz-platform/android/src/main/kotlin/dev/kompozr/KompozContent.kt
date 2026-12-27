@@ -16,7 +16,8 @@ import java.nio.IntBuffer
 
 /**
  * What a KompozR app reads from the network and other apps: an http(s) URL's body
- * through HttpURLConnection, a `content://` URI's bytes (or its file descriptor) through the ContentResolver, and the pictures our decoders
+ * through HttpURLConnection, a `content://` URI's bytes (or its file descriptor) through the ContentResolver, another
+ * app's content provider's method called ([callProvider]), and the pictures our decoders
  * lack (HEIF, AVIF) decoded by BitmapFactory. Called from the app's worker threads (the image
  * loader's), attached to the VM; the app's context is the application's, kept as the first activity is created.
  */
@@ -99,6 +100,23 @@ internal object KompozContent {
         // (A provider may refuse columns it doesn't have: then those it gives by itself.)
         val stamp = (if (columns != null) columnsOf(c, address, columns) else null) ?: columnsOf(c, address, null)
         return stamp?.toByteArray()
+    }
+
+    /**
+     * A content provider's method called (`ContentResolver.call(authority, method, arg, extras)`, API 29) for
+     * kompoz-ui's ContentResolver: [request] is KompozBundleWire's call (the authority, the method, the arg, the
+     * extras), the answer its answer (the bundle the provider gave) or failure (what it threw: a SecurityException,
+     * the IllegalArgumentException of an authority no provider has, the provider's own). On the caller's thread,
+     * blocking until the provider answers. An exception isn't thrown to Rust: it is the failure.
+     */
+    @JvmStatic
+    fun callProvider(request: ByteArray): ByteArray = try {
+        val c = context ?: throw IllegalStateException("kompoz: no application context yet")
+        val call = KompozBundleWire.readProviderCall(request)
+        val answer = c.contentResolver.call(call.authority, call.method, call.arg, KompozBundles.toBundle(call.extras))
+        KompozBundleWire.providerAnswer(KompozBundles.toMap(answer))
+    } catch (e: Exception) {
+        KompozBundleWire.providerFailure(e.javaClass.name, e.message)
     }
 
     private fun columnsOf(context: Context, uri: Uri, columns: Array<String>?): String? = try {

@@ -1,0 +1,30 @@
+[package]
+name = "kompoz-json"
+description = "KompozR's JSON: kotlinx.serialization.json's element API (Json.parseToJsonElement, JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull, buildJsonObject and buildJsonArray, the readers' helpers), strict RFC 8259 reading with each error's place, numbers kept as written, writing compact or indented, with no dependency but KompozR's runtime"
+version = "0.4.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[package.metadata.kompoz]
+part = "library"
+core = "0.4.0"
+
+[lints]
+workspace = true
+
+[features]
+# A JSON element as a serde value and back (`Serialize`, `Deserialize`): a bridge to the app's own code that speaks
+# serde; off unless asked for (nobody builds serde who didn't add it).
+serde = ["dep:serde"]
+
+[dependencies]
+# (Kotlin's collections and texts: a JSON array is a Kotlin list, a number is written as Kotlin writes it, Json's
+# builder has Kotlin properties)
+kompoz-runtime = { path = "../../core/kompoz-runtime", version = "0.4.0" }
+serde = { version = "1", optional = true }
+
+[dev-dependencies]
+# (the `serde` feature's test: an element written and read by serde's JSON)
+serde_json = "1"

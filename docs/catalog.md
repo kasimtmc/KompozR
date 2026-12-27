@@ -39,7 +39,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`qr`](#qr) | `kompoz-qr` | `kompoz::qr` | `dev.kompozr.qr` | `camera`, `material3`, `icons` |
 | [`scaling`](#scaling) | `kompoz-scaling` | `kompoz::scaling` | `dev.kompozr.scaling` | `material3`, `material3-adaptive`, `icons` |
 | [`motion`](#motion) | `kompoz-motion` | `kompoz::motion` | `dev.kompozr.motion` | `material3` |
-| [`webview`](#webview) | `kompoz-webview` | `kompoz::webview` | `dev.kompozr.webview` |  |
+| [`webview`](#webview) | `kompoz-webview` | `kompoz::webview` | `dev.kompozr.webview` | `json` |
 | [`filekit`](#filekit) | `kompoz-filekit` | `kompoz::filekit` | `dev.kompozr.filekit` | `mime` |
 | [`mime`](#mime) | `kompoz-mime` | `kompoz::mime` | `dev.kompozr.mime` |  |
 | [`file-icons`](#file-icons) | `kompoz-file-icons` | `kompoz::file_icons` | `dev.kompozr.file.icons` | `mime`, `icons` |
@@ -64,6 +64,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 | [`media-control`](#media-control) | `kompoz-media-control`, `kompoz-media-session` | `kompoz::media_control`, `kompoz::media_session` | `dev.kompozr.media.control`, `dev.kompozr.media.session` | `media` |
 | [`secrets`](#secrets) | `kompoz-secrets` | `kompoz::secrets` | `dev.kompozr.secrets` |  |
 | [`datastore`](#datastore) | `kompoz-datastore` | `kompoz::datastore` | `dev.kompozr.datastore` |  |
+| [`json`](#json) | `kompoz-json` | `kompoz::json` | `dev.kompozr.json` |  |
 | [`folder-watch`](#folder-watch) | `kompoz-folder-watch` | `kompoz::folder_watch` | `dev.kompozr.folder.watch` |  |
 | [`storage-volumes`](#storage-volumes) | `kompoz-storage-volumes` | `kompoz::storage_volumes` | `dev.kompozr.storage.volumes` |  |
 | [`broadcast`](#broadcast) | `kompoz-broadcast` | `kompoz::broadcast` | `dev.kompozr.broadcast` |  |
@@ -125,7 +126,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 - Rust `kompoz::ui` · Kotlin `dev.kompozr.ui`
 - **Counterpart:** androidx.compose.ui
 - **In `kompoz::prelude`:** every name of its root
-- **Public submodules:** `activity_window` (`kompoz::ui::activity_window`, `dev.kompozr.ui.activity_window`); `alignment` (`kompoz::ui::alignment`, `dev.kompozr.ui.alignment`); `autofill` (`kompoz::ui::autofill`, `dev.kompozr.ui.autofill`); `back` (`kompoz::ui::back`, `dev.kompozr.ui.back`); `clipboard` (`kompoz::ui::clipboard`, `dev.kompozr.ui.clipboard`); `clipboard_watch` (`kompoz::ui::clipboard_watch`, `dev.kompozr.ui.clipboard_watch`); `configuration` (`kompoz::ui::configuration`, `dev.kompozr.ui.configuration`); `context_menu` (`kompoz::ui::context_menu`, `dev.kompozr.ui.context_menu`); `display_list` (`kompoz::ui::display_list`, `dev.kompozr.ui.display_list`); `draganddrop` (`kompoz::ui::draganddrop`, `dev.kompozr.ui.draganddrop`); `draw` (`kompoz::ui::draw`, `dev.kompozr.ui.draw`); `edge_to_edge` (`kompoz::ui::edge_to_edge`, `dev.kompozr.ui.edge_to_edge`); `focus` (`kompoz::ui::focus`, `dev.kompozr.ui.focus`); `graphics_context` (`kompoz::ui::graphics_context`, `dev.kompozr.ui.graphics_context`); `host` (`kompoz::ui::host`, `dev.kompozr.ui.host`); `idle` (`kompoz::ui::idle`, `dev.kompozr.ui.idle`); `infinite_animation_policy` (`kompoz::ui::infinite_animation_policy`, `dev.kompozr.ui.infinite_animation_policy`); `input` (`kompoz::ui::input`, `dev.kompozr.ui.input`); `layout` (`kompoz::ui::layout`, `dev.kompozr.ui.layout`); `media_query` (`kompoz::ui::media_query`, `dev.kompozr.ui.media_query`); `modifier` (`kompoz::ui::modifier`, `dev.kompozr.ui.modifier`); `motion_duration_scale` (`kompoz::ui::motion_duration_scale`, `dev.kompozr.ui.motion_duration_scale`); `night_mode` (`kompoz::ui::night_mode`, `dev.kompozr.ui.night_mode`); `node` (`kompoz::ui::node`, `dev.kompozr.ui.node`); `permissions` (`kompoz::ui::permissions`, `dev.kompozr.ui.permissions`); `platform` (`kompoz::ui::platform`, `dev.kompozr.ui.platform`); `platform_text_input` (`kompoz::ui::platform_text_input`, `dev.kompozr.ui.platform_text_input`); `platform_text_layout` (`kompoz::ui::platform_text_layout`, `dev.kompozr.ui.platform_text_layout`); `semantics` (`kompoz::ui::semantics`, `dev.kompozr.ui.semantics`); `shell` (`kompoz::ui::shell`, `dev.kompozr.ui.shell`); `single_instance` (`kompoz::ui::single_instance`, `dev.kompozr.ui.single_instance`); `spatial` (`kompoz::ui::spatial`, `dev.kompozr.ui.spatial`); `state` (`kompoz::ui::state`, `dev.kompozr.ui.state`); `strings` (`kompoz::ui::strings`, `dev.kompozr.ui.strings`); `text` (`kompoz::ui::text`, `dev.kompozr.ui.text`); `text_format` (`kompoz::ui::text_format`, `dev.kompozr.ui.text_format`); `text_input` (`kompoz::ui::text_input`, `dev.kompozr.ui.text_input`); `tooling` (`kompoz::ui::tooling`, in Kotlin its names are the package's); `unit` (`kompoz::ui::unit`, `dev.kompozr.ui.unit`); `user_dirs` (`kompoz::ui::user_dirs`, `dev.kompozr.ui.user_dirs`); `util` (`kompoz::ui::util`, `dev.kompozr.ui.util`); `window` (`kompoz::ui::window`, `dev.kompozr.ui.window`); `window_layout` (`kompoz::ui::window_layout`, `dev.kompozr.ui.window_layout`)
+- **Public submodules:** `activity_window` (`kompoz::ui::activity_window`, `dev.kompozr.ui.activity_window`); `alignment` (`kompoz::ui::alignment`, `dev.kompozr.ui.alignment`); `autofill` (`kompoz::ui::autofill`, `dev.kompozr.ui.autofill`); `back` (`kompoz::ui::back`, `dev.kompozr.ui.back`); `clipboard` (`kompoz::ui::clipboard`, `dev.kompozr.ui.clipboard`); `clipboard_watch` (`kompoz::ui::clipboard_watch`, `dev.kompozr.ui.clipboard_watch`); `configuration` (`kompoz::ui::configuration`, `dev.kompozr.ui.configuration`); `content_resolver` (`kompoz::ui::content_resolver`, `dev.kompozr.ui.content_resolver`); `context_menu` (`kompoz::ui::context_menu`, `dev.kompozr.ui.context_menu`); `display_list` (`kompoz::ui::display_list`, `dev.kompozr.ui.display_list`); `draganddrop` (`kompoz::ui::draganddrop`, `dev.kompozr.ui.draganddrop`); `draw` (`kompoz::ui::draw`, `dev.kompozr.ui.draw`); `edge_to_edge` (`kompoz::ui::edge_to_edge`, `dev.kompozr.ui.edge_to_edge`); `focus` (`kompoz::ui::focus`, `dev.kompozr.ui.focus`); `graphics_context` (`kompoz::ui::graphics_context`, `dev.kompozr.ui.graphics_context`); `host` (`kompoz::ui::host`, `dev.kompozr.ui.host`); `idle` (`kompoz::ui::idle`, `dev.kompozr.ui.idle`); `infinite_animation_policy` (`kompoz::ui::infinite_animation_policy`, `dev.kompozr.ui.infinite_animation_policy`); `input` (`kompoz::ui::input`, `dev.kompozr.ui.input`); `layout` (`kompoz::ui::layout`, `dev.kompozr.ui.layout`); `media_query` (`kompoz::ui::media_query`, `dev.kompozr.ui.media_query`); `modifier` (`kompoz::ui::modifier`, `dev.kompozr.ui.modifier`); `motion_duration_scale` (`kompoz::ui::motion_duration_scale`, `dev.kompozr.ui.motion_duration_scale`); `night_mode` (`kompoz::ui::night_mode`, `dev.kompozr.ui.night_mode`); `node` (`kompoz::ui::node`, `dev.kompozr.ui.node`); `permissions` (`kompoz::ui::permissions`, `dev.kompozr.ui.permissions`); `platform` (`kompoz::ui::platform`, `dev.kompozr.ui.platform`); `platform_text_input` (`kompoz::ui::platform_text_input`, `dev.kompozr.ui.platform_text_input`); `platform_text_layout` (`kompoz::ui::platform_text_layout`, `dev.kompozr.ui.platform_text_layout`); `semantics` (`kompoz::ui::semantics`, `dev.kompozr.ui.semantics`); `shell` (`kompoz::ui::shell`, `dev.kompozr.ui.shell`); `single_instance` (`kompoz::ui::single_instance`, `dev.kompozr.ui.single_instance`); `spatial` (`kompoz::ui::spatial`, `dev.kompozr.ui.spatial`); `state` (`kompoz::ui::state`, `dev.kompozr.ui.state`); `strings` (`kompoz::ui::strings`, `dev.kompozr.ui.strings`); `text` (`kompoz::ui::text`, `dev.kompozr.ui.text`); `text_format` (`kompoz::ui::text_format`, `dev.kompozr.ui.text_format`); `text_input` (`kompoz::ui::text_input`, `dev.kompozr.ui.text_input`); `tooling` (`kompoz::ui::tooling`, in Kotlin its names are the package's); `unit` (`kompoz::ui::unit`, `dev.kompozr.ui.unit`); `uri` (`kompoz::ui::uri`, `dev.kompozr.ui.uri`); `user_dirs` (`kompoz::ui::user_dirs`, `dev.kompozr.ui.user_dirs`); `util` (`kompoz::ui::util`, `dev.kompozr.ui.util`); `window` (`kompoz::ui::window`, `dev.kompozr.ui.window`); `window_layout` (`kompoz::ui::window_layout`, `dev.kompozr.ui.window_layout`)
 
 ### kompoz-foundation
 
@@ -201,7 +202,7 @@ This file is written by `cargo xtask catalog` from the crates' manifests, the um
 
 ## `full`
 
-`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `media-codecs`.
+`full` is a group, not a library: it turns on every library but `test`, and these extra features: `datastore-serde`, `icons-filled`, `icons-outlined`, `icons-rounded`, `icons-sharp`, `icons-twotone`, `json-serde`, `media-codecs`.
 
 ## The libraries
 
@@ -602,6 +603,7 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 
 ### `webview`
 
+- **Turns on:** `json`
 - **Guide:** [10. Platform services: WebView](guide/en/10-platform-services.md#webview)
 
 #### kompoz-webview
@@ -1013,6 +1015,20 @@ In the order of the umbrella's table (`crates/core/kompoz/libraries.txt`), each 
 - **Counterpart:** Jetpack DataStore
 - **In `kompoz::prelude`:** these names: `DataStore`, `DataStoreFactory`, `MutablePreferences`, `PreferenceDataStoreFactory`, `Preferences`, `PreferencesKey`, `boolean_preferences_key`, `byte_array_preferences_key`, `double_preferences_key`, `empty_preferences`, `float_preferences_key`, `int_preferences_key`, `long_preferences_key`, `mutable_preferences_of`, `preferences_data_store`, `preferences_of`, `string_preferences_key`, `string_set_preferences_key`
 - **Web:** its JavaScript module `src/web/datastore.js`
+
+### `json`
+
+- **Its extra features:**
+  - `json-serde`: turns on `kompoz-json`'s feature `serde`; turns on `json`
+- **Guide:** [10. Platform services: JSON](guide/en/10-platform-services.md#json)
+
+#### kompoz-json
+
+*KompozR's JSON: kotlinx.serialization.json's element API (Json.parseToJsonElement, JsonElement, JsonObject, JsonArray, JsonPrimitive, JsonNull, buildJsonObject and buildJsonArray, the readers' helpers), strict RFC 8259 reading with each error's place, numbers kept as written, writing compact or indented, with no dependency but KompozR's runtime*
+
+- Rust `kompoz::json` · Kotlin `dev.kompozr.json`
+- **Counterpart:** kotlinx.serialization.json
+- **In `kompoz::prelude`:** these names: `Json`, `JsonArray`, `JsonArrayBuilder`, `JsonBuilder`, `JsonDecodingException`, `JsonElement`, `JsonNull`, `JsonObject`, `JsonObjectBuilder`, `JsonPrimitive`, `build_json_array`, `build_json_object`
 
 ### `folder-watch`
 

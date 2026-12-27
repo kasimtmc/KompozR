@@ -52,8 +52,6 @@ doc	uri		NavUri	The URI `uriString` (Compose's `NavUri(uriString)`).
 doc	entry		NavViewModelStoreProvider	The controller's stores of its entries' ViewModels, kept in `viewModelStore` (Compose's `NavViewModelStoreProvider(viewModelStore)`: a `ViewModelStoreProvider` under the key "androidx.navigation.NavControllerViewModel").
 doc	navigator	NavigatorState	new	A state whose overrides are `imp`'s.
 doc	nav_type	NavType	StringType	Strings, nullable (Kotlin's `String?`: `"null"` is null), written encoded.
-doc	uri	Uri	decode	`decode`'s.
-doc	uri	Uri	encode	`encode`'s.
 doc	deep_link	NavDeepLink	action	Its action (Kotlin's `action`).
 doc	deep_link	NavDeepLinkDslBuilder	action	Kotlin's `action`.
 doc	deep_link	NavDeepLinkRequest	action	Its action (Kotlin's `action`).
@@ -82,7 +80,7 @@ doc	destination	NavGraph	as_destination	It as a destination.
 doc	destination	NavDestination	as_graph	It as a graph, if it is one (Kotlin's `as? NavGraph`).
 doc	entry	NavBackStackEntry	as_lifecycle_owner	It as the `LifecycleOwner` its content is given (`LocalLifecycleOwner provides entry`).
 doc	entry	NavBackStackEntry	as_saved_state_registry_owner	It as the `SavedStateRegistryOwner` its content is given (`LocalSavedStateRegistryOwner provides entry`).
-doc	uri	NavUri	as_str	Its text, as it was given (Kotlin's `toString()`).
+doc	uri	NavUri	as_uri	The `android.net.Uri` it is.
 doc	entry	NavBackStackEntry	as_view_model_store_owner	It as the `ViewModelStoreOwner` its content is given (`LocalViewModelStoreOwner provides entry`).
 doc	navigator	NavigatorBase	attach	Attaches it to `state` (what Kotlin's `onAttach` does).
 doc	controller	NavController	back_queue	Its back stack now (graphs' entries too).
@@ -124,8 +122,6 @@ doc	controller	NavController	current_back_stack_entry	The top entry (Kotlin's `c
 doc	compose::host	NavController	current_back_stack_entry_as_state	Its current back stack entry as state (Compose's `currentBackStackEntryAsState()`): what reads it recomposes as it changes; none until the first.
 doc	controller	NavController	current_back_stack_entry_flow	Each entry that becomes the top one (Kotlin's `currentBackStackEntryFlow`; the last one replayed).
 doc	controller	NavController	current_destination	The top entry's destination (Kotlin's `currentDestination`).
-doc	uri		decode	`s` with its `%XX` escapes read as UTF-8 (Android's `Uri.decode`; a malformed one is U+FFFD).
-param	s	with its `%XX` escapes read as UTF-8 (Android's `Uri.decode`; a malformed one is U+FFFD)
 doc	serialization		decode_arguments	A `T` from `bundle`'s arguments (Kotlin's `decodeArguments`): each field's value read by `typeMap`'s `NavType` of its name; a field not there takes its default.\n\n**Panics**\n\nA field without a default not there, or null where it may not be (Kotlin's serialization exceptions).
 doc	builder	NavDestinationBuilder	deep_link	Adds a deep link of `uriPattern` (Kotlin's `deepLink(uriPattern)`).
 doc	builder	NavDestinationBuilder	deep_link_of	Adds `T`'s deep link under `basePath` (Kotlin's `deepLink < T > basePath`).
@@ -155,7 +151,6 @@ doc	destination	NavDestination	display_name	The name it is shown by (Kotlin's `d
 doc	nav_type	NavType	downcast_ref	Its implementation, if it is an `N` (Kotlin's `type as? MyNavType`).
 doc	nav_type		empty_collection	An empty collection (Kotlin's `emptyCollection`): the value of a parameter given no values.
 doc	controller	NavController	enable_deep_link_save_state	Whether deep links into another graph save the stack they replace (Kotlin's `enableDeepLinkSaveState`; true by default).
-doc	uri		encode	`s` with what a URI can't hold as it is written `%XX` (Android's `Uri.encode(s, allow)`: all but letters, digits, `_-!.~'()*` and the characters of `allow`; UTF-8 bytes, upper-case hex).
 doc	compose::builder	KompozNavigatorDestinationBuilder	enter_transition	Kotlin's `enterTransition`.
 doc	nav_type		entries	Its entries, in order (Kotlin's `entries`).
 doc	compose::builder	KompozNavigatorDestinationBuilder	exit_transition	Kotlin's `exitTransition`.
@@ -198,26 +193,16 @@ doc	nav_type	NavType	get	The value under `key` as a `T` (`null`: null, not there
 doc	controller	NavController	get_back_stack_entry	The topmost entry of `route` (an id, a route, a typed route's value; Kotlin's `getBackStackEntry`).\n\n**Panics**\n\nIf there is none on the back stack (Kotlin's IllegalArgumentException).
 doc	controller	NavController	get_back_stack_entry_of	The topmost entry of `T`'s destination (Compose's `getBackStackEntry < T > Unit`).
 doc	controller	NavController	get_back_stack_entry_class	The topmost entry of `route`'s destination (Kotlin's `getBackStackEntry(route: KClass<T>)`).
-doc	uri	NavUri	get_encoded_path	Its path as written (still encoded), if it is hierarchical.
-doc	uri	NavUri	get_encoded_query	Its query as written (between the `?` and the `#`), if it has one.
-doc	uri	NavUri	get_fragment	Its fragment decoded (after the `#`), if it has one.
 doc	deep_link	NavDeepLink	get_matching_arguments	The arguments `deepLink` gives, if it matches: its path's, its query's and its fragment's values parsed by `arguments`' types (strings for an argument not there), every required argument there (Kotlin's `getMatchingArguments`).
 doc	deep_link	NavDeepLink	get_mime_type_match_rating	How well `mimeType` matches its MIME type: -1 not at all, else 1 the subtype, 2 the type, 3 both (Kotlin's `getMimeTypeMatchRating`).
 doc	navigator	NavigatorProvider	get_navigator	The navigator named `name` (Kotlin's `getNavigator(name)`).\n\n**Panics**\n\nAn empty name, or none of it.
 doc	navigator	NavigatorProvider	get_navigator_of	Its navigator of type `N` (Kotlin's `provider[N.class]`).\n\n**Panics**\n\nIf it has none.
-doc	uri	NavUri	get_path	Its path decoded.
-doc	uri	NavUri	get_path_segments	Its path's segments, decoded (empty ones left out: `/a//b/` is `a`, `b`).
-doc	uri	NavUri	get_query	Its query decoded.
-doc	uri	NavUri	get_query_parameter	The first value of `key`, decoded.
-doc	uri	NavUri	get_query_parameter_names	The query's parameter names, decoded, each once, in order.
-doc	uri	NavUri	get_query_parameters	The values of the query's parameter `key`, decoded (a `+` a space), in order (empty: none; an opaque URI has none — Android's throws).
-doc	uri	NavUri	get_scheme	Its scheme (`kompoz` of `kompoz://item/1`), if it has one.
 doc	controller	NavController	get_view_model_store_owner	The topmost entry of the graph of id `navGraphId` (Kotlin's `getViewModelStoreOwner`: its ViewModels the graph's).\n\n**Panics**\n\nWithout a ViewModel store, or with no such graph on the stack.
 doc	controller	NavController	graph	Its graph (Kotlin's `graph`).\n\n**Panics**\n\nBefore one is set.
 doc	controller	NavController	handle_deep_link	Opens the deep link `request` as an app opened with it (Kotlin's `handleDeepLink(request)`): the stack starts over with the graphs on the way to its destination and their start destinations below it, so that going back leads up. Whether a destination answers it.
 doc	controller	NavController	handle_deep_link_uri	Opens `link` as `handleDeepLink` does: a deep link's URI, or — the web's address fragment, KompozR's — a route's path (`item/42`, a graph's route its start destination).
 doc	entry	NavBackStackEntry	handle_lifecycle_event	The host's lifecycle moved by `event` (Kotlin's `handleLifecycleEvent`).
-doc	destination	NavDestination	has_deep_link	Whether it (a graph's nodes too) answers `deepLink` (Kotlin's `hasDeepLink(Uri)`).
+doc	destination	NavDestination	has_deep_link	Whether it (a graph's nodes too) answers `deepLink` (Kotlin's `hasDeepLink(android.net.Uri)`).
 doc	destination	NavDestination	has_deep_link_request	Whether it answers `request` (Kotlin's `hasDeepLink(NavDeepLinkRequest)`).
 doc	destination	DeepLinkMatch	has_matching_args	Whether `arguments` has each argument the match gave, with an equal value (Kotlin's `hasMatchingArgs`).
 doc	destination	NavDestination	has_route	Whether it is `T`'s destination (Compose's `NavDestination.hasRoute < T > Unit`).
@@ -244,7 +229,6 @@ doc	argument	NavArgument	is_default_value_present	Whether it has a default value
 doc	deep_link	NavDeepLink	is_exact_deep_link	Whether it has no arguments nor wildcards in its path (Kotlin's `isExactDeepLink`; 2.10's is never).
 doc	destination	NavDestination	is_floating_window	Whether it is a `FloatingWindow` (a dialog's).
 doc	destination	NavDestination	is_graph	Whether it is a graph (Kotlin's `is NavGraph`).
-doc	uri	NavUri	is_hierarchical	Whether its scheme-specific part is a path (`scheme:/…` or no scheme), not opaque (`mailto:a@b`).
 doc	navigator	NavigatorState	is_navigating	Whether its controller is navigating (Kotlin's `isNavigating`).
 doc	argument	NavArgument	is_nullable	Whether it may be null (Kotlin's `isNullable`).
 doc	nav_type		is_nullable_allowed	Whether its arguments may be null (Kotlin's `isNullableAllowed`).
@@ -311,7 +295,7 @@ doc	builder	NavDestinationBuilder	navigator	Its navigator (Kotlin's `navigator`)
 doc	destination	NavDestination	navigator_name	Its navigator's name (Kotlin's `navigatorName`).
 doc	controller	NavController	navigator_provider	Its navigators (Kotlin's `navigatorProvider`).
 doc	navigator	NavigatorProvider	navigators	Its navigators by name, in the order added (Kotlin's `navigators`).
-doc	uri	NavUri	new	The URI `uriString` (Android's `Uri.parse`: nothing is checked, its parts are found when read).
+doc	uri	NavUri	new	The URI `uriString` (Android's `android.net.Uri.parse`: nothing is checked, its parts are found when read).
 doc	builder	NavDestinationBuilder	new_class	The same of a route class (none: no route, Kotlin's `null` KClass).
 doc	compose::builder	DialogNavigatorDestinationBuilder	new_class	A dialog destination of the typed route `route` (Kotlin's `DialogNavigatorDestinationBuilder(navigator, route: KClass<*>, typeMap, dialogProperties, content)`).
 doc	compose::builder	KompozNavigatorDestinationBuilder	new_class	A destination of the typed route `route` (Kotlin's `KompozNavigatorDestinationBuilder(navigator, route: KClass<*>, typeMap, content)`).
@@ -549,5 +533,4 @@ type	serialization	RouteClass	A typed route's type (Kotlin's `KClass<T>` of a ro
 type	serialization	RouteValue	A type a typed route's field can be (Compose: a `@Serializable` type with a `NavType`). The built-in ones are implemented here; an enum gets it from `#[derive(RouteValue)]`; a type of one's own implements it with the defaults (`impl RouteValue for SearchParameters {}`) and gives its `NavType` in the routes' `typeMap`.
 type	serialization	SavedStateHandleRoutes	A typed route of a `SavedStateHandle`'s values (navigation's `SavedStateHandle.toRoute < T > typeMap`: a ViewModel's handle holds its entry's arguments).
 type	serialization	TypeMap	A typed route's `typeMap`: the `NavType`s of its fields' types that aren't built in (Kotlin's `Map<KType, NavType<*>>`; `mapOf([(typeOf<T>(), MyType)])`).
-type	uri	NavUri	A URI (Compose's `NavUri`): made from its text with `NavUri` (or `NavUri.new`), read in parts. Two are equal when their texts are.
-type	uri	Uri	Android's `android.net.Uri`'s static helpers, as Android code calls them (NavigationSamples' WrappedUUIDNavType: `Uri.encode(value.uuid.toString())`); a URI itself is a `NavUri`.
+type	uri	NavUri	A URI (Compose's `NavUri`): made from its text with `NavUri` (or `NavUri.new`), read in parts as the `android.net.Uri` it is (Android's `typealias NavUri = Uri`). Two are equal when their texts are.

@@ -81,7 +81,8 @@ mod on_platform {
             "Increment".into()
         }
         fn handle(&self, message: JsMessage, _: Option<WebViewNavigator>, callback: Rc<dyn Fn(String)>) {
-            let n = JsonValue::parse(&message.params).ok().and_then(|v| v.get("n").and_then(JsonValue::as_i64));
+            let params = kompoz_json::Json.try_parse_to_json_element(&message.params).ok();
+            let n = params.and_then(|v| v.get("n").and_then(|n| n.json_primitive().long_or_null()));
             callback(format!("{{\"n\":{}}}", n.unwrap_or(-100) + 1));
         }
     }
@@ -575,7 +576,8 @@ mod on_platform {
             for _ in 0..60 {
                 got = evaluated(navigator, "document.title")
                     .await
-                    .and_then(|json| JsonValue::parse(&json).ok().and_then(|v| v.as_str().map(str::to_string)));
+                    .and_then(|json| kompoz_json::Json.try_parse_to_json_element(&json).ok())
+                    .and_then(|v| v.json_primitive().content_or_null());
                 if got.as_deref() == Some(title) {
                     break;
                 }

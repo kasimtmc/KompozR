@@ -5,10 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import android.os.Bundle
 import android.os.Looper
-import android.os.Parcelable
 import android.util.Log
+import dev.kompozr.KompozBundles
 import dev.kompozr.KompozRuntime
 
 /**
@@ -21,8 +20,8 @@ import dev.kompozr.KompozRuntime
  * Before Android 13 the flags are ContextCompat's: a receiver not exported (and given no permission) is given the
  * signature permission `<app>.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` this module's manifest declares.
  *
- * What crosses JNI is KompozBroadcastWire's format; a bundle crosses as its values (a Parcelable other than a Bundle
- * as its text: a Uri's string).
+ * What crosses JNI is KompozBroadcastWire's records (on the core's KompozBundleWire); a bundle crosses as its values
+ * (KompozBundles: a Parcelable other than a Bundle as its text, a Uri's string).
  */
 internal object KompozBroadcasts {
     private const val TAG = "kompoz"
@@ -39,12 +38,12 @@ internal object KompozBroadcasts {
         override fun onReceive(context: Context, intent: Intent) {
             val delivery = KompozBroadcastWire.delivery(
                 isOrderedBroadcast, isInitialStickyBroadcast, resultCode, resultData,
-                bundleToMap(getResultExtras(false)), fields(intent),
+                KompozBundles.toMap(getResultExtras(false)), fields(intent),
             )
             val answer = nativeOnReceive(id, delivery) ?: return
             if (!isOrderedBroadcast && !isInitialStickyBroadcast) return
             val result = KompozBroadcastWire.readResult(answer)
-            setResult(result.code, result.data, mapToBundle(result.extras))
+            setResult(result.code, result.data, KompozBundles.toBundle(result.extras))
             if (result.aborted) abortBroadcast() else clearAbortBroadcast()
         }
     }
@@ -101,67 +100,6 @@ internal object KompozBroadcasts {
 
     private fun fields(intent: Intent) = KompozBroadcastWire.IntentFields(
         intent.action, intent.dataString, intent.`package`, intent.flags,
-        intent.categories?.toList() ?: emptyList(), bundleToMap(intent.extras),
+        intent.categories?.toList() ?: emptyList(), KompozBundles.toMap(intent.extras),
     )
-
-    /** A bundle's values as KompozBroadcastWire writes them (a Parcelable other than a Bundle as its text). */
-    private fun bundleToMap(bundle: Bundle?): Map<String, Any?>? {
-        bundle ?: return null
-        val out = LinkedHashMap<String, Any?>()
-        for (key in bundle.keySet()) {
-            @Suppress("DEPRECATION")
-            out[key] = plain(bundle.get(key))
-        }
-        return out
-    }
-
-    private fun plain(v: Any?): Any? = when (v) {
-        is Bundle -> bundleToMap(v)
-        is List<*> -> v.map { plain(it) }
-        is Array<*> -> if (v.all { it == null || it is CharSequence }) v else v.map { plain(it) }
-        is Parcelable -> v.toString()
-        else -> v
-    }
-
-    /** A bundle of KompozBroadcastWire's values. */
-    private fun mapToBundle(map: Map<String, Any?>?): Bundle? {
-        map ?: return null
-        val b = Bundle()
-        for ((k, v) in map) {
-            when (v) {
-                null -> b.putString(k, null)
-                is Boolean -> b.putBoolean(k, v)
-                is Int -> b.putInt(k, v)
-                is Long -> b.putLong(k, v)
-                is Float -> b.putFloat(k, v)
-                is Double -> b.putDouble(k, v)
-                is String -> b.putString(k, v)
-                is IntArray -> b.putIntArray(k, v)
-                is LongArray -> b.putLongArray(k, v)
-                is FloatArray -> b.putFloatArray(k, v)
-                is DoubleArray -> b.putDoubleArray(k, v)
-                is BooleanArray -> b.putBooleanArray(k, v)
-                is Map<*, *> -> {
-                    @Suppress("UNCHECKED_CAST")
-                    b.putBundle(k, mapToBundle(v as Map<String, Any?>))
-                }
-                is Array<*> -> b.putStringArray(k, v.map { it as String? }.toTypedArray())
-                is List<*> -> when {
-                    v.all { it == null || it is String } -> {
-                        @Suppress("UNCHECKED_CAST")
-                        b.putStringArrayList(k, ArrayList(v as List<String?>))
-                    }
-                    v.all { it is Int } -> {
-                        @Suppress("UNCHECKED_CAST")
-                        b.putIntegerArrayList(k, ArrayList(v as List<Int>))
-                    }
-                    else -> {
-                        @Suppress("UNCHECKED_CAST")
-                        b.putParcelableArrayList(k, ArrayList((v as List<Map<String, Any?>?>).map { mapToBundle(it) }))
-                    }
-                }
-            }
-        }
-        return b
-    }
 }

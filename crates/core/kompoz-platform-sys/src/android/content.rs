@@ -3,11 +3,14 @@
 //! Android, as libcurl is on Linux and WinHTTP on Windows: [`http`](crate::http)), a `content://` URI's bytes
 //! through the ContentResolver (what the asset reader gives for one: a keyboard's picture, a drop's, the
 //! clipboard's), a `content://` URI's document opened for reading (its file descriptor: an image's header read without
-//! the rest), and what stamps one's content. KompozContent's static methods are found as the library loads
-//! ([`load`], on the UI thread: a worker thread's class loader can't see the app's classes).
+//! the rest), what stamps one's content, and (stage 20) another app's content provider's method called
+//! (`ContentResolver.call`: [`call_provider`], its bundles in [`bundle_wire`](crate::bundle_wire)'s format).
+//! KompozContent's static methods are found as the library loads ([`load`], on the UI thread: a worker thread's class
+//! loader can't see the app's classes).
 
 use super::jni::{Env, Global, MethodId, jvalue};
 use super::{log_error, thread_env};
+use crate::bundle_wire::{BundleMap, ProviderAnswer, provider_call, read_provider_answer};
 use std::sync::OnceLock;
 
 /// KompozContent's class and its static methods.
@@ -17,6 +20,7 @@ struct Content {
     read_content: MethodId,
     open_content: MethodId,
     content_stamp: MethodId,
+    call_provider: MethodId,
 }
 
 // SAFETY: a global reference is valid on every thread (JNI's "global references ... can be used across threads");
@@ -40,6 +44,7 @@ pub fn load(env: &Env<'_>) -> bool {
             read_content: m(c"readContent", c"([B)[B")?,
             open_content: m(c"openContent", c"([B)I")?,
             content_stamp: m(c"contentStamp", c"([B)[B")?,
+            call_provider: m(c"callProvider", c"([B)[B")?,
             class: env.new_global(class.object())?,
         })
     })();
@@ -93,4 +98,17 @@ pub fn open_content(uri: &str) -> Option<std::fs::File> {
 /// if it doesn't).
 pub fn content_stamp(uri: &str) -> Option<String> {
     call_bytes(|c| c.content_stamp, uri.as_bytes()).and_then(|b| String::from_utf8(b).ok())
+}
+
+/// The provider of `authority`'s method `method` called with `arg` and `extras` (`ContentResolver.call`, on this
+/// thread, blocking until it answers): its answer, or what it threw; none if KompozContent isn't there or the call
+/// didn't cross JNI.
+pub fn call_provider(
+    authority: &str,
+    method: &str,
+    arg: Option<&str>,
+    extras: Option<&BundleMap>,
+) -> Option<ProviderAnswer> {
+    let answer = call_bytes(|c| c.call_provider, &provider_call(authority, method, arg, extras))?;
+    read_provider_answer(&answer)
 }

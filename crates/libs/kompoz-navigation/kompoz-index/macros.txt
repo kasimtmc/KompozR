@@ -43,6 +43,7 @@ kompoz-navigation/nav_host kompozable CounterView r crates/libs/kompoz-navigatio
 * super NavTarget - IntoNavTarget
 * super NavTypeImpl - KtClassOf
 * super NavUri - IntoNavTarget
+* super NavUri - Uri
 * super NavViewModelStoreProvider - KtClassOf
 * super Navigator - KtClassOf
 * super NavigatorExtras - KtClassOf

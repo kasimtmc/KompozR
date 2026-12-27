@@ -640,6 +640,7 @@ dependencies = [
  "kompoz-haptics",
  "kompoz-hyphenation-patterns",
  "kompoz-jewel",
+ "kompoz-json",
  "kompoz-kotlin-macro",
  "kompoz-kotstep",
  "kompoz-lifecycle",
@@ -1090,6 +1091,15 @@ dependencies = [
  "kompoz-test",
  "kompoz-test-runner",
  "kompoz-ui",
+]
+
+[[package]]
+name = "kompoz-json"
+version = "0.4.0"
+dependencies = [
+ "kompoz-runtime",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2194,6 +2204,7 @@ dependencies = [
  "kompoz-coroutines",
  "kompoz-foundation",
  "kompoz-graphics",
+ "kompoz-json",
  "kompoz-platform",
  "kompoz-platform-sys",
  "kompoz-runtime",

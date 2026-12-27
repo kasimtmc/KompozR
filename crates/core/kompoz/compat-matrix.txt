@@ -58,6 +58,7 @@ tested	kompoz-hyphenation-patterns	0.4.0	0.4.0
 tested	kompoz-jewel	0.3.0	0.3.0
 tested	kompoz-jewel	0.3.0	0.4.0
 tested	kompoz-jewel	0.4.0	0.4.0
+tested	kompoz-json	0.4.0	0.4.0
 tested	kompoz-kotstep	0.3.0	0.3.0
 tested	kompoz-kotstep	0.3.0	0.4.0
 tested	kompoz-kotstep	0.4.0	0.4.0

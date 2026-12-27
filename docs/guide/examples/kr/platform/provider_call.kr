@@ -1,0 +1,42 @@
+package guide.platform
+
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.*
+import dev.kompozr.lifecycle.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// Another app's local API on Android (Konrul's): one JSON request in a content provider call's arg, its JSON answer
+// in the bundle's "response" — called off the UI thread, as a provider may take seconds to answer. Null when the app
+// isn't installed (IllegalArgumentException) or doesn't let this one call (SecurityException).
+suspend fun konrulRequest(context: Context, method: String): JsonObject? {
+    val line = buildJsonObject {
+        put("id", 1)
+        put("method", method)
+    }.toString()
+    val resolver = context.contentResolver
+    val response = withContext(Dispatchers.IO) {
+        try {
+            resolver.call(Uri.parse("content://com.plyg.airlink.api"), "request", line, null)?.getString("response")
+        } catch (e: IllegalArgumentException) {
+            null
+        } catch (e: SecurityException) {
+            null
+        }
+    } ?: return null
+    return Json.parseToJsonElement(response).jsonObject
+}
+
+@Kompozable
+fun KonrulStatus() {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf("Asking Konrul…") }
+    LaunchedEffect(context) {
+        val answer = konrulRequest(context, "status")
+        status = answer?.get("result")?.jsonPrimitive?.content ?: "Konrul isn't there"
+    }
+    Text(status)
+}

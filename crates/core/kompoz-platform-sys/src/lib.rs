@@ -10,6 +10,8 @@
 //!   and the previews (kompoz-preview) are gathered with; the runtime's (`kompoz_runtime::linked`), re-exported.
 //! - [`system`]: the log, the app's id and name, its files and directories, the language the environment asks for.
 //! - [`loaded`]: the dynamic libraries the process has loaded (`KOMPOZ_INFO=1`'s list).
+//! - [`bundle_wire`]: how an Android `Bundle` crosses JNI as bytes (an intent's extras, a broadcast's result, a
+//!   content provider's call), read and written on every host.
 //! - [`http`]: the app's HTTP client (the platform's own: libcurl, WinHTTP, HttpURLConnection).
 //! - `unix` (Linux, Android): eventfds, timerfds, `poll`, the monotonic clock, pipes, `dlopen`, inotify; the waker
 //!   an eventfd makes.
@@ -26,6 +28,7 @@
 
 #![deny(unsafe_code, unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
+pub mod bundle_wire;
 pub mod dl;
 pub mod http;
 pub mod library;

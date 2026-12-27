@@ -276,6 +276,9 @@ pub use kompoz_secrets as secrets;
 // (the app's settings and data kept in files: Jetpack DataStore)
 #[cfg(feature = "datastore")]
 pub use kompoz_datastore as datastore;
+// (JSON: kotlinx.serialization.json's elements)
+#[cfg(feature = "json")]
+pub use kompoz_json as json;
 // (folders watched)
 #[cfg(feature = "folder-watch")]
 pub use kompoz_folder_watch as folder_watch;
@@ -836,6 +839,13 @@ pub mod prelude {
         float_preferences_key, int_preferences_key, long_preferences_key, mutable_preferences_of,
         preferences_data_store, preferences_of, string_preferences_key, string_set_preferences_key,
     };
+    // (stage 20: JSON, kotlinx.serialization.json's elements — Json.parseToJsonElement, JsonObject, buildJsonObject …;
+    // the KompozR library kompoz-json)
+    #[cfg(feature = "json")]
+    pub use kompoz_json::{
+        Json, JsonArray, JsonArrayBuilder, JsonBuilder, JsonDecodingException, JsonElement, JsonNull, JsonObject,
+        JsonObjectBuilder, JsonPrimitive, build_json_array, build_json_object,
+    };
     // (stage 19: the app's notifications, Android's NotificationManagerCompat's, and its long jobs; stage 20 WP4b: the
     // KompozR library kompoz-notifications; WP4c: a notification's action and progress too)
     #[cfg(feature = "notifications")]
@@ -915,6 +925,9 @@ pub mod prelude {
     pub use kompoz_ui::configuration::{
         Configuration, Context, DisplayMetrics, LocalConfiguration, LocalContext, Resources,
     };
+    // (stage 20: android.content's ContentResolver — another app's content provider called — and android.net's Uri)
+    pub use kompoz_ui::content_resolver::{ContentResolver, ContentResolverError};
+    pub use kompoz_ui::uri::Uri;
     // (the system's theme, Compose's androidx.compose.foundation.isSystemInDarkTheme: what a theme picks its scheme
     // by)
     pub use kompoz_ui::platform::is_system_in_dark_theme;

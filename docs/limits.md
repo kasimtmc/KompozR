@@ -1427,6 +1427,43 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
   in the emulator (CI's broadcast check: an ordered broadcast from `am broadcast`, its priorities, permissions and
   result extras, the receiver gone once the app pauses); not yet with Konrul on a real phone.
 
+## JSON
+
+- kotlinx.serialization.json's element API only: `Json.parseToJsonElement`, the elements and their readers, the
+  builders, `toString()`, `Json { prettyPrint = true }.encodeToString(JsonElement.serializer(), …)` and
+  `decodeFromString` of the elements' serializers. kotlinx's typed serialization isn't there: no `@Serializable`
+  classes, no `Json.encodeToString(value)` / `Json.decodeFromString<T>(text)` of an app's own types, no
+  `JsonTransformingSerializer`, no `JsonContentPolymorphicSerializer` (a Rust app has the elements' serde bridge,
+  feature `json-serde`). `Json { … }` has `prettyPrint`, `prettyPrintIndent` and
+  `allowSpecialFloatingPointValues`; `isLenient`, `ignoreUnknownKeys`, `explicitNulls`, `coerceInputValues`,
+  `allowComments`, `allowTrailingComma` and the naming strategies (which act on typed serialization or a lenient
+  reading) aren't, nor `JsonUnquotedLiteral` and the streams' `decodeFromStream` / `encodeToStream`.
+- Reading is strict RFC 8259 always. A document may nest 512 arrays and objects deep; a deeper one is refused (a
+  `SerializationException`), where kotlinx goes on until the stack runs out. A key twice in an object keeps its
+  first place and its last value, as kotlinx's map does.
+- `put(key, null)` with a bare `null` is ambiguous in Rust: write `JsonNull` (`put(key, JsonNull)`), or a typed
+  null (`null as String?`).
+- An error's message is kotlinx's form (`Unexpected JSON token at offset …: … at path: …`) with the line and
+  column added; its wording isn't always kotlinx's word for word.
+
+## Another app's content provider (ContentResolver)
+
+- Only `ContentResolver.call` (by URI and by authority): a provider's `query`, `insert`, `update`, `delete`,
+  `openInputStream` / `openOutputStream`, `getType`, observers (`registerContentObserver`) and
+  `acquireContentProviderClient` aren't there (a `content://` URI's bytes are read by the image and asset loaders
+  through Android's own). Declaring a content provider of the app's own isn't there either.
+- What crosses in the call's `extras` and answer is KompozR's `Bundle`, as broadcasts carry it: a whole number as an
+  `Int` or `Long`, a float as a `Double`; a list of mixed types isn't carried, a `Parcelable` other than a `Bundle`
+  in an answer (a `Uri`, a `PendingIntent`, a file descriptor) comes as its text, and a `Binder` is left out.
+- The call blocks the thread it is made on until the provider answers; KompozR doesn't move it off the UI thread for
+  the app, nor time it out (Android's binder call doesn't either). An exception of the provider other than a
+  `SecurityException` or `IllegalArgumentException` comes as its class's simple name and message (a Kotlin
+  `catch (e: Exception)` takes it), not as its own class.
+- Desktops and the web have no content providers: the call throws `UnsupportedOperationException`. A local API there
+  is a Unix socket or a named pipe, reached with Rust's standard library; KompozR has no line-protocol client of its
+  own for them, nor a Kotlin syntax for `java.net`'s sockets. Tried with the test's fake and the JVM unit test of
+  the bytes that cross JNI; not yet with Konrul on a real phone.
+
 ## Smooth scaling
 
 - Live resizing has been measured only on Linux: in a nested KWin (Wayland and its Xwayland, 230 resizes 16 ms apart)
