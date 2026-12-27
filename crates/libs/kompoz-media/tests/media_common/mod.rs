@@ -683,6 +683,53 @@ pub fn audio_effects_change_the_sound_and_its_level(engine: Rc<dyn PlaybackEngin
     assert_eq!(p.error(), None);
 }
 
+/// (stage 20) The player's tap (what kompoz-audio-spectrum analyses): nothing heard until it is observed; then the
+/// sound heard at the engine's heard clock — the fixture's 440 Hz tone at its level while the position is in the
+/// tone, silence once it is in the silence after a seek; nothing once it is let go.
+pub fn the_audio_tap_holds_the_sound_heard(engine: Rc<dyn PlaybackEngine>, dir: &Path) {
+    let wav = silences_wav(dir);
+    let t = Player::new(engine);
+    let p = &t.player;
+    t.open(&wav.display().to_string(), PLAY);
+    assert!(t.until(Duration::from_secs(20), |p| p.has_media() || p.error().is_some()), "opens");
+    if no_sound_device(p) {
+        return;
+    }
+    assert_eq!(p.error(), None);
+    let window = RefCell::new(vec![0.0f32; 2048]);
+    t.wait(Duration::from_millis(300));
+    assert_eq!(p.heard_audio(&mut window.borrow_mut()), None, "not observed: nothing kept");
+    let observer = p.audio_tap().observe();
+    // (the frequency by the zero crossings, the RMS level in dBFS)
+    let measure = |w: &[f32], rate: u32| {
+        let crossings = w.windows(2).filter(|s| (s[0] < 0.0) != (s[1] < 0.0)).count();
+        let hz = crossings as f32 / 2.0 / (w.len() as f32 / rate as f32);
+        let rms = (w.iter().map(|s| s * s).sum::<f32>() / w.len() as f32).sqrt();
+        (hz, 20.0 * rms.max(1e-9).log10())
+    };
+    let tone = |p: &MediaPlaybackState| {
+        let mut w = window.borrow_mut();
+        p.heard_audio(&mut w).is_some_and(|rate| {
+            let (hz, db) = measure(&w, rate);
+            (hz - 440.0).abs() < 15.0 && (db - test_engine::TONE_WAV_LEVEL_DB).abs() < 1.5
+        })
+    };
+    let heard_tone = t.until(Duration::from_secs(3), |p| p.current_time() > 0.6 && tone(p));
+    let rate = p.heard_audio(&mut window.borrow_mut());
+    let measured = measure(&window.borrow(), rate.unwrap_or(1));
+    assert!(heard_tone, "the tone heard (rate {rate:?}: {measured:?} at {} s)", p.current_time());
+    // In the silence (5 s): silence heard.
+    p.seek_to_millis(5_000);
+    let silent = |p: &MediaPlaybackState| {
+        let mut w = window.borrow_mut();
+        p.current_time() > 5.2 && p.heard_audio(&mut w).is_some_and(|_| w.iter().all(|s| s.abs() < 1e-3))
+    };
+    assert!(t.until(Duration::from_secs(4), silent), "the silence heard at {} s", p.current_time());
+    drop(observer);
+    assert_eq!(p.heard_audio(&mut window.borrow_mut()), None, "let go: nothing kept");
+    assert_eq!(p.error(), None);
+}
+
 /// `skipSilence`: the silence of the fixture is skipped (its 3 s pass in less than 2), the tones play as they are,
 /// the tone after it heard.
 pub fn silences_are_skipped(engine: Rc<dyn PlaybackEngine>, dir: &Path) {

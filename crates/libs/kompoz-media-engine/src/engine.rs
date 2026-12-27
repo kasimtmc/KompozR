@@ -775,6 +775,29 @@ pub trait PlaybackSession {
     fn output_level_db(&self) -> Option<f32> {
         None
     }
+    /// (stage 20) The player's tap ([`AudioTap`](crate::audio::AudioTap)), told once as the session is opened: the
+    /// engine hands it the sound it plays after the effects, each block stamped with its time on
+    /// [`heard_time_us`](Self::heard_time_us)'s clock (most engines: their effects' [`set_tap`]), only while it is
+    /// observed. False where the engine can't (no spectrum: [`heard_audio`](Self::heard_audio) may still give it).
+    ///
+    /// [`set_tap`]: crate::audio::AudioEffects::set_tap
+    fn set_audio_tap(&self, tap: Arc<crate::audio::AudioTap>) -> bool {
+        let _ = tap;
+        false
+    }
+    /// (stage 20) Where the sound heard now is on the clock the tap's blocks are stamped with, in µs: the media's
+    /// position (what is heard, the output's latency accounted for), the default; an engine stamping its blocks
+    /// otherwise says so here. None when nothing is heard.
+    fn heard_time_us(&self) -> Option<i64> {
+        Some(self.position_ms() * 1000)
+    }
+    /// (stage 20) The sound heard now, where the engine measures it itself instead of through the tap (the web's
+    /// `<video>`: its graph's analyser): the last `out.len()` samples, mixed to mono, and their rate; none to read
+    /// the tap (the default).
+    fn heard_audio(&self, out: &mut [f32]) -> Option<u32> {
+        let _ = out;
+        None
+    }
     /// (stage 17 V7) Shows the video in `surface`, a surface of the system's own (media3's `SurfaceView` way: the
     /// system composites it, the app leaving a hole for it), instead of handing frames to the output; none: frames
     /// to the output again. False where the engine can't (the frames keep going to the output).

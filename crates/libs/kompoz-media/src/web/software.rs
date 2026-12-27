@@ -277,7 +277,7 @@ mod page {
     use super::{Decoder, SharedBytes, Shown};
     use crate::web::decoder_worker::FrameHeader;
     use crate::web::sys;
-    use kompoz_media_engine::audio::{AudioEffects, SilenceSkipper};
+    use kompoz_media_engine::audio::{AudioEffects, AudioTap, SilenceSkipper};
     use kompoz_media_engine::software_video::demux::{Demuxed, VideoDemuxer};
     use kompoz_media_engine::software_video::sound::{
         MediaClock, SoftwareSound, SoundDecoder, SoundEvent, SoundOutput, SoundSettings, SoundTiming,
@@ -753,6 +753,8 @@ mod page {
         keys: RefCell<Option<VideoDemuxer>>,
         /// (stage 18) The sound KompozR plays where the element plays none.
         own: RefCell<Option<OwnSound>>,
+        /// (stage 20) Its processing (the session's tap: what a spectrum analyses of it).
+        effects: Arc<AudioEffects>,
         /// The picture has ended (the media ends once the sound KompozR plays has too).
         picture_ended: Cell<bool>,
         /// (stage 18) The sound alone (no picture: a sound-only file, an audio-only player).
@@ -825,6 +827,7 @@ mod page {
             which: Cell::new(decoder),
             keys: RefCell::new(None),
             own: RefCell::new(None),
+            effects: AudioEffects::new(),
             picture_ended: Cell::new(false),
             sound_only: false,
             volume: Cell::new(1.0),
@@ -917,6 +920,7 @@ mod page {
             which: Cell::new(Decoder::Wasm),
             keys: RefCell::new(None),
             own: RefCell::new(None),
+            effects: AudioEffects::new(),
             picture_ended: Cell::new(true),
             sound_only: true,
             volume: Cell::new(1.0),
@@ -1036,7 +1040,7 @@ mod page {
                 decoder,
                 SoundTiming { preroll_us: codec.preroll_us(), end_us: stream.end_us },
                 clock.clone(),
-                AudioEffects::new(),
+                self.effects.clone(),
                 SilenceSkipper::new(),
                 SoundOutput::default(),
                 SoundSettings {
@@ -1430,6 +1434,11 @@ mod page {
                 own.sound.set_speed(rate, true);
             }
             self.wake();
+        }
+
+        /// (stage 20) The session's tap, fed by the sound KompozR plays (the element's has its own graph's).
+        pub(crate) fn set_audio_tap(&self, tap: Arc<AudioTap>) {
+            self.effects.set_tap(tap);
         }
 
         /// (stage 18) The volume of the sound KompozR plays (the element's is set by the session).

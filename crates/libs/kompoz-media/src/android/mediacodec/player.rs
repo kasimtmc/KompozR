@@ -1433,9 +1433,16 @@ impl Player {
             if !a.scratch.is_empty() {
                 if let Some(e) = &self.effects
                     && let Ok(mut p) = e.try_lock()
-                    && p.is_active()
+                    && p.wants()
                 {
-                    p.process_f32(&mut a.scratch);
+                    if p.is_active() {
+                        p.process_f32(&mut a.scratch);
+                    }
+                    // (stage 20) What is heard, at its media time (the stretcher comes after: the frames at the
+                    // stream's rate)
+                    if let Some(tap) = p.tapped() {
+                        tap.feed_f32(pts, a.rate, c, &a.scratch);
+                    }
                 }
                 if self.skip_silence {
                     self.skipper.feed_f32(pts, a.rate, c, &a.scratch);

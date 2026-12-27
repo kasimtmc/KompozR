@@ -1186,6 +1186,28 @@ göstergeler, süslemeler, solan kenarlar ve verinin canlandırılan değişimi 
 - Yazılan dosyalar burada ffprobe/FFmpeg, `flac -t` ve `metaflac` ile denetlendi; henüz foobar2000, Mp3tag, iTunes ya da
   bir cihazda Android'in `MediaMetadataRetriever`'ı ile değil.
 
+## Çalan sesin spektrumu
+
+- mpv'nin istemci API'si örnek vermez: bir `MpvPlayer`'ın spektrumu yoktur (`lavfi` süzgeçleri ölçebilirdi, ama aynı
+  sayıları aynı saatte değil).
+- Web'de öğenin sesi WebAudio grafiği üzerinden çözümlenir; grafik bir spektrum ilk istediğinde yapılır (ses bundan
+  sonra, ses etkilerindeki gibi onun üzerinden çalar): CORS olmadan sunulan başka kökenli bir medyanın spektrumu
+  yoktur. Çözümleyicinin zaman damgası yoktur: grafiğin şu an işlediğini tutar; bu, duyulanın bağlamın çıkış
+  gecikmesi kadar önündedir (birkaç on ms; Bluetooth'ta daha çok).
+- AVFoundation ses karışımını dosyalara uygular, HLS akışlarına değil: macOS'te bir HLS akışının spektrumu yoktur.
+  Muslukları, bir spektrum oynatıcıyı ilk gözlemlediğinde konur (öğenin ses karışımı o çalarken ayarlanır).
+- Media Foundation'ın sesini KompozR'ın efektinden geçiremediği bir medyanın, ya da Android'in ses boşaltmasının ve
+  doğrudan geçişinin (sıkıştırılmış sesin çıkışa olduğu gibi gönderilmesi), ses etkileri olmadığı gibi spektrumu da
+  yoktur.
+- Başka bir hızda, sesi musluklarından sonra geren motorlar (KompozR'ın kendisi, MediaCodec, ExoPlayer, Media
+  Foundation) medyanın sesini kendi perdesinde çözümler; GStreamer'ın ve AVFoundation'ın muslukları germeden
+  sonradır (duyulan). Saatli test motoru ses çalmaz.
+- `beat` bir başlangıçtır (son saniyenin ortalamasının ve yayılımının üstünde spektral akı), bir tempo değil: BPM
+  yok, vuruş ızgarası yok.
+- Burada KompozR'ın kendi motorunda (başsız, saati ve bir test aygıtının gecikmesiyle) ve GStreamer'da denendi; Media
+  Foundation'ın ve AVFoundation'ın muslukları yalnızca CI'da çalışır; MediaCodec'inki ve ExoPlayer'ınki (alıcısının
+  saati) derlenir ve clippy'den geçer ama henüz bir aygıtta çalışmadı.
+
 ## Dosya pencereleri
 
 - Windows (`IFileDialog`) ve macOS (`NSOpenPanel`/`NSSavePanel`) pencereleri yalnızca sürekli tümleştirmede

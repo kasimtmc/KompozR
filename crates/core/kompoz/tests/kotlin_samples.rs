@@ -83,6 +83,11 @@ mod audio_player {
     kompoz_file!("../../libs/kompoz-audio-player/samples/audio_player.kr");
 }
 
+mod audio_spectrum {
+    use kompoz::prelude::*;
+    kompoz_file!("../../libs/kompoz-audio-spectrum/samples/audio_spectrum.kr");
+}
+
 mod chiptextfield {
     use kompoz::prelude::*;
     kompoz_file!("../../libs/kompoz-chiptextfield/samples/chip_text_fields.kr");

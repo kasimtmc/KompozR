@@ -65,6 +65,7 @@ guide-examples/platform kompozable ShareCode r docs/guide/examples/rs/platform/c
 guide-examples/getting_started kompozable Shelf - docs/guide/examples/rs/getting_started/names.rs
 guide-examples/layout kompozable SmoothShell r docs/guide/examples/rs/layout/smooth_shell.rs
 guide-examples/layout lambdas SmoothShell 1/0:on_add:F0 docs/guide/examples/rs/layout/smooth_shell.rs
+guide-examples/platform kompozable SpectrumBars r docs/guide/examples/rs/platform/audio_spectrum.rs
 guide-examples/layout kompozable Staircase rdr docs/guide/examples/rs/layout/staircase.rs
 guide-examples/layout lambdas Staircase 3/2:content:F0 docs/guide/examples/rs/layout/staircase.rs
 guide-examples/state kompozable Stepper rr docs/guide/examples/rs/state/hoisting.rs

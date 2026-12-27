@@ -108,6 +108,8 @@ struct Inner {
     /// `VideoEffects`, held here without this crate knowing them).
     video_look: RefCell<Option<kompoz_video::VideoLook>>,
     video_effects: RefCell<Option<Rc<dyn std::any::Any>>>,
+    /// (stage 20) The sound heard, for a spectrum: handed to each session as it opens (kept only while observed).
+    audio_tap: Arc<crate::audio::AudioTap>,
     /// The listener of the current session (its events are the current one's).
     session_listener: Cell<u64>,
     ready: Cell<bool>,
@@ -265,6 +267,7 @@ impl MediaPlaybackState {
             color_transform: RefCell::new(kompoz_video::ColorTransform::None),
             video_look: RefCell::new(None),
             video_effects: RefCell::new(None),
+            audio_tap: crate::audio::AudioTap::new(),
             session_listener: Cell::new(0),
             ready: Cell::new(false),
             ended: Cell::new(false),
@@ -599,6 +602,23 @@ impl MediaPlaybackState {
     pub fn output_level_db(&self) -> Option<f32> {
         let session = self.0.session.borrow().clone();
         session.and_then(|s| s.output_level_db())
+    }
+    /// (stage 20) The sound this player plays, kept by the time it is heard at while it is observed
+    /// ([`AudioTap::observe`](crate::audio::AudioTap::observe)): what kompoz-audio-spectrum analyses. The same tap for
+    /// every media the player opens.
+    pub fn audio_tap(&self) -> Arc<crate::audio::AudioTap> {
+        self.0.audio_tap.clone()
+    }
+    /// (stage 20) The sound heard now: the last `out.len()` samples (mixed to mono, oldest first) and their rate —
+    /// what the listener hears at this moment, the output's latency accounted for —; none when nothing is heard (no
+    /// media, not decoded there yet), the engine can't give its sound, or the tap isn't observed
+    /// ([`audio_tap`](Self::audio_tap)).
+    pub fn heard_audio(&self, out: &mut [f32]) -> Option<u32> {
+        let session = self.0.session.borrow().clone()?;
+        if let Some(rate) = session.heard_audio(out) {
+            return Some(rate);
+        }
+        self.0.audio_tap.heard(session.heard_time_us()?, out)
     }
     /// How seeks land: [`SeekMode::EXACT`] (the frame containing the target, the default) or
     /// [`SeekMode::CLOSEST_SYNC`] (the closest key frame: faster, the position then moves to it). Kept across opens.
@@ -1139,6 +1159,9 @@ impl Inner {
         }));
         match opened {
             Ok(session) => {
+                // (a new media: what the tap kept is none of what is heard next)
+                self.audio_tap.clear();
+                session.set_audio_tap(self.audio_tap.clone());
                 self.video_output.set(session.video_output());
                 if let Some(output) = session.video_output() {
                     output.set_color_transform(self.color_transform.borrow().clone());
@@ -1217,6 +1240,7 @@ impl Inner {
         }));
         match opened {
             Ok(session) => {
+                session.set_audio_tap(self.audio_tap.clone());
                 *self.prepared.borrow_mut() =
                     Some(Prepared { index: next, session, listener: id, queued: false, info: None, tracks: None });
             }

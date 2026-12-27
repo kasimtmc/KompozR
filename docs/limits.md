@@ -1126,6 +1126,26 @@ legends, decorations, fading edges and animated changes of the data. What differ
 - Written files were checked with ffprobe/FFmpeg, `flac -t` and `metaflac` here; not yet against foobar2000, Mp3tag,
   iTunes or Android's `MediaMetadataRetriever` on a device.
 
+## The spectrum of the sound playing
+
+- mpv's client API gives no samples: an `MpvPlayer` has no spectrum (its `lavfi` filters could measure, but not the
+  same numbers on the same clock).
+- On the web the element's sound is analysed through its WebAudio graph, made the first time a spectrum asks (the
+  sound plays through it from then on, as with the audio effects): a media of another origin served without CORS has
+  none. The analyser has no timestamps: it holds what the graph renders now, ahead of what is heard by the context's
+  output latency (some tens of ms; more over Bluetooth).
+- AVFoundation applies an audio mix to files, not to HLS streams: an HLS stream on macOS has no spectrum. Its taps go
+  in the first time a spectrum observes the player (the item's audio mix set while it plays).
+- A media whose sound Media Foundation can't route through KompozR's effect, or Android's audio offload and
+  passthrough (compressed audio sent to the output as it is), has no spectrum, as it has no audio effects.
+- At another speed the engines that stretch the sound after their tap (KompozR's own, MediaCodec, ExoPlayer, Media
+  Foundation) analyse the media's sound at its own pitch; GStreamer's and AVFoundation's taps are after the
+  stretching (what is heard). The clocked test engine plays no sound.
+- `beat` is an onset (spectral flux above the last second's mean and spread), not a tempo: no BPM, no beat grid.
+- Checked here on KompozR's own engine (headless, its clock and a test device's latency) and GStreamer; Media
+  Foundation's and AVFoundation's taps run on CI only; MediaCodec's and ExoPlayer's (its sink's clock) compile and
+  pass clippy but haven't run on a device yet.
+
 ## File dialogs
 
 - Windows (`IFileDialog`) and macOS (`NSOpenPanel`/`NSSavePanel`) dialogs have run on CI only.

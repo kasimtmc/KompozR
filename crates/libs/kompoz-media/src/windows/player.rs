@@ -96,7 +96,7 @@ use ::windows::Win32::System::Variant::{VT_CLSID, VT_I8, VT_LPWSTR, VT_UI4, VT_U
 use ::windows_core::{BSTR, GUID, HRESULT, Interface, implement};
 use kompoz_gpu::device::{ExternalTarget, Format as GpuFormat};
 use kompoz_gpu::{HdrEncoding, VideoTarget};
-use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, AudioTap, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FailedSession, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind,
     SessionListener, UnavailableEngine, VideoFrame, VideoOutput, set_media_http_client, set_playback_engine_factory,

@@ -2553,6 +2553,83 @@ Okumak ve kaydetmek dosyanın G/Ç'sini çağrıldıkları yerde yapar: bir oyna
 
 Android'de Depolama Erişim Çerçevesi'yle seçilen bir belgenin yerine yeni bir dosya konamaz: onu `contentResolver.openFileDescriptor(uri, "rw")` ile açıp `fd`'sini `readFd(fd)`'ye ve `saveFd(fd)`'ye verin (Rust'ta: okumaya ve yazmaya açık her dosya üzerinde `save_to`, `save_fd`); tanımlayıcı açık ve sizin kalır. Açık bir dosya üzerinde hiçbir şey yeniden adlandırılmaz; bu yüzden etiketleri büyüten bir kaydetme her biçimin izin verdiği en güvenli yolu izler. Etiketler sesin ardındaysa ya da oraya konabiliyorsa (bir MP3'ün APEv2'si ve ID3v1'i, bir WAV'ın ya da AIFF'in parçası, bir MP4'ün `moov`'u — yenisi sona eklenir, eskisi tek bir 4 baytlık yazmayla `free` atomu yapılır) sesin baytlarına hiç yazılmaz (`SaveOutcome.Resized`): bir kesinti bir MP4'ü, WAV'ı ya da AIFF'i eski ya da yeni etiketleriyle bütün ve çalınabilir bırakır. Etiketlerin sesin önünde kalması gerekiyorsa (bir FLAC'ın üst verisi, bir MP3'ün ID3v2 etiketi, bir Ogg dosyasının yorum başlığı) ses sonundan geriye doğru 1 MiB'lık parçalarla sona doğru taşınır, eşitlenir, yeni etiketler ancak ondan sonra yazılır (`SaveOutcome.Shifted`): taşınırken gelen bir kesinti eski etiketleri ve sesin her baytını dosyada bırakır, büyüme kadar uzun bir kesimi iki kez — yeniden kaydetmekle kurtarılır, ama o zamana dek o noktadan sonrası temiz çalmayabilir. Bir tanımlayıcı üzerinden kaydedilen bir MP4 eski `moov`'unu bir `free` atomu olarak, yenisini sonda tutar; bir yol üzerinden kaydetme onu sıkı yazar, parça konumları (`stco`, `co64`) onunla birlikte kayar. Bkz. [KompozR'ın yapmadıkları](../../limits.md).
 
+## Çalan sesin spektrumu
+
+`audio-spectrum` kütüphanesi (kompoz-audio-spectrum crate'i; KompozR'ın kendi, `media` üzerine kurulu) bir `MediaPlaybackState`'in çaldığı sesi kare kare çözümler: bir müzik çaların çubukları ya da telleri kendi bantlarıyla titreyen bir konum çubuğu. `rememberAudioSpectrum(player, bands = 32, minHz = 20f, maxHz = 20000f, smoothing = SpectrumSmoothing(), fftSize = 2048)` bir `AudioSpectrumState` verir: `bands`, `minHz` ile `maxHz` arasında logaritmik aralıklı `bands` bandın enerjisidir (1 ile 256 bant; `fftSize` 256 ile 32768 arası, ikinin bir kuvveti), her biri 0..1 (-60 dBFS'den 0 dBFS'ye: bir banttaki tam ölçekli bir sinüs 1 okunur); `level` aynı ölçekte RMS düzeyidir, `rms` ve `peak` doğrusal olanlar; `beat` bir vuruşta (bantların enerjisinde son saniyeninkinin epey üstünde bir sıçrama, spektral akı) 1 olur ve 0'a iner, `beats` onları sayar; `fft` her FFT kutusunun büyüklüğüdür (`fftSize / 2 + 1` tane, her biri bir sinüsün genliği), `waveform` da çözümlenen örnek penceresi (tek kanal, -1..1). `SpectrumSmoothing(attackMs = 20f, releaseMs = 250f, beatReleaseMs = 150f)` bantların ve düzeyin ne hızla yükselip düşeceğini belirler (`SpectrumSmoothing.NONE`: oldukları gibi).
+
+Durum her ekran karesinde bir kez değişir. Bir `Canvas`'ın çiziminde (ya da bir `drawBehind`'da, bir `graphicsLayer`'da) okunursa, bir animasyonun yaptığı gibi hiçbir şeyi yeniden oluşturmadan onu her karede yeniden çizer; bir oluşturulabilirde okunursa onu her karede yeniden oluşturur. Bu, *duyulanın* çözümlemesidir: her motor çaldığı sesi, ses etkilerinden sonra, duyulduğu medya zamanıyla damgalanmış olarak oynatıcının musluğuna verir; spektrum onu dinleyicinin şu an duyduğu konumda okur (çıkışın gecikmesi, motorun konumunun saydığı gibi sayılır). Duraklatılmışken, durmuşken, öğeler arasında ya da konum atlanırken hiçbir şey duyulmaz ve çubuklar bırakma hızıyla 0'a döner; dinginken ve çalmıyorken kare istemeyi bırakır.
+
+Kullanılmadıkça hiçbir maliyeti yoktur: musluk bir spektrum onu gözlemleyene dek hiçbir şey tutmaz (o zaman yaklaşık 5,5 saniyelik tek kanallı örneklerin arabelleği; son spektrum oluşumdan çıkınca bırakılır) ve kütüphaneyi yalnızca onu ekleyen bir uygulama derler. Çözümleme — bir Hann penceresi ve KompozR'ın kendi taban-2 FFT'si, bantlar kapsadıkları kutular üzerinden toplanır — her karede bir kez arayüz iş parçacığında çalışır.
+
+<!-- example: kr/platform/audio_spectrum.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.audio.spectrum.*
+import dev.kompozr.foundation.*
+import dev.kompozr.graphics.Color
+import dev.kompozr.graphics.Offset
+import dev.kompozr.graphics.Size
+import dev.kompozr.graphics.dp
+import dev.kompozr.media.engine.MediaPlaybackState
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.Modifier
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+@Kompozable
+fun SpectrumBars(player: MediaPlaybackState) {
+    val spectrum = rememberAudioSpectrum(player, bands = 8, minHz = 100f, maxHz = 10000f)
+    Canvas(modifier = Modifier.size(160.dp, 64.dp)) {
+        val bands = spectrum.bands
+        val width = size.width / bands.size
+        for (i in bands.indices) {
+            val height = size.height * bands[i]
+            drawRect(
+                Color(0xFF6750A4),
+                topLeft = Offset(i * width, size.height - height),
+                size = Size(width * 0.8f, height),
+                alpha = 0.6f + 0.4f * spectrum.beat,
+            )
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/audio_spectrum.rs -->
+```rust
+use kompoz::prelude::*;
+use kompoz::ui::draw::DrawScope;
+
+// The sound a player plays as bars: 8 bands from 100 Hz to 10 kHz. Read while drawing, the spectrum draws the Canvas
+// again every frame without composing anything again; a beat makes the bars brighter for a moment.
+#[kompozable]
+pub fn SpectrumBars(player: MediaPlaybackState) {
+    let spectrum = named_args!(remember_audio_spectrum(player, bands = 8, min_hz = 100.0, max_hz = 10_000.0));
+    Canvas(
+        Modifier.size_wh(160.dp(), 64.dp()),
+        on_draw = move |scope: &mut DrawScope| {
+            let bands = spectrum.bands();
+            let size = scope.size();
+            let width = size.width / bands.len() as f32;
+            for (i, band) in bands.iter().enumerate() {
+                let height = size.height * band;
+                named_args!(scope.draw_rect(
+                    Color(0xFF6750A4_i64),
+                    top_left = Offset::new(i as f32 * width, size.height - height),
+                    size = Size::new(width * 0.8, height),
+                    alpha = 0.6 + 0.4 * spectrum.beat(),
+                ));
+            }
+        },
+    );
+}
+```
+
+Bir video oynatıcının `playerState.playback`'i onun `MediaPlaybackState`'idir; bir ses oynatıcı `createMediaPlaybackState(audioOnly = true)`'dur. Compose olmadan `AudioSpectrum::new(&player, SpectrumConfig { .. })` musluğu gözlemler ve `update(frame_time_nanos)` o karede duyulanı çözümler; `frame()`'i aynı `SpectrumFrame`'dir. `SpectrumAnalyzer` her örneği çözümler (`analyze(samples, rate, dt_s)`), `player.heard_audio(&mut window)` de şu an duyulan örnekleri verir.
+
+KompozR'ın üzerinden çaldığı her motor musluğu besler: kendi motoru (yazılım motoru, her platformda), Linux'ta GStreamer, Windows'ta Media Foundation, macOS'te AVFoundation (medyanın ses karışımı bir spektrum onu gözlemleyince konur), Android'de KompozR'ın MediaCodec motoru ve ExoPlayer (ses zincirleri: `Visualizer` yok, kayıt izni yok), web'de de öğenin WebAudio grafiği (ses etkilerindeki gibi ilk seferde onun için yapılır) ya da KompozR'ın orada çaldığı ses. mpv'nin istemci API'si örnek vermez; bu yüzden bir `MpvPlayer`'ın spektrumu yoktur; CORS olmadan sunulan başka kökenli bir web medyasının da (sayfa sesini okuyamaz), bir AVFoundation HLS akışının da (ses karışımı ona uygulanmaz). Bkz. [KompozR'ın yapmadıkları](../../limits.tr.md).
+
 ## Android: etkinlik olmadan ve yeniden yapılan bir etkinlik
 
 KompozR'ın yerel yanı etkinlikle değil, uygulamanın süreciyle başlar: `KompozRuntime.ensureStarted(context)` uygulamanın kitaplık dosyasını yükler ve ona varlıklarını, dosyalarını ve önbelleğini, medya motorlarının bağlamını ve ana iş parçacığında bir kuyruk verir. `KompozActivity` onu çağırır, `KompozApplication` (sürecle başlatmak için bir uygulamanın `<application>`'ındaki `android:name`'i), `KompozService` ve bildirimlerin alıcısı ile iş hizmeti de: uygulamanın arayüzü kapalıyken basılan bir bildirim düğmesi Rust kodunu etkinlik olmadan çalıştırır. `android_app!(App, Content, process = on_start)` süreç başlarken `on_start`'ı bir kez çalıştırır (`set_background_notification_action_handler`, `register_service` için bir yer); `android::runtime::run_on_main_thread` ve `spawn_on_main_thread` işi ana iş parçacığında çalıştırır, orada bir etkinlik olsun ya da olmasın.

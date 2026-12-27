@@ -84,6 +84,7 @@ const CHAPTERS: &[(&str, &str, &str, &str)] = &[
     ("textviewer", "10-platform-services.md", "Viewing huge text files", "Büyük metin dosyalarını görüntüleme"),
     ("pdf", "10-platform-services.md", "PDF pages", "PDF sayfaları"),
     ("audio-tags", "10-platform-services.md", "Audio tags", "Ses etiketleri"),
+    ("audio-spectrum", "10-platform-services.md", "The spectrum of the sound playing", "Çalan sesin spektrumu"),
     ("hyphenation-patterns", "05-text-and-input.md", "Hyphenation patterns", "Heceleme örüntüleri"),
     (
         "authentication",

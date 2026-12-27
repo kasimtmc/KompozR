@@ -494,6 +494,65 @@ fn long_silences_are_skipped() {
     assert!(took < Duration::from_millis(2200), "{took:?}");
 }
 
+/// (stage 20) The player's tap: what is heard at the session's heard clock is the file's very samples at that time —
+/// a WAV written here (no FFmpeg needed), played at real time; nothing kept before the tap is observed.
+#[test]
+fn the_tap_holds_the_samples_heard_at_the_heard_clock() {
+    let rate = 48_000usize;
+    // (a ramp-like signal no two windows of which are alike: a chirp)
+    let pcm: Vec<i16> = (0..rate * 3 / 2)
+        .map(|i| {
+            let t = i as f64 / rate as f64;
+            (0.5 * (2.0 * std::f64::consts::PI * (200.0 + 400.0 * t) * t).sin() * 32767.0) as i16
+        })
+        .collect();
+    let data: Vec<u8> = pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
+    let mut file = b"RIFF".to_vec();
+    file.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    file.extend_from_slice(b"WAVEfmt ");
+    for v in [16u32, 1 | (1 << 16), rate as u32, rate as u32 * 2, 2 | (16 << 16)] {
+        file.extend_from_slice(&v.to_le_bytes());
+    }
+    file.extend_from_slice(b"data");
+    file.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    file.extend_from_slice(&data);
+    let path = dir().join("chirp.wav");
+    std::fs::write(&path, file).unwrap();
+    let heard = Arc::new(Heard::default());
+    let mut s = Session::open(&path, &heard);
+    let tap = crate::audio::AudioTap::new();
+    assert!(s.session.set_audio_tap(tap.clone()));
+    s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
+    s.session.play();
+    std::thread::sleep(Duration::from_millis(200));
+    let mut out = vec![0.0f32; 1024];
+    assert_eq!(tap.heard(s.session.heard_time_us().unwrap(), &mut out), None, "not observed: nothing kept");
+    // (observed, then sought back: what is decoded from there is kept)
+    let _observer = tap.observe();
+    s.session.seek_to(0);
+    s.wait("the seek", |e| *e == SessionEvent::SeekCompleted(0));
+    let mut checked = 0;
+    let started = Instant::now();
+    while started.elapsed() < Duration::from_millis(1000) {
+        std::thread::sleep(Duration::from_millis(16));
+        let at = s.session.heard_time_us().unwrap();
+        let Some(r) = tap.heard(at, &mut out) else { continue };
+        assert_eq!(r, rate as u32);
+        // (the window ends at the sample of the time heard: within a sample of it, rounding)
+        let end = (at as f64 * rate as f64 / 1e6).round() as usize;
+        // (before the file's start: silence)
+        let sample = |i: i64| if i < 0 { 0.0 } else { pcm.get(i as usize).map_or(0.0, |s| f32::from(*s) / 32768.0) };
+        let matches = (end as i64 - 1..=end as i64 + 1).any(|e| {
+            let first = e - out.len() as i64;
+            out.iter().enumerate().all(|(i, a)| (a - sample(first + i as i64)).abs() < 1e-4)
+        });
+        assert!(matches, "at {at} µs the tap's window isn't the file's samples ending there");
+        checked += 1;
+    }
+    assert!(checked > 20, "{checked} windows checked");
+    s.session.release();
+}
+
 /// (stage 18) FLAC with none of its metadata kept (Windows' FLAC source gives a type of rate, channels and bits per
 /// sample alone): a STREAMINFO made of those decodes a file's frames to the very samples its own STREAMINFO does,
 /// at 16 and 24 bits.

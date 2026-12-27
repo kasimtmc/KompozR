@@ -314,26 +314,44 @@ pub(super) unsafe extern "C" fn on_audio_ahead(pad: Ptr, info: *mut ProbeInfo, d
 }
 
 /// The audio as it leaves the time stretcher: the loudness and the equalizer applied, its level measured.
-pub(super) unsafe extern "C" fn on_audio_effects(_: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
+pub(super) unsafe extern "C" fn on_audio_effects(pad: Ptr, info: *mut ProbeInfo, data: Ptr) -> c_uint {
     // SAFETY: the session's; a probe's info, its data a buffer or an event as its type says; a buffer made writable
-    // (a copy when shared) replaces the probe's, which the probe hands on.
+    // (a copy when shared) replaces the probe's, which the probe hands on; one only read for the tap is mapped so.
     unsafe {
         let s = shared(data);
         let f = s.f();
         let (kind, object) = ((*info).r#type, (*info).data);
         let mut processor = s.effects_processor.lock().unwrap_or_else(|e| e.into_inner());
         if kind & PROBE_BUFFER != 0 {
-            if processor.is_active() && !object.is_null() {
-                let buffer = (f.gst_mini_object_make_writable)(object) as *mut Buffer;
-                (*info).data = buffer as Ptr;
-                if let Some(mut mapped) = MappedFloats::new(f, buffer, MAP_READ | MAP_WRITE) {
-                    processor.process_f32(mapped.samples());
+            if processor.wants() && !object.is_null() {
+                let effects = processor.is_active();
+                let buffer = if effects {
+                    let writable = (f.gst_mini_object_make_writable)(object) as *mut Buffer;
+                    (*info).data = writable as Ptr;
+                    writable
+                } else {
+                    object as *mut Buffer
+                };
+                let flags = if effects { MAP_READ | MAP_WRITE } else { MAP_READ };
+                if let Some(mut mapped) = MappedFloats::new(f, buffer, flags) {
+                    if effects {
+                        processor.process_f32(mapped.samples());
+                    }
+                    // (stage 20) What is heard, by its media time (the stream's: what the position says)
+                    if processor.tapped().is_some()
+                        && let Some((start_us, duration_us)) = s.media_time_us(pad, buffer)
+                    {
+                        processor.tap_f32(start_us, duration_us, mapped.samples());
+                    }
                 }
             }
         } else if let Some((channels, rate)) = event_audio_format(f, object) {
             processor.set_format(channels, rate);
         } else if !object.is_null() && (*(object as *const Event)).r#type == EVENT_FLUSH_STOP {
             processor.reset();
+            // (stage 20) A seek's flush reached the sound too: what lands a seek of a media without a picture,
+            // whose demuxer (wavparse) doesn't keep the seek's number on its flush (the video's probe sees none)
+            s.seek_flushed.store(true, Ordering::Release);
         }
     }
     PROBE_OK

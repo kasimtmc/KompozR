@@ -15,13 +15,20 @@
 //!   jumps over it as ExoPlayer's does, a little silence kept on each side. ExoPlayer instead shortens every
 //!   silence of 100 ms and more to a fifth; a seek costs more than dropping samples, so only silences long enough to
 //!   be worth one are skipped here ([`SKIP_MIN_SILENCE_MS`]).
+//! - (stage 20) [`AudioTap`]: the processed sound kept by the time it is heard at, for a spectrum (the [`tap`]
+//!   module). A session's tap is its effects' ([`AudioEffects::set_tap`]): each engine hands a processor's samples
+//!   to it with their time ([`EffectsProcessor::tap_f32`]), only while someone observes it.
 
 use crate::types::EqualizerBand;
 use parking_lot::Mutex;
 use std::collections::VecDeque;
 use std::f64::consts::PI;
 use std::sync::Arc;
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+
+pub mod tap;
+pub use tap::{AudioTap, AudioTapObserver};
 
 /// The level reported for digital silence (and the floor of every level), in dBFS.
 pub const SILENCE_DB: f32 = -100.0;
@@ -36,6 +43,8 @@ pub struct AudioEffects {
     generation: AtomicU64,
     /// The last buffer's level (`f32` bits; NaN before any).
     level: AtomicU32,
+    /// (stage 20) Where the processed samples go for a spectrum (the session's player's tap, set once).
+    tap: OnceLock<Arc<AudioTap>>,
 }
 
 impl Default for AudioEffects {
@@ -44,6 +53,7 @@ impl Default for AudioEffects {
             wanted: Mutex::new((0.0, Vec::new())),
             generation: AtomicU64::new(0),
             level: AtomicU32::new(f32::NAN.to_bits()),
+            tap: OnceLock::new(),
         }
     }
 }
@@ -74,6 +84,19 @@ impl AudioEffects {
     /// Forgets the level (a new media: none measured yet).
     pub fn clear_level(&self) {
         self.level.store(f32::NAN.to_bits(), Ordering::Relaxed);
+    }
+
+    /// (stage 20) The tap the processed samples are handed to ([`PlaybackSession::set_audio_tap`]: the player's);
+    /// the first one set stays.
+    ///
+    /// [`PlaybackSession::set_audio_tap`]: crate::engine::PlaybackSession::set_audio_tap
+    pub fn set_tap(&self, tap: Arc<AudioTap>) {
+        let _ = self.tap.set(tap);
+    }
+
+    /// The tap, while someone observes it (what the samples are prepared for).
+    pub fn tap(&self) -> Option<&Arc<AudioTap>> {
+        self.tap.get().filter(|t| t.is_observed())
     }
 
     /// A processor of these effects (one per audio stream; owned by the thread that runs it).
@@ -156,6 +179,39 @@ impl EffectsProcessor {
     /// Whether the next buffer is processed (effects asked for and a format known).
     pub fn is_active(&self) -> bool {
         self.effects.is_active() && self.channels > 0 && self.rate > 0
+    }
+
+    /// (stage 20) Whether the samples are wanted at all: effects to run ([`is_active`](Self::is_active)) or a tap
+    /// observed ([`tapped`](Self::tapped)).
+    pub fn wants(&self) -> bool {
+        self.is_active() || (self.tapped().is_some() && self.channels > 0 && self.rate > 0)
+    }
+
+    /// (stage 20) The effects' tap, while observed.
+    pub fn tapped(&self) -> Option<&Arc<AudioTap>> {
+        self.effects.tap()
+    }
+
+    /// (stage 20) Interleaved float samples of the stream's format (processed already) handed to the tap, the first
+    /// frame heard at `start_us` on the session's heard clock, covering `duration_us` of it (none: their frames at
+    /// the stream's rate; after a time stretcher, more or less); nothing when no one observes it.
+    pub fn tap_f32(&self, start_us: i64, duration_us: Option<i64>, samples: &[f32]) {
+        if let Some(tap) = self.tapped() {
+            let c = self.channels.max(1);
+            tap.feed_frames(start_us, duration_us, self.rate, samples.len() / c, |f| {
+                samples[f * c..f * c + c].iter().sum::<f32>() / c as f32
+            });
+        }
+    }
+
+    /// (stage 20) The same of 16-bit samples.
+    pub fn tap_i16(&self, start_us: i64, duration_us: Option<i64>, samples: &[i16]) {
+        if let Some(tap) = self.tapped() {
+            let c = self.channels.max(1);
+            tap.feed_frames(start_us, duration_us, self.rate, samples.len() / c, |f| {
+                samples[f * c..f * c + c].iter().map(|&s| f32::from(s)).sum::<f32>() / (32768.0 * c as f32)
+            });
+        }
     }
 
     /// Takes new parameters when they changed and their lock is free (otherwise this buffer keeps the old ones).

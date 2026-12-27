@@ -57,7 +57,7 @@ use super::software_choice;
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, DispatchQueueAttr, DispatchRetained, DispatchTime};
 use kompoz_media_engine::ExtensionRendererMode;
-use kompoz_media_engine::audio::{AudioEffects, SKIP_FAST_RATE, SilenceSkipper};
+use kompoz_media_engine::audio::{AudioEffects, AudioTap, SKIP_FAST_RATE, SilenceSkipper};
 use kompoz_media_engine::engine::{
     EngineConfig, FrameDecoder, MediaInfo, PlaybackEngine, PlaybackSession, SessionErrorKind, SessionListener,
     UnavailableEngine, VideoFrame, VideoOutput, display_width, set_media_http_client, set_playback_engine_factory,
@@ -1556,6 +1556,12 @@ impl PlaybackSession for AvSession {
 
     fn output_level_db(&self) -> Option<f32> {
         self.shared.effects.level_db()
+    }
+
+    /// (stage 20) The taps go in once it is observed (the tick's), as they do for the effects.
+    fn set_audio_tap(&self, tap: Arc<AudioTap>) -> bool {
+        self.shared.effects.set_tap(tap);
+        true
     }
 
     fn loops_natively(&self) -> bool {
