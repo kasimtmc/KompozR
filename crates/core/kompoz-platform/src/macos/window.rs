@@ -1225,6 +1225,12 @@ impl PlatformCallbacks for MacCallbacks {
         Some(host_waker())
     }
 
+    /// (stage 20) The app's night mode: the app's appearance (`NSApp.appearance`), so every window, menu and panel
+    /// follows it (the views telling the theme changed: the hosts' metrics).
+    fn night_mode_changed(&self, mode: kompoz_ui::night_mode::NightMode) {
+        super::services::set_night_mode(&self.shared.app, mode);
+    }
+
     /// The window's content view, KompozR's (a WebView's WKWebView is laid over it as its subview), while it is
     /// made.
     /// (stage 17 V7) A layer under the view's Metal layer ([`super::native_layer`]).
@@ -1815,9 +1821,10 @@ impl Platform for MacWindow {
         id: u64,
         anchor: Rect,
         _style: kompoz_ui::context_menu::PlatformContextMenuStyle,
+        dark: bool,
         items: &[TrayMenuItem],
     ) {
-        self.shared.show_context_menu(self.state.id, id, anchor, items.to_vec());
+        self.shared.show_context_menu(self.state.id, id, anchor, dark, items.to_vec());
     }
 
     fn dismiss_context_menu(&mut self, id: u64) {

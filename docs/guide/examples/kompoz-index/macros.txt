@@ -79,6 +79,7 @@ guide-examples/modifiers kompozable Tag rr docs/guide/examples/rs/modifiers/orde
 guide-examples/modifiers lambdas Tag 2/1:on_click:F0 docs/guide/examples/rs/modifiers/order.rs
 guide-examples/layout kompozable TapRuler - docs/guide/examples/rs/layout/density.rs
 guide-examples/kotlin_syntax kompozable TaskList rr docs/guide/examples/rs/kotlin_syntax/tasks.rs
+guide-examples/platform kompozable ThemeSetting - docs/guide/examples/rs/platform/night_mode.rs
 guide-examples/material3 kompozable ThemedButton - docs/guide/examples/rs/material3/theme.rs
 guide-examples/platform kompozable TitleBar rrr docs/guide/examples/rs/platform/title_bar.rs
 guide-examples/platform kompozable TokenBox - docs/guide/examples/rs/platform/secrets.rs

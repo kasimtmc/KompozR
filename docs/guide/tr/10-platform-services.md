@@ -835,7 +835,7 @@ Shift+F10. Öğeleri Compose Desktop'ın menü öğeleridir, bir tepsi simgesini
 `Item`, `CheckboxItem`, `RadioButtonItem`, `Separator` ve `Menu` (alt menü); simgeleri, etkin olup olmamaları ve
 işaretleriyle. Her platform onları kendi yoluyla gösterir:
 
-- Windows: işaretçide bir açılır menü (`TrackPopupMenuEx`), sistemin açık ya da koyu temasında; alt menüler,
+- Windows: işaretçide bir açılır menü (`TrackPopupMenuEx`), uygulamanın açık ya da koyu temasında; alt menüler,
   işaretler, devre dışı öğeler, simgeler ve kısayolların yazılarıyla;
 - macOS: pencerede işaretçide açılan bir `NSMenu`;
 - Android: yerin üstünde yüzen araç çubuğu (yüzen bir `ActionMode`); öğeleri yer oldukça sırada, gerisi taşma
@@ -975,6 +975,94 @@ sözlüğünki: Compose'un Android menülerindeki gibi Android'in `ACTION_PROCES
 geri verdiği metin seçimin yerini alır. Anahtarları `TextContextMenuKey.ProcessText`'tir, `filterTextContextMenuComponents`
 onları dışarıda bırakabilsin diye. Web'de sayfanın araç çubuğu beş standart öğeyi tutar; uygulamanın öğeleri orada sağ
 tıkın açılır menüsünde görünür.
+
+## Uygulamanın kendi açık ya da koyu teması: gece modu
+
+Kendi tema ayarı olan bir uygulama — sistemin, açık, koyu — seçimini KompozR'a `setDefaultNightMode(mode)` ile
+söyler (KompozR'ın kendisinin; Compose'da yok, Android'de AndroidX AppCompat'ın
+`AppCompatDelegate.setDefaultNightMode`'u gibi çalışır): `NightMode.FollowSystem` (varsayılan), `NightMode.No` (açık)
+ya da `NightMode.Yes` (koyu). Bundan sonra `isSystemInDarkTheme()` uygulamanın seçimini söyler (Android'de AppCompat'ın
+gece modu altında Compose'unki gibi: yapılandırmanın `uiMode`'u uygulamanınkidir); uygulamanın teması renk düzenini
+eskisi gibi ona göre seçer ve platformun uygulama için çizdiği her şey sisteme göre değil, uygulamaya göre açık ya da
+koyu olur:
+
+- Android: uygulamanın gece modu yapılandırmasınındır (Android 12'den beri `UiModeManager.setApplicationNightMode`;
+  sistem onu açılışlar arasında saklar, uygulama onunla açılır; Android 10 ve 11'de etkinliğin kendisininki); bağlam
+  menülerinin ve metin seçiminin kayan araç çubuğu, sistem çubuklarının simgeleri ve etkinliğin teması (DayNight bir
+  tema) ona uyar;
+- Windows: pencerenin çerçevesi (DWM'nin koyu modu, başlığın renkleri) ve açılır menüler — bağlam menüleri, menü
+  çubuğununkiler, tepsi simgelerininkiler, sistem menüsü;
+- macOS: uygulamanın görünümü (Aqua ya da Dark Aqua); böylece pencereleri, menüleri ve panelleri;
+- X11'de Linux: pencere yöneticisinin pencerenin tema türüne göre çizdiği çerçeve (GNOME'unki, Xfce'ninki); web:
+  sayfanın `color-scheme`'i (tarayıcının açık ya da koyu çizdikleri) ve metin araç çubuğu;
+- her yerde KompozR'ın kendi başlık çubuğu ve menü çubuğu.
+
+`PlatformContextMenu.contentColor` menülerin yazılarının rengini uygulamanın biçiminde söyler; onunla boyanan simgeler
+araç çubuğuna uyar. Gece modu uygulamanındır (her penceresinin); onu uygulamanın ayarından, ayar değiştikçe bir efektte
+ayarlayın — tema `MaterialTheme`'in renklerinden tahmin edilmez; onlar "sistem koyu olduğu için koyu" ile "seçildiği
+için koyu"yu ayıramaz.
+
+<!-- example: kr/platform/night_mode.kr -->
+```kotlin
+package guide.platform
+
+import dev.kompozr.foundation.*
+import dev.kompozr.material3.*
+import dev.kompozr.runtime.*
+import dev.kompozr.ui.*
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `isSystemInDarkTheme()` answers it,
+// and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+@Kompozable
+fun ThemeSetting() {
+    var choice by remember { mutableStateOf(NightMode.FollowSystem) }
+    LaunchedEffect(choice) { setDefaultNightMode(choice) }
+    val dark = isSystemInDarkTheme()
+    MaterialTheme(colorScheme = if (dark) darkColorScheme() else lightColorScheme()) {
+        Column {
+            Text(if (dark) "The app is dark" else "The app is light")
+            Row {
+                TextButton(onClick = { choice = NightMode.FollowSystem }) { Text("System") }
+                TextButton(onClick = { choice = NightMode.No }) { Text("Light") }
+                TextButton(onClick = { choice = NightMode.Yes }) { Text("Dark") }
+            }
+        }
+    }
+}
+```
+
+<!-- example: rs/platform/night_mode.rs -->
+```rust
+use kompoz::prelude::*;
+
+// The app's own theme setting (the system's, light, dark) as its night mode: `is_system_in_dark_theme()` answers
+// it, and what the platform draws for the app — its context menus and text toolbar, the window's frame, the system
+// bars' icons, its menus — is light or dark with the app, whatever the system's theme is.
+#[kompozable]
+pub fn ThemeSetting() {
+    let mut choice = remember(mutable_state_of(NightMode::FollowSystem));
+    LaunchedEffect(choice, {
+        set_default_night_mode(choice);
+    });
+    let dark = is_system_in_dark_theme();
+    MaterialTheme(
+        color_scheme = if dark { dark_color_scheme() } else { light_color_scheme() },
+        content = {
+            Column(
+                content = {
+                    Text(if dark { "The app is dark" } else { "The app is light" });
+                    Row(content = {
+                        TextButton(on_click = { choice = NightMode::FollowSystem }, content = { Text("System") });
+                        TextButton(on_click = { choice = NightMode::No }, content = { Text("Light") });
+                        TextButton(on_click = { choice = NightMode::Yes }, content = { Text("Dark") });
+                    });
+                },
+            );
+        },
+    );
+}
+```
 
 ## Sürükle-bırak
 

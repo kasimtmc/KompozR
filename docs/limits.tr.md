@@ -1616,8 +1616,9 @@ köşeleri düzdür.
   yoksa Compose'daki gibi birlikte davranırlar. Bir ipucunun uzun basışı (Material'ın) yalnızca ipucunu gösterir,
   hiçbirini almaz: bir ipucunun çapasının çevresindeki menü onunla birlikte açılır.
 - Windows: pencerenin bir açılır menüsü (`TrackPopupMenuEx`), Windows'un menüleri gibi kipli (gösterilirken uygulama
-  bir zamanlayıcıyla adım atmayı sürdürür); koyu teması sistemin temasını uxtheme'in belgelenmemiş
-  `SetPreferredAppMode`/`FlushMenuThemes` işlevleriyle izler (Windows 10 1903'ten itibaren; öncekiler açık). Radyo
+  bir zamanlayıcıyla adım atmayı sürdürür); koyu teması uygulamanın temasını (gece modu uygulanmış) uxtheme'in
+  belgelenmemiş `SetPreferredAppMode`/`FlushMenuThemes` işlevleriyle izler (Windows 10 1903'ten itibaren; öncekiler
+  açık). Radyo
   öğeleri Windows'un noktasını gösterir, simgeler pencerenin DPI'sının küçük simge boyutunda bit eşlemlerdir. CI'ın
   Windows testi gösterip kapatır; elle denenmedi.
 - macOS: görünümde açılan bir `NSMenu` (`popUpMenuPositioningItem:atLocation:inView:`), kipli (uygulama menünün izleme
@@ -1643,6 +1644,40 @@ köşeleri düzdür.
   denendi; liderin cihaz adımları bir telefonda denetler.
 - Kısayolların yazıları Windows'un ve macOS'un menülerinde görünür (orada tuş eşdeğerleri olarak), Android'in araç
   çubuğunda görünmez; anımsatıcı harfler yalnızca Windows'un menüsünde.
+
+## Uygulamanın gece modu
+
+`set_default_night_mode` ve `NightMode` KompozR'ın kendisinindir (Compose'da yok; örnekleri AndroidX AppCompat'ın
+`setDefaultNightMode`'u, onun `MODE_NIGHT_AUTO_BATTERY`'si ve kullanımdan kalkmış `MODE_NIGHT_AUTO_TIME`'ı olmadan).
+
+- Uygulamanın `MaterialTheme`'inden ayarlanmaz: bir temanın renkleri "sistem koyu olduğu için koyu" ile "uygulama
+  seçtiği için koyu"yu ayıramaz. Uygulama onu kendi ayarından ayarlar.
+- Gece modu UI iş parçacığınındır (onun her ana makinesinin); başka bir iş parçacığında ayarlanırsa yalnızca o iş
+  parçacığının olur.
+- Android 12 ve sonrası: `UiModeManager.setApplicationNightMode`; sistem onu uygulama için açılışlar arasında saklar —
+  onu ayarlamayı bırakan bir uygulama `NightMode::FollowSystem` ayarlayana dek son modunda kalır. Yapılandırma
+  değişikliği etkinliğe `onConfigurationChanged` olarak yalnızca bildirimindeki `configChanges`'te `uiMode` varsa
+  ulaşır (KompozR'ın örneklerindeki gibi); yoksa etkinlik yeniden yapılır (her böyle değişiklikteki gibi uygulama
+  korunur). Android 10 ve 11: etkinliğin kendi yapılandırması (AppCompat'ın yolu); KompozR'ın öteki etkinlikleri (izin
+  isteği, başka bir uygulamanın metin eylemi) ve başka süreçlerin çizdikleri (sistemin seçicileri, paylaşım sayfası,
+  klavye, bildirimler) orada sisteme uyar. Kayan araç çubukları temalarını etkinliğin `android:isLightTheme`'inden
+  alır; KompozR onu bildirimdeki temanın üstünde uygulamanınki yapar. Yalnızca derleme denetimi; liderin cihaz adımları
+  bir telefonda denetler.
+- Windows: açılır menülerin koyu modu uxtheme'in belgelenmemiş tercih edilen uygulama modudur (Windows 10 1903'ten
+  itibaren) ve sürecindir: Windows'un açık bir sistemde tek bir menüyü ya da tek bir pencerenin menülerini koyu yapmak
+  için belgelenmiş bir yolu yok (`AllowDarkModeForWindow` yalnızca bir pencerenin sistemin koyu moduna uymasına izin
+  verir). Menü çubuğunun şeridi Windows'un çizdiği gibi kalır (açık: koyusu çubuğun uygulamaca çizilmesini ister).
+  Sistemin dosya pencereleri ve ileti kutuları sisteme uyar. Burada derleme denetimi; Windows testleri CI'da çalışır.
+- macOS: uygulamanın görünümü pencerelerini, menülerini, uyarılarını ve panellerini kapsar; başka süreçlerin çizdikleri
+  (bildirimler, korumalı alandaki bir uygulamanın açma ve kaydetme panelleri) onun kapsamında değil. Burada derleme
+  denetimi; macOS testleri CI'da çalışır.
+- Linux: platformun kendi menüsü yok (uygulama kendininkini `is_system_in_dark_theme` ile çizer). X11'de pencerenin
+  çerçevesi, pencere yöneticisi `_GTK_THEME_VARIANT`'ı okuyorsa uyar (Mutter, xfwm4; KWin onun yerine kendi renk
+  düzeni dosyasını okur, o ayarlanmaz). Wayland'da sunucu tarafı bir çerçevenin (KWin'in, xdg-decoration ile)
+  protokolde pencere başına teması yok: masaüstününki kalır (GNOME'da sunucu tarafı çerçeve yok: KompozR'ın kendi
+  başlık çubuğu uyar). Portalın pencereleri (dosya seçici) ve tepsinin menüleri (kabuğun çizdiği) masaüstüne uyar.
+- Web: sayfanın `color-scheme`'i tarayıcının çizdiklerini değiştirir (kaydırma çubukları, form denetimleri); sayfanın
+  kendi CSS medya sorguları (`prefers-color-scheme`) yine sistemin temasını söyler.
 
 ## Araçlar ve düzenleyiciler
 

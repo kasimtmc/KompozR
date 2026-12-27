@@ -370,16 +370,17 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
         id: Long,
         rect: FloatArray,
         floating: Boolean,
+        dark: Boolean,
         titles: Array<String>,
         info: IntArray,
         pixels: IntArray,
-    ) = contextMenu.show(id, rect, floating, titles, info, pixels)
+    ) = contextMenu.show(id, rect, floating, dark, titles, info, pixels)
 
     @Suppress("unused") // (the app's: stage 20)
     private fun dismissContextMenu(id: Long) = contextMenu.dismiss(id)
 
     @Suppress("unused") // (the app's: stage 20)
-    private fun contextMenuContentColor(): Int = contextMenu.contentColor()
+    private fun contextMenuContentColor(dark: Boolean): Int = contextMenu.contentColor(dark)
 
     @Suppress("unused") // (the app's: stage 20)
     private fun processTextActions(): Array<String> = KompozProcessText.actions(context)

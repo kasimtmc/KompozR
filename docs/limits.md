@@ -1536,8 +1536,8 @@ for its shadow, and square while it is maximized or full screen.
   Compose. A tooltip's long press (Material's) only shows its tooltip and claims none: a menu around a tooltip's
   anchor opens with it.
 - Windows: a popup menu of the window's (`TrackPopupMenuEx`), modal as Windows' menus are (the app goes on stepping
-  on a timer while it shows); its dark theme follows the system's through uxtheme's undocumented
-  `SetPreferredAppMode`/`FlushMenuThemes` (Windows 10 1903 on; earlier ones light). Radio items show Windows' bullet,
+  on a timer while it shows); its dark theme follows the app's (its night mode applied) through uxtheme's
+  undocumented `SetPreferredAppMode`/`FlushMenuThemes` (Windows 10 1903 on; earlier ones light). Radio items show Windows' bullet,
   icons are bitmaps at the small icon size of the window's DPI. Shown and closed by CI's Windows test; not tried by
   hand.
 - macOS: an `NSMenu` popped up in the view (`popUpMenuPositioningItem:atLocation:inView:`), modal (the app stepped by
@@ -1561,6 +1561,38 @@ for its shadow, and square while it is maximized or full screen.
   checks and a fake platform; the lead's device steps check it on a phone.
 - Shortcuts' texts show in Windows' and macOS's menus (as key equivalents there), not in Android's toolbar;
   mnemonics only in Windows' menu.
+
+## The app's night mode
+
+`set_default_night_mode` and `NightMode` are KompozR's own (Compose has none; AndroidX AppCompat's
+`setDefaultNightMode` is their model, without its `MODE_NIGHT_AUTO_BATTERY` and the deprecated `MODE_NIGHT_AUTO_TIME`).
+
+- It isn't set from the app's `MaterialTheme`: a theme's colors can't tell "dark because the system is" from "dark by
+  the app's choice". The app sets it from its own setting.
+- The night mode is the UI thread's (every host of it); set on another thread it is that thread's alone.
+- Android 12 and later: `UiModeManager.setApplicationNightMode`, which the system keeps for the app across launches —
+  an app that stops setting it stays in its last mode until it sets `NightMode::FollowSystem`. The configuration
+  change reaches the activity as `onConfigurationChanged` only with `uiMode` in its manifest's `configChanges` (as
+  KompozR's examples have it); without it the activity is made again (the app kept, as for any such change). Android
+  10 and 11: the activity's own configuration (AppCompat's way); KompozR's other activities (the permission request,
+  another app's text action) and what other processes draw (the system's pickers, the share sheet, the keyboard,
+  notifications) follow the system there. The floating toolbars take their theme from the activity's
+  `android:isLightTheme`, which KompozR makes the app's over the manifest's theme. Compile-checked only; the lead's
+  device steps check it on a phone.
+- Windows: the popup menus' dark mode is uxtheme's undocumented preferred app mode (Windows 10 1903 on), which is the
+  process's: Windows has no documented way to make one menu or one window's menus dark in a light system
+  (`AllowDarkModeForWindow` only lets a window follow the system's dark mode). The menu bar's strip itself stays as
+  Windows draws it (light: a dark one would need the bar drawn by the app). The system's file dialogs and message
+  boxes follow the system. Compile-checked here; the Windows tests run on CI.
+- macOS: the app's appearance covers its windows, menus, alerts and panels; what other processes draw (notifications,
+  a sandboxed app's open and save panels) isn't covered by it. Compile-checked here; the macOS tests run on CI.
+- Linux: no menu of the platform's own (the app draws its own, with `is_system_in_dark_theme`). On X11 the window's
+  frame follows where the window manager reads `_GTK_THEME_VARIANT` (Mutter, xfwm4; KWin reads a color scheme file of
+  its own instead, not set). On Wayland a server-side frame (KWin's, by xdg-decoration) has no per-window theme in the
+  protocol: it stays the desktop's (GNOME has no server-side frames: KompozR's own title bar follows). The portal's
+  dialogs (file chooser) and the tray's menus (drawn by the shell) follow the desktop.
+- The web: the page's `color-scheme` changes what the browser draws (scroll bars, form controls); the page's own CSS
+  media queries (`prefers-color-scheme`) still answer the system's.
 
 ## Tools and editors
 

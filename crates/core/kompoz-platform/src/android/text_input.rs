@@ -71,9 +71,9 @@ impl ViewCalls {
             set_stylus_pointer_icon: m(c"setStylusPointerIconType", c"(I)V")?,
             show_text_toolbar: m(c"showTextToolbar", c"([FI)V")?,
             hide_text_toolbar: m(c"hideTextToolbar", c"()V")?,
-            show_context_menu: m(c"showContextMenu", c"(J[FZ[Ljava/lang/String;[I[I)V")?,
+            show_context_menu: m(c"showContextMenu", c"(J[FZZ[Ljava/lang/String;[I[I)V")?,
             dismiss_context_menu: m(c"dismissContextMenu", c"(J)V")?,
-            context_menu_content_color: m(c"contextMenuContentColor", c"()I")?,
+            context_menu_content_color: m(c"contextMenuContentColor", c"(Z)I")?,
             process_text_actions: m(c"processTextActions", c"()[Ljava/lang/String;")?,
             process_text: m(c"processText", c"(JLjava/lang/String;Ljava/lang/String;Z)Z")?,
         })
@@ -550,9 +550,16 @@ impl TextInput {
 
     /// (stage 20) The platform's own context menu `id` (KompozContextMenu's floating `ActionMode`) over `anchor` (px
     /// in the view): its items flattened for it ([`flatten`](crate::app::context_menu::flatten)), a floating toolbar
-    /// (`floating`: a text selection's, kept as the screen is touched) or a menu (closed by a touch elsewhere); the
-    /// same number again moves it.
-    pub fn show_context_menu(&self, id: u64, anchor: Rect, floating: bool, items: &[crate::app::TrayMenuItem]) {
+    /// (`floating`: a text selection's, kept as the screen is touched) or a menu (closed by a touch elsewhere), light
+    /// or dark as `dark` says (the app's); the same number again moves it.
+    pub fn show_context_menu(
+        &self,
+        id: u64,
+        anchor: Rect,
+        floating: bool,
+        dark: bool,
+        items: &[crate::app::TrayMenuItem],
+    ) {
         let flat = crate::app::context_menu::flatten(items);
         *self.context_menu.borrow_mut() = Some((id, flat.paths.clone()));
         let values = [anchor.left, anchor.top, anchor.right, anchor.bottom];
@@ -566,6 +573,7 @@ impl TextInput {
                 (id as i64).into(),
                 rect.object().into(),
                 floating.into(),
+                dark.into(),
                 titles.object().into(),
                 info.object().into(),
                 pixels.object().into(),
@@ -589,10 +597,11 @@ impl TextInput {
         Some(usize::try_from(picked).ok().and_then(|i| paths.get(i).cloned()))
     }
 
-    /// (stage 20) The color the floating toolbar's texts are drawn in (KompozContextMenu's, of the toolbar's theme).
-    pub fn context_menu_content_color(&self) -> Option<kompoz_graphics::Color> {
+    /// (stage 20) The color the floating toolbar's texts are drawn in, in its dark or its light theme (`dark`)
+    /// (KompozContextMenu's, of the toolbar's DeviceDefault theme).
+    pub fn context_menu_content_color(&self, dark: bool) -> Option<kompoz_graphics::Color> {
         let method = self.calls.context_menu_content_color;
-        let argb = self.calls.get(|env, view| env.call_int(view, method, &[]))?;
+        let argb = self.calls.get(|env, view| env.call_int(view, method, &[dark.into()]))?;
         Some(kompoz_graphics::Color::from_argb(argb as u32))
     }
 

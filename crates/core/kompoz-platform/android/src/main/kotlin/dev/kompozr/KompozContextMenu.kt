@@ -1,7 +1,6 @@
 package dev.kompozr
 
 import android.annotation.TargetApi
-import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
@@ -28,7 +27,9 @@ import kotlin.math.floor
  * the toolbar's text color, [contentColor]); submenus' items listed in their
  * place (the toolbar has no submenus); disabled items and checks left out by the toolbar (checkable items marked for
  * it all the same); the text actions labelled with the system's own strings — and
- * the item picked told back to the app as the menu closes ([KompozView.contextMenuClosed]), however it closes. As a
+ * the item picked told back to the app as the menu closes ([KompozView.contextMenuClosed]), however it closes. Light
+ * or dark as the app is (`dark`: its night mode applied; the activity's theme made so, [KompozActivity.toolbarTheme],
+ * whose `isLightTheme` the toolbar takes its theme from), not as the system is. As a
  * menu it closes as the screen is touched elsewhere (that gesture left out: a press outside a menu closes it, as a
  * PopupMenu's) or as back is pressed; as a text selection's toolbar (`floating`) it stays while the selection is
  * touched, moving as it is shown again.
@@ -88,12 +89,22 @@ internal class KompozContextMenu(private val view: KompozView) {
     }
 
     /**
-     * Menu `id` shown over `values` (`[left, top, right, bottom]`, px in the view): its entries' `titles`, their
-     * numbers in `info` (kompoz-platform's app::context_menu: [INFO] each) and their icons' ARGB `pixels`, one after
-     * another. The same number again (a toolbar shown again): moved, its items made again if they changed.
+     * Menu `id` shown over `values` (`[left, top, right, bottom]`, px in the view), light or dark as `dark` says:
+     * its entries' `titles`, their numbers in `info` (kompoz-platform's app::context_menu: [INFO] each) and their
+     * icons' ARGB `pixels`, one after another. The same number again (a toolbar shown again): moved, its items made
+     * again if they changed.
      */
-    fun show(id: Long, values: FloatArray, floating: Boolean, titles: Array<String>, info: IntArray, pixels: IntArray) {
+    fun show(
+        id: Long,
+        values: FloatArray,
+        floating: Boolean,
+        dark: Boolean,
+        titles: Array<String>,
+        info: IntArray,
+        pixels: IntArray,
+    ) {
         if (values.size < 4) return
+        (view.context as? KompozActivity)?.toolbarTheme(dark)
         rect.set(floor(values[0]).toInt(), floor(values[1]).toInt(), ceil(values[2]).toInt(), ceil(values[3]).toInt())
         val current = mode
         if (current != null && this.id == id) {
@@ -215,22 +226,16 @@ internal class KompozContextMenu(private val view: KompozView) {
     }
 
     /**
-     * The color the floating toolbar draws its texts in (what the app draws an item's icon in): the primary text
-     * color of the toolbar's theme — the device default's, light or dark as the app's theme is, as the toolbar
-     * chooses it.
+     * The color the floating toolbar draws its texts in (what the app draws an item's icon in), dark or light as
+     * `dark` says (the app's): the primary text color of the toolbar's theme — the device default's dark or light
+     * one, as the toolbar chooses it by the activity's theme ([KompozActivity.toolbarTheme] makes it the app's).
      */
-    fun contentColor(): Int {
-        val context = view.context
-        val light = if (Build.VERSION.SDK_INT >= 29) {
-            val a = context.obtainStyledAttributes(intArrayOf(android.R.attr.isLightTheme))
-            try { a.getBoolean(0, true) } finally { a.recycle() }
-        } else {
-            context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
-        }
-        val theme = if (light) android.R.style.Theme_DeviceDefault_Light else android.R.style.Theme_DeviceDefault
-        val a = ContextThemeWrapper(context, theme).obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
+    fun contentColor(dark: Boolean): Int {
+        val theme = if (dark) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light
+        val themed = ContextThemeWrapper(view.context, theme)
+        val a = themed.obtainStyledAttributes(intArrayOf(android.R.attr.textColorPrimary))
         try {
-            return a.getColor(0, if (light) Color.BLACK else Color.WHITE)
+            return a.getColor(0, if (dark) Color.WHITE else Color.BLACK)
         } finally {
             a.recycle()
         }

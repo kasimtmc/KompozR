@@ -912,6 +912,9 @@ pub mod prelude {
     // (the system's theme, Compose's androidx.compose.foundation.isSystemInDarkTheme: what a theme picks its scheme
     // by)
     pub use kompoz_ui::platform::is_system_in_dark_theme;
+    // (stage 20) KompozR's own: the app's night mode, AppCompat's `setDefaultNightMode` — what
+    // `is_system_in_dark_theme` and the platform's own UI (context menus, frames, system bars) follow
+    pub use kompoz_ui::night_mode::{NightMode, default_night_mode, set_default_night_mode};
     pub use kompoz_ui::semantics::Role;
     // (a layer's transform origin, Compose's androidx.compose.ui.graphics.TransformOrigin: `scaleIn(transformOrigin =
     // TransformOrigin(0f, 0f))`)

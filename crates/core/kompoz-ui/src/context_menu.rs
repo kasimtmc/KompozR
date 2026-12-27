@@ -20,6 +20,12 @@
 //! and the like), run on the selection with [`process_text`](PlatformContextMenu::process_text) — an editable
 //! text's result coming back to the host ([`KompozHost::process_text_result`](crate::KompozHost::process_text_result))
 //! —, and the color its menus' texts are drawn in, for the icons the app draws for them.
+//!
+//! The menus are shown light or dark as the app is ([`PlatformContextMenuRequest::dark`]: the host's
+//! `is_system_in_dark_theme`, the app's night mode applied — [`set_default_night_mode`]), not as the system is, and
+//! the color of their texts is the one of that form.
+//!
+//! [`set_default_night_mode`]: crate::night_mode::set_default_night_mode
 
 use crate::platform::{PlatformCallbacks, PlatformHandle};
 use crate::window::menu::{MenuItem, item_at};
@@ -43,13 +49,16 @@ pub enum PlatformContextMenuStyle {
 
 /// (stage 20, KompozR's own; Compose has none) A context menu as the platform is handed it ([`PlatformCallbacks::show_context_menu`]): its number
 /// (the one the platform tells back as it closes, the same while a floating toolbar is shown again), its anchor (px
-/// in the window: a point's zero-size rectangle, or a part's bounds), its items and its style.
+/// in the window: a point's zero-size rectangle, or a part's bounds), its items, its style, and whether it is shown
+/// in its dark form (`dark`: as the app is — the host's `is_system_in_dark_theme`, the app's night mode applied —,
+/// whatever the system's theme is).
 #[derive(Clone, Copy, Debug)]
 pub struct PlatformContextMenuRequest<'a> {
     pub id: u64,
     pub anchor: Rect,
     pub items: &'a [MenuItem],
     pub style: PlatformContextMenuStyle,
+    pub dark: bool,
 }
 
 /// (stage 20, KompozR's own; Compose has none) Another app's action on a selected text, as the platform offers it
@@ -74,6 +83,8 @@ struct Open {
 /// ([`LocalPlatformContextMenu`]): [`show`](Self::show) a menu at an anchor, [`dismiss`](Self::dismiss) it.
 pub struct PlatformContextMenu {
     platform: PlatformHandle,
+    /// Whether the app is dark now (its host's theme; read in a composition, a change composes the reader again).
+    dark: Box<dyn Fn() -> bool>,
     open: RefCell<Option<Open>>,
     next_id: Cell<u64>,
     /// The text action run last whose result is awaited: its number and what takes the text it gives back.
@@ -83,10 +94,20 @@ pub struct PlatformContextMenu {
 type ProcessTextResult = Box<dyn FnOnce(String)>;
 
 impl PlatformContextMenu {
-    /// The context menu of the platform `platform` is (the host's; a default handle's: none, `show` says no).
+    /// The context menu of the platform `platform` is (the host's; a default handle's: none, `show` says no), light
+    /// or dark as the hosts last were ([`current_system_theme`](crate::platform::current_system_theme)).
     pub fn new(platform: PlatformHandle) -> PlatformContextMenu {
+        PlatformContextMenu::with_theme(platform, || {
+            crate::platform::current_system_theme() == crate::platform::SystemTheme::Dark
+        })
+    }
+
+    /// The context menu of `platform`, light or dark as `dark` says (a host's: its theme, the app's night mode
+    /// applied).
+    pub(crate) fn with_theme(platform: PlatformHandle, dark: impl Fn() -> bool + 'static) -> PlatformContextMenu {
         PlatformContextMenu {
             platform,
+            dark: Box::new(dark),
             open: RefCell::new(None),
             next_id: Cell::new(1),
             processing: RefCell::new(None),
@@ -137,7 +158,8 @@ impl PlatformContextMenu {
             self.next_id.set(id + 1);
             id
         });
-        let shown = platform.show_context_menu(&PlatformContextMenuRequest { id, anchor, items: &items, style });
+        let dark = (self.dark)();
+        let shown = platform.show_context_menu(&PlatformContextMenuRequest { id, anchor, items: &items, style, dark });
         if shown {
             *self.open.borrow_mut() = Some(Open { id, items, style, on_dismiss });
         } else if let Some(open) = self.open.borrow_mut().take_if(|o| o.id == id) {
@@ -184,11 +206,12 @@ impl PlatformContextMenu {
     }
 
     /// The color the platform's menus of `style` draw their texts in, if it says (an icon the app draws for an item
-    /// is drawn in it).
+    /// is drawn in it): their dark form's or their light one's, as the app is (read in a composition, the app's
+    /// theme changing composes the reader again).
     ///
     /// Kotlin: `contentColor(style)`
     pub fn content_color(&self, style: PlatformContextMenuStyle) -> Option<Color> {
-        self.platform.get().context_menu_content_color(style)
+        self.platform.get().context_menu_content_color(style, (self.dark)())
     }
 
     /// Other apps' actions on a selected text the platform offers, in its order (Android's `ACTION_PROCESS_TEXT`
@@ -265,6 +288,8 @@ mod tests {
         menus: bool,
         toolbars: bool,
         shown: RefCell<Vec<(u64, Rect, PlatformContextMenuStyle, Vec<String>)>>,
+        /// Whether each menu shown was asked dark.
+        dark: RefCell<Vec<bool>>,
         dismissed: RefCell<Vec<u64>>,
         actions: Vec<ProcessTextAction>,
         /// The text actions run: number, component, text, editable.
@@ -284,6 +309,7 @@ mod tests {
         fn show_context_menu(&self, menu: &PlatformContextMenuRequest<'_>) -> bool {
             let texts = menu.items.iter().map(|i| i.text.clone()).collect();
             self.shown.borrow_mut().push((menu.id, menu.anchor, menu.style, texts));
+            self.dark.borrow_mut().push(menu.dark);
             match menu.style {
                 PlatformContextMenuStyle::Menu => self.menus,
                 PlatformContextMenuStyle::FloatingToolbar => self.toolbars,
@@ -292,8 +318,9 @@ mod tests {
         fn dismiss_context_menu(&self, id: u64) {
             self.dismissed.borrow_mut().push(id);
         }
-        fn context_menu_content_color(&self, style: PlatformContextMenuStyle) -> Option<Color> {
-            (style == PlatformContextMenuStyle::FloatingToolbar && self.toolbars).then_some(Color::White)
+        fn context_menu_content_color(&self, style: PlatformContextMenuStyle, dark: bool) -> Option<Color> {
+            let color = if dark { Color::White } else { Color::Black };
+            (style == PlatformContextMenuStyle::FloatingToolbar && self.toolbars).then_some(color)
         }
         fn process_text_actions(&self) -> Vec<ProcessTextAction> {
             self.actions.clone()
@@ -443,7 +470,7 @@ mod tests {
             actions: vec![translate.clone(), define.clone()],
             ..Default::default()
         });
-        let menu = PlatformContextMenu::new(PlatformHandle::new(platform.clone()));
+        let menu = PlatformContextMenu::with_theme(PlatformHandle::new(platform.clone()), || true);
         assert_eq!(menu.process_text_actions(), [translate.clone(), define.clone()]);
         assert_eq!(menu.content_color(PlatformContextMenuStyle::FloatingToolbar), Some(Color::White));
         assert_eq!(menu.content_color(PlatformContextMenuStyle::Menu), None);
@@ -470,5 +497,21 @@ mod tests {
         assert!(!menu.process_text(&gone, "x", true, result("gone")));
         let none = PlatformContextMenu::new(PlatformHandle::default());
         assert!(none.process_text_actions().is_empty() && !none.process_text(&translate, "x", true, |_| {}));
+    }
+
+    /// The menus asked dark or light as the theme they are made with says at each show, the content color of that
+    /// form.
+    #[test]
+    fn menus_are_asked_in_the_apps_light_or_dark_form() {
+        let platform = FakePlatform::showing(true, true);
+        let dark = Rc::new(Cell::new(false));
+        let theme = dark.clone();
+        let menu = PlatformContextMenu::with_theme(PlatformHandle::new(platform.clone()), move || theme.get());
+        menu.show(Rect::Zero, vec![MenuItem::item("Open", || {})], || {});
+        assert_eq!(menu.content_color(PlatformContextMenuStyle::FloatingToolbar), Some(Color::Black));
+        dark.set(true);
+        menu.show_floating_toolbar(Rect::Zero, vec![MenuItem::item("Copy", || {})], || {});
+        assert_eq!(menu.content_color(PlatformContextMenuStyle::FloatingToolbar), Some(Color::White));
+        assert_eq!(*platform.dark.borrow(), [false, true]);
     }
 }

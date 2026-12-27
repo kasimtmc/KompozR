@@ -242,6 +242,19 @@ const _: () = {
 };
 
 const _: () = {
+    use crate::night_mode::NightMode;
+    impl ::kompoz_runtime::kt::KtToString for NightMode {
+        fn kt_write(&self, out: &mut String) {
+            out.push_str(match self {
+                Self::FollowSystem => "FollowSystem",
+                Self::No => "No",
+                Self::Yes => "Yes",
+            });
+        }
+    }
+};
+
+const _: () = {
     use crate::permissions::PermissionStatus;
     impl ::kompoz_runtime::kt::KtToString for PermissionStatus {
         fn kt_write(&self, out: &mut String) {
