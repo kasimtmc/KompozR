@@ -261,32 +261,49 @@ impl AudioTap {
 
     /// The last `out.len()` samples heard when the heard clock is at `at_us` (mono, oldest first), and their rate;
     /// none when nothing kept is heard then (not observed, not decoded yet, long gone). Samples older than what is
-    /// kept read 0.
+    /// kept read 0, as do those kept before a seek (or a new media) the window reaches back across: what was kept
+    /// then had been decoded ahead and was never heard.
     pub fn heard(&self, at_us: i64, out: &mut [f32]) -> Option<u32> {
         let guard = self.ring.lock();
         let ring = guard.as_ref()?;
+        let anchors = &ring.anchors;
         // (newest first: after a seek back the media's new samples, not the old ones of the same times)
-        let found = ring.anchors.iter().rev().find(|a| at_us >= a.start_us && at_us < a.start_us + a.duration_us);
-        let (anchor, into) = match found {
-            Some(a) => (a, (at_us - a.start_us) as f64 / a.duration_us.max(1) as f64),
+        let found = anchors.iter().rposition(|a| at_us >= a.start_us && at_us < a.start_us + a.duration_us);
+        let (pos, into) = match found {
+            Some(i) => (i, (at_us - anchors[i].start_us) as f64 / anchors[i].duration_us.max(1) as f64),
             None => {
                 // (in a short gap before a later block: where the block before it ends)
-                let newest = ring.anchors.back()?;
-                let a = ring.anchors.iter().rev().find(|a| {
+                let newest = anchors.back()?;
+                let i = anchors.iter().rposition(|a| {
                     let end = a.start_us + a.duration_us;
                     at_us >= end && at_us < end + MAX_GAP_US && newest.start_us > at_us
                 })?;
-                (a, 1.0)
+                (i, 1.0)
             }
         };
+        let anchor = anchors[pos];
         // (overwritten already)
         if ring.written - anchor.at > RING_FRAMES as u64 {
             return None;
         }
         let end = anchor.at as i64 + (into * anchor.frames as f64).round() as i64;
         let first = end - out.len() as i64;
+        // (where the run of blocks following on in time that this one ends goes back to: a block not starting where
+        // the one before it ended (a seek), or the first kept since a clear, begins it)
+        let mut floor = anchor.at as i64;
+        for i in (0..pos).rev() {
+            if floor <= first {
+                break;
+            }
+            let (before, after) = (&anchors[i], &anchors[i + 1]);
+            if (after.start_us - (before.start_us + before.duration_us)).abs() > MAX_GAP_US {
+                break;
+            }
+            floor = before.at as i64;
+        }
         for (i, o) in out.iter_mut().enumerate() {
-            *o = ring.at(first + i as i64);
+            let at = first + i as i64;
+            *o = if at < floor { 0.0 } else { ring.at(at) };
         }
         Some(anchor.rate)
     }
@@ -347,6 +364,30 @@ mod tests {
         assert_eq!(out, [2.0; 3]);
         tap.clear();
         assert_eq!(tap.heard(50_000, &mut out), None, "cleared: a new media");
+    }
+
+    #[test]
+    fn a_window_never_reaches_back_across_a_seek_or_a_new_media() {
+        let tap = AudioTap::new();
+        let _o = tap.observe();
+        // (decoded ahead to 100 ms, then sought back to 0: the new blocks follow in the ring)
+        tap.feed_f32(0, 1000, 1, &vec![9.0; 100]);
+        tap.feed_f32(0, 1000, 1, &ramp(1, 10));
+        tap.feed_f32(10_000, 1000, 1, &ramp(11, 10));
+        let mut out = [0.0; 5];
+        assert_eq!(tap.heard(3_000, &mut out), Some(1000));
+        assert_eq!(out, [0.0, 0.0, 1.0, 2.0, 3.0], "before the seek's first block: nothing heard");
+        assert_eq!(tap.heard(12_000, &mut out), Some(1000));
+        assert_eq!(out, [8.0, 9.0, 10.0, 11.0, 12.0], "across blocks following on: read");
+        // (sought forward)
+        tap.feed_f32(500_000, 1000, 1, &ramp(501, 10));
+        assert_eq!(tap.heard(502_000, &mut out), Some(1000));
+        assert_eq!(out, [0.0, 0.0, 0.0, 501.0, 502.0]);
+        // (a new media)
+        tap.clear();
+        tap.feed_f32(0, 1000, 1, &ramp(1, 10));
+        assert_eq!(tap.heard(2_000, &mut out), Some(1000));
+        assert_eq!(out, [0.0, 0.0, 0.0, 1.0, 2.0]);
     }
 
     #[test]
