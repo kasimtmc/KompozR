@@ -328,8 +328,11 @@ Android has been tried by hand on one phone (Xiaomi 14 Ultra) and on the API 34 
   Android default is on). (stage 20) Its default toolbar on Android is the floating toolbar with every enabled item of
   the menu, the app's own too (see "The platform's own context menus"); on the web it is the page's text toolbar,
   which shows only the standard items (cut, copy, paste, select all, autofill): an app's own items show in the
-  dropdown there, or in a toolbar of its own given as `LocalTextContextMenuToolbarProvider`. The items' leading icons
-  aren't shown in Android's toolbar (it shows texts in its row).
+  dropdown there, or in a toolbar of its own given as `LocalTextContextMenuToolbarProvider`. An item's leading icon
+  (a composable) is drawn for Android's toolbar in its text color and shown where Android shows icons: beside the
+  item's text in its overflow panel, not in its row (Android shows only its own smart action's icon there). Android's
+  other apps' text actions (`ACTION_PROCESS_TEXT`: Translate, a dictionary's) follow the text's own items in its menus,
+  as in Compose 1.8 on, while smart selection is on; on the other platforms there are none.
 - Smart selection is KompozR's own on every platform: it finds URLs, email addresses and phone numbers, not Android's
   TextClassifier entities (addresses, dates, flight numbers), and offers no entity's actions (call, open the map) in the
   menu.
@@ -1525,6 +1528,13 @@ for its shadow, and square while it is maximized or full screen.
 - Linux and the web have no menu of the platform's own to show: `show` says no and the modifier calls its
   `fallback` (a desktop portal or a toolkit's menu would draw a look of its own, not the desktop's; the app's own
   menu is the honest one there). The headless platform shows them only when `KOMPOZ_HEADLESS_CONTEXT_MENUS` says so.
+- Nested menus: the innermost opens. Which handler acts on a press's long press is KompozR's own rule
+  (`PointerInputChange.claimLongPress`/`claimLongPressForMenu`, Compose has none), claimed as the press goes down
+  without consuming it (consuming it would take a parent's click with it): a menu opens on it only if no menu or
+  long-press handler inside took it (a long click, `detectTapGestures`' `onLongPress`, a drag after a long press, a
+  text's selection); those handlers leave it only to a menu inside them, and act on it together otherwise, as in
+  Compose. A tooltip's long press (Material's) only shows its tooltip and claims none: a menu around a tooltip's
+  anchor opens with it.
 - Windows: a popup menu of the window's (`TrackPopupMenuEx`), modal as Windows' menus are (the app goes on stepping
   on a timer while it shows); its dark theme follows the system's through uxtheme's undocumented
   `SetPreferredAppMode`/`FlushMenuThemes` (Windows 10 1903 on; earlier ones light). Radio items show Windows' bullet,
@@ -1535,11 +1545,20 @@ for its shadow, and square while it is maximized or full screen.
   app); an item picked by hand only.
 - Android: the floating toolbar (a floating `ActionMode`, Android 6 on). It has no submenus: the toolbar lists a
   submenu's items in its place, among the others; it shows no checks (a checkbox or radio item is a plain item there)
-  and leaves disabled items out; icons show as the toolbar shows them. Its place is over the anchor, as Android
-  places it (above, or below where there is no room). As a menu it closes when the screen is touched elsewhere (that
-  touch left out) or back is pressed; the text selection's toolbar stays. Android's own text-processing actions
-  (`ACTION_PROCESS_TEXT`: Translate, other apps' items) are not added to a text's toolbar. Tried only through the
-  compile checks; the lead's device steps check it on a phone.
+  and leaves disabled items out. Icons show only beside the texts of its overflow panel, the toolbar's row showing
+  texts (Android shows icons for its text assist group alone, which items with an icon are put in; the row shows only
+  its own smart action's). Its place is over the anchor, as Android places it (above, or below where there is no
+  room). As a menu it closes when the screen is touched elsewhere (that touch left out) or back is pressed; the text
+  selection's toolbar stays. Tried only through the compile checks; the lead's device steps check it on a phone.
+- Other apps' text actions (`PlatformContextMenu.processTextActions`, Android 6 on: `ACTION_PROCESS_TEXT` activities
+  the app may start, as Compose lists them) follow a selection container's and a text field's items, while
+  `KompozFoundationFlags.isSmartSelectionEnabled` is on (Compose's flag, read as the menu is built), not for a
+  password field (as Android's text views). A read-only text's action is started as Compose starts it; an editable
+  text's for its result from a transparent activity of KompozR's, the text it gives back put in place of the
+  selection as Android's text views do (Compose drops it), as one step in the undo history. Compose sends
+  `EXTRA_PROCESS_TEXT_READONLY` as the text's being editable; KompozR sends it as Android's text views do (true for a
+  read-only text). The other platforms offer none (macOS's Services menu isn't added). Tried only through the compile
+  checks and a fake platform; the lead's device steps check it on a phone.
 - Shortcuts' texts show in Windows' and macOS's menus (as key equivalents there), not in Android's toolbar;
   mnemonics only in Windows' menu.
 

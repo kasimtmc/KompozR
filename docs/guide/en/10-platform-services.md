@@ -840,6 +840,12 @@ Where the platform has no menu of its own — Linux, the web — `fallback` is c
 for, in the part's coordinates (the pointer, or the part's bottom left for the keys), and the app shows its own: a
 `DropdownMenu`, say. An item picked runs its click, on the UI thread, after the menu closed.
 
+Menus nest: a folder's background can have one and each file in it its own, and the innermost under the pointer
+opens — the file's on a file, the folder's beside them; the keys open the focused part's nearest. A click inside a
+part doesn't stop its menu (a click takes only the primary button, and a finger's press still opens the menu once
+held); a long click inside it (`combinedClickable(onLongClick = …)`) takes the long press, as in Compose, leaving
+the menu the secondary click.
+
 <!-- example: kr/platform/context_menu.kr -->
 ```kotlin
 package guide.platform
@@ -955,8 +961,13 @@ showed it. `PlatformContextMenuRepresentation(fallback)` provided to `LocalConte
 
 A text's touch selection shows its toolbar the same way: on Android every enabled item of the text's context menu
 goes into the floating toolbar — the app's own too, added with `appendTextContextMenuComponents` (Compose 1.8's),
-separated by groups —, cut, copy, paste, select all and autofill labelled with the system's own strings. On the web
-the page's toolbar keeps those five; the app's items show in the right click's dropdown there.
+separated by groups —, cut, copy, paste, select all and autofill labelled with the system's own strings. An item's
+`leadingIcon` is drawn for the toolbar in its text color and shows beside the item's text in its overflow panel.
+After the text's own items come other apps' text actions — Translate, a dictionary's: Android's `ACTION_PROCESS_TEXT`
+activities, as in Compose's Android menus —, while `KompozFoundationFlags.isSmartSelectionEnabled` is on; one picked
+runs on the selection, and in a text field the text it gives back takes the selection's place. Their keys are
+`TextContextMenuKey.ProcessText`, for `filterTextContextMenuComponents` to leave them out. On the web the page's
+toolbar keeps the five standard items; the app's items show in the right click's dropdown there.
 
 ## Drag and drop
 

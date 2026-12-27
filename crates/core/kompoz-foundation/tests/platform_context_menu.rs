@@ -14,7 +14,7 @@ use kompoz_graphics::*;
 use kompoz_runtime::*;
 use kompoz_test::*;
 use kompoz_ui::context_menu::{PlatformContextMenuRequest, PlatformContextMenuStyle};
-use kompoz_ui::input::{Key, KeyModifiers, PointerButton, PointerType};
+use kompoz_ui::input::{Key, KeyModifiers, PointerButton, PointerInputScope, PointerType};
 use kompoz_ui::platform::PlatformCallbacks;
 use kompoz_ui::window::MenuScope;
 use kompoz_ui::*;
@@ -274,7 +274,143 @@ fn the_representation_falls_back_where_the_platform_has_no_menu() {
     assert_eq!(platform.count(), 0);
 }
 
+/// What a menu's fallback records: its name and the place.
+fn told(heard: &Rc<RefCell<Vec<String>>>, name: &'static str) -> Option<Rc<dyn Fn(Offset)>> {
+    let heard = heard.clone();
+    Some(Rc::new(move |p: Offset| heard.borrow_mut().push(format!("{name} {} {}", p.x, p.y))))
+}
+
+/// A folder's background with a menu of its own, its files with theirs inside it (as a file manager's): a file
+/// with a click of its own and the focus (0–50 px down), a file with a long click and no menu (50–100), a file
+/// whose long click is inside its menu (100–150: the modifier after the menu's) and one whose menu is inside its
+/// long click (150–200: the modifier before it), a selectable text below. Menus with no platform's: fallbacks
+/// recorded.
+fn folder_rule(heard: Rc<RefCell<Vec<String>>>) -> KompozTestRule {
+    KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let h = heard.clone();
+            Box(
+                modifier =
+                    Modifier.fill_max_size().platform_context_menu(fallback = told(&h, "klasör"), items = |_| {}),
+                content = move || {
+                    let h = h.clone();
+                    Column(
+                        content = move || {
+                            let push = |what: &'static str| -> Callback {
+                                let h = h.clone();
+                                Rc::new(move || h.borrow_mut().push(what.into()))
+                            };
+                            let (click, long, long_in, long_out) =
+                                (push("tık"), push("uzun"), push("içte uzun"), push("dışta uzun"));
+                            Box(modifier = Modifier
+                                .size_wh(200.dp(), 50.dp())
+                                .test_tag("dosya")
+                                .platform_context_menu(fallback = told(&h, "dosya"), items = |_| {})
+                                .focusable()
+                                .clickable(on_click = move || click()));
+                            Box(modifier = Modifier
+                                .size_wh(200.dp(), 50.dp())
+                                .combined_clickable(on_long_click = Some(long), on_click = || {}));
+                            Box(modifier = Modifier
+                                .size_wh(200.dp(), 50.dp())
+                                .platform_context_menu(fallback = told(&h, "içte"), items = |_| {})
+                                .combined_clickable(on_long_click = Some(long_in), on_click = || {}));
+                            Box(modifier = Modifier
+                                .size_wh(200.dp(), 50.dp())
+                                .combined_clickable(on_long_click = Some(long_out), on_click = || {})
+                                .platform_context_menu(fallback = told(&h, "dışta"), items = |_| {}));
+                            SelectionContainer(
+                                content = || BasicText("seçilir metin", modifier = Modifier.test_tag("metin")),
+                            );
+                        },
+                    );
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    )
+}
+
+fn the_innermost_menu_opens() {
+    // A right click, a long press and the Menu key on a file: its menu, not the folder's, though the file's click
+    // took the finger's press; a primary click its click alone. On the background: the folder's. A long press of a
+    // long click with no menu of its own: the long click, not the folder's menu; a long click inside a menu takes
+    // the long press, a menu inside a long click (and a right click, which a long click never takes) the menu. A
+    // long press of the text: its selection, not the folder's menu.
+    let heard = log();
+    let rule = folder_rule(heard.clone());
+    rule.host().set_callbacks(FakePlatform::new(false));
+    let take = || std::mem::take(&mut *heard.borrow_mut());
+    secondary_click(&rule, at(30.0, 20.0));
+    assert_eq!(take(), ["dosya 30 20"]);
+    long_press(&rule, at(40.0, 25.0));
+    assert_eq!(take(), ["dosya 40 25"]);
+    primary_click(&rule, at(30.0, 20.0));
+    assert_eq!(take(), ["tık"]);
+    rule.on_node_with_tag("dosya").request_focus();
+    rule.wait_for_idle();
+    key(&rule, Key::Menu, KeyModifiers::None);
+    assert_eq!(take(), ["dosya 0 50"]);
+    secondary_click(&rule, at(300.0, 300.0));
+    assert_eq!(take(), ["klasör 300 300"]);
+    long_press(&rule, at(300.0, 320.0));
+    assert_eq!(take(), ["klasör 300 320"]);
+    long_press(&rule, at(30.0, 70.0));
+    assert_eq!(take(), ["uzun"]);
+    secondary_click(&rule, at(30.0, 70.0));
+    assert_eq!(take(), ["klasör 30 70"]);
+    long_press(&rule, at(30.0, 120.0));
+    assert_eq!(take(), ["içte uzun"]);
+    secondary_click(&rule, at(30.0, 120.0));
+    assert_eq!(take(), ["içte 30 20"]);
+    long_press(&rule, at(30.0, 170.0));
+    assert_eq!(take(), ["dışta 30 20"]);
+    let text = bounds(&rule, "metin");
+    long_press(&rule, at(text.left + 4.0, text.center().y));
+    assert_eq!(take(), Vec::<String>::new());
+    secondary_click(&rule, at(text.left + 4.0, text.center().y));
+    assert_eq!(take(), Vec::<String>::new()); // (the text's own menu)
+}
+
+fn long_press_handlers_act_together_as_in_compose() {
+    // A long click and a drag after a long press on one part (the drag's the inner): both act on the long press, as
+    // in Compose; a menu around them opens on neither.
+    let heard = log();
+    let h = heard.clone();
+    let rule = KompozTestRule::with_viewport(
+        kompozable_lambda!(move || {
+            let h = h.clone();
+            Box(
+                modifier = Modifier.fill_max_size().platform_context_menu(fallback = told(&h, "menü"), items = |_| {}),
+                content = move || {
+                    let (long, drag) = (h.clone(), h.clone());
+                    let long: Callback = Rc::new(move || long.borrow_mut().push("uzun".into()));
+                    Box(modifier = Modifier
+                        .size(100.dp())
+                        .combined_clickable(on_long_click = Some(long), on_click = || {})
+                        .pointer_input(0, move |s: PointerInputScope| {
+                            let drag = drag.clone();
+                            async move {
+                                s.detect_drag_gestures_after_long_press(|_, _| {})
+                                    .on_drag_start(move |_| drag.borrow_mut().push("sürükleme".into()))
+                                    .await
+                            }
+                        }));
+                },
+            );
+        }),
+        IntSize::new(400, 400),
+    );
+    rule.host().set_callbacks(FakePlatform::new(false));
+    long_press(&rule, at(50.0, 50.0));
+    let mut heard = heard.borrow().clone();
+    heard.sort();
+    assert_eq!(heard, ["sürükleme", "uzun"]);
+}
+
 tests!(
+    the_innermost_menu_opens,
+    long_press_handlers_act_together_as_in_compose,
     the_modifier_opens_the_platforms_menu,
     the_modifier_calls_its_fallback_where_the_platform_has_no_menu,
     the_representation_shows_an_areas_menu_as_the_platforms,

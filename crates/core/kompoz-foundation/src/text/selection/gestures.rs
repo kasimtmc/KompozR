@@ -114,13 +114,17 @@ pub async fn await_selection_gestures(
 }
 
 /// A finger's first press (Compose's `touchSelectionFirstPress`): a long press (not moved away) starts the
-/// selection, then drags move its end; without a long press nothing is told.
+/// selection, then drags move its end; without a long press — or with one a context menu inside took first
+/// (`PointerInputChange::claim_long_press`, which also keeps it from a menu around the text) — nothing is told.
 pub async fn touch_selection_first_press(
     s: &AwaitPointerEventScope,
     observer: Rc<dyn TextDragObserver>,
     down_event: &PointerEvent,
 ) {
     let first_down = down_event.changes[0].clone();
+    if !first_down.claim_long_press() {
+        return;
+    }
     let cancelled = observer.clone();
     let mut guard = OnDrop(Some(move || cancelled.on_cancel()));
     let long_press = s.await_long_press_or_cancellation(first_down.id).await;
@@ -166,6 +170,8 @@ async fn touch_selection_subsequent_press(
 ) {
     let first_down = down_event.changes[0].clone();
     let pointer_id = first_down.id;
+    // (the press held is the selection's: not a context menu's around the text)
+    first_down.claim_long_press();
     let cancelled = observer.clone();
     let mut guard = OnDrop(Some(move || cancelled.on_cancel()));
     // With a subsequent press a selection always starts.

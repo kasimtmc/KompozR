@@ -2064,6 +2064,12 @@ impl KompozHost {
         self.context_menu.closed(id, picked);
     }
 
+    /// (stage 20) The text action `id` ([`PlatformCallbacks::process_text`]: another app's, on an editable text's
+    /// selection) gave back `text`: what ran it puts it in place of the selection.
+    pub fn process_text_result(&self, id: u64, text: String) {
+        self.context_menu.process_text_result(id, text);
+    }
+
     /// (stage 20) The platform's own context menu, as the root's `LocalPlatformContextMenu` has it.
     pub fn platform_context_menu(&self) -> Rc<crate::context_menu::PlatformContextMenu> {
         self.context_menu.clone()

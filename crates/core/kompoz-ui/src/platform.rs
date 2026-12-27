@@ -11,7 +11,7 @@ use crate::graphics_context::GraphicsContext;
 use crate::layout::LayoutCoordinates;
 use crate::modifier::{Modifier, ModifierNode, ModifierNodeElement, NodeCx};
 use kompoz_graphics::material_color::palettes::DynamicTonalPalette;
-use kompoz_graphics::{Density, ImageBitmap, IntRect, IntSize, LayoutDirection, Offset, Path, Rect, Size};
+use kompoz_graphics::{Color, Density, ImageBitmap, IntRect, IntSize, LayoutDirection, Offset, Path, Rect, Size};
 use kompoz_runtime::{KompozitionLocal, MutableState, SnapshotMutationPolicy, mutable_state_of};
 use kompoz_text::{AnnotatedString, FakeFontFamilyResolver, FontFamilyResolver, FontFamilyResolverImpl};
 use std::cell::Cell;
@@ -578,6 +578,33 @@ pub trait PlatformCallbacks {
     /// (stage 20) Closes context menu `id` if it is still shown (the app closed it: nothing is told back).
     fn dismiss_context_menu(&self, id: u64) {
         let _ = id;
+    }
+    /// (stage 20, KompozR's own) The color the platform's context menus of `style` draw their items' texts in (what
+    /// an item's icon drawn by the app is drawn in, as the app's own menus draw a leading icon in the item's color):
+    /// none where it doesn't say.
+    fn context_menu_content_color(&self, style: crate::context_menu::PlatformContextMenuStyle) -> Option<Color> {
+        let _ = style;
+        None
+    }
+    /// (stage 20, KompozR's own) Other apps' actions on a selected text the platform offers (Android's
+    /// `ACTION_PROCESS_TEXT` activities: Translate, a dictionary's, …), in the system's order: none where it has
+    /// none.
+    fn process_text_actions(&self) -> Vec<crate::context_menu::ProcessTextAction> {
+        Vec::new()
+    }
+    /// (stage 20, KompozR's own) Runs `action` on `text` (a text's selection): whether it started. An editable
+    /// text's action may give back a text to put in place of the selection: the platform tells it to the host
+    /// ([`KompozHost::process_text_result`](crate::KompozHost::process_text_result), with `id`); a read-only text's
+    /// gives nothing back.
+    fn process_text(
+        &self,
+        id: u64,
+        action: &crate::context_menu::ProcessTextAction,
+        text: &str,
+        editable: bool,
+    ) -> bool {
+        let _ = (id, action, text, editable);
+        false
     }
     /// Starts the platform's own drag and drop of `drag`, a drag within the app that left the window (as Compose's
     /// drags are the platform's: Wayland's data device with an icon surface of its decoration, X11's XDND source):

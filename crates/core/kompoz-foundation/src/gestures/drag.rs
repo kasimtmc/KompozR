@@ -589,7 +589,13 @@ impl IntoFuture for DetectDragGesturesAfterLongPress {
                 async move {
                     let mut guard = CancelOnDrop(Some(d.on_drag_cancel.clone()));
                     let down = await_first_down(&s, false, PointerEventPass::Main).await;
-                    if let Some(drag) = await_long_press_or_cancellation(&s, down.id).await {
+                    // (its long press, unless a context menu inside took it first:
+                    // `PointerInputChange::claim_long_press`)
+                    let long_press = match down.claim_long_press() {
+                        true => await_long_press_or_cancellation(&s, down.id).await,
+                        false => None,
+                    };
+                    if let Some(drag) = long_press {
                         (d.on_drag_start)(drag.position);
                         let ended = drag_until_up(&s, drag.id, |c| {
                             (d.on_drag)(c, c.position_change());

@@ -4,6 +4,7 @@
 //! (what its pick is told back as). No platform calls here: tested on every host.
 
 use super::TrayMenuItem;
+use kompoz_ui::context_menu::ProcessTextAction;
 use kompoz_ui::window::{MenuItemKind, MenuItemPlacement, MenuItemRole};
 
 /// How many numbers each entry has in [`FlatMenu::info`]: its parent entry (-1: the menu's own), its kind
@@ -94,6 +95,19 @@ pub fn flatten(items: &[TrayMenuItem]) -> FlatMenu {
     out
 }
 
+/// Other apps' text actions as a platform gives them in one array (Android's KompozView `processTextActions`): each
+/// one's label, then its component; an action without a label or a component is left out (an odd last string too).
+pub fn process_text_actions_of(flat: Vec<String>) -> Vec<ProcessTextAction> {
+    let mut actions = Vec::with_capacity(flat.len() / 2);
+    let mut strings = flat.into_iter();
+    while let (Some(label), Some(component)) = (strings.next(), strings.next()) {
+        if !label.is_empty() && !component.is_empty() {
+            actions.push(ProcessTextAction { label, component });
+        }
+    }
+    actions
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,5 +163,14 @@ mod tests {
         assert_eq!(info[6], [-1, KIND_ITEM, ENABLED, 2, 0, 0]);
         // (ARGB: opaque red, then half-transparent blue)
         assert_eq!(flat.pixels, [0xFFFF0000_u32 as i32, 0x800000FF_u32 as i32]);
+    }
+
+    #[test]
+    fn text_actions_are_read_in_pairs() {
+        let flat = ["Translate", "app/.Translate", "", "broken/.NoLabel", "Define", "dict/.Define", "Odd"];
+        let actions = process_text_actions_of(flat.iter().map(|s| s.to_string()).collect());
+        let pairs: Vec<(&str, &str)> = actions.iter().map(|a| (a.label.as_str(), a.component.as_str())).collect();
+        assert_eq!(pairs, [("Translate", "app/.Translate"), ("Define", "dict/.Define")]);
+        assert!(process_text_actions_of(Vec::new()).is_empty());
     }
 }

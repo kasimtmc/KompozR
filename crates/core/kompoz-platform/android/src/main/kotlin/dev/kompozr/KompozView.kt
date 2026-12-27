@@ -33,7 +33,7 @@ import java.util.function.Consumer
  * with its tool, pressure and historical samples, a touchpad's gestures, the keys with a dead key's accent composed
  * —; the input method's editor while a text field has a session ([KompozIme]: this view is its text editor, as
  * Compose's is), the pointer's icons, the floating text toolbar ([KompozTextToolbar]), the platform's own context
- * menus (stage 20: [KompozContextMenu]), the input devices and the
+ * menus and other apps' text actions (stage 20: [KompozContextMenu], [KompozProcessText]), the input devices and the
  * system's gesture thresholds ([KompozInputDevices]), a foldable's folds ([KompozWindowLayout]); accessibility
  * over its virtual views ([KompozAccessibility]),
  * autofill ([KompozAutofill]), content capture and translation ([KompozContentCapture]) and long screenshots
@@ -41,7 +41,7 @@ import java.util.function.Consumer
  * NDK's choreographer itself. Opaque (the compositor's fast path) unless an external surface is behind it
  * ([setExternalSurfaces]).
  *
- * Its methods named `ime*`, `set*PointerIconType`, `*TextToolbar`, `*ContextMenu`, `accessibilityChanged`, `frameDone`, `autofillNotify` and
+ * Its methods named `ime*`, `set*PointerIconType`, `*TextToolbar`, `*ContextMenu*`, `processText*`, `accessibilityChanged`, `frameDone`, `autofillNotify` and
  * `scrollCapture*` are the app's to call (by name, from the native side, on this thread).
  */
 open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
@@ -378,6 +378,16 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     @Suppress("unused") // (the app's: stage 20)
     private fun dismissContextMenu(id: Long) = contextMenu.dismiss(id)
 
+    @Suppress("unused") // (the app's: stage 20)
+    private fun contextMenuContentColor(): Int = contextMenu.contentColor()
+
+    @Suppress("unused") // (the app's: stage 20)
+    private fun processTextActions(): Array<String> = KompozProcessText.actions(context)
+
+    @Suppress("unused") // (the app's: stage 20)
+    private fun processText(id: Long, component: String, text: String, editable: Boolean): Boolean =
+        KompozProcessText.run(this, id, component, text, editable)
+
     // ---- Accessibility, autofill, content capture, translation, scroll capture ----
 
     override fun onProvideAutofillVirtualStructure(structure: ViewStructure, flags: Int) =
@@ -490,6 +500,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
 
     internal fun contextMenuClosed(id: Long, picked: Int) = nativeContextMenuClosed(id, picked)
 
+    internal fun processTextResult(id: Long, text: String) = nativeProcessTextResult(id, text)
+
     internal fun devices(mediaInfo: IntArray, viewConfiguration: FloatArray) =
         nativeDevices(mediaInfo, viewConfiguration)
 
@@ -526,6 +538,8 @@ open class KompozView(context: Context) : SurfaceView(context), SurfaceHolder.Ca
     private external fun nativeToolbarAction(item: Int)
 
     private external fun nativeContextMenuClosed(id: Long, picked: Int)
+
+    private external fun nativeProcessTextResult(id: Long, text: String)
 
     private external fun nativeAccessibilityTree(withEvents: Boolean): ByteArray?
 

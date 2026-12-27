@@ -106,6 +106,11 @@ fn natives() -> Vec<(&'static CStr, Vec<super::jni::JNINativeMethod>)> {
                 native(c"nativeImeContent", c"(I[B[B[B)Z", native_ime_content as *mut c_void),
                 native(c"nativeToolbarAction", c"(I)V", native_toolbar_action as *mut c_void),
                 native(c"nativeContextMenuClosed", c"(JI)V", native_context_menu_closed as *mut c_void),
+                native(
+                    c"nativeProcessTextResult",
+                    c"(JLjava/lang/String;)V",
+                    native_process_text_result as *mut c_void,
+                ),
             ],
         ),
     ];
@@ -388,6 +393,17 @@ extern "system" fn native_context_menu_closed(raw: *mut JNIEnv, view: JObject, i
         // SAFETY: a native method's env.
         let env = unsafe { env(raw) };
         with_view(&env, view, |app| app.context_menu_closed(id as u64, picked));
+    })
+}
+
+/// (stage 20) `nativeProcessTextResult(id, text)`: text action `id` (another app's, run on an editable text) gave
+/// back `text` (KompozProcessText's).
+extern "system" fn native_process_text_result(raw: *mut JNIEnv, view: JObject, id: jlong, text: JObject) {
+    guard("nativeProcessTextResult", (), || {
+        // SAFETY: a native method's env.
+        let env = unsafe { env(raw) };
+        let Some(text) = env.string(text) else { return };
+        with_view(&env, view, |app| app.process_text_result(id as u64, text));
     })
 }
 

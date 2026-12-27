@@ -45,6 +45,12 @@ impl Modifier {
     /// coordinates: the pointer, or the part's bottom left for the keys) for the app to open its own. Not `enabled`:
     /// nothing.
     ///
+    /// Menus inside one another (a folder's around its files'): the innermost under the pointer opens (or the
+    /// focused part's nearest, for the keys), the others not. A click inside takes neither a secondary click nor
+    /// the long press (a finger's press opens the menu once held); a long click inside (`combinedClickable`'s
+    /// `onLongClick`, `detectTapGestures`' `onLongPress`, a drag after a long press, a text's selection) takes the
+    /// long press, the menu then opening only on a secondary click. On one part the later modifier is the inner.
+    ///
     /// Kotlin: `platformContextMenu(enabled: Boolean = true, fallback: ((Offset) -> Unit)? = null, items: MenuScope.() -> Unit)`
     fn platform_context_menu(
         self,
@@ -178,28 +184,30 @@ impl ModifierNode for PlatformContextMenuNode {
     }
 }
 
-/// A gesture over the part: a secondary press opens the menu at once (consumed); a finger's or a stylus's held for
-/// the long press timeout opens it then, the rest of the gesture consumed before the others see it (no click).
+/// A gesture over the part, seen in the main pass after what is inside it (the innermost menu opens, not the menus
+/// around it): a secondary press (a mouse's right button, a stylus's) nothing inside took (a menu's, a text's: the
+/// content's clicks take only a mouse's primary button) opens the menu at once, consumed; a finger's or a stylus's
+/// press — taken by the
+/// content's click or not — whose long press nothing inside took (a long click's, a menu's:
+/// `PointerInputChange::claim_long_press_for_menu`) opens it once held for the long press timeout, the rest of the gesture
+/// consumed (no click after it).
 async fn gesture(s: &AwaitPointerEventScope, opener: &Opener) {
-    // (every pointer of the event going down: Compose's `awaitEventFirstDown`; seen before the part's content, whose
-    // clicks take the press of a finger: its long press is the menu's all the same)
+    // (every pointer of the event going down: Compose's `awaitEventFirstDown`, a finger's consumed by a click too)
     let event = loop {
-        let event = s.await_pointer_event_with(PointerEventPass::Initial).await;
-        if event.changes.iter().all(|c| c.changed_to_down()) {
+        let event = s.await_pointer_event_with(PointerEventPass::Main).await;
+        if event.changes.iter().all(|c| c.changed_to_down_ignore_consumed()) {
             break event;
         }
     };
     let Some(down) = event.changes.first().cloned() else { return };
-    if event.buttons.is_secondary_pressed() {
+    if event.buttons.is_secondary_pressed() && event.changes.iter().all(|c| !c.is_consumed()) {
         event.changes.iter().for_each(|c| c.consume());
         opener.open(down.position, Rect::from_center(down.position, 0.0));
         return;
     }
-    if down.r#type == PointerType::Mouse {
+    if down.r#type == PointerType::Mouse || !down.claim_long_press_for_menu() {
         return;
     }
-    // (the press's own main pass gone by — the content's click took it —, held from there)
-    s.await_pointer_event_with(PointerEventPass::Main).await;
     let Some(held) = s.await_long_press_or_cancellation(down.id).await else { return };
     opener.open(held.position, Rect::from_center(held.position, 0.0));
     held.consume();

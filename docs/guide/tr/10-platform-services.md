@@ -846,6 +846,12 @@ Platformun kendi menüsü olmayan yerde — Linux, web — `fallback`, menünün
 işaretçi, tuşlarla ise parçanın sol alt köşesi) çağrılır ve uygulama kendi menüsünü gösterir: örneğin bir
 `DropdownMenu`. Seçilen öğenin tıklaması menü kapandıktan sonra UI iş parçacığında çalışır.
 
+Menüler iç içe olabilir: bir klasörün zemininin bir menüsü, içindeki her dosyanın da kendi menüsü olabilir; işaretçinin
+altındaki en içteki açılır — bir dosyanın üstünde dosyanınki, aralarında klasörünki; tuşlar odaktaki parçanın en
+yakınını açar. Bir parçanın içindeki tıklama menüsünü engellemez (tıklama yalnızca birincil düğmeyi alır, bir
+parmağın basışı da basılı tutulunca menüyü yine açar); içindeki uzun tıklama (`combinedClickable(onLongClick = …)`)
+Compose'daki gibi uzun basışı alır, menüye ikincil tıklama kalır.
+
 <!-- example: kr/platform/context_menu.kr -->
 ```kotlin
 package guide.platform
@@ -962,8 +968,13 @@ her `ContextMenuArea`'nın menüsünü platformun kendisininki olarak gösterir;
 Bir metnin dokunarak seçimi araç çubuğunu da aynı yolla gösterir: Android'de metnin bağlam menüsünün etkin her öğesi —
 uygulamanın `appendTextContextMenuComponents` (Compose 1.8'inki) ile eklediği kendi öğeleri de, gruplarına göre
 ayrılmış olarak — yüzen araç çubuğuna girer; kes, kopyala, yapıştır, tümünü seç ve otomatik doldur sistemin kendi
-yazılarıyla adlanır. Web'de sayfanın araç çubuğu bu beşini tutar; uygulamanın öğeleri orada sağ tıkın açılır
-menüsünde görünür.
+yazılarıyla adlanır. Bir öğenin `leadingIcon`'u araç çubuğu için onun yazı renginde çizilir ve taşma panelinde öğenin
+yazısının yanında görünür. Metnin kendi öğelerinden sonra başka uygulamaların metin eylemleri gelir — Çevir, bir
+sözlüğünki: Compose'un Android menülerindeki gibi Android'in `ACTION_PROCESS_TEXT` etkinlikleri —,
+`KompozFoundationFlags.isSmartSelectionEnabled` açıkken; seçilen biri seçimin üzerinde çalışır, bir metin alanında da
+geri verdiği metin seçimin yerini alır. Anahtarları `TextContextMenuKey.ProcessText`'tir, `filterTextContextMenuComponents`
+onları dışarıda bırakabilsin diye. Web'de sayfanın araç çubuğu beş standart öğeyi tutar; uygulamanın öğeleri orada sağ
+tıkın açılır menüsünde görünür.
 
 ## Sürükle-bırak
 

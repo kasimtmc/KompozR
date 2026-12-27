@@ -559,6 +559,12 @@ impl Running {
         }
     }
 
+    /// (stage 20) Text action `id` (another app's, on an editable text) gave back `text`: to the app core, which
+    /// puts it in place of the selection.
+    pub fn process_text_result(&mut self, id: u64, text: String) {
+        self.deliver(Event::ProcessTextResult { id, text });
+    }
+
     /// A key (its code, meta state and flags); whether KompozR took it (every key is Compose's, so all of them).
     pub fn key(&mut self, code: i32, down: bool, meta: i32, flags: i32, typed: &str, time: i64) -> bool {
         for event in key_events(code, down, meta, flags, typed, time) {

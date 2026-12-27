@@ -4045,6 +4045,7 @@ catalog	ProbedAudioTrack	kompoz_media_engine
 catalog	ProbedSubtitleTrack	kompoz_media_engine
 catalog	ProbedVideo	kompoz_media_engine
 catalog	ProcessResult	kompoz_ui
+catalog	ProcessTextAction	kompoz_ui
 catalog	ProduceStateScope	kompoz_coroutines
 catalog	ProducerScope	kompoz_coroutines
 catalog	ProductionQuantityLimits	kompoz_material_icons_extended
@@ -6839,6 +6840,8 @@ catalog	chromaShift	kompoz_graphics
 catalog	chromaticities	kompoz_graphics
 catalog	circle	kompoz_qr
 catalog	claim	kompoz_single_instance
+catalog	claimLongPress	kompoz_ui
+catalog	claimLongPressForMenu	kompoz_ui
 catalog	claimOn	kompoz_single_instance
 catalog	clampDouble	kompoz_graphics
 catalog	clampInt	kompoz_graphics
@@ -7150,6 +7153,7 @@ catalog	contentBounds	kompoz_foundation
 catalog	contentBrush	kompoz_foundation
 catalog	contentColor	kompoz_foundation
 catalog	contentColor	kompoz_material3
+catalog	contentColor	kompoz_ui
 catalog	contentColorFor	kompoz_material3
 catalog	contentDataType	kompoz_ui
 catalog	contentDeepEquals	kompoz_lifecycle
@@ -7194,6 +7198,7 @@ catalog	contentWindowInsets	kompoz_material3
 catalog	contentWithReuse	kompoz_runtime
 catalog	context	kompoz_coil
 catalog	context	kompoz_ui
+catalog	contextMenuContentColor	kompoz_ui
 catalog	contextMenuData	kompoz_foundation
 catalog	contextMenuOpenDetector	kompoz_foundation
 catalog	contextMenuOpenDetectorWith	kompoz_foundation
@@ -9475,6 +9480,7 @@ catalog	isLoading	kompoz_pdf
 catalog	isLoading	kompoz_textviewer
 catalog	isLoading	kompoz_webview
 catalog	isLocked	kompoz_coroutines
+catalog	isLongPressClaimed	kompoz_ui
 catalog	isLookahead	kompoz_ui
 catalog	isLookingAhead	kompoz_ui
 catalog	isLooping	kompoz_haptics
@@ -11376,6 +11382,9 @@ catalog	processI16	kompoz_media_engine
 catalog	processInteraction	kompoz_foundation
 catalog	processInvalidations	kompoz_ui
 catalog	processParams	kompoz_webview
+catalog	processText	kompoz_ui
+catalog	processTextActions	kompoz_ui
+catalog	processTextResult	kompoz_ui
 catalog	processed	kompoz_filekit
 catalog	processor	kompoz_media_engine
 catalog	produce	kompoz_coroutines

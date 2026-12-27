@@ -14,10 +14,16 @@
 //! ([`PlatformContextMenuStyle::FloatingToolbar`]: a text selection's, Android's) stays shown while it is shown
 //! again — over the new anchor, with the new items —, so that what follows a selection can show it as the selection
 //! moves.
+//!
+//! It also offers what a selected text's menu adds from the platform: other apps' text actions
+//! ([`process_text_actions`](PlatformContextMenu::process_text_actions), Android's `ACTION_PROCESS_TEXT`: Translate
+//! and the like), run on the selection with [`process_text`](PlatformContextMenu::process_text) — an editable
+//! text's result coming back to the host ([`KompozHost::process_text_result`](crate::KompozHost::process_text_result))
+//! —, and the color its menus' texts are drawn in, for the icons the app draws for them.
 
 use crate::platform::{PlatformCallbacks, PlatformHandle};
 use crate::window::menu::{MenuItem, item_at};
-use kompoz_graphics::Rect;
+use kompoz_graphics::{Color, Rect};
 use kompoz_runtime::KompozitionLocal;
 use std::cell::{Cell, RefCell};
 use std::fmt;
@@ -46,6 +52,16 @@ pub struct PlatformContextMenuRequest<'a> {
     pub style: PlatformContextMenuStyle,
 }
 
+/// (stage 20, KompozR's own; Compose has none) Another app's action on a selected text, as the platform offers it
+/// ([`PlatformContextMenu::process_text_actions`]: Android's `ACTION_PROCESS_TEXT` activities — Translate, a
+/// dictionary's, …): its label in the system's language, and what the platform knows it by (Android's component
+/// name).
+#[derive(Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ProcessTextAction {
+    pub label: String,
+    pub component: String,
+}
+
 /// The menu shown: its number, items, style and what its closing tells.
 struct Open {
     id: u64,
@@ -60,12 +76,21 @@ pub struct PlatformContextMenu {
     platform: PlatformHandle,
     open: RefCell<Option<Open>>,
     next_id: Cell<u64>,
+    /// The text action run last whose result is awaited: its number and what takes the text it gives back.
+    processing: RefCell<Option<(u64, ProcessTextResult)>>,
 }
+
+type ProcessTextResult = Box<dyn FnOnce(String)>;
 
 impl PlatformContextMenu {
     /// The context menu of the platform `platform` is (the host's; a default handle's: none, `show` says no).
     pub fn new(platform: PlatformHandle) -> PlatformContextMenu {
-        PlatformContextMenu { platform, open: RefCell::new(None), next_id: Cell::new(1) }
+        PlatformContextMenu {
+            platform,
+            open: RefCell::new(None),
+            next_id: Cell::new(1),
+            processing: RefCell::new(None),
+        }
     }
 
     /// Shows `items` as the platform's own context menu at `anchor` (px in the window: a point's zero-size
@@ -157,6 +182,54 @@ impl PlatformContextMenu {
         }
         (open.on_dismiss)();
     }
+
+    /// The color the platform's menus of `style` draw their texts in, if it says (an icon the app draws for an item
+    /// is drawn in it).
+    ///
+    /// Kotlin: `contentColor(style)`
+    pub fn content_color(&self, style: PlatformContextMenuStyle) -> Option<Color> {
+        self.platform.get().context_menu_content_color(style)
+    }
+
+    /// Other apps' actions on a selected text the platform offers, in its order (Android's `ACTION_PROCESS_TEXT`
+    /// activities, as its text views list them: Translate, a dictionary's, …): none where it has none (every
+    /// platform but Android).
+    ///
+    /// Kotlin: `processTextActions()`
+    pub fn process_text_actions(&self) -> Vec<ProcessTextAction> {
+        self.platform.get().process_text_actions()
+    }
+
+    /// Runs `action` on `text` (what is selected): whether it started. For an `editable` text the action may give
+    /// back a text, which `on_result` is given (to put in place of the selection, as Android's text views do); a
+    /// read-only text's gives nothing back. An action run again before the last one gave its text back takes its
+    /// place (the last one's text is left out).
+    ///
+    /// Kotlin: `processText(action, text, editable, onResult)`
+    pub fn process_text(
+        &self,
+        action: &ProcessTextAction,
+        text: &str,
+        editable: bool,
+        on_result: impl FnOnce(String) + 'static,
+    ) -> bool {
+        let id = self.next_id.get();
+        self.next_id.set(id + 1);
+        self.processing.borrow_mut().take();
+        let started = self.platform.get().process_text(id, action, text, editable);
+        if started && editable {
+            *self.processing.borrow_mut() = Some((id, Box::new(on_result)));
+        }
+        started
+    }
+
+    /// The text action `id` gave back `text`: given to its `on_result` (left out where another action ran since).
+    pub fn process_text_result(&self, id: u64, text: String) {
+        let awaited = self.processing.borrow_mut().take_if(|(awaited, _)| *awaited == id);
+        if let Some((_, on_result)) = awaited {
+            on_result(text);
+        }
+    }
 }
 
 impl PartialEq for PlatformContextMenu {
@@ -193,6 +266,9 @@ mod tests {
         toolbars: bool,
         shown: RefCell<Vec<(u64, Rect, PlatformContextMenuStyle, Vec<String>)>>,
         dismissed: RefCell<Vec<u64>>,
+        actions: Vec<ProcessTextAction>,
+        /// The text actions run: number, component, text, editable.
+        processed: RefCell<Vec<(u64, String, String, bool)>>,
     }
 
     impl FakePlatform {
@@ -215,6 +291,16 @@ mod tests {
         }
         fn dismiss_context_menu(&self, id: u64) {
             self.dismissed.borrow_mut().push(id);
+        }
+        fn context_menu_content_color(&self, style: PlatformContextMenuStyle) -> Option<Color> {
+            (style == PlatformContextMenuStyle::FloatingToolbar && self.toolbars).then_some(Color::White)
+        }
+        fn process_text_actions(&self) -> Vec<ProcessTextAction> {
+            self.actions.clone()
+        }
+        fn process_text(&self, id: u64, action: &ProcessTextAction, text: &str, editable: bool) -> bool {
+            self.processed.borrow_mut().push((id, action.component.clone(), text.to_string(), editable));
+            self.actions.contains(action)
         }
     }
 
@@ -344,5 +430,45 @@ mod tests {
         assert_eq!(items[1].kind, MenuItemKind::Separator);
         assert!(matches!(items[2].kind, MenuItemKind::Checkbox { checked: true }));
         assert_eq!(items[2].placement, MenuItemPlacement::Overflow);
+    }
+
+    /// The platform's text actions listed as it gives them; one run on an editable text gets its result once (a
+    /// result of an action run before the last, or of a read-only text's, is left out); none without a platform.
+    #[test]
+    fn text_actions_run_and_an_editable_texts_result_comes_back_once() {
+        let translate = ProcessTextAction { label: "Translate".into(), component: "app/.Translate".into() };
+        let define = ProcessTextAction { label: "Define".into(), component: "dict/.Define".into() };
+        let platform = Rc::new(FakePlatform {
+            toolbars: true,
+            actions: vec![translate.clone(), define.clone()],
+            ..Default::default()
+        });
+        let menu = PlatformContextMenu::new(PlatformHandle::new(platform.clone()));
+        assert_eq!(menu.process_text_actions(), [translate.clone(), define.clone()]);
+        assert_eq!(menu.content_color(PlatformContextMenuStyle::FloatingToolbar), Some(Color::White));
+        assert_eq!(menu.content_color(PlatformContextMenuStyle::Menu), None);
+        let heard = log();
+        let result = |what: &str| {
+            let (heard, what) = (heard.clone(), what.to_string());
+            move |text: String| heard.borrow_mut().push(format!("{what}: {text}"))
+        };
+        assert!(menu.process_text(&translate, "hello", true, result("first")));
+        let first = platform.processed.borrow()[0].0;
+        assert!(menu.process_text(&define, "hello", true, result("second")));
+        let second = platform.processed.borrow()[1].0;
+        menu.process_text_result(first, "hallo".into()); // (another ran since)
+        assert!(heard.borrow().is_empty());
+        menu.process_text_result(second, "a greeting".into());
+        menu.process_text_result(second, "again".into());
+        assert_eq!(*heard.borrow(), ["second: a greeting"]);
+        assert!(menu.process_text(&translate, "read only", false, result("read-only")));
+        let read_only = platform.processed.borrow()[2].clone();
+        assert_eq!((read_only.1.as_str(), read_only.2.as_str(), read_only.3), ("app/.Translate", "read only", false));
+        menu.process_text_result(read_only.0, "ignored".into());
+        assert_eq!(heard.borrow().len(), 1);
+        let gone = ProcessTextAction { label: "Gone".into(), component: "gone/.Gone".into() };
+        assert!(!menu.process_text(&gone, "x", true, result("gone")));
+        let none = PlatformContextMenu::new(PlatformHandle::default());
+        assert!(none.process_text_actions().is_empty() && !none.process_text(&translate, "x", true, |_| {}));
     }
 }
