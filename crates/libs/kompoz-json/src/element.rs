@@ -223,6 +223,56 @@ impl Members {
         self.entries.push((key, value));
         None
     }
+
+    /// The value under `key`.
+    pub(crate) fn get(&self, key: &str) -> Option<&JsonElement> {
+        self.index.get(key).map(|&i| &self.entries[i].1)
+    }
+
+    /// The value under `key`, to change in place.
+    pub(crate) fn get_mut(&mut self, key: &str) -> Option<&mut JsonElement> {
+        self.index.get(key).map(|&i| &mut self.entries[i].1)
+    }
+
+    /// The value under `key` to change, put last as null first where the key isn't there.
+    pub(crate) fn get_or_put_null(&mut self, key: &str) -> &mut JsonElement {
+        let i = match self.index.get(key) {
+            Some(&i) => i,
+            None => {
+                self.put(key, JsonNull);
+                self.entries.len() - 1
+            }
+        };
+        &mut self.entries[i].1
+    }
+
+    /// Takes `key` out (its value given back), the others keeping their order.
+    pub(crate) fn remove(&mut self, key: &str) -> Option<JsonElement> {
+        let i = self.index.remove(key)?;
+        let (_, value) = self.entries.remove(i);
+        for (k, _) in &self.entries[i..] {
+            if let Some(at) = self.index.get_mut(k) {
+                *at -= 1;
+            }
+        }
+        Some(value)
+    }
+
+    /// Takes every member out.
+    pub(crate) fn clear(&mut self) {
+        self.entries.clear();
+        self.index.clear();
+    }
+
+    /// The members, in order.
+    pub(crate) fn iter(&self) -> impl ExactSizeIterator<Item = (&str, &JsonElement)> {
+        self.entries.iter().map(|(k, v)| (&**k, v))
+    }
+
+    /// How many members there are.
+    pub(crate) fn len(&self) -> usize {
+        self.entries.len()
+    }
 }
 
 impl JsonObject {
@@ -240,6 +290,16 @@ impl JsonObject {
 
     pub(crate) fn from_members(members: Members) -> JsonObject {
         JsonObject(Arc::new(members))
+    }
+
+    /// Its members, shared.
+    pub(crate) fn members(&self) -> &Members {
+        &self.0
+    }
+
+    /// Its members, taken without a copy where nothing else shares them.
+    pub(crate) fn into_members(self) -> Members {
+        Arc::unwrap_or_clone(self.0)
     }
 
     /// The member `key`, or null (Kotlin's `object[key]`, `get(key)`).
@@ -360,6 +420,11 @@ impl JsonArray {
 
     pub(crate) fn from_vec(items: Vec<JsonElement>) -> JsonArray {
         JsonArray(Arc::new(items))
+    }
+
+    /// Its elements, taken without a copy where nothing else shares them.
+    pub(crate) fn into_vec(self) -> Vec<JsonElement> {
+        Arc::unwrap_or_clone(self.0)
     }
 
     /// Its elements.
@@ -572,152 +637,3 @@ macro_rules! kt_text {
     )*};
 }
 kt_text!(JsonElement, JsonPrimitive, JsonObject, JsonArray);
-
-// ---- Conversions: what `JsonPrimitive(x)`, `put(key, x)` and `add(x)` take ----
-
-impl From<&str> for JsonPrimitive {
-    fn from(s: &str) -> JsonPrimitive {
-        JsonPrimitive::string(s)
-    }
-}
-
-impl From<String> for JsonPrimitive {
-    fn from(s: String) -> JsonPrimitive {
-        JsonPrimitive::string(s)
-    }
-}
-
-impl From<&String> for JsonPrimitive {
-    fn from(s: &String) -> JsonPrimitive {
-        JsonPrimitive::string(s.as_str())
-    }
-}
-
-impl From<Arc<str>> for JsonPrimitive {
-    fn from(s: Arc<str>) -> JsonPrimitive {
-        JsonPrimitive::string(s)
-    }
-}
-
-impl From<char> for JsonPrimitive {
-    fn from(c: char) -> JsonPrimitive {
-        JsonPrimitive::string(c.to_string())
-    }
-}
-
-impl From<bool> for JsonPrimitive {
-    fn from(b: bool) -> JsonPrimitive {
-        JsonPrimitive::literal(if b { "true" } else { "false" })
-    }
-}
-
-macro_rules! integers {
-    ($($t:ty),*) => {$(
-        impl From<$t> for JsonPrimitive {
-            fn from(n: $t) -> JsonPrimitive {
-                JsonPrimitive::literal(n.to_string())
-            }
-        }
-        impl From<$t> for JsonElement {
-            fn from(n: $t) -> JsonElement {
-                JsonElement::Primitive(n.into())
-            }
-        }
-        impl From<Option<$t>> for JsonPrimitive {
-            fn from(n: Option<$t>) -> JsonPrimitive {
-                n.map_or(JsonPrimitive::NULL, Into::into)
-            }
-        }
-        impl From<Option<$t>> for JsonElement {
-            fn from(n: Option<$t>) -> JsonElement {
-                JsonElement::Primitive(n.into())
-            }
-        }
-    )*};
-}
-integers!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize);
-
-impl From<f64> for JsonPrimitive {
-    /// As Kotlin writes a `Double` (`1.0`, `1.0E10`, `NaN`: a value JSON can't hold is refused where it is encoded).
-    fn from(d: f64) -> JsonPrimitive {
-        JsonPrimitive::literal(kompoz_runtime::kt::KtToString::kt_to_string(&d))
-    }
-}
-
-impl From<f32> for JsonPrimitive {
-    /// As Kotlin writes a `Float` (`0.1`, not `0.10000000149011612`).
-    fn from(f: f32) -> JsonPrimitive {
-        JsonPrimitive::literal(kompoz_runtime::kt::KtToString::kt_to_string(&f))
-    }
-}
-
-macro_rules! via_primitive {
-    ($($t:ty),*) => {$(
-        impl From<$t> for JsonElement {
-            fn from(v: $t) -> JsonElement {
-                JsonElement::Primitive(v.into())
-            }
-        }
-        impl From<Option<$t>> for JsonPrimitive {
-            fn from(v: Option<$t>) -> JsonPrimitive {
-                v.map_or(JsonPrimitive::NULL, Into::into)
-            }
-        }
-        impl From<Option<$t>> for JsonElement {
-            fn from(v: Option<$t>) -> JsonElement {
-                JsonElement::Primitive(v.into())
-            }
-        }
-    )*};
-}
-via_primitive!(&str, String, &String, Arc<str>, char, bool, f64, f32);
-
-impl From<JsonPrimitive> for JsonElement {
-    fn from(p: JsonPrimitive) -> JsonElement {
-        JsonElement::Primitive(p)
-    }
-}
-
-impl From<JsonObject> for JsonElement {
-    fn from(o: JsonObject) -> JsonElement {
-        JsonElement::Object(o)
-    }
-}
-
-impl From<JsonArray> for JsonElement {
-    fn from(a: JsonArray) -> JsonElement {
-        JsonElement::Array(a)
-    }
-}
-
-impl From<&JsonElement> for JsonElement {
-    fn from(e: &JsonElement) -> JsonElement {
-        e.clone()
-    }
-}
-
-impl From<Option<JsonElement>> for JsonElement {
-    /// A null one is [`JsonNull`].
-    fn from(e: Option<JsonElement>) -> JsonElement {
-        e.unwrap_or(JsonNull)
-    }
-}
-
-impl From<Option<JsonObject>> for JsonElement {
-    fn from(o: Option<JsonObject>) -> JsonElement {
-        o.map_or(JsonNull, JsonElement::Object)
-    }
-}
-
-impl From<Option<JsonArray>> for JsonElement {
-    fn from(a: Option<JsonArray>) -> JsonElement {
-        a.map_or(JsonNull, JsonElement::Array)
-    }
-}
-
-impl From<()> for JsonElement {
-    /// Kotlin's `Nothing?` (`put("k", null)`'s overload): null.
-    fn from(_: ()) -> JsonElement {
-        JsonNull
-    }
-}
