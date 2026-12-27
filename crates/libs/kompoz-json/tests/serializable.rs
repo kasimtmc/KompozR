@@ -30,6 +30,17 @@ fn a_class_is_its_properties_in_order_and_a_default_is_left_out_unless_asked_for
 }
 
 #[test]
+fn an_element_written_with_json_of_reads_as_a_type_and_a_type_reads_as_an_element() {
+    let name = "kompoz";
+    let element = kompoz_json::json_of!({ "name": name, "lang": "Rust" });
+    let rust = Project { name: name.into(), language: "Rust".into() };
+    assert_eq!(Json.decode_from_json_element::<Project>(&element), rust);
+    let back = Json.encode_to_json_element(&rust);
+    assert_eq!(back, element);
+    assert_eq!(back["lang"].as_str(), Some("Rust"));
+}
+
+#[test]
 fn a_missing_property_is_an_error_at_its_object() {
     let e = Json.try_decode_from_string::<Project>(r#"{"lang":"Rust"}"#).expect_err("no name");
     assert_eq!(e.reason, "Field 'name' is required for type with serial name 'Project', but it was missing");
