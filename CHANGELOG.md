@@ -28,8 +28,9 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   enums, unit enums renamed, `#[serde(other)]`, defaulted fields, `skip_serializing_if` of a default, `Option`, `Vec`,
   maps, nested structs) the compact and the two-space pretty text are byte for byte serde_json's, and serde_json's
   text reads back; floats are laid out as serde_json lays them out (`1.0`, `0.00001`, `1e+16`, a tie to the even
-  digit), checked against serde_json over two million values. docs/reference has the typed JSON's page (English and
-  Turkish) with serde's attributes beside these and where the texts differ (`NaN`, a `HashMap`'s order).
+  digit), checked against serde_json on random values (20 000 of each kind in the suite). docs/reference has the
+  typed JSON's page (English and Turkish) with serde's attributes beside these and where the texts differ (`NaN`, a
+  `HashMap`'s order).
 - Breaking: `Json::encode_to_string`, `try_encode_to_string`, `decode_from_string` and `try_decode_from_string` take
   a `Serializable` value (an element is one) as kotlinx's reified forms do; the forms with an element serializer are
   `encode_to_string_with(JsonElement::serializer(), &e)`, `decode_from_string_with` and their `try_…_with`, as
