@@ -152,12 +152,28 @@ pub fn set_time_zone_database(database: Option<TimeZoneDatabase>) {
 
 // ---- The clock: 12 or 24 hours ------------------------------------------------------------------------------------
 
-/// What the platform said of the user's clock: 0 not said, 1 12-hour, 2 24-hour.
+/// What the platform said of the user's clock: 0 not said, 1 12-hour, 2 24-hour (and, in the crate's tests, 3: the
+/// system has no such choice, its own word not asked).
 static HOUR_FORMAT: AtomicU8 = AtomicU8::new(0);
 
 /// Held by the crate's tests that set the clock and by those that write times by it.
 #[cfg(test)]
 pub(crate) static HOUR_FORMAT_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// For a test of the locales' own clocks (holding [`HOUR_FORMAT_TESTS`]): until the guard is dropped, the system has
+/// no 12/24-hour choice — Windows' own word (its user's time format) isn't asked —, as on a system without one.
+#[cfg(test)]
+pub(crate) fn locales_own_clocks() -> impl Drop {
+    struct Restore;
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            set_system_24_hour_format(None);
+        }
+    }
+    HOUR_FORMAT.store(3, Ordering::Relaxed);
+    system_formats_changed();
+    Restore
+}
 
 /// Whether the user chose a 24-hour clock (`Some(true)`) or a 12-hour one (`Some(false)`) for the whole system;
 /// none: the system has no such choice, or it follows the language (the locale's own clock then). The platform's
@@ -169,6 +185,8 @@ pub fn system_24_hour_format() -> Option<bool> {
     match HOUR_FORMAT.load(Ordering::Relaxed) {
         1 => Some(false),
         2 => Some(true),
+        #[cfg(test)]
+        3 => None,
         _ => own::hour_24(),
     }
 }

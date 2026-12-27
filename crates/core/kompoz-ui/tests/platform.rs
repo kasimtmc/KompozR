@@ -520,15 +520,25 @@ fn date_formats_follow_the_apps_language_and_the_users_clock() {
     let rule = KompozTestRule::new(kompozable_lambda!(move || {
         push(&l, remember_date_format(Some(DateFormat::SHORT), Some(DateFormat::SHORT)).to_pattern())
     }));
+    // (where the platform says nothing, the system's own word, if it has one: Windows' user's time format; else
+    // Turkish's own clock)
+    let (h24, h12) = ("d.MM.y HH:mm", "d.MM.y h:mm\u{202f}a");
+    let system = || match kompoz_runtime::environment::system_24_hour_format() {
+        Some(false) => h12,
+        _ => h24,
+    };
     rule.host().set_strings(Strings::for_language("tr"));
     rule.wait_for_idle();
+    let first = system();
     kompoz_runtime::environment::set_system_24_hour_format(Some(false));
+    rule.wait_for_idle();
+    kompoz_runtime::environment::set_system_24_hour_format(Some(true));
     rule.wait_for_idle();
     kompoz_runtime::environment::set_system_24_hour_format(None);
     rule.wait_for_idle();
     let patterns = taken(&log);
-    assert_eq!(patterns.len(), 4, "{patterns:?}");
-    assert_eq!(&patterns[1..], ["d.MM.y HH:mm", "d.MM.y h:mm\u{202f}a", "d.MM.y HH:mm"]);
+    assert_eq!(patterns.len(), 5, "{patterns:?}");
+    assert_eq!(&patterns[1..], [first, h12, h24, system()]);
 }
 
 fn accessibility_inspection_and_the_screen() {

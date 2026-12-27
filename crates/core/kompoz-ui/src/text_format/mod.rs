@@ -21,6 +21,8 @@
 //! let span = |time| DateUtils::relative_time_span_string_for(&tr, &utc, time, now, DateUtils::MINUTE_IN_MILLIS, 0);
 //! assert_eq!(span(now - 5 * DateUtils::MINUTE_IN_MILLIS), "5 dakika önce");
 //! assert_eq!(span(now - DateUtils::DAY_IN_MILLIS), "Dün");
+//! // (a user who chose a 24-hour clock: Turkish's own, which a 12-hour one would change)
+//! kompoz_runtime::environment::set_system_24_hour_format(Some(true));
 //! let format = DateFormat::date_time_instance_for(DateFormat::SHORT, DateFormat::SHORT, tr);
 //! format.set_time_zone(utc);
 //! assert_eq!(format.format(now), "26.12.2026 05:21");
