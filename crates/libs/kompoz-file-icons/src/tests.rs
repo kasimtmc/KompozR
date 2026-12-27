@@ -50,6 +50,8 @@ fn kinds_of_names_extensions_and_files() {
     assert_eq!(FileType::of_file_name("Holiday.JPG"), Image);
     assert_eq!(FileType::of_file_name("Makefile"), Code);
     assert_eq!(FileType::of_file_name("/home/me/backup.tar.gz"), Archive);
+    assert_eq!(FileType::of_file_name("Sinfonia #20.flac"), Audio, "a plain name keeps its #");
+    assert_eq!(FileType::of_file_name("what?.pdf"), Pdf, "and its ?");
     assert_eq!(FileType::of_file_name("notes.txt"), Text);
     assert_eq!(FileType::of_file_name("main.rs"), Code);
     assert_eq!(FileType::of_file_name("Raf.apk"), Apk);

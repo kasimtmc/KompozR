@@ -168,9 +168,10 @@ const NAMES: &[(&str, &str)] = &[
 
 /// The type of a file by its name (Java's `URLConnection.guessContentTypeFromName`): its whole name where it is one
 /// of those known so (`Makefile`, `Dockerfile`, `.bashrc`), else its extension's; none where neither says. A path
-/// or a URL is taken by its last segment.
+/// or a URL is taken by its last segment; a URL's query and fragment (`?dl=1`, `#t=30`) are not part of it, while a
+/// plain name or path keeps every character (`Sinfonia #20.flac`, `what?.pdf`: both valid file names).
 pub fn guess_content_type_from_name(name: &str) -> Option<&'static str> {
-    let name = name.split(['?', '#']).next().unwrap_or("");
+    let name = if has_scheme(name) { name.split(['?', '#']).next().unwrap_or("") } else { name };
     let file = name.rsplit(['/', '\\']).next().unwrap_or("");
     let lower = file.to_ascii_lowercase();
     if let Some((_, t)) = NAMES.iter().find(|(n, _)| *n == lower) {
@@ -192,6 +193,15 @@ pub fn guess_content_type_from_name(name: &str) -> Option<&'static str> {
         }
     }
     MimeTypeMap::get_singleton().get_mime_type_from_extension(&lower[dot + 1..])
+}
+
+/// Whether `s` is a URL with an authority (`https://`, `content://`, `file:///`): a scheme (a letter, then letters,
+/// digits, `+`, `-` or `.`, RFC 3986) and `://` — not a plain name or path, a Windows one's drive (`C:\`) included.
+fn has_scheme(s: &str) -> bool {
+    let Some(end) = s.find("://") else { return false };
+    let scheme = &s.as_bytes()[..end];
+    scheme.first().is_some_and(u8::is_ascii_alphabetic)
+        && scheme.iter().all(|&b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
 }
 
 /// The type of the file at `path`: [`MIME_TYPE_DIR`] for a folder, its name's ([`guess_content_type_from_name`]),

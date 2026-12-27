@@ -71,6 +71,16 @@ fn types_by_name() {
     assert_eq!(guess_content_type_from_name("Photo.JPEG"), Some("image/jpeg"));
     assert_eq!(guess_content_type_from_name("https://x.org/song.mp3?dl=1"), Some("audio/mpeg"));
     assert_eq!(guess_content_type_from_name("noextension"), None);
+    // (a plain name or path keeps its '#' and '?': valid in file names; only a URL has a query and a fragment)
+    assert_eq!(guess_content_type_from_name("Sinfonia #20.flac"), Some("audio/flac"));
+    assert_eq!(guess_content_type_from_name("Track #3.mp3"), Some("audio/mpeg"));
+    assert_eq!(guess_content_type_from_name("what?.pdf"), Some("application/pdf"));
+    assert_eq!(guess_content_type_from_name("/music/a#b/Sinfonia #20.flac"), Some("audio/flac"));
+    assert_eq!(guess_content_type_from_name("C:\\Music\\Track #3.mp3"), Some("audio/mpeg"));
+    assert_eq!(guess_content_type_from_name("Old #2.tar.gz"), Some("application/x-compressed-tar"));
+    assert_eq!(guess_content_type_from_name("file:///music/song.ogg#t=30"), Some("audio/ogg"));
+    assert_eq!(guess_content_type_from_name("content://media/a.pdf?x=1"), Some("application/pdf"));
+    assert_eq!(guess_content_type_from_name("1x://not-a-scheme.txt"), Some("text/plain"));
 }
 
 fn zip_of(entries: &[(&str, &[u8])]) -> Vec<u8> {

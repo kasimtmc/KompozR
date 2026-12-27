@@ -5,6 +5,14 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A file name's '#' and '?' kept: only a URL has a query and a fragment (stage 20)
+
+- `kompoz_mime::guess_content_type_from_name` (and `FileType::of_file_name` / `FileType::of`, which use it) drops a
+  query and a fragment only from a URL with a scheme (`https://`, `content://`, `file:///`). A plain name or path
+  keeps every character: `Sinfonia #20.flac`, `Track #3.mp3` and `what?.pdf` are valid file names on every platform,
+  and they were cut to `Sinfonia `, `Track ` and `what`, which made them Unknown. The whole-name table (`Makefile`)
+  and the double extensions (`.tar.gz`) are unchanged.
+
 ### The second combined CI run's Media Foundation and macOS context menu failures (stage 20)
 
 - Media Foundation: an audio stream asked for (another language) is never selected while the source is being opened
