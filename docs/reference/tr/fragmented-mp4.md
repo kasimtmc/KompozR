@@ -14,8 +14,19 @@ ISO 14496-12'nin film parçaları, CMAF'ın ve HLS'in fMP4'ünün taşıdığı 
   bir anahtar karede başlar. Bir parça en az fabrikanın süresi kadar sürer (resimlere yuvarlanan zamanlar için
   yirmide bir eksiği de sayılır), kodlayıcı anahtar kareyi daha geç koyduysa daha uzun; dışa aktarma kodlayıcıdan her
   parça süresinde bir anahtar kare ister. Son parça daha kısadır.
-- `sidx` yok, `mfra` yok: çıktıda parçalarının dizini yoktur. Bir oynatıcı onu başından okur; hepsine sahip olunca
-  (bir dosya) onda atlar, yoksa hiç atlamaz (ExoPlayer onun bir akışını atlanamaz olarak oynatır). Bir izleyicinin bir
+- B-kareleriyle yeniden sıralanan resimler (KompozR'ın kendi birleştiricisi, Android'inki ve Linux'unki): Media3'ün
+  birleştiricisinin çözdüğü gibi gösterim zamanlarında sırayla çözülür ve her biri çözüldükten sonra gösterilir —
+  bileşim kaymaları ilk parçanın en derin yeniden sıralaması kadar artar, video izinin düzenleme listesi (`elst`)
+  oradan başlar, böylece ilk resim 0'da gösterilir. Media3'ünki bunun yerine eksi kaymalar yazar; ikisi de ISO
+  14496-12'nindir, ama bir çözücü bir resmi çözme zamanından önce alamaz, bu yüzden her okuyucu eksi kaymaları kendi
+  yoluyla kaydırır (GStreamer'ın `qtdemux`'u her koşunun en eksi kaymasıyla), bir düzenleme listesi ise her okuyucuya
+  aynısını söyler.
+- Akışta parçalarının dizini yoktur (`sidx` yok, `mfra` yok). KompozR'ın kendi birleştiricisinin yazdığı dosya
+  (Android, Linux) bir dizinle biter, bir `mfra` ile (her izin `tfra`'sı: her parçanın konumu ve ilk örneğinin zamanı,
+  ardından `mfro`'su), FFmpeg'in ve GStreamer'ın birleştiricilerinin parçalı bir dosyayı bitirdiği gibi: dosyanın bir
+  okuyucusunun atlarken baktığı şey (GStreamer'ın `qtdemux`'u yoksa parçaları tek tek arar, aradığı sırada gelen
+  boşaltan bir atlama da bir sonraki parçanın örneklerini yanlış yerden okutur). Bir oynatıcı bir akışı başından okur;
+  hepsine sahip olunca onda atlar, yoksa hiç atlamaz (ExoPlayer onun bir akışını atlanamaz olarak oynatır). Bir izleyicinin bir
   akışta atlamasına izin vermek için uygulama istenen konumdan başka bir dışa aktarma başlatır: bir kırpmanın
   başlangıcı (`ClippingConfiguration::set_start_position_ms`) her platformda ondan önceki anahtar karede başlar,
   böylece yeni dışa aktarmanın ilk parçası medyanın başından başlamış kadar çabuk gelir.
@@ -23,7 +34,8 @@ ISO 14496-12'nin film parçaları, CMAF'ın ve HLS'in fMP4'ünün taşıdığı 
 ## Parçalar
 
 `start` dosyaya yazar; `start_to_stream(composition, stream)` uygulamanın bir `impl Write + Send`'ine yazar;
-`start_to_file_and_stream` ikisine birden, aynı baytları. Akış **parçaları** alır: başlatma kesimi (`moov`'un sonuna
+`start_to_file_and_stream` ikisine birden, aynı baytları (KompozR'ın birleştiricisinin yazdığı yerde dosyada
+ardından dizini gelir). Akış **parçaları** alır: başlatma kesimi (`moov`'un sonuna
 dek), ardından her parça (`moof` ve `mdat`); her biri bütün olur olmaz dışa aktarmanın iş parçacığında tek bir
 `write_all` ve ardından bir `flush` ile. Bir parça hiç bölünmez: bir sunucu her birini parçalı bir HTTP yanıtının tek
 bir öbeği, bir WebSocket iletisi ya da bir kanalın iletisi olarak gönderebilir, bir alıcı da her birini bir oynatıcıya

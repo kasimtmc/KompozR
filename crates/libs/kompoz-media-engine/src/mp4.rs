@@ -461,6 +461,52 @@ pub fn fragment(sequence: u32, runs: &[TrackRun]) -> Vec<u8> {
     w.out
 }
 
+/// (stage 20) A sync sample a fragmented file's index points at: its presentation time (the track's timescale), the
+/// offset of the `moof` holding it in the file, and its place there (its `traf`, `trun` and sample, from 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct RandomAccess {
+    pub time: u64,
+    pub moof_offset: u64,
+    pub traf: u32,
+    pub trun: u32,
+    pub sample: u32,
+}
+
+/// (stage 20) A fragmented file's index (ISO 14496-12's 8.8.9–8.8.11): an `mfra` of one `tfra` per track (version
+/// 1: 64-bit times and offsets; the numbers in as few bytes as their largest takes), then its `mfro` (the `mfra`'s
+/// size, for a reader seeking from the file's end).
+pub fn mfra(tracks: &[(u32, Vec<RandomAccess>)]) -> Vec<u8> {
+    let mut w = BoxWriter::new();
+    let mfra = w.begin(b"mfra");
+    for (track_id, entries) in tracks {
+        let bytes = |n: fn(&RandomAccess) -> u32| {
+            let largest = entries.iter().map(n).max().unwrap_or(0);
+            (1..4u32).find(|b| u64::from(largest) < 1u64 << (8 * b)).unwrap_or(4)
+        };
+        let sizes = [bytes(|e| e.traf), bytes(|e| e.trun), bytes(|e| e.sample)];
+        let tfra = w.begin_full(b"tfra", 1, 0);
+        w.u32(*track_id);
+        w.u32(((sizes[0] - 1) << 4) | ((sizes[1] - 1) << 2) | (sizes[2] - 1));
+        w.u32(entries.len() as u32);
+        for e in entries {
+            w.u64(e.time);
+            w.u64(e.moof_offset);
+            for (value, size) in [e.traf, e.trun, e.sample].into_iter().zip(sizes) {
+                w.bytes(&value.to_be_bytes()[4 - size as usize..]);
+            }
+        }
+        w.end(tfra);
+    }
+    let size_at = w.out.len();
+    let mfro = w.begin_full(b"mfro", 0, 0);
+    w.u32(0);
+    w.end(mfro);
+    w.end(mfra);
+    let size = w.out.len() as u32;
+    w.out[size_at + 12..size_at + 16].copy_from_slice(&size.to_be_bytes());
+    w.out
+}
+
 /// An `emsg` box, version 1 (its time absolute in `timescale`): an event carried in a segment.
 pub fn emsg(e: &Emsg) -> Vec<u8> {
     let mut w = BoxWriter::new();

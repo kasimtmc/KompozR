@@ -936,8 +936,9 @@ Android elle yalnızca bir telefonda (Xiaomi 14 Ultra) ve sürekli tümleştirme
 - Öğeleri video ve ses dosyalarıdır; resim öğeleri (Media3'ün `setImageDurationMs`'i) desteklenmez,
   `set_transmux_audio` / `set_transmux_video` yok sayılır: her şey yeniden çözülür ve kodlanır.
   `set_flatten_for_slow_motion` saklanır ama bir şey yapmaz.
-- (aşama 20) Parçalı MP4 (`InAppFragmentedMp4Muxer`; `start_to_stream`) parçalarının dizinini taşımaz (`sidx` yok,
-  `mfra` yok): bir oynatıcı onda ancak hepsine sahip olunca atlar (ExoPlayer onun bir akışını atlanamaz olarak
+- (aşama 20) Akış olarak gönderilen parçalı MP4 (`InAppFragmentedMp4Muxer`; `start_to_stream`) parçalarının dizinini
+  taşımaz (`sidx` yok, `mfra` yok; Android'in ve Linux'un yazdığı dosya bir `mfra` ile biter): bir oynatıcı onda ancak
+  hepsine sahip olunca atlar (ExoPlayer onun bir akışını atlanamaz olarak
   oynatır); bir akışta atlamak için uygulama o konumdan başka bir dışa aktarma başlatır (bir kırpmanın başlangıcı
   ondan önceki anahtar karede başlar). Media3'ün öteki `Muxer.Factory`'leri (`DefaultMuxer`, bir uygulamanın kendi
   `Muxer`'ı) alınmaz: KompozR'ın birleştiricileri platformunkilerdir. Linux'un parçalı çıktısı ses kodlayıcısının

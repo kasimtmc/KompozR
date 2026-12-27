@@ -819,6 +819,8 @@ param	track	track	&StreamTrack	none		0
 param	segment	segment	&Segment	none		0
 param	bytes	bytes	Vec<u8>	none		0
 param	key	key	Option<&[u8]>	none		0
+item	finishWithIndex	finish_with_index	Method	fragmented_mp4	FragmentOutput		Ref	Result<u64, String>	REACHABLE
+param	index	index	&[u8]	none		0
 field	first	first	sound::ts	Stream	Option<i64>
 field	firstCluster	first_cluster	sound::matroska	Map	u64
 item	flac	flac	Function	probe::codec			None	AudioShape	
@@ -869,6 +871,7 @@ item	handles	handles	Method	streaming		StreamingFormat	Ref	bool	REACHABLE
 param	uri	uri	&str	none		0
 field	hasAudio	has_audio	clocked	ClockedMedia	bool
 field	hasAudio	has_audio	engine	MediaInfo	bool
+item	hasFile	has_file	Method	fragmented_mp4	FragmentOutput		Ref	bool	REACHABLE
 item	hasMedia	has_media	Method	state	MediaPlaybackState		Ref	bool	
 item	hasNext	has_next	Method	state	MediaPlaybackState		Ref	bool	
 item	hasPlaybackEngine	has_playback_engine	Function	engine			None	bool	REACHABLE
@@ -1081,6 +1084,8 @@ item	message	message	Method	types	VideoPlayerError		Ref	String
 item	metadata	metadata	Method	state	MediaPlaybackState		Ref	VideoMetadata	
 field	method	method	loopback	LoopbackRequest	String
 field	method	method	streaming	SegmentKey	String
+item	mfra	mfra	Function	mp4			None	Vec<u8>	REACHABLE
+param	tracks	tracks	&[(u32, Vec<RandomAccess>)]	none		0
 item	micros	micros	Function	sound::ts			None	i64	
 param	ticks	ticks	i64	none		0
 field	mime	mime	export	AudioEncoding	String
@@ -1102,6 +1107,7 @@ item	mixToStereo	mix_to_stereo	Function	software_video::sound::output			None	()	
 param	samples	samples	&[f32]	none		0
 param	channels	channels	usize	none		0
 param	out	out	&mut Vec<f32>	none		0
+field	moofOffset	moof_offset	mp4	RandomAccess	u64
 item	mp4Box	mp4_box	Method	probe::input	Input		RefMut	Option<Mp4Box>	
 param	at	at	u64	none		0
 param	end	end	u64	none		0
@@ -1472,6 +1478,7 @@ item	run	run	Method	audio	EffectsProcessor		RefMut	f64	REACHABLE
 param	data	data	&mut [f32]	none		0
 param	stride	stride	usize	none		0
 param	first	first	usize	none		0
+field	sample	sample	mp4	RandomAccess	u32
 item	sample	sample	Method	sound	SoundReader		RefMut	SoundNext<'_>	REACHABLE
 item	sampleMimeType	sample_mime_type	Method	streaming	StreamTrack		Ref	Option<String>	REACHABLE
 item	sampleMimeType	sample_mime_type	Property	types	MediaTrack		Ref	Option<String>	
@@ -1837,6 +1844,7 @@ field	targetDurationUs	target_duration_us	streaming	MediaPlaylistInfo	i64
 field	tenBit	ten_bit	export	YuvLayout	bool
 field	text	text	streaming	StorePlan	String
 field	textGroup	text_group	streaming	StreamTrack	Option<String>
+field	time	time	mp4	RandomAccess	u64
 field	time	time	sound::frames	Unit	Option<i64>
 field	time	time	streaming	Segment	Option<u64>
 field	timeUs	time_us	sound	SoundSample	i64
@@ -1874,8 +1882,10 @@ param	info	info	&Demuxed	none		0
 param	sound	sound	Option<u64>	none		0
 item	tracksOf	tracks_of	Method	streaming	Presentation		Ref	impl Iterator<Item = &StreamTrack>	REACHABLE
 param	type	type	TrackType	none		0
+field	traf	traf	mp4	RandomAccess	u32
 field	transfer	transfer	mp4	Nclx	u16
 field	transfer	transfer	probe::codec	Codes	Option<u8>
+field	trun	trun	mp4	RandomAccess	u32
 field	type	type	streaming	StreamTrack	Option<TrackType>
 item	type	type	Property	types	MediaTrack		Ref	TrackType	
 item	u16	u16	Method	mp4	BoxWriter		RefMut	()	REACHABLE
@@ -2126,6 +2136,7 @@ copy	Nclx
 copy	PcmFormat
 copy	PicturePart
 copy	PlaybackStats
+copy	RandomAccess
 copy	RepeatMode
 copy	SeekMode
 copy	SessionErrorKind
@@ -2259,6 +2270,7 @@ package	ProbedVideo
 package	ProgressiveReader
 package	ProgressiveStream
 package	RING_FRAMES
+package	RandomAccess
 package	RepeatMode
 package	SILENCE_DB
 package	SILENCE_THRESHOLD
@@ -2464,6 +2476,7 @@ package	fetcher
 package	find
 package	finish
 package	finishSegment
+package	finishWithIndex
 package	flac
 package	flacConfig
 package	flush
@@ -2477,6 +2490,7 @@ package	getMedia
 package	getPart
 package	getUri
 package	handles
+package	hasFile
 package	hasMedia
 package	hasNext
 package	hasPlaybackEngine
@@ -2554,6 +2568,7 @@ package	mediaTrack
 package	mediaTracks
 package	message
 package	metadata
+package	mfra
 package	micros
 package	mime
 package	mimeType
@@ -2935,6 +2950,7 @@ outside	ProbeOutcome	probe
 outside	ProgressiveReader	progressive
 outside	ProgressiveStream	progressive
 outside	RING_FRAMES	audio::tap
+outside	RandomAccess	mp4
 outside	SILENCE_DB	audio
 outside	SILENCE_THRESHOLD	audio
 outside	SKIP_FAST_AFTER_MS	audio
@@ -3059,6 +3075,7 @@ outside	media_http	http
 outside	media_http_client	engine
 outside	media_player_logging_level	
 outside	media_playlist	bridge
+outside	mfra	mp4
 outside	mix_to_stereo	software_video::sound::output
 outside	no_network	http
 outside	of_codec	codec_mime

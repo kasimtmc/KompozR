@@ -30,6 +30,7 @@ use kompoz_media_engine::export::{
 };
 use kompoz_media_engine::fragmented_mp4::FragmentedMp4Muxer;
 use kompoz_media_engine::mp4::{self, Codec, TrackConfig};
+use std::cell::Cell;
 use std::collections::VecDeque;
 
 const SEEK_SNAP_BEFORE: c_uint = 32;
@@ -479,6 +480,11 @@ struct Source {
     duration_us: Option<i64>,
     /// The pipeline's (stage 18: KompozR's decoders read its container's colours by it).
     registered: bool,
+    /// (stage 20) The prerolled sample's time while nothing was pulled or sought since: what a seek to it or before
+    /// would start from anyway, so it isn't sought (no flush: GStreamer's `qtdemux` reading a fragmented MP4 can
+    /// take the next fragment's data from the wrong place when a flushing seek lands while it looks for that
+    /// fragment).
+    start_us: Cell<Option<i64>>,
 }
 
 // SAFETY: its GStreamer objects are thread-safe; the callbacks' data is only read by them (atomics, a mutex).
@@ -573,7 +579,7 @@ impl Source {
             if let Some(color) = color {
                 software_decoder::set_color(element, color);
             }
-            let source = Source { pipeline, sink, pads, duration_us: None, registered };
+            let source = Source { pipeline, sink, pads, duration_us: None, registered, start_us: Cell::new(None) };
             if !source.pipeline.set_state(STATE_PAUSED) {
                 return Err(source.pipeline.take_error().unwrap_or_else(|| format!("{uri} couldn't be opened")));
             }
@@ -628,12 +634,20 @@ impl Source {
         if sample.is_null() {
             return Err(self.pipeline.take_error().unwrap_or_else(|| "the track has no first frame".into()));
         }
+        // (the first sample pulled is this one: an app sink gives its preroll again as its first sample)
+        // SAFETY: the sample (live): its buffer borrowed for its time.
+        let start = unsafe {
+            let buffer = (self.f().gst_sample_get_buffer)(sample);
+            if buffer.is_null() { None } else { self.time_us(sample, buffer) }
+        };
+        self.start_us.set(start);
         Ok(sample)
     }
 
     /// The next sample (ours), none at the end.
     fn pull(&self) -> Result<Option<Ptr>, String> {
         let f = self.f();
+        self.start_us.set(None);
         let deadline = Instant::now() + STALL;
         loop {
             // SAFETY: the app sink; a sample is a new reference (the caller's).
@@ -656,6 +670,11 @@ impl Source {
 
     /// To the key frame at or before `time_us` (what is before it given too).
     fn seek(&self, time_us: i64) -> Result<(), String> {
+        // (at the start still, before or at its first sample: nothing to seek)
+        if self.start_us.get().is_some_and(|start| time_us <= start) {
+            return Ok(());
+        }
+        self.start_us.set(None);
         // SAFETY: a flushing seek of the pipeline (its app sink's queue emptied by the flush before it returns).
         let ok = unsafe {
             (self.f().gst_element_seek_simple)(

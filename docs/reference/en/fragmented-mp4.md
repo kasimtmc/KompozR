@@ -15,8 +15,18 @@ ISO 14496-12's movie fragments, as CMAF and HLS's fMP4 hold them:
   starts at a key frame. A fragment lasts at least the factory's duration (a twentieth short counts, for times
   rounded to pictures), or more where the encoder put its key frame later; the export asks the encoder for a key frame
   each fragment duration. The last fragment is shorter.
-- No `sidx`, no `mfra`: the output has no index of its fragments. A player reads it from its start; it seeks in it once
-  it has it all (a file), or not at all (ExoPlayer plays a stream of it as unseekable). To let a viewer seek in a
+- Pictures reordered by B-frames (KompozR's own muxer, Android's and Linux's): decoded at their shown times in
+  order, as Media3's muxer decodes them, and each shown after it is decoded — the composition offsets raised by the
+  first fragment's deepest reordering, the video track's edit list (`elst`) starting there, so the first picture is
+  shown at 0. Media3's writes negative offsets instead; both are ISO 14496-12's, but a decoder can't take a picture
+  before its decoding time, so each reader shifts negative offsets its own way (GStreamer's `qtdemux` by each run's
+  most negative one), where an edit list says the same to every reader.
+- The stream has no index of its fragments (no `sidx`, no `mfra`). The file KompozR's own muxer writes (Android,
+  Linux) ends with one, an `mfra` (each track's `tfra`: each fragment's offset and first sample's time, then its
+  `mfro`), as FFmpeg's and GStreamer's muxers end a fragmented file: what a reader of the file seeks by (GStreamer's
+  `qtdemux` otherwise looks for the fragments one by one, and a flushing seek landing as it looks has it read the next
+  fragment's samples from the wrong place). A player reads a stream from its start and seeks in it once it has it all,
+  or not at all (ExoPlayer plays a stream of it as unseekable). To let a viewer seek in a
   stream, the app starts another export from the position asked for: a clip's start
   (`ClippingConfiguration::set_start_position_ms`) begins at the key frame before it on every platform, so the new
   export's first fragment comes as fast as from the media's start.
@@ -24,7 +34,8 @@ ISO 14496-12's movie fragments, as CMAF and HLS's fMP4 hold them:
 ## The pieces
 
 `start` writes into the file; `start_to_stream(composition, stream)` writes into an `impl Write + Send` of the app's;
-`start_to_file_and_stream` into both, the same bytes. The stream gets **pieces**: the initialization segment (up to
+`start_to_file_and_stream` into both, the same bytes (the file then has its index after them, where KompozR's muxer
+writes it). The stream gets **pieces**: the initialization segment (up to
 the end of `moov`), then each fragment (`moof` and `mdat`), each in one `write_all` followed by a `flush`, on the
 export's thread, as soon as it is complete. A piece is never cut: a server can send each as one chunk of a chunked
 HTTP response, a WebSocket message or a channel's message, and a receiver can feed each to a player (Media Source
