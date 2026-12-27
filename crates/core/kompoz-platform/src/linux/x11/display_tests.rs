@@ -408,29 +408,23 @@ fn a_window_at_a_place_of_its_own_is_kept_there() {
         p.wait(Some(Duration::from_millis(10)));
     }
     assert!(shown(&p), "the window shown (a window manager: {managed})");
-    // Where it is on the screen (the window manager's placing, a moment after it manages it, waited for), and where
-    // the platform tells it is.
-    let settled = |p: &mut X11Platform, want: (i32, i32)| {
-        let deadline = sys::monotonic_now() + 2_000_000_000;
-        loop {
+    // Where it is on the screen, and where the platform tells it is, once the window manager is done with it (a
+    // second's events followed: a window manager may place a window a moment after it manages it).
+    let settled = |p: &mut X11Platform| {
+        let deadline = sys::monotonic_now() + 1_000_000_000;
+        while sys::monotonic_now() < deadline {
             p.pump();
-            let at = p.display().translate_coordinates(window, p.display().root(), 0, 0);
-            if (at == Some(want) && p.window_position() == Some(want)) || sys::monotonic_now() > deadline {
-                return (at, p.window_position());
-            }
             p.wait(Some(Duration::from_millis(10)));
         }
+        p.pump();
+        (p.display().translate_coordinates(window, p.display().root(), 0, 0), p.window_position())
     };
     let want = (px(300.0), px(200.0));
-    assert_eq!(
-        settled(&mut p, want),
-        (Some(want), Some(want)),
-        "kept where the app asked (a window manager: {managed})"
-    );
+    assert_eq!(settled(&mut p), (Some(want), Some(want)), "kept where the app asked (a window manager: {managed})");
     // Moved while mapped: there, its hints following.
     let want = (px(400.0), px(260.0));
     p.set_position(want.0, want.1);
-    assert_eq!(settled(&mut p, want), (Some(want), Some(want)), "moved (a window manager: {managed})");
+    assert_eq!(settled(&mut p), (Some(want), Some(want)), "moved (a window manager: {managed})");
     let h = hints();
     assert_eq!((h[0] & (1 | 4), h[1], h[2]), (5, want.0 as c_long, want.1 as c_long), "the hints following");
 }

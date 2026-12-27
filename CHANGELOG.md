@@ -11,6 +11,12 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
   with the room for its shadow outside that position on Windows and X11, as `set_position` and `window_position`
   already had it: the window itself was off by the room (the HWND or X window put where the window was meant to
   be), and X11 told its state a position moved by the room.
+- X11: a window opened at a position of the app's own (`WindowPosition::Absolute`, not `PlatformDefault`) tells it
+  in its WM_NORMAL_HINTS as the user's (ICCCM's USPosition | PPosition with x and y, as AWT and GTK ask for it)
+  before it maps, so that window managers keep it: KWin and others placed it themselves (KWin centred it).
+  `set_position` keeps the hints following, a tray panel's place and picture-in-picture's are told through the same
+  helper (a tray panel's size bounds no longer dropped by it). Tested under KWin's Xwayland and with no window
+  manager: X11's shaped window at its position and moved, and a display test of the place and its hints.
 - Tests: X11's backdrop test knows the room round an undecorated window from the frame style's default shadow
   (`window_shadow_insets`), checked against `_GTK_FRAME_EXTENTS` where there is xprop (CI's bare Xvfb has none, so
   the room was taken for none); X11's shaped window opened at a position, its state's position checked where no
