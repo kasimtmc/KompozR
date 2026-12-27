@@ -290,11 +290,12 @@ impl FragmentedMp4Muxer {
         let time_us = time_us.max(0);
         let video = self.video == Some(track);
         // A fragment ends where the video reaches a key frame its duration after the fragment's start (sound alone:
-        // where a track's waiting samples span its duration).
+        // where a track's waiting samples span its duration). (A twentieth short counts: a key frame each fragment
+        // duration falls on a picture's time, rounded — 15 pictures at 30 fps are 499 995 µs.)
         if video
             && key
             && let Some(first) = self.tracks[track].pending.first()
-            && time_us - first.time_us >= self.fragment_duration_us
+            && time_us - first.time_us >= self.fragment_duration_us - self.fragment_duration_us / 20
         {
             self.flush(Some(time_us), false)?;
         }
