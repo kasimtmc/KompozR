@@ -262,12 +262,13 @@ impl SoftwareSound {
             let mut c = lock(&self.shared.control);
             c.seeks += 1;
             c.seek = Some((us.max(0), c.seeks));
+            // (the clock stands at the target at once, as the session says the position is; flushed with the
+            // control held: the decoding thread takes the seek, and writes what follows it, only after)
+            let feed = Arc::clone(&lock(&self.shared.feed));
+            feed.interrupt();
+            feed.flush(us.max(0));
             c.seeks
         };
-        let feed = Arc::clone(&lock(&self.shared.feed));
-        feed.interrupt();
-        // (the clock stands at the target at once, as the session says the position is)
-        feed.flush(us.max(0));
         self.shared.ended.store(false, Ordering::Relaxed);
         self.shared.wake.notify_all();
         n
@@ -372,7 +373,16 @@ fn step(shared: &Shared, p: &mut Pipeline) -> Option<Duration> {
     }
     if !p.pending.is_empty() {
         let c = p.format_out();
-        let n = feed.write(&p.pending, p.pending_us, p.pending_per);
+        // (never once a seek is asked for: the seek flushes the feed as it is asked, and what is pending is media
+        // left behind, which a playing device would take before this thread flushed again; the control held so that
+        // a seek asked for meanwhile comes after the write, and its flush drops it)
+        let n = {
+            let control = lock(&shared.control);
+            if control.seek.is_some() || control.stop {
+                return Some(Duration::ZERO);
+            }
+            feed.write(&p.pending, p.pending_us, p.pending_per)
+        };
         p.pending.drain(..n * c);
         p.pending_us += (n as f64 * p.pending_per).round() as i64;
         if p.pending.is_empty() && p.finished {

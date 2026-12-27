@@ -143,6 +143,55 @@ fn test_output(heard: &Arc<Heard>, realtime: bool) -> SoundDeviceOpener {
     })
 }
 
+/// A device whose samples the test takes itself ([`step`](Stepped::step)): the heard clock moves on only as the test
+/// says, whatever the machine's load (a real-time device's thread, and a test's sleeps, can be late by tens of
+/// milliseconds on a busy machine).
+#[derive(Default)]
+struct Stepped {
+    feed: Mutex<Option<Arc<SoundFeed>>>,
+}
+
+struct SteppedDevice {
+    format: SoundFormat,
+    feed: Arc<SoundFeed>,
+}
+
+impl SoundDevice for SteppedDevice {
+    fn set_running(&mut self, running: bool) {
+        self.feed.set_running(running);
+    }
+
+    fn latency_us(&self) -> i64 {
+        0
+    }
+
+    fn format(&self) -> SoundFormat {
+        self.format
+    }
+}
+
+impl Stepped {
+    fn output(self: &Arc<Self>) -> SoundDeviceOpener {
+        let stepped = Arc::clone(self);
+        Arc::new(move |format: SoundFormat, feed: Arc<SoundFeed>| {
+            *stepped.feed.lock().unwrap() = Some(Arc::clone(&feed));
+            Ok(Box::new(SteppedDevice { format, feed }) as Box<dyn SoundDevice>)
+        })
+    }
+
+    /// Takes `frames` frames of sound (heard), waiting for the decoder to write them where it hasn't yet.
+    fn step(&self, frames: usize) {
+        let mut got = 0;
+        wait_for("the sound to take", || {
+            let Some(feed) = self.feed.lock().unwrap().clone() else { return false };
+            let c = feed.format().channels;
+            let mut buf = vec![0f32; (frames - got) * c];
+            got += feed.pull(&mut buf);
+            got == frames
+        });
+    }
+}
+
 fn wait_for(what: &str, mut f: impl FnMut() -> bool) {
     let start = Instant::now();
     while !f() {
@@ -359,10 +408,15 @@ struct Session {
 
 impl Session {
     fn open(path: &std::path::Path, heard: &Arc<Heard>) -> Session {
+        Session::open_on(path, test_output(heard, true))
+    }
+
+    /// The session on a sound output of the test's.
+    fn open_on(path: &std::path::Path, output: SoundDeviceOpener) -> Session {
         let queue = Arc::new(SerialQueue::default());
         let listener = SessionListener::new(1, Arc::clone(&queue));
-        let engine = super::super::SoftwareEngine::new(&crate::engine::EngineConfig::default())
-            .with_sound_output(test_output(heard, true));
+        let engine =
+            super::super::SoftwareEngine::new(&crate::engine::EngineConfig::default()).with_sound_output(output);
         let session = engine.open(path.to_str().unwrap(), listener, &Default::default());
         Session { session, queue, events: Vec::new() }
     }
@@ -495,7 +549,8 @@ fn long_silences_are_skipped() {
 }
 
 /// (stage 20) The player's tap: what is heard at the session's heard clock is the file's very samples at that time —
-/// a WAV written here (no FFmpeg needed), played at real time; nothing kept before the tap is observed.
+/// a WAV written here (no FFmpeg needed), heard 16 ms at a time as the test takes it (a stepped device: every window
+/// checked, however busy the machine); nothing kept before the tap is observed.
 #[test]
 fn the_tap_holds_the_samples_heard_at_the_heard_clock() {
     let rate = 48_000usize;
@@ -518,38 +573,46 @@ fn the_tap_holds_the_samples_heard_at_the_heard_clock() {
     file.extend_from_slice(&data);
     let path = dir().join("chirp.wav");
     std::fs::write(&path, file).unwrap();
-    let heard = Arc::new(Heard::default());
-    let mut s = Session::open(&path, &heard);
+    let stepped = Arc::new(Stepped::default());
+    let mut s = Session::open_on(&path, stepped.output());
     let tap = crate::audio::AudioTap::new();
     assert!(s.session.set_audio_tap(tap.clone()));
     s.wait("ready", |e| matches!(e, SessionEvent::Ready(_)));
     s.session.play();
-    std::thread::sleep(Duration::from_millis(200));
+    // (16 ms a time: a frame's)
+    let step = rate * 16 / 1000;
+    for _ in 0..12 {
+        stepped.step(step);
+    }
     let mut out = vec![0.0f32; 1024];
-    assert_eq!(tap.heard(s.session.heard_time_us().unwrap(), &mut out), None, "not observed: nothing kept");
+    let at = s.session.heard_time_us().unwrap();
+    assert!(at >= 150_000, "heard to {at} µs");
+    assert_eq!(tap.heard(at, &mut out), None, "not observed: nothing kept");
     // (observed, then sought back: what is decoded from there is kept)
     let _observer = tap.observe();
     s.session.seek_to(0);
     s.wait("the seek", |e| *e == SessionEvent::SeekCompleted(0));
-    let mut checked = 0;
-    let started = Instant::now();
-    while started.elapsed() < Duration::from_millis(1000) {
-        std::thread::sleep(Duration::from_millis(16));
+    // (before the file's start: silence)
+    let sample = |i: i64| if i < 0 { 0.0 } else { pcm.get(i as usize).map_or(0.0, |s| f32::from(*s) / 32768.0) };
+    let mut last = -1;
+    for _ in 0..60 {
+        // (what is heard was decoded, and kept, before the device took it: every window is there)
+        stepped.step(step);
         let at = s.session.heard_time_us().unwrap();
-        let Some(r) = tap.heard(at, &mut out) else { continue };
+        assert!(at >= last, "the heard clock went back from {last} to {at} µs");
+        last = at;
+        let r = tap.heard(at, &mut out).unwrap_or_else(|| panic!("at {at} µs nothing kept"));
         assert_eq!(r, rate as u32);
         // (the window ends at the sample of the time heard: within a sample of it, rounding)
-        let end = (at as f64 * rate as f64 / 1e6).round() as usize;
-        // (before the file's start: silence)
-        let sample = |i: i64| if i < 0 { 0.0 } else { pcm.get(i as usize).map_or(0.0, |s| f32::from(*s) / 32768.0) };
-        let matches = (end as i64 - 1..=end as i64 + 1).any(|e| {
+        let end = (at as f64 * rate as f64 / 1e6).round() as i64;
+        let matches = (end - 1..=end + 1).any(|e| {
             let first = e - out.len() as i64;
             out.iter().enumerate().all(|(i, a)| (a - sample(first + i as i64)).abs() < 1e-4)
         });
         assert!(matches, "at {at} µs the tap's window isn't the file's samples ending there");
-        checked += 1;
     }
-    assert!(checked > 20, "{checked} windows checked");
+    // (60 frames heard after the seek: near a second of the file)
+    assert!(last >= 900_000, "heard to {last} µs");
     s.session.release();
 }
 
