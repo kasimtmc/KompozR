@@ -838,9 +838,24 @@ fn expand_impl(mut imp: ItemImpl, ext: Option<ExtensionTrait>) -> Result<Ts> {
         // (an associated function without `self` is never a by-name method call's: it stays plain whatever the index
         // has of its name — WP1b: fab_segmented, `MenuDefaults::container_color()` beside a `container_color` method)
         let has_receiver = matches!(m.sig.inputs.first(), Some(FnArg::Receiver(_)));
+        // (stage 20) A public method (a public trait's) may be called by name, with arguments its plain form doesn't
+        // take, from crates whose index this one's build can't know (the crates using it: an app's, a third
+        // party's, its own workspace's above it): it always has a builder, so a crate's expansion depends on what
+        // it depends on alone (`known::index`). One only its crate calls has one where its crate's index has a
+        // method of its name. (A method a builder can't call stays plain: `const`, `unsafe`, `extern`, a receiver
+        // other than `self`, `&self`, `&mut self`, `&'static self`.)
+        let public = matches!(ext.as_ref().map_or(&m.vis, |e| &e.vis), Visibility::Public(_));
+        let callable = m.sig.constness.is_none()
+            && !matches!(m.sig.safety, Safety::Unsafe(_))
+            && m.sig.abi.is_none()
+            && matches!(m.sig.inputs.first(), Some(FnArg::Receiver(r)) if match &r.kind {
+                ReceiverKind::Value | ReceiverKind::Reference(_, None, _) => true,
+                ReceiverKind::Reference(_, Some(l), None) => l.ident == "static",
+                _ => false,
+            });
         if params.iter().all(|p| p.default.is_none())
             && !pass_ids
-            && (!has_receiver || !known::indexed_method(&m.sig.ident.to_string())?)
+            && (!has_receiver || !((public && callable) || known::indexed_method(&m.sig.ident.to_string())?))
         {
             if ext.is_some() {
                 m.vis = Visibility::Inherited;
