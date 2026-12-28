@@ -58,7 +58,7 @@ use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
     ApplicationScope, FrameWindowScope, KompozWindow, LayerKeyboard, LocalWindowBackdrop, LocalWindowFullscreen,
     WindowBackdrop, WindowBackdropInfo, WindowFullscreen, WindowHitArea, WindowLayer, WindowPlacement, WindowPopup,
-    WindowPosition, WindowProperties, WindowRequest, WindowState,
+    WindowPosition, WindowProperties, WindowRequest, WindowState, window_layout_direction,
 };
 use kompoz_ui::{DisplayList, KompozHost};
 use std::cell::{Cell, RefCell};
@@ -223,8 +223,9 @@ pub struct AppCore<P: Platform> {
     /// A `Window`'s: shown (its `visible`); hidden, its host goes on without a GPU device or a platform window.
     shown: bool,
     applied: Applied,
-    /// The direction the window's content is laid out in (its host's `LocalLayoutDirection`), known from before the
-    /// window opens: what a layer's relative anchor is resolved by.
+    /// The system's layout direction (its language's, or `KOMPOZ_LAYOUT_DIRECTION`), known from before the window
+    /// opens: a `Window`'s content's and its layer's anchor's where no direction is provided around its `Window(…)`
+    /// ([`content_direction`](Self::content_direction)).
     layout_direction: LayoutDirection,
     /// A layer window's layer as the platform last placed it (none: not a layer, or not open).
     placed_layer: Option<LayerSpec>,
@@ -1120,7 +1121,7 @@ impl<P: Platform> AppCore<P> {
             spec.focusable = p.focusable;
             spec.always_on_top = p.always_on_top;
             spec.popup = p.popup;
-            spec.layer = p.layer.map(|l| LayerSpec::resolved(&l, self.layout_direction));
+            spec.layer = p.layer.map(|l| LayerSpec::resolved(&l, self.content_direction()));
             spec.position = self.position_on_screen(&position, spec.width, spec.height);
         } else {
             spec.transparent = self.transparent_main;
@@ -1557,6 +1558,16 @@ impl<P: Platform> AppCore<P> {
         self.refresh_media();
         if let Some(host) = &self.host {
             host.request_redraw();
+        }
+    }
+
+    /// The direction a `Window`'s content is laid out in, the one its layer's relative anchor is resolved by: the
+    /// `LocalLayoutDirection` provided around its `Window(…)`, else the system's (its host decides the same:
+    /// `window_layout_direction`, so the two never differ). The app's own window: the system's.
+    fn content_direction(&self) -> LayoutDirection {
+        match &self.kind {
+            Kind::Window(request) => window_layout_direction(&request.locals().peek(), self.layout_direction),
+            _ => self.layout_direction,
         }
     }
 
@@ -3043,9 +3054,10 @@ impl<P: Platform> AppCore<P> {
             self.applied.front = front;
             self.platform.to_front();
         }
-        // A layer's anchor resolved anew as its content's layout direction changed: the window moved there, kept (a
-        // new role — its layer changed — opens it again before this: `AppWindows::sync`).
-        if let Some(layer) = p.layer.map(|l| LayerSpec::resolved(&l, self.layout_direction))
+        // A layer's anchor resolved anew as its content's layout direction changed (the system's, or the one provided
+        // around its `Window(…)`): the window moved there, kept (a new role — its layer changed — opens it again
+        // before this: `AppWindows::sync`).
+        if let Some(layer) = p.layer.map(|l| LayerSpec::resolved(&l, self.content_direction()))
             && self.placed_layer.is_some_and(|placed| placed != layer)
         {
             self.placed_layer = Some(layer);

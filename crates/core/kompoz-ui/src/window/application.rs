@@ -30,7 +30,8 @@ use super::menu::{MenuBarScope, MenuItem, MenuItemKind, item_at, same_items, sho
 use crate::alignment::Alignment;
 use crate::draw::Painter;
 use crate::input::KeyEvent;
-use kompoz_graphics::{Dp, DpSize, IntOffset, Offset, ShapeShadow};
+use crate::platform::LocalLayoutDirection;
+use kompoz_graphics::{Dp, DpSize, IntOffset, LayoutDirection, Offset, ShapeShadow};
 use kompoz_runtime::{
     DisposableEffect, KompozitionLocal, KompozitionLocalContext, MutableState, SavedValue, Saver, SideEffect,
     current_kompozition_local_context, kompozable, kompozable_block, mutable_confined_state_of,
@@ -935,6 +936,16 @@ impl KompozWindow {
             r.state().to_front();
         }
     }
+}
+
+/// The direction a window's content is laid out in, and its layer's relative anchor resolved by (one decision for
+/// the two, so they never differ): the `LocalLayoutDirection` provided where its `Window(…)` is called (`locals`, the
+/// call site's: Compose Desktop's window takes its orientation from it), else `system` (the system's language, or
+/// `KOMPOZ_LAYOUT_DIRECTION`: Compose's fallback to the locale). For the window's host and the platform, not the
+/// API's.
+#[doc(hidden)]
+pub fn window_layout_direction(locals: &KompozitionLocalContext, system: LayoutDirection) -> LayoutDirection {
+    if locals.provides(&LocalLayoutDirection) { locals.get(&LocalLayoutDirection) } else { system }
 }
 
 /// A window of the app's own on the desktop (Compose Desktop's Window): open while it is composed (and `visible`),

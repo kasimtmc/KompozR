@@ -584,12 +584,15 @@ impl KompozHost {
             } else {
                 second_instances.clone()
             };
+            // (The direction too, as Compose Desktop's window takes it at its call site: one provided around
+            // `Window(…)`, else the system's. The platform resolves a layer's anchor by the same decision.)
+            let layout_direction = crate::window::window_layout_direction(&parent, env.layout_direction);
             let values = [
                 LocalConfiguration.provides(configuration),
                 LocalActivity.provides(Some(activity.clone())),
                 LocalContext.provides(context),
                 LocalDensity.provides(env.density),
-                LocalLayoutDirection.provides(env.layout_direction),
+                LocalLayoutDirection.provides(layout_direction),
                 LocalViewConfiguration.provides(env.view_configuration),
                 LocalSystemTheme.provides(env.theme),
                 LocalSystemInsets.provides(system_insets.clone()),

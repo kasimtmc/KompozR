@@ -34,7 +34,9 @@ use kompoz_ui::clipboard_watch::ClipboardChangedEffect;
 use kompoz_ui::draganddrop::{DragAndDropEvent, DragAndDropTarget, DragAndDropTransferData};
 use kompoz_ui::input::*;
 use kompoz_ui::media_query::{MediaInfo, PointerPrecision};
-use kompoz_ui::platform::{ImeOptions, LocalClipboard, PlatformCallbacks, TextEditState, ViewConfiguration};
+use kompoz_ui::platform::{
+    ImeOptions, LocalClipboard, LocalLayoutDirection, PlatformCallbacks, TextEditState, ViewConfiguration,
+};
 use kompoz_ui::semantics::Role;
 use kompoz_ui::text_input::EditCommand;
 use kompoz_ui::window::{
@@ -2235,7 +2237,10 @@ fn a_layer_reaches_the_platform_resolved() {
     for (direction, expected) in [("rtl", PhysicalAnchor::TopRight), ("ltr", PhysicalAnchor::TopLeft)] {
         let layer = named_args!(WindowLayer(anchor = LayerAnchor::TopStart, margin = Dp(8.0)));
         let (mut windows, shared, queue, _app) = role_app(None, 0, Some(layer));
+        // (The system's direction, told to the app too: its root provides it around `Window(…)`, as Compose's
+        // `application` provides the locale's.)
         shared.set_option("KOMPOZ_LAYOUT_DIRECTION", direction);
+        queue.post_to(windows.app_id(), Event::MetricsChanged);
         rounds(&mut windows, &queue, 3);
         let given = shared.window_titled("Role").expect("opened").layer.expect("as a layer");
         assert_eq!(given.anchor, expected, "{direction}");
@@ -2253,7 +2258,9 @@ fn a_direction_change_moves_the_layer_without_reopening() {
     let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Role").expect("opened");
     assert_eq!(opened.layer.map(|l| l.anchor), Some(PhysicalAnchor::Left));
     assert_eq!((opened.layer_placed, app.makes.get()), (0, 1));
+    // (A change of the system's: every window told, the app's composition too, as the platforms route it.)
     shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "rtl");
+    queue.post_to(windows.app_id(), Event::MetricsChanged);
     queue.post_to(id, Event::MetricsChanged);
     rounds(&mut windows, &queue, 3);
     let now = shared.windows();
@@ -2267,10 +2274,124 @@ fn a_direction_change_moves_the_layer_without_reopening() {
     assert_eq!(shared.windows()[&id].layer_placed, 1);
     // And back.
     shared.set_option("KOMPOZ_LAYOUT_DIRECTION", "ltr");
+    queue.post_to(windows.app_id(), Event::MetricsChanged);
     queue.post_to(id, Event::MetricsChanged);
     rounds(&mut windows, &queue, 3);
     let back = &shared.windows()[&id];
     assert_eq!((back.layer.map(|l| l.anchor), back.layer_placed, app.makes.get()), (Some(PhysicalAnchor::Left), 2, 1));
+}
+
+/// A `TopStart` layer window "Dir" whose `Window(…)` is wrapped in a `LocalLayoutDirection` provider of `provided`'s
+/// value (none: not wrapped), its content noting the direction it sees; on the headless platform, its system direction
+/// `system` (`KOMPOZ_LAYOUT_DIRECTION`). The app windows, the platform, its queue, the provided value's state, the
+/// direction the content saw last and how many platform windows were made.
+#[allow(clippy::type_complexity)]
+fn direction_app(
+    provided: Option<LayoutDirection>,
+    system: &str,
+) -> (
+    AppWindows<HeadlessPlatform>,
+    Rc<HeadlessShared>,
+    Arc<EventQueue>,
+    MutableState<LayoutDirection>,
+    Rc<Cell<Option<LayoutDirection>>>,
+    Rc<Cell<u32>>,
+) {
+    let wrapped = provided.is_some();
+    let direction = mutable_state_of(provided.unwrap_or(LayoutDirection::Ltr));
+    let seen: Rc<Cell<Option<LayoutDirection>>> = Rc::default();
+    let (given, noted) = (direction.clone(), seen.clone());
+    let content = AppContent::Application(Rc::new(move |_: &ApplicationScope| {
+        let (given, noted) = (given.clone(), noted.clone());
+        kompozable_block!({
+            let window = move || {
+                let noted = noted.clone();
+                Window(
+                    on_close_request = || {},
+                    layer = Some(named_args!(WindowLayer(anchor = LayerAnchor::TopStart))),
+                    title = "Dir".to_string(),
+                    state = remember_window_state(size = DpSize(Dp(200.0), Dp(36.0))),
+                    content = move |_: &FrameWindowScope| {
+                        noted.set(Some(LocalLayoutDirection.current()));
+                        Box(modifier = Modifier.fill_max_size().background(Color::White));
+                    },
+                );
+            };
+            if wrapped {
+                KompozitionLocalProvider(&[LocalLayoutDirection.provides(given.get())], window);
+            } else {
+                window();
+            }
+        });
+    }));
+    let mut platform = HeadlessPlatform::new();
+    platform.set_option("KOMPOZ_LAYOUT_DIRECTION", system);
+    let (shared, queue) = (platform.shared(), platform.queue());
+    let base = platform.for_window(WindowId::MAIN);
+    let core = content.core(platform.for_window(WindowId::APPLICATION), &config(400.0, 300.0));
+    let makes: Rc<Cell<u32>> = Rc::default();
+    let made = makes.clone();
+    let make = move |r: &WindowRequest| {
+        made.set(made.get() + 1);
+        Some(base.for_window(r.id()))
+    };
+    let mut windows = AppWindows::new(core, Box::new(make));
+    assert!(windows.start());
+    rounds(&mut windows, &queue, 3);
+    (windows, shared, queue, direction, seen, makes)
+}
+
+/// No `LocalLayoutDirection` provided around `Window(…)`: the window's content and its layer's anchor follow the
+/// system's direction (`KOMPOZ_LAYOUT_DIRECTION` here), as Compose Desktop's window falls back to the locale.
+fn without_a_provider_the_window_follows_the_system_direction() {
+    use LayoutDirection::{Ltr, Rtl};
+    for (system, direction, anchor) in [("ltr", Ltr, PhysicalAnchor::TopLeft), ("rtl", Rtl, PhysicalAnchor::TopRight)] {
+        let (_windows, shared, _queue, _given, seen, makes) = direction_app(None, system);
+        let opened = shared.window_titled("Dir").expect("opened");
+        assert_eq!(seen.get(), Some(direction), "{system}: the content's");
+        assert_eq!(opened.layer.map(|l| l.anchor), Some(anchor), "{system}: the anchor's");
+        assert_eq!(makes.get(), 1);
+    }
+}
+
+/// A `LocalLayoutDirection` provided around `Window(…)` reaches the window (Compose Desktop's `Window` reads it at the
+/// call and sets its window's orientation from it): wrapped in `Rtl` on a left-to-right system, its content is laid out
+/// right to left and a `TopStart` layer is at the top right; wrapped in `Ltr` on a right-to-left one, the reverse.
+fn a_direction_provided_around_the_window_reaches_it() {
+    use LayoutDirection::{Ltr, Rtl};
+    for (system, provided, anchor) in [("ltr", Rtl, PhysicalAnchor::TopRight), ("rtl", Ltr, PhysicalAnchor::TopLeft)] {
+        let (_windows, shared, _queue, _given, seen, _makes) = direction_app(Some(provided), system);
+        let opened = shared.window_titled("Dir").expect("opened");
+        assert_eq!(seen.get(), Some(provided), "{system}: the content sees the provided direction");
+        assert_eq!(opened.layer.map(|l| l.anchor), Some(anchor), "{system}: the anchor resolved by it");
+    }
+}
+
+/// The direction provided around `Window(…)` changing while the window is open: its content is composed again in the
+/// new one and the layer is placed again at the anchor it names, the window kept (the same one, not made again).
+fn a_provided_direction_change_moves_the_layer_without_reopening() {
+    use LayoutDirection::{Ltr, Rtl};
+    let (mut windows, shared, queue, given, seen, makes) = direction_app(Some(Ltr), "ltr");
+    let (id, opened) = shared.windows().into_iter().find(|(_, w)| w.title == "Dir").expect("opened");
+    assert_eq!((seen.get(), opened.layer.map(|l| l.anchor)), (Some(Ltr), Some(PhysicalAnchor::TopLeft)));
+    assert_eq!((opened.layer_placed, makes.get()), (0, 1));
+    given.set(Rtl);
+    rounds(&mut windows, &queue, 3);
+    let now = shared.windows();
+    assert_eq!(now.keys().copied().collect::<Vec<_>>(), [id], "the same window, alone");
+    let moved = &now[&id];
+    assert_eq!(seen.get(), Some(Rtl), "the content composed again in the new direction");
+    assert_eq!(moved.layer.map(|l| l.anchor), Some(PhysicalAnchor::TopRight), "placed at the new direction's start");
+    assert_eq!((moved.layer_placed, makes.get()), (1, 1), "placed again once, not opened again");
+    // Nothing changed: not placed again.
+    rounds(&mut windows, &queue, 3);
+    assert_eq!(shared.windows()[&id].layer_placed, 1);
+    // And back.
+    given.set(Ltr);
+    rounds(&mut windows, &queue, 3);
+    let back = &shared.windows()[&id];
+    assert_eq!(seen.get(), Some(Ltr));
+    assert_eq!((back.layer.map(|l| l.anchor), back.layer_placed, makes.get()), (Some(PhysicalAnchor::TopLeft), 2, 1));
 }
 
 fn main() {
@@ -2287,6 +2408,15 @@ fn main() {
         ("relative_anchors_follow_the_layout_direction", relative_anchors_follow_the_layout_direction),
         ("a_layer_reaches_the_platform_resolved", a_layer_reaches_the_platform_resolved),
         ("a_direction_change_moves_the_layer_without_reopening", a_direction_change_moves_the_layer_without_reopening),
+        (
+            "without_a_provider_the_window_follows_the_system_direction",
+            without_a_provider_the_window_follows_the_system_direction,
+        ),
+        ("a_direction_provided_around_the_window_reaches_it", a_direction_provided_around_the_window_reaches_it),
+        (
+            "a_provided_direction_change_moves_the_layer_without_reopening",
+            a_provided_direction_change_moves_the_layer_without_reopening,
+        ),
         ("a_layer_window_reaches_the_platform", a_layer_window_reaches_the_platform),
         ("changing_the_layer_reopens_the_window", changing_the_layer_reopens_the_window),
         ("a_changed_role_opens_the_window_again_not_ending_it", a_changed_role_opens_the_window_again_not_ending_it),
