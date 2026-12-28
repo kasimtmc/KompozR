@@ -5,6 +5,24 @@ All notable changes to KompozR are recorded here, one entry per release, newest 
 
 ## [Unreleased]
 
+### A long file name no longer lays the whole screen out wider than the window under SmoothScaling (stage 20)
+
+- Raf's phone grid (a 4-column `LazyVerticalGrid` of file cards under the phone's `SmoothScaling`, a name of 79
+  characters with no space) was laid out about 1.4 times the window's width — the bars too — and scrolled sideways,
+  its columns 145 px apart with only 3 shown; a name scrolled into view widened it, and it stayed wide after the name
+  had gone. The cause wasn't a measured size left outside its constraints (every parent counts a child's measured
+  size coerced into them, as Compose's `Placeable.width`, now pinned by tests in kompoz-ui and for Box, Row, Column
+  and the lazy list and grid) but the content's needs that `SmoothScaling` lays its content out at least at: a
+  text needed its longest stretch between line break opportunities whole — Compose's min intrinsic width, the whole
+  name — and the lazy grid's needs keep every item it has had composed. A stretch of more than 24 characters
+  (`kompoz_ui::layout::content_needs_word_limit`: past the longest words of the languages written with spaces, a
+  file's name, a link, a hash) is now no word: it breaks inside wherever it doesn't fit, as it is laid out, and needs
+  no room (kompoz-text's `min_intrinsic_width_of_words`, `longest_stretch_chars`); a text holding one is no label
+  kept whole for the window's least width either (a 63-character name asked for a window wider than the phone's).
+  Compose's intrinsics outside a content's needs are unchanged. Tests: kompoz-scaling's minimum (Raf's tree, still
+  and swiped), kompoz-text's paragraph, kompoz-ui's content_needs and measure, kompoz-foundation's layout; the guide's
+  part 3 and docs/limits.md (EN and TR) say it.
+
 ### Another app opened by its package name, and the packages an app sees in its manifest (stage 20)
 
 - `open_app(package_name) -> OpenAppResult` (Kotlin: `openApp(packageName)`; kompoz-ui's shell, in the prelude)

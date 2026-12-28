@@ -625,6 +625,29 @@ fn intrinsic_widths_are_composes() {
 }
 
 #[test]
+fn a_stretch_longer_than_a_word_breaks_inside_and_is_left_out_of_the_words() {
+    // A file's name of 40 characters with no break opportunity in it, after a word of 5 (its space not counted).
+    let name = "dji_fly_20260101_120000_0001_17672688000";
+    let text = format!("kısa {name}");
+    let s = size(10.0).resolve_defaults(LayoutDirection::Ltr);
+    let i = MultiParagraphIntrinsics::new(&text.as_str().into(), &s, &[], Density::new(1.0, 1.0), &fake(), true);
+    assert_eq!(i.longest_stretch_chars(), 40);
+    // Compose's min intrinsic width: the name, whole; the words' alone: the stretches of at most 24 characters.
+    assert_eq!(i.min_intrinsic_width(), 200.0);
+    assert_eq!(i.min_intrinsic_width_of_words(24), 25.0);
+    assert_eq!(i.min_intrinsic_width_of_words(40), 200.0);
+    assert_eq!(i.min_intrinsic_width_of_words(3), 0.0);
+    // Laid out in 93 px, the name breaks inside: no line wider than the width (18 characters of 5 px each).
+    let r = lay(name, size(10.0), 93);
+    assert_eq!(r.line_count(), 3);
+    assert!(r.size.width <= 93 && (0..3).all(|l| r.get_line_right(l) <= 93.0), "{:?}", r.size);
+    // Two lines at most, cut with "…" (a grid's file card): as narrow.
+    let r = lay_with(name, size(10.0), 93, TextOverflow::Ellipsis, true, 2, Constraints::Infinity);
+    assert_eq!(r.line_count(), 2);
+    assert!(r.size.width <= 93 && (0..2).all(|l| r.get_line_right(l) <= 93.0), "{:?}", r.size);
+}
+
+#[test]
 fn range_for_rect_takes_characters_or_words() {
     let r = lay("ab cd ef", size(10.0), Constraints::Infinity);
     let rect = Rect::new(7.0, 0.0, 22.0, 10.0);

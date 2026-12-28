@@ -103,6 +103,18 @@ impl MultiParagraphIntrinsics {
     pub fn min_intrinsic_width(&self) -> f32 {
         self.info_list.iter().map(|i| i.intrinsics.min_intrinsic_width()).fold(0.0, f32::max)
     }
+    /// (KompozR's own, for a content's needs) The widest piece's min intrinsic width with its words of more than
+    /// `max_chars` characters left out ([`ParagraphIntrinsics::min_intrinsic_width_of_words`]).
+    #[doc(hidden)]
+    pub fn min_intrinsic_width_of_words(&self, max_chars: usize) -> f32 {
+        self.info_list.iter().map(|i| i.intrinsics.min_intrinsic_width_of_words(max_chars)).fold(0.0, f32::max)
+    }
+    /// (KompozR's own, for a content's needs) Its pieces' longest stretch between line break opportunities, in
+    /// characters ([`ParagraphIntrinsics::longest_stretch_chars`]).
+    #[doc(hidden)]
+    pub fn longest_stretch_chars(&self) -> usize {
+        self.info_list.iter().map(|i| i.intrinsics.longest_stretch_chars()).max().unwrap_or(0)
+    }
     /// The widest piece's max intrinsic width.
     pub fn max_intrinsic_width(&self) -> f32 {
         self.info_list.iter().map(|i| i.intrinsics.max_intrinsic_width()).fold(0.0, f32::max)

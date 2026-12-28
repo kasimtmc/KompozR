@@ -338,18 +338,26 @@ impl ParagraphLayoutCache {
         ceil_to_int_px(self.set_layout_direction(layout_direction).min_intrinsic_width())
     }
 
-    /// Its min intrinsic width as a content's needs (stage 19, `kompoz_ui::layout::content_needs_text_width`): its
-    /// whole line where it is a label (at most a readable line long: its characters, and its width in "0"s) and labels
-    /// are asked unwrapped, else as Compose's.
+    /// Its min intrinsic width; asked as a content's needs (stage 19, `kompoz_ui::layout::content_needs_text_width`):
+    /// its whole line where it is a label (at most a readable line long: its characters, and its width in "0"s) and
+    /// labels are asked unwrapped (no stretch in it longer than a word), else its longest word — a stretch longer
+    /// than a word (`kompoz_ui::layout::content_needs_word_limit`: a file's name, a link) left out, broken inside as
+    /// it is laid out; else Compose's.
     pub(crate) fn content_needs_min_width(&mut self, layout_direction: LayoutDirection) -> i32 {
-        let min = self.min_intrinsic_width(layout_direction);
+        if !kompoz_ui::layout::asking_content_needs() {
+            return self.min_intrinsic_width(layout_direction);
+        }
+        let intrinsics = self.set_layout_direction(layout_direction);
+        let min =
+            ceil_to_int_px(intrinsics.min_intrinsic_width_of_words(kompoz_ui::layout::content_needs_word_limit()));
         if kompoz_ui::layout::content_needs_label_limit().is_none() {
             return min;
         }
+        let longest_stretch = intrinsics.longest_stretch_chars();
         let max = self.max_intrinsic_width(layout_direction);
         let density = self.density.expect("kompoz: a density to lay text out in");
         let (style, resolver) = (self.style.clone(), self.font_family_resolver.clone());
-        kompoz_ui::layout::content_needs_text_width(min, max, &self.text, || {
+        kompoz_ui::layout::content_needs_text_width(min, max, longest_stretch, &self.text, || {
             super::layout_utils::zero_width(&style, layout_direction, density, &resolver)
         })
     }

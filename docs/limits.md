@@ -1532,7 +1532,9 @@ permission flow on a camera of the tests'. No platform's camera code was run aga
 - The least size is Compose's intrinsics where they tell what a content needs, KompozR's own where they overstate
   it: a column asks its children's widths with all the height they want (a flow row's items wrap), a picture (a
   bitmap, Coil's images) needs no room of its own as it scales (an icon keeps its size), a text field none for its
-  text (it scrolls it), a Vico chart none (it fits its width), a button group its overflow indicator's, a chip text
+  text (it scrolls it), a text's stretch longer than a word (more than 24 characters with no break opportunity in it:
+  a file's name, a link) none (it breaks inside wherever it doesn't fit, as Compose's does, and a text holding one
+  is no label kept whole), a Vico chart none (it fits its width), a button group its overflow indicator's, a chip text
   field its widest chip's, a required size (`requiredWidth`) its content's (it overflows a narrower parent, as in its
   layout), and an "at least" bound (`widthIn(min = …)`) nothing where words may wrap. A layout of an app's own that
   answers its intrinsics with more than it needs (one taking all of an unbounded width, a custom flow) makes the

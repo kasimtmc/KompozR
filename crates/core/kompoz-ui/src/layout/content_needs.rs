@@ -18,6 +18,8 @@
 //! - a picture (`Painter::is_picture`: a bitmap, a decoded image) needs no room of its own: it scales; an icon's
 //!   vector keeps its size;
 //! - a text field needs no width for its text, which it scrolls;
+//! - a text needs its longest word, a word being at most [`content_needs_word_limit`] characters: a longer stretch
+//!   without a break opportunity (a file's name, a link) is broken inside wherever it doesn't fit, as it is laid out;
 //! - a button group needs its overflow indicator's width: every item can go into its menu;
 //! - what a layout writes as it measures for an intrinsic size is discarded (a mutable snapshot never applied): the
 //!   question changes nothing the real layout reads.
@@ -147,12 +149,22 @@ pub fn content_needs_label_limit() -> Option<u32> {
 /// "0") wide — while labels are asked unwrapped; else its longest word (`min`). A text of more characters is a
 /// paragraph however narrow its letters are (a proportional font's average letter is narrower than its "0": a line
 /// of 90 of them can be under 75 "0" wide): kept whole, it would need a line longer than a readable one — and in a
-/// row's weighted share, that line times the row's weights.
+/// row's weighted share, that line times the row's weights. Nor is a text whose longest stretch between line break
+/// opportunities (`longest_stretch`, characters) is longer than a word ([`content_needs_word_limit`]) a label: a
+/// file's name, a link — cut or broken inside wherever it doesn't fit, it needs only its words (`min` leaves the
+/// longer stretches out).
 #[doc(hidden)]
-pub fn content_needs_text_width(min: i32, max: i32, text: &str, zero: impl FnOnce() -> f32) -> i32 {
+pub fn content_needs_text_width(
+    min: i32,
+    max: i32,
+    longest_stretch: usize,
+    text: &str,
+    zero: impl FnOnce() -> f32,
+) -> i32 {
     match content_needs_label_limit() {
         Some(limit)
             if max > min
+                && longest_stretch <= ContentNeedsWordLength
                 && text.lines().map(|l| l.chars().count()).max().unwrap_or(0) <= limit as usize
                 && max as f32 <= limit as f32 * zero() =>
         {
@@ -160,6 +172,23 @@ pub fn content_needs_text_width(min: i32, max: i32, text: &str, zero: impl FnOnc
         }
         _ => min,
     }
+}
+
+/// The most characters a stretch of text between line break opportunities has and still counts as a word kept
+/// whole as a content's needs ([`content_needs_word_limit`]).
+#[allow(non_upper_case_globals)]
+const ContentNeedsWordLength: usize = 24;
+
+/// How many characters (its trailing whitespace not counted) a text's stretch between line break opportunities has
+/// at most to be a word, kept whole as a content's needs: a text's least width is its longest such word. The longest
+/// words of the languages written with spaces — German's and Finnish's compounds, Turkish's suffixed words — run to
+/// about two dozen letters; a longer stretch is a file's name, a link, a hash or a number, which the line breaker
+/// breaks inside wherever it doesn't fit (as Compose's does), at any width: it needs no room of its own. Kept whole,
+/// it asked for a window wider than a phone's — a 79-character name in a 4-column grid's cell laid the whole screen
+/// out 1.4 times wider than the window, scrolling sideways.
+#[doc(hidden)]
+pub fn content_needs_word_limit() -> usize {
+    ContentNeedsWordLength
 }
 
 /// A scroller's min intrinsic size along the axis it scrolls while a content's needs are asked: none (else what its
@@ -281,19 +310,33 @@ mod tests {
     fn labels_need_their_line_paragraphs_their_longest_word() {
         // (outside: Compose's, the longest word)
         let label = "twenty characters ok";
-        assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40);
-        with_content_needs(|| assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40));
+        assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 40);
+        with_content_needs(|| assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 40));
         with_unwrapped_labels(20, || {
             assert_eq!(content_needs_label_limit(), Some(20));
             // (20 "0"s of 10 px: a line of 200 px is a label, 201 a paragraph)
-            assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 200);
-            assert_eq!(content_needs_text_width(40, 201, label, || 10.0), 40);
+            assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 200);
+            assert_eq!(content_needs_text_width(40, 201, 10, label, || 10.0), 40);
             // (more than 20 characters is a paragraph, however narrow; its lines counted apart)
-            assert_eq!(content_needs_text_width(40, 150, "twenty-one characters", || 10.0), 40);
-            assert_eq!(content_needs_text_width(40, 150, "twenty characters ok\nand another line", || 10.0), 150);
-            with_unwrapped_labels(0, || assert_eq!(content_needs_text_width(40, 200, label, || 10.0), 40));
+            assert_eq!(content_needs_text_width(40, 150, 10, "twenty-one characters", || 10.0), 40);
+            assert_eq!(content_needs_text_width(40, 150, 10, "twenty characters ok\nand another line", || 10.0), 150);
+            with_unwrapped_labels(0, || assert_eq!(content_needs_text_width(40, 200, 10, label, || 10.0), 40));
             assert_eq!(content_needs_label_limit(), Some(20));
         });
         assert_eq!(content_needs_label_limit(), None);
+    }
+
+    #[test]
+    fn a_stretch_longer_than_a_word_makes_no_label() {
+        // A file's name of 30 characters without a break opportunity, its line 25 "0"s wide: no label kept whole,
+        // its words' width (`min`, the longer stretch left out) is its need.
+        let name = "dji_fly_20260101_120000_0001_x";
+        assert!(content_needs_word_limit() < 30);
+        with_unwrapped_labels(75, || {
+            assert_eq!(content_needs_text_width(0, 250, 30, name, || 10.0), 0);
+            // (a word of the limit's length is still a word: a label)
+            let word = content_needs_word_limit();
+            assert_eq!(content_needs_text_width(0, 250, word, name, || 10.0), 250);
+        });
     }
 }

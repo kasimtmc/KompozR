@@ -384,7 +384,9 @@ pub fn ArticlePage(body: String, on_share: impl Fn() + Clone + 'static) {
   düşük `Modifier.overflowPriority(…)` önce gider).
 - Pencerenin en küçük boyutu gösterilen ekrandan gelir (`windowMinSize = WindowMinSize.FromContent`, varsayılan):
   hiçbir etiketinin alt satıra kaymadığı en dar genişlik (`maxLineLength` karaktere kadarki bir yazı etikettir ve tek
-  satırda kalır; daha uzunu paragraftır ve sözcük aralarından kayabilir) ve içeriğinin istediği en kısa yükseklik — bir
+  satırda kalır; daha uzunu paragraftır ve sözcük aralarından kayabilir; içinde kırılabilecek bir yer olmayan 24
+  karakterden uzun bir parça — bir dosyanın adı, bir bağlantı — sözcük değildir: içinden kırılır ve yer istemez) ve
+  içeriğinin istediği en kısa yükseklik — bir
   kaydırıcının (`verticalScroll`, tembel bir liste) içindeki hiçbir şey kaydığı yükseklikten pay istemez, böylece kayan
   bir ekran çevresindekinin izin verdiği kadar kısaltılabilir. Gösterilen ekranı, küçük de olsa büyük de, izler.
   Wayland, X11, Windows ve macOS'ta pencereye verilir (ondan küçük bir pencere ona büyür); Android'de ve tarayıcıda

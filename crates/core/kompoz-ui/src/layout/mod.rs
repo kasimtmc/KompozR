@@ -28,7 +28,7 @@ pub use composables::{
 #[doc(hidden)]
 pub use content_needs::{
     ContentRole, after_layout, asking_content_needs, content_needs_label_limit, content_needs_scroll_axis,
-    content_needs_text_width, with_content_needs, with_unwrapped_labels,
+    content_needs_text_width, content_needs_word_limit, with_content_needs, with_unwrapped_labels,
 };
 pub use coordinates::LayoutCoordinates;
 #[doc(hidden)]

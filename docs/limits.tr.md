@@ -1611,7 +1611,10 @@ Android telefon).
 - En küçük boyut, bir içeriğin neye ihtiyacı olduğunu söyledikleri yerde Compose'un doğal boyutlarıdır, fazla
   söyledikleri yerde KompozR'ınkiler: bir sütun çocuklarının genişliğini istedikleri bütün yükseklikle sorar (bir akış
   satırının öğeleri alt satıra geçer), bir resim (bir bitmap, Coil'in resimleri) ölçeklendiği için kendine yer istemez
-  (bir simge boyutunu korur), bir metin alanı metni için yer istemez (onu kaydırır), bir Vico çizelgesi de istemez
+  (bir simge boyutunu korur), bir metin alanı metni için yer istemez (onu kaydırır), bir yazının sözcükten uzun bir
+  parçası (içinde satır kırılabilecek bir yer olmayan 24 karakterden uzunu: bir dosyanın adı, bir bağlantı) istemez
+  (Compose'unki gibi sığmadığı yerde içinden kırılır; böyle bir parça taşıyan yazı da bütün tutulan bir etiket
+  sayılmaz), bir Vico çizelgesi de istemez
   (genişliğine sığar), bir düğme grubu taşma göstergesininkini, bir çip metin alanı en geniş çipininkini, gerekli bir
   boyut (`requiredWidth`) içeriğininkini ister (yerleşiminde olduğu gibi daha dar bir üst yerleşimden taşar) ve bir "en
   az" sınırı (`widthIn(min = …)`) sözcüklerin alt satıra geçebildiği yerde hiçbir şey istemez. Bir uygulamanın doğal
